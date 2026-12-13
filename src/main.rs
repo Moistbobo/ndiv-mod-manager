@@ -36,7 +36,12 @@ fn main() -> eframe::Result {
         viewport: egui::ViewportBuilder::default()
             .with_title("NDIV Mod Manager")
             .with_inner_size([1280.0, 800.0])
-            .with_min_inner_size([960.0, 520.0]),
+            .with_min_inner_size([960.0, 520.0])
+            .with_icon(egui::IconData {
+                rgba: ui::icon::rgba(64),
+                width: 64,
+                height: 64,
+            }),
         ..Default::default()
     };
     eframe::run_native(
@@ -45,6 +50,11 @@ fn main() -> eframe::Result {
         Box::new(|cc| {
             ui::theme::install(&cc.egui_ctx);
             ui::theme::apply(&cc.egui_ctx, app.config.theme);
+            app.icon = Some(cc.egui_ctx.load_texture(
+                "app_icon",
+                egui::ColorImage::from_rgba_unmultiplied([36, 36], &ui::icon::rgba(36)),
+                egui::TextureOptions::LINEAR,
+            ));
             app.start_watch(cc.egui_ctx.clone());
             Ok(Box::new(app))
         }),
@@ -68,8 +78,13 @@ struct App {
     last_poll: Instant,
     /// Whether the game was running at the last poll.
     running: bool,
-    /// Text in the mod list's filter box.
+    /// Text in the mod list's filter box, and what it searches.
     filter: String,
+    filter_field: ui::FilterField,
+    /// The installed game's version, from its changelog.
+    game_version: Option<String>,
+    /// The app icon for the top bar, loaded once the window exists.
+    icon: Option<egui::TextureHandle>,
     /// What the journal says is linked into the game's mods folder.
     deployed: Vec<(String, LinkKind)>,
 }
@@ -107,8 +122,12 @@ impl App {
             last_poll: Instant::now(),
             running: false,
             filter: String::new(),
+            filter_field: ui::FilterField::default(),
+            game_version: None,
+            icon: None,
             deployed: Vec::new(),
         };
+        app.read_game_version();
         app.refresh();
         app.recover();
         app
@@ -167,6 +186,14 @@ impl App {
             Err(e) => self.fail(e),
         }
         self.refresh_deployed();
+    }
+
+    fn read_game_version(&mut self) {
+        self.game_version = self
+            .config
+            .game_dir
+            .as_deref()
+            .and_then(game::installed_version);
     }
 
     fn refresh_deployed(&mut self) {
@@ -376,6 +403,7 @@ impl App {
             self.config.game_dir = Some(dir);
             self.save_config();
             self.recover();
+            self.read_game_version();
             self.refresh_deployed();
         } else {
             self.fail(format!("{} is not in that folder", game::EXE_NAME));

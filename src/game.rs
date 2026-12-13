@@ -99,6 +99,37 @@ pub fn mods_dir(game_dir: &Path) -> PathBuf {
     game_dir.join(MODS_DIR)
 }
 
+/// The game ships this beside NDIV.exe; its first version heading is the installed version.
+/// Reading it keeps the manager out of NDIV.exe and NDIV.pck.
+pub const CHANGELOG_FILE: &str = "CHANGELOG.txt";
+
+/// The installed game version, such as `0.7.1`, from the changelog. `None` if it can't be read.
+pub fn installed_version(game_dir: &Path) -> Option<String> {
+    let text = std::fs::read_to_string(game_dir.join(CHANGELOG_FILE)).ok()?;
+    text.lines()
+        .map(str::trim)
+        .find(|l| is_version(l))
+        .map(str::to_owned)
+}
+
+fn is_version(s: &str) -> bool {
+    !s.is_empty()
+        && s.split('.')
+            .all(|part| !part.is_empty() && part.bytes().all(|b| b.is_ascii_digit()))
+}
+
+/// Section 1 (mod.json "game_version"): "0.7" loads on 0.7.anything, so the mod's parts must
+/// begin the game's. `None` when the mod names no game version or it isn't a version.
+pub fn version_fits(mod_game_version: &str, game_version: &str) -> Option<bool> {
+    let wanted = mod_game_version.trim();
+    if !is_version(wanted) {
+        return None;
+    }
+    let game: Vec<&str> = game_version.split('.').collect();
+    let wanted: Vec<&str> = wanted.split('.').collect();
+    Some(wanted.len() <= game.len() && wanted.iter().zip(&game).all(|(w, g)| w == g))
+}
+
 fn normalize_exe(p: &Path) -> String {
     let s = p.to_string_lossy().replace('/', "\\").to_lowercase();
     s.strip_prefix(r"\\?\").unwrap_or(&s).to_string()
@@ -148,6 +179,32 @@ pub fn launch(game_dir: &Path) -> Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn installed_version_is_the_first_changelog_heading() {
+        let t = tempfile::tempdir().unwrap();
+        assert_eq!(installed_version(t.path()), None);
+        std::fs::write(
+            t.path().join(CHANGELOG_FILE),
+            "NEVER DIE IN VAIN: CHANGELOG\r\n\r\n0.7.1\r\n-----\r\n- Fixed 0.7.0 bug.\r\n\r\n0.7.0\r\n",
+        )
+        .unwrap();
+        assert_eq!(installed_version(t.path()).as_deref(), Some("0.7.1"));
+        std::fs::write(t.path().join(CHANGELOG_FILE), "no versions here\n").unwrap();
+        assert_eq!(installed_version(t.path()), None);
+    }
+
+    #[test]
+    fn mod_game_version_must_begin_the_game_version() {
+        assert_eq!(version_fits("0.7", "0.7.1"), Some(true));
+        assert_eq!(version_fits("0.7.1", "0.7.1"), Some(true));
+        assert_eq!(version_fits("0.6", "0.7.1"), Some(false));
+        assert_eq!(version_fits("0.7.2", "0.7.1"), Some(false));
+        assert_eq!(version_fits("0.7.1.4", "0.7.1"), Some(false));
+        assert_eq!(version_fits("0.70", "0.7.1"), Some(false));
+        assert_eq!(version_fits("", "0.7.1"), None);
+        assert_eq!(version_fits("latest", "0.7.1"), None);
+    }
 
     #[test]
     fn id_rules() {

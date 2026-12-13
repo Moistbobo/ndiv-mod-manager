@@ -19,6 +19,10 @@ link goes away. The mod itself stays where it is.
   and the mods involved.
 - **Safe changes.** Each link is recorded in `deployed.json` before it is made, so a crash or a
   power cut is rolled back on the next start. The manager only removes links it made itself.
+- **Version check.** The top bar shows the installed game's version, read from the game's
+  `CHANGELOG.txt`. Each mod shows the game version it was made for, in red with a **GAME VERSION**
+  badge when it doesn't fit: a mod made for `0.7` fits any `0.7.x`.
+- **Filter.** Search all fields, or pick one: name, version, game version or author.
 - **Light, dark or system theme.**
 
 ![The manager in the light theme](docs/screenshots/light.png)

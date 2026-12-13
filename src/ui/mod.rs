@@ -1,6 +1,7 @@
 //! The window: top bar, mod list, side pane, status bar. Drawing only reads `App`; anything the
 //! user does comes back as an `Action` for `App::act` to carry out.
 
+pub mod icon;
 pub mod theme;
 mod widgets;
 
@@ -73,18 +74,12 @@ fn top_bar(app: &App, root: &mut egui::Ui, actions: &mut Vec<Action>) {
         .frame(frame)
         .show(root, |ui| {
             ui.horizontal(|ui| {
-                let (rect, _) = ui.allocate_exact_size(vec2(12.0, 12.0), Sense::hover());
-                let c = rect.center();
-                ui.painter().add(egui::Shape::convex_polygon(
-                    vec![
-                        c + vec2(0.0, -6.0),
-                        c + vec2(6.0, 0.0),
-                        c + vec2(0.0, 6.0),
-                        c + vec2(-6.0, 0.0),
-                    ],
-                    pal.info,
-                    Stroke::NONE,
-                ));
+                if let Some(icon) = &app.icon {
+                    ui.add(egui::Image::from_texture(egui::load::SizedTexture::new(
+                        icon.id(),
+                        vec2(18.0, 18.0),
+                    )));
+                }
                 ui.label(
                     RichText::new("NDIV MOD MANAGER")
                         .extra_letter_spacing(2.2)
@@ -94,8 +89,18 @@ fn top_bar(app: &App, root: &mut egui::Ui, actions: &mut Vec<Action>) {
                 divider(ui);
                 match &app.config.game_dir {
                     Some(dir) => {
-                        ui.label("Never Die in Vain")
-                            .on_hover_text(dir.display().to_string());
+                        let version = app.game_version.as_deref().unwrap_or("version unknown");
+                        ui.horizontal(|ui| {
+                            ui.spacing_mut().item_spacing.x = 6.0;
+                            ui.label("Never Die in Vain");
+                            ui.label(RichText::new(version).monospace().color(pal.dim));
+                        })
+                        .response
+                        .on_hover_text(format!(
+                            "{}\nGame version read from {}",
+                            dir.display(),
+                            game::CHANGELOG_FILE
+                        ));
                     }
                     None => {
                         ui.label(RichText::new("Game folder not found").color(pal.warn));
@@ -239,9 +244,102 @@ fn status_bar(app: &App, root: &mut egui::Ui) {
         });
 }
 
-fn matches(filter: &str, fields: &[&str]) -> bool {
-    let f = filter.trim().to_lowercase();
-    f.is_empty() || fields.iter().any(|s| s.to_lowercase().contains(&f))
+/// What the filter box searches.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum FilterField {
+    #[default]
+    All,
+    Name,
+    Version,
+    GameVersion,
+    Author,
+}
+
+impl FilterField {
+    const ALL: [FilterField; 5] = [
+        FilterField::All,
+        FilterField::Name,
+        FilterField::Version,
+        FilterField::GameVersion,
+        FilterField::Author,
+    ];
+
+    fn label(self) -> &'static str {
+        match self {
+            FilterField::All => "All fields",
+            FilterField::Name => "Name",
+            FilterField::Version => "Version",
+            FilterField::GameVersion => "Game version",
+            FilterField::Author => "Author",
+        }
+    }
+
+    fn hint(self) -> &'static str {
+        match self {
+            FilterField::All => "Filter mods: name, version, game version, author…",
+            FilterField::Name => "Filter by name…",
+            FilterField::Version => "Filter by mod version…",
+            FilterField::GameVersion => "Filter by game version, such as 0.7…",
+            FilterField::Author => "Filter by author…",
+        }
+    }
+
+    fn matches(self, filter: &str, m: &ndiv_mod_manager::manifest::ModManifest) -> bool {
+        let f = filter.trim().to_lowercase();
+        let has = |s: &str| s.to_lowercase().contains(&f);
+        f.is_empty()
+            || match self {
+                FilterField::All => [
+                    &m.name,
+                    &m.id,
+                    &m.version,
+                    &m.game_version,
+                    &m.author,
+                    &m.description,
+                ]
+                .iter()
+                .any(|s| has(s)),
+                FilterField::Name => has(&m.name) || has(&m.id),
+                FilterField::Version => has(&m.version),
+                FilterField::GameVersion => has(&m.game_version),
+                FilterField::Author => has(&m.author),
+            }
+    }
+}
+
+/// Where each column of the mod list sits in a row, shared by the header and the rows.
+struct Columns {
+    check: f32,
+    name: f32,
+    name_end: f32,
+    version_right: f32,
+    game: f32,
+    author: f32,
+    author_end: f32,
+    badge_right: f32,
+    index_right: f32,
+}
+
+impl Columns {
+    fn new(rect: egui::Rect) -> Self {
+        let index_right = rect.right() - 10.0;
+        let badge_right = rect.right() - 44.0;
+        let author_end = badge_right - 108.0;
+        let author = author_end - 130.0;
+        let game = author - 64.0;
+        let version_right = game - 18.0;
+        Self {
+            check: rect.left() + 18.0,
+            name: rect.left() + 34.0,
+            name_end: version_right - 64.0,
+            version_right,
+            game,
+            author,
+            author_end,
+            badge_right,
+            index_right,
+        }
+    }
 }
 
 /// One clickable list row. Returns the row rect and whether it was clicked.
@@ -272,19 +370,29 @@ fn mod_list(app: &mut App, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
         .show(ui, |ui| {
             ui.horizontal(|ui| {
                 caps_label(ui, "INSTALLED");
+                egui::ComboBox::from_id_salt("filter_field")
+                    .selected_text(app.filter_field.label())
+                    .width(118.0)
+                    .show_ui(ui, |ui| {
+                        for f in FilterField::ALL {
+                            ui.selectable_value(&mut app.filter_field, f, f.label());
+                        }
+                    })
+                    .response
+                    .on_hover_text("What the filter box searches");
                 let on = app
                     .mods
                     .iter()
                     .filter(|m| app.config.enabled.contains(&m.manifest.id))
                     .count();
                 let count = format!("{on}/{}", app.mods.len());
+                ui.add(
+                    egui::TextEdit::singleline(&mut app.filter)
+                        .hint_text(app.filter_field.hint())
+                        .desired_width(ui.available_width() - 48.0),
+                );
                 ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                     ui.label(RichText::new(count).monospace().color(pal.dim));
-                    ui.add(
-                        egui::TextEdit::singleline(&mut app.filter)
-                            .hint_text("Filter mods — name, id, author…")
-                            .desired_width(ui.available_width()),
-                    );
                 });
             });
         });
@@ -292,8 +400,36 @@ fn mod_list(app: &mut App, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
     ui.painter()
         .hline(r.x_range(), r.center().y, Stroke::new(1.0, pal.line));
 
+    // Column titles, on the same positions as the rows below.
+    let (head, _) = ui.allocate_exact_size(vec2(ui.available_width(), 20.0), Sense::hover());
+    let cols = Columns::new(head);
+    let p = ui.painter();
+    p.hline(
+        head.x_range(),
+        head.bottom() - 0.5,
+        Stroke::new(1.0, pal.line),
+    );
+    let y = head.center().y;
+    for (x, align, title) in [
+        (cols.name, Align2::LEFT_CENTER, "NAME"),
+        (cols.version_right, Align2::RIGHT_CENTER, "VERSION"),
+        (cols.game, Align2::LEFT_CENTER, "GAME"),
+        (cols.author, Align2::LEFT_CENTER, "AUTHOR"),
+        (cols.index_right, Align2::RIGHT_CENTER, "#"),
+    ] {
+        let g = p.layout_job(widgets::caps_job(title, 9.5, pal.faint));
+        let pos = align
+            .align_size_within_rect(
+                g.size(),
+                egui::Rect::from_center_size(egui::pos2(x, y), egui::Vec2::ZERO),
+            )
+            .min;
+        p.galley(pos, g, pal.faint);
+    }
+
     let conflicted = app.conflicted_ids();
     let missing = deploy::missing_for(&app.mods, &app.config.enabled);
+    let game_version = app.game_version.clone();
 
     egui::ScrollArea::vertical()
         .auto_shrink(false)
@@ -302,10 +438,10 @@ fn mod_list(app: &mut App, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
                 section_header(ui, "NOT IN MODS FOLDER", &missing.len().to_string());
                 for (i, id) in missing.iter().enumerate() {
                     let (rect, resp) = row(ui, i);
-                    paint_check(ui, rect.left_center() + vec2(18.0, 0.0), true);
-                    let p = ui.painter();
-                    p.text(
-                        rect.left_center() + vec2(34.0, 0.0),
+                    let cols = Columns::new(rect);
+                    paint_check(ui, egui::pos2(cols.check, rect.center().y), true);
+                    ui.painter().text(
+                        egui::pos2(cols.name, rect.center().y),
                         Align2::LEFT_CENTER,
                         id,
                         FontId::proportional(13.0),
@@ -313,7 +449,7 @@ fn mod_list(app: &mut App, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
                     );
                     paint_badge(
                         ui,
-                        rect.right_center() - vec2(44.0, 0.0),
+                        egui::pos2(cols.badge_right, rect.center().y),
                         "MISSING",
                         pal.dim,
                     );
@@ -342,91 +478,106 @@ fn mod_list(app: &mut App, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
             let mut shown = 0;
             for (n, m) in sorted.iter().enumerate() {
                 let mf = &m.manifest;
-                if !matches(
-                    &app.filter,
-                    &[&mf.name, &mf.id, &mf.author, &mf.description],
-                ) {
+                if !app.filter_field.matches(&app.filter, mf) {
                     continue;
                 }
                 let on = app.config.enabled.contains(&mf.id);
                 let (rect, resp) = row(ui, shown);
                 shown += 1;
+                let cols = Columns::new(rect);
+                let y = rect.center().y;
                 let text = if on { pal.text } else { pal.dim };
                 let sub = if on { pal.dim } else { pal.faint };
+                let fits = game_version
+                    .as_deref()
+                    .and_then(|g| game::version_fits(&mf.game_version, g));
 
-                paint_check(ui, rect.left_center() + vec2(18.0, 0.0), on);
-                let right = rect.right();
-                let idx_x = right - 10.0;
-                let badge_right = right - 44.0;
-                let author_x = badge_right - 92.0 - 130.0;
-                let version_right = author_x - 12.0;
+                paint_check(ui, egui::pos2(cols.check, y), on);
                 let p = ui.painter();
                 p.text(
-                    egui::pos2(idx_x, rect.center().y),
+                    egui::pos2(cols.index_right, y),
                     Align2::RIGHT_CENTER,
                     format!("{:02}", n + 1),
                     FontId::monospace(11.0),
                     pal.faint,
                 );
                 p.with_clip_rect(egui::Rect::from_x_y_ranges(
-                    author_x..=badge_right - 92.0,
+                    cols.author..=cols.author_end,
                     rect.y_range(),
                 ))
                 .text(
-                    egui::pos2(author_x, rect.center().y),
+                    egui::pos2(cols.author, y),
                     Align2::LEFT_CENTER,
                     &mf.author,
                     FontId::proportional(12.0),
                     sub,
                 );
-                let version = p.layout_no_wrap(mf.version.clone(), FontId::monospace(12.0), text);
-                let version_left = version_right - version.size().x;
-                p.galley(
-                    egui::pos2(version_left, rect.center().y - version.size().y / 2.0),
-                    version,
-                    text,
-                );
+                let (game_text, game_color) = match (mf.game_version.trim(), fits) {
+                    ("", _) => ("any", pal.faint),
+                    (v, Some(false)) => (v, pal.danger),
+                    (v, _) => (v, sub),
+                };
                 p.with_clip_rect(egui::Rect::from_x_y_ranges(
-                    rect.left()..=version_left - 10.0,
+                    cols.game..=cols.author - 8.0,
                     rect.y_range(),
                 ))
                 .text(
-                    rect.left_center() + vec2(34.0, 0.0),
+                    egui::pos2(cols.game, y),
+                    Align2::LEFT_CENTER,
+                    game_text,
+                    FontId::monospace(12.0),
+                    game_color,
+                );
+                p.with_clip_rect(egui::Rect::from_x_y_ranges(
+                    cols.name_end..=cols.game - 8.0,
+                    rect.y_range(),
+                ))
+                .text(
+                    egui::pos2(cols.version_right, y),
+                    Align2::RIGHT_CENTER,
+                    &mf.version,
+                    FontId::monospace(12.0),
+                    text,
+                );
+                p.with_clip_rect(egui::Rect::from_x_y_ranges(
+                    rect.left()..=cols.name_end - 8.0,
+                    rect.y_range(),
+                ))
+                .text(
+                    egui::pos2(cols.name, y),
                     Align2::LEFT_CENTER,
                     &mf.name,
                     FontId::proportional(13.5),
                     text,
                 );
+                let badge_at = egui::pos2(cols.badge_right, y);
                 if app.waiting.contains(&mf.id) {
-                    paint_badge(
-                        ui,
-                        egui::pos2(badge_right, rect.center().y),
-                        "WAITING",
-                        pal.warn,
-                    );
+                    paint_badge(ui, badge_at, "WAITING", pal.warn);
                 } else if conflicted.contains(mf.id.as_str()) {
-                    paint_badge(
-                        ui,
-                        egui::pos2(badge_right, rect.center().y),
-                        "CONFLICT",
-                        pal.danger,
-                    );
+                    paint_badge(ui, badge_at, "CONFLICT", pal.danger);
+                } else if fits == Some(false) {
+                    paint_badge(ui, badge_at, "GAME VERSION", pal.danger);
                 }
 
-                let hover = format!(
-                    "{}\n\nid: {}   game version: {}",
+                let mut hover = format!(
+                    "{}\n\nid: {}   version: {}   made for game version: {}",
                     if mf.description.is_empty() {
                         "(no description)"
                     } else {
                         &mf.description
                     },
                     mf.id,
-                    if mf.game_version.is_empty() {
-                        "any"
-                    } else {
-                        &mf.game_version
-                    },
+                    mf.version,
+                    game_text,
                 );
+                if fits == Some(false) {
+                    hover.push_str(&format!(
+                        "\n\nMade for {}. The game is {}, so the game will probably refuse it \
+                         (its MODS menu shows why).",
+                        mf.game_version.trim(),
+                        game_version.as_deref().unwrap_or("?"),
+                    ));
+                }
                 if resp.on_hover_text(hover).clicked() {
                     actions.push(Action::Toggle(mf.id.clone(), !on));
                 }
@@ -608,5 +759,43 @@ impl App {
         self.game_conflicts()
             .flat_map(|c| c.mod_ids.iter().map(String::as_str))
             .collect()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::FilterField;
+    use ndiv_mod_manager::manifest::ModManifest;
+
+    fn m(name: &str, version: &str, game: &str, author: &str) -> ModManifest {
+        ModManifest {
+            id: name.to_lowercase().replace(' ', "_"),
+            name: name.into(),
+            version: version.into(),
+            author: author.into(),
+            description: String::new(),
+            game_version: game.into(),
+        }
+    }
+
+    #[test]
+    fn each_filter_field_searches_only_its_field() {
+        let hail = m("Hailstorm", "1.2", "0.7", "moistbobo");
+        let old = m("Old Gun", "0.7", "0.6", "someone");
+        let pick = |f: FilterField, q: &str| {
+            [&hail, &old]
+                .into_iter()
+                .filter(|x| f.matches(q, x))
+                .map(|x| x.name.as_str())
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(pick(FilterField::All, ""), ["Hailstorm", "Old Gun"]);
+        assert_eq!(pick(FilterField::All, "0.7"), ["Hailstorm", "Old Gun"]);
+        assert_eq!(pick(FilterField::Version, "0.7"), ["Old Gun"]);
+        assert_eq!(pick(FilterField::GameVersion, "0.7"), ["Hailstorm"]);
+        assert_eq!(pick(FilterField::GameVersion, "0.6"), ["Old Gun"]);
+        assert_eq!(pick(FilterField::Author, "MOIST"), ["Hailstorm"]);
+        assert_eq!(pick(FilterField::Name, "gun"), ["Old Gun"]);
+        assert_eq!(pick(FilterField::Name, "moist"), Vec::<&str>::new());
     }
 }
