@@ -1,0 +1,245 @@
+//! config.json, profiles.json and the shared load/save path for every versioned JSON file.
+//! Everything lives next to the exe so the whole setup moves as one folder.
+
+use std::collections::{BTreeMap, BTreeSet};
+use std::fs;
+use std::path::{Path, PathBuf};
+
+use serde::de::DeserializeOwned;
+use serde::{Deserialize, Serialize};
+use serde_json::Value;
+
+use crate::error::{Error, Result};
+
+/// A JSON file with a `"version"` field. Bump `VERSION` and extend `migrate` to change a format.
+pub trait Versioned: Serialize + DeserializeOwned + Default {
+    const VERSION: u32;
+
+    /// Upgrades a document from version `from` to `from + 1`.
+    fn migrate(from: u32, value: Value) -> Result<Value> {
+        let _ = from;
+        Ok(value)
+    }
+}
+
+/// A missing file gives the default; an unknown future version is an error, never a guess.
+pub fn load<T: Versioned>(path: &Path) -> Result<T> {
+    let bytes = match fs::read(path) {
+        Ok(b) => b,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(T::default()),
+        Err(e) => {
+            return Err(Error::Io {
+                path: path.to_path_buf(),
+                source: e,
+            });
+        }
+    };
+    let mut value: Value = serde_json::from_slice(&bytes).map_err(|source| Error::Json {
+        path: path.to_path_buf(),
+        source,
+    })?;
+    let found = value
+        .get("version")
+        .and_then(Value::as_u64)
+        .ok_or_else(|| Error::BadVersion {
+            file: path.to_path_buf(),
+        })?;
+    if found > u64::from(T::VERSION) {
+        return Err(Error::FutureVersion {
+            file: path.to_path_buf(),
+            found,
+            supported: T::VERSION,
+        });
+    }
+    for from in (found as u32)..T::VERSION {
+        value = T::migrate(from, value)?;
+        value["version"] = Value::from(from + 1);
+    }
+    serde_json::from_value(value).map_err(|source| Error::Json {
+        path: path.to_path_buf(),
+        source,
+    })
+}
+
+/// Writes through a temporary file so a crash never leaves a half-written file.
+pub fn save<T: Versioned>(path: &Path, value: &T) -> Result<()> {
+    let json = serde_json::to_vec_pretty(value).map_err(|source| Error::Json {
+        path: path.to_path_buf(),
+        source,
+    })?;
+    let tmp = path.with_extension("json.tmp");
+    fs::write(&tmp, json).map_err(Error::io(&tmp))?;
+    fs::rename(&tmp, path).map_err(Error::io(path))
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Config {
+    pub version: u32,
+    pub game_dir: Option<PathBuf>,
+    /// Folder the mods are read from (`<id>.zip` or `<id>/`). Unset means `AppPaths::store`.
+    /// Added after config.json version 1 shipped: an older file without it loads as `None`
+    /// through `#[serde(default)]`, which is the previous behaviour, so no version bump.
+    pub mods_source: Option<PathBuf>,
+    /// Ids of the mods the user has switched on.
+    pub enabled: BTreeSet<String>,
+    /// Window theme. Added like `mods_source`: a file without it loads as `System`.
+    pub theme: ThemeChoice,
+}
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum ThemeChoice {
+    /// Follow the operating system.
+    #[default]
+    System,
+    Light,
+    Dark,
+}
+
+impl Default for Config {
+    fn default() -> Self {
+        Self {
+            version: Config::VERSION,
+            game_dir: None,
+            mods_source: None,
+            enabled: BTreeSet::new(),
+            theme: ThemeChoice::System,
+        }
+    }
+}
+
+impl Versioned for Config {
+    const VERSION: u32 = 1;
+}
+
+/// Saved sets of switches. The type and file format exist; nothing uses them yet.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Profiles {
+    pub version: u32,
+    pub profiles: BTreeMap<String, BTreeSet<String>>,
+}
+
+impl Default for Profiles {
+    fn default() -> Self {
+        Self {
+            version: Profiles::VERSION,
+            profiles: BTreeMap::new(),
+        }
+    }
+}
+
+impl Versioned for Profiles {
+    const VERSION: u32 = 1;
+}
+
+impl Config {
+    /// The folder mods are read from and dropped mods are copied into.
+    pub fn store_dir(&self, paths: &AppPaths) -> PathBuf {
+        self.mods_source
+            .clone()
+            .unwrap_or_else(|| paths.store.clone())
+    }
+}
+
+/// Where everything lives, all beside the exe.
+#[derive(Debug, Clone)]
+pub struct AppPaths {
+    pub config: PathBuf,
+    pub profiles: PathBuf,
+    pub journal: PathBuf,
+    pub store: PathBuf,
+    pub log: PathBuf,
+}
+
+impl AppPaths {
+    pub fn in_dir(dir: &Path) -> Self {
+        Self {
+            config: dir.join("config.json"),
+            profiles: dir.join("profiles.json"),
+            journal: dir.join("deployed.json"),
+            store: dir.join("store"),
+            log: dir.join("ndiv_mod_manager.log"),
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn roundtrip_and_missing_file() {
+        let t = tempfile::tempdir().unwrap();
+        let p = t.path().join("config.json");
+        assert_eq!(load::<Config>(&p).unwrap(), Config::default());
+        let mut c = Config::default();
+        c.enabled.insert("mk57".into());
+        save(&p, &c).unwrap();
+        assert_eq!(load::<Config>(&p).unwrap(), c);
+        assert!(fs::read_to_string(&p).unwrap().contains("\"version\": 1"));
+    }
+
+    #[test]
+    fn mods_source_is_optional_and_defaults_to_the_store() {
+        let t = tempfile::tempdir().unwrap();
+        let p = t.path().join("config.json");
+        fs::write(&p, r#"{"version": 1, "enabled": ["a"]}"#).unwrap();
+        let mut c = load::<Config>(&p).unwrap();
+        let paths = AppPaths::in_dir(t.path());
+        assert_eq!(c.mods_source, None);
+        assert_eq!(c.store_dir(&paths), paths.store);
+        c.mods_source = Some(PathBuf::from("elsewhere"));
+        save(&p, &c).unwrap();
+        assert_eq!(
+            load::<Config>(&p).unwrap().store_dir(&paths),
+            PathBuf::from("elsewhere")
+        );
+    }
+
+    #[test]
+    fn theme_defaults_to_system_and_roundtrips() {
+        let t = tempfile::tempdir().unwrap();
+        let p = t.path().join("config.json");
+        fs::write(&p, r#"{"version": 1, "enabled": []}"#).unwrap();
+        let mut c = load::<Config>(&p).unwrap();
+        assert_eq!(c.theme, ThemeChoice::System);
+        c.theme = ThemeChoice::Light;
+        save(&p, &c).unwrap();
+        assert!(
+            fs::read_to_string(&p)
+                .unwrap()
+                .contains("\"theme\": \"light\"")
+        );
+        assert_eq!(load::<Config>(&p).unwrap().theme, ThemeChoice::Light);
+    }
+
+    #[test]
+    fn rejects_future_version() {
+        let t = tempfile::tempdir().unwrap();
+        let p = t.path().join("config.json");
+        fs::write(&p, r#"{"version": 99, "enabled": []}"#).unwrap();
+        assert!(matches!(
+            load::<Config>(&p),
+            Err(Error::FutureVersion {
+                found: 99,
+                supported: 1,
+                ..
+            })
+        ));
+    }
+
+    #[test]
+    fn rejects_missing_version_and_tolerates_unknown_fields() {
+        let t = tempfile::tempdir().unwrap();
+        let p = t.path().join("profiles.json");
+        fs::write(&p, "{}").unwrap();
+        assert!(matches!(
+            load::<Profiles>(&p),
+            Err(Error::BadVersion { .. })
+        ));
+        fs::write(&p, r#"{"version":1,"profiles":{"a":["x"]},"extra":1}"#).unwrap();
+        assert_eq!(load::<Profiles>(&p).unwrap().profiles["a"].len(), 1);
+    }
+}

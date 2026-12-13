@@ -1,0 +1,189 @@
+//! Everything specific to Never Die in Vain. When a game update changes the mod rules, this is
+//! the only file that should need to change. Section numbers refer to
+//! `mods/MODDING_KIT/README.txt`.
+
+use std::path::{Path, PathBuf};
+
+use crate::error::{Error, Result};
+
+/// Section 1: "a FOLDER in the game's mods folder (next to NDIV.exe)".
+pub const EXE_NAME: &str = "NDIV.exe";
+
+/// Section 1: the folder the game scans for mods.
+pub const MODS_DIR: &str = "mods";
+
+/// Section 1: a mod is a folder, or a zip with this file at its root.
+pub const MANIFEST_FILE: &str = "mod.json";
+
+/// Section 3 step 6: mods ship as `.zip` ("NOT .pck: the game refuses a .pck").
+pub const ZIP_EXTENSION: &str = "zip";
+
+/// Header and "Contents": the kit folder sits in mods/ and the game ignores it (no mod.json).
+/// Section 2: `--mods-list-files` writes mods/game_files.txt. Neither is ours to touch.
+pub const RESERVED_ENTRIES: &[&str] = &["MODDING_KIT", "game_files.txt"];
+
+/// Section 1 (mod.json "id"): lower case letters, digits, - and _.
+pub fn is_valid_id(id: &str) -> bool {
+    !id.is_empty()
+        && id
+            .chars()
+            .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-' || c == '_')
+}
+
+pub fn is_reserved_entry(name: &str) -> bool {
+    RESERVED_ENTRIES
+        .iter()
+        .any(|r| r.eq_ignore_ascii_case(name))
+}
+
+/// Observed in game tests: the entry in mods/ carries the mod id (`<id>` or `<id>.zip`).
+pub fn entry_name(id: &str, is_zip: bool) -> String {
+    if is_zip {
+        format!("{id}.{ZIP_EXTENSION}")
+    } else {
+        id.to_string()
+    }
+}
+
+/// The mod id an entry in mods/ stands for: the inverse of `entry_name`.
+pub fn entry_id(name: &str) -> &str {
+    let suffix = format!(".{ZIP_EXTENSION}");
+    match name.len().checked_sub(suffix.len()) {
+        Some(at) if name.is_char_boundary(at) && name[at..].eq_ignore_ascii_case(&suffix) => {
+            &name[..at]
+        }
+        _ => name,
+    }
+}
+
+/// Section 1 lists mod.json, README.txt and CHANGELOG.txt as per-mod files; section 3 says the
+/// export also carries project.binary and Godot's caches ("that's normal, the game allows them").
+/// Two mods both having these is not a clash over a game file.
+const CONFLICT_IGNORED: &[&str] = &[
+    "mod.json",
+    "README.txt",
+    "CHANGELOG.txt",
+    "project.binary",
+    ".godot/global_script_class_cache.cfg",
+    ".godot/uid_cache.bin",
+];
+
+/// Section 3: Godot's import cache. Files here are named by content hash, so a clash means
+/// the same import twice, not two mods replacing one game file.
+const IMPORT_CACHE_PREFIX: &str = ".godot/imported/";
+
+pub fn is_conflict_ignored(path: &str) -> bool {
+    CONFLICT_IGNORED
+        .iter()
+        .any(|i| i.eq_ignore_ascii_case(path))
+}
+
+pub fn is_import_cache(path: &str) -> bool {
+    path.starts_with(IMPORT_CACHE_PREFIX)
+}
+
+/// The game sits next to the manager, or the manager sits in a subfolder of the game.
+pub fn detect_game_dir(exe_dir: &Path) -> Option<PathBuf> {
+    [Some(exe_dir), exe_dir.parent()]
+        .into_iter()
+        .flatten()
+        .find(|d| is_game_dir(d))
+        .map(Path::to_path_buf)
+}
+
+pub fn is_game_dir(dir: &Path) -> bool {
+    dir.join(EXE_NAME).is_file()
+}
+
+pub fn mods_dir(game_dir: &Path) -> PathBuf {
+    game_dir.join(MODS_DIR)
+}
+
+fn normalize_exe(p: &Path) -> String {
+    let s = p.to_string_lossy().replace('/', "\\").to_lowercase();
+    s.strip_prefix(r"\\?\").unwrap_or(&s).to_string()
+}
+
+/// Is one of `process_exes` this game's `NDIV.exe`? Compares full paths, case-insensitively, so
+/// another program with the same exe name elsewhere does not count.
+pub fn is_running<'a>(game_dir: &Path, process_exes: impl IntoIterator<Item = &'a Path>) -> bool {
+    let ours = normalize_exe(&game_dir.join(EXE_NAME));
+    process_exes
+        .into_iter()
+        .any(|exe| normalize_exe(exe) == ours)
+}
+
+/// Exe paths of every process whose path can be read.
+pub fn running_exes() -> Vec<PathBuf> {
+    use sysinfo::{ProcessRefreshKind, ProcessesToUpdate, System, UpdateKind};
+    let Ok(mut system) = System::new() else {
+        return Vec::new();
+    };
+    system.refresh_processes_specifics(
+        ProcessesToUpdate::All,
+        true,
+        ProcessRefreshKind::nothing().with_exe(UpdateKind::OnlyIfNotSet),
+    );
+    system
+        .processes()
+        .values()
+        .filter_map(|p| p.exe().map(Path::to_path_buf))
+        .collect()
+}
+
+/// Launched plainly with the game folder as working directory: launch flags change how the
+/// game starts (`--mods=<id>` gives a windowless game).
+pub fn launch(game_dir: &Path) -> Result<()> {
+    let exe = game_dir.join(EXE_NAME);
+    if !exe.is_file() {
+        return Err(Error::GameNotFound);
+    }
+    std::process::Command::new(&exe)
+        .current_dir(game_dir)
+        .spawn()
+        .map_err(Error::io(exe))?;
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn id_rules() {
+        assert!(is_valid_id("mk57"));
+        assert!(is_valid_id("my_mod-2"));
+        for bad in ["", "My", "a b", "a.b", "a/b", "ü"] {
+            assert!(!is_valid_id(bad), "{bad}");
+        }
+    }
+
+    #[test]
+    fn running_check_uses_the_full_path_case_insensitively() {
+        let game = Path::new(r"D:\Games\ndiv");
+        let procs = [
+            PathBuf::from(r"C:\Windows\explorer.exe"),
+            PathBuf::from(r"d:\GAMES\Ndiv\ndiv.EXE"),
+        ];
+        assert!(is_running(game, procs.iter().map(PathBuf::as_path)));
+        let elsewhere = [PathBuf::from(r"D:\copy\NDIV.exe")];
+        assert!(!is_running(game, elsewhere.iter().map(PathBuf::as_path)));
+        assert!(!is_running(game, []));
+    }
+
+    #[test]
+    fn entry_ids() {
+        assert_eq!(entry_id("mk57.zip"), "mk57");
+        assert_eq!(entry_id("MK57.ZIP"), "MK57");
+        assert_eq!(entry_id("folder_mod"), "folder_mod");
+        assert_eq!(entry_id("zip"), "zip");
+    }
+
+    #[test]
+    fn ignore_rules() {
+        assert!(is_conflict_ignored("mod.json"));
+        assert!(is_conflict_ignored(".godot/uid_cache.bin"));
+        assert!(!is_conflict_ignored("data/mod.json"));
+        assert!(is_import_cache(".godot/imported/x.scn"));
+    }
+}

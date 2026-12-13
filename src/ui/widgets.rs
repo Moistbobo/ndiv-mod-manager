@@ -1,0 +1,129 @@
+//! Small painted pieces shared by the panels.
+
+use eframe::egui::{self, Align2, Color32, FontId, Rect, Response, RichText, Sense, Stroke, vec2};
+
+use super::theme::Palette;
+
+/// Text laid out for painting, with its size.
+fn galley(ui: &egui::Ui, text: &str, font: FontId, color: Color32) -> std::sync::Arc<egui::Galley> {
+    ui.painter().layout_no_wrap(text.to_owned(), font, color)
+}
+
+/// A small outlined tag such as `CONFLICT`, drawn at the right edge of `rect`'s row.
+pub fn paint_badge(ui: &egui::Ui, right_center: egui::Pos2, text: &str, color: Color32) -> f32 {
+    let g = galley(ui, text, FontId::monospace(9.5), color);
+    let size = g.size() + vec2(10.0, 4.0);
+    let rect = Rect::from_center_size(right_center - vec2(size.x / 2.0, 0.0), size);
+    let p = ui.painter();
+    p.rect(
+        rect,
+        2.0,
+        color.gamma_multiply(0.14),
+        Stroke::new(1.0, color.gamma_multiply(0.7)),
+        egui::StrokeKind::Inside,
+    );
+    p.galley(rect.center() - g.size() / 2.0, g, color);
+    size.x
+}
+
+/// `INSTALLED ........ 3/5` header across the full width.
+pub fn section_header(ui: &mut egui::Ui, title: &str, right: &str) {
+    let pal = Palette::of(ui);
+    let (rect, _) = ui.allocate_exact_size(vec2(ui.available_width(), 24.0), Sense::hover());
+    let p = ui.painter();
+    p.rect_filled(rect, 0.0, pal.panel);
+    p.hline(
+        rect.x_range(),
+        rect.bottom() - 0.5,
+        Stroke::new(1.0, pal.line),
+    );
+    let g = ui.painter().layout_job(caps_job(title, 10.5, pal.dim));
+    p.galley(
+        rect.left_center() + vec2(10.0, -g.size().y / 2.0),
+        g,
+        pal.dim,
+    );
+    p.text(
+        rect.right_center() - vec2(10.0, 0.0),
+        Align2::RIGHT_CENTER,
+        right,
+        FontId::monospace(11.0),
+        pal.dim,
+    );
+}
+
+/// Small caps label in the top bar, like `PROFILE`.
+pub fn caps_label(ui: &mut egui::Ui, text: &str) {
+    let pal = Palette::of(ui);
+    ui.label(
+        RichText::new(text)
+            .size(10.5)
+            .color(pal.dim)
+            .extra_letter_spacing(1.6),
+    );
+}
+
+/// Small caps text with wide letter spacing, for painted headers.
+pub fn caps_job(text: &str, size: f32, color: Color32) -> egui::text::LayoutJob {
+    egui::text::LayoutJob::single_section(
+        text.to_owned(),
+        egui::TextFormat {
+            font_id: FontId::proportional(size),
+            color,
+            extra_letter_spacing: 1.6,
+            ..Default::default()
+        },
+    )
+}
+
+/// A rounded outline holding a short count, like `17 mods`.
+pub fn chip(ui: &mut egui::Ui, text: &str) {
+    let pal = Palette::of(ui);
+    egui::Frame::new()
+        .stroke(Stroke::new(1.0, pal.line))
+        .corner_radius(3)
+        .inner_margin(egui::Margin::symmetric(6, 2))
+        .show(ui, |ui| {
+            ui.label(RichText::new(text).size(11.0).color(pal.dim));
+        });
+}
+
+/// A coloured dot followed by a label.
+pub fn status_dot(ui: &mut egui::Ui, color: Color32, text: RichText) {
+    let (rect, _) = ui.allocate_exact_size(vec2(8.0, 12.0), Sense::hover());
+    ui.painter().circle_filled(rect.center(), 3.5, color);
+    ui.label(text);
+}
+
+/// The green call-to-action button.
+pub fn primary_button(ui: &mut egui::Ui, text: &str, enabled: bool) -> Response {
+    let pal = Palette::of(ui);
+    let button = egui::Button::new(RichText::new(text).color(pal.accent_text).strong())
+        .fill(pal.accent)
+        .stroke(Stroke::new(1.0, pal.accent.gamma_multiply(1.3)))
+        .min_size(vec2(0.0, 28.0));
+    ui.add_enabled(enabled, button)
+}
+
+/// A checkbox painted inside a row, so the whole row can be the click target.
+pub fn paint_check(ui: &egui::Ui, center: egui::Pos2, on: bool) {
+    let pal = Palette::of(ui);
+    let rect = Rect::from_center_size(center, vec2(13.0, 13.0));
+    let p = ui.painter();
+    if on {
+        p.rect_filled(rect, 2.0, pal.accent);
+        let pts = [
+            rect.left_center() + vec2(3.0, 0.0),
+            rect.center_bottom() + vec2(-1.0, -3.5),
+            rect.right_top() + vec2(-3.0, 3.5),
+        ];
+        p.line(pts.to_vec(), Stroke::new(1.8, pal.accent_text));
+    } else {
+        p.rect_stroke(
+            rect,
+            2.0,
+            Stroke::new(1.0, pal.faint),
+            egui::StrokeKind::Inside,
+        );
+    }
+}

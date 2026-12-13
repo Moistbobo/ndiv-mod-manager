@@ -1,0 +1,283 @@
+//! The manager's own copy of every mod: `store/<id>/` (folder mod) or `store/<id>.zip`.
+
+use std::fs;
+use std::path::{Path, PathBuf};
+
+use crate::error::{Error, Result};
+use crate::game;
+use crate::link::copy_dir;
+use crate::manifest::ModManifest;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ModKind {
+    Folder,
+    Zip,
+}
+
+#[derive(Debug, Clone)]
+pub struct StoreMod {
+    pub manifest: ModManifest,
+    pub kind: ModKind,
+    pub path: PathBuf,
+}
+
+impl StoreMod {
+    pub fn entry_name(&self) -> String {
+        game::entry_name(&self.manifest.id, self.kind == ModKind::Zip)
+    }
+
+    pub fn is_dir(&self) -> bool {
+        self.kind == ModKind::Folder
+    }
+
+    /// Every file in the mod, as a `/`-separated path relative to the mod root.
+    pub fn list_files(&self) -> Result<Vec<String>> {
+        match self.kind {
+            ModKind::Zip => {
+                let mut zip = open_zip(&self.path)?;
+                let mut out = Vec::new();
+                for i in 0..zip.len() {
+                    let entry = zip.by_index_raw(i).map_err(|source| Error::Zip {
+                        path: self.path.clone(),
+                        source,
+                    })?;
+                    if !entry.is_dir() {
+                        let name = entry.name().map_err(|source| Error::Zip {
+                            path: self.path.clone(),
+                            source,
+                        })?;
+                        out.push(name.into_owned());
+                    }
+                }
+                Ok(out)
+            }
+            ModKind::Folder => {
+                let mut out = Vec::new();
+                walk(&self.path, "", &mut out)?;
+                Ok(out)
+            }
+        }
+    }
+}
+
+fn walk(dir: &Path, prefix: &str, out: &mut Vec<String>) -> Result<()> {
+    for entry in fs::read_dir(dir).map_err(Error::io(dir))? {
+        let entry = entry.map_err(Error::io(dir))?;
+        let ty = entry.file_type().map_err(Error::io(entry.path()))?;
+        let rel = format!("{prefix}{}", entry.file_name().to_string_lossy());
+        if ty.is_dir() {
+            walk(&entry.path(), &format!("{rel}/"), out)?;
+        } else if ty.is_file() {
+            out.push(rel);
+        }
+    }
+    Ok(())
+}
+
+fn open_zip(path: &Path) -> Result<zip::ZipArchive<fs::File>> {
+    let file = fs::File::open(path).map_err(Error::io(path))?;
+    zip::ZipArchive::new(file).map_err(|source| Error::Zip {
+        path: path.to_path_buf(),
+        source,
+    })
+}
+
+/// Reads and validates mod.json from a folder or a zip.
+pub fn read_manifest(path: &Path) -> Result<(ModManifest, ModKind)> {
+    let not_a_mod = |reason: &str| Error::NotAMod {
+        path: path.to_path_buf(),
+        reason: reason.into(),
+    };
+    if path.is_dir() {
+        let file = path.join(game::MANIFEST_FILE);
+        if !file.is_file() {
+            return Err(not_a_mod("no mod.json in the folder"));
+        }
+        let bytes = fs::read(&file).map_err(Error::io(&file))?;
+        return Ok((ModManifest::parse(&bytes)?, ModKind::Folder));
+    }
+    let is_zip = path
+        .extension()
+        .is_some_and(|e| e.eq_ignore_ascii_case(game::ZIP_EXTENSION));
+    if !path.is_file() || !is_zip {
+        return Err(not_a_mod("expected a .zip or a folder"));
+    }
+    let mut zip = open_zip(path)?;
+    let mut entry = zip
+        .by_name(game::MANIFEST_FILE)
+        .map_err(|_| not_a_mod("no mod.json at the zip's root"))?;
+    let mut bytes = Vec::new();
+    std::io::Read::read_to_end(&mut entry, &mut bytes).map_err(Error::io(path))?;
+    Ok((ModManifest::parse(&bytes)?, ModKind::Zip))
+}
+
+pub struct Scan {
+    pub mods: Vec<StoreMod>,
+    /// Entries in the store that could not be used, with the reason.
+    pub problems: Vec<String>,
+}
+
+pub struct Store {
+    root: PathBuf,
+}
+
+impl Store {
+    pub fn new(root: impl Into<PathBuf>) -> Self {
+        Self { root: root.into() }
+    }
+
+    pub fn root(&self) -> &Path {
+        &self.root
+    }
+
+    pub fn scan(&self) -> Result<Scan> {
+        let mut scan = Scan {
+            mods: Vec::new(),
+            problems: Vec::new(),
+        };
+        if !self.root.is_dir() {
+            return Ok(scan);
+        }
+        for entry in fs::read_dir(&self.root).map_err(Error::io(&self.root))? {
+            let path = entry.map_err(Error::io(&self.root))?.path();
+            match read_manifest(&path) {
+                Ok((manifest, kind)) => {
+                    let m = StoreMod {
+                        manifest,
+                        kind,
+                        path: path.clone(),
+                    };
+                    if path.file_name().and_then(|n| n.to_str()) == Some(&m.entry_name()) {
+                        scan.mods.push(m);
+                    } else {
+                        scan.problems
+                            .push(format!("{}: name does not match mod id", path.display()));
+                    }
+                }
+                Err(e) => scan.problems.push(e.to_string()),
+            }
+        }
+        scan.mods.sort_by(|a, b| a.manifest.id.cmp(&b.manifest.id));
+        Ok(scan)
+    }
+
+    /// Validates `src` (a .zip or a folder with mod.json) and copies it into the store.
+    pub fn add(&self, src: &Path) -> Result<StoreMod> {
+        let (manifest, kind) = read_manifest(src)?;
+        let m = StoreMod {
+            path: self
+                .root
+                .join(game::entry_name(&manifest.id, kind == ModKind::Zip)),
+            manifest,
+            kind,
+        };
+        let other_kind = self
+            .root
+            .join(game::entry_name(&m.manifest.id, kind == ModKind::Folder));
+        if m.path.exists() || other_kind.exists() {
+            return Err(Error::AlreadyInStore(m.manifest.id));
+        }
+        fs::create_dir_all(&self.root).map_err(Error::io(&self.root))?;
+        match kind {
+            ModKind::Zip => fs::copy(src, &m.path)
+                .map(|_| ())
+                .map_err(Error::io(&m.path))?,
+            ModKind::Folder => copy_dir(src, &m.path)?,
+        }
+        Ok(m)
+    }
+}
+
+#[cfg(test)]
+pub(crate) mod testutil {
+    use std::io::Write;
+    use std::path::Path;
+
+    /// A zip shaped like a Godot export: mod.json plus the caches every export carries.
+    pub fn make_zip(path: &Path, id: &str, files: &[&str]) {
+        let f = std::fs::File::create(path).unwrap();
+        let mut z = zip::ZipWriter::new(f);
+        let opts = zip::write::SimpleFileOptions::default();
+        let manifest = format!(r#"{{"id":"{id}","name":"{id}","version":"1.0"}}"#);
+        let mut all: Vec<(&str, String)> = vec![
+            ("mod.json", manifest),
+            ("project.binary", "p".into()),
+            (".godot/global_script_class_cache.cfg", "c".into()),
+            (".godot/uid_cache.bin", "u".into()),
+        ];
+        all.extend(files.iter().map(|f| (*f, format!("{id}:{f}"))));
+        for (name, body) in all {
+            z.start_file(name, opts).unwrap();
+            z.write_all(body.as_bytes()).unwrap();
+        }
+        z.finish().unwrap();
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::testutil::make_zip;
+    use super::*;
+
+    #[test]
+    fn add_zip_and_folder_then_scan() {
+        let t = tempfile::tempdir().unwrap();
+        let z = t.path().join("whatever.zip");
+        make_zip(&z, "alpha", &["data/a.json"]);
+        let folder = t.path().join("src_beta");
+        fs::create_dir_all(folder.join("data")).unwrap();
+        fs::write(
+            folder.join("mod.json"),
+            r#"{"id":"beta","name":"B","version":"2"}"#,
+        )
+        .unwrap();
+        fs::write(folder.join("data/b.json"), "{}").unwrap();
+
+        let store = Store::new(t.path().join("store"));
+        let a = store.add(&z).unwrap();
+        let b = store.add(&folder).unwrap();
+        assert_eq!(a.entry_name(), "alpha.zip");
+        assert_eq!(b.entry_name(), "beta");
+        assert!(matches!(store.add(&z), Err(Error::AlreadyInStore(_))));
+
+        let scan = store.scan().unwrap();
+        assert_eq!(scan.mods.len(), 2);
+        assert!(scan.problems.is_empty());
+        assert!(
+            scan.mods[0]
+                .list_files()
+                .unwrap()
+                .contains(&"data/a.json".to_string())
+        );
+        assert_eq!(
+            scan.mods[1].list_files().unwrap(),
+            vec!["data/b.json".to_string(), "mod.json".to_string()]
+        );
+    }
+
+    #[test]
+    fn rejects_non_mods() {
+        let t = tempfile::tempdir().unwrap();
+        let store = Store::new(t.path().join("store"));
+        let empty = t.path().join("empty");
+        fs::create_dir(&empty).unwrap();
+        assert!(matches!(store.add(&empty), Err(Error::NotAMod { .. })));
+        let txt = t.path().join("a.txt");
+        fs::write(&txt, "x").unwrap();
+        assert!(matches!(store.add(&txt), Err(Error::NotAMod { .. })));
+        let badzip = t.path().join("bad.zip");
+        fs::write(&badzip, "not a zip").unwrap();
+        assert!(matches!(store.add(&badzip), Err(Error::Zip { .. })));
+    }
+
+    #[test]
+    fn scan_reports_misnamed_entries() {
+        let t = tempfile::tempdir().unwrap();
+        let root = t.path().join("store");
+        fs::create_dir(&root).unwrap();
+        make_zip(&root.join("wrong.zip"), "right", &[]);
+        let scan = Store::new(&root).scan().unwrap();
+        assert!(scan.mods.is_empty());
+        assert_eq!(scan.problems.len(), 1);
+    }
+}
