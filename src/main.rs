@@ -50,11 +50,6 @@ fn main() -> eframe::Result {
         Box::new(|cc| {
             ui::theme::install(&cc.egui_ctx);
             ui::theme::apply(&cc.egui_ctx, app.config.theme);
-            app.icon = Some(cc.egui_ctx.load_texture(
-                "app_icon",
-                egui::ColorImage::from_rgba_unmultiplied([36, 36], &ui::icon::rgba(36)),
-                egui::TextureOptions::LINEAR,
-            ));
             app.start_watch(cc.egui_ctx.clone());
             Ok(Box::new(app))
         }),
@@ -83,8 +78,6 @@ struct App {
     filter_field: ui::FilterField,
     /// The installed game's version, from its changelog.
     game_version: Option<String>,
-    /// The app icon for the top bar, loaded once the window exists.
-    icon: Option<egui::TextureHandle>,
     /// Whether the settings dialog is open.
     settings_open: bool,
     /// What the journal says is linked into the game's mods folder.
@@ -126,7 +119,6 @@ impl App {
             filter: String::new(),
             filter_field: ui::FilterField::default(),
             game_version: None,
-            icon: None,
             settings_open: false,
             deployed: Vec::new(),
         };

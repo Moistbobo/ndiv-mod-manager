@@ -24,7 +24,7 @@ link goes away. The mod itself stays where it is.
   badge when it doesn't fit: a mod made for `0.7` fits any `0.7.x`.
 - **Filter.** Search all fields, or pick one: name, version, game version or author.
 - **Light, dark or system theme.**
-- **Settings behind the gear.** The gear button next to **Launch** opens the settings: game folder,
+- **Settings behind the gear.** The gear button beside the mod count opens the settings: game folder,
   mods folder and theme.
 
 ![The manager in the light theme](docs/screenshots/light.png)
@@ -37,7 +37,7 @@ link goes away. The mod itself stays where it is.
    Vain folder, the one that contains `NDIV.exe`. You can change it later in the settings (the gear).
 3. Add mods:
    - Drop a mod `.zip` or mod folder onto the window to copy it into the mods folder, **or**
-   - Click the gear next to **Launch**, then **Change…** under **Mods folder**, and choose a folder
+   - Click the gear beside the mod count, then **Change…** under **Mods folder**, and choose a folder
      that already holds your mods.
 4. Tick the mods you want and press **Launch**. The manager links them into the game, then starts it.
 5. **The first time** a mod is linked, tick it once in the game's MODS menu and restart the game.

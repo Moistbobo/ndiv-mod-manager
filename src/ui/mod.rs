@@ -67,19 +67,6 @@ fn top_bar(app: &App, root: &mut egui::Ui, actions: &mut Vec<Action>) {
         .frame(frame)
         .show(root, |ui| {
             ui.horizontal(|ui| {
-                if let Some(icon) = &app.icon {
-                    ui.add(egui::Image::from_texture(egui::load::SizedTexture::new(
-                        icon.id(),
-                        vec2(18.0, 18.0),
-                    )));
-                }
-                ui.label(
-                    RichText::new("NDIV MOD MANAGER")
-                        .extra_letter_spacing(2.2)
-                        .size(11.5)
-                        .strong(),
-                );
-                divider(ui);
                 match &app.config.game_dir {
                     Some(dir) => {
                         let version = app.game_version.as_deref().unwrap_or("version unknown");
@@ -104,6 +91,12 @@ fn top_bar(app: &App, root: &mut egui::Ui, actions: &mut Vec<Action>) {
                 }
                 divider(ui);
                 chip(ui, &format!("{} mods", app.mods.len()));
+                if widgets::gear_button(ui)
+                    .on_hover_text("Settings: game folder, mods folder, theme")
+                    .clicked()
+                {
+                    actions.push(Action::OpenSettings);
+                }
 
                 ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                     let launch =
@@ -111,12 +104,6 @@ fn top_bar(app: &App, root: &mut egui::Ui, actions: &mut Vec<Action>) {
                             .on_hover_text("Deploy the ticked mods, then start the game");
                     if launch.clicked() {
                         actions.push(Action::Launch);
-                    }
-                    if widgets::gear_button(ui)
-                        .on_hover_text("Settings: game folder, mods folder, theme")
-                        .clicked()
-                    {
-                        actions.push(Action::OpenSettings);
                     }
                 });
             });
@@ -203,13 +190,7 @@ fn settings(app: &App, root: &egui::Ui, actions: &mut Vec<Action>) {
                 }
                 if app.config.game_dir.is_some() {
                     let version = app.game_version.as_deref().unwrap_or("unknown");
-                    ui.label(
-                        RichText::new(format!(
-                            "Game version {version}, from {}",
-                            game::CHANGELOG_FILE
-                        ))
-                        .color(pal.dim),
-                    );
+                    ui.label(RichText::new(format!("Game version {version}")).color(pal.dim));
                 }
             });
             ui.add_space(10.0);
@@ -234,12 +215,6 @@ fn settings(app: &App, root: &egui::Ui, actions: &mut Vec<Action>) {
                 {
                     actions.push(Action::DefaultModsSource);
                 }
-                let note = if app.config.mods_source.is_some() {
-                    "Your own folder. New builds here are deployed automatically."
-                } else {
-                    "Default: the store folder beside the manager."
-                };
-                ui.label(RichText::new(note).color(pal.dim));
             });
             ui.add_space(10.0);
 
@@ -258,7 +233,6 @@ fn settings(app: &App, root: &egui::Ui, actions: &mut Vec<Action>) {
                         actions.push(Action::SetTheme(choice));
                     }
                 }
-                ui.label(RichText::new("System follows the Windows setting.").color(pal.dim));
             });
             ui.add_space(12.0);
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
