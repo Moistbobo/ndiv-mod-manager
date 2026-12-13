@@ -24,6 +24,8 @@ link goes away. The mod itself stays where it is.
   badge when it doesn't fit: a mod made for `0.7` fits any `0.7.x`.
 - **Filter.** Search all fields, or pick one: name, version, game version or author.
 - **Light, dark or system theme.**
+- **Settings behind the gear.** The gear button next to **Launch** opens the settings: game folder,
+  mods folder and theme.
 
 ![The manager in the light theme](docs/screenshots/light.png)
 
@@ -31,11 +33,12 @@ link goes away. The mod itself stays where it is.
 
 1. Put `ndiv_mod_manager.exe` in a folder of its own. A subfolder of the game folder is easiest:
    the manager then finds the game by itself.
-2. Start it. If it can't find the game, click **Choose…** and select the Never Die in Vain folder,
-   the one that contains `NDIV.exe`.
+2. Start it. If it can't find the game, click **Choose…** in the top bar and select the Never Die in
+   Vain folder, the one that contains `NDIV.exe`. You can change it later in the settings (the gear).
 3. Add mods:
    - Drop a mod `.zip` or mod folder onto the window to copy it into the mods folder, **or**
-   - Click **Change…** next to **Mods folder** and choose a folder that already holds your mods.
+   - Click the gear next to **Launch**, then **Change…** under **Mods folder**, and choose a folder
+     that already holds your mods.
 4. Tick the mods you want and press **Launch**. The manager links them into the game, then starts it.
 5. **The first time** a mod is linked, tick it once in the game's MODS menu and restart the game.
    After that, ticking and unticking it in the manager is enough.

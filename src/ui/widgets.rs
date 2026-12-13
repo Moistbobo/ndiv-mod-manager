@@ -127,3 +127,18 @@ pub fn paint_check(ui: &egui::Ui, center: egui::Pos2, on: bool) {
         );
     }
 }
+
+/// A square button with a painted gear, in the text colour like the other buttons.
+pub fn gear_button(ui: &mut egui::Ui) -> Response {
+    let resp = ui.add(egui::Button::new("").min_size(vec2(30.0, 28.0)));
+    let color = ui.style().interact(&resp).fg_stroke.color;
+    let c = resp.rect.center();
+    let p = ui.painter();
+    p.circle_stroke(c, 4.2, Stroke::new(2.0, color));
+    for i in 0..8 {
+        let a = i as f32 * std::f32::consts::TAU / 8.0;
+        let d = vec2(a.cos(), a.sin());
+        p.line_segment([c + d * 5.0, c + d * 7.6], Stroke::new(2.6, color));
+    }
+    resp
+}

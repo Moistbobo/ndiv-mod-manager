@@ -85,6 +85,8 @@ struct App {
     game_version: Option<String>,
     /// The app icon for the top bar, loaded once the window exists.
     icon: Option<egui::TextureHandle>,
+    /// Whether the settings dialog is open.
+    settings_open: bool,
     /// What the journal says is linked into the game's mods folder.
     deployed: Vec<(String, LinkKind)>,
 }
@@ -125,6 +127,7 @@ impl App {
             filter_field: ui::FilterField::default(),
             game_version: None,
             icon: None,
+            settings_open: false,
             deployed: Vec::new(),
         };
         app.read_game_version();
@@ -378,6 +381,8 @@ impl App {
                 ui::theme::apply(ctx, choice);
             }
             Action::DismissErrors => self.errors.clear(),
+            Action::OpenSettings => self.settings_open = true,
+            Action::CloseSettings => self.settings_open = false,
         }
     }
 

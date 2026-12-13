@@ -5,8 +5,6 @@ pub mod icon;
 pub mod theme;
 mod widgets;
 
-use std::path::Path;
-
 use eframe::egui::{self, Align, Align2, FontId, Layout, RichText, Sense, Stroke, vec2};
 use ndiv_mod_manager::config::ThemeChoice;
 use ndiv_mod_manager::conflict::ConflictKind;
@@ -26,6 +24,8 @@ pub enum Action {
     Launch,
     SetTheme(ThemeChoice),
     DismissErrors,
+    OpenSettings,
+    CloseSettings,
 }
 
 const ROW_H: f32 = 26.0;
@@ -33,6 +33,9 @@ const ROW_H: f32 = 26.0;
 pub fn draw(app: &mut App, root: &mut egui::Ui) -> Vec<Action> {
     let mut actions = Vec::new();
     top_bar(app, root, &mut actions);
+    if app.settings_open {
+        settings(app, root, &mut actions);
+    }
     status_bar(app, root);
     egui::Panel::right("side")
         .resizable(true)
@@ -44,16 +47,6 @@ pub fn draw(app: &mut App, root: &mut egui::Ui) -> Vec<Action> {
         .frame(egui::Frame::new().fill(root.visuals().panel_fill))
         .show(root, |ui| mod_list(app, ui, &mut actions));
     actions
-}
-
-/// The last few parts of a path, which is what tells folders apart; the full path is on hover.
-fn short_path(path: &Path) -> String {
-    let parts: Vec<_> = path.components().collect();
-    if parts.len() <= 3 {
-        return path.display().to_string();
-    }
-    let tail: std::path::PathBuf = parts[parts.len() - 3..].iter().collect();
-    format!("…\\{}", tail.display())
 }
 
 fn divider(ui: &mut egui::Ui) {
@@ -110,30 +103,6 @@ fn top_bar(app: &App, root: &mut egui::Ui, actions: &mut Vec<Action>) {
                     }
                 }
                 divider(ui);
-                caps_label(ui, "MODS FOLDER");
-                ui.label(
-                    RichText::new(short_path(app.store.root()))
-                        .monospace()
-                        .size(12.0),
-                )
-                .on_hover_text(app.store.root().display().to_string());
-                if ui
-                    .button("Change…")
-                    .on_hover_text("Choose the folder your mods are built into")
-                    .clicked()
-                {
-                    actions.push(Action::PickModsSource);
-                }
-                if ui
-                    .add_enabled(
-                        app.config.mods_source.is_some(),
-                        egui::Button::new("Default"),
-                    )
-                    .on_hover_text("Use the store folder beside the manager")
-                    .clicked()
-                {
-                    actions.push(Action::DefaultModsSource);
-                }
                 chip(ui, &format!("{} mods", app.mods.len()));
 
                 ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
@@ -143,21 +112,12 @@ fn top_bar(app: &App, root: &mut egui::Ui, actions: &mut Vec<Action>) {
                     if launch.clicked() {
                         actions.push(Action::Launch);
                     }
-                    ui.add_space(6.0);
-                    for (choice, label) in [
-                        (ThemeChoice::Dark, "Dark"),
-                        (ThemeChoice::Light, "Light"),
-                        (ThemeChoice::System, "System"),
-                    ] {
-                        if ui
-                            .selectable_label(app.config.theme == choice, label)
-                            .clicked()
-                            && app.config.theme != choice
-                        {
-                            actions.push(Action::SetTheme(choice));
-                        }
+                    if widgets::gear_button(ui)
+                        .on_hover_text("Settings: game folder, mods folder, theme")
+                        .clicked()
+                    {
+                        actions.push(Action::OpenSettings);
                     }
-                    caps_label(ui, "THEME");
                 });
             });
         });
@@ -184,6 +144,131 @@ fn top_bar(app: &App, root: &mut egui::Ui, actions: &mut Vec<Action>) {
                     });
                 });
             });
+    }
+}
+
+/// The settings dialog, over a backdrop; Escape or a click outside closes it.
+fn settings(app: &App, root: &egui::Ui, actions: &mut Vec<Action>) {
+    let pal = Palette::of(root);
+    let ctx = root.ctx();
+    let frame = egui::Frame::new()
+        .fill(pal.panel)
+        .stroke(Stroke::new(1.0, pal.line))
+        .corner_radius(6)
+        .inner_margin(egui::Margin::same(18));
+    let response = egui::Modal::new(egui::Id::unique("settings"))
+        .frame(frame)
+        .show(ctx, |ui| {
+            ui.set_width(520.0);
+            ui.spacing_mut().item_spacing.y = 6.0;
+            ui.horizontal(|ui| {
+                ui.label(RichText::new("Settings").size(17.0).strong());
+                ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                    if ui.button("✕").on_hover_text("Close").clicked() {
+                        actions.push(Action::CloseSettings);
+                    }
+                });
+            });
+            ui.add_space(6.0);
+
+            let path_label = |ui: &mut egui::Ui, text: String, color| {
+                egui::Frame::new()
+                    .fill(ui.visuals().panel_fill)
+                    .stroke(Stroke::new(1.0, pal.line))
+                    .corner_radius(3)
+                    .inner_margin(egui::Margin::symmetric(8, 5))
+                    .show(ui, |ui| {
+                        ui.set_width(ui.available_width());
+                        ui.add(
+                            egui::Label::new(
+                                RichText::new(text).monospace().size(12.0).color(color),
+                            )
+                            .wrap(),
+                        );
+                    });
+            };
+
+            caps_label(ui, "GAME FOLDER");
+            match &app.config.game_dir {
+                Some(dir) => path_label(ui, dir.display().to_string(), pal.text),
+                None => path_label(ui, "Not found yet".into(), pal.warn),
+            }
+            ui.horizontal(|ui| {
+                if ui
+                    .button("Change…")
+                    .on_hover_text("Choose the folder that contains NDIV.exe")
+                    .clicked()
+                {
+                    actions.push(Action::PickGameDir);
+                }
+                if app.config.game_dir.is_some() {
+                    let version = app.game_version.as_deref().unwrap_or("unknown");
+                    ui.label(
+                        RichText::new(format!(
+                            "Game version {version}, from {}",
+                            game::CHANGELOG_FILE
+                        ))
+                        .color(pal.dim),
+                    );
+                }
+            });
+            ui.add_space(10.0);
+
+            caps_label(ui, "MODS FOLDER");
+            path_label(ui, app.store.root().display().to_string(), pal.text);
+            ui.horizontal(|ui| {
+                if ui
+                    .button("Change…")
+                    .on_hover_text("Choose the folder your mods are built into")
+                    .clicked()
+                {
+                    actions.push(Action::PickModsSource);
+                }
+                if ui
+                    .add_enabled(
+                        app.config.mods_source.is_some(),
+                        egui::Button::new("Use default"),
+                    )
+                    .on_hover_text("Use the store folder beside the manager")
+                    .clicked()
+                {
+                    actions.push(Action::DefaultModsSource);
+                }
+                let note = if app.config.mods_source.is_some() {
+                    "Your own folder. New builds here are deployed automatically."
+                } else {
+                    "Default: the store folder beside the manager."
+                };
+                ui.label(RichText::new(note).color(pal.dim));
+            });
+            ui.add_space(10.0);
+
+            caps_label(ui, "THEME");
+            ui.horizontal(|ui| {
+                for (choice, label) in [
+                    (ThemeChoice::System, "System"),
+                    (ThemeChoice::Light, "Light"),
+                    (ThemeChoice::Dark, "Dark"),
+                ] {
+                    if ui
+                        .selectable_label(app.config.theme == choice, label)
+                        .clicked()
+                        && app.config.theme != choice
+                    {
+                        actions.push(Action::SetTheme(choice));
+                    }
+                }
+                ui.label(RichText::new("System follows the Windows setting.").color(pal.dim));
+            });
+            ui.add_space(12.0);
+            ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                if widgets::primary_button(ui, "Done", true).clicked() {
+                    actions.push(Action::CloseSettings);
+                }
+            });
+        });
+    if response.should_close() {
+        actions.push(Action::CloseSettings);
     }
 }
 
