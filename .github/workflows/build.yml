@@ -1,0 +1,40 @@
+name: build
+
+on:
+  push:
+    branches: [master]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+
+      - uses: Swatinem/rust-cache@v2
+
+      - name: Check (fmt, clippy, tests)
+        shell: pwsh
+        run: ./check.ps1
+
+      - name: Build release
+        run: cargo build --release --locked
+
+      - name: Short commit id
+        id: sha
+        shell: pwsh
+        run: '"short=$("${{ github.sha }}".Substring(0, 7))" >> $env:GITHUB_OUTPUT'
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ndiv_mod_manager-${{ steps.sha.outputs.short }}
+          path: target/release/ndiv_mod_manager.exe
+          if-no-files-found: error
+          retention-days: 30
