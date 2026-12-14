@@ -41,6 +41,8 @@ pub enum Error {
     Link { kind: &'static str, reason: String },
     #[error("{path}: cannot watch for changes: {reason}")]
     Watch { path: PathBuf, reason: String },
+    #[error("{0}")]
+    Pilot(String),
     #[error("NDIV game folder not found")]
     GameNotFound,
 }

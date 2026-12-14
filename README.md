@@ -22,10 +22,19 @@ link goes away. The mod itself stays where it is.
 - **Version check.** The top bar shows the installed game's version, read from the game's
   `CHANGELOG.txt`. Each mod shows the game version it was made for, in red with a **GAME VERSION**
   badge when it doesn't fit: a mod made for `0.7` fits any `0.7.x`.
+- **Select several.** Click a row to select it, Shift+click for a range, Ctrl+click to add or remove
+  one. **Select All** and **Deselect All** sit above the list, and **Enable** and **Disable** act on
+  the selected rows.
+- **Right-click menu.** **Open file location** shows the mod or pilot in Explorer. **Delete** removes
+  it for good, after a dialog that lists every path.
 - **Filter.** Search all fields, or pick one: name, version, game version or author.
 - **Light, dark or system theme.**
-- **Settings behind the gear.** The gear button beside the mod count opens the settings: game folder,
-  mods folder and theme.
+- **Two pages.** **Mods** and **Custom Pilots** have their own tab and filter.
+- **Date added.** Both lists show when the manager first saw each item. The date stays the same when
+  a mod is rebuilt. For items you had already, it is when the file or folder was created.
+- **Refresh.** Reads the game, mods and pilots folders again. It changes no links.
+- **Settings behind the gear.** The gear button beside the tabs opens the settings: game folder, mods
+  and pilots folders, and theme.
 
 ![The manager in the light theme](docs/screenshots/light.png)
 
@@ -37,11 +46,56 @@ link goes away. The mod itself stays where it is.
    Vain folder, the one that contains `NDIV.exe`. You can change it later in the settings (the gear).
 3. Add mods:
    - Drop a mod `.zip` or mod folder onto the window to copy it into the mods folder, **or**
-   - Click the gear beside the mod count, then **Change…** under **Mods folder**, and choose a folder
+   - Click the gear beside the tabs, then **Change…** under **Mods folder**, and choose a folder
      that already holds your mods.
-4. Tick the mods you want and press **Launch**. The manager links them into the game, then starts it.
+4. Tick the boxes of the mods you want and press **Launch**. The manager links them into the game, then starts it.
 5. **The first time** a mod is linked, tick it once in the game's MODS menu and restart the game.
    After that, ticking and unticking it in the manager is enough.
+
+### Custom pilots
+
+The **Custom Pilots** tab holds your `.glb` and `.vrm` pilot models. Set their
+folder in the settings (the gear), or drop a model onto the window.
+
+- Click a row to open the pilot in the side panel. Click its box to tick it.
+- A tick takes effect at once, and the game must be closed. Pick which character the pilot
+  replaces in the game, under MODS > CUSTOM PILOTS.
+- Dropping a `.vrm` converts it in Blender into a pilot the game can animate, with its arms
+  lowered and its fingers on the game's grips. Right-click a VRM pilot and choose **Convert for
+  NDIV** to do the same for one already listed. Dropping a newer export of the same file rebuilds
+  the pilot and keeps its `pilot.json`. A pilot you did not convert is never overwritten; the new
+  one is named `<name>_ndiv`.
+- Converting needs Blender (tested with 4.4 and 5.3) and a VRM 0.x export with a humanoid rig.
+  Hair and skirt physics and facial expressions do not carry over.
+- The first tick moves a loose `name.glb` into a `name\` folder, with the `pilot.json` the game
+  keeps its settings in. The game's `custom_pilots` folder then holds a junction to it.
+- A pilot added from the game's menu shows **ADDED IN GAME**. Unticking it moves its folder into
+  your pilots folder.
+- To update a model, drop the new `name.glb` beside the `name\` folder, then untick and tick it.
+
+The side panel shows the pilot you clicked last:
+
+- **Model.** Drag to rotate, scroll to zoom, right-drag to move, double-click to reset. It shows the
+  rest pose with its base textures, without animations, facial morphs or the game's shading.
+- **Background.** The `background` text in the pilot's `pilot.json`, which the game's AI chat reads.
+  **Save** changes only that field, and needs the game closed. Unsaved text is kept while you look at
+  other pilots, and is lost if you close the manager. Saving for a loose `name.glb` moves it into a
+  `name\` folder first.
+
+The game's custom pilot folders aren't documented in the modding kit, so a game update may change
+them. This was written against 0.7.3.
+
+### Deleting
+
+**Delete** in the right-click menu can't be undone: nothing goes to the Recycle Bin. It needs the
+game closed. The dialog lists the real files, which may be your build output.
+
+- **A mod** is taken out of the game's `mods` folder, then deleted from your mods folder.
+- **A pilot** is deleted everywhere it has that name: its folder, a loose model in your pilots
+  folder, and the game's own folder if you added it from the game's menu.
+- A junction is only unlinked. What it points to is kept.
+
+Rows the filter hides are never selected, so **Enable**, **Disable** and **Delete** can't reach them.
 
 ### Things the manager can't do
 
@@ -53,7 +107,7 @@ link goes away. The mod itself stays where it is.
   first.
 
 The manager never opens or changes the game's own files. It only adds and removes entries in the
-game's `mods` folder.
+game's `mods` and `custom_pilots` folders.
 
 ## Files
 
@@ -61,8 +115,11 @@ All of these sit beside the exe, so you can move the whole setup as one folder.
 
 | File | What it holds |
 |---|---|
-| `config.json` | Game folder, mods folder, ticked mods, theme |
+| `config.json` | Game folder, mods and pilots folders, ticked mods, theme |
+| `deployed_pilots.json` | The pilot links the manager has made |
+| `custom_pilots\\` | Pilot models, unless you chose another folder |
 | `deployed.json` | The links the manager has made in the game's `mods` folder |
+| `added.json` | When each mod and pilot was first seen |
 | `store\` | Mods dropped onto the window, unless you chose another mods folder |
 | `ndiv_mod_manager.log` | A log of everything the manager did |
 
@@ -100,6 +157,9 @@ mods first:
 $env:NDIV_MODS_DIR = "C:\path\to\mods"; cargo test -- --ignored
 ```
 
+Every push to `master` runs the same checks on GitHub Actions and builds the exe. To download it, open
+the run in the Actions tab and look under Artifacts. Each build is kept for 30 days.
+
 ### Code layout
 
 | Module | Role |
@@ -108,7 +168,11 @@ $env:NDIV_MODS_DIR = "C:\path\to\mods"; cargo test -- --ignored
 | `store.rs`, `manifest.rs` | Reading mods and their `mod.json` |
 | `deploy.rs` | Plans the links (a pure function), then applies them through the journal |
 | `link.rs` | Junctions, hard links and copies, and recognising them later |
+| `pilots.rs` | Listing custom pilots and switching them on and off |
+| `convert.rs`, `converter/` | Turning a VRM avatar into a pilot with Blender |
 | `conflict.rs` | Files replaced by more than one mod |
 | `watch.rs` | Noticing finished builds in the mods folder |
 | `config.rs` | Versioned JSON files, saved atomically |
-| `ui/` | The window, the themes and small painted widgets |
+| `model.rs` | Reading a `.glb` or `.vrm` into triangles for the preview |
+| `added.rs` | The dates mods and pilots were first seen |
+| `ui/` | The window, the themes, row selection and small painted widgets |

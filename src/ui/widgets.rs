@@ -76,18 +76,6 @@ pub fn caps_job(text: &str, size: f32, color: Color32) -> egui::text::LayoutJob 
     )
 }
 
-/// A rounded outline holding a short count, like `17 mods`.
-pub fn chip(ui: &mut egui::Ui, text: &str) {
-    let pal = Palette::of(ui);
-    egui::Frame::new()
-        .stroke(Stroke::new(1.0, pal.line))
-        .corner_radius(3)
-        .inner_margin(egui::Margin::symmetric(6, 2))
-        .show(ui, |ui| {
-            ui.label(RichText::new(text).size(11.0).color(pal.dim));
-        });
-}
-
 /// A coloured dot followed by a label.
 pub fn status_dot(ui: &mut egui::Ui, color: Color32, text: RichText) {
     let (rect, _) = ui.allocate_exact_size(vec2(8.0, 12.0), Sense::hover());

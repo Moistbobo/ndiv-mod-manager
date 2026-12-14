@@ -81,6 +81,10 @@ pub struct Config {
     /// Added after config.json version 1 shipped: an older file without it loads as `None`
     /// through `#[serde(default)]`, which is the previous behaviour, so no version bump.
     pub mods_source: Option<PathBuf>,
+    /// Folder the custom pilots are read from. Unset means `AppPaths::pilots`.
+    pub pilots_source: Option<PathBuf>,
+    /// The Blender that converts VRM avatars. Unset means the newest one installed.
+    pub blender: Option<PathBuf>,
     /// Ids of the mods the user has switched on.
     pub enabled: BTreeSet<String>,
     /// Window theme. Added like `mods_source`: a file without it loads as `System`.
@@ -103,6 +107,8 @@ impl Default for Config {
             version: Config::VERSION,
             game_dir: None,
             mods_source: None,
+            pilots_source: None,
+            blender: None,
             enabled: BTreeSet::new(),
             theme: ThemeChoice::System,
         }
@@ -141,6 +147,19 @@ impl Config {
             .clone()
             .unwrap_or_else(|| paths.store.clone())
     }
+
+    pub fn blender_exe(&self) -> Option<PathBuf> {
+        self.blender.clone().or_else(|| {
+            let program_files = std::env::var_os("ProgramFiles")?;
+            crate::convert::newest_blender(Path::new(&program_files))
+        })
+    }
+
+    pub fn pilots_dir(&self, paths: &AppPaths) -> PathBuf {
+        self.pilots_source
+            .clone()
+            .unwrap_or_else(|| paths.pilots.clone())
+    }
 }
 
 /// Where everything lives, all beside the exe.
@@ -148,8 +167,11 @@ impl Config {
 pub struct AppPaths {
     pub config: PathBuf,
     pub profiles: PathBuf,
+    pub added: PathBuf,
     pub journal: PathBuf,
     pub store: PathBuf,
+    pub pilots: PathBuf,
+    pub pilot_journal: PathBuf,
     pub log: PathBuf,
 }
 
@@ -158,8 +180,11 @@ impl AppPaths {
         Self {
             config: dir.join("config.json"),
             profiles: dir.join("profiles.json"),
+            added: dir.join("added.json"),
             journal: dir.join("deployed.json"),
             store: dir.join("store"),
+            pilots: dir.join("custom_pilots"),
+            pilot_journal: dir.join("deployed_pilots.json"),
             log: dir.join("ndiv_mod_manager.log"),
         }
     }

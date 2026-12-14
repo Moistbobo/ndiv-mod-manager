@@ -2,25 +2,55 @@
 //! user does comes back as an `Action` for `App::act` to carry out.
 
 pub mod icon;
+mod pilot_pane;
+mod pilots;
+mod preview;
+mod selection;
 pub mod theme;
 mod widgets;
 
+use std::collections::{BTreeMap, BTreeSet};
+use std::path::PathBuf;
+
 use eframe::egui::{self, Align, Align2, FontId, Layout, RichText, Sense, Stroke, vec2};
+use ndiv_mod_manager::added;
 use ndiv_mod_manager::config::ThemeChoice;
 use ndiv_mod_manager::conflict::ConflictKind;
 use ndiv_mod_manager::deploy;
 use ndiv_mod_manager::game;
 use ndiv_mod_manager::link::LinkKind;
+use ndiv_mod_manager::pilots::PilotState;
 
-use crate::App;
+use crate::{App, Tab};
+pub use pilot_pane::PilotPane;
+pub use selection::Selection;
 use theme::Palette;
-use widgets::{caps_label, chip, paint_badge, paint_check, section_header, status_dot};
+use widgets::{caps_label, paint_badge, paint_check, section_header, status_dot};
 
 pub enum Action {
-    Toggle(String, bool),
+    /// Mod ids to tick or untick.
+    SetMods(Vec<String>, bool),
+    ShowTab(Tab),
+    Refresh,
     PickGameDir,
     PickModsSource,
     DefaultModsSource,
+    /// Pilot names to switch on or off.
+    SetPilots(Vec<String>, bool),
+    OpenLocation(PathBuf),
+    /// Mod entry names, or pilot keys, on the given page.
+    AskDelete(Tab, Vec<String>),
+    ConfirmDelete,
+    CancelDelete,
+    SelectPilot(String),
+    SaveBackground,
+    RevertBackground,
+    PickPilotsSource,
+    DefaultPilotsSource,
+    /// A `.vrm` to turn into a pilot the game can animate.
+    Convert(PathBuf),
+    PickBlender,
+    DefaultBlender,
     Launch,
     SetTheme(ThemeChoice),
     DismissErrors,
@@ -29,6 +59,8 @@ pub enum Action {
 }
 
 const ROW_H: f32 = 26.0;
+const LIST_MIN_W: f32 = 730.0;
+const PILOT_LIST_MIN_W: f32 = 420.0;
 
 pub fn draw(app: &mut App, root: &mut egui::Ui) -> Vec<Action> {
     let mut actions = Vec::new();
@@ -36,16 +68,35 @@ pub fn draw(app: &mut App, root: &mut egui::Ui) -> Vec<Action> {
     if app.settings_open {
         settings(app, root, &mut actions);
     }
+    if app.pending_delete.is_some() {
+        delete_dialog(app, root, &mut actions);
+    }
     status_bar(app, root);
-    egui::Panel::right("side")
-        .resizable(true)
-        .default_size(420.0)
-        .size_range(280.0..=700.0)
-        .frame(egui::Frame::new().fill(root.visuals().panel_fill))
-        .show(root, |ui| side_pane(app, ui));
+    let page = egui::Frame::new().fill(root.visuals().panel_fill);
+    if app.tab == Tab::Mods {
+        // The list keeps the width its columns need.
+        let widest = (root.available_width() - LIST_MIN_W).clamp(280.0, 700.0);
+        egui::Panel::right("side")
+            .resizable(true)
+            .default_size(420.0)
+            .size_range(280.0..=widest)
+            .frame(page)
+            .show(root, |ui| side_pane(app, ui));
+    } else {
+        let widest = (root.available_width() - PILOT_LIST_MIN_W).max(320.0);
+        egui::Panel::right("pilot_pane")
+            .resizable(true)
+            .default_size(460.0)
+            .size_range(320.0..=widest)
+            .frame(page)
+            .show(root, |ui| pilot_pane::show(app, ui, &mut actions));
+    }
     egui::CentralPanel::default()
-        .frame(egui::Frame::new().fill(root.visuals().panel_fill))
-        .show(root, |ui| mod_list(app, ui, &mut actions));
+        .frame(page)
+        .show(root, |ui| match app.tab {
+            Tab::Mods => mod_list(app, ui, &mut actions),
+            Tab::Pilots => pilots::page(app, ui, &mut actions),
+        });
     actions
 }
 
@@ -90,12 +141,35 @@ fn top_bar(app: &App, root: &mut egui::Ui, actions: &mut Vec<Action>) {
                     }
                 }
                 divider(ui);
-                chip(ui, &format!("{} mods", app.mods.len()));
+                let on = app
+                    .pilot_list
+                    .iter()
+                    .filter(|p| p.state != PilotState::Off)
+                    .count();
+                for (tab, label) in [
+                    (Tab::Mods, format!("Mods ({})", app.mods.len())),
+                    (
+                        Tab::Pilots,
+                        format!("Custom Pilots ({on}/{})", app.pilot_list.len()),
+                    ),
+                ] {
+                    if ui.selectable_label(app.tab == tab, label).clicked() {
+                        actions.push(Action::ShowTab(tab));
+                    }
+                }
+                divider(ui);
                 if widgets::gear_button(ui)
-                    .on_hover_text("Settings: game folder, mods folder, theme")
+                    .on_hover_text("Settings: game folder, mods and pilots folders, theme")
                     .clicked()
                 {
                     actions.push(Action::OpenSettings);
+                }
+                if ui
+                    .add(egui::Button::new("Refresh").min_size(vec2(0.0, 28.0)))
+                    .on_hover_text("Read the game, mods and custom pilots folders again")
+                    .clicked()
+                {
+                    actions.push(Action::Refresh);
                 }
 
                 ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
@@ -218,6 +292,56 @@ fn settings(app: &App, root: &egui::Ui, actions: &mut Vec<Action>) {
             });
             ui.add_space(10.0);
 
+            caps_label(ui, "CUSTOM PILOTS FOLDER");
+            let pilots = app.config.pilots_dir(&app.paths);
+            path_label(ui, pilots.display().to_string(), pal.text);
+            ui.horizontal(|ui| {
+                if ui
+                    .button("Change…")
+                    .on_hover_text("Choose the folder your .glb and .vrm models are in")
+                    .clicked()
+                {
+                    actions.push(Action::PickPilotsSource);
+                }
+                if ui
+                    .add_enabled(
+                        app.config.pilots_source.is_some(),
+                        egui::Button::new("Use default"),
+                    )
+                    .on_hover_text("Use the custom_pilots folder beside the manager")
+                    .clicked()
+                {
+                    actions.push(Action::DefaultPilotsSource);
+                }
+            });
+            ui.add_space(10.0);
+
+            caps_label(ui, "BLENDER (CONVERTS VRM AVATARS)");
+            match app.config.blender_exe() {
+                Some(exe) => path_label(ui, exe.display().to_string(), pal.text),
+                None => path_label(ui, "Not found".into(), pal.warn),
+            }
+            ui.horizontal(|ui| {
+                if ui
+                    .button("Change…")
+                    .on_hover_text("Choose blender.exe")
+                    .clicked()
+                {
+                    actions.push(Action::PickBlender);
+                }
+                if ui
+                    .add_enabled(
+                        app.config.blender.is_some(),
+                        egui::Button::new("Use default"),
+                    )
+                    .on_hover_text("Use the newest Blender in Program Files")
+                    .clicked()
+                {
+                    actions.push(Action::DefaultBlender);
+                }
+            });
+            ui.add_space(10.0);
+
             caps_label(ui, "THEME");
             ui.horizontal(|ui| {
                 for (choice, label) in [
@@ -243,6 +367,74 @@ fn settings(app: &App, root: &egui::Ui, actions: &mut Vec<Action>) {
         });
     if response.should_close() {
         actions.push(Action::CloseSettings);
+    }
+}
+
+/// The "are you sure" dialog; Escape or a click outside cancels.
+fn delete_dialog(app: &App, root: &egui::Ui, actions: &mut Vec<Action>) {
+    let Some(pending) = &app.pending_delete else {
+        return;
+    };
+    let pal = Palette::of(root);
+    let frame = egui::Frame::new()
+        .fill(pal.panel)
+        .stroke(Stroke::new(1.0, pal.line))
+        .corner_radius(6)
+        .inner_margin(egui::Margin::same(18));
+    let noun = match pending.tab {
+        Tab::Mods => "mods",
+        Tab::Pilots => "pilots",
+    };
+    let title = match pending.items.as_slice() {
+        [one] => format!("Delete {}?", one.name),
+        many => format!("Delete {} {noun}?", many.len()),
+    };
+    let response = egui::Modal::new(egui::Id::unique("delete"))
+        .frame(frame)
+        .show(root.ctx(), |ui| {
+            ui.set_width(520.0);
+            ui.spacing_mut().item_spacing.y = 6.0;
+            ui.label(RichText::new(title).size(17.0).strong());
+            ui.label(
+                RichText::new(
+                    "This cannot be undone. The files are permanently deleted, not moved to the \
+                     Recycle Bin.",
+                )
+                .color(pal.danger),
+            );
+            egui::ScrollArea::vertical()
+                .max_height(240.0)
+                .show(ui, |ui| {
+                    ui.set_width(ui.available_width());
+                    for item in &pending.items {
+                        ui.label(RichText::new(&item.name).strong());
+                        for path in &item.paths {
+                            let text = RichText::new(path.display().to_string())
+                                .monospace()
+                                .size(11.5)
+                                .color(pal.dim);
+                            ui.add(egui::Label::new(text).wrap());
+                        }
+                    }
+                });
+            ui.add_space(6.0);
+            ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                let delete = egui::Button::new(RichText::new("Delete").color(pal.panel).strong())
+                    .fill(pal.danger)
+                    .min_size(vec2(0.0, 28.0));
+                if ui.add(delete).clicked() {
+                    actions.push(Action::ConfirmDelete);
+                }
+                if ui
+                    .add(egui::Button::new("Cancel").min_size(vec2(0.0, 28.0)))
+                    .clicked()
+                {
+                    actions.push(Action::CancelDelete);
+                }
+            });
+        });
+    if response.should_close() {
+        actions.push(Action::CancelDelete);
     }
 }
 
@@ -375,6 +567,7 @@ struct Columns {
     game: f32,
     author: f32,
     author_end: f32,
+    added: f32,
     badge_right: f32,
     index_right: f32,
 }
@@ -383,8 +576,9 @@ impl Columns {
     fn new(rect: egui::Rect) -> Self {
         let index_right = rect.right() - 10.0;
         let badge_right = rect.right() - 44.0;
-        let author_end = badge_right - 108.0;
-        let author = author_end - 130.0;
+        let added = badge_right - 190.0;
+        let author_end = added - 10.0;
+        let author = author_end - 110.0;
         let game = author - 64.0;
         let version_right = game - 18.0;
         Self {
@@ -395,6 +589,7 @@ impl Columns {
             game,
             author,
             author_end,
+            added,
             badge_right,
             index_right,
         }
@@ -403,8 +598,18 @@ impl Columns {
 
 /// One clickable list row. Returns the row rect and whether it was clicked.
 fn row(ui: &mut egui::Ui, index: usize) -> (egui::Rect, egui::Response) {
+    keyed_row(ui, index, index)
+}
+
+/// A row whose clicks and menu belong to `key`, wherever in the list it moves to.
+fn keyed_row(
+    ui: &mut egui::Ui,
+    index: usize,
+    key: impl std::hash::Hash + std::fmt::Debug,
+) -> (egui::Rect, egui::Response) {
     let pal = Palette::of(ui);
-    let (rect, resp) = ui.allocate_exact_size(vec2(ui.available_width(), ROW_H), Sense::click());
+    let (_, rect) = ui.allocate_space(vec2(ui.available_width(), ROW_H));
+    let resp = ui.interact(rect, ui.scope_id().with(("row", key)), Sense::click());
     let p = ui.painter();
     if resp.hovered() {
         p.rect_filled(rect, 0.0, pal.hover);
@@ -417,6 +622,153 @@ fn row(ui: &mut egui::Ui, index: usize) -> (egui::Rect, egui::Response) {
         Stroke::new(1.0, pal.line.gamma_multiply(0.5)),
     );
     (rect, resp)
+}
+
+/// The tint of a selected row.
+fn paint_selected(ui: &egui::Ui, rect: egui::Rect) {
+    let pal = Palette::of(ui);
+    ui.painter()
+        .rect_filled(rect, 0.0, pal.accent.gamma_multiply(0.18));
+}
+
+/// The checkbox's part of a row. Add it after the row, so a click on the box does not also select.
+fn tick_box(ui: &mut egui::Ui, row: egui::Rect, name_x: f32, key: &str) -> egui::Response {
+    let area = egui::Rect::from_min_max(row.min, egui::pos2(name_x - 4.0, row.max.y));
+    ui.interact(area, ui.scope_id().with(("tick", key)), Sense::click())
+}
+
+enum MenuChoice {
+    Convert,
+    Open,
+    Delete,
+}
+
+/// The right-click menu of a row. `selected` is how many rows Delete would take.
+fn row_menu(
+    response: &egui::Response,
+    selected: usize,
+    noun: &str,
+    convertible: bool,
+) -> Option<MenuChoice> {
+    let mut choice = None;
+    response.context_menu(|ui| {
+        if convertible && ui.button("Convert for NDIV").clicked() {
+            choice = Some(MenuChoice::Convert);
+            ui.close();
+        }
+        if ui.button("Open file location").clicked() {
+            choice = Some(MenuChoice::Open);
+            ui.close();
+        }
+        let delete = if selected > 1 {
+            format!("Delete {selected} {noun}…")
+        } else {
+            "Delete".to_owned()
+        };
+        if ui.button(delete).clicked() {
+            choice = Some(MenuChoice::Delete);
+            ui.close();
+        }
+    });
+    choice
+}
+
+/// Select All, Deselect All, and Enable or Disable for the selected rows. `shown` is the rows on
+/// screen. Returns the choice of Enable (true) or Disable.
+fn selection_bar(
+    ui: &mut egui::Ui,
+    selection: &mut Selection,
+    shown: &[String],
+    can_switch: bool,
+) -> Option<bool> {
+    let pal = Palette::of(ui);
+    selection.retain(shown);
+    let mut choice = None;
+    egui::Frame::new()
+        .fill(pal.panel)
+        .inner_margin(egui::Margin {
+            left: 10,
+            right: 10,
+            top: 0,
+            bottom: 6,
+        })
+        .show(ui, |ui| {
+            ui.horizontal(|ui| {
+                ui.spacing_mut().item_spacing.x = 8.0;
+                if ui
+                    .add_enabled(!shown.is_empty(), egui::Button::new("Select All"))
+                    .clicked()
+                {
+                    selection.all(shown);
+                }
+                if ui
+                    .add_enabled(!selection.is_empty(), egui::Button::new("Deselect All"))
+                    .clicked()
+                {
+                    selection.clear();
+                }
+                ui.label(RichText::new(format!("{} selected", selection.len())).color(pal.dim));
+                ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                    let any = !selection.is_empty() && can_switch;
+                    if ui.add_enabled(any, egui::Button::new("Disable")).clicked() {
+                        choice = Some(false);
+                    }
+                    if ui.add_enabled(any, egui::Button::new("Enable")).clicked() {
+                        choice = Some(true);
+                    }
+                });
+            });
+        });
+    choice
+}
+
+/// The rule under a list's toolbar, then its column titles on the same positions as the rows.
+fn column_titles(
+    ui: &mut egui::Ui,
+    titles: impl FnOnce(egui::Rect) -> Vec<(f32, Align2, &'static str)>,
+) {
+    let pal = Palette::of(ui);
+    let (r, _) = ui.allocate_exact_size(vec2(ui.available_width(), 1.0), Sense::hover());
+    ui.painter()
+        .hline(r.x_range(), r.center().y, Stroke::new(1.0, pal.line));
+    let (head, _) = ui.allocate_exact_size(vec2(ui.available_width(), 20.0), Sense::hover());
+    let p = ui.painter();
+    p.hline(
+        head.x_range(),
+        head.bottom() - 0.5,
+        Stroke::new(1.0, pal.line),
+    );
+    let y = head.center().y;
+    for (x, align, title) in titles(head) {
+        let g = p.layout_job(widgets::caps_job(title, 9.5, pal.faint));
+        let pos = align
+            .align_size_within_rect(
+                g.size(),
+                egui::Rect::from_center_size(egui::pos2(x, y), egui::Vec2::ZERO),
+            )
+            .min;
+        p.galley(pos, g, pal.faint);
+    }
+}
+
+/// The ADDED cell; blank when the date isn't known.
+fn paint_added(
+    ui: &egui::Ui,
+    x: f32,
+    y: f32,
+    dates: Option<&BTreeMap<String, u64>>,
+    key: &str,
+    color: egui::Color32,
+) {
+    if let Some(secs) = dates.and_then(|d| d.get(key)) {
+        ui.painter().text(
+            egui::pos2(x, y),
+            Align2::LEFT_CENTER,
+            added::date(*secs),
+            FontId::monospace(12.0),
+            color,
+        );
+    }
 }
 
 fn mod_list(app: &mut App, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
@@ -455,36 +807,35 @@ fn mod_list(app: &mut App, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
                 });
             });
         });
-    let (r, _) = ui.allocate_exact_size(vec2(ui.available_width(), 1.0), Sense::hover());
-    ui.painter()
-        .hline(r.x_range(), r.center().y, Stroke::new(1.0, pal.line));
 
-    // Column titles, on the same positions as the rows below.
-    let (head, _) = ui.allocate_exact_size(vec2(ui.available_width(), 20.0), Sense::hover());
-    let cols = Columns::new(head);
-    let p = ui.painter();
-    p.hline(
-        head.x_range(),
-        head.bottom() - 0.5,
-        Stroke::new(1.0, pal.line),
-    );
-    let y = head.center().y;
-    for (x, align, title) in [
-        (cols.name, Align2::LEFT_CENTER, "NAME"),
-        (cols.version_right, Align2::RIGHT_CENTER, "VERSION"),
-        (cols.game, Align2::LEFT_CENTER, "GAME"),
-        (cols.author, Align2::LEFT_CENTER, "AUTHOR"),
-        (cols.index_right, Align2::RIGHT_CENTER, "#"),
-    ] {
-        let g = p.layout_job(widgets::caps_job(title, 9.5, pal.faint));
-        let pos = align
-            .align_size_within_rect(
-                g.size(),
-                egui::Rect::from_center_size(egui::pos2(x, y), egui::Vec2::ZERO),
-            )
-            .min;
-        p.galley(pos, g, pal.faint);
+    let mut sorted: Vec<_> = app.mods.iter().collect();
+    sorted.sort_by_key(|m| m.manifest.name.to_lowercase());
+    // Each row with its number among all mods, which the filter does not change.
+    let shown: Vec<_> = sorted
+        .into_iter()
+        .enumerate()
+        .filter(|(_, m)| app.filter_field.matches(&app.filter, &m.manifest))
+        .collect();
+    let keys: Vec<String> = shown.iter().map(|(_, m)| m.entry_name()).collect();
+    if let Some(on) = selection_bar(ui, &mut app.mod_selection, &keys, true) {
+        let ids = shown
+            .iter()
+            .filter(|(_, m)| app.mod_selection.contains(&m.entry_name()))
+            .map(|(_, m)| m.manifest.id.clone())
+            .collect();
+        actions.push(Action::SetMods(ids, on));
     }
+    column_titles(ui, |head| {
+        let cols = Columns::new(head);
+        vec![
+            (cols.name, Align2::LEFT_CENTER, "NAME"),
+            (cols.version_right, Align2::RIGHT_CENTER, "VERSION"),
+            (cols.game, Align2::LEFT_CENTER, "GAME"),
+            (cols.author, Align2::LEFT_CENTER, "AUTHOR"),
+            (cols.added, Align2::LEFT_CENTER, "ADDED"),
+            (cols.index_right, Align2::RIGHT_CENTER, "#"),
+        ]
+    });
 
     let conflicted = app.conflicted_ids();
     let missing = deploy::missing_for(&app.mods, &app.config.enabled);
@@ -516,7 +867,7 @@ fn mod_list(app: &mut App, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
                         "Ticked, but not in the mods folder right now. Click to untick it.",
                     );
                     if resp.clicked() {
-                        actions.push(Action::Toggle(id.clone(), false));
+                        actions.push(Action::SetMods(vec![id.clone()], false));
                     }
                 }
             }
@@ -532,17 +883,13 @@ fn mod_list(app: &mut App, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
                     );
                 });
             }
-            let mut sorted: Vec<_> = app.mods.iter().collect();
-            sorted.sort_by_key(|m| m.manifest.name.to_lowercase());
-            let mut shown = 0;
-            for (n, m) in sorted.iter().enumerate() {
+            for (i, ((n, m), key)) in shown.iter().zip(&keys).enumerate() {
                 let mf = &m.manifest;
-                if !app.filter_field.matches(&app.filter, mf) {
-                    continue;
-                }
                 let on = app.config.enabled.contains(&mf.id);
-                let (rect, resp) = row(ui, shown);
-                shown += 1;
+                let (rect, resp) = keyed_row(ui, i, key);
+                if app.mod_selection.contains(key) {
+                    paint_selected(ui, rect);
+                }
                 let cols = Columns::new(rect);
                 let y = rect.center().y;
                 let text = if on { pal.text } else { pal.dim };
@@ -571,6 +918,15 @@ fn mod_list(app: &mut App, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
                     FontId::proportional(12.0),
                     sub,
                 );
+                paint_added(
+                    ui,
+                    cols.added,
+                    y,
+                    app.added.as_ref().map(|a| &a.mods),
+                    &mf.id,
+                    sub,
+                );
+                let p = ui.painter();
                 let (game_text, game_color) = match (mf.game_version.trim(), fits) {
                     ("", _) => ("any", pal.faint),
                     (v, Some(false)) => (v, pal.danger),
@@ -637,11 +993,32 @@ fn mod_list(app: &mut App, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
                         game_version.as_deref().unwrap_or("?"),
                     ));
                 }
-                if resp.on_hover_text(hover).clicked() {
-                    actions.push(Action::Toggle(mf.id.clone(), !on));
+                let tick = tick_box(ui, rect, cols.name, key);
+                if tick.clicked() {
+                    actions.push(Action::SetMods(vec![mf.id.clone()], !on));
+                }
+                let resp = resp.on_hover_text(hover);
+                if resp.clicked() {
+                    let held = ui.input(|i| i.modifiers);
+                    app.mod_selection
+                        .click(key, &keys, held.shift, held.command);
+                }
+                let resp = resp | tick;
+                if resp.secondary_clicked() {
+                    app.mod_selection.context(key);
+                }
+                match row_menu(&resp, app.mod_selection.len(), "mods", false) {
+                    Some(MenuChoice::Convert) => {}
+                    Some(MenuChoice::Open) => {
+                        actions.push(Action::OpenLocation(m.path.clone()));
+                    }
+                    Some(MenuChoice::Delete) => {
+                        actions.push(Action::AskDelete(Tab::Mods, app.mod_selection.keys()));
+                    }
+                    None => {}
                 }
             }
-            if shown == 0 && !app.mods.is_empty() {
+            if shown.is_empty() && !app.mods.is_empty() {
                 ui.add_space(12.0);
                 ui.vertical_centered(|ui| {
                     ui.label(RichText::new("No mods match the filter.").color(pal.dim));
@@ -793,16 +1170,29 @@ fn side_pane(app: &App, ui: &mut egui::Ui) {
                 .inner_margin(egui::Margin::symmetric(10, 8))
                 .show(ui, |ui| {
                     ui.spacing_mut().item_spacing.y = 4.0;
-                    for line in [
+                    help_lines(
+                        ui,
+                        &[
                         "Drop a .zip or mod folder onto this window to add it to the mods folder.",
                         "Tick a mod and press Launch to link it into the game.",
+                        "Click a row to select it, with Shift or Ctrl for more. Right-click to find or delete it.",
                         "A mod linked for the first time must be ticked once in the game's MODS menu, then restart the game.",
                         "Load order is set in the game's MODS menu: the mod lower in that list wins a conflict.",
-                    ] {
-                        ui.label(RichText::new(format!("•  {line}")).color(pal.dim).size(12.0));
-                    }
+                    ],
+                    );
                 });
         });
+}
+
+fn help_lines(ui: &mut egui::Ui, lines: &[&str]) {
+    let pal = Palette::of(ui);
+    for line in lines {
+        ui.label(
+            RichText::new(format!("•  {line}"))
+                .color(pal.dim)
+                .size(12.0),
+        );
+    }
 }
 
 impl App {
@@ -814,9 +1204,9 @@ impl App {
             .filter(|c| c.kind == ConflictKind::GameFile)
     }
 
-    fn conflicted_ids(&self) -> std::collections::BTreeSet<&str> {
+    fn conflicted_ids(&self) -> BTreeSet<String> {
         self.game_conflicts()
-            .flat_map(|c| c.mod_ids.iter().map(String::as_str))
+            .flat_map(|c| c.mod_ids.iter().cloned())
             .collect()
     }
 }

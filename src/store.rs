@@ -5,7 +5,7 @@ use std::path::{Path, PathBuf};
 
 use crate::error::{Error, Result};
 use crate::game;
-use crate::link::copy_dir;
+use crate::link::{copy_dir, delete_path};
 use crate::manifest::ModManifest;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -159,6 +159,17 @@ impl Store {
         }
         scan.mods.sort_by(|a, b| a.manifest.id.cmp(&b.manifest.id));
         Ok(scan)
+    }
+
+    /// Deletes the mod's own file or folder from the store, for good.
+    pub fn delete(&self, m: &StoreMod) -> Result<()> {
+        if m.path.parent() != Some(self.root.as_path()) {
+            return Err(Error::NotAMod {
+                path: m.path.clone(),
+                reason: "not in the mods folder".into(),
+            });
+        }
+        delete_path(&m.path)
     }
 
     /// Validates `src` (a .zip or a folder with mod.json) and copies it into the store.

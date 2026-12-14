@@ -432,6 +432,26 @@ impl Deployment {
         }
     }
 
+    /// Takes these entries out of mods/ and changes nothing else. A name the journal does not
+    /// have is not ours, and stays.
+    pub fn unlink(&self, names: &BTreeSet<String>) -> Result<ApplyReport> {
+        let mut journal = self.load_journal()?;
+        self.recover(&mut journal)?;
+        let actions: Vec<Action> = names
+            .iter()
+            .filter(|n| journal.entries.contains_key(*n))
+            .map(|n| {
+                let name = n.clone();
+                if fs::symlink_metadata(self.mods_dir.join(n)).is_ok() {
+                    Action::Remove { name }
+                } else {
+                    Action::Forget { name }
+                }
+            })
+            .collect();
+        self.apply(&mut journal, &actions)
+    }
+
     /// recover -> plan -> apply. Running it again straight away plans nothing.
     pub fn sync(&self, desired: &[DesiredLink], missing: &BTreeSet<String>) -> Result<SyncReport> {
         fs::create_dir_all(&self.mods_dir).map_err(Error::io(&self.mods_dir))?;

@@ -1,15 +1,18 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeSet, VecDeque};
 use std::path::{Path, PathBuf};
 use std::sync::mpsc::{Receiver, Sender, channel};
 use std::time::{Duration, Instant};
 
 use eframe::egui;
+use ndiv_mod_manager::added::{self, Added};
 use ndiv_mod_manager::config::{self, AppPaths, Config};
 use ndiv_mod_manager::conflict::{self, Conflict};
+use ndiv_mod_manager::convert::{self, Converted};
 use ndiv_mod_manager::deploy::Deployment;
 use ndiv_mod_manager::link::LinkKind;
+use ndiv_mod_manager::pilots::{Pilot, PilotState, Pilots};
 use ndiv_mod_manager::store::{Store, StoreMod};
 use ndiv_mod_manager::watch::{self, ReadyMod, WatchEvent, Watcher};
 use ndiv_mod_manager::{game, logger};
@@ -17,10 +20,49 @@ use ndiv_mod_manager::{game, logger};
 mod ui;
 use ui::Action;
 
+/// Which page the window shows.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Tab {
+    Mods,
+    Pilots,
+}
+
 /// How often the game-running check repeats, which is also how often a waiting update retries.
 const WAIT_POLL: Duration = Duration::from_secs(3);
 /// Newest messages kept on screen; the log file has all of them.
 const MAX_MESSAGES: usize = 8;
+
+/// What the delete dialog is asking about.
+struct PendingDelete {
+    /// The page the items are on.
+    tab: Tab,
+    items: Vec<DeleteItem>,
+}
+
+struct DeleteItem {
+    /// A mod's entry name, or a pilot's lower case name.
+    key: String,
+    name: String,
+    /// What will be removed from disk, for the user to read.
+    paths: Vec<PathBuf>,
+}
+
+/// Opens Explorer on the folder holding `path`, with it highlighted.
+fn reveal(path: &Path) -> std::io::Result<()> {
+    use std::os::windows::process::CommandExt;
+    // Explorer ignores a path with forward slashes, and reads its own command line.
+    let path: PathBuf = path.components().collect();
+    std::process::Command::new("explorer.exe")
+        .raw_arg(format!("/select,\"{}\"", path.display()))
+        .spawn()
+        .map(drop)
+}
+
+fn file_label(path: &Path) -> String {
+    path.file_name()
+        .map(|n| n.to_string_lossy().into_owned())
+        .unwrap_or_default()
+}
 
 fn main() -> eframe::Result {
     let exe_dir = std::env::current_exe()
@@ -36,7 +78,7 @@ fn main() -> eframe::Result {
         viewport: egui::ViewportBuilder::default()
             .with_title("NDIV Mod Manager")
             .with_inner_size([1280.0, 800.0])
-            .with_min_inner_size([960.0, 520.0])
+            .with_min_inner_size([1060.0, 520.0])
             .with_icon(egui::IconData {
                 rgba: ui::icon::rgba(64),
                 width: 64,
@@ -50,6 +92,7 @@ fn main() -> eframe::Result {
         Box::new(|cc| {
             ui::theme::install(&cc.egui_ctx);
             ui::theme::apply(&cc.egui_ctx, app.config.theme);
+            app.pane.preview.render_state = cc.wgpu_render_state.clone();
             app.start_watch(cc.egui_ctx.clone());
             Ok(Box::new(app))
         }),
@@ -58,16 +101,25 @@ fn main() -> eframe::Result {
 
 struct App {
     paths: AppPaths,
+    exe_dir: PathBuf,
     config: Config,
     store: Store,
     mods: Vec<StoreMod>,
     conflicts: Vec<Conflict>,
+    pilot_list: Vec<Pilot>,
+    /// `None` when added.json could not be read, so that it is not overwritten.
+    added: Option<Added>,
     messages: Vec<String>,
     errors: Vec<String>,
     ctx: Option<egui::Context>,
     watcher: Option<Watcher>,
     tx: Sender<WatchEvent>,
     rx: Receiver<WatchEvent>,
+    /// VRM avatars waiting to be converted, and the one Blender is working on.
+    to_convert: VecDeque<PathBuf>,
+    converting: Option<PathBuf>,
+    converted_tx: Sender<ndiv_mod_manager::Result<Converted>>,
+    converted_rx: Receiver<ndiv_mod_manager::Result<Converted>>,
     /// Entry names of finished builds not yet deployed because the game is running.
     waiting: BTreeSet<String>,
     last_poll: Instant,
@@ -76,6 +128,14 @@ struct App {
     /// Text in the mod list's filter box, and what it searches.
     filter: String,
     filter_field: ui::FilterField,
+    /// Text in the pilot list's filter box.
+    pilot_filter: String,
+    tab: Tab,
+    pane: ui::PilotPane,
+    mod_selection: ui::Selection,
+    pilot_selection: ui::Selection,
+    /// Set while the delete dialog is open.
+    pending_delete: Option<PendingDelete>,
     /// The installed game's version, from its changelog.
     game_version: Option<String>,
     /// Whether the settings dialog is open.
@@ -100,24 +160,41 @@ impl App {
         {
             config.game_dir = None;
         }
+        let added = config::load::<Added>(&paths.added)
+            .map_err(|e| errors.push(e.to_string()))
+            .ok();
         let (tx, rx) = channel();
+        let (converted_tx, converted_rx) = channel();
         let mut app = Self {
             store: Store::new(config.store_dir(&paths)),
             paths,
+            exe_dir: exe_dir.to_path_buf(),
             config,
             mods: Vec::new(),
             conflicts: Vec::new(),
+            pilot_list: Vec::new(),
+            added,
             messages: Vec::new(),
             errors,
             ctx: None,
             watcher: None,
             tx,
             rx,
+            to_convert: VecDeque::new(),
+            converting: None,
+            converted_tx,
+            converted_rx,
             waiting: BTreeSet::new(),
             last_poll: Instant::now(),
             running: false,
             filter: String::new(),
             filter_field: ui::FilterField::default(),
+            pilot_filter: String::new(),
+            tab: Tab::Mods,
+            pane: ui::PilotPane::default(),
+            mod_selection: ui::Selection::default(),
+            pilot_selection: ui::Selection::default(),
+            pending_delete: None,
             game_version: None,
             settings_open: false,
             deployed: Vec::new(),
@@ -136,8 +213,23 @@ impl App {
         ))
     }
 
+    fn pilots(&self) -> Option<Pilots> {
+        let game_dir = self.config.game_dir.as_deref()?;
+        Some(Pilots::new(
+            self.config.pilots_dir(&self.paths),
+            game_dir,
+            &self.paths.pilot_journal,
+        ))
+    }
+
     fn recover(&mut self) {
-        let Some(dep) = self.deployment() else { return };
+        let pilots = self.pilots().map(|p| p.deployment());
+        for dep in [self.deployment(), pilots].into_iter().flatten() {
+            self.roll_back(&dep);
+        }
+    }
+
+    fn roll_back(&mut self, dep: &Deployment) {
         match dep.load_journal().and_then(|mut j| dep.recover(&mut j)) {
             Ok(names) if !names.is_empty() => {
                 self.messages.push(format!(
@@ -169,7 +261,7 @@ impl App {
                     log::warn!("store: {p}");
                 }
             }
-            Err(e) => return self.fail(e),
+            Err(e) => self.fail(e),
         }
         let on: Vec<&StoreMod> = self
             .mods
@@ -181,6 +273,298 @@ impl App {
             Err(e) => self.fail(e),
         }
         self.refresh_deployed();
+        self.refresh_pilots();
+    }
+
+    /// Dates the mods and pilots seen for the first time.
+    fn record_added(&mut self) {
+        let Some(added) = &mut self.added else { return };
+        let mut changed = false;
+        for m in &self.mods {
+            changed |= added::record(&mut added.mods, &m.manifest.id, &m.path);
+        }
+        for p in &self.pilot_list {
+            changed |= added::record(&mut added.pilots, &p.name.to_lowercase(), &p.path);
+        }
+        if changed && let Err(e) = config::save(&self.paths.added, added) {
+            self.fail(e);
+        }
+    }
+
+    /// The Refresh button: reads the game, mods and pilots folders again. It links and unlinks
+    /// nothing.
+    fn refresh_all(&mut self) {
+        self.errors.clear();
+        if !self
+            .config
+            .game_dir
+            .as_deref()
+            .is_some_and(game::is_game_dir)
+        {
+            self.config.game_dir = game::detect_game_dir(&self.exe_dir);
+        }
+        self.read_game_version();
+        self.running = self.game_running();
+        self.refresh();
+        // The poll only logs these two, so that they don't repeat on screen.
+        if let Err(e) = self.try_refresh_deployed() {
+            self.fail(e);
+        }
+        if let Err(e) = self.try_refresh_pilots() {
+            self.fail(e);
+        }
+        if self.watcher.is_none() {
+            self.restart_watch();
+        }
+        if self.errors.is_empty() {
+            self.note(format!(
+                "Refreshed: {} mods, {} linked, {} pilots.",
+                self.mods.len(),
+                self.deployed.len(),
+                self.pilot_list.len()
+            ));
+        }
+    }
+
+    /// The game adds pilots too, so this also runs on every poll. A failure is logged, not shown,
+    /// so that it does not repeat on screen.
+    fn refresh_pilots(&mut self) {
+        if let Err(e) = self.try_refresh_pilots() {
+            log::warn!("pilots: {e}");
+        }
+    }
+
+    fn try_refresh_pilots(&mut self) -> ndiv_mod_manager::Result<()> {
+        self.pilot_list = match self.pilots() {
+            Some(p) => p.list()?,
+            None => Vec::new(),
+        };
+        self.record_added();
+        self.sync_pane();
+        Ok(())
+    }
+
+    fn sync_pane(&mut self) {
+        if let Some(ctx) = &self.ctx {
+            self.pane.sync(&self.pilot_list, ctx);
+        }
+    }
+
+    fn save_background(&mut self) {
+        self.errors.clear();
+        if self.game_running() {
+            return self.fail("Close the game before saving a pilot's background.");
+        }
+        let Some(key) = self.pane.selected.clone() else {
+            return;
+        };
+        let Some(text) = self.pane.draft(&key).map(str::to_owned) else {
+            return;
+        };
+        let Some(pilots) = self.pilots() else {
+            return self.fail(ndiv_mod_manager::Error::GameNotFound);
+        };
+        match pilots.set_background(&key, &text) {
+            Ok(()) => {
+                self.pane.discard_draft(&key);
+                self.note(format!("Saved the background of {key}."));
+            }
+            Err(e) => self.fail(e),
+        }
+        self.refresh_pilots();
+    }
+
+    fn set_mods(&mut self, ids: Vec<String>, on: bool) {
+        for id in ids {
+            if on {
+                self.config.enabled.insert(id);
+            } else {
+                self.config.enabled.remove(&id);
+            }
+        }
+        self.save_config();
+        self.refresh();
+    }
+
+    fn set_pilots(&mut self, names: &[String], on: bool) {
+        self.errors.clear();
+        if self.game_running() {
+            return self.fail("Close the game before switching custom pilots.");
+        }
+        let Some(pilots) = self.pilots() else {
+            return self.fail(ndiv_mod_manager::Error::GameNotFound);
+        };
+        // Only those not already there: switching on a pilot the game added would fail.
+        let changing: Vec<String> = self
+            .pilot_list
+            .iter()
+            .filter(|p| (p.state != PilotState::Off) != on && names.contains(&p.name))
+            .map(|p| p.name.clone())
+            .collect();
+        let mut done = Vec::new();
+        for name in changing {
+            match pilots.set(&name, on) {
+                Ok(()) => done.push(name),
+                Err(e) => self.fail(e),
+            }
+        }
+        let place = if on { "in the game" } else { "out of the game" };
+        match done.as_slice() {
+            [] => {}
+            [one] => self.note(format!("Pilot {one} is {place}.")),
+            many => self.note(format!("{} pilots are {place}.", many.len())),
+        }
+        self.refresh_pilots();
+    }
+
+    /// Opens the delete dialog for these mod entry names or pilot keys.
+    fn ask_delete(&mut self, tab: Tab, keys: Vec<String>) {
+        self.errors.clear();
+        if self.game_running() {
+            return self.fail("Close the game before deleting.");
+        }
+        let mut items = Vec::new();
+        match tab {
+            Tab::Mods => {
+                for m in &self.mods {
+                    let key = m.entry_name();
+                    if keys.contains(&key) {
+                        items.push(DeleteItem {
+                            key,
+                            name: m.manifest.name.clone(),
+                            paths: vec![m.path.clone()],
+                        });
+                    }
+                }
+            }
+            Tab::Pilots => {
+                let Some(pilots) = self.pilots() else {
+                    return self.fail(ndiv_mod_manager::Error::GameNotFound);
+                };
+                let listed: Vec<String> = self
+                    .pilot_list
+                    .iter()
+                    .filter(|p| keys.contains(&p.name.to_lowercase()))
+                    .map(|p| p.name.clone())
+                    .collect();
+                for name in listed {
+                    match pilots.files(&name) {
+                        Ok(paths) => items.push(DeleteItem {
+                            key: name.to_lowercase(),
+                            name,
+                            paths,
+                        }),
+                        Err(e) => self.fail(e),
+                    }
+                }
+            }
+        }
+        if !items.is_empty() {
+            self.pending_delete = Some(PendingDelete { tab, items });
+        }
+    }
+
+    /// The dialog's Delete button.
+    fn confirm_delete(&mut self) {
+        let Some(pending) = self.pending_delete.take() else {
+            return;
+        };
+        self.errors.clear();
+        if self.game_running() {
+            return self.fail("Close the game before deleting.");
+        }
+        match pending.tab {
+            Tab::Mods => self.delete_mods(&pending.items),
+            Tab::Pilots => self.delete_pilots(&pending.items),
+        }
+    }
+
+    fn delete_mods(&mut self, items: &[DeleteItem]) {
+        let targets: Vec<StoreMod> = self
+            .mods
+            .iter()
+            .filter(|m| items.iter().any(|i| i.key == m.entry_name()))
+            .cloned()
+            .collect();
+        // Out of the game first: a hard link or a copy would outlive the mod.
+        let mut kept = BTreeSet::new();
+        if let Some(dep) = self.deployment() {
+            let names = targets.iter().map(StoreMod::entry_name).collect();
+            match dep.unlink(&names) {
+                Ok(report) => {
+                    for (name, why) in report.refused.into_iter().chain(report.failed) {
+                        self.fail(format!("{name}: {why}. The mod was not deleted."));
+                        kept.insert(name);
+                    }
+                }
+                Err(e) => return self.fail(e),
+            }
+        }
+        let mut deleted = 0;
+        for m in targets.iter().filter(|m| !kept.contains(&m.entry_name())) {
+            if let Err(e) = self.store.delete(m) {
+                self.fail(e);
+                continue;
+            }
+            deleted += 1;
+            let id = &m.manifest.id;
+            log::info!("deleted {}", m.path.display());
+            self.config.enabled.remove(id);
+            self.waiting.remove(id);
+            if let Some(added) = &mut self.added {
+                added.mods.remove(id);
+            }
+        }
+        self.save_config();
+        self.save_added();
+        self.refresh();
+        if deleted > 0 {
+            let s = if deleted == 1 { "" } else { "s" };
+            self.note(format!("Deleted {deleted} mod{s}."));
+        }
+    }
+
+    fn delete_pilots(&mut self, items: &[DeleteItem]) {
+        let Some(pilots) = self.pilots() else {
+            return self.fail(ndiv_mod_manager::Error::GameNotFound);
+        };
+        let mut deleted = 0;
+        for item in items {
+            if let Err(e) = pilots.delete(&item.name) {
+                self.fail(e);
+                continue;
+            }
+            deleted += 1;
+            log::info!("deleted pilot {}", item.name);
+            self.pane.discard_draft(&item.key);
+            if let Some(added) = &mut self.added {
+                added.pilots.remove(&item.key);
+            }
+        }
+        self.save_added();
+        self.refresh_pilots();
+        if deleted > 0 {
+            let s = if deleted == 1 { "" } else { "s" };
+            self.note(format!("Deleted {deleted} pilot{s}."));
+        }
+    }
+
+    fn save_added(&mut self) {
+        if let Some(added) = &self.added
+            && let Err(e) = config::save(&self.paths.added, added)
+        {
+            self.fail(e);
+        }
+    }
+
+    fn set_pilots_source(&mut self, source: Option<PathBuf>) {
+        let game_pilots = self.config.game_dir.as_deref().map(game::pilots_dir);
+        if source.is_some() && source == game_pilots {
+            return self.fail("That is the game's own folder. Keep your models somewhere else.");
+        }
+        self.config.pilots_source = source;
+        self.save_config();
+        self.refresh_pilots();
     }
 
     fn read_game_version(&mut self) {
@@ -192,17 +576,52 @@ impl App {
     }
 
     fn refresh_deployed(&mut self) {
-        self.deployed = match self.deployment().map(|d| d.load_journal()) {
-            Some(Ok(j)) => j.entries.into_iter().map(|(n, e)| (n, e.kind)).collect(),
-            Some(Err(e)) => {
-                log::warn!("journal: {e}");
-                Vec::new()
-            }
-            None => Vec::new(),
+        if let Err(e) = self.try_refresh_deployed() {
+            log::warn!("journal: {e}");
+        }
+    }
+
+    /// The journal's entries that are still in the game's mods folder.
+    fn try_refresh_deployed(&mut self) -> ndiv_mod_manager::Result<()> {
+        self.deployed.clear();
+        let Some(dep) = self.deployment() else {
+            return Ok(());
         };
+        // A presence check only: verifying a copied mod would hash it on every tick.
+        self.deployed = dep
+            .load_journal()?
+            .entries
+            .into_iter()
+            .filter(|(n, _)| std::fs::symlink_metadata(dep.mods_dir.join(n)).is_ok())
+            .map(|(n, e)| (n, e.kind))
+            .collect();
+        Ok(())
     }
 
     fn add_dropped(&mut self, path: &Path) {
+        let is_model = path.is_file()
+            && path.extension().is_some_and(|e| {
+                game::PILOT_MODEL_EXTENSIONS
+                    .iter()
+                    .any(|m| e.eq_ignore_ascii_case(m))
+            });
+        self.tab = if is_model { Tab::Pilots } else { Tab::Mods };
+        // The game loads a raw VRM but does not pose its arms, so an avatar is converted.
+        if is_model
+            && path
+                .extension()
+                .is_some_and(|e| e.eq_ignore_ascii_case("vrm"))
+        {
+            return self.queue_conversion(path.to_path_buf());
+        }
+        if is_model {
+            match self.pilots().map(|p| p.add(path)) {
+                Some(Ok(name)) => self.note(format!("Added pilot {name}. Tick it to use it.")),
+                Some(Err(e)) => self.fail(e),
+                None => self.fail(ndiv_mod_manager::Error::GameNotFound),
+            }
+            return self.refresh_pilots();
+        }
         match self.store.add(path) {
             Ok(m) => {
                 self.messages.push(format!(
@@ -214,6 +633,66 @@ impl App {
             Err(e) => self.fail(e),
         }
         self.refresh();
+    }
+
+    fn queue_conversion(&mut self, vrm: PathBuf) {
+        if self.converting.as_ref() != Some(&vrm) && !self.to_convert.contains(&vrm) {
+            self.to_convert.push_back(vrm);
+        }
+        self.convert_next();
+    }
+
+    /// Starts the next waiting avatar on a thread of its own, one Blender at a time.
+    fn convert_next(&mut self) {
+        if self.converting.is_some() {
+            return;
+        }
+        let Some(vrm) = self.to_convert.pop_front() else {
+            return;
+        };
+        let Some(game_dir) = self.config.game_dir.clone() else {
+            self.to_convert.clear();
+            return self.fail(ndiv_mod_manager::Error::GameNotFound);
+        };
+        let Some(blender) = self.config.blender_exe() else {
+            self.to_convert.clear();
+            return self.fail("Blender was not found. Install it, or choose it in Settings.");
+        };
+        let job = convert::Job {
+            blender,
+            game_dir,
+            vrm: vrm.clone(),
+            library: self.config.pilots_dir(&self.paths),
+        };
+        self.note(format!("Converting {}…", file_label(&vrm)));
+        self.converting = Some(vrm);
+        let (tx, ctx) = (self.converted_tx.clone(), self.ctx.clone());
+        std::thread::spawn(move || {
+            // The receiver only goes away when the window does.
+            let _ = tx.send(convert::run(&job));
+            if let Some(ctx) = ctx {
+                ctx.request_repaint();
+            }
+        });
+    }
+
+    fn on_converted(&mut self, result: ndiv_mod_manager::Result<Converted>) {
+        let source = self.converting.take();
+        match result {
+            Ok(c) => self.note(format!(
+                "Converted {}: {:.2} m, {} triangles, {:.1} MB. Restart the game if it is open.",
+                c.name,
+                c.height,
+                c.triangles,
+                c.bytes as f64 / 1_048_576.0
+            )),
+            Err(e) => {
+                let name = source.as_deref().map(file_label).unwrap_or_default();
+                self.fail(format!("Could not convert {name}: {e}"));
+            }
+        }
+        self.refresh_pilots();
+        self.convert_next();
     }
 
     fn note(&mut self, message: String) {
@@ -344,15 +823,9 @@ impl App {
 
     fn act(&mut self, action: Action, ctx: &egui::Context) {
         match action {
-            Action::Toggle(id, on) => {
-                if on {
-                    self.config.enabled.insert(id);
-                } else {
-                    self.config.enabled.remove(&id);
-                }
-                self.save_config();
-                self.refresh();
-            }
+            Action::SetMods(ids, on) => self.set_mods(ids, on),
+            Action::ShowTab(tab) => self.tab = tab,
+            Action::Refresh => self.refresh_all(),
             Action::PickGameDir => self.pick_game_dir(),
             Action::PickModsSource => {
                 if let Some(dir) = rfd::FileDialog::new()
@@ -363,6 +836,55 @@ impl App {
                 }
             }
             Action::DefaultModsSource => self.set_mods_source(None),
+            Action::SetPilots(names, on) => self.set_pilots(&names, on),
+            Action::OpenLocation(path) => {
+                self.errors.clear();
+                if !path.exists() {
+                    self.fail(format!("{} is no longer there", path.display()));
+                } else if let Err(e) = reveal(&path) {
+                    self.fail(format!("Could not open Explorer: {e}"));
+                }
+            }
+            Action::AskDelete(tab, keys) => self.ask_delete(tab, keys),
+            Action::ConfirmDelete => self.confirm_delete(),
+            Action::CancelDelete => self.pending_delete = None,
+            Action::SelectPilot(key) => {
+                self.pane.select(key);
+                self.sync_pane();
+            }
+            Action::SaveBackground => self.save_background(),
+            Action::RevertBackground => {
+                if let Some(key) = self.pane.selected.clone() {
+                    self.pane.discard_draft(&key);
+                }
+            }
+            Action::PickPilotsSource => {
+                if let Some(dir) = rfd::FileDialog::new()
+                    .set_title("Choose the folder your pilot models are in")
+                    .pick_folder()
+                {
+                    self.set_pilots_source(Some(dir));
+                }
+            }
+            Action::DefaultPilotsSource => self.set_pilots_source(None),
+            Action::Convert(model) => {
+                self.errors.clear();
+                self.queue_conversion(model);
+            }
+            Action::PickBlender => {
+                if let Some(exe) = rfd::FileDialog::new()
+                    .set_title("Choose blender.exe")
+                    .add_filter("Blender", &["exe"])
+                    .pick_file()
+                {
+                    self.config.blender = Some(exe);
+                    self.save_config();
+                }
+            }
+            Action::DefaultBlender => {
+                self.config.blender = None;
+                self.save_config();
+            }
             Action::Launch => {
                 self.errors.clear();
                 self.launch();
@@ -402,6 +924,7 @@ impl App {
             self.recover();
             self.read_game_version();
             self.refresh_deployed();
+            self.refresh_pilots();
         } else {
             self.fail(format!("{} is not in that folder", game::EXE_NAME));
         }
@@ -427,13 +950,56 @@ impl eframe::App for App {
                 WatchEvent::Failed(e) => self.fail(e),
             }
         }
+        while let Ok(result) = self.converted_rx.try_recv() {
+            self.on_converted(result);
+        }
         if self.last_poll.elapsed() >= WAIT_POLL {
             self.try_auto_sync();
+            self.refresh_pilots();
         }
         ui.request_repaint_after(WAIT_POLL);
 
         for action in ui::draw(self, ui) {
             self.act(action, ui.ctx());
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Everything a drop does, short of the window: queue, Blender thread, result, pilot list.
+    #[test]
+    #[ignore = "needs Blender; set NDIV_GAME_DIR and NDIV_TEST_VRM"]
+    fn a_dropped_avatar_ends_up_in_the_pilot_list() {
+        let var = |name| PathBuf::from(std::env::var_os(name).expect(name));
+        let t = tempfile::tempdir().unwrap();
+        // A stand-in game folder, so the real one is never touched.
+        let game_dir = t.path().join("game");
+        let body = game::pilot_base_body(&game_dir);
+        std::fs::create_dir_all(body.parent().unwrap()).unwrap();
+        std::fs::copy(game::pilot_base_body(&var("NDIV_GAME_DIR")), &body).unwrap();
+        std::fs::write(game_dir.join(game::EXE_NAME), "").unwrap();
+        let mut app = App::new(AppPaths::in_dir(t.path()), t.path());
+        app.config.game_dir = Some(game_dir);
+        let vrm = var("NDIV_TEST_VRM");
+
+        app.add_dropped(&vrm);
+        app.add_dropped(&vrm);
+        assert!(app.converting.is_some() && app.to_convert.is_empty());
+        let result = app.converted_rx.recv_timeout(Duration::from_secs(300));
+        app.on_converted(result.unwrap());
+
+        assert_eq!(app.errors, Vec::<String>::new());
+        assert_eq!(app.converting, None);
+        let [pilot] = app.pilot_list.as_slice() else {
+            panic!("{:?}", app.pilot_list);
+        };
+        assert_eq!(
+            (pilot.format.as_str(), pilot.state),
+            ("GLB", PilotState::Off)
+        );
+        println!("{:?}", app.messages);
     }
 }

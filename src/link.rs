@@ -176,6 +176,21 @@ pub fn remove(kind: LinkKind, recorded: &Identity, dst: &Path) -> Result<()> {
         }
     }
 }
+/// Deletes a file or a folder tree for good. A junction is only unlinked, at the top or anywhere
+/// inside: what it points to is never touched.
+pub(crate) fn delete_path(path: &Path) -> Result<()> {
+    let meta = fs::symlink_metadata(path).map_err(Error::io(path))?;
+    if junction::exists(path).unwrap_or(false) {
+        junction::delete(path).map_err(Error::io(path))?;
+        return fs::remove_dir(path).map_err(Error::io(path));
+    }
+    if meta.is_dir() {
+        fs::remove_dir_all(path).map_err(Error::io(path))
+    } else {
+        fs::remove_file(path).map_err(Error::io(path))
+    }
+}
+
 pub(crate) fn copy_dir(src: &Path, dst: &Path) -> Result<()> {
     fs::create_dir_all(dst).map_err(Error::io(dst))?;
     for entry in fs::read_dir(src).map_err(Error::io(src))? {

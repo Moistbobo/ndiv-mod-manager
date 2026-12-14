@@ -320,3 +320,62 @@ fn version_1_journal_is_migrated_and_old_entries_keep_working() {
     assert_eq!(r.created(), vec!["zipmod.zip"]);
     assert!(f.mods_dir.join("stale.zip").is_file());
 }
+
+#[test]
+fn deleting_a_linked_mod_takes_only_that_mod_out_of_the_game() {
+    let f = fixture();
+    sync(&f, &["zipmod", "foldermod"]);
+
+    let report = f
+        .deployment
+        .unlink(&enabled(&["zipmod.zip", "nothing"]))
+        .unwrap();
+    assert!(report.refused.is_empty() && report.failed.is_empty());
+    for m in f.mods.iter().filter(|m| m.manifest.id == "zipmod") {
+        f.store.delete(m).unwrap();
+    }
+
+    assert!(!f.mods_dir.join("zipmod.zip").exists());
+    assert!(!f.store.root().join("zipmod.zip").exists());
+    assert!(f.mods_dir.join("foldermod/mod.json").is_file());
+    assert!(f.mods_dir.join("MODDING_KIT").is_dir());
+    let journal = f.deployment.load_journal().unwrap();
+    assert_eq!(journal.entries.keys().collect::<Vec<_>>(), ["foldermod"]);
+}
+
+#[test]
+fn deleting_a_folder_mod_never_follows_a_junction() {
+    let f = fixture();
+    let elsewhere = f.store.root().parent().unwrap().join("elsewhere");
+    fs::create_dir_all(&elsewhere).unwrap();
+    fs::write(
+        elsewhere.join("mod.json"),
+        r#"{"id":"linked","name":"L","version":"1"}"#,
+    )
+    .unwrap();
+    // One mod that is itself a junction, and one with a junction inside.
+    link::create(
+        LinkKind::Junction,
+        &elsewhere,
+        &f.store.root().join("linked"),
+    )
+    .unwrap();
+    let inside = f.store.root().join("foldermod/inside");
+    link::create(LinkKind::Junction, &elsewhere, &inside).unwrap();
+
+    let mods = f.store.scan().unwrap().mods;
+    for m in mods.iter().filter(|m| m.manifest.id != "zipmod") {
+        f.store.delete(m).unwrap();
+    }
+    assert!(!f.store.root().join("linked").exists());
+    assert!(!f.store.root().join("foldermod").exists());
+    assert!(elsewhere.join("mod.json").is_file());
+}
+
+#[test]
+fn a_mod_outside_the_mods_folder_is_not_deleted() {
+    let f = fixture();
+    let other = Store::new(f.store.root().join("somewhere_else"));
+    assert!(other.delete(&f.mods[0]).is_err());
+    assert!(f.mods[0].path.exists());
+}
