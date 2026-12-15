@@ -224,9 +224,26 @@ fn is_junction_meta(_: &fs::Metadata) -> bool {
 }
 
 fn normalize(p: &Path) -> String {
-    let p = fs::canonicalize(p).unwrap_or_else(|_| p.to_path_buf());
+    let p = canonical_existing(p).unwrap_or_else(|| p.to_path_buf());
     let s = p.to_string_lossy().to_lowercase();
     s.strip_prefix(r"\\?\").unwrap_or(&s).to_string()
+}
+
+/// Canonicalizes the longest prefix of `p` that exists and puts the rest back. A junction whose
+/// target folder was renamed must normalize the same as it did when the journal recorded it.
+fn canonical_existing(p: &Path) -> Option<std::path::PathBuf> {
+    let mut tail = Vec::new();
+    let mut head = p;
+    loop {
+        if let Ok(mut full) = fs::canonicalize(head) {
+            for part in tail.iter().rev() {
+                full.push(part);
+            }
+            return Some(full);
+        }
+        tail.push(head.file_name()?.to_os_string());
+        head = head.parent()?;
+    }
 }
 
 /// Feeds `path` (a file, or a folder walked in name order) into `hasher`; returns the bytes read.
@@ -301,6 +318,19 @@ mod tests {
             Err(Error::NotOurs { .. })
         ));
         assert!(dst.exists());
+    }
+
+    #[test]
+    fn a_junction_stays_ours_after_its_target_folder_is_renamed() {
+        let t = tempfile::tempdir().unwrap();
+        let src = store_dir(t.path());
+        let dst = t.path().join("j");
+        create(LinkKind::Junction, &src, &dst).unwrap();
+        let id = identity(LinkKind::Junction, &dst).unwrap();
+        fs::rename(&src, t.path().join("renamed")).unwrap();
+        // The link now points at nothing, yet it is still the one we made.
+        assert!(verify(LinkKind::Junction, &id, &dst));
+        assert!(!verify(LinkKind::Junction, &id, &t.path().join("other")));
     }
 
     #[test]
