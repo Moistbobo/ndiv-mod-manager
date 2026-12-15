@@ -1,8 +1,11 @@
 # NDIV Mod Manager
 
-A mod manager for **Never Die in Vain**, in the style of Mod Organizer. Your mods live in their own
-folder, and the manager links the ones you tick into the game's `mods` folder. Untick a mod and its
-link goes away. The mod itself stays where it is.
+A mod manager for [**Never Die in Vain**](https://ndiv.itch.io/neverdieinvain), in the style of
+Mod Organizer. Your mods live in their own folder, and the manager links the ones you tick into the
+game's `mods` folder. Untick a mod and its link goes away. The mod itself stays where it is.
+
+The game is a free Windows download from [itch.io](https://ndiv.itch.io/neverdieinvain). The
+manager's latest build is on the [Releases page](https://github.com/Moistbobo/ndiv-mod-manager/releases/latest).
 
 ![The manager in the dark theme](docs/screenshots/dark.png)
 
@@ -41,8 +44,10 @@ link goes away. The mod itself stays where it is.
 
 ## Usage
 
-1. Put `ndiv_mod_manager.exe` in a folder of its own. A subfolder of the game folder is easiest:
-   the manager then finds the game by itself.
+1. Get the game from [itch.io](https://ndiv.itch.io/neverdieinvain) and the latest
+   `ndiv_mod_manager.exe` from the [Releases page](https://github.com/Moistbobo/ndiv-mod-manager/releases/latest).
+   Put the exe in a folder of its own. A subfolder of the game folder is easiest: the manager then
+   finds the game by itself.
 2. Start it. If it can't find the game, click **Choose…** in the top bar and select the Never Die in
    Vain folder, the one that contains `NDIV.exe`. You can change it later in the settings (the gear).
 3. Add mods:
@@ -201,3 +206,21 @@ release. Download the latest one from the Releases page.
 | `model.rs` | Reading a `.glb` or `.vrm` into triangles for the preview |
 | `added.rs` | The dates mods and pilots were first seen |
 | `ui/` | The window, the themes, row selection and small painted widgets |
+
+## Disclaimer
+
+This is an unofficial, fan-made tool. It is not affiliated with, sponsored by or endorsed by ndiv,
+the developer of Never Die in Vain.
+
+The software is provided **"AS IS"**, without warranty of any kind, express or implied, including
+but not limited to the warranties of merchantability, fitness for a particular purpose and
+non-infringement. In no event shall the author be liable for any claim, damages or other liability,
+whether in an action of contract, tort or otherwise, arising from, out of or in connection with
+the software or the use or other dealings in the software.
+
+The manager adds and removes links in your game folder, and **Delete** removes mod and pilot files
+for good. Use it at your own risk, and keep copies of anything you don't want to lose.
+
+## License
+
+MIT. See [LICENSE.md](LICENSE.md).
