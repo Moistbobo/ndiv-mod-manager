@@ -17,7 +17,7 @@ use notify_debouncer_mini::{
 
 use crate::error::{Error, Result};
 use crate::game;
-use crate::store::{self, ModKind};
+use crate::store::{self, StoreMod};
 
 /// How long an entry must stay unchanged before it is looked at.
 pub const SETTLE: Duration = Duration::from_secs(2);
@@ -42,8 +42,8 @@ fn top_entry(root: &Path, path: &Path) -> Option<PathBuf> {
     Some(root.join(first))
 }
 
-/// Which of the changed `paths` are complete, valid mods named after their id. Others are
-/// skipped with a log line: deleted, not a mod, misnamed, or still being written.
+/// Which of the changed `paths` are complete, valid mods. Others are skipped with a log line:
+/// deleted, not a mod, a misnamed zip, or still being written.
 pub fn ready_entries(root: &Path, paths: &[PathBuf]) -> Vec<ReadyMod> {
     let entries: BTreeSet<PathBuf> = paths.iter().filter_map(|p| top_entry(root, p)).collect();
     let mut ready = Vec::new();
@@ -59,14 +59,18 @@ pub fn ready_entries(root: &Path, paths: &[PathBuf]) -> Vec<ReadyMod> {
         }
         match store::read_manifest(&path) {
             Ok((manifest, kind)) => {
-                let expected = game::entry_name(&manifest.id, kind == ModKind::Zip);
-                if path.file_name().and_then(|n| n.to_str()) == Some(&expected) {
+                let m = StoreMod {
+                    manifest,
+                    kind,
+                    path,
+                };
+                if m.is_well_named() {
                     ready.push(ReadyMod {
-                        id: manifest.id,
-                        path,
+                        id: m.manifest.id,
+                        path: m.path,
                     });
                 } else {
-                    log::warn!("watch: {}: name does not match mod id", path.display());
+                    log::warn!("watch: {}: name does not match mod id", m.path.display());
                 }
             }
             Err(e) => log::info!("watch: not ready yet, skipped: {e}"),

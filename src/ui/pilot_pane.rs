@@ -1,4 +1,4 @@
-//! The Custom Pilots side panel: the selected pilot's model, and the background in its record.
+//! The Custom Pilots side panel: the selected pilot's portrait, model, and background.
 
 use std::collections::BTreeMap;
 
@@ -6,6 +6,7 @@ use eframe::egui::{self, RichText, Stroke, vec2};
 use ndiv_mod_manager::pilots::Pilot;
 
 use super::Action;
+use super::portrait::{self, PortraitPreview};
 use super::preview::Preview;
 use super::theme::Palette;
 use super::widgets::{self, section_header};
@@ -18,6 +19,7 @@ pub struct PilotPane {
     drafts: BTreeMap<String, String>,
     /// The selected pilot's background as it is on disk, or why it can't be read.
     record: Result<String, String>,
+    portrait: PortraitPreview,
     pub preview: Preview,
 }
 
@@ -27,6 +29,7 @@ impl Default for PilotPane {
             selected: None,
             drafts: BTreeMap::new(),
             record: Ok(String::new()),
+            portrait: PortraitPreview::default(),
             preview: Preview::default(),
         }
     }
@@ -60,6 +63,7 @@ impl PilotPane {
             .and_then(|key| pilots.iter().find(|p| p.name.to_lowercase() == *key));
         let Some(pilot) = pilot else {
             self.selected = None;
+            self.portrait.clear();
             self.preview.sync(None, ctx);
             return;
         };
@@ -70,7 +74,65 @@ impl PilotPane {
         {
             self.drafts.remove(&key);
         }
+        self.portrait.sync(&key, pilot, ctx);
         self.preview.sync(pilot.model(), ctx);
+    }
+}
+
+const MIN_IMAGE_HEIGHT: f32 = 64.0;
+const MIN_MODEL_HEIGHT: f32 = 150.0;
+const MIN_TEXT_HEIGHT: f32 = 96.0;
+const MAX_TEXT_HEIGHT: f32 = 180.0;
+/// Everything in the pane except the portrait slot, the model, and the background text:
+/// the portrait header (24), gaps above and below the portrait (18), the model hint (16),
+/// the background header (24), and the background frame's margins, spacing, and buttons (46).
+const PANE_OVERHEAD: f32 = 128.0;
+
+/// Heights in the side panel. The portrait shrinks before the model drops below its floor.
+struct PaneLayout {
+    /// Image height when the pilot has a portrait; unused for a message.
+    portrait_h: f32,
+    slot_h: f32,
+    model_h: f32,
+    text_h: f32,
+    scrolls: bool,
+}
+
+impl PaneLayout {
+    fn new(available: f32, has_image: bool) -> Self {
+        let min_slot = if has_image {
+            MIN_IMAGE_HEIGHT + 2.0 * portrait::SLOT_PAD
+        } else {
+            portrait::MESSAGE_SLOT
+        };
+        let minimum = min_slot + MIN_MODEL_HEIGHT + MIN_TEXT_HEIGHT + PANE_OVERHEAD;
+        let scrolls = available < minimum;
+        let height = available.max(minimum);
+        let text_h = (height * 0.18).clamp(MIN_TEXT_HEIGHT, MAX_TEXT_HEIGHT);
+        if has_image {
+            let pair = (height - text_h - PANE_OVERHEAD - 2.0 * portrait::SLOT_PAD)
+                .max(MIN_IMAGE_HEIGHT + MIN_MODEL_HEIGHT);
+            let portrait_h =
+                (pair - MIN_MODEL_HEIGHT).clamp(MIN_IMAGE_HEIGHT, portrait::DISPLAY_HEIGHT);
+            let model_h = (pair - portrait_h).max(MIN_MODEL_HEIGHT);
+            Self {
+                portrait_h,
+                slot_h: portrait_h + 2.0 * portrait::SLOT_PAD,
+                model_h,
+                text_h,
+                scrolls,
+            }
+        } else {
+            let model_h =
+                (height - text_h - PANE_OVERHEAD - portrait::MESSAGE_SLOT).max(MIN_MODEL_HEIGHT);
+            Self {
+                portrait_h: 0.0,
+                slot_h: portrait::MESSAGE_SLOT,
+                model_h,
+                text_h,
+                scrolls,
+            }
+        }
     }
 }
 
@@ -96,14 +158,38 @@ pub fn show(app: &mut App, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
     let key = pilot.name.to_lowercase();
     section_header(ui, &pilot.name.to_uppercase(), &pilot.format);
 
-    // The text box keeps a steady share of the height, and the model gets the rest.
-    let text_height = (ui.available_height() * 0.34).clamp(110.0, 300.0);
-    let below = text_height + 100.0;
-    let size = vec2(
-        ui.available_width(),
-        (ui.available_height() - below).max(120.0),
+    let layout = PaneLayout::new(ui.available_height(), app.pane.portrait.has_image());
+    if layout.scrolls {
+        egui::ScrollArea::vertical()
+            .id_salt("pilot_pane")
+            .auto_shrink(false)
+            .show(ui, |ui| pane_content(app, ui, &key, &layout, actions));
+    } else {
+        pane_content(app, ui, &key, &layout, actions);
+    }
+}
+
+fn pane_content(
+    app: &mut App,
+    ui: &mut egui::Ui,
+    key: &str,
+    layout: &PaneLayout,
+    actions: &mut Vec<Action>,
+) {
+    let pal = Palette::of(ui);
+    section_header(ui, "PROFILE IMAGE", "portrait.png");
+    ui.add_space(8.0);
+    portrait::show(
+        ui,
+        app.pane.portrait.state(),
+        layout.portrait_h,
+        layout.slot_h,
     );
-    app.pane.preview.show(ui, size);
+    ui.add_space(10.0);
+
+    app.pane
+        .preview
+        .show(ui, vec2(ui.available_width(), layout.model_h));
     ui.add(
         egui::Label::new(
             RichText::new(
@@ -131,13 +217,14 @@ pub fn show(app: &mut App, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
             return;
         }
     };
-    let mut text = app.pane.draft(&key).unwrap_or(&on_disk).to_owned();
+    let text_height = layout.text_h;
+    let mut text = app.pane.draft(key).unwrap_or(&on_disk).to_owned();
     egui::Frame::new()
         .inner_margin(egui::Margin::symmetric(8, 6))
         .show(ui, |ui| {
             ui.spacing_mut().item_spacing.y = 6.0;
             let changed = egui::ScrollArea::vertical()
-                .id_salt(("background", &key))
+                .id_salt(("background", key))
                 .max_height(text_height)
                 .min_scrolled_height(text_height)
                 .auto_shrink(false)
@@ -145,7 +232,7 @@ pub fn show(app: &mut App, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
                     ui.add_sized(
                         vec2(ui.available_width(), text_height),
                         egui::TextEdit::multiline(&mut text)
-                            .id_salt(("background_text", &key))
+                            .id_salt(("background_text", key))
                             .hint_text(
                                 "Who this pilot is and how they talk, for the game's AI chat.",
                             )
@@ -156,12 +243,12 @@ pub fn show(app: &mut App, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
                 .inner;
             if changed {
                 if text == on_disk {
-                    app.pane.drafts.remove(&key);
+                    app.pane.drafts.remove(key);
                 } else {
-                    app.pane.drafts.insert(key.clone(), text.clone());
+                    app.pane.drafts.insert(key.to_owned(), text.clone());
                 }
             }
-            let dirty = app.pane.has_draft(&key);
+            let dirty = app.pane.has_draft(key);
             ui.horizontal(|ui| {
                 ui.spacing_mut().item_spacing.x = 8.0;
                 if widgets::primary_button(ui, "Save", dirty && !app.running)
@@ -184,4 +271,57 @@ pub fn show(app: &mut App, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
                 }
             });
         });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn total(layout: &PaneLayout) -> f32 {
+        layout.slot_h + layout.model_h + layout.text_h + PANE_OVERHEAD
+    }
+
+    #[test]
+    fn the_portrait_reaches_its_half_size_before_the_model_grows() {
+        let layout = PaneLayout::new(900.0, true);
+        assert_eq!(layout.portrait_h, portrait::DISPLAY_HEIGHT);
+        assert_eq!(layout.portrait_h, 125.0);
+        assert!(!layout.scrolls);
+        assert_eq!(total(&layout), 900.0);
+        assert!(layout.model_h > MIN_MODEL_HEIGHT);
+    }
+
+    #[test]
+    fn the_portrait_shrinks_first_and_the_panel_scrolls_at_the_floors() {
+        let compact = PaneLayout::new(500.0, true);
+        assert!(compact.portrait_h < portrait::DISPLAY_HEIGHT);
+        assert!(compact.portrait_h >= MIN_IMAGE_HEIGHT);
+        assert_eq!(compact.model_h, MIN_MODEL_HEIGHT);
+        assert!(!compact.scrolls);
+        assert_eq!(total(&compact), 500.0);
+
+        let short = PaneLayout::new(300.0, true);
+        assert!(short.scrolls);
+        assert_eq!(short.portrait_h, MIN_IMAGE_HEIGHT);
+        assert_eq!(short.slot_h, MIN_IMAGE_HEIGHT + 2.0 * portrait::SLOT_PAD);
+        assert_eq!(short.model_h, MIN_MODEL_HEIGHT);
+        assert_eq!(short.text_h, MIN_TEXT_HEIGHT);
+        assert_eq!(total(&short), 454.0);
+    }
+
+    #[test]
+    fn a_missing_portrait_gives_its_extra_room_to_the_model() {
+        let with_image = PaneLayout::new(500.0, true);
+        let without = PaneLayout::new(500.0, false);
+        assert!(!without.scrolls);
+        assert_eq!(without.slot_h, portrait::MESSAGE_SLOT);
+        assert_eq!(total(&without), 500.0);
+        assert!(without.model_h > with_image.model_h);
+
+        let short = PaneLayout::new(300.0, false);
+        assert!(short.scrolls);
+        assert_eq!(short.model_h, MIN_MODEL_HEIGHT);
+        assert_eq!(short.text_h, MIN_TEXT_HEIGHT);
+        assert_eq!(total(&short), 466.0);
+    }
 }

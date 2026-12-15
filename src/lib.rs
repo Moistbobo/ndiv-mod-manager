@@ -10,6 +10,7 @@ pub mod logger;
 pub mod manifest;
 pub mod model;
 pub mod pilots;
+pub mod profiles;
 pub mod store;
 pub mod watch;
 

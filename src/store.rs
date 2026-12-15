@@ -1,4 +1,5 @@
-//! The manager's own copy of every mod: `store/<id>/` (folder mod) or `store/<id>.zip`.
+//! The mods folder: `<id>.zip` zips and folder mods under any folder name. The game only sees
+//! the link's name, which is always the id.
 
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -22,6 +23,18 @@ pub struct StoreMod {
 }
 
 impl StoreMod {
+    /// A zip must be `<id>.zip`; a folder may be called anything.
+    pub fn is_well_named(&self) -> bool {
+        match self.kind {
+            ModKind::Folder => true,
+            ModKind::Zip => self.has_entry_name(),
+        }
+    }
+
+    fn has_entry_name(&self) -> bool {
+        self.path.file_name().and_then(|n| n.to_str()) == Some(&self.entry_name())
+    }
+
     pub fn entry_name(&self) -> String {
         game::entry_name(&self.manifest.id, self.kind == ModKind::Zip)
     }
@@ -147,7 +160,7 @@ impl Store {
                         kind,
                         path: path.clone(),
                     };
-                    if path.file_name().and_then(|n| n.to_str()) == Some(&m.entry_name()) {
+                    if m.is_well_named() {
                         scan.mods.push(m);
                     } else {
                         scan.problems
@@ -157,7 +170,26 @@ impl Store {
                 Err(e) => scan.problems.push(e.to_string()),
             }
         }
-        scan.mods.sort_by(|a, b| a.manifest.id.cmp(&b.manifest.id));
+        // One mod per id, or both would be linked. The entry named after the id wins.
+        scan.mods.sort_by(|a, b| {
+            (&a.manifest.id, !a.has_entry_name(), &a.path).cmp(&(
+                &b.manifest.id,
+                !b.has_entry_name(),
+                &b.path,
+            ))
+        });
+        let problems = &mut scan.problems;
+        scan.mods.dedup_by(|extra, kept| {
+            let same = extra.manifest.id == kept.manifest.id;
+            if same {
+                problems.push(format!(
+                    "{}: same mod id as {}, which is used instead",
+                    extra.path.display(),
+                    kept.path.display()
+                ));
+            }
+            same
+        });
         Ok(scan)
     }
 
@@ -185,7 +217,11 @@ impl Store {
         let other_kind = self
             .root
             .join(game::entry_name(&m.manifest.id, kind == ModKind::Folder));
-        if m.path.exists() || other_kind.exists() {
+        let listed = self.scan()?.mods;
+        if m.path.exists()
+            || other_kind.exists()
+            || listed.iter().any(|x| x.manifest.id == m.manifest.id)
+        {
             return Err(Error::AlreadyInStore(m.manifest.id));
         }
         fs::create_dir_all(&self.root).map_err(Error::io(&self.root))?;
@@ -279,6 +315,35 @@ mod tests {
         let badzip = t.path().join("bad.zip");
         fs::write(&badzip, "not a zip").unwrap();
         assert!(matches!(store.add(&badzip), Err(Error::Zip { .. })));
+    }
+
+    #[test]
+    fn a_folder_mod_may_have_any_name_but_an_id_is_listed_once() {
+        let t = tempfile::tempdir().unwrap();
+        let root = t.path().join("store");
+        for dir in ["mk57 test", "mk57 old"] {
+            fs::create_dir_all(root.join(dir)).unwrap();
+            fs::write(
+                root.join(dir).join("mod.json"),
+                r#"{"id":"mk57","name":"M","version":"1"}"#,
+            )
+            .unwrap();
+        }
+        let store = Store::new(&root);
+        let scan = store.scan().unwrap();
+        assert_eq!(scan.mods.len(), 1);
+        assert_eq!(scan.mods[0].path, root.join("mk57 old"));
+        assert_eq!(scan.mods[0].entry_name(), "mk57");
+        assert_eq!(scan.problems.len(), 1);
+
+        let zip = t.path().join("mk57.zip");
+        make_zip(&zip, "mk57", &[]);
+        assert!(matches!(store.add(&zip), Err(Error::AlreadyInStore(_))));
+
+        fs::copy(&zip, root.join("mk57.zip")).unwrap();
+        let scan = store.scan().unwrap();
+        assert_eq!(scan.mods[0].path, root.join("mk57.zip"));
+        assert_eq!(scan.problems.len(), 2);
     }
 
     #[test]

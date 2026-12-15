@@ -241,6 +241,33 @@ fn delete_removes_a_pilot_the_game_added() {
 }
 
 #[test]
+fn a_portrait_is_looked_up_in_a_pilot_folder_only() {
+    let f = Fixture::new();
+    write(&f.library("Shiroko/Shiroko.glb"), "model");
+    write(&f.library("Shiroko/portrait.png"), "image");
+    write(&f.library("Aru.glb"), "loose");
+    write(&f.library("Aru/portrait.png"), "image");
+    write(&f.game("Mine/mine.glb"), "model");
+
+    let pilots = f.pilots.list().unwrap();
+    let by_name = |name: &str| pilots.iter().find(|p| p.name == name).unwrap();
+    assert_eq!(
+        by_name("Shiroko").portrait_path(),
+        Some(f.library("Shiroko/portrait.png"))
+    );
+    assert_eq!(
+        by_name("Mine").portrait_path(),
+        Some(f.game("Mine/portrait.png"))
+    );
+    assert_eq!(by_name("Aru").portrait_path(), None);
+
+    f.pilots.set("Aru", true).unwrap();
+    let pilots = f.pilots.list().unwrap();
+    let aru = pilots.iter().find(|p| p.name == "Aru").unwrap();
+    assert_eq!(aru.portrait_path(), Some(f.library("Aru/portrait.png")));
+}
+
+#[test]
 fn a_link_the_manager_did_not_make_stops_the_delete() {
     let f = Fixture::new();
     let theirs = f.tmp.path().join("theirs");

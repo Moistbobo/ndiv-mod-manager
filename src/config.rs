@@ -1,7 +1,7 @@
-//! config.json, profiles.json and the shared load/save path for every versioned JSON file.
+//! config.json and the shared load/save path for every versioned JSON file.
 //! Everything lives next to the exe so the whole setup moves as one folder.
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeSet;
 use std::fs;
 use std::path::{Path, PathBuf};
 
@@ -85,7 +85,8 @@ pub struct Config {
     pub pilots_source: Option<PathBuf>,
     /// The Blender that converts VRM avatars. Unset means the newest one installed.
     pub blender: Option<PathBuf>,
-    /// Ids of the mods the user has switched on.
+    /// The ticked mods from before there were profiles. Read once, to make the first profile.
+    #[serde(skip_serializing_if = "BTreeSet::is_empty")]
     pub enabled: BTreeSet<String>,
     /// Window theme. Added like `mods_source`: a file without it loads as `System`.
     pub theme: ThemeChoice,
@@ -116,27 +117,6 @@ impl Default for Config {
 }
 
 impl Versioned for Config {
-    const VERSION: u32 = 1;
-}
-
-/// Saved sets of switches. The type and file format exist; nothing uses them yet.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(default)]
-pub struct Profiles {
-    pub version: u32,
-    pub profiles: BTreeMap<String, BTreeSet<String>>,
-}
-
-impl Default for Profiles {
-    fn default() -> Self {
-        Self {
-            version: Profiles::VERSION,
-            profiles: BTreeMap::new(),
-        }
-    }
-}
-
-impl Versioned for Profiles {
     const VERSION: u32 = 1;
 }
 
@@ -258,13 +238,10 @@ mod tests {
     #[test]
     fn rejects_missing_version_and_tolerates_unknown_fields() {
         let t = tempfile::tempdir().unwrap();
-        let p = t.path().join("profiles.json");
+        let p = t.path().join("config.json");
         fs::write(&p, "{}").unwrap();
-        assert!(matches!(
-            load::<Profiles>(&p),
-            Err(Error::BadVersion { .. })
-        ));
-        fs::write(&p, r#"{"version":1,"profiles":{"a":["x"]},"extra":1}"#).unwrap();
-        assert_eq!(load::<Profiles>(&p).unwrap().profiles["a"].len(), 1);
+        assert!(matches!(load::<Config>(&p), Err(Error::BadVersion { .. })));
+        fs::write(&p, r#"{"version":1,"enabled":["x"],"extra":1}"#).unwrap();
+        assert_eq!(load::<Config>(&p).unwrap().enabled.len(), 1);
     }
 }

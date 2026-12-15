@@ -104,12 +104,11 @@ pub enum Identity {
 pub fn identity(kind: LinkKind, path: &Path) -> Result<Identity> {
     match kind {
         LinkKind::Junction => {
-            let target = if junction::exists(path).unwrap_or(false) {
-                junction::get_target(path).map_err(Error::io(path))?
-            } else if path.is_dir() && !is_reparse_or_symlink(path) {
-                path.to_path_buf()
-            } else {
-                return Err(not_found(path, "not a folder or junction"));
+            // Not `junction::exists`: it follows the link, so says no once the target is gone.
+            let target = match junction::get_target(path) {
+                Ok(target) => target,
+                Err(_) if path.is_dir() && !is_reparse_or_symlink(path) => path.to_path_buf(),
+                Err(_) => return Err(not_found(path, "not a folder or junction")),
             };
             Ok(Identity::Junction {
                 target: normalize(&target),

@@ -379,3 +379,30 @@ fn a_mod_outside_the_mods_folder_is_not_deleted() {
     assert!(other.delete(&f.mods[0]).is_err());
     assert!(f.mods[0].path.exists());
 }
+
+#[test]
+fn a_folder_mod_is_linked_under_its_id_and_follows_a_rename() {
+    let f = fixture();
+    let first = f.store.root().join("foldermod");
+    let odd = f.store.root().join("my test build");
+    fs::rename(&first, &odd).unwrap();
+    sync(&f, &["foldermod"]);
+    let link = f.mods_dir.join("foldermod");
+    assert!(link.join("mod.json").is_file());
+    assert!(!f.mods_dir.join("my test build").exists());
+
+    // Edits show through the link with nothing to redeploy.
+    fs::write(odd.join("new.json"), "{}").unwrap();
+    assert!(link.join("new.json").is_file());
+
+    let renamed = f.store.root().join("renamed");
+    fs::rename(&odd, &renamed).unwrap();
+    let report = sync(&f, &["foldermod"]);
+    assert!(
+        report.apply.refused.is_empty(),
+        "{:?}",
+        report.apply.refused
+    );
+    assert!(report.apply.failed.is_empty(), "{:?}", report.apply.failed);
+    assert!(link.join("new.json").is_file());
+}

@@ -13,6 +13,7 @@ use ndiv_mod_manager::convert::{self, Converted};
 use ndiv_mod_manager::deploy::Deployment;
 use ndiv_mod_manager::link::LinkKind;
 use ndiv_mod_manager::pilots::{Pilot, PilotState, Pilots};
+use ndiv_mod_manager::profiles::Profiles;
 use ndiv_mod_manager::store::{Store, StoreMod};
 use ndiv_mod_manager::watch::{self, ReadyMod, WatchEvent, Watcher};
 use ndiv_mod_manager::{game, logger};
@@ -45,6 +46,13 @@ struct DeleteItem {
     name: String,
     /// What will be removed from disk, for the user to read.
     paths: Vec<PathBuf>,
+}
+
+/// The open profile dialog, with the name being typed.
+enum ProfileDialog {
+    New(String),
+    Rename(String),
+    Delete,
 }
 
 /// Opens Explorer on the folder holding `path`, with it highlighted.
@@ -103,6 +111,10 @@ struct App {
     paths: AppPaths,
     exe_dir: PathBuf,
     config: Config,
+    /// `None` when profiles.json or the old ticks could not be read: nothing is ticked, and
+    /// nothing is linked or unlinked.
+    profiles: Option<Profiles>,
+    profile_dialog: Option<ProfileDialog>,
     store: Store,
     mods: Vec<StoreMod>,
     conflicts: Vec<Conflict>,
@@ -147,10 +159,19 @@ struct App {
 impl App {
     fn new(paths: AppPaths, exe_dir: &Path) -> Self {
         let mut errors = Vec::new();
-        let mut config = config::load::<Config>(&paths.config).unwrap_or_else(|e| {
+        let loaded = config::load::<Config>(&paths.config);
+        let config_read = loaded.is_ok();
+        let mut config = loaded.unwrap_or_else(|e| {
             errors.push(e.to_string());
             Config::default()
         });
+        // Without config.json the old ticks are unknown, so no first profile is made from them.
+        let profiles = (config_read || paths.profiles.exists())
+            .then(|| Profiles::open(&paths.profiles, &config.enabled))
+            .and_then(|p| p.map_err(|e| errors.push(e.to_string())).ok());
+        if profiles.is_some() {
+            config.enabled.clear();
+        }
         if let Some(dir) = game::detect_game_dir(exe_dir) {
             config.game_dir = Some(dir);
         } else if config
@@ -170,6 +191,8 @@ impl App {
             paths,
             exe_dir: exe_dir.to_path_buf(),
             config,
+            profiles,
+            profile_dialog: None,
             mods: Vec::new(),
             conflicts: Vec::new(),
             pilot_list: Vec::new(),
@@ -253,6 +276,62 @@ impl App {
         }
     }
 
+    /// The mods ticked in the active profile.
+    fn enabled(&self) -> &BTreeSet<String> {
+        static NONE: BTreeSet<String> = BTreeSet::new();
+        self.profiles.as_ref().map_or(&NONE, Profiles::enabled)
+    }
+
+    fn save_profiles(&mut self) {
+        if let Some(profiles) = &self.profiles
+            && let Err(e) = config::save(&self.paths.profiles, profiles)
+        {
+            self.fail(e);
+        }
+    }
+
+    /// Takes over the ticks of the profile that has just become active.
+    fn on_profile_changed(&mut self) {
+        let Some(profiles) = &self.profiles else {
+            return;
+        };
+        let name = profiles.active().to_owned();
+        let on = profiles.enabled().len();
+        self.waiting.retain(|id| profiles.enabled().contains(id));
+        self.save_profiles();
+        self.refresh();
+        let s = if on == 1 { "" } else { "s" };
+        self.note(format!(
+            "Profile {name}: {on} mod{s} ticked. Launch applies it."
+        ));
+    }
+
+    fn select_profile(&mut self, name: &str) {
+        if self.profiles.as_mut().is_some_and(|p| p.select(name)) {
+            self.on_profile_changed();
+        }
+    }
+
+    /// The profile dialog's confirm button.
+    fn confirm_profile(&mut self) {
+        let (Some(dialog), Some(profiles)) = (self.profile_dialog.take(), &mut self.profiles)
+        else {
+            return;
+        };
+        let changed = match dialog {
+            ProfileDialog::New(name) => profiles.create(&name),
+            ProfileDialog::Rename(name) => profiles.rename(&name),
+            ProfileDialog::Delete => {
+                profiles.delete_active();
+                Ok(())
+            }
+        };
+        match changed {
+            Ok(()) => self.on_profile_changed(),
+            Err(why) => self.fail(why),
+        }
+    }
+
     fn refresh(&mut self) {
         match self.store.scan() {
             Ok(scan) => {
@@ -266,7 +345,7 @@ impl App {
         let on: Vec<&StoreMod> = self
             .mods
             .iter()
-            .filter(|m| self.config.enabled.contains(&m.manifest.id))
+            .filter(|m| self.enabled().contains(&m.manifest.id))
             .collect();
         match conflict::analyze(&on) {
             Ok(c) => self.conflicts = c,
@@ -375,14 +454,13 @@ impl App {
     }
 
     fn set_mods(&mut self, ids: Vec<String>, on: bool) {
+        let Some(profiles) = &mut self.profiles else {
+            return;
+        };
         for id in ids {
-            if on {
-                self.config.enabled.insert(id);
-            } else {
-                self.config.enabled.remove(&id);
-            }
+            profiles.set(&id, on);
         }
-        self.save_config();
+        self.save_profiles();
         self.refresh();
     }
 
@@ -509,13 +587,15 @@ impl App {
             deleted += 1;
             let id = &m.manifest.id;
             log::info!("deleted {}", m.path.display());
-            self.config.enabled.remove(id);
+            if let Some(profiles) = &mut self.profiles {
+                profiles.forget_mod(id);
+            }
             self.waiting.remove(id);
             if let Some(added) = &mut self.added {
                 added.mods.remove(id);
             }
         }
-        self.save_config();
+        self.save_profiles();
         self.save_added();
         self.refresh();
         if deleted > 0 {
@@ -715,7 +795,11 @@ impl App {
             self.fail(ndiv_mod_manager::Error::GameNotFound);
             return false;
         };
-        match dep.sync_enabled(&self.mods, &self.config.enabled) {
+        if self.profiles.is_none() {
+            self.fail("The mod profiles could not be read, so the mods folder was not changed.");
+            return false;
+        }
+        match dep.sync_enabled(&self.mods, self.enabled()) {
             Ok(report) => {
                 self.waiting.clear();
                 for n in &report.rolled_back {
@@ -794,7 +878,7 @@ impl App {
                     r.id
                 ));
             }
-            if self.config.enabled.contains(&r.id) {
+            if self.enabled().contains(&r.id) {
                 deploy_now = true;
                 self.waiting.insert(r.id);
             }
@@ -824,6 +908,10 @@ impl App {
     fn act(&mut self, action: Action, ctx: &egui::Context) {
         match action {
             Action::SetMods(ids, on) => self.set_mods(ids, on),
+            Action::SelectProfile(name) => self.select_profile(&name),
+            Action::AskProfile(dialog) => self.profile_dialog = Some(dialog),
+            Action::ConfirmProfile => self.confirm_profile(),
+            Action::CancelProfile => self.profile_dialog = None,
             Action::ShowTab(tab) => self.tab = tab,
             Action::Refresh => self.refresh_all(),
             Action::PickGameDir => self.pick_game_dir(),

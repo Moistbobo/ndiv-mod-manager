@@ -10,6 +10,7 @@ link goes away. The mod itself stays where it is.
 
 - **Tick to enable.** Each ticked mod is linked into `<game>\mods`: a junction for a folder mod, a
   hard link for a zip, or a copy when the mods and the game are on different drives.
+- **Profiles.** Keep a different set of ticks for each setup, and switch between them.
 - **Your own mods folder.** By default, mods are kept in `store\` beside the exe. Point the manager
   at another folder, such as your build output, and it uses that instead.
 - **New builds deployed as they finish.** The manager watches the mods folder. When a ticked mod is
@@ -52,6 +53,20 @@ link goes away. The mod itself stays where it is.
 5. **The first time** a mod is linked, tick it once in the game's MODS menu and restart the game.
    After that, ticking and unticking it in the manager is enough.
 
+### Profiles
+
+The **Profile** box above the mod list holds named sets of ticks. One profile is always active, and
+every tick is saved into it. The manager starts with `Default`.
+
+- **New…** makes a profile with the same ticks as the one shown, and switches to it.
+- **Rename…** and **Delete…** act on the profile shown. Deleting a profile keeps the mods, and the
+  only profile can't be deleted.
+- Switching changes nothing in the game by itself. Press **Launch** to apply the profile. If a new
+  build of a ticked mod finishes first, the whole profile is applied then.
+- A mod that one profile leaves out and another brings back returns at the bottom of the game's
+  MODS list, because the game keeps the load order (see below). Profiles don't store an order.
+- Profiles hold mods only. Custom pilot ticks are the same in every profile.
+
 ### Custom pilots
 
 The **Custom Pilots** tab holds your `.glb` and `.vrm` pilot models. Set their
@@ -75,6 +90,10 @@ folder in the settings (the gear), or drop a model onto the window.
 
 The side panel shows the pilot you clicked last:
 
+- **Profile image.** The `portrait.png` in the pilot's folder, above the model. It shows at half
+  of its native 244 × 250 size (122 × 125) when there is room and shrinks on shorter windows. A
+  loose model has no folder yet, so the panel explains how to add one. The image is only shown,
+  never changed.
 - **Model.** Drag to rotate, scroll to zoom, right-drag to move, double-click to reset. It shows the
   rest pose with its base textures, without animations, facial morphs or the game's shading.
 - **Background.** The `background` text in the pilot's `pilot.json`, which the game's AI chat reads.
@@ -115,7 +134,8 @@ All of these sit beside the exe, so you can move the whole setup as one folder.
 
 | File | What it holds |
 |---|---|
-| `config.json` | Game folder, mods and pilots folders, ticked mods, theme |
+| `config.json` | Game folder, mods and pilots folders, theme |
+| `profiles.json` | The profiles, the mods ticked in each, and which one is active |
 | `deployed_pilots.json` | The pilot links the manager has made |
 | `custom_pilots\\` | Pilot models, unless you chose another folder |
 | `deployed.json` | The links the manager has made in the game's `mods` folder |
@@ -138,8 +158,12 @@ A mod is a `.zip` or a folder containing a `mod.json`:
 }
 ```
 
-An `id` may contain only lowercase letters, digits, `-` and `_`. In the mods folder, the zip or
-folder must be named after the `id`: `my_mod.zip` or `my_mod\`.
+An `id` may contain only lowercase letters, digits, `-` and `_`. In the mods folder, a zip must be
+named after the `id` (`my_mod.zip`). A folder mod can have any folder name, and is linked into the
+game as `mods\my_mod`. Edits to its files reach the game through the link, without a rebuild.
+
+If two entries have the same `id`, only one is listed: the one named after the `id`, otherwise the
+first by name. The log names the one that was skipped.
 
 ## Building
 
@@ -157,8 +181,8 @@ mods first:
 $env:NDIV_MODS_DIR = "C:\path\to\mods"; cargo test -- --ignored
 ```
 
-Every push to `master` runs the same checks on GitHub Actions and builds the exe. To download it, open
-the run in the Actions tab and look under Artifacts. Each build is kept for 30 days.
+Every push to `master` runs the same checks on GitHub Actions, builds the exe and publishes it as a
+release. Download the latest one from the Releases page.
 
 ### Code layout
 
@@ -173,6 +197,7 @@ the run in the Actions tab and look under Artifacts. Each build is kept for 30 d
 | `conflict.rs` | Files replaced by more than one mod |
 | `watch.rs` | Noticing finished builds in the mods folder |
 | `config.rs` | Versioned JSON files, saved atomically |
+| `profiles.rs` | The named sets of ticked mods |
 | `model.rs` | Reading a `.glb` or `.vrm` into triangles for the preview |
 | `added.rs` | The dates mods and pilots were first seen |
 | `ui/` | The window, the themes, row selection and small painted widgets |

@@ -57,9 +57,11 @@ pub fn entry_id(name: &str) -> &str {
 }
 
 /// Custom pilots are not in the modding kit. Observed in 0.7.3, after adding one from the game's
-/// menu: a folder per pilot here, next to NDIV.exe, holding `<name>.glb` and `pilot.json`.
+/// menu: a folder per pilot here, next to NDIV.exe, holding `<name>.glb`, `pilot.json`, and usually
+/// `portrait.png`.
 pub const PILOTS_DIR: &str = "custom_pilots";
 pub const PILOT_RECORD: &str = "pilot.json";
+pub const PILOT_PORTRAIT: &str = "portrait.png";
 pub const PILOT_MODEL_EXTENSIONS: &[&str] = &["glb", "vrm"];
 
 /// `pilot.json` as the game writes it for a newly added model.

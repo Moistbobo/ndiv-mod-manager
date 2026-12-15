@@ -52,6 +52,13 @@ impl Pilot {
         }
     }
 
+    /// `portrait.png` in the pilot's folder. A loose model has no folder yet.
+    pub fn portrait_path(&self) -> Option<PathBuf> {
+        self.path
+            .is_dir()
+            .then(|| self.path.join(game::PILOT_PORTRAIT))
+    }
+
     /// The persona text in the pilot's record; empty when there is no record yet.
     pub fn background(&self) -> Result<String> {
         if !self.path.is_dir() {

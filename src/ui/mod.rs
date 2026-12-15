@@ -4,7 +4,9 @@
 pub mod icon;
 mod pilot_pane;
 mod pilots;
+mod portrait;
 mod preview;
+mod profiles;
 mod selection;
 pub mod theme;
 mod widgets;
@@ -21,7 +23,7 @@ use ndiv_mod_manager::game;
 use ndiv_mod_manager::link::LinkKind;
 use ndiv_mod_manager::pilots::PilotState;
 
-use crate::{App, Tab};
+use crate::{App, ProfileDialog, Tab};
 pub use pilot_pane::PilotPane;
 pub use selection::Selection;
 use theme::Palette;
@@ -30,6 +32,11 @@ use widgets::{caps_label, paint_badge, paint_check, section_header, status_dot};
 pub enum Action {
     /// Mod ids to tick or untick.
     SetMods(Vec<String>, bool),
+    SelectProfile(String),
+    AskProfile(ProfileDialog),
+    /// The profile dialog's confirm button.
+    ConfirmProfile,
+    CancelProfile,
     ShowTab(Tab),
     Refresh,
     PickGameDir,
@@ -71,6 +78,7 @@ pub fn draw(app: &mut App, root: &mut egui::Ui) -> Vec<Action> {
     if app.pending_delete.is_some() {
         delete_dialog(app, root, &mut actions);
     }
+    profiles::dialog(app, root, &mut actions);
     status_bar(app, root);
     let page = egui::Frame::new().fill(root.visuals().panel_fill);
     if app.tab == Tab::Mods {
@@ -779,6 +787,8 @@ fn mod_list(app: &mut App, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
         .fill(pal.panel)
         .inner_margin(egui::Margin::symmetric(10, 6))
         .show(ui, |ui| {
+            profiles::row(app, ui, actions);
+            ui.add_space(6.0);
             ui.horizontal(|ui| {
                 caps_label(ui, "INSTALLED");
                 egui::ComboBox::from_id_salt("filter_field")
@@ -794,7 +804,7 @@ fn mod_list(app: &mut App, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
                 let on = app
                     .mods
                     .iter()
-                    .filter(|m| app.config.enabled.contains(&m.manifest.id))
+                    .filter(|m| app.enabled().contains(&m.manifest.id))
                     .count();
                 let count = format!("{on}/{}", app.mods.len());
                 ui.add(
@@ -838,7 +848,9 @@ fn mod_list(app: &mut App, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
     });
 
     let conflicted = app.conflicted_ids();
-    let missing = deploy::missing_for(&app.mods, &app.config.enabled);
+    // A copy, because the rows below also change the selection.
+    let enabled = app.enabled().clone();
+    let missing = deploy::missing_for(&app.mods, &enabled);
     let game_version = app.game_version.clone();
 
     egui::ScrollArea::vertical()
@@ -885,7 +897,7 @@ fn mod_list(app: &mut App, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
             }
             for (i, ((n, m), key)) in shown.iter().zip(&keys).enumerate() {
                 let mf = &m.manifest;
-                let on = app.config.enabled.contains(&mf.id);
+                let on = enabled.contains(&mf.id);
                 let (rect, resp) = keyed_row(ui, i, key);
                 if app.mod_selection.contains(key) {
                     paint_selected(ui, rect);
@@ -1052,14 +1064,14 @@ fn side_pane(app: &App, ui: &mut egui::Ui) {
                 .mods
                 .iter()
                 .filter(|m| {
-                    app.config.enabled.contains(&m.manifest.id)
+                    app.enabled().contains(&m.manifest.id)
                         && !linked.contains(m.manifest.id.as_str())
                 })
                 .collect();
             let live = app
                 .deployed
                 .iter()
-                .filter(|(n, _)| app.config.enabled.contains(game::entry_id(n)))
+                .filter(|(n, _)| app.enabled().contains(game::entry_id(n)))
                 .count();
             section_header(ui, "IN GAME MODS FOLDER", &format!("{live} linked"));
             if app.deployed.is_empty() && to_add.is_empty() {
@@ -1072,7 +1084,7 @@ fn side_pane(app: &App, ui: &mut egui::Ui) {
             let mut i = 0;
             let mut linked_no = 0;
             for (name, kind) in &app.deployed {
-                let on = app.config.enabled.contains(game::entry_id(name));
+                let on = app.enabled().contains(game::entry_id(name));
                 let (rect, resp) = row(ui, i);
                 i += 1;
                 let p = ui.painter();
