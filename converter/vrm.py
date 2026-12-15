@@ -50,10 +50,14 @@ class Vrm:
         if "VRM" not in extensions:
             raise Refused("only VRM 0.x is supported: in Unity, export with UniVRM as VRM 0.x")
         self.nodes = doc["nodes"]
-        names = [n.get("name", "") for n in self.nodes]
+        # Bones and meshes are looked up by name. Other objects may repeat one (VRChat's PhysBone
+        # holders often do).
+        joints = {j for skin in doc.get("skins", []) for j in skin["joints"]}
+        self.used = sorted(joints | {i for i, n in enumerate(self.nodes) if "mesh" in n})
+        names = [self.nodes[i].get("name", "") for i in self.used]
         repeated = sorted({n for n in names if names.count(n) > 1})
         if repeated:
-            raise Refused(f"several objects share a name ({', '.join(repeated[:5])}): rename them in Unity")
+            raise Refused(f"several bones or meshes share a name ({', '.join(repeated[:5])}): rename them in Unity")
         self.parent = {c: i for i, n in enumerate(self.nodes) for c in n.get("children", [])}
         self.humanoid = {h["bone"]: h["node"] for h in extensions["VRM"]["humanoid"]["humanBones"]}
         self.mesh_nodes = [n["name"] for n in self.nodes if "mesh" in n]
@@ -87,7 +91,7 @@ class Vrm:
         known = dict(human_bones(), upperChest="spine_02", jaw="Head", leftEye="Head", rightEye="Head")
         body = {bare(i): known[bone] for bone, i in self.humanoid.items() if bone in known}
         out = {}
-        for node in range(len(self.nodes)):
+        for node in self.used:
             i, skirt = node, False
             while i is not None and bare(i) not in body:
                 skirt = skirt or "skirt" in bare(i).lower() or "スカート" in bare(i)
