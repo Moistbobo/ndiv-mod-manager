@@ -6,7 +6,12 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
+
+# One build at a time per branch, so an older commit can't be released after a newer one.
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: false
 
 jobs:
   windows:
@@ -38,3 +43,18 @@ jobs:
           path: target/release/ndiv_mod_manager.exe
           if-no-files-found: error
           retention-days: 30
+
+      - name: Publish release
+        if: github.ref == 'refs/heads/master'
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $tag = "build-${{ github.run_number }}"
+          $exe = "target/release/ndiv_mod_manager.exe"
+          gh release view $tag *> $null
+          if ($LASTEXITCODE -eq 0) {
+            gh release upload $tag $exe --clobber
+          } else {
+            gh release create $tag $exe --target ${{ github.sha }} --title "Build ${{ github.run_number }} (${{ steps.sha.outputs.short }})" --generate-notes
+          }
