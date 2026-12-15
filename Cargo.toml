@@ -8,6 +8,7 @@ chrono = { version = "0.4.46", default-features = false, features = ["clock"] }
 eframe = "0.38.0"
 glam = "0.34.3"
 gltf = "1.4.1"
+image = { version = "0.25.10", default-features = false, features = ["png"] }
 junction = "2.1.0"
 log = "0.4.35"
 notify-debouncer-mini = "0.8.0"
@@ -22,4 +23,8 @@ winapi-util = "0.1.11"
 zip = { version = "9.9.0", default-features = false, features = ["deflate"] }
 
 [dev-dependencies]
+
+[build-dependencies]
+ico = "0.6.0"
+winresource = "0.1.34"
 
