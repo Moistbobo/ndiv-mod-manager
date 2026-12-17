@@ -294,7 +294,13 @@ fixed! {
     rounds_a_minute: "ROUNDS A MINUTE", "每分钟射速", "每分鐘射速", "毎分発射数";
     damage_per_shot: "DAMAGE PER SHOT", "单发伤害", "單發傷害", "1発のダメージ";
     damage_per_second: "DAMAGE PER SECOND", "每秒伤害", "每秒傷害", "毎秒ダメージ";
-    magazine_lasts: "MAGAZINE LASTS", "弹匣持续时间", "彈匣持續時間", "撃ち切る時間";
+    balance_score: "BALANCE SCORE", "平衡评分", "平衡評分", "バランス評価";
+    band_weak: "Weak", "偏弱", "偏弱", "弱い";
+    band_stock: "Stock-like", "接近原版", "接近原版", "標準並み";
+    band_strong: "Strong", "偏强", "偏強", "強い";
+    band_very_strong: "Very strong", "很强", "很強", "とても強い";
+    band_overpowered: "Overpowered", "过强", "過強", "強すぎる";
+    score_help: "0 to 10. The game's own gun or shield of the same kind is 5. This is the manager's estimate, not a game number.", "0 到 10 分。游戏自带的同类枪或盾为 5 分。这是管理器的估算，并非游戏数值。", "0 到 10 分。遊戲內建的同類槍或盾為 5 分。這是管理器的估算，並非遊戲數值。", "0〜10。ゲーム標準の同じ種類の銃や盾が5です。マネージャーによる目安で、ゲームの数値ではありません。";
     reset: "Reset", "重置", "重設", "リセット";
     reset_hover: "Leave this to the game", "交给游戏决定", "交給遊戲決定", "ゲームの既定値に任せます";
     default_value: "default", "默认", "預設", "既定";

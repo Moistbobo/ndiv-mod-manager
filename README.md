@@ -84,6 +84,11 @@ You can change:
   whether it's held with one hand or two
 - **Shields:** name, description, style, plates, and block lift
 
+**Balance score.** Each gun and shield gets a score from 0.0 to 10.0, to show when one is too strong.
+The game's own gun or shield of the same kind is 5. The colour goes from grey (weak) through green to
+red (overpowered). It updates as you edit. It is the manager's estimate, not a number the game uses.
+Edged shields always score 5, as their files hold nothing to compare.
+
 Good to know:
 
 - **Fire rate** can be typed in rounds a second or rounds a minute. The file always stores rounds a
