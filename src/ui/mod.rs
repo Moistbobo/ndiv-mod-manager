@@ -158,14 +158,6 @@ fn top_bar(app: &App, root: &mut egui::Ui, actions: &mut Vec<Action>) {
                             dir.display(),
                             game::CHANGELOG_FILE
                         ));
-                        if game::is_older(game::NEWEST_SUPPORTED_VERSION, version) {
-                            ui.label(RichText::new("newer than this manager").color(pal.warn))
-                                .on_hover_text(format!(
-                                    "This manager was made for game version {} and older. It \
-                                     still works, but check for a newer manager.",
-                                    game::NEWEST_SUPPORTED_VERSION
-                                ));
-                        }
                     }
                     None => {
                         ui.label(RichText::new("Game folder not found").color(pal.warn));
@@ -376,13 +368,9 @@ fn settings(app: &App, root: &egui::Ui, actions: &mut Vec<Action>) {
             });
             ui.add_space(10.0);
             ui.label(
-                RichText::new(format!(
-                    "Mod manager {}, for game version {} and older",
-                    env!("CARGO_PKG_VERSION"),
-                    game::NEWEST_SUPPORTED_VERSION
-                ))
-                .color(pal.dim)
-                .size(12.0),
+                RichText::new(concat!("Mod manager ", env!("CARGO_PKG_VERSION")))
+                    .color(pal.dim)
+                    .size(12.0),
             );
             ui.add_space(12.0);
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {

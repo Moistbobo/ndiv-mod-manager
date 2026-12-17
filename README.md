@@ -13,11 +13,11 @@ manager's latest build is on the [Releases page](https://github.com/Moistbobo/nd
 
 | Manager | Never Die in Vain |
 |---|---|
-| 0.2.0 | 0.7.6 and older. Adds the Mod Editor. |
+| 0.2.0 | 0.7.6 and older, and expected to work with later versions. Adds the Mod Editor. |
 | 0.1.0 | 0.7.5 and older |
 
-The version is in the window's title and in the settings. A game newer than the manager supports is
-marked in the top bar; nothing is blocked.
+The version is in the window's title and in the settings. If a game update breaks something, the fix
+comes as a patch release, such as 0.2.1.
 
 ## Features
 
