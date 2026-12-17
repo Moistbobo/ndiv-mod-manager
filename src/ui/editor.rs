@@ -17,7 +17,7 @@ use ndiv_mod_manager::limits::Limits;
 use super::theme::Palette;
 use super::widgets::{self, caps_label, paint_badge, section_header};
 use super::{Action, Shown, keyed_row, paint_selected, shown_switch};
-use crate::App;
+use crate::{App, Confirm};
 
 /// An item file that has been read, with the changes not yet saved.
 pub struct Open {
@@ -334,6 +334,7 @@ pub fn page(app: &mut App, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
         .filter(|v| game::is_older(v, game::GUN_SETTINGS_SINCE));
     let rpm = app.config.rpm;
     let limits = app.limits.as_ref();
+    let playing = app.player.playing(&item);
     let no_kit = limits.is_none().then(|| {
         let readme = app.config.game_dir.as_deref().map(game::modding_kit_readme);
         let readme = readme.unwrap_or_else(|| game::modding_kit_readme(Path::new("")));
@@ -391,7 +392,7 @@ pub fn page(app: &mut App, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
                             }
                             summary(ui, &open.doc, limits);
                             hands(ui, &mut open.doc);
-                            gun_cards(ui, open, rpm, limits, actions);
+                            gun_cards(ui, open, rpm, limits, playing, actions);
                         }
                         Kind::Shield => card(ui, text::shield_card(), |ui| {
                             shield(ui, &mut open.doc, limits)
@@ -411,16 +412,17 @@ fn gun_cards(
     open: &mut Open,
     rpm: bool,
     limits: Option<&Limits>,
+    playing: Option<&str>,
     actions: &mut Vec<Action>,
 ) {
     if ui.available_width() < TWO_COLUMNS_FROM {
         firing_cards(ui, &mut open.doc, rpm, limits, actions);
-        feel_cards(ui, open, limits, actions);
+        feel_cards(ui, open, limits, playing, actions);
         return;
     }
     ui.columns(2, |columns| {
         firing_cards(&mut columns[0], &mut open.doc, rpm, limits, actions);
-        feel_cards(&mut columns[1], open, limits, actions);
+        feel_cards(&mut columns[1], open, limits, playing, actions);
     });
 }
 
@@ -454,6 +456,7 @@ fn feel_cards(
     ui: &mut egui::Ui,
     open: &mut Open,
     limits: Option<&Limits>,
+    playing: Option<&str>,
     actions: &mut Vec<Action>,
 ) {
     let doc = &mut open.doc;
@@ -464,7 +467,7 @@ fn feel_cards(
         fire_control(ui, doc, limits)
     });
     card(ui, text::sounds_card(), |ui| {
-        sounds(ui, open, limits, actions)
+        sounds(ui, open, limits, playing, actions)
     });
 }
 
@@ -508,6 +511,16 @@ fn bar(
                 ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                     let edited = matches!(open.backup, Backup::Edited { .. });
                     if ui
+                        .add_enabled(
+                            edited || open.dirty(),
+                            egui::Button::new(text::overwrite_defaults()),
+                        )
+                        .on_hover_text(text::overwrite_hover())
+                        .clicked()
+                    {
+                        actions.push(Action::AskOverwrite);
+                    }
+                    if ui
                         .add_enabled(edited, egui::Button::new(text::restore()))
                         .on_hover_text(text::restore_hover())
                         .clicked()
@@ -522,8 +535,9 @@ fn bar(
         });
 }
 
-/// The "are you sure" dialog for Restore original; Escape or a click outside cancels.
-pub fn restore_dialog(app: &App, root: &egui::Ui, actions: &mut Vec<Action>) {
+/// The "are you sure" dialog for Restore original and Overwrite defaults; Escape or a click
+/// outside cancels.
+pub fn confirm_dialog(app: &App, confirm: Confirm, root: &egui::Ui, actions: &mut Vec<Action>) {
     let Some(item) = &app.editor.selected else {
         return;
     };
@@ -533,34 +547,47 @@ pub fn restore_dialog(app: &App, root: &egui::Ui, actions: &mut Vec<Action>) {
         .stroke(Stroke::new(1.0, pal.line))
         .corner_radius(6)
         .inner_margin(egui::Margin::same(18));
-    let response = egui::Modal::new(egui::Id::unique("restore"))
+    let response = egui::Modal::new(egui::Id::unique("confirm_item"))
         .frame(frame)
         .show(root.ctx(), |ui| {
             ui.set_width(420.0);
             ui.spacing_mut().item_spacing.y = 6.0;
-            let title = text::restore_item_q(item_name(app, item));
+            let name = item_name(app, item);
+            let (title, warning, yes, action) = match confirm {
+                Confirm::Restore => (
+                    text::restore_item_q(name),
+                    text::restore_warning(),
+                    text::restore(),
+                    Action::RestoreItem,
+                ),
+                Confirm::Overwrite => (
+                    text::overwrite_q(name),
+                    text::overwrite_warning(),
+                    text::overwrite_defaults(),
+                    Action::OverwriteDefaults,
+                ),
+            };
             ui.label(RichText::new(title).size(17.0).strong());
-            ui.label(text::restore_warning());
+            ui.label(warning);
             ui.label(RichText::new(text::cannot_be_undone()).color(pal.danger));
             ui.add_space(6.0);
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                let restore =
-                    egui::Button::new(RichText::new(text::restore()).color(pal.panel).strong())
-                        .fill(pal.danger)
-                        .min_size(vec2(0.0, 28.0));
-                if ui.add(restore).clicked() {
-                    actions.push(Action::RestoreItem);
+                let confirmed = egui::Button::new(RichText::new(yes).color(pal.panel).strong())
+                    .fill(pal.danger)
+                    .min_size(vec2(0.0, 28.0));
+                if ui.add(confirmed).clicked() {
+                    actions.push(action);
                 }
                 if ui
                     .add(egui::Button::new(text::cancel()).min_size(vec2(0.0, 28.0)))
                     .clicked()
                 {
-                    actions.push(Action::CancelRestore);
+                    actions.push(Action::CancelConfirm);
                 }
             });
         });
     if response.should_close() {
-        actions.push(Action::CancelRestore);
+        actions.push(Action::CancelConfirm);
     }
 }
 
@@ -1025,7 +1052,13 @@ fn fire_control(ui: &mut egui::Ui, doc: &mut Document, limits: Option<&Limits>) 
     });
 }
 
-fn sounds(ui: &mut egui::Ui, open: &mut Open, limits: Option<&Limits>, actions: &mut Vec<Action>) {
+fn sounds(
+    ui: &mut egui::Ui,
+    open: &mut Open,
+    limits: Option<&Limits>,
+    playing: Option<&str>,
+    actions: &mut Vec<Action>,
+) {
     let pal = Palette::of(ui);
     for (key, label, help) in [
         ("fire", text::sound_fire(), text::sound_fire_help()),
@@ -1070,6 +1103,20 @@ fn sounds(ui: &mut egui::Ui, open: &mut Open, limits: Option<&Limits>, actions: 
             if let Some(full) = &sound {
                 let when = if unsaved { text::copied_on_save() } else { "" };
                 menu.response.on_hover_text(format!("{full}{when}"));
+            }
+            let on = playing == Some(key);
+            let file = sound.as_deref().is_some_and(|s| s.starts_with("res://"));
+            let label = if on { text::stop() } else { text::play() };
+            if ui
+                .add_enabled(file, egui::Button::new(label))
+                .on_disabled_hover_text(text::cant_play_games_own())
+                .clicked()
+            {
+                actions.push(if on {
+                    Action::StopSound
+                } else {
+                    Action::PlaySound(key)
+                });
             }
             if ui
                 .button(text::choose_file())

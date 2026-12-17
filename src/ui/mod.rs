@@ -8,6 +8,7 @@ mod localizations;
 mod model_window;
 mod pilot_pane;
 mod pilots;
+mod player;
 mod portrait;
 mod preview;
 mod profiles;
@@ -34,6 +35,7 @@ use crate::{App, ProfileDialog, Tab};
 pub use editor::EditorPane;
 pub use model_window::ModelWindow;
 pub use pilot_pane::PilotPane;
+pub use player::Player;
 pub use selection::Selection;
 use theme::Palette;
 use widgets::{caps_label, paint_badge, paint_check, section_header, status_dot};
@@ -68,13 +70,19 @@ pub enum Action {
     SaveItem,
     /// Browse for the selected gun's "fire" or "reload" sound.
     PickSound(&'static str),
+    /// Play the selected gun's "fire" or "reload" sound.
+    PlaySound(&'static str),
+    StopSound,
     /// Fire rates in rounds a minute (`true`) or a second.
     SetRpm(bool),
     DiscardItem,
     /// Ask before restoring: it can't be undone.
     AskRestore,
-    CancelRestore,
+    /// Ask before making the current values the ones a restore returns to.
+    AskOverwrite,
+    CancelConfirm,
     RestoreItem,
+    OverwriteDefaults,
     SaveBackground,
     RevertBackground,
     PickPilotsSource,
@@ -105,8 +113,8 @@ pub fn draw(app: &mut App, root: &mut egui::Ui) -> Vec<Action> {
     if app.pending_delete.is_some() {
         delete_dialog(app, root, &mut actions);
     }
-    if app.pending_restore {
-        editor::restore_dialog(app, root, &mut actions);
+    if let Some(confirm) = app.pending_confirm {
+        editor::confirm_dialog(app, confirm, root, &mut actions);
     }
     profiles::dialog(app, root, &mut actions);
     status_bar(app, root);

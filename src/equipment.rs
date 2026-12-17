@@ -327,19 +327,48 @@ pub fn read(m: &StoreMod, rel: &str) -> Result<Vec<u8>> {
     }
 }
 
+/// The path a `res://` name stands for. The name comes from a mod, so one that would lead out of
+/// its folder is refused.
+fn mod_path(name: &str) -> Option<&str> {
+    name.strip_prefix("res://").filter(|rel| {
+        Path::new(rel)
+            .components()
+            .all(|c| matches!(c, Component::Normal(_)))
+    })
+}
+
+/// The bytes of the sound file an item names: one picked and not yet saved, else the mod's, else
+/// one in the modding kit. `None` for the game's own sounds, which only the game can read.
+pub fn sound_bytes(
+    m: &StoreMod,
+    sound: &str,
+    pending: &BTreeMap<String, Vec<u8>>,
+    game_dir: Option<&Path>,
+) -> Result<Option<Vec<u8>>> {
+    let Some(rel) = mod_path(sound) else {
+        return Ok(None);
+    };
+    if let Some(bytes) = pending.get(rel) {
+        return Ok(Some(bytes.clone()));
+    }
+    if m.list_files()?.iter().any(|f| f == rel) {
+        return read(m, rel).map(Some);
+    }
+    let Some(games) = game_dir.map(|d| game::modding_kit_files(d).join(rel)) else {
+        return Ok(None);
+    };
+    if !games.is_file() {
+        return Ok(None);
+    }
+    fs::read(&games).map(Some).map_err(Error::io(games))
+}
+
 /// The `.glb` an item's "model" names: the mod's own, else the game's copy in the modding kit.
 /// `None` when neither has it, as with a mod that ships only Godot's imported model.
 pub fn model_source(m: &StoreMod, model: &str, game_dir: Option<&Path>) -> Result<Option<Source>> {
-    let Some(rel) = model.strip_prefix("res://") else {
+    let Some(rel) = mod_path(model) else {
         return Ok(None);
     };
-    // The name comes from the mod, so it must not lead out of it.
-    if !Path::new(rel)
-        .components()
-        .all(|c| matches!(c, Component::Normal(_)))
-    {
-        return Ok(None);
-    }
     let own = match m.kind {
         ModKind::Folder => Some(m.path.join(rel))
             .filter(|p| p.is_file())
@@ -403,13 +432,27 @@ struct Changes {
     remove: BTreeSet<String>,
 }
 
+/// The sounds an item file names in its mod. `None` when it can't be read.
+fn named_sounds(bytes: &[u8]) -> Option<Vec<String>> {
+    let doc = Document::parse(bytes).ok()?;
+    Some(
+        ["fire", "reload"]
+            .into_iter()
+            .filter_map(|key| doc.sound(key)?.strip_prefix("res://"))
+            .map(str::to_owned)
+            .collect(),
+    )
+}
+
 /// What saving `new` as `item` does to the mod: the item file, the sounds it now names, and the
-/// removal of sounds the editor added that no item names any more.
+/// removal of sounds the editor added that no item names any more. `originals` are the item files
+/// a restore can bring back, so their sounds stay too.
 fn changes(
     m: &StoreMod,
     item: &ItemRef,
     new: &[u8],
     sounds: &BTreeMap<String, Vec<u8>>,
+    originals: &[Vec<u8>],
 ) -> Result<Changes> {
     let folder = sounds_folder(&m.manifest.id);
     let mut named = BTreeSet::new();
@@ -421,16 +464,12 @@ fn changes(
         } else {
             read(m, &other.rel)?
         };
-        match Document::parse(&bytes) {
-            Ok(doc) => named.extend(
-                ["fire", "reload"]
-                    .into_iter()
-                    .filter_map(|key| doc.sound(key)?.strip_prefix("res://"))
-                    .map(str::to_owned),
-            ),
-            Err(_) => all_read = false,
+        match named_sounds(&bytes) {
+            Some(sounds) => named.extend(sounds),
+            None => all_read = false,
         }
     }
+    named.extend(originals.iter().filter_map(|o| named_sounds(o)).flatten());
     let mut changes = Changes::default();
     changes.put.insert(item.rel.clone(), new.to_vec());
     for (rel, bytes) in sounds {
@@ -600,8 +639,27 @@ impl Backups {
         if !matches!(self.state(item, opened), Backup::Edited { .. }) {
             self.keep(item, "orig", opened)?;
         }
-        apply(m, &changes(m, item, new, sounds)?, &item.rel)?;
+        let originals: Vec<Vec<u8>> = items(m)?
+            .iter()
+            .filter_map(|i| fs::read(self.path(i, "orig")).ok())
+            .collect();
+        apply(m, &changes(m, item, new, sounds, &originals)?, &item.rel)?;
         self.keep(item, "saved", new)
+    }
+
+    /// Makes the file as it is now the one a restore returns to, by dropping what was kept of
+    /// the earlier one. The next save keeps it.
+    pub fn make_default(&self, item: &ItemRef) -> Result<()> {
+        for suffix in ["orig", "saved"] {
+            let path = self.path(item, suffix);
+            match fs::remove_file(&path) {
+                Err(e) if e.kind() != std::io::ErrorKind::NotFound => {
+                    return Err(Error::io(path)(e));
+                }
+                _ => {}
+            }
+        }
+        Ok(())
     }
 
     /// Writes `edit` into the mod's mod.json, keeping the first one found beside the other

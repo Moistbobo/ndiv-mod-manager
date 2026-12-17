@@ -438,3 +438,62 @@ fn a_model_is_found_in_the_mod_then_in_the_modding_kit() {
         }
     }
 }
+
+#[test]
+fn a_sound_is_read_from_the_unsaved_picks_then_the_mod_then_the_kit() {
+    let f = fixture();
+    let game = f.tmp.path().join("game");
+    let kit = game.join("mods/MODDING_KIT/game_files/audio");
+    fs::create_dir_all(&kit).unwrap();
+    fs::write(kit.join("base.wav"), b"kit").unwrap();
+    for id in ["zipmod", "foldermod"] {
+        let (m, item) = f.get(id);
+        let pending = BTreeMap::from([(item.rel.clone(), b"picked".to_vec())]);
+        let find =
+            |sound: &str, pending| equipment::sound_bytes(&m, sound, pending, Some(&game)).unwrap();
+        let own = format!("res://{}", item.rel);
+        let saved = BTreeMap::new();
+        assert_eq!(find(&own, &pending), Some(b"picked".to_vec()));
+        assert_eq!(find(&own, &saved), Some(ORIGINAL.to_vec()));
+        let games = find("res://audio/base.wav", &pending);
+        assert_eq!(games, Some(b"kit".to_vec()));
+        for none in ["ac57", "res://audio/missing.wav", "res://../base.wav"] {
+            assert_eq!(find(none, &pending), None, "{id}: {none}");
+        }
+    }
+}
+
+#[test]
+fn a_new_default_is_what_a_restore_returns_to_and_keeps_its_sounds() {
+    let f = fixture();
+    for id in ["zipmod", "foldermod"] {
+        let save = |sound: &str| {
+            let (m, item) = f.get(id);
+            let rel = format!("assets/mods/{id}/editor_sounds/{sound}.wav");
+            let opened = equipment::read(&m, &item.rel).unwrap();
+            let mut doc = Document::parse(&opened).unwrap();
+            doc.set_sound("fire", &format!("res://{rel}"));
+            let new = doc.to_bytes();
+            let sounds = BTreeMap::from([(rel.clone(), b"sound".to_vec())]);
+            f.backups.save(&m, &item, &opened, &new, &sounds).unwrap();
+            (new, rel)
+        };
+        let (default, kept) = save("a");
+        let (_, item) = f.get(id);
+        f.backups.make_default(&item).unwrap();
+        assert_eq!(f.backups.state(&item, &default), Backup::Untouched);
+        let (edited, dropped) = save("b");
+        let Backup::Edited { original } = f.backups.state(&item, &edited) else {
+            panic!("{id}: not marked as edited");
+        };
+        assert_eq!(original, default);
+        let (m, _) = f.get(id);
+        assert!(m.list_files().unwrap().contains(&kept), "{id}");
+        f.backups
+            .save(&m, &item, &edited, &original, &BTreeMap::new())
+            .unwrap();
+        let (m, _) = f.get(id);
+        let files = m.list_files().unwrap();
+        assert!(files.contains(&kept) && !files.contains(&dropped), "{id}");
+    }
+}
