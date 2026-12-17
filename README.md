@@ -40,7 +40,7 @@ gh attestation verify ndiv_mod_manager.exe --repo Moistbobo/ndiv-mod-manager
 | **Mods** | Turn mods on and off, and keep profiles |
 | **Custom Pilots** | Turn `.glb` pilot models on and off, preview them, and edit their background |
 | **Localizations** | Install `.po` translations of the game |
-| **Mod Editor** | Change the stats of a mod's guns and shields |
+| **Mod Editor** | Change the stats of a mod's guns and shields, preview their models, and check their balance score |
 
 The gear button holds the settings: folders, theme, and language. The manager is available in
 English, 简体中文, 繁體中文, and 日本語. It follows the Windows language unless you pick one.
@@ -84,12 +84,27 @@ You can change:
   whether it's held with one hand or two
 - **Shields:** name, description, style, plates, and block lift
 
+**Balance score.** Each gun and shield gets a score from 0.0 to 10.0, to show when one is too strong.
+The game's own gun or shield of the same kind is 5. The colour goes from grey (weak) through green to
+red (overpowered). It updates as you edit. It is the manager's estimate, not a number the game uses.
+Edged shields always score 5, as their files hold nothing to compare.
+
+![A weapon's 3D model in the preview window, with its balance score](docs/screenshots/model-preview.png)
+
 Good to know:
 
 - **Fire rate** can be typed in rounds a second or rounds a minute. The file always stores rounds a
   second.
 - **Sounds** can be one of the game's own, or your own `.ogg` (Vorbis), `.wav`, or `.mp3` file up to
   4 MB. **Save** copies your file into the mod.
+- **Save** also sets the mod's `game_version` to your installed game version. **Restore** doesn't
+  change it.
+- **Play** beside a sound plays your own file. The game's sounds are packed inside the game, so the
+  manager can't play them.
+- **Preview model** opens a window with the weapon's 3D model. It needs the `.glb`, either in the
+  mod or among the game's files in the modding kit.
+- **Overwrite defaults** saves your modified values as the new default: **Restore original** returns
+  to them from then on. It asks first and can't be undone.
 - A value marked **default** is left to the game. **Reset** returns a value to that.
 - **Ranges and defaults** come from `mods\MODDING_KIT\README.txt` in your game folder. From game
   version 0.7.7 the sound names come from `mods\MODDING_KIT\reference\gun_sounds.txt`. If the manager
@@ -154,6 +169,7 @@ The manager doesn't change the game's own files. It adds and removes entries in 
 
 | Manager | Never Die in Vain |
 |---|---|
+| 0.2.2 | 0.7.7 and older. Adds the balance score, model preview, playing a gun's sound files, overwriting defaults, setting a mod's game version on save, and zip mods under any file name. |
 | 0.2.1 | 0.7.7 and older. Reads the 0.7.7 modding kit, keeps the editor's sliders without a kit, and drops the game version warning. |
 | 0.2.0 | 0.7.6 and older, and expected to work with later versions. Adds the Mod Editor, Localizations, and three interface languages. |
 | 0.1.0 | 0.7.5 and older |
@@ -195,11 +211,11 @@ A mod is a `.zip` or a folder with a `mod.json`:
 ```
 
 - An `id` may contain only lowercase letters, digits, `-`, and `_`.
-- A zip must be named after its `id`, such as `my_mod.zip`.
-- A folder can have any name. It is linked as `mods\my_mod`, so your edits reach the game without a
-  rebuild.
-- If two mods share an `id`, only one is listed. The one named after the `id` wins, then the first by
-  name. The log names the other.
+- A zip or a folder can have any name, such as `my_mod-1.2.0.zip`, and adding a mod keeps it. It is
+  linked as `mods\my_mod.zip` or `mods\my_mod`.
+- A folder is linked, not copied, so your edits reach the game without a rebuild.
+- If two mods share an `id`, only one is listed. The highest `version` wins, then the one named after
+  the `id`, then the first by name. The log names the others.
 
 ## Building
 

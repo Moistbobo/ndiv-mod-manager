@@ -1,6 +1,6 @@
 [package]
 name = "ndiv_mod_manager"
-version = "0.2.1"
+version = "0.2.2"
 edition = "2024"
 
 [dependencies]
@@ -13,6 +13,7 @@ junction = "2.1.0"
 log = "0.4.35"
 notify-debouncer-mini = "0.8.0"
 rfd = "0.18.0"
+rodio = { version = "0.23.0", default-features = false, features = ["playback"] }
 serde = { version = "1.0.230", features = ["derive"] }
 serde_json = { version = "1.0.157", features = ["preserve_order"] }
 sha2 = "0.11.3"

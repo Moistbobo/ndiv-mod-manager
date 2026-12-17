@@ -255,6 +255,13 @@ fixed! {
     model_no_triangles: "the model has no triangles", "模型中没有三角形", "模型中沒有三角形", "モデルに三角形がありません";
 
     // The mod editor.
+    preview_model: "Preview model", "预览模型", "預覽模型", "モデルをプレビュー";
+    no_weapon_model: "No .glb to show. The mod may ship only Godot's imported model.", "没有可显示的 .glb。此模组可能只包含 Godot 导入后的模型。", "沒有可顯示的 .glb。此模組可能只包含 Godot 匯入後的模型。", "表示できる .glb がありません。このMODには Godot でインポート済みのモデルしかない可能性があります。";
+    play: "Play", "播放", "播放", "再生";
+    stop: "Stop", "停止", "停止", "停止";
+    cant_play_games_own: "The game's sounds are packed inside the game, so only your own files can be played.", "游戏自带的声音封装在游戏内部，只能播放你自己的文件。", "遊戲自帶的聲音封裝在遊戲內部，只能播放你自己的檔案。", "ゲームの効果音はゲーム内にまとめられているため、自分で追加したファイルのみ再生できます。";
+    sound_missing: "That sound file isn't in the mod.", "模组中没有该声音文件。", "模組中沒有該聲音檔案。", "その音声ファイルはMODにありません。";
+    no_audio_output: "Can't open an audio output device.", "无法打开音频输出设备。", "無法開啟音訊輸出裝置。", "音声出力デバイスを開けません。";
     editor_filter: "Filter by mod or weapon…", "按模组或武器筛选…", "依模組或武器篩選…", "MOD名や武器名で絞り込み…";
     badge_gun: "GUN", "枪械", "槍械", "銃";
     badge_shield: "SHIELD", "盾牌", "盾牌", "シールド";
@@ -272,7 +279,10 @@ fixed! {
     save_item_hover: "Write the changes into the mod", "将修改写入模组", "將修改寫入模組", "変更をMODに書き込みます";
     discard: "Discard changes", "放弃修改", "捨棄修改", "変更を破棄";
     restore: "Restore original", "恢复原始文件", "復原原始檔案", "オリジナルに戻す";
-    restore_hover: "Put the file back as it was before your first save", "将文件恢复到首次保存之前的状态", "將檔案復原到首次儲存之前的狀態", "最初に保存する前の状態にファイルを戻します";
+    restore_hover: "Put the file back as it was before your first save, or at your new default", "将文件恢复到首次保存之前的状态，或你设定的新默认值", "將檔案復原到首次儲存之前的狀態，或你設定的新預設值", "最初に保存する前の状態、または新しいデフォルトにファイルを戻します";
+    overwrite_defaults: "Overwrite defaults", "覆盖默认值", "覆蓋預設值", "デフォルトを上書き";
+    overwrite_hover: "Save your modified values as the new default for Restore original", "将修改后的数值保存为新的默认值，供“恢复原始文件”使用", "將修改後的數值儲存為新的預設值，供「復原原始檔案」使用", "変更した値を「オリジナルに戻す」で使う新しいデフォルトとして保存します";
+    overwrite_warning: "This saves your modified values as the new default. From now on, Restore original brings back these values instead of the ones from before your edits. Settings marked “default” still use the game's own values.", "这会将你修改后的数值保存为新的默认值。今后“恢复原始文件”会恢复到这些数值，而不是修改前的数值。标记为“默认”的设置仍使用游戏自带的数值。", "這會將你修改後的數值儲存為新的預設值。今後「復原原始檔案」會復原到這些數值，而不是修改前的數值。標記為「預設」的設定仍使用遊戲內建的數值。", "変更した値を新しいデフォルトとして保存します。今後「オリジナルに戻す」では、編集前の値ではなくこの値に戻ります。「デフォルト」と表示される設定は、引き続きゲーム本来の値を使います。";
     restore_warning: "Your changes to this item are discarded, saved or not, and so are the sounds you added to it.", "你对此项目所做的修改（无论是否已保存）以及为它添加的音效都将被丢弃。", "你對此項目所做的修改（無論是否已儲存）以及為它加入的音效都將被捨棄。", "このアイテムへの変更は、保存済みかどうかに関係なく破棄され、追加したサウンドも削除されます。";
     cannot_be_undone: "This can't be undone.", "此操作无法撤销。", "此操作無法復原。", "この操作は元に戻せません。";
     edited_by_you: "edited by you", "已由你修改", "已由你修改", "編集済み";
@@ -284,7 +294,13 @@ fixed! {
     rounds_a_minute: "ROUNDS A MINUTE", "每分钟射速", "每分鐘射速", "毎分発射数";
     damage_per_shot: "DAMAGE PER SHOT", "单发伤害", "單發傷害", "1発のダメージ";
     damage_per_second: "DAMAGE PER SECOND", "每秒伤害", "每秒傷害", "毎秒ダメージ";
-    magazine_lasts: "MAGAZINE LASTS", "弹匣持续时间", "彈匣持續時間", "撃ち切る時間";
+    balance_score: "BALANCE SCORE", "平衡评分", "平衡評分", "バランス評価";
+    band_weak: "Weak", "偏弱", "偏弱", "弱い";
+    band_stock: "Stock-like", "接近原版", "接近原版", "標準並み";
+    band_strong: "Strong", "偏强", "偏強", "強い";
+    band_very_strong: "Very strong", "很强", "很強", "とても強い";
+    band_overpowered: "Overpowered", "过强", "過強", "強すぎる";
+    score_help: "0 to 10. The game's own gun or shield of the same kind is 5. This is the manager's estimate, not a game number.", "0 到 10 分。游戏自带的同类枪或盾为 5 分。这是管理器的估算，并非游戏数值。", "0 到 10 分。遊戲內建的同類槍或盾為 5 分。這是管理器的估算，並非遊戲數值。", "0〜10。ゲーム標準の同じ種類の銃や盾が5です。マネージャーによる目安で、ゲームの数値ではありません。";
     reset: "Reset", "重置", "重設", "リセット";
     reset_hover: "Leave this to the game", "交给游戏决定", "交給遊戲決定", "ゲームの既定値に任せます";
     default_value: "default", "默认", "預設", "既定";
@@ -436,6 +452,8 @@ filled! {
     not_in_folder_now(id: &str): "{id} is not in the mods folder right now", "{id} 目前不在模组文件夹中", "{id} 目前不在模組資料夾中", "{id} は現在MODフォルダーにありません";
     saved_item(what: &str, name: &str): "Saved {what} in {name}.", "已在 {name} 中保存 {what}。", "已在 {name} 中儲存 {what}。", "{name} の {what} を保存しました。";
     restore_item_q(name: &str): "Restore the original {name}?", "要恢复 {name} 的原始文件吗？", "要復原 {name} 的原始檔案嗎？", "{name} をオリジナルに戻しますか？";
+    overwrite_q(name: &str): "Overwrite the defaults for {name}?", "要覆盖 {name} 的默认值吗？", "要覆蓋 {name} 的預設值嗎？", "{name} のデフォルトを上書きしますか？";
+    defaults_overwritten(what: &str): "Saved the current values of {what} as its new default.", "已将 {what} 的当前数值保存为新的默认值。", "已將 {what} 的目前數值儲存為新的預設值。", "{what} の現在の値を新しいデフォルトとして保存しました。";
     restored_item(what: &str, name: &str): "Restored {what} in {name}.", "已在 {name} 中恢复 {what}。", "已在 {name} 中復原 {what}。", "{name} の {what} を元に戻しました。";
     saved_author(name: &str): "Saved the author in {name}.", "已保存 {name} 的作者。", "已儲存 {name} 的作者。", "{name} の作者を保存しました。";
     item_and_author(id: &str): "{id} and the author", "{id} 和作者", "{id} 和作者", "{id} と作者";
@@ -464,7 +482,6 @@ filled! {
     no_model_for(name: &str): "{name}: no model in the pilots folder", "{name}：驾驶员文件夹中没有模型", "{name}：駕駛員資料夾中沒有模型", "{name}：パイロットフォルダーにモデルがありません";
     foreign_link(name: &str): "{name} is a link this manager did not make, so it was left alone", "{name} 是并非本管理器创建的链接，因此未做改动", "{name} 是並非本管理器建立的連結，因此未做變更", "{name} はこのマネージャーが作ったリンクではないため、そのままにしました";
     in_both(name: &str): "{name} is in both the game and the pilots folder; rename or remove one", "{name} 同时存在于游戏和驾驶员文件夹中，请重命名或删除其中一个", "{name} 同時存在於遊戲和駕駛員資料夾中，請重新命名或刪除其中一個", "{name} がゲームとパイロットフォルダーの両方にあります。どちらかの名前を変えるか削除してください";
-    name_is_not_id(path: &dyn Display): "{path}: name does not match mod id", "{path}：名称与模组 id 不一致", "{path}：名稱與模組 id 不一致", "{path}：名前がMODのidと一致しません";
     same_id(extra: &dyn Display, kept: &dyn Display): "{extra}: same mod id as {kept}, which is used instead", "{extra}：与 {kept} 的模组 id 相同，改用后者", "{extra}：與 {kept} 的模組 id 相同，改用後者", "{extra}：{kept} と同じMOD idのため、そちらを使います";
     bad_mod_id(id: &str): "id \"{id}\" must use only lower case letters, digits, - and _", "id“{id}”只能使用小写字母、数字、- 和 _", "id「{id}」只能使用小寫字母、數字、- 和 _", "id「{id}」に使えるのは英小文字、数字、- と _ だけです";
     active_profile_missing(name: &str): "the active profile \"{name}\" is not in the file", "当前配置档“{name}”不在文件中", "目前的設定檔「{name}」不在檔案中", "使用中のプロファイル「{name}」がファイルにありません";

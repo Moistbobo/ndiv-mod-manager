@@ -13,11 +13,12 @@ use ndiv_mod_manager::store::StoreMod;
 use ndiv_mod_manager::text;
 
 use ndiv_mod_manager::limits::Limits;
+use ndiv_mod_manager::score::{self, Band};
 
 use super::theme::Palette;
 use super::widgets::{self, caps_label, paint_badge, section_header};
 use super::{Action, Shown, keyed_row, paint_selected, shown_switch};
-use crate::App;
+use crate::{App, Confirm};
 
 /// An item file that has been read, with the changes not yet saved.
 pub struct Open {
@@ -206,7 +207,7 @@ const PAGE_MAX_W: f32 = 1400.0;
 /// The shield's one short card.
 const SHIELD_MAX_W: f32 = 760.0;
 
-fn item_name<'a>(app: &'a App, item: &'a ItemRef) -> &'a str {
+pub(super) fn item_name<'a>(app: &'a App, item: &'a ItemRef) -> &'a str {
     let name = match app.editor.get(item) {
         Some(open) => open.doc.text("name"),
         None => app.editor.names.get(item).map_or("", String::as_str),
@@ -334,6 +335,7 @@ pub fn page(app: &mut App, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
         .filter(|v| game::is_older(v, game::GUN_SETTINGS_SINCE));
     let rpm = app.config.rpm;
     let limits = app.limits.as_ref();
+    let playing = app.player.playing(&item);
     let no_kit = limits.is_none().then(|| {
         let readme = app.config.game_dir.as_deref().map(game::modding_kit_readme);
         let readme = readme.unwrap_or_else(|| game::modding_kit_readme(Path::new("")));
@@ -350,7 +352,7 @@ pub fn page(app: &mut App, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
         None => return,
     };
 
-    bar(ui, open, author_dirty, actions);
+    bar(ui, open, author_dirty, app.model_window.open, actions);
     egui::ScrollArea::vertical()
         .id_salt(&item)
         .auto_shrink(false)
@@ -391,11 +393,14 @@ pub fn page(app: &mut App, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
                             }
                             summary(ui, &open.doc, limits);
                             hands(ui, &mut open.doc);
-                            gun_cards(ui, open, rpm, limits, actions);
+                            gun_cards(ui, open, rpm, limits, playing, actions);
                         }
-                        Kind::Shield => card(ui, text::shield_card(), |ui| {
-                            shield(ui, &mut open.doc, limits)
-                        }),
+                        Kind::Shield => {
+                            score_card(ui, &open.doc, Kind::Shield, limits);
+                            card(ui, text::shield_card(), |ui| {
+                                shield(ui, &mut open.doc, limits)
+                            });
+                        }
                     }
                     ui.label(
                         RichText::new(text::multiplayer())
@@ -411,16 +416,17 @@ fn gun_cards(
     open: &mut Open,
     rpm: bool,
     limits: Option<&Limits>,
+    playing: Option<&str>,
     actions: &mut Vec<Action>,
 ) {
     if ui.available_width() < TWO_COLUMNS_FROM {
         firing_cards(ui, &mut open.doc, rpm, limits, actions);
-        feel_cards(ui, open, limits, actions);
+        feel_cards(ui, open, limits, playing, actions);
         return;
     }
     ui.columns(2, |columns| {
         firing_cards(&mut columns[0], &mut open.doc, rpm, limits, actions);
-        feel_cards(&mut columns[1], open, limits, actions);
+        feel_cards(&mut columns[1], open, limits, playing, actions);
     });
 }
 
@@ -454,6 +460,7 @@ fn feel_cards(
     ui: &mut egui::Ui,
     open: &mut Open,
     limits: Option<&Limits>,
+    playing: Option<&str>,
     actions: &mut Vec<Action>,
 ) {
     let doc = &mut open.doc;
@@ -464,11 +471,17 @@ fn feel_cards(
         fire_control(ui, doc, limits)
     });
     card(ui, text::sounds_card(), |ui| {
-        sounds(ui, open, limits, actions)
+        sounds(ui, open, limits, playing, actions)
     });
 }
 
-fn bar(ui: &mut egui::Ui, open: &Open, author_dirty: bool, actions: &mut Vec<Action>) {
+fn bar(
+    ui: &mut egui::Ui,
+    open: &Open,
+    author_dirty: bool,
+    model_shown: bool,
+    actions: &mut Vec<Action>,
+) {
     let dirty = open.dirty() || author_dirty;
     let pal = Palette::of(ui);
     let frame = egui::Frame::new()
@@ -492,8 +505,25 @@ fn bar(ui: &mut egui::Ui, open: &Open, author_dirty: bool, actions: &mut Vec<Act
                 {
                     actions.push(Action::DiscardItem);
                 }
+                ui.separator();
+                if ui
+                    .selectable_label(model_shown, text::preview_model())
+                    .clicked()
+                {
+                    actions.push(Action::ShowModel(!model_shown));
+                }
                 ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                     let edited = matches!(open.backup, Backup::Edited { .. });
+                    if ui
+                        .add_enabled(
+                            edited || open.dirty(),
+                            egui::Button::new(text::overwrite_defaults()),
+                        )
+                        .on_hover_text(text::overwrite_hover())
+                        .clicked()
+                    {
+                        actions.push(Action::AskOverwrite);
+                    }
                     if ui
                         .add_enabled(edited, egui::Button::new(text::restore()))
                         .on_hover_text(text::restore_hover())
@@ -509,8 +539,9 @@ fn bar(ui: &mut egui::Ui, open: &Open, author_dirty: bool, actions: &mut Vec<Act
         });
 }
 
-/// The "are you sure" dialog for Restore original; Escape or a click outside cancels.
-pub fn restore_dialog(app: &App, root: &egui::Ui, actions: &mut Vec<Action>) {
+/// The "are you sure" dialog for Restore original and Overwrite defaults; Escape or a click
+/// outside cancels.
+pub fn confirm_dialog(app: &App, confirm: Confirm, root: &egui::Ui, actions: &mut Vec<Action>) {
     let Some(item) = &app.editor.selected else {
         return;
     };
@@ -520,34 +551,47 @@ pub fn restore_dialog(app: &App, root: &egui::Ui, actions: &mut Vec<Action>) {
         .stroke(Stroke::new(1.0, pal.line))
         .corner_radius(6)
         .inner_margin(egui::Margin::same(18));
-    let response = egui::Modal::new(egui::Id::unique("restore"))
+    let response = egui::Modal::new(egui::Id::unique("confirm_item"))
         .frame(frame)
         .show(root.ctx(), |ui| {
             ui.set_width(420.0);
             ui.spacing_mut().item_spacing.y = 6.0;
-            let title = text::restore_item_q(item_name(app, item));
+            let name = item_name(app, item);
+            let (title, warning, yes, action) = match confirm {
+                Confirm::Restore => (
+                    text::restore_item_q(name),
+                    text::restore_warning(),
+                    text::restore(),
+                    Action::RestoreItem,
+                ),
+                Confirm::Overwrite => (
+                    text::overwrite_q(name),
+                    text::overwrite_warning(),
+                    text::overwrite_defaults(),
+                    Action::OverwriteDefaults,
+                ),
+            };
             ui.label(RichText::new(title).size(17.0).strong());
-            ui.label(text::restore_warning());
+            ui.label(warning);
             ui.label(RichText::new(text::cannot_be_undone()).color(pal.danger));
             ui.add_space(6.0);
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                let restore =
-                    egui::Button::new(RichText::new(text::restore()).color(pal.panel).strong())
-                        .fill(pal.danger)
-                        .min_size(vec2(0.0, 28.0));
-                if ui.add(restore).clicked() {
-                    actions.push(Action::RestoreItem);
+                let confirmed = egui::Button::new(RichText::new(yes).color(pal.panel).strong())
+                    .fill(pal.danger)
+                    .min_size(vec2(0.0, 28.0));
+                if ui.add(confirmed).clicked() {
+                    actions.push(action);
                 }
                 if ui
                     .add(egui::Button::new(text::cancel()).min_size(vec2(0.0, 28.0)))
                     .clicked()
                 {
-                    actions.push(Action::CancelRestore);
+                    actions.push(Action::CancelConfirm);
                 }
             });
         });
     if response.should_close() {
-        actions.push(Action::CancelRestore);
+        actions.push(Action::CancelConfirm);
     }
 }
 
@@ -633,9 +677,9 @@ fn summary(ui: &mut egui::Ui, doc: &Document, limits: Option<&Limits>) {
     let shot = value("dmg").zip(value("pellets")).map(|(d, p)| d * p);
     let rate = value("rate");
     let per_second = shot.zip(rate).map(|(s, r)| s * r);
-    let seconds = value("mag").zip(rate).filter(|(_, r)| *r > 0.0);
     let or_dash = |v: Option<String>| v.unwrap_or_else(|| "—".to_owned());
     ui.columns(4, |columns| {
+        score_card(&mut columns[3], doc, Kind::Gun, limits);
         for (ui, (label, value)) in columns.iter_mut().zip([
             (
                 text::rounds_a_minute(),
@@ -649,15 +693,46 @@ fn summary(ui: &mut egui::Ui, doc: &Document, limits: Option<&Limits>) {
                 text::damage_per_second(),
                 or_dash(per_second.map(|d| format!("{d:.0}"))),
             ),
-            (
-                text::magazine_lasts(),
-                or_dash(seconds.map(|(m, r)| format!("{:.1} s", m / r))),
-            ),
         ]) {
             card(ui, label, |ui| {
                 ui.label(RichText::new(value).monospace().size(20.0).color(pal.text));
             });
         }
+    });
+}
+
+/// Grey for weak and green for stock-like, then through orange to red at overpowered.
+fn score_color(score: f64, pal: Palette) -> egui::Color32 {
+    let along = |from: f64, to: f64| ((score - from) / (to - from)).clamp(0.0, 1.0) as f32;
+    match Band::of(score) {
+        Band::Weak => pal.dim,
+        _ if score <= 7.5 => pal.accent.lerp_to_gamma(pal.warn, along(6.0, 7.5)),
+        _ => pal.warn.lerp_to_gamma(pal.danger, along(7.5, 9.0)),
+    }
+}
+
+/// The balance score, coloured by how strong it is, with its band's name on hover.
+fn score_card(ui: &mut egui::Ui, doc: &Document, kind: Kind, limits: Option<&Limits>) {
+    let pal = Palette::of(ui);
+    let score = score::score(doc, kind, limits);
+    let (value, color, hover) = match score {
+        Some(score) => {
+            let band = match Band::of(score) {
+                Band::Weak => text::band_weak(),
+                Band::Stock => text::band_stock(),
+                Band::Strong => text::band_strong(),
+                Band::VeryStrong => text::band_very_strong(),
+                Band::Overpowered => text::band_overpowered(),
+            };
+            let color = score_color(score, pal);
+            let hover = format!("{band}. {}", text::score_help());
+            (format!("{score:.1}"), color, hover)
+        }
+        None => ("—".to_owned(), pal.text, text::score_help().to_owned()),
+    };
+    card(ui, text::balance_score(), |ui| {
+        ui.label(RichText::new(value).monospace().size(20.0).color(color))
+            .on_hover_text(hover);
     });
 }
 
@@ -1012,7 +1087,13 @@ fn fire_control(ui: &mut egui::Ui, doc: &mut Document, limits: Option<&Limits>) 
     });
 }
 
-fn sounds(ui: &mut egui::Ui, open: &mut Open, limits: Option<&Limits>, actions: &mut Vec<Action>) {
+fn sounds(
+    ui: &mut egui::Ui,
+    open: &mut Open,
+    limits: Option<&Limits>,
+    playing: Option<&str>,
+    actions: &mut Vec<Action>,
+) {
     let pal = Palette::of(ui);
     for (key, label, help) in [
         ("fire", text::sound_fire(), text::sound_fire_help()),
@@ -1057,6 +1138,20 @@ fn sounds(ui: &mut egui::Ui, open: &mut Open, limits: Option<&Limits>, actions: 
             if let Some(full) = &sound {
                 let when = if unsaved { text::copied_on_save() } else { "" };
                 menu.response.on_hover_text(format!("{full}{when}"));
+            }
+            let on = playing == Some(key);
+            let file = sound.as_deref().is_some_and(|s| s.starts_with("res://"));
+            let label = if on { text::stop() } else { text::play() };
+            if ui
+                .add_enabled(file, egui::Button::new(label))
+                .on_disabled_hover_text(text::cant_play_games_own())
+                .clicked()
+            {
+                actions.push(if on {
+                    Action::StopSound
+                } else {
+                    Action::PlaySound(key)
+                });
             }
             if ui
                 .button(text::choose_file())

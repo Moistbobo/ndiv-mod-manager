@@ -1,7 +1,8 @@
-//! The mods folder: `<id>.zip` zips and folder mods under any folder name. The game only sees
-//! the link's name, which is always the id.
+//! The mods folder: zips and folder mods under any name. The game only sees the link's name,
+//! which is always `<id>.zip` or `<id>`.
 
 use crate::text;
+use std::cmp::Reverse;
 use std::fs;
 use std::path::{Path, PathBuf};
 
@@ -24,14 +25,6 @@ pub struct StoreMod {
 }
 
 impl StoreMod {
-    /// A zip must be `<id>.zip`; a folder may be called anything.
-    pub fn is_well_named(&self) -> bool {
-        match self.kind {
-            ModKind::Folder => true,
-            ModKind::Zip => self.has_entry_name(),
-        }
-    }
-
     fn has_entry_name(&self) -> bool {
         self.path.file_name().and_then(|n| n.to_str()) == Some(&self.entry_name())
     }
@@ -125,6 +118,21 @@ pub fn read_manifest(path: &Path) -> Result<(ModManifest, ModKind)> {
     Ok((ModManifest::parse(&bytes)?, ModKind::Zip))
 }
 
+/// `0.10.0` is newer than `0.9`, and `1` equals `1.0`. A part counts its leading digits.
+fn version_key(version: &str) -> Vec<u64> {
+    let mut parts: Vec<u64> = version
+        .split('.')
+        .map(|part| {
+            let digits: String = part.chars().take_while(char::is_ascii_digit).collect();
+            digits.parse().unwrap_or(0)
+        })
+        .collect();
+    while parts.last() == Some(&0) {
+        parts.pop();
+    }
+    parts
+}
+
 pub struct Scan {
     pub mods: Vec<StoreMod>,
     /// Entries in the store that could not be used, with the reason.
@@ -161,22 +169,20 @@ impl Store {
                         kind,
                         path: path.clone(),
                     };
-                    if m.is_well_named() {
-                        scan.mods.push(m);
-                    } else {
-                        scan.problems.push(text::name_is_not_id(&path.display()));
-                    }
+                    scan.mods.push(m);
                 }
                 Err(e) => scan.problems.push(e.to_string()),
             }
         }
-        // One mod per id, or both would be linked. The entry named after the id wins.
-        scan.mods.sort_by(|a, b| {
-            (&a.manifest.id, !a.has_entry_name(), &a.path).cmp(&(
-                &b.manifest.id,
-                !b.has_entry_name(),
-                &b.path,
-            ))
+        // One mod per id, or both would be linked. The highest version wins, then the entry
+        // named after the id, then the first by path.
+        scan.mods.sort_by_cached_key(|m| {
+            (
+                m.manifest.id.clone(),
+                Reverse(version_key(&m.manifest.version)),
+                !m.has_entry_name(),
+                m.path.clone(),
+            )
         });
         let problems = &mut scan.problems;
         scan.mods.dedup_by(|extra, kept| {
@@ -200,24 +206,22 @@ impl Store {
         delete_path(&m.path)
     }
 
-    /// Validates `src` (a .zip or a folder with mod.json) and copies it into the store.
+    /// Validates `src` (a .zip or a folder with mod.json) and copies it into the store under its
+    /// own name.
     pub fn add(&self, src: &Path) -> Result<StoreMod> {
         let (manifest, kind) = read_manifest(src)?;
+        // A source such as `..` has no name of its own.
+        let name = src.file_name().map_or_else(
+            || game::entry_name(&manifest.id, kind == ModKind::Zip).into(),
+            ToOwned::to_owned,
+        );
         let m = StoreMod {
-            path: self
-                .root
-                .join(game::entry_name(&manifest.id, kind == ModKind::Zip)),
+            path: self.root.join(name),
             manifest,
             kind,
         };
-        let other_kind = self
-            .root
-            .join(game::entry_name(&m.manifest.id, kind == ModKind::Folder));
         let listed = self.scan()?.mods;
-        if m.path.exists()
-            || other_kind.exists()
-            || listed.iter().any(|x| x.manifest.id == m.manifest.id)
-        {
+        if m.path.exists() || listed.iter().any(|x| x.manifest.id == m.manifest.id) {
             return Err(Error::AlreadyInStore(m.manifest.id));
         }
         fs::create_dir_all(&self.root).map_err(Error::io(&self.root))?;
@@ -279,6 +283,8 @@ mod tests {
         let store = Store::new(t.path().join("store"));
         let a = store.add(&z).unwrap();
         let b = store.add(&folder).unwrap();
+        assert_eq!(a.path, t.path().join("store").join("whatever.zip"));
+        assert_eq!(b.path, t.path().join("store").join("src_beta"));
         assert_eq!(a.entry_name(), "alpha.zip");
         assert_eq!(b.entry_name(), "beta");
         assert!(matches!(store.add(&z), Err(Error::AlreadyInStore(_))));
@@ -343,13 +349,32 @@ mod tests {
     }
 
     #[test]
-    fn scan_reports_misnamed_entries() {
+    fn a_zip_may_have_any_name_and_is_linked_as_its_id() {
         let t = tempfile::tempdir().unwrap();
         let root = t.path().join("store");
         fs::create_dir(&root).unwrap();
-        make_zip(&root.join("wrong.zip"), "right", &[]);
+        make_zip(&root.join("right-0.5.0.zip"), "right", &[]);
         let scan = Store::new(&root).scan().unwrap();
-        assert!(scan.mods.is_empty());
-        assert_eq!(scan.problems.len(), 1);
+        assert!(scan.problems.is_empty());
+        assert_eq!(scan.mods[0].path, root.join("right-0.5.0.zip"));
+        assert_eq!(scan.mods[0].entry_name(), "right.zip");
+    }
+
+    #[test]
+    fn the_highest_version_of_a_mod_is_the_one_listed() {
+        let t = tempfile::tempdir().unwrap();
+        let root = t.path().join("store");
+        for (dir, version) in [("mk57", "0.9.0"), ("a", "0.5"), ("b", "0.10.0")] {
+            fs::create_dir_all(root.join(dir)).unwrap();
+            fs::write(
+                root.join(dir).join("mod.json"),
+                format!(r#"{{"id":"mk57","name":"M","version":"{version}"}}"#),
+            )
+            .unwrap();
+        }
+        let scan = Store::new(&root).scan().unwrap();
+        assert_eq!(scan.mods.len(), 1);
+        assert_eq!(scan.mods[0].path, root.join("b"));
+        assert_eq!(scan.problems.len(), 2);
     }
 }

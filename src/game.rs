@@ -130,6 +130,10 @@ pub fn mods_dir(game_dir: &Path) -> PathBuf {
 }
 
 /// The modding kit's README, which gives the limits of guns and shields.
+pub fn modding_kit_files(game_dir: &Path) -> PathBuf {
+    mods_dir(game_dir).join("MODDING_KIT").join("game_files")
+}
+
 pub fn modding_kit_readme(game_dir: &Path) -> PathBuf {
     mods_dir(game_dir).join("MODDING_KIT").join("README.txt")
 }

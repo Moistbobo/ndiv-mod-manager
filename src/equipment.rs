@@ -6,7 +6,7 @@ use crate::text;
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::io::{Read, Write};
-use std::path::{Path, PathBuf};
+use std::path::{Component, Path, PathBuf};
 
 use serde::Serialize;
 use serde_json::{Map, Value};
@@ -14,6 +14,7 @@ use serde_json::{Map, Value};
 use crate::error::{Error, Result};
 use crate::game;
 use crate::limits::Limits;
+use crate::model::Source;
 use crate::sound;
 use crate::store::{ModKind, StoreMod};
 
@@ -163,6 +164,14 @@ impl Document {
             .and_then(|p| p.get("two_hand"))
             .and_then(Value::as_bool)
             .unwrap_or(false)
+    }
+
+    /// Whether it has a second barrel, which gives it the 120 mm.
+    pub fn has_cannon(&self) -> bool {
+        self.0
+            .get("points")
+            .and_then(|p| p.get("muzzle2"))
+            .is_some()
     }
 
     /// Writes `points.two_hand`. One hand is the game's default, so it is left out.
@@ -326,6 +335,67 @@ pub fn read(m: &StoreMod, rel: &str) -> Result<Vec<u8>> {
     }
 }
 
+/// The path a `res://` name stands for. The name comes from a mod, so one that would lead out of
+/// its folder is refused.
+fn mod_path(name: &str) -> Option<&str> {
+    name.strip_prefix("res://").filter(|rel| {
+        Path::new(rel)
+            .components()
+            .all(|c| matches!(c, Component::Normal(_)))
+    })
+}
+
+/// The bytes of the sound file an item names: one picked and not yet saved, else the mod's, else
+/// one in the modding kit. `None` for the game's own sounds, which only the game can read.
+pub fn sound_bytes(
+    m: &StoreMod,
+    sound: &str,
+    pending: &BTreeMap<String, Vec<u8>>,
+    game_dir: Option<&Path>,
+) -> Result<Option<Vec<u8>>> {
+    let Some(rel) = mod_path(sound) else {
+        return Ok(None);
+    };
+    if let Some(bytes) = pending.get(rel) {
+        return Ok(Some(bytes.clone()));
+    }
+    if m.list_files()?.iter().any(|f| f == rel) {
+        return read(m, rel).map(Some);
+    }
+    let Some(games) = game_dir.map(|d| game::modding_kit_files(d).join(rel)) else {
+        return Ok(None);
+    };
+    if !games.is_file() {
+        return Ok(None);
+    }
+    fs::read(&games).map(Some).map_err(Error::io(games))
+}
+
+/// The `.glb` an item's "model" names: the mod's own, else the game's copy in the modding kit.
+/// `None` when neither has it, as with a mod that ships only Godot's imported model.
+pub fn model_source(m: &StoreMod, model: &str, game_dir: Option<&Path>) -> Result<Option<Source>> {
+    let Some(rel) = mod_path(model) else {
+        return Ok(None);
+    };
+    let own = match m.kind {
+        ModKind::Folder => Some(m.path.join(rel))
+            .filter(|p| p.is_file())
+            .map(Source::File),
+        ModKind::Zip => m
+            .list_files()?
+            .iter()
+            .any(|f| f == rel)
+            .then(|| Source::Zipped {
+                zip: m.path.clone(),
+                entry: rel.to_owned(),
+            }),
+    };
+    Ok(own.or_else(|| {
+        let games = game::modding_kit_files(game_dir?).join(rel);
+        games.is_file().then_some(Source::File(games))
+    }))
+}
+
 fn open_zip(path: &Path) -> Result<zip::ZipArchive<fs::File>> {
     let file = fs::File::open(path).map_err(Error::io(path))?;
     zip::ZipArchive::new(file).map_err(|source| Error::Zip {
@@ -370,13 +440,27 @@ struct Changes {
     remove: BTreeSet<String>,
 }
 
+/// The sounds an item file names in its mod. `None` when it can't be read.
+fn named_sounds(bytes: &[u8]) -> Option<Vec<String>> {
+    let doc = Document::parse(bytes).ok()?;
+    Some(
+        ["fire", "reload"]
+            .into_iter()
+            .filter_map(|key| doc.sound(key)?.strip_prefix("res://"))
+            .map(str::to_owned)
+            .collect(),
+    )
+}
+
 /// What saving `new` as `item` does to the mod: the item file, the sounds it now names, and the
-/// removal of sounds the editor added that no item names any more.
+/// removal of sounds the editor added that no item names any more. `originals` are the item files
+/// a restore can bring back, so their sounds stay too.
 fn changes(
     m: &StoreMod,
     item: &ItemRef,
     new: &[u8],
     sounds: &BTreeMap<String, Vec<u8>>,
+    originals: &[Vec<u8>],
 ) -> Result<Changes> {
     let folder = sounds_folder(&m.manifest.id);
     let mut named = BTreeSet::new();
@@ -388,16 +472,12 @@ fn changes(
         } else {
             read(m, &other.rel)?
         };
-        match Document::parse(&bytes) {
-            Ok(doc) => named.extend(
-                ["fire", "reload"]
-                    .into_iter()
-                    .filter_map(|key| doc.sound(key)?.strip_prefix("res://"))
-                    .map(str::to_owned),
-            ),
-            Err(_) => all_read = false,
+        match named_sounds(&bytes) {
+            Some(sounds) => named.extend(sounds),
+            None => all_read = false,
         }
     }
+    named.extend(originals.iter().filter_map(|o| named_sounds(o)).flatten());
     let mut changes = Changes::default();
     changes.put.insert(item.rel.clone(), new.to_vec());
     for (rel, bytes) in sounds {
@@ -506,6 +586,13 @@ pub enum Backup {
     Overwritten,
 }
 
+/// What the editor writes into a mod's mod.json. A `None` field is left as it is.
+#[derive(Debug, Clone, Copy, Default)]
+pub struct ManifestEdit<'a> {
+    pub author: Option<&'a str>,
+    pub game_version: Option<&'a str>,
+}
+
 /// Originals and last saves, under `<root>/<mod id>/<path in the mod>`.
 #[derive(Debug, Clone)]
 pub struct Backups {
@@ -560,18 +647,48 @@ impl Backups {
         if !matches!(self.state(item, opened), Backup::Edited { .. }) {
             self.keep(item, "orig", opened)?;
         }
-        apply(m, &changes(m, item, new, sounds)?, &item.rel)?;
+        let originals: Vec<Vec<u8>> = items(m)?
+            .iter()
+            .filter_map(|i| fs::read(self.path(i, "orig")).ok())
+            .collect();
+        apply(m, &changes(m, item, new, sounds, &originals)?, &item.rel)?;
         self.keep(item, "saved", new)
     }
 
-    /// Writes the mod's author into its mod.json, keeping the first one found beside the other
-    /// backups.
-    pub fn set_author(&self, m: &StoreMod, author: &str) -> Result<()> {
+    /// Makes the file as it is now the one a restore returns to, by dropping what was kept of
+    /// the earlier one. The next save keeps it.
+    pub fn make_default(&self, item: &ItemRef) -> Result<()> {
+        for suffix in ["orig", "saved"] {
+            let path = self.path(item, suffix);
+            match fs::remove_file(&path) {
+                Err(e) if e.kind() != std::io::ErrorKind::NotFound => {
+                    return Err(Error::io(path)(e));
+                }
+                _ => {}
+            }
+        }
+        Ok(())
+    }
+
+    /// Writes `edit` into the mod's mod.json, keeping the first one found beside the other
+    /// backups. Leaves the file alone when it already says all of it.
+    pub fn edit_manifest(&self, m: &StoreMod, edit: ManifestEdit) -> Result<()> {
         let rel = game::MANIFEST_FILE;
         let old = read(m, rel)?;
         let mut doc = Document::parse(&old)
             .map_err(|e| Error::Manifest(format!("{}: {e}", m.path.display())))?;
-        doc.set_text("author", author);
+        let changed: Vec<(&str, &str)> =
+            [("author", edit.author), ("game_version", edit.game_version)]
+                .into_iter()
+                .filter_map(|(key, value)| Some((key, value?)))
+                .filter(|&(key, value)| doc.text(key) != value)
+                .collect();
+        if changed.is_empty() {
+            return Ok(());
+        }
+        for (key, value) in changed {
+            doc.set_text(key, value);
+        }
         let original = self.root.join(&m.manifest.id).join(format!("{rel}.orig"));
         if !original.exists() {
             write_backup(&original, &old)?;

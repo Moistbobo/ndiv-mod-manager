@@ -2,7 +2,8 @@
 //! targets and every texture but the base color are left out.
 
 use crate::text;
-use std::path::Path;
+use std::io::Read;
+use std::path::{Path, PathBuf};
 
 use glam::{Mat3, Mat4, Vec3, Vec4};
 use gltf::{buffer, image, material::AlphaMode, mesh::Mode};
@@ -46,8 +47,40 @@ pub struct Model {
     pub max: [f32; 3],
 }
 
-pub fn load(path: &Path) -> Result<Model, String> {
-    let bytes = std::fs::read(path).map_err(|e| e.to_string())?;
+/// Where a model's bytes are.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Source {
+    File(PathBuf),
+    Zipped { zip: PathBuf, entry: String },
+}
+
+impl Source {
+    /// The file on disk that holds the model.
+    pub fn file(&self) -> &Path {
+        match self {
+            Source::File(path) => path,
+            Source::Zipped { zip, .. } => zip,
+        }
+    }
+
+    fn read(&self) -> Result<Vec<u8>, String> {
+        let err = |e: &dyn std::fmt::Display| e.to_string();
+        match self {
+            Source::File(path) => std::fs::read(path).map_err(|e| err(&e)),
+            Source::Zipped { zip, entry } => {
+                let file = std::fs::File::open(zip).map_err(|e| err(&e))?;
+                let mut zip = zip::ZipArchive::new(file).map_err(|e| err(&e))?;
+                let mut entry = zip.by_name(entry).map_err(|e| err(&e))?;
+                let mut bytes = Vec::new();
+                entry.read_to_end(&mut bytes).map_err(|e| err(&e))?;
+                Ok(bytes)
+            }
+        }
+    }
+}
+
+pub fn load(source: &Source) -> Result<Model, String> {
+    let bytes = source.read()?;
     // A damaged file can trip an assertion inside the parser.
     std::panic::catch_unwind(|| parse(&bytes)).unwrap_or_else(|_| Err(text::model_damaged().into()))
 }
@@ -320,7 +353,7 @@ mod tests {
         let t = tempfile::tempdir().unwrap();
         let path = t.path().join(name);
         std::fs::write(&path, bytes).unwrap();
-        load(&path)
+        load(&Source::File(path))
     }
 
     #[test]

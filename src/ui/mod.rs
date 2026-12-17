@@ -5,8 +5,10 @@ mod editor;
 pub mod fonts;
 pub mod icon;
 mod localizations;
+mod model_window;
 mod pilot_pane;
 mod pilots;
+mod player;
 mod portrait;
 mod preview;
 mod profiles;
@@ -31,7 +33,9 @@ use ndiv_mod_manager::text;
 
 use crate::{App, ProfileDialog, Tab};
 pub use editor::EditorPane;
+pub use model_window::ModelWindow;
 pub use pilot_pane::PilotPane;
+pub use player::Player;
 pub use selection::Selection;
 use theme::Palette;
 use widgets::{caps_label, paint_badge, paint_check, section_header, status_dot};
@@ -58,19 +62,27 @@ pub enum Action {
     CancelDelete,
     SelectPilot(String),
     SelectItem(ItemRef),
+    /// Open or close the window that shows the selected item's model.
+    ShowModel(bool),
     /// Open the mod with this id in the mod editor.
     EditMod(String),
     /// The selected item in the mod editor.
     SaveItem,
     /// Browse for the selected gun's "fire" or "reload" sound.
     PickSound(&'static str),
+    /// Play the selected gun's "fire" or "reload" sound.
+    PlaySound(&'static str),
+    StopSound,
     /// Fire rates in rounds a minute (`true`) or a second.
     SetRpm(bool),
     DiscardItem,
     /// Ask before restoring: it can't be undone.
     AskRestore,
-    CancelRestore,
+    /// Ask before making the current values the ones a restore returns to.
+    AskOverwrite,
+    CancelConfirm,
     RestoreItem,
+    OverwriteDefaults,
     SaveBackground,
     RevertBackground,
     PickPilotsSource,
@@ -101,8 +113,8 @@ pub fn draw(app: &mut App, root: &mut egui::Ui) -> Vec<Action> {
     if app.pending_delete.is_some() {
         delete_dialog(app, root, &mut actions);
     }
-    if app.pending_restore {
-        editor::restore_dialog(app, root, &mut actions);
+    if let Some(confirm) = app.pending_confirm {
+        editor::confirm_dialog(app, confirm, root, &mut actions);
     }
     profiles::dialog(app, root, &mut actions);
     status_bar(app, root);
@@ -147,6 +159,9 @@ pub fn draw(app: &mut App, root: &mut egui::Ui) -> Vec<Action> {
             Tab::Editor => editor::page(app, ui, &mut actions),
             Tab::Localizations => localizations::page(app, ui, &mut actions),
         });
+    if app.tab == Tab::Editor {
+        model_window::show(app, root, &mut actions);
+    }
     actions
 }
 
@@ -1226,7 +1241,11 @@ fn side_pane(app: &App, ui: &mut egui::Ui) {
                 );
                 paint_check(ui, rect.left_center() + vec2(46.0, 0.0), on);
                 let color = if on { pal.text } else { pal.faint };
-                let g = p.layout_no_wrap(name.clone(), FontId::monospace(12.5), color);
+                let g = p.layout_no_wrap(
+                    game::entry_id(name).to_owned(),
+                    FontId::monospace(12.5),
+                    color,
+                );
                 let pos = rect.left_center() + vec2(62.0, -g.size().y / 2.0);
                 let width = g.size().x;
                 p.galley(pos, g, color);
@@ -1259,7 +1278,7 @@ fn side_pane(app: &App, ui: &mut egui::Ui) {
                 p.text(
                     rect.left_center() + vec2(62.0, 0.0),
                     Align2::LEFT_CENTER,
-                    m.entry_name(),
+                    m.manifest.id.as_str(),
                     FontId::monospace(12.5),
                     pal.dim,
                 );

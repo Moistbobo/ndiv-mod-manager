@@ -5,8 +5,11 @@ use std::path::Path;
 
 use ndiv_mod_manager::Error;
 use ndiv_mod_manager::deploy::Deployment;
-use ndiv_mod_manager::equipment::{self, Backup, Backups, Document, ItemRef, Kind, STATS};
+use ndiv_mod_manager::equipment::{
+    self, Backup, Backups, Document, ItemRef, Kind, ManifestEdit, STATS,
+};
 use ndiv_mod_manager::limits::{Limits, StatLimit};
+use ndiv_mod_manager::model::Source;
 use ndiv_mod_manager::store::{Store, StoreMod};
 
 const GUN: &str = "data/equipment/guns/g.json";
@@ -385,16 +388,112 @@ fn hands_can_be_switched_without_disturbing_the_other_points() {
 }
 
 #[test]
-fn the_author_is_written_into_mod_json_and_nothing_else_changes() {
+fn the_author_and_game_version_are_written_into_mod_json_and_nothing_else_changes() {
     let f = fixture();
     for id in ["zipmod", "foldermod"] {
         let (m, item) = f.get(id);
-        f.backups.set_author(&m, "Someone").unwrap();
+        let author = ManifestEdit {
+            author: Some("Someone"),
+            ..Default::default()
+        };
+        f.backups.edit_manifest(&m, author).unwrap();
+        let (m, _) = f.get(id);
+        let version = ManifestEdit {
+            game_version: Some("0.7.7"),
+            ..Default::default()
+        };
+        f.backups.edit_manifest(&m, version).unwrap();
         let (m, _) = f.get(id);
         assert_eq!(m.manifest.author, "Someone");
+        assert_eq!(m.manifest.game_version, "0.7.7");
         assert_eq!(m.manifest.version, "1");
         assert_eq!(equipment::read(&m, &item.rel).unwrap(), ORIGINAL);
         let kept = f.tmp.path().join("backups").join(id).join("mod.json.orig");
         assert_eq!(fs::read_to_string(kept).unwrap(), manifest(id));
+
+        let written = fs::read(&m.path).ok();
+        let modified = fs::metadata(&m.path).unwrap().modified().unwrap();
+        f.backups.edit_manifest(&m, version).unwrap();
+        assert_eq!(fs::read(&m.path).ok(), written);
+        assert_eq!(fs::metadata(&m.path).unwrap().modified().unwrap(), modified);
+    }
+}
+
+#[test]
+fn a_model_is_found_in_the_mod_then_in_the_modding_kit() {
+    let f = fixture();
+    let game = f.tmp.path().join("game");
+    let kit = game.join("mods/MODDING_KIT/game_files/assets");
+    fs::create_dir_all(&kit).unwrap();
+    fs::write(kit.join("base.glb"), b"glTF").unwrap();
+    for id in ["zipmod", "foldermod"] {
+        let (m, item) = f.get(id);
+        let find = |model: &str| equipment::model_source(&m, model, Some(&game)).unwrap();
+        let own = find(&format!("res://{}", item.rel)).unwrap();
+        assert!(own.file().starts_with(&m.path), "{id}: {own:?}");
+        let games = find("res://assets/base.glb").unwrap();
+        assert_eq!(games, Source::File(kit.join("base.glb")));
+        for none in ["", "res://assets/missing.glb", "res://../base.glb"] {
+            assert_eq!(find(none), None, "{id}: {none}");
+        }
+    }
+}
+
+#[test]
+fn a_sound_is_read_from_the_unsaved_picks_then_the_mod_then_the_kit() {
+    let f = fixture();
+    let game = f.tmp.path().join("game");
+    let kit = game.join("mods/MODDING_KIT/game_files/audio");
+    fs::create_dir_all(&kit).unwrap();
+    fs::write(kit.join("base.wav"), b"kit").unwrap();
+    for id in ["zipmod", "foldermod"] {
+        let (m, item) = f.get(id);
+        let pending = BTreeMap::from([(item.rel.clone(), b"picked".to_vec())]);
+        let find =
+            |sound: &str, pending| equipment::sound_bytes(&m, sound, pending, Some(&game)).unwrap();
+        let own = format!("res://{}", item.rel);
+        let saved = BTreeMap::new();
+        assert_eq!(find(&own, &pending), Some(b"picked".to_vec()));
+        assert_eq!(find(&own, &saved), Some(ORIGINAL.to_vec()));
+        let games = find("res://audio/base.wav", &pending);
+        assert_eq!(games, Some(b"kit".to_vec()));
+        for none in ["ac57", "res://audio/missing.wav", "res://../base.wav"] {
+            assert_eq!(find(none, &pending), None, "{id}: {none}");
+        }
+    }
+}
+
+#[test]
+fn a_new_default_is_what_a_restore_returns_to_and_keeps_its_sounds() {
+    let f = fixture();
+    for id in ["zipmod", "foldermod"] {
+        let save = |sound: &str| {
+            let (m, item) = f.get(id);
+            let rel = format!("assets/mods/{id}/editor_sounds/{sound}.wav");
+            let opened = equipment::read(&m, &item.rel).unwrap();
+            let mut doc = Document::parse(&opened).unwrap();
+            doc.set_sound("fire", &format!("res://{rel}"));
+            let new = doc.to_bytes();
+            let sounds = BTreeMap::from([(rel.clone(), b"sound".to_vec())]);
+            f.backups.save(&m, &item, &opened, &new, &sounds).unwrap();
+            (new, rel)
+        };
+        let (default, kept) = save("a");
+        let (_, item) = f.get(id);
+        f.backups.make_default(&item).unwrap();
+        assert_eq!(f.backups.state(&item, &default), Backup::Untouched);
+        let (edited, dropped) = save("b");
+        let Backup::Edited { original } = f.backups.state(&item, &edited) else {
+            panic!("{id}: not marked as edited");
+        };
+        assert_eq!(original, default);
+        let (m, _) = f.get(id);
+        assert!(m.list_files().unwrap().contains(&kept), "{id}");
+        f.backups
+            .save(&m, &item, &edited, &original, &BTreeMap::new())
+            .unwrap();
+        let (m, _) = f.get(id);
+        let files = m.list_files().unwrap();
+        assert!(files.contains(&kept) && !files.contains(&dropped), "{id}");
     }
 }
