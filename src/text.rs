@@ -476,7 +476,6 @@ filled! {
     no_model_for(name: &str): "{name}: no model in the pilots folder", "{name}：驾驶员文件夹中没有模型", "{name}：駕駛員資料夾中沒有模型", "{name}：パイロットフォルダーにモデルがありません";
     foreign_link(name: &str): "{name} is a link this manager did not make, so it was left alone", "{name} 是并非本管理器创建的链接，因此未做改动", "{name} 是並非本管理器建立的連結，因此未做變更", "{name} はこのマネージャーが作ったリンクではないため、そのままにしました";
     in_both(name: &str): "{name} is in both the game and the pilots folder; rename or remove one", "{name} 同时存在于游戏和驾驶员文件夹中，请重命名或删除其中一个", "{name} 同時存在於遊戲和駕駛員資料夾中，請重新命名或刪除其中一個", "{name} がゲームとパイロットフォルダーの両方にあります。どちらかの名前を変えるか削除してください";
-    name_is_not_id(path: &dyn Display): "{path}: name does not match mod id", "{path}：名称与模组 id 不一致", "{path}：名稱與模組 id 不一致", "{path}：名前がMODのidと一致しません";
     same_id(extra: &dyn Display, kept: &dyn Display): "{extra}: same mod id as {kept}, which is used instead", "{extra}：与 {kept} 的模组 id 相同，改用后者", "{extra}：與 {kept} 的模組 id 相同，改用後者", "{extra}：{kept} と同じMOD idのため、そちらを使います";
     bad_mod_id(id: &str): "id \"{id}\" must use only lower case letters, digits, - and _", "id“{id}”只能使用小写字母、数字、- 和 _", "id「{id}」只能使用小寫字母、數字、- 和 _", "id「{id}」に使えるのは英小文字、数字、- と _ だけです";
     active_profile_missing(name: &str): "the active profile \"{name}\" is not in the file", "当前配置档“{name}”不在文件中", "目前的設定檔「{name}」不在檔案中", "使用中のプロファイル「{name}」がファイルにありません";

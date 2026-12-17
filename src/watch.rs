@@ -43,7 +43,7 @@ fn top_entry(root: &Path, path: &Path) -> Option<PathBuf> {
 }
 
 /// Which of the changed `paths` are complete, valid mods. Others are skipped with a log line:
-/// deleted, not a mod, a misnamed zip, or still being written.
+/// deleted, not a mod, or still being written.
 pub fn ready_entries(root: &Path, paths: &[PathBuf]) -> Vec<ReadyMod> {
     let entries: BTreeSet<PathBuf> = paths.iter().filter_map(|p| top_entry(root, p)).collect();
     let mut ready = Vec::new();
@@ -64,14 +64,10 @@ pub fn ready_entries(root: &Path, paths: &[PathBuf]) -> Vec<ReadyMod> {
                     kind,
                     path,
                 };
-                if m.is_well_named() {
-                    ready.push(ReadyMod {
-                        id: m.manifest.id,
-                        path: m.path,
-                    });
-                } else {
-                    log::warn!("watch: {}: name does not match mod id", m.path.display());
-                }
+                ready.push(ReadyMod {
+                    id: m.manifest.id,
+                    path: m.path,
+                });
             }
             Err(e) => log::info!("watch: not ready yet, skipped: {e}"),
         }
@@ -155,18 +151,24 @@ mod tests {
         fs::write(&empty, b"").unwrap();
         let tmp = t.path().join("half.zip.tmp");
         fs::write(&tmp, &bytes).unwrap();
-        let misnamed = t.path().join("other.zip");
-        make_zip(&misnamed, "different", &[]);
+        let renamed = t.path().join("other.zip");
+        make_zip(&renamed, "different", &[]);
         let gone = t.path().join("gone.zip");
 
-        let paths = [good.clone(), cut, empty, tmp, misnamed, gone];
+        let paths = [good.clone(), cut, empty, tmp, renamed.clone(), gone];
         let ready = ready_entries(t.path(), &paths);
         assert_eq!(
             ready,
-            vec![ReadyMod {
-                id: "good".into(),
-                path: good
-            }]
+            vec![
+                ReadyMod {
+                    id: "good".into(),
+                    path: good
+                },
+                ReadyMod {
+                    id: "different".into(),
+                    path: renamed
+                },
+            ]
         );
     }
 
