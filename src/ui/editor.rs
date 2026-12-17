@@ -274,6 +274,7 @@ pub fn page(app: &mut App, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
         .game_version
         .clone()
         .filter(|v| game::is_older(v, game::GUN_SETTINGS_SINCE));
+    let rpm = app.config.rpm;
     let open = match app.editor.open.get_mut(&item) {
         Some(Ok(open)) => open,
         Some(Err(why)) => {
@@ -318,8 +319,8 @@ pub fn page(app: &mut App, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
                                 );
                                 note(ui, &text, pal.warn);
                             }
-                            summary(ui, &open.doc);
-                            gun_cards(ui, open, actions);
+                            summary(ui, &open.doc, rpm);
+                            gun_cards(ui, open, rpm, actions);
                         }
                         Kind::Shield => card(ui, "SHIELD", |ui| shield(ui, &mut open.doc)),
                     }
@@ -335,21 +336,32 @@ pub fn page(app: &mut App, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
         });
 }
 
-fn gun_cards(ui: &mut egui::Ui, open: &mut Open, actions: &mut Vec<Action>) {
+fn gun_cards(ui: &mut egui::Ui, open: &mut Open, rpm: bool, actions: &mut Vec<Action>) {
     if ui.available_width() < TWO_COLUMNS_FROM {
-        firing_cards(ui, &mut open.doc);
+        firing_cards(ui, &mut open.doc, rpm, actions);
         feel_cards(ui, open, actions);
         return;
     }
     ui.columns(2, |columns| {
-        firing_cards(&mut columns[0], &mut open.doc);
+        firing_cards(&mut columns[0], &mut open.doc, rpm, actions);
         feel_cards(&mut columns[1], open, actions);
     });
 }
 
 /// What the gun fires: the left column, or the top of the only one.
-fn firing_cards(ui: &mut egui::Ui, doc: &mut Document) {
-    card(ui, "FIREPOWER", |ui| stat_rows(ui, doc, Group::Firepower));
+fn firing_cards(ui: &mut egui::Ui, doc: &mut Document, rpm: bool, actions: &mut Vec<Action>) {
+    card(ui, "FIREPOWER", |ui| {
+        for spec in STATS.iter().filter(|s| s.group == Group::Firepower) {
+            if spec.key == "rate" {
+                // The file and the game count rounds a second; this only changes the form.
+                let unit = if rpm { RPM } else { PER_SECOND };
+                stat_row(ui, doc, spec, unit);
+                unit_switch(ui, rpm, actions);
+            } else {
+                stat_row(ui, doc, spec, PLAIN);
+            }
+        }
+    });
     card(ui, "AMMO", |ui| stat_rows(ui, doc, Group::Ammo));
 }
 
@@ -459,13 +471,14 @@ fn header(ui: &mut egui::Ui, open: &mut Open, item: &ItemRef, mod_name: &str) {
 }
 
 /// What the numbers add up to, with the game's limits applied.
-fn summary(ui: &mut egui::Ui, doc: &Document) {
+fn summary(ui: &mut egui::Ui, doc: &Document, rpm: bool) {
     let pal = Palette::of(ui);
     let shot = doc.effective("dmg") * doc.effective("pellets");
     let rate = doc.effective("rate");
     let seconds = doc.effective("mag") / rate;
-    ui.columns(3, |columns| {
+    ui.columns(4, |columns| {
         for (ui, (label, value)) in columns.iter_mut().zip([
+            ("ROUNDS A MINUTE", trimmed(rate * 60.0, 0)),
             ("DAMAGE PER SHOT", format!("{shot:.1}")),
             ("DAMAGE PER SECOND", format!("{:.0}", shot * rate)),
             ("MAGAZINE LASTS", format!("{seconds:.1} s")),
@@ -477,10 +490,18 @@ fn summary(ui: &mut egui::Ui, doc: &Document) {
     });
     let asked = doc.stat("rate");
     if asked.is_some_and(|r| r > rate) {
-        let text = format!(
-            "The game will fire {rate:.1} rounds a second: the range is 0.5 to 40, and pellets \
-             times rate can't pass 40."
-        );
+        let limit = if rpm {
+            format!(
+                "{:.0} RPM: the range is 30 to 2400, and pellets times rate can't pass 2400",
+                rate * 60.0
+            )
+        } else {
+            format!(
+                "{rate:.1} rounds a second: the range is 0.5 to 40, and pellets times rate \
+                 can't pass 40"
+            )
+        };
+        let text = format!("The game will fire {limit}.");
         note(ui, &text, pal.warn);
     }
 }
@@ -514,20 +535,57 @@ fn reset_or_default(ui: &mut egui::Ui, set: bool) -> bool {
 
 fn stat_rows(ui: &mut egui::Ui, doc: &mut Document, group: Group) {
     for spec in STATS.iter().filter(|s| s.group == group) {
-        stat_row(ui, doc, spec);
+        stat_row(ui, doc, spec, PLAIN);
     }
 }
 
-fn stat_row(ui: &mut egui::Ui, doc: &mut Document, spec: &StatSpec) {
+/// How a row shows a number that the file holds in another unit.
+#[derive(Clone, Copy)]
+struct Unit {
+    /// What one of the file's units is in the shown one.
+    scale: f64,
+    /// Decimal places the slider stops at, if not the stat's own.
+    step: Option<u8>,
+    /// Written after the number in its box.
+    suffix: &'static str,
+}
+
+const PLAIN: Unit = Unit {
+    scale: 1.0,
+    step: None,
+    suffix: "",
+};
+const PER_SECOND: Unit = Unit {
+    scale: 1.0,
+    step: Some(1),
+    suffix: " /s",
+};
+const RPM: Unit = Unit {
+    scale: 60.0,
+    step: Some(0),
+    suffix: " RPM",
+};
+
+fn stat_row(ui: &mut egui::Ui, doc: &mut Document, spec: &StatSpec, unit: Unit) {
     let pal = Palette::of(ui);
     let set = doc.stat(spec.key);
-    let default = spec.default_for(doc.two_hand());
-    let mut value = set.unwrap_or(default);
-    let range = spec.min..=spec.max;
-    let decimals = usize::from(spec.decimals);
+    let default = spec.default_for(doc.two_hand()) * unit.scale;
+    let (min, max) = (spec.min * unit.scale, spec.max * unit.scale);
+    let mut value = set.map_or(default, |v| v * unit.scale);
+    let range = min..=max;
+    // In rounds a minute a whole number is exact enough; otherwise the box shows all it holds.
+    let decimals = if unit.scale == 1.0 {
+        usize::from(spec.decimals)
+    } else {
+        0
+    };
     let help = format!(
-        "{}\n{} to {}. The game's own: {default}.",
-        spec.help, spec.min, spec.max
+        "{}\n{min} to {max}. The game's own: {default}.",
+        if unit.scale == 1.0 {
+            spec.help
+        } else {
+            "Rounds a minute."
+        }
     );
     ui.horizontal(|ui| {
         row_label(ui, spec.label, &help);
@@ -536,23 +594,24 @@ fn stat_row(ui: &mut egui::Ui, doc: &mut Document, spec: &StatSpec) {
             .show_value(false)
             .trailing_fill(true)
             .clamping(egui::SliderClamping::Edits)
-            .max_decimals(decimals);
+            .max_decimals(unit.step.map_or(decimals, usize::from));
         let slid = ui.add(slider).changed();
         let drag = egui::DragValue::new(&mut value)
             .range(range.clone())
             .clamp_existing_to_range(false)
             .max_decimals(decimals)
-            .speed((spec.max - spec.min) / 400.0);
+            .speed((max - min) / 400.0)
+            .suffix(unit.suffix);
         let typed = ui
             .add_sized(vec2(VALUE_W, 20.0), drag)
             .on_hover_text(&help)
             .changed();
         if slid || typed {
-            doc.set_stat(spec, Some(value));
+            doc.set_stat(spec, Some(value / unit.scale));
         }
         // A file may hold a number outside the range; the game moves it to the nearest one.
-        if set.is_some_and(|v| !range.contains(&v)) {
-            let used = value.clamp(spec.min, spec.max);
+        if set.is_some_and(|v| !(spec.min..=spec.max).contains(&v)) {
+            let used = value.clamp(min, max);
             ui.label(
                 RichText::new(format!("uses {used}"))
                     .color(pal.warn)
@@ -564,6 +623,47 @@ fn stat_row(ui: &mut egui::Ui, doc: &mut Document, spec: &StatSpec) {
             doc.set_stat(spec, None);
         }
     });
+}
+
+/// Under the fire rate: which unit its slider and box take.
+fn unit_switch(ui: &mut egui::Ui, rpm: bool, actions: &mut Vec<Action>) {
+    let pal = Palette::of(ui);
+    let help = "The unit you type the fire rate in. The file always holds rounds a second.";
+    ui.horizontal(|ui| {
+        let (rect, resp) = ui.allocate_exact_size(vec2(ROW_LABEL_W, 20.0), egui::Sense::hover());
+        ui.painter().text(
+            rect.left_center() + vec2(12.0, 0.0),
+            Align2::LEFT_CENTER,
+            "Input unit",
+            FontId::proportional(12.0),
+            pal.dim,
+        );
+        resp.on_hover_text(help);
+        // One outline round both, so they read as a single either-or control.
+        egui::Frame::new()
+            .stroke(Stroke::new(1.0, pal.line))
+            .corner_radius(4)
+            .inner_margin(egui::Margin::same(2))
+            .show(ui, |ui| {
+                ui.spacing_mut().item_spacing.x = 0.0;
+                for (label, choice) in [("per second", false), ("RPM", true)] {
+                    let text = RichText::new(label).size(12.0);
+                    if ui.selectable_label(rpm == choice, text).clicked() && rpm != choice {
+                        actions.push(Action::SetRpm(choice));
+                    }
+                }
+            });
+    });
+}
+
+/// `value` to at most `decimals` places, without trailing zeros.
+fn trimmed(value: f64, decimals: usize) -> String {
+    let text = format!("{value:.decimals$}");
+    if text.contains('.') {
+        text.trim_end_matches('0').trim_end_matches('.').to_owned()
+    } else {
+        text
+    }
 }
 
 fn fire_control(ui: &mut egui::Ui, doc: &mut Document) {

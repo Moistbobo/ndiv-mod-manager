@@ -244,3 +244,14 @@ fn a_picked_sound_goes_in_with_the_save_and_out_with_the_restore() {
         assert!(!m.list_files().unwrap().contains(&sound), "{id}");
     }
 }
+
+#[test]
+fn a_rate_given_in_rounds_a_minute_comes_back_the_same() {
+    for rpm in [31, 550, 1000, 1100, 2399] {
+        let mut doc = Document::parse(b"{}").unwrap();
+        doc.set_stat(&STATS[0], Some(f64::from(rpm) / 60.0));
+        let back = Document::parse(&doc.to_bytes()).unwrap();
+        let rate = back.stat("rate").unwrap();
+        assert_eq!((rate * 60.0).round(), f64::from(rpm), "{rate}");
+    }
+}

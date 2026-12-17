@@ -88,6 +88,8 @@ pub struct Config {
     pub enabled: BTreeSet<String>,
     /// Window theme. Added like `mods_source`: a file without it loads as `System`.
     pub theme: ThemeChoice,
+    /// The mod editor shows and takes fire rates in rounds a minute, not a second.
+    pub rpm: bool,
 }
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -109,6 +111,7 @@ impl Default for Config {
             pilots_source: None,
             enabled: BTreeSet::new(),
             theme: ThemeChoice::System,
+            rpm: false,
         }
     }
 }

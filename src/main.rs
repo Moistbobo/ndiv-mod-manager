@@ -976,6 +976,10 @@ impl App {
             }
             Action::SaveItem => self.write_item(ItemWrite::Draft),
             Action::PickSound(key) => self.pick_sound(key),
+            Action::SetRpm(rpm) => {
+                self.config.rpm = rpm;
+                self.save_config();
+            }
             Action::RestoreItem => self.write_item(ItemWrite::Original),
             Action::DiscardItem => {
                 if let Some(item) = self.editor.selected.clone() {

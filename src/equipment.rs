@@ -120,7 +120,8 @@ macro_rules! stats {
 
 /// Ranges and defaults as the modding kit of 0.7.6 lists them.
 pub const STATS: &[StatSpec] = stats! {
-    "rate" "Fire rate" Firepower 0.5..40 18 18 1 "Rounds a second.";
+    // Four places, so that a rate given in rounds a minute comes back as it was typed.
+    "rate" "Fire rate" Firepower 0.5..40 18 18 4 "Rounds a second.";
     "dmg" "Damage" Firepower 0.1..20 1.5 2.5 2 "Damage of each projectile.";
     "pellets" "Pellets" Firepower 1..12 1 1 0
         "Projectiles in each shot, for a shotgun. A shot uses one round.";

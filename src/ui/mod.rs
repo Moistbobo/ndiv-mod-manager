@@ -58,6 +58,8 @@ pub enum Action {
     SaveItem,
     /// Browse for the selected gun's "fire" or "reload" sound.
     PickSound(&'static str),
+    /// Fire rates in rounds a minute (`true`) or a second.
+    SetRpm(bool),
     DiscardItem,
     RestoreItem,
     SaveBackground,
