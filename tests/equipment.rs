@@ -6,6 +6,7 @@ use std::path::Path;
 use ndiv_mod_manager::Error;
 use ndiv_mod_manager::deploy::Deployment;
 use ndiv_mod_manager::equipment::{self, Backup, Backups, Document, ItemRef, Kind, STATS};
+use ndiv_mod_manager::limits::{Limits, StatLimit};
 use ndiv_mod_manager::store::{Store, StoreMod};
 
 const GUN: &str = "data/equipment/guns/g.json";
@@ -109,14 +110,87 @@ fn resetting_every_stat_drops_the_block_and_matches_a_file_without_one() {
     assert_eq!(doc, bare);
 }
 
+/// Made-up numbers in the wording of the kit's README.
+fn readme() -> String {
+    let mut text = String::from(
+        "shown in the hangar (24 characters at most)\n\
+         charges (1-9), \"plates\" style only\n\
+         two-handed guns: 1 to 3 zoom levels, 4 to 12 (Z steps through)\n\
+         A gun's numbers (\"stats\"). Give only the ones you want.\n",
+    );
+    for spec in STATS {
+        let row = match spec.key {
+            "rate" => "1 - 50  10  10",
+            "dmg" => "0.5 - 30  3  4.5",
+            "pellets" => "1 - 6  1  1",
+            _ => "0 - 100  5  5",
+        };
+        text.push_str(&format!("  {}   {row}   words\n", spec.key));
+    }
+    text.push_str(
+        "* Pellets x rate can't be more than 60 a second for one gun.\n\
+         * one of the game's own, by name: bang, boom ... (a sound)\n\
+         * a file of yours. An .ogg, .wav or .mp3 up to 2 MB works.\n",
+    );
+    text
+}
+
 #[test]
-fn defaults_depend_on_the_hands_and_the_game_limits_apply() {
+fn limits_are_read_from_the_kits_wording() {
+    let limits = Limits::parse(&readme().replace('\n', "\r\n")).unwrap();
+    assert_eq!(
+        limits.stat("dmg"),
+        StatLimit {
+            min: 0.5,
+            max: 30.0,
+            one_hand: 3.0,
+            two_hand: 4.5
+        }
+    );
+    assert_eq!(limits.projectiles_per_second, 60.0);
+    assert_eq!(limits.plates, 1..=9);
+    assert_eq!(limits.name_chars, 24);
+    assert_eq!((limits.scope_levels, limits.scope), (3, 4.0..=12.0));
+    assert_eq!(limits.sounds, ["bang", "boom"]);
+    assert_eq!(limits.sound_megabytes, 2);
+}
+
+#[test]
+fn a_readme_that_leaves_something_out_gives_no_limits() {
+    assert_eq!(Limits::parse("An older kit."), None);
+    for gone in ["  mag ", "by name: ", "charges ("] {
+        assert_eq!(Limits::parse(&readme().replace(gone, "")), None, "{gone}");
+    }
+    assert_eq!(Limits::load(Path::new("no/such/README.txt")), None);
+}
+
+#[test]
+fn defaults_depend_on_the_hands_and_the_kits_limits_apply() {
+    let limits = Limits::parse(&readme()).unwrap();
+    let limits = Some(&limits);
     let one = Document::parse(b"{}").unwrap();
     let two = Document::parse(br#"{"points":{"two_hand":true}}"#).unwrap();
-    assert_eq!((one.effective("dmg"), two.effective("dmg")), (1.5, 2.5));
-    let shotgun = Document::parse(br#"{"stats":{"pellets":8,"rate":30,"dmg":1000}}"#).unwrap();
-    assert_eq!(shotgun.effective("rate"), 5.0);
-    assert_eq!(shotgun.effective("dmg"), 20.0);
+    assert_eq!(one.effective("dmg", limits), Some(3.0));
+    assert_eq!(two.effective("dmg", limits), Some(4.5));
+    let shotgun = Document::parse(br#"{"stats":{"pellets":6,"rate":30,"dmg":1000}}"#).unwrap();
+    assert_eq!(shotgun.effective("rate", limits), Some(10.0));
+    assert_eq!(shotgun.effective("dmg", limits), Some(30.0));
+    // Without the kit only the file's own numbers are known, as they are.
+    assert_eq!(shotgun.effective("dmg", None), Some(1000.0));
+    assert_eq!(one.effective("dmg", None), None);
+}
+
+/// Set `NDIV_GAME_DIR` to check that the installed kit is still understood.
+#[test]
+#[ignore]
+fn the_installed_kit_is_understood() {
+    let dir = std::env::var("NDIV_GAME_DIR").unwrap();
+    let readme = ndiv_mod_manager::game::modding_kit_readme(Path::new(&dir));
+    let limits = Limits::load(&readme).expect("the kit's wording has changed");
+    for spec in STATS {
+        println!("{} {:?}", spec.key, limits.stat(spec.key));
+    }
+    println!("{limits:?}");
 }
 
 #[test]

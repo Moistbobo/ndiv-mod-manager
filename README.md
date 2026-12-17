@@ -81,6 +81,8 @@ Good to know:
 - **Sounds** can be one of the game's own, or your own `.ogg` (Vorbis), `.wav`, or `.mp3` file up to
   4 MB. **Save** copies your file into the mod.
 - A value marked **default** is left to the game. **Reset** returns a value to that.
+- **Ranges and defaults** come from `mods\MODDING_KIT\README.txt` in your game folder. If the manager
+  can't read them, a banner says so, and you can type any number.
 - **Restore original** undoes everything since your first save.
 - Rebuilding or updating a mod replaces your edits.
 - Unsaved edits are lost when you close the manager.
@@ -196,10 +198,12 @@ cargo build --release          # target\release\ndiv_mod_manager.exe
 .\check.ps1                    # fmt, clippy, tests
 ```
 
-One test reads real mods and is skipped by default. To run it:
+Two tests read real mods and the installed modding kit. They are skipped by default. To run them:
 
 ```powershell
-$env:NDIV_MODS_DIR = "C:\path\to\mods"; cargo test -- --ignored
+$env:NDIV_MODS_DIR = "C:\path\to\mods"
+$env:NDIV_GAME_DIR = "C:\path\to\game"
+cargo test -- --ignored
 ```
 
 ### Releasing
@@ -222,6 +226,7 @@ publishes `v<version>`, with the commits since the last release as notes.
 | `pilots.rs` | Custom pilots |
 | `localizations.rs` | `.po` translations |
 | `equipment.rs` | Reading and saving gun and shield files |
+| `limits.rs` | Reading ranges and defaults from the modding kit |
 | `sound.rs` | Checking sound files |
 | `conflict.rs` | Files replaced by more than one mod |
 | `watch.rs` | Noticing new builds |

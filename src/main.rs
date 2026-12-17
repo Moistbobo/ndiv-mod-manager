@@ -11,6 +11,7 @@ use ndiv_mod_manager::config::{self, AppPaths, Config};
 use ndiv_mod_manager::conflict::{self, Conflict};
 use ndiv_mod_manager::deploy::Deployment;
 use ndiv_mod_manager::equipment::{self, Backup, Backups};
+use ndiv_mod_manager::limits::Limits;
 use ndiv_mod_manager::link::LinkKind;
 use ndiv_mod_manager::localizations::{self, Localization, LocalizationState, Localizations};
 use ndiv_mod_manager::pilots::{Pilot, PilotState, Pilots};
@@ -161,6 +162,8 @@ struct App {
     pending_delete: Option<PendingDelete>,
     /// The installed game's version, from its changelog.
     game_version: Option<String>,
+    /// From the game's modding kit; `None` when it can't be read.
+    limits: Option<Limits>,
     /// Whether the settings dialog is open.
     settings_open: bool,
     /// What the journal says is linked into the game's mods folder.
@@ -234,6 +237,7 @@ impl App {
             localization_selection: ui::Selection::default(),
             pending_delete: None,
             game_version: None,
+            limits: None,
             settings_open: false,
             deployed: Vec::new(),
         };
@@ -678,7 +682,7 @@ impl App {
         let name = path
             .file_name()
             .map_or_else(Default::default, |n| n.to_string_lossy().into_owned());
-        let picked = match sound::load(&path) {
+        let picked = match sound::load(&path, self.limits.as_ref().map(|l| l.sound_megabytes)) {
             Ok(picked) => picked,
             Err(why) => return self.fail(text::sound_refused(&name, &why)),
         };
@@ -924,6 +928,11 @@ impl App {
             .game_dir
             .as_deref()
             .and_then(game::installed_version);
+        self.limits = self
+            .config
+            .game_dir
+            .as_deref()
+            .and_then(|dir| Limits::load(&game::modding_kit_readme(dir)));
     }
 
     fn refresh_deployed(&mut self) {

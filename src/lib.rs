@@ -5,6 +5,7 @@ pub mod deploy;
 pub mod equipment;
 pub mod error;
 pub mod game;
+pub mod limits;
 pub mod link;
 pub mod localizations;
 pub mod logger;

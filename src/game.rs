@@ -129,6 +129,11 @@ pub fn mods_dir(game_dir: &Path) -> PathBuf {
     game_dir.join(MODS_DIR)
 }
 
+/// The modding kit's README, which gives the limits of guns and shields.
+pub fn modding_kit_readme(game_dir: &Path) -> PathBuf {
+    mods_dir(game_dir).join("MODDING_KIT").join("README.txt")
+}
+
 /// The game ships this beside NDIV.exe; its first version heading is the installed version.
 /// Reading it keeps the manager out of NDIV.exe and NDIV.pck.
 pub const CHANGELOG_FILE: &str = "CHANGELOG.txt";

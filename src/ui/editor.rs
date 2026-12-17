@@ -6,12 +6,13 @@ use std::path::Path;
 
 use eframe::egui::{self, Align, Align2, FontId, Layout, RichText, Stroke, vec2};
 use ndiv_mod_manager::equipment::{
-    self, BUILT_IN_SOUNDS, Backup, Backups, Document, Group, ItemRef, Kind, MAX_NAME, MAX_PLATES,
-    MODES, SCOPE_LEVELS, SCOPE_RANGE, STATS, StatSpec,
+    self, Backup, Backups, Document, Group, ItemRef, Kind, MODES, STATS, StatSpec,
 };
 use ndiv_mod_manager::game;
 use ndiv_mod_manager::store::StoreMod;
 use ndiv_mod_manager::text;
+
+use ndiv_mod_manager::limits::Limits;
 
 use super::theme::Palette;
 use super::widgets::{self, caps_label, paint_badge, section_header};
@@ -332,6 +333,12 @@ pub fn page(app: &mut App, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
         .clone()
         .filter(|v| game::is_older(v, game::GUN_SETTINGS_SINCE));
     let rpm = app.config.rpm;
+    let limits = app.limits.as_ref();
+    let no_kit = limits.is_none().then(|| {
+        let readme = app.config.game_dir.as_deref().map(game::modding_kit_readme);
+        let readme = readme.unwrap_or_else(|| game::modding_kit_readme(Path::new("")));
+        text::no_kit(&readme.display())
+    });
     let open = match app.editor.open.get_mut(&item) {
         Some(Ok(open)) => open,
         Some(Err(why)) => {
@@ -357,7 +364,10 @@ pub fn page(app: &mut App, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
                     };
                     ui.set_max_width(ui.available_width().min(room));
                     ui.spacing_mut().item_spacing.y = 8.0;
-                    header(ui, open, &item, &mod_name);
+                    if let Some(text) = &no_kit {
+                        note(ui, text, pal.warn);
+                    }
+                    header(ui, open, &item, &mod_name, limits);
                     // Without the mod there is no mod.json to put it in.
                     if let Some(saved) = &saved_author
                         && author_field(ui, &mut author)
@@ -379,13 +389,13 @@ pub fn page(app: &mut App, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
                                 let text = text::old_game(v, game::GUN_SETTINGS_SINCE);
                                 note(ui, &text, pal.warn);
                             }
-                            summary(ui, &open.doc);
+                            summary(ui, &open.doc, limits);
                             hands(ui, &mut open.doc);
-                            gun_cards(ui, open, rpm, actions);
+                            gun_cards(ui, open, rpm, limits, actions);
                         }
-                        Kind::Shield => {
-                            card(ui, text::shield_card(), |ui| shield(ui, &mut open.doc))
-                        }
+                        Kind::Shield => card(ui, text::shield_card(), |ui| {
+                            shield(ui, &mut open.doc, limits)
+                        }),
                     }
                     ui.label(
                         RichText::new(text::multiplayer())
@@ -396,43 +406,66 @@ pub fn page(app: &mut App, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
         });
 }
 
-fn gun_cards(ui: &mut egui::Ui, open: &mut Open, rpm: bool, actions: &mut Vec<Action>) {
+fn gun_cards(
+    ui: &mut egui::Ui,
+    open: &mut Open,
+    rpm: bool,
+    limits: Option<&Limits>,
+    actions: &mut Vec<Action>,
+) {
     if ui.available_width() < TWO_COLUMNS_FROM {
-        firing_cards(ui, &mut open.doc, rpm, actions);
-        feel_cards(ui, open, actions);
+        firing_cards(ui, &mut open.doc, rpm, limits, actions);
+        feel_cards(ui, open, limits, actions);
         return;
     }
     ui.columns(2, |columns| {
-        firing_cards(&mut columns[0], &mut open.doc, rpm, actions);
-        feel_cards(&mut columns[1], open, actions);
+        firing_cards(&mut columns[0], &mut open.doc, rpm, limits, actions);
+        feel_cards(&mut columns[1], open, limits, actions);
     });
 }
 
 /// What the gun fires: the left column, or the top of the only one.
-fn firing_cards(ui: &mut egui::Ui, doc: &mut Document, rpm: bool, actions: &mut Vec<Action>) {
+fn firing_cards(
+    ui: &mut egui::Ui,
+    doc: &mut Document,
+    rpm: bool,
+    limits: Option<&Limits>,
+    actions: &mut Vec<Action>,
+) {
     card(ui, text::firepower(), |ui| {
         for spec in STATS.iter().filter(|s| s.group == Group::Firepower) {
             if spec.key == "rate" {
                 // The file and the game count rounds a second; this only changes the form.
                 let unit = if rpm { RPM } else { PER_SECOND };
-                stat_row(ui, doc, spec, unit);
+                stat_row(ui, doc, spec, unit, limits);
                 unit_switch(ui, rpm, actions);
             } else {
-                stat_row(ui, doc, spec, PLAIN);
+                stat_row(ui, doc, spec, PLAIN, limits);
             }
         }
     });
-    card(ui, text::ammo(), |ui| stat_rows(ui, doc, Group::Ammo));
+    card(ui, text::ammo(), |ui| {
+        stat_rows(ui, doc, Group::Ammo, limits)
+    });
 }
 
 /// How it handles and sounds.
-fn feel_cards(ui: &mut egui::Ui, open: &mut Open, actions: &mut Vec<Action>) {
+fn feel_cards(
+    ui: &mut egui::Ui,
+    open: &mut Open,
+    limits: Option<&Limits>,
+    actions: &mut Vec<Action>,
+) {
     let doc = &mut open.doc;
     card(ui, text::handling(), |ui| {
-        stat_rows(ui, doc, Group::Handling)
+        stat_rows(ui, doc, Group::Handling, limits)
     });
-    card(ui, text::fire_control_card(), |ui| fire_control(ui, doc));
-    card(ui, text::sounds_card(), |ui| sounds(ui, open, actions));
+    card(ui, text::fire_control_card(), |ui| {
+        fire_control(ui, doc, limits)
+    });
+    card(ui, text::sounds_card(), |ui| {
+        sounds(ui, open, limits, actions)
+    });
 }
 
 fn bar(ui: &mut egui::Ui, open: &Open, author_dirty: bool, actions: &mut Vec<Action>) {
@@ -507,12 +540,18 @@ fn card(ui: &mut egui::Ui, title: &str, contents: impl FnOnce(&mut egui::Ui)) {
         });
 }
 
-fn header(ui: &mut egui::Ui, open: &mut Open, item: &ItemRef, mod_name: &str) {
+fn header(
+    ui: &mut egui::Ui,
+    open: &mut Open,
+    item: &ItemRef,
+    mod_name: &str,
+    limits: Option<&Limits>,
+) {
     let pal = Palette::of(ui);
     let mut name = open.doc.text("name").to_owned();
     let edit = egui::TextEdit::singleline(&mut name)
         .hint_text(text::name_hint())
-        .char_limit(MAX_NAME)
+        .char_limit(limits.map_or(usize::MAX, |l| l.name_chars))
         .font(FontId::proportional(20.0))
         .desired_width(f32::INFINITY);
     if ui.add(edit).changed() {
@@ -546,17 +585,32 @@ fn author_field(ui: &mut egui::Ui, author: &mut String) -> bool {
 }
 
 /// What the numbers add up to, with the game's limits applied.
-fn summary(ui: &mut egui::Ui, doc: &Document) {
+fn summary(ui: &mut egui::Ui, doc: &Document, limits: Option<&Limits>) {
     let pal = Palette::of(ui);
-    let shot = doc.effective("dmg") * doc.effective("pellets");
-    let rate = doc.effective("rate");
-    let seconds = doc.effective("mag") / rate;
+    let value = |key| doc.effective(key, limits);
+    let shot = value("dmg").zip(value("pellets")).map(|(d, p)| d * p);
+    let rate = value("rate");
+    let per_second = shot.zip(rate).map(|(s, r)| s * r);
+    let seconds = value("mag").zip(rate).filter(|(_, r)| *r > 0.0);
+    let or_dash = |v: Option<String>| v.unwrap_or_else(|| "—".to_owned());
     ui.columns(4, |columns| {
         for (ui, (label, value)) in columns.iter_mut().zip([
-            (text::rounds_a_minute(), trimmed(rate * 60.0, 0)),
-            (text::damage_per_shot(), format!("{shot:.1}")),
-            (text::damage_per_second(), format!("{:.0}", shot * rate)),
-            (text::magazine_lasts(), format!("{seconds:.1} s")),
+            (
+                text::rounds_a_minute(),
+                or_dash(rate.map(|r| trimmed(r * 60.0, 0))),
+            ),
+            (
+                text::damage_per_shot(),
+                or_dash(shot.map(|s| format!("{s:.1}"))),
+            ),
+            (
+                text::damage_per_second(),
+                or_dash(per_second.map(|d| format!("{d:.0}"))),
+            ),
+            (
+                text::magazine_lasts(),
+                or_dash(seconds.map(|(m, r)| format!("{:.1} s", m / r))),
+            ),
         ]) {
             card(ui, label, |ui| {
                 ui.label(RichText::new(value).monospace().size(20.0).color(pal.text));
@@ -596,9 +650,9 @@ fn reset_or_default(ui: &mut egui::Ui, set: bool) -> bool {
     false
 }
 
-fn stat_rows(ui: &mut egui::Ui, doc: &mut Document, group: Group) {
+fn stat_rows(ui: &mut egui::Ui, doc: &mut Document, group: Group, limits: Option<&Limits>) {
     for spec in STATS.iter().filter(|s| s.group == group) {
-        stat_row(ui, doc, spec, PLAIN);
+        stat_row(ui, doc, spec, PLAIN, limits);
     }
 }
 
@@ -629,11 +683,20 @@ const RPM: Unit = Unit {
     suffix: " RPM",
 };
 
-fn stat_row(ui: &mut egui::Ui, doc: &mut Document, spec: &StatSpec, unit: Unit) {
+fn stat_row(
+    ui: &mut egui::Ui,
+    doc: &mut Document,
+    spec: &StatSpec,
+    unit: Unit,
+    limits: Option<&Limits>,
+) {
+    let Some(limit) = limits.map(|l| l.stat(spec.key)) else {
+        return unchecked_row(ui, doc, spec, unit);
+    };
     let pal = Palette::of(ui);
     let set = doc.stat(spec.key);
-    let default = spec.default_for(doc.two_hand()) * unit.scale;
-    let (min, max) = (spec.min * unit.scale, spec.max * unit.scale);
+    let default = limit.default_for(doc.two_hand()) * unit.scale;
+    let (min, max) = (limit.min * unit.scale, limit.max * unit.scale);
     let mut value = set.map_or(default, |v| v * unit.scale);
     let range = min..=max;
     // In rounds a minute a whole number is exact enough; otherwise the box shows all it holds.
@@ -677,9 +740,10 @@ fn stat_row(ui: &mut egui::Ui, doc: &mut Document, spec: &StatSpec, unit: Unit) 
         // Said in the row, so that nothing moves when it appears.
         let asked = doc
             .stat(spec.key)
-            .unwrap_or(spec.default_for(doc.two_hand()));
-        let used = doc.effective(spec.key);
-        if used != asked {
+            .unwrap_or(limit.default_for(doc.two_hand()));
+        if let Some(used) = doc.effective(spec.key, limits)
+            && used != asked
+        {
             let places = match (spec.key, unit.scale == 1.0) {
                 ("rate", true) => 1,
                 (_, true) => usize::from(spec.decimals),
@@ -690,7 +754,48 @@ fn stat_row(ui: &mut egui::Ui, doc: &mut Document, spec: &StatSpec, unit: Unit) 
                     .color(pal.warn)
                     .size(12.0),
             )
-            .on_hover_text(limit_reason(spec, unit));
+            .on_hover_text(limit_reason(spec, unit, limits));
+        }
+        if reset_or_default(ui, set.is_some()) {
+            doc.set_stat(spec, None);
+        }
+    });
+}
+
+/// A stat without the kit: any number can be typed, and nothing is said about defaults.
+fn unchecked_row(ui: &mut egui::Ui, doc: &mut Document, spec: &StatSpec, unit: Unit) {
+    let set = doc.stat(spec.key);
+    let help = if unit.scale == 1.0 {
+        (spec.help)()
+    } else {
+        text::rounds_a_minute_help()
+    };
+    let decimals = if unit.scale == 1.0 {
+        usize::from(spec.decimals)
+    } else {
+        0
+    };
+    ui.horizontal(|ui| {
+        row_label(ui, (spec.label)(), help);
+        let mut value = set.map_or(0.0, |v| v * unit.scale);
+        let speed = (value * 0.01).max(0.1f64.powi(spec.decimals.into()));
+        let mut drag = egui::DragValue::new(&mut value)
+            .range(0.0..=f64::MAX)
+            .clamp_existing_to_range(false)
+            .max_decimals(decimals)
+            .speed(speed)
+            .suffix(unit.suffix);
+        if set.is_none() {
+            drag = drag
+                .custom_formatter(|_, _| "—".to_owned())
+                .custom_parser(|typed| typed.trim().parse().ok());
+        }
+        if ui
+            .add_sized(vec2(VALUE_W, 20.0), drag)
+            .on_hover_text(help)
+            .changed()
+        {
+            doc.set_stat(spec, Some(value / unit.scale));
         }
         if reset_or_default(ui, set.is_some()) {
             doc.set_stat(spec, None);
@@ -699,11 +804,22 @@ fn stat_row(ui: &mut egui::Ui, doc: &mut Document, spec: &StatSpec, unit: Unit) 
 }
 
 /// Why the game will use another number than the file's.
-fn limit_reason(spec: &StatSpec, unit: Unit) -> &'static str {
-    match (spec.key, unit.scale == 1.0) {
-        ("rate", true) => text::limit_rate(),
-        ("rate", false) => text::limit_rpm(),
-        _ => text::outside_range(),
+fn limit_reason(spec: &StatSpec, unit: Unit, limits: Option<&Limits>) -> String {
+    match (spec.key, limits) {
+        ("rate", Some(l)) => {
+            let rate = l.stat("rate");
+            let text = if unit.scale == 1.0 {
+                text::limit_rate
+            } else {
+                text::limit_rpm
+            };
+            text(
+                rate.min * unit.scale,
+                rate.max * unit.scale,
+                l.projectiles_per_second * unit.scale,
+            )
+        }
+        _ => text::outside_range().to_owned(),
     }
 }
 
@@ -779,7 +895,7 @@ fn trimmed(value: f64, decimals: usize) -> String {
     }
 }
 
-fn fire_control(ui: &mut egui::Ui, doc: &mut Document) {
+fn fire_control(ui: &mut egui::Ui, doc: &mut Document, limits: Option<&Limits>) {
     ui.horizontal(|ui| {
         row_label(ui, text::fire_selector(), text::fire_selector_help());
         let set = doc.modes();
@@ -814,9 +930,11 @@ fn fire_control(ui: &mut egui::Ui, doc: &mut Document) {
         let mut levels = set.clone().unwrap_or_default();
         let mut changed = false;
         let mut remove = None;
+        let range = limits.map_or(0.0..=f64::MAX, |l| l.scope.clone());
+        let most = limits.map_or(usize::MAX, |l| l.scope_levels);
         for (i, level) in levels.iter_mut().enumerate() {
             let drag = egui::DragValue::new(level)
-                .range(SCOPE_RANGE)
+                .range(range.clone())
                 .clamp_existing_to_range(false)
                 .max_decimals(1)
                 .speed(0.1)
@@ -830,9 +948,9 @@ fn fire_control(ui: &mut egui::Ui, doc: &mut Document) {
             levels.remove(i);
             changed = true;
         }
-        if levels.len() < SCOPE_LEVELS && ui.button(text::add_level()).clicked() {
+        if levels.len() < most && ui.button(text::add_level()).clicked() {
             let next = levels.last().map_or(5.0, |l| l * 2.0);
-            levels.push(next.min(*SCOPE_RANGE.end()));
+            levels.push(next.min(*range.end()));
             changed = true;
         }
         if changed {
@@ -844,7 +962,7 @@ fn fire_control(ui: &mut egui::Ui, doc: &mut Document) {
     });
 }
 
-fn sounds(ui: &mut egui::Ui, open: &mut Open, actions: &mut Vec<Action>) {
+fn sounds(ui: &mut egui::Ui, open: &mut Open, limits: Option<&Limits>, actions: &mut Vec<Action>) {
     let pal = Palette::of(ui);
     for (key, label, help) in [
         ("fire", text::sound_fire(), text::sound_fire_help()),
@@ -874,8 +992,12 @@ fn sounds(ui: &mut egui::Ui, open: &mut Open, actions: &mut Vec<Action>) {
                     open.doc.set_sound(key, "");
                     ui.close();
                 }
-                ui.separator();
-                for name in BUILT_IN_SOUNDS {
+                // The kit is what names them.
+                let built_in = limits.map_or(&[][..], |l| &l.sounds);
+                if !built_in.is_empty() {
+                    ui.separator();
+                }
+                for name in built_in {
                     if ui.button(name).clicked() {
                         open.doc.set_sound(key, name);
                         ui.close();
@@ -899,13 +1021,17 @@ fn sounds(ui: &mut egui::Ui, open: &mut Open, actions: &mut Vec<Action>) {
         });
     }
     ui.label(
-        RichText::new(text::sounds_note())
-            .color(pal.faint)
-            .size(12.0),
+        RichText::new(if limits.is_some() {
+            text::sounds_note()
+        } else {
+            text::sounds_note_own()
+        })
+        .color(pal.faint)
+        .size(12.0),
     );
 }
 
-fn shield(ui: &mut egui::Ui, doc: &mut Document) {
+fn shield(ui: &mut egui::Ui, doc: &mut Document, limits: Option<&Limits>) {
     let style = doc.text("style").to_owned();
     ui.horizontal(|ui| {
         row_label(ui, text::style(), text::style_help());
@@ -920,10 +1046,13 @@ fn shield(ui: &mut egui::Ui, doc: &mut Document) {
     });
     ui.add_enabled_ui(style != "edged", |ui| {
         ui.horizontal(|ui| {
-            row_label(ui, text::plates(), text::plates_help());
+            let help = limits.map_or(text::plates_help().to_owned(), |l| {
+                text::plates_range(*l.plates.start(), *l.plates.end())
+            });
+            row_label(ui, text::plates(), &help);
             let mut plates = doc.integer("plates").unwrap_or(0);
             let drag = egui::DragValue::new(&mut plates)
-                .range(0..=MAX_PLATES)
+                .range(limits.map_or(0..=i64::MAX, |l| l.plates.clone()))
                 .clamp_existing_to_range(false)
                 .speed(0.1);
             if ui.add_sized(vec2(VALUE_W, 20.0), drag).changed() {

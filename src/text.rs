@@ -288,8 +288,6 @@ fixed! {
     reset: "Reset", "重置", "重設", "リセット";
     reset_hover: "Leave this to the game", "交给游戏决定", "交給遊戲決定", "ゲームの既定値に任せます";
     default_value: "default", "默认", "預設", "既定";
-    limit_rate: "The game's limit: the range is 0.5 to 40, and pellets times rate can't pass 40.", "游戏限制：范围为 0.5 到 40，且弹丸数 × 射速不能超过 40。", "遊戲限制：範圍為 0.5 到 40，且彈丸數 × 射速不能超過 40。", "ゲームの制限：範囲は 0.5～40 で、ペレット数×発射速度は 40 を超えられません。";
-    limit_rpm: "The game's limit: the range is 30 to 2400, and pellets times rate can't pass 2400.", "游戏限制：范围为 30 到 2400，且弹丸数 × 射速不能超过 2400。", "遊戲限制：範圍為 30 到 2400，且彈丸數 × 射速不能超過 2400。", "ゲームの制限：範囲は 30～2400 で、ペレット数×発射速度は 2400 を超えられません。";
     outside_range: "Outside the allowed range", "超出允许范围", "超出允許範圍", "許可された範囲外です";
     rounds_a_minute_help: "Rounds a minute.", "每分钟发射的弹数。", "每分鐘發射的彈數。", "1分あたりの発射数。";
     input_unit: "Input unit", "输入单位", "輸入單位", "入力単位";
@@ -314,14 +312,15 @@ fixed! {
     games_own: "Game's own", "游戏默认", "遊戲預設", "ゲーム標準";
     copied_on_save: "\nCopied into the mod when you save.", "\n保存时复制到模组中。", "\n儲存時複製到模組中。", "\n保存時にMODへコピーされます。";
     choose_file: "Choose file…", "选择文件…", "選擇檔案…", "ファイル選択…";
-    choose_file_hover: "An .ogg, .wav or .mp3 of your own, up to 4 MB", "你自己的 .ogg、.wav 或 .mp3 文件，最大 4 MB", "你自己的 .ogg、.wav 或 .mp3 檔案，最大 4 MB", "手持ちの .ogg、.wav、.mp3（4 MB まで）";
+    choose_file_hover: "An .ogg, .wav or .mp3 of your own", "你自己的 .ogg、.wav 或 .mp3 文件", "你自己的 .ogg、.wav 或 .mp3 檔案", "手持ちの .ogg、.wav、.mp3";
+    sounds_note_own: "A file you choose is checked, then copied into the mod when you save.", "你选择的文件会先经过检查，保存时复制到模组中。", "你選擇的檔案會先經過檢查，儲存時複製到模組中。", "選んだファイルは確認後、保存時にMODへコピーされます。";
     sounds_note: "The menu has the game's sounds that the modding kit names. A file you choose is checked, then copied into the mod when you save.", "菜单中列出的是模组工具包里提到的游戏音效。你选择的文件会先经过检查，保存时复制到模组中。", "選單中列出的是模組工具包裡提到的遊戲音效。你選擇的檔案會先經過檢查，儲存時複製到模組中。", "メニューにはモッディングキットに記載されたゲーム内の音があります。選んだファイルは確認後、保存時にMODへコピーされます。";
     style: "Style", "类型", "類型", "タイプ";
     style_help: "plates: reactive plates fire when a block would break.\nedged: the bash cuts.", "反应装甲：格挡即将被击破时触发反应装甲板。\n刃缘：盾击带有切割效果。", "反應裝甲：格擋即將被擊破時觸發反應裝甲板。\n刃緣：盾擊帶有切割效果。", "リアクティブ装甲：ガードが破られそうになると装甲板が作動します。\n刃付き：シールドバッシュが斬撃になります。";
     style_plates: "plates", "反应装甲", "反應裝甲", "リアクティブ装甲";
     style_edged: "edged", "刃缘", "刃緣", "刃付き";
     plates: "Plates", "装甲板数", "裝甲板數", "装甲板の数";
-    plates_help: "Charges, 0 to 20. Only for the plates style.", "可用次数，0 到 20。仅用于反应装甲类型。", "可用次數，0 到 20。僅用於反應裝甲類型。", "使用回数（0～20）。リアクティブ装甲タイプのみ。";
+    plates_help: "Charges. Only for the plates style.", "可用次数。仅用于反应装甲类型。", "可用次數。僅用於反應裝甲類型。", "使用回数。リアクティブ装甲タイプのみ。";
     block_lift: "Block lift", "格挡抬高", "格擋抬高", "ガード時の持ち上げ";
     block_lift_help: "Metres the block pose lifts the shield. The Jian's is 1.4.", "格挡姿势将盾牌抬高的米数。Jian 的值为 1.4。", "格擋姿勢將盾牌抬高的公尺數。Jian 的值為 1.4。", "ガード姿勢でシールドを持ち上げる高さ（メートル）。Jian は 1.4。";
 
@@ -424,6 +423,10 @@ filled! {
     rename_title(name: &str): "Rename {name}", "重命名 {name}", "重新命名 {name}", "{name} の名前を変更";
     delete_profile_q(name: &str): "Delete the profile {name}?", "删除配置档 {name}？", "刪除設定檔 {name}？", "プロファイル {name} を削除しますか？";
     cant_show_model(why: &str): "Can't show this model: {why}", "无法显示此模型：{why}", "無法顯示此模型：{why}", "このモデルを表示できません：{why}";
+    limit_rate(min: f64, max: f64, all: f64): "The game's limit: the range is {min} to {max}, and pellets times rate can't pass {all}.", "游戏限制：范围为 {min} 到 {max}，且弹丸数 × 射速不能超过 {all}。", "遊戲限制：範圍為 {min} 到 {max}，且彈丸數 × 射速不能超過 {all}。", "ゲームの制限：範囲は {min}～{max} で、ペレット数×発射速度は {all} を超えられません。";
+    limit_rpm(min: f64, max: f64, all: f64): "The game's limit: the range is {min} to {max}, and pellets times rate can't pass {all}.", "游戏限制：范围为 {min} 到 {max}，且弹丸数 × 射速不能超过 {all}。", "遊戲限制：範圍為 {min} 到 {max}，且彈丸數 × 射速不能超過 {all}。", "ゲームの制限：範囲は {min}～{max} で、ペレット数×発射速度は {all} を超えられません。";
+    plates_range(min: i64, max: i64): "Charges, {min} to {max}. Only for the plates style.", "可用次数，{min} 到 {max}。仅用于反应装甲类型。", "可用次數，{min} 到 {max}。僅用於反應裝甲類型。", "使用回数（{min}～{max}）。リアクティブ装甲タイプのみ。";
+    no_kit(path: &dyn Display): "Couldn't read the modding kit's limits from {path}. Nothing here is checked, so a value may be outside the game's range.", "无法从 {path} 读取模组工具包的限制。此处的数值未经检查，可能超出游戏允许的范围。", "無法從 {path} 讀取模組工具包的限制。此處的數值未經檢查，可能超出遊戲允許的範圍。", "{path} からモッディングキットの制限を読み込めませんでした。値は確認されないため、ゲームの範囲外になる可能性があります。";
     stat_help(help: &str, min: f64, max: f64, default: f64): "{help}\n{min} to {max}. The game's own: {default}.", "{help}\n范围 {min} 到 {max}。游戏默认：{default}。", "{help}\n範圍 {min} 到 {max}。遊戲預設：{default}。", "{help}\n範囲 {min}～{max}。ゲーム標準：{default}。";
     uses(value: &str): "uses {value}", "实际 {value}", "實際 {value}", "実際 {value}";
     old_game(version: &str, since: &str): "The game is {version}. Pellets, round speed, reload, sounds, scope and the handling numbers need {since} or newer.", "当前游戏为 {version}。弹丸数、弹速、装填、音效、瞄准镜和操控数值需要 {since} 或更新版本。", "目前遊戲為 {version}。彈丸數、彈速、裝填、音效、瞄準鏡和操控數值需要 {since} 或更新版本。", "ゲームは {version} です。ペレット数、弾速、リロード、サウンド、スコープ、操作性の値には {since} 以降が必要です。";
@@ -465,7 +468,7 @@ filled! {
     same_id(extra: &dyn Display, kept: &dyn Display): "{extra}: same mod id as {kept}, which is used instead", "{extra}：与 {kept} 的模组 id 相同，改用后者", "{extra}：與 {kept} 的模組 id 相同，改用後者", "{extra}：{kept} と同じMOD idのため、そちらを使います";
     bad_mod_id(id: &str): "id \"{id}\" must use only lower case letters, digits, - and _", "id“{id}”只能使用小写字母、数字、- 和 _", "id「{id}」只能使用小寫字母、數字、- 和 _", "id「{id}」に使えるのは英小文字、数字、- と _ だけです";
     active_profile_missing(name: &str): "the active profile \"{name}\" is not in the file", "当前配置档“{name}”不在文件中", "目前的設定檔「{name}」不在檔案中", "使用中のプロファイル「{name}」がファイルにありません";
-    sound_too_big(mb: f64): "it is {mb:.1} MB, and the game takes up to 4 MB", "文件大小为 {mb:.1} MB，游戏最多支持 4 MB", "檔案大小為 {mb:.1} MB，遊戲最多支援 4 MB", "{mb:.1} MB あります。ゲームが扱えるのは 4 MB までです";
+    sound_too_big(mb: f64, max: u64): "it is {mb:.1} MB, and the game takes up to {max} MB", "文件大小为 {mb:.1} MB，游戏最多支持 {max} MB", "檔案大小為 {mb:.1} MB，遊戲最多支援 {max} MB", "{mb:.1} MB あります。ゲームが扱えるのは {max} MB までです";
     wrong_contents(extension: &str): "its contents are not {extension} audio", "文件内容不是 {extension} 音频", "檔案內容不是 {extension} 音訊", "中身が {extension} 音声ではありません";
     cant_play(why: &str): "it can't be played: {why}", "无法播放：{why}", "無法播放：{why}", "再生できません：{why}";
     damaged_with(why: &dyn Display): "it is damaged ({why})", "文件已损坏（{why}）", "檔案已損毀（{why}）", "壊れています（{why}）";

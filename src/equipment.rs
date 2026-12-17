@@ -13,6 +13,7 @@ use serde_json::{Map, Value};
 
 use crate::error::{Error, Result};
 use crate::game;
+use crate::limits::Limits;
 use crate::sound;
 use crate::store::{ModKind, StoreMod};
 
@@ -82,71 +83,42 @@ pub struct StatSpec {
     pub key: &'static str,
     pub label: fn() -> &'static str,
     pub group: Group,
-    pub min: f64,
-    pub max: f64,
-    /// The game's own value for a one-handed gun (the Type 87's).
-    pub one_hand: f64,
-    /// And for a two-handed one (the Type 87 Support's).
-    pub two_hand: f64,
     /// Decimal places; 0 is a whole number.
     pub decimals: u8,
     pub help: fn() -> &'static str,
 }
 
-impl StatSpec {
-    pub fn default_for(&self, two_hand: bool) -> f64 {
-        if two_hand {
-            self.two_hand
-        } else {
-            self.one_hand
-        }
-    }
-}
-
 macro_rules! stats {
-    ($($key:literal $label:ident $help:ident $group:ident $min:literal..$max:literal
-        $one:literal $two:literal $dec:literal;)*) => {
+    ($($key:literal $label:ident $help:ident $group:ident $dec:literal;)*) => {
         &[$(StatSpec {
             key: $key,
             label: text::$label,
             group: Group::$group,
-            min: $min as f64,
-            max: $max as f64,
-            one_hand: $one as f64,
-            two_hand: $two as f64,
             decimals: $dec,
             help: text::$help,
         }),*]
     };
 }
 
-/// Ranges and defaults as the modding kit of 0.7.6 lists them.
+/// The stats the editor shows. Their ranges and defaults are in `Limits`.
 pub const STATS: &[StatSpec] = stats! {
     // Four places, so that a rate given in rounds a minute comes back as it was typed.
-    "rate" stat_rate stat_rate_help Firepower 0.5..40 18 18 4;
-    "dmg" stat_damage stat_damage_help Firepower 0.1..20 1.5 2.5 2;
-    "pellets" stat_pellets stat_pellets_help Firepower 1..12 1 1 0;
-    "spread" stat_spread stat_spread_help Firepower 0..0.05 0.004 0.0025 4;
-    "speed" stat_speed stat_speed_help Firepower 200..1600 1100 1400 0;
-    "pen" stat_penetration stat_penetration_help Firepower 0..1 0 0 2;
-    "mag" stat_magazine stat_magazine_help Ammo 10..3000 2000 2000 0;
-    "reload" stat_reload stat_reload_help Ammo 0.8..12 2.8 2.8 1;
-    "spares" stat_spares stat_spares_help Ammo 0..3 1 1 0;
-    "sway" stat_sway stat_sway_help Handling 0..2 0 0 2;
-    "kick" stat_kick stat_kick_help Handling 0..4 1 1 2;
-    "bloom_rounds" stat_bloom_rounds stat_bloom_rounds_help Handling 1..200 24 30 0;
-    "bloom" stat_bloom stat_bloom_help Handling 1..10 4 2 1;
+    "rate" stat_rate stat_rate_help Firepower 4;
+    "dmg" stat_damage stat_damage_help Firepower 2;
+    "pellets" stat_pellets stat_pellets_help Firepower 0;
+    "spread" stat_spread stat_spread_help Firepower 4;
+    "speed" stat_speed stat_speed_help Firepower 0;
+    "pen" stat_penetration stat_penetration_help Firepower 2;
+    "mag" stat_magazine stat_magazine_help Ammo 0;
+    "reload" stat_reload stat_reload_help Ammo 1;
+    "spares" stat_spares stat_spares_help Ammo 0;
+    "sway" stat_sway stat_sway_help Handling 2;
+    "kick" stat_kick stat_kick_help Handling 2;
+    "bloom_rounds" stat_bloom_rounds stat_bloom_rounds_help Handling 0;
+    "bloom" stat_bloom stat_bloom_help Handling 1;
 };
 
-/// "Pellets x rate can't be more than 40 a second for one gun."
-pub const MAX_PROJECTILES_PER_SECOND: f64 = 40.0;
 pub const MODES: [&str; 3] = ["AUTO", "SEMI", "BURST"];
-pub const SCOPE_RANGE: std::ops::RangeInclusive<f64> = 2.0..=30.0;
-pub const SCOPE_LEVELS: usize = 4;
-pub const MAX_NAME: usize = 32;
-pub const MAX_PLATES: i64 = 20;
-/// The game's own sounds the kit names.
-pub const BUILT_IN_SOUNDS: [&str; 5] = ["ac57", "ac120", "cannon", "ar_single", "mag_seat"];
 
 /// A parsed item file.
 #[derive(Debug, Clone, PartialEq)]
@@ -215,19 +187,21 @@ impl Document {
         self.set_nested("stats", spec.key, value.map(|v| number(v, spec.decimals)));
     }
 
-    /// The rate the game will use, after its ranges and the limit on projectiles a second.
-    pub fn effective(&self, key: &str) -> f64 {
+    /// What the game will use: the file's number or its default, after the range and, for the
+    /// rate, the limit on projectiles a second. `None` when only the game knows.
+    pub fn effective(&self, key: &str, limits: Option<&Limits>) -> Option<f64> {
         let value = |key: &str| {
-            let spec = STATS
-                .iter()
-                .find(|s| s.key == key)
-                .expect("a key from the table");
-            self.stat(key)
-                .unwrap_or_else(|| spec.default_for(self.two_hand()))
-                .clamp(spec.min, spec.max)
+            let Some(limit) = limits.map(|l| l.stat(key)) else {
+                return self.stat(key);
+            };
+            let asked = self.stat(key);
+            let asked = asked.unwrap_or_else(|| limit.default_for(self.two_hand()));
+            Some(asked.clamp(limit.min, limit.max))
         };
-        match key {
-            "rate" => value("rate").min(MAX_PROJECTILES_PER_SECOND / value("pellets")),
+        match (key, limits) {
+            ("rate", Some(l)) => {
+                Some(value("rate")?.min(l.projectiles_per_second / value("pellets")?))
+            }
             _ => value(key),
         }
     }

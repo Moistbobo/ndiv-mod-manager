@@ -14,7 +14,6 @@ use symphonia::core::io::MediaSourceStream;
 use symphonia::core::meta::MetadataOptions;
 
 pub const EXTENSIONS: [&str; 3] = ["ogg", "wav", "mp3"];
-pub const MAX_BYTES: u64 = 4 * 1024 * 1024;
 
 /// A file that passed the check.
 #[derive(Debug, Clone, PartialEq)]
@@ -24,10 +23,12 @@ pub struct Sound {
 }
 
 /// Reads and checks a file the user picked. The error says what is wrong with it.
-pub fn load(path: &Path) -> Result<Sound, String> {
+pub fn load(path: &Path, max_megabytes: Option<u64>) -> Result<Sound, String> {
     let size = fs::metadata(path).map_err(|e| e.to_string())?.len();
-    if size > MAX_BYTES {
-        return Err(text::sound_too_big(size as f64 / (1024.0 * 1024.0)));
+    if let Some(max) = max_megabytes
+        && size > max * 1024 * 1024
+    {
+        return Err(text::sound_too_big(size as f64 / (1024.0 * 1024.0), max));
     }
     let bytes = fs::read(path).map_err(|e| e.to_string())?;
     let name = path.file_name().map_or_else(Default::default, |n| {
