@@ -78,8 +78,11 @@ pub enum Action {
     DiscardItem,
     /// Ask before restoring: it can't be undone.
     AskRestore,
-    CancelRestore,
+    /// Ask before making the current values the ones a restore returns to.
+    AskOverwrite,
+    CancelConfirm,
     RestoreItem,
+    OverwriteDefaults,
     SaveBackground,
     RevertBackground,
     PickPilotsSource,
@@ -110,8 +113,8 @@ pub fn draw(app: &mut App, root: &mut egui::Ui) -> Vec<Action> {
     if app.pending_delete.is_some() {
         delete_dialog(app, root, &mut actions);
     }
-    if app.pending_restore {
-        editor::restore_dialog(app, root, &mut actions);
+    if let Some(confirm) = app.pending_confirm {
+        editor::confirm_dialog(app, confirm, root, &mut actions);
     }
     profiles::dialog(app, root, &mut actions);
     status_bar(app, root);
