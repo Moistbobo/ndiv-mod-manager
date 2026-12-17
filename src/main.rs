@@ -62,6 +62,13 @@ enum ItemWrite {
     Original,
 }
 
+/// What the mod editor is asking about before it does it.
+#[derive(Clone, Copy)]
+enum Confirm {
+    Restore,
+    Overwrite,
+}
+
 /// The open profile dialog, with the name being typed.
 enum ProfileDialog {
     New(String),
@@ -163,8 +170,8 @@ struct App {
     localization_selection: ui::Selection,
     /// Set while the delete dialog is open.
     pending_delete: Option<PendingDelete>,
-    /// Set while the editor asks whether to restore the selected item.
-    pending_restore: bool,
+    /// Set while the editor asks about the selected item.
+    pending_confirm: Option<Confirm>,
     /// The installed game's version, from its changelog.
     game_version: Option<String>,
     /// From the game's modding kit; `None` when it can't be read.
@@ -243,7 +250,7 @@ impl App {
             localization_filter: String::new(),
             localization_selection: ui::Selection::default(),
             pending_delete: None,
-            pending_restore: false,
+            pending_confirm: None,
             game_version: None,
             limits: None,
             settings_open: false,
@@ -605,16 +612,35 @@ impl App {
     }
 
     /// Writes the selected item's changes, or its original, into its mod.
-    fn write_item(&mut self, what: ItemWrite) {
-        self.errors.clear();
-        if self.game_running() {
-            return self.fail(text::close_before_mod());
-        }
+    /// Saves what is unsaved, then makes the item as it is the one Restore original returns to.
+    fn overwrite_defaults(&mut self) {
         let Some(item) = self.editor.selected.clone() else {
             return;
         };
-        let Some(open) = self.editor.get(&item) else {
+        let unsaved = self.editor.get(&item).is_some_and(|open| open.dirty())
+            || self.editor.author_draft(&item.mod_id).is_some();
+        if unsaved && !self.write_item(ItemWrite::Draft) {
             return;
+        }
+        match self.backups().make_default(&item) {
+            Ok(()) => self.note(text::defaults_overwritten(item.id())),
+            Err(e) => self.fail(e),
+        }
+        self.sync_editor();
+    }
+
+    /// Returns whether it was written.
+    fn write_item(&mut self, what: ItemWrite) -> bool {
+        self.errors.clear();
+        if self.game_running() {
+            self.fail(text::close_before_mod());
+            return false;
+        }
+        let Some(item) = self.editor.selected.clone() else {
+            return false;
+        };
+        let Some(open) = self.editor.get(&item) else {
+            return false;
         };
         // Saving an unchanged file would still lay it out again, so only a changed one is written.
         let write_file = matches!(what, ItemWrite::Original) || open.dirty();
@@ -623,11 +649,12 @@ impl App {
             ItemWrite::Draft => (open.doc.to_bytes(), open.sounds.clone()),
             ItemWrite::Original => match &open.backup {
                 Backup::Edited { original } => (original.clone(), Default::default()),
-                _ => return,
+                _ => return false,
             },
         };
         let Some(m) = self.mods.iter().find(|m| m.manifest.id == item.mod_id) else {
-            return self.fail(text::not_in_folder_now(&item.mod_id));
+            self.fail(text::not_in_folder_now(&item.mod_id));
+            return false;
         };
         let name = m.manifest.name.clone();
         let author = match what {
@@ -647,6 +674,7 @@ impl App {
             game_version: self.game_version.as_deref().filter(|_| saving),
         };
         let written = written.and_then(|()| self.backups().edit_manifest(m, edit));
+        let done = written.is_ok();
         match written {
             Ok(()) => {
                 self.editor.forget(&item);
@@ -676,6 +704,7 @@ impl App {
         } else {
             self.sync_editor();
         }
+        done
     }
 
     /// Puts a sound file the user picks on the selected gun. It reaches the mod on Save.
@@ -1190,7 +1219,9 @@ impl App {
                 self.editor.select(item, &self.mods, &backups);
             }
             Action::ShowModel(open) => self.model_window.open = open,
-            Action::SaveItem => self.write_item(ItemWrite::Draft),
+            Action::SaveItem => {
+                self.write_item(ItemWrite::Draft);
+            }
             Action::PickSound(key) => self.pick_sound(key),
             Action::PlaySound(key) => self.play_sound(key),
             Action::StopSound => self.player.stop(),
@@ -1198,11 +1229,16 @@ impl App {
                 self.config.rpm = rpm;
                 self.save_config();
             }
-            Action::AskRestore => self.pending_restore = true,
-            Action::CancelRestore => self.pending_restore = false,
+            Action::AskRestore => self.pending_confirm = Some(Confirm::Restore),
+            Action::AskOverwrite => self.pending_confirm = Some(Confirm::Overwrite),
+            Action::CancelConfirm => self.pending_confirm = None,
             Action::RestoreItem => {
-                self.pending_restore = false;
+                self.pending_confirm = None;
                 self.write_item(ItemWrite::Original);
+            }
+            Action::OverwriteDefaults => {
+                self.pending_confirm = None;
+                self.overwrite_defaults();
             }
             Action::DiscardItem => {
                 if let Some(item) = self.editor.selected.clone() {

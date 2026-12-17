@@ -17,7 +17,7 @@ use ndiv_mod_manager::limits::Limits;
 use super::theme::Palette;
 use super::widgets::{self, caps_label, paint_badge, section_header};
 use super::{Action, Shown, keyed_row, paint_selected, shown_switch};
-use crate::App;
+use crate::{App, Confirm};
 
 /// An item file that has been read, with the changes not yet saved.
 pub struct Open {
@@ -511,6 +511,16 @@ fn bar(
                 ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                     let edited = matches!(open.backup, Backup::Edited { .. });
                     if ui
+                        .add_enabled(
+                            edited || open.dirty(),
+                            egui::Button::new(text::overwrite_defaults()),
+                        )
+                        .on_hover_text(text::overwrite_hover())
+                        .clicked()
+                    {
+                        actions.push(Action::AskOverwrite);
+                    }
+                    if ui
                         .add_enabled(edited, egui::Button::new(text::restore()))
                         .on_hover_text(text::restore_hover())
                         .clicked()
@@ -525,8 +535,9 @@ fn bar(
         });
 }
 
-/// The "are you sure" dialog for Restore original; Escape or a click outside cancels.
-pub fn restore_dialog(app: &App, root: &egui::Ui, actions: &mut Vec<Action>) {
+/// The "are you sure" dialog for Restore original and Overwrite defaults; Escape or a click
+/// outside cancels.
+pub fn confirm_dialog(app: &App, confirm: Confirm, root: &egui::Ui, actions: &mut Vec<Action>) {
     let Some(item) = &app.editor.selected else {
         return;
     };
@@ -536,34 +547,47 @@ pub fn restore_dialog(app: &App, root: &egui::Ui, actions: &mut Vec<Action>) {
         .stroke(Stroke::new(1.0, pal.line))
         .corner_radius(6)
         .inner_margin(egui::Margin::same(18));
-    let response = egui::Modal::new(egui::Id::unique("restore"))
+    let response = egui::Modal::new(egui::Id::unique("confirm_item"))
         .frame(frame)
         .show(root.ctx(), |ui| {
             ui.set_width(420.0);
             ui.spacing_mut().item_spacing.y = 6.0;
-            let title = text::restore_item_q(item_name(app, item));
+            let name = item_name(app, item);
+            let (title, warning, yes, action) = match confirm {
+                Confirm::Restore => (
+                    text::restore_item_q(name),
+                    text::restore_warning(),
+                    text::restore(),
+                    Action::RestoreItem,
+                ),
+                Confirm::Overwrite => (
+                    text::overwrite_q(name),
+                    text::overwrite_warning(),
+                    text::overwrite_defaults(),
+                    Action::OverwriteDefaults,
+                ),
+            };
             ui.label(RichText::new(title).size(17.0).strong());
-            ui.label(text::restore_warning());
+            ui.label(warning);
             ui.label(RichText::new(text::cannot_be_undone()).color(pal.danger));
             ui.add_space(6.0);
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                let restore =
-                    egui::Button::new(RichText::new(text::restore()).color(pal.panel).strong())
-                        .fill(pal.danger)
-                        .min_size(vec2(0.0, 28.0));
-                if ui.add(restore).clicked() {
-                    actions.push(Action::RestoreItem);
+                let confirmed = egui::Button::new(RichText::new(yes).color(pal.panel).strong())
+                    .fill(pal.danger)
+                    .min_size(vec2(0.0, 28.0));
+                if ui.add(confirmed).clicked() {
+                    actions.push(action);
                 }
                 if ui
                     .add(egui::Button::new(text::cancel()).min_size(vec2(0.0, 28.0)))
                     .clicked()
                 {
-                    actions.push(Action::CancelRestore);
+                    actions.push(Action::CancelConfirm);
                 }
             });
         });
     if response.should_close() {
-        actions.push(Action::CancelRestore);
+        actions.push(Action::CancelConfirm);
     }
 }
 
