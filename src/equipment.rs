@@ -195,6 +195,21 @@ impl Document {
             .unwrap_or(false)
     }
 
+    /// Writes `points.two_hand`. One hand is the game's default, so it is left out.
+    pub fn set_two_hand(&mut self, two_hand: bool) {
+        if two_hand != self.two_hand() {
+            self.set_nested("points", "two_hand", two_hand.then_some(Value::Bool(true)));
+        }
+    }
+
+    /// Whether the file says where the left hand and the shoulder butt go on a two-handed gun.
+    pub fn places_second_hand(&self) -> bool {
+        let points = self.0.get("points");
+        ["two_support", "two_butt"]
+            .iter()
+            .all(|key| points.and_then(|p| p.get(key)).is_some())
+    }
+
     /// `None` when the file leaves the stat to the game.
     pub fn stat(&self, key: &str) -> Option<f64> {
         self.0.get("stats")?.get(key)?.as_f64()

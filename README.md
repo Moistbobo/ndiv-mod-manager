@@ -91,6 +91,8 @@ The **Mod Editor** tab lists every mod that has a gun or a shield. Pick one to c
 - **Guns:** name and description, the 13 numbers under `stats` (fire rate, damage, pellets, spread,
   round speed, penetration, magazine, reload, spares, sway, kick and bloom), the fire selector,
   scope zoom levels (two-handed guns) and the fire and reload sounds.
+- **Held with:** one hand or two. It changes the defaults, and two hands adds the scope zoom. The
+  mod's model points are not touched.
 - **Fire rate:** type it in rounds a second, as the game counts it, or in rounds a minute. The
   **Input unit** switch changes only the form, and is remembered. The file always holds rounds a second.
 - **Sounds:** pick one of the game's own, or **Choose file…** for an `.ogg` (Vorbis), `.wav` or

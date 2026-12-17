@@ -320,6 +320,7 @@ pub fn page(app: &mut App, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
                                 note(ui, &text, pal.warn);
                             }
                             summary(ui, &open.doc, rpm);
+                            hands(ui, &mut open.doc);
                             gun_cards(ui, open, rpm, actions);
                         }
                         Kind::Shield => card(ui, "SHIELD", |ui| shield(ui, &mut open.doc)),
@@ -639,21 +640,53 @@ fn unit_switch(ui: &mut egui::Ui, rpm: bool, actions: &mut Vec<Action>) {
             pal.dim,
         );
         resp.on_hover_text(help);
-        // One outline round both, so they read as a single either-or control.
-        egui::Frame::new()
-            .stroke(Stroke::new(1.0, pal.line))
-            .corner_radius(4)
-            .inner_margin(egui::Margin::same(2))
-            .show(ui, |ui| {
-                ui.spacing_mut().item_spacing.x = 0.0;
-                for (label, choice) in [("per second", false), ("RPM", true)] {
-                    let text = RichText::new(label).size(12.0);
-                    if ui.selectable_label(rpm == choice, text).clicked() && rpm != choice {
-                        actions.push(Action::SetRpm(choice));
-                    }
-                }
-            });
+        if let Some(choice) = either_or(ui, rpm, ["per second", "RPM"]) {
+            actions.push(Action::SetRpm(choice));
+        }
     });
+}
+
+/// Two choices inside one outline, so they read as a single either-or control. Returns the
+/// newly picked one, where `true` is the second.
+fn either_or(ui: &mut egui::Ui, second: bool, labels: [&str; 2]) -> Option<bool> {
+    let pal = Palette::of(ui);
+    let mut picked = None;
+    egui::Frame::new()
+        .stroke(Stroke::new(1.0, pal.line))
+        .corner_radius(4)
+        .inner_margin(egui::Margin::same(2))
+        .show(ui, |ui| {
+            ui.spacing_mut().item_spacing.x = 0.0;
+            for (label, choice) in labels.into_iter().zip([false, true]) {
+                let text = RichText::new(label).size(12.0);
+                if ui.selectable_label(second == choice, text).clicked() && second != choice {
+                    picked = Some(choice);
+                }
+            }
+        });
+    picked
+}
+
+/// Above the cards, since it changes what every number left alone defaults to.
+fn hands(ui: &mut egui::Ui, doc: &mut Document) {
+    let pal = Palette::of(ui);
+    ui.horizontal_wrapped(|ui| {
+        ui.label("Held with");
+        if let Some(two) = either_or(ui, doc.two_hand(), ["One hand", "Two hands"]) {
+            doc.set_two_hand(two);
+        }
+        let note = if doc.two_hand() {
+            "Scope on the right mouse button. Numbers you haven't set take the two-handed defaults."
+        } else {
+            "Numbers you haven't set take the one-handed defaults."
+        };
+        ui.label(RichText::new(note).color(pal.faint).size(12.0));
+    });
+    if doc.two_hand() && !doc.places_second_hand() {
+        let text = "This mod doesn't say where the left hand and the shoulder butt go. Check how it \
+                    looks in the game.";
+        ui.label(RichText::new(text).color(pal.warn).size(12.0));
+    }
 }
 
 /// `value` to at most `decimals` places, without trailing zeros.
@@ -667,7 +700,6 @@ fn trimmed(value: f64, decimals: usize) -> String {
 }
 
 fn fire_control(ui: &mut egui::Ui, doc: &mut Document) {
-    let pal = Palette::of(ui);
     ui.horizontal(|ui| {
         row_label(
             ui,
@@ -738,11 +770,6 @@ fn fire_control(ui: &mut egui::Ui, doc: &mut Document) {
             doc.set_scope(None);
         }
     });
-    ui.label(
-        RichText::new("This is a two-handed gun, so it takes the two-handed defaults.")
-            .color(pal.faint)
-            .size(12.0),
-    );
 }
 
 fn sounds(ui: &mut egui::Ui, open: &mut Open, actions: &mut Vec<Action>) {

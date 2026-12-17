@@ -255,3 +255,16 @@ fn a_rate_given_in_rounds_a_minute_comes_back_the_same() {
         assert_eq!((rate * 60.0).round(), f64::from(rpm), "{rate}");
     }
 }
+
+#[test]
+fn hands_can_be_switched_without_disturbing_the_other_points() {
+    let text = br#"{"points": {"muzzle": [0, 1, 2], "rake": 0.2}}"#;
+    let original = Document::parse(text).unwrap();
+    let mut doc = original.clone();
+    doc.set_two_hand(true);
+    let saved = Document::parse(&doc.to_bytes()).unwrap();
+    assert!(saved.two_hand());
+    assert!(!saved.places_second_hand());
+    doc.set_two_hand(false);
+    assert_eq!(doc.to_bytes(), original.to_bytes());
+}
