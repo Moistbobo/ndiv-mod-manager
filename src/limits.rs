@@ -1,5 +1,8 @@
 //! The ranges and defaults of a mod's guns and shields, read from the modding kit's README in
 //! the game folder (section 4d), so that the kit is the only place they are written down.
+//!
+//! Up to 0.7.6 the README names the game's sounds itself. From 0.7.7 they are listed in
+//! `reference/gun_sounds.txt` beside it, and section 4f says how large a sound may be.
 
 use std::collections::BTreeMap;
 use std::fs;
@@ -46,10 +49,12 @@ pub struct Limits {
 impl Limits {
     /// `None` when the file isn't there or doesn't say all of it in the words known here.
     pub fn load(readme: &Path) -> Option<Self> {
-        Self::parse(&String::from_utf8_lossy(&fs::read(readme).ok()?))
+        let read = |path: &Path| Some(String::from_utf8_lossy(&fs::read(path).ok()?).into_owned());
+        let gun_sounds = read(&readme.with_file_name("reference").join("gun_sounds.txt"));
+        Self::parse(&read(readme)?, gun_sounds.as_deref())
     }
 
-    pub fn parse(readme: &str) -> Option<Self> {
+    pub fn parse(readme: &str, gun_sounds: Option<&str>) -> Option<Self> {
         let table = &readme[readme.find("A gun's numbers (\"stats\"). ")?..];
         let stats = STATS
             .iter()
@@ -59,13 +64,14 @@ impl Limits {
         let (levels, scope) =
             before(readme, " zoom levels, ").zip(after(readme, " zoom levels, "))?;
         let (from, to) = scope.split_once(" to ")?;
-        let sounds: Vec<String> = after(readme, "by name: ")?
-            .split("...")
-            .next()?
-            .split(',')
-            .map(|name| name.trim().to_owned())
-            .filter(|name| !name.is_empty())
-            .collect();
+        let sounds = match after(readme, "by name: ") {
+            Some(list) => listed_names(list),
+            None => file_names(gun_sounds?),
+        };
+        if sounds.is_empty() {
+            return None;
+        }
+        let megabytes = after(readme, ".mp3, up to ").or_else(|| after(readme, ".mp3 up to "))?;
         Some(Self {
             stats,
             projectiles_per_second: number(after(readme, "Pellets x rate can't be more than ")?)?,
@@ -74,7 +80,7 @@ impl Limits {
             scope_levels: number(levels.rsplit(" to ").next()?)?,
             scope: number(from)?..=number(to)?,
             sounds,
-            sound_megabytes: number(after(readme, ".mp3 up to ")?)?,
+            sound_megabytes: number(megabytes)?,
         })
     }
 
@@ -105,6 +111,41 @@ fn row(table: &str, key: &str) -> Option<StatLimit> {
             two_hand,
         })
     })
+}
+
+/// The names in a `bang, boom ...` list.
+fn listed_names(list: &str) -> Vec<String> {
+    let list = list.split("...").next().unwrap_or(list);
+    list.split(',')
+        .map(|name| name.trim().to_owned())
+        .filter(|name| !name.is_empty())
+        .collect()
+}
+
+/// The names of the sound files that start a line of `gun_sounds.txt`, once each and without the
+/// number and the ending: `ac57_1.wav` is `ac57`.
+fn file_names(gun_sounds: &str) -> Vec<String> {
+    let mut names = Vec::new();
+    for line in gun_sounds.lines() {
+        let Some((stem, ending)) = line
+            .split_whitespace()
+            .next()
+            .and_then(|file| file.rsplit_once('.'))
+        else {
+            continue;
+        };
+        if !matches!(ending, "wav" | "ogg" | "mp3") {
+            continue;
+        }
+        let name = match stem.rsplit_once('_') {
+            Some((name, n)) if n.parse::<u32>().is_ok() => name,
+            _ => stem,
+        };
+        if !names.iter().any(|known| known == name) {
+            names.push(name.to_owned());
+        }
+    }
+    names
 }
 
 /// The rest of the line that follows `words`.

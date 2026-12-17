@@ -135,9 +135,44 @@ fn readme() -> String {
     text
 }
 
+/// The same kit as 0.7.7 words it: the sounds are named in a file of their own.
+fn readme_077() -> String {
+    readme()
+        .replace("by name: bang, boom ... (a sound)", "see 4f")
+        .replace(".mp3 up to 2 MB works.", ".mp3, up to 2 MB each:")
+}
+
+fn gun_sounds() -> &'static str {
+    "GUN SOUNDS: which weapon plays which file.\n\
+     As a name, leave out the number and the ending: \"bang\", not \"bang_1.wav\".\n\
+     YOUR HAND GUNS\n\
+     \x20 bang_1.wav to _4       2.00 s   one whole shot\n\
+     \x20 drop_1.mp3             0.80 s   reload\n\
+     \x20 big_hit_1.wav to _2    1.10 s   the round going in\n\
+     \x20 hum_loop_1.ogg         4.11 s   a loop\n\
+     YOUR PYLON GUNS\n\
+     \x20 bang_1.wav to _4       2.00 s   the same file again\n"
+}
+
+#[test]
+fn sounds_are_read_from_their_own_file_when_the_readme_does_not_name_them() {
+    let limits = Limits::parse(
+        &readme_077().replace('\n', "\r\n"),
+        Some(&gun_sounds().replace('\n', "\r\n")),
+    )
+    .unwrap();
+    assert_eq!(limits.sounds, ["bang", "drop", "big_hit", "hum_loop"]);
+    assert_eq!(limits.sound_megabytes, 2);
+    let mut old = Limits::parse(&readme(), None).unwrap();
+    old.sounds = limits.sounds.clone();
+    assert_eq!(limits, old);
+    assert_eq!(Limits::parse(&readme_077(), None), None);
+    assert_eq!(Limits::parse(&readme_077(), Some("GUN SOUNDS")), None);
+}
+
 #[test]
 fn limits_are_read_from_the_kits_wording() {
-    let limits = Limits::parse(&readme().replace('\n', "\r\n")).unwrap();
+    let limits = Limits::parse(&readme().replace('\n', "\r\n"), None).unwrap();
     assert_eq!(
         limits.stat("dmg"),
         StatLimit {
@@ -157,16 +192,20 @@ fn limits_are_read_from_the_kits_wording() {
 
 #[test]
 fn a_readme_that_leaves_something_out_gives_no_limits() {
-    assert_eq!(Limits::parse("An older kit."), None);
+    assert_eq!(Limits::parse("An older kit.", None), None);
     for gone in ["  mag ", "by name: ", "charges ("] {
-        assert_eq!(Limits::parse(&readme().replace(gone, "")), None, "{gone}");
+        assert_eq!(
+            Limits::parse(&readme().replace(gone, ""), None),
+            None,
+            "{gone}"
+        );
     }
     assert_eq!(Limits::load(Path::new("no/such/README.txt")), None);
 }
 
 #[test]
 fn defaults_depend_on_the_hands_and_the_kits_limits_apply() {
-    let limits = Limits::parse(&readme()).unwrap();
+    let limits = Limits::parse(&readme(), None).unwrap();
     let limits = Some(&limits);
     let one = Document::parse(b"{}").unwrap();
     let two = Document::parse(br#"{"points":{"two_hand":true}}"#).unwrap();
