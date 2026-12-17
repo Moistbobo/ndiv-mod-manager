@@ -227,7 +227,9 @@ fn the_installed_kit_is_understood() {
     let readme = ndiv_mod_manager::game::modding_kit_readme(Path::new(&dir));
     let limits = Limits::load(&readme).expect("the kit's wording has changed");
     for spec in STATS {
-        println!("{} {:?}", spec.key, limits.stat(spec.key));
+        let limit = limits.stat(spec.key);
+        println!("{} {limit:?}", spec.key);
+        assert_eq!(spec.slider, (limit.min, limit.max), "{}", spec.key);
     }
     println!("{limits:?}");
 }

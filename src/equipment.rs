@@ -86,16 +86,19 @@ pub struct StatSpec {
     /// Decimal places; 0 is a whole number.
     pub decimals: u8,
     pub help: fn() -> &'static str,
+    /// Where the slider ends when the kit can't be read. It limits nothing that is typed.
+    pub slider: (f64, f64),
 }
 
 macro_rules! stats {
-    ($($key:literal $label:ident $help:ident $group:ident $dec:literal;)*) => {
+    ($($key:literal $label:ident $help:ident $group:ident $dec:literal $min:literal $max:literal;)*) => {
         &[$(StatSpec {
             key: $key,
             label: text::$label,
             group: Group::$group,
             decimals: $dec,
             help: text::$help,
+            slider: ($min, $max),
         }),*]
     };
 }
@@ -103,19 +106,19 @@ macro_rules! stats {
 /// The stats the editor shows. Their ranges and defaults are in `Limits`.
 pub const STATS: &[StatSpec] = stats! {
     // Four places, so that a rate given in rounds a minute comes back as it was typed.
-    "rate" stat_rate stat_rate_help Firepower 4;
-    "dmg" stat_damage stat_damage_help Firepower 2;
-    "pellets" stat_pellets stat_pellets_help Firepower 0;
-    "spread" stat_spread stat_spread_help Firepower 4;
-    "speed" stat_speed stat_speed_help Firepower 0;
-    "pen" stat_penetration stat_penetration_help Firepower 2;
-    "mag" stat_magazine stat_magazine_help Ammo 0;
-    "reload" stat_reload stat_reload_help Ammo 1;
-    "spares" stat_spares stat_spares_help Ammo 0;
-    "sway" stat_sway stat_sway_help Handling 2;
-    "kick" stat_kick stat_kick_help Handling 2;
-    "bloom_rounds" stat_bloom_rounds stat_bloom_rounds_help Handling 0;
-    "bloom" stat_bloom stat_bloom_help Handling 1;
+    "rate" stat_rate stat_rate_help Firepower 4 0.5 40.0;
+    "dmg" stat_damage stat_damage_help Firepower 2 0.1 20.0;
+    "pellets" stat_pellets stat_pellets_help Firepower 0 1.0 12.0;
+    "spread" stat_spread stat_spread_help Firepower 4 0.0 0.05;
+    "speed" stat_speed stat_speed_help Firepower 0 200.0 1600.0;
+    "pen" stat_penetration stat_penetration_help Firepower 2 0.0 1.0;
+    "mag" stat_magazine stat_magazine_help Ammo 0 10.0 3000.0;
+    "reload" stat_reload stat_reload_help Ammo 1 0.8 12.0;
+    "spares" stat_spares stat_spares_help Ammo 0 0.0 3.0;
+    "sway" stat_sway stat_sway_help Handling 2 0.0 2.0;
+    "kick" stat_kick stat_kick_help Handling 2 0.0 4.0;
+    "bloom_rounds" stat_bloom_rounds stat_bloom_rounds_help Handling 0 1.0 200.0;
+    "bloom" stat_bloom stat_bloom_help Handling 1 1.0 10.0;
 };
 
 pub const MODES: [&str; 3] = ["AUTO", "SEMI", "BURST"];

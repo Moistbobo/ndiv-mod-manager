@@ -93,7 +93,7 @@ Good to know:
 - A value marked **default** is left to the game. **Reset** returns a value to that.
 - **Ranges and defaults** come from `mods\MODDING_KIT\README.txt` in your game folder. From game
   version 0.7.7 the sound names come from `mods\MODDING_KIT\reference\gun_sounds.txt`. If the manager
-  can't read them, a banner says so, and you can type any number.
+  can't read them, a banner says so, the sliders keep the 0.7.7 ranges, and you can type any number.
 - **Restore original** undoes everything since your first save. It asks first, because it can't be undone.
 - Rebuilding or updating a mod replaces your edits.
 - Unsaved edits are lost when you close the manager.

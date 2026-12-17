@@ -804,7 +804,7 @@ fn stat_row(
     });
 }
 
-/// A stat without the kit: any number can be typed, and nothing is said about defaults.
+/// A stat without the kit: any number can be typed, and nothing is said about ranges or defaults.
 fn unchecked_row(ui: &mut egui::Ui, doc: &mut Document, spec: &StatSpec, unit: Unit) {
     let set = doc.stat(spec.key);
     let help = if unit.scale == 1.0 {
@@ -821,6 +821,14 @@ fn unchecked_row(ui: &mut egui::Ui, doc: &mut Document, spec: &StatSpec, unit: U
         row_label(ui, (spec.label)(), help);
         let mut value = set.map_or(0.0, |v| v * unit.scale);
         let speed = (value * 0.01).max(0.1f64.powi(spec.decimals.into()));
+        ui.spacing_mut().slider_width = (ui.available_width() - VALUE_W - NOTE_W - 24.0).max(80.0);
+        let (min, max) = spec.slider;
+        let slider = egui::Slider::new(&mut value, min * unit.scale..=max * unit.scale)
+            .show_value(false)
+            .trailing_fill(true)
+            .clamping(egui::SliderClamping::Edits)
+            .max_decimals(unit.step.map_or(decimals, usize::from));
+        let slid = ui.add(slider).changed();
         let mut drag = egui::DragValue::new(&mut value)
             .range(0.0..=f64::MAX)
             .clamp_existing_to_range(false)
@@ -832,11 +840,11 @@ fn unchecked_row(ui: &mut egui::Ui, doc: &mut Document, spec: &StatSpec, unit: U
                 .custom_formatter(|_, _| "—".to_owned())
                 .custom_parser(|typed| typed.trim().parse().ok());
         }
-        if ui
+        let typed = ui
             .add_sized(vec2(VALUE_W, 20.0), drag)
             .on_hover_text(help)
-            .changed()
-        {
+            .changed();
+        if slid || typed {
             doc.set_stat(spec, Some(value / unit.scale));
         }
         if reset_or_default(ui, set.is_some()) {
