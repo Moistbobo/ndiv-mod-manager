@@ -161,18 +161,6 @@ fn is_version(s: &str) -> bool {
             .all(|part| !part.is_empty() && part.bytes().all(|b| b.is_ascii_digit()))
 }
 
-/// Section 1 (mod.json "game_version"): "0.7" loads on 0.7.anything, so the mod's parts must
-/// begin the game's. `None` when the mod names no game version or it isn't a version.
-pub fn version_fits(mod_game_version: &str, game_version: &str) -> Option<bool> {
-    let wanted = mod_game_version.trim();
-    if !is_version(wanted) {
-        return None;
-    }
-    let game: Vec<&str> = game_version.split('.').collect();
-    let wanted: Vec<&str> = wanted.split('.').collect();
-    Some(wanted.len() <= game.len() && wanted.iter().zip(&game).all(|(w, g)| w == g))
-}
-
 fn normalize_exe(p: &Path) -> String {
     let s = p.to_string_lossy().replace('/', "\\").to_lowercase();
     s.strip_prefix(r"\\?\").unwrap_or(&s).to_string()
@@ -235,18 +223,6 @@ mod tests {
         assert_eq!(installed_version(t.path()).as_deref(), Some("0.7.1"));
         std::fs::write(t.path().join(CHANGELOG_FILE), "no versions here\n").unwrap();
         assert_eq!(installed_version(t.path()), None);
-    }
-
-    #[test]
-    fn mod_game_version_must_begin_the_game_version() {
-        assert_eq!(version_fits("0.7", "0.7.1"), Some(true));
-        assert_eq!(version_fits("0.7.1", "0.7.1"), Some(true));
-        assert_eq!(version_fits("0.6", "0.7.1"), Some(false));
-        assert_eq!(version_fits("0.7.2", "0.7.1"), Some(false));
-        assert_eq!(version_fits("0.7.1.4", "0.7.1"), Some(false));
-        assert_eq!(version_fits("0.70", "0.7.1"), Some(false));
-        assert_eq!(version_fits("", "0.7.1"), None);
-        assert_eq!(version_fits("latest", "0.7.1"), None);
     }
 
     #[test]

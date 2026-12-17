@@ -57,8 +57,6 @@ change the **Mods folder**. Otherwise mods are kept in `store\` beside the exe.
 - **Right-click** a mod to edit it, show it in Explorer, or delete it.
 - **Filter** by name, version, game version, author, or all of them.
 - **Conflicts.** The manager warns you when two ticked mods replace the same game file.
-- **Game version.** A red **GAME VERSION** badge means the mod was made for another version. A mod
-  made for `0.7` fits any `0.7.x`.
 - **New builds.** When a ticked mod is rebuilt, the manager links the new build. If the game is
   running, it waits until the game closes.
 - **Refresh** reads your folders again. It changes no links.

@@ -984,7 +984,6 @@ fn mod_list(app: &mut App, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
     let mut missing = deploy::missing_for(&app.mods, &enabled);
     // They are all ticked.
     missing.retain(|_| app.mod_shown.admits(true));
-    let game_version = app.game_version.clone();
 
     egui::ScrollArea::vertical()
         .auto_shrink(false)
@@ -1034,9 +1033,6 @@ fn mod_list(app: &mut App, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
                 let y = rect.center().y;
                 let text = if on { pal.text } else { pal.dim };
                 let sub = if on { pal.dim } else { pal.faint };
-                let fits = game_version
-                    .as_deref()
-                    .and_then(|g| game::version_fits(&mf.game_version, g));
 
                 paint_check(ui, egui::pos2(cols.check, y), on);
                 let p = ui.painter();
@@ -1067,10 +1063,9 @@ fn mod_list(app: &mut App, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
                     sub,
                 );
                 let p = ui.painter();
-                let (game_text, game_color) = match (mf.game_version.trim(), fits) {
-                    ("", _) => (text::any_version(), pal.faint),
-                    (v, Some(false)) => (v, pal.danger),
-                    (v, _) => (v, sub),
+                let game_text = match mf.game_version.trim() {
+                    "" => "—",
+                    v => v,
                 };
                 p.with_clip_rect(egui::Rect::from_x_y_ranges(
                     cols.game..=cols.author - 8.0,
@@ -1081,7 +1076,11 @@ fn mod_list(app: &mut App, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
                     Align2::LEFT_CENTER,
                     game_text,
                     FontId::monospace(12.0),
-                    game_color,
+                    if mf.game_version.trim().is_empty() {
+                        pal.faint
+                    } else {
+                        sub
+                    },
                 );
                 p.with_clip_rect(egui::Rect::from_x_y_ranges(
                     cols.name_end..=cols.game - 8.0,
@@ -1110,11 +1109,9 @@ fn mod_list(app: &mut App, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
                     paint_badge(ui, badge_at, text::badge_waiting(), pal.warn);
                 } else if conflicted.contains(mf.id.as_str()) {
                     paint_badge(ui, badge_at, text::badge_conflict(), pal.danger);
-                } else if fits == Some(false) {
-                    paint_badge(ui, badge_at, text::badge_game_version(), pal.danger);
                 }
 
-                let mut hover = text::mod_hover(
+                let hover = text::mod_hover(
                     if mf.description.is_empty() {
                         text::no_description()
                     } else {
@@ -1124,13 +1121,6 @@ fn mod_list(app: &mut App, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
                     &mf.version,
                     game_text,
                 );
-                if fits == Some(false) {
-                    hover.push_str("\n\n");
-                    hover.push_str(&text::version_mismatch(
-                        mf.game_version.trim(),
-                        game_version.as_deref().unwrap_or("?"),
-                    ));
-                }
                 let tick = tick_box(ui, rect, cols.name, key);
                 if tick.clicked() {
                     actions.push(Action::SetMods(vec![mf.id.clone()], !on));

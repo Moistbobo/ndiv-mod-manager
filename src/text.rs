@@ -156,10 +156,8 @@ fixed! {
     mods_header: "MODS", "模组", "模組", "MOD";
     no_mods: "No mods yet.", "还没有模组。", "還沒有模組。", "MODはまだありません。";
     drop_mod: "Drop a .zip or mod folder onto this window to add one.", "将 .zip 或模组文件夹拖到此窗口即可添加。", "將 .zip 或模組資料夾拖到此視窗即可新增。", ".zip かMODフォルダーをこのウィンドウにドロップすると追加できます。";
-    any_version: "any", "任意", "任意", "任意";
     badge_waiting: "WAITING", "等待中", "等待中", "待機中";
     badge_conflict: "CONFLICT", "冲突", "衝突", "競合";
-    badge_game_version: "GAME VERSION", "游戏版本", "遊戲版本", "版が不一致";
     no_description: "(no description)", "（无描述）", "（無說明）", "（説明なし）";
     no_mod_match: "No mods match the filter.", "没有符合筛选条件的模组。", "沒有符合篩選條件的模組。", "条件に合うMODはありません。";
     badge_junction: "JUNCTION", "目录联接", "目錄連接", "ジャンクション";
@@ -419,7 +417,6 @@ filled! {
     updates_waiting(n: usize): "{n} update(s) waiting", "{n} 个更新等待中", "{n} 個更新等待中", "更新待ち {n} 件";
     selected(n: usize): "{n} selected", "已选 {n} 项", "已選 {n} 項", "{n} 件選択中";
     mod_hover(description: &str, id: &str, version: &str, game: &str): "{description}\n\nid: {id}   version: {version}   made for game version: {game}", "{description}\n\nid：{id}   版本：{version}   适用游戏版本：{game}", "{description}\n\nid：{id}   版本：{version}   適用遊戲版本：{game}", "{description}\n\nid：{id}   バージョン：{version}   対応ゲームバージョン：{game}";
-    version_mismatch(made: &str, game: &str): "Made for {made}. The game is {game}, so the game will probably refuse it (its MODS menu shows why).", "适用于 {made}。当前游戏为 {game}，游戏很可能会拒绝加载（原因见游戏的 MODS 菜单）。", "適用於 {made}。目前遊戲為 {game}，遊戲很可能會拒絕載入（原因見遊戲的 MODS 選單）。", "{made} 向けです。ゲームは {game} のため、読み込みを拒否される可能性があります（理由はゲームの MODS メニューに表示されます）。";
     linked_count(n: usize): "{n} linked", "已链接 {n} 个", "已連結 {n} 個", "{n} 件リンク中";
     lower_wins(path: &str): "{path}\nThe mod lower in the game's MODS list wins this file.", "{path}\n游戏 MODS 列表中靠下的模组决定此文件。", "{path}\n遊戲 MODS 清單中較下方的模組決定此檔案。", "{path}\nゲームの MODS 一覧で下にあるMODのファイルが使われます。";
     rename_title(name: &str): "Rename {name}", "重命名 {name}", "重新命名 {name}", "{name} の名前を変更";
