@@ -8,7 +8,7 @@ use super::theme::Palette;
 use super::widgets::{caps_label, paint_badge, paint_check};
 use super::{
     Action, MenuChoice, column_titles, help_lines, keyed_row, paint_added, paint_selected,
-    row_menu, selection_bar, tick_box,
+    row_menu, selection_bar, shown_switch, tick_box,
 };
 use crate::{App, Tab};
 
@@ -63,6 +63,7 @@ pub fn page(app: &mut App, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
                     ui.label(RichText::new(count).monospace().color(pal.dim));
                 });
             });
+            shown_switch(ui, &mut app.pilot_shown);
         });
 
     let filter = app.pilot_filter.trim().to_lowercase();
@@ -70,6 +71,7 @@ pub fn page(app: &mut App, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
         .pilot_list
         .iter()
         .filter(|p| p.name.to_lowercase().contains(&filter))
+        .filter(|p| app.pilot_shown.admits(p.state != PilotState::Off))
         .collect();
     let keys: Vec<String> = shown.iter().map(|p| p.name.to_lowercase()).collect();
     if let Some(on) = selection_bar(ui, &mut app.pilot_selection, &keys, !app.running) {

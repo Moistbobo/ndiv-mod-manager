@@ -38,6 +38,8 @@ English, 简体中文, 繁體中文, and 日本語. It follows the Windows langu
 To use a folder that already holds your mods, such as your build output, open the settings and
 change the **Mods folder**. Otherwise mods are kept in `store\` beside the exe.
 
+- **All, Enabled, Disabled.** The switch above each list shows only the ticked or unticked rows. The
+  other tabs have it too.
 - **Select several.** Shift+click selects a range. Ctrl+click adds or removes one. **Enable** and
   **Disable** act on the selection.
 - **Right-click** a mod to edit it, show it in Explorer, or delete it.

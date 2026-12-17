@@ -15,7 +15,7 @@ use ndiv_mod_manager::text;
 
 use super::theme::Palette;
 use super::widgets::{self, caps_label, paint_badge, section_header};
-use super::{Action, keyed_row, paint_selected};
+use super::{Action, Shown, keyed_row, paint_selected, shown_switch};
 use crate::App;
 
 /// An item file that has been read, with the changes not yet saved.
@@ -45,6 +45,7 @@ pub struct EditorPane {
     open: BTreeMap<ItemRef, Result<Open, String>>,
     pub selected: Option<ItemRef>,
     filter: String,
+    shown: Shown,
     /// Authors typed and not yet saved, by mod id. The author is the whole mod's, not one item's.
     authors: BTreeMap<String, String>,
     /// Scroll the list to the selected item, for a jump from another page.
@@ -86,6 +87,7 @@ impl EditorPane {
             .cloned();
         if let Some(item) = item {
             self.filter.clear();
+            self.shown = Shown::All;
             self.reveal = true;
             self.select(item, mods, backups);
         }
@@ -227,6 +229,7 @@ pub fn list(app: &mut App, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
                     .hint_text(text::editor_filter())
                     .desired_width(f32::INFINITY),
             );
+            shown_switch(ui, &mut app.editor.shown);
         });
 
     let reveal = std::mem::take(&mut app.editor.reveal);
@@ -238,6 +241,13 @@ pub fn list(app: &mut App, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
         .show(ui, |ui| {
             let mut any = false;
             for m in mods {
+                if !app
+                    .editor
+                    .shown
+                    .admits(app.enabled().contains(&m.manifest.id))
+                {
+                    continue;
+                }
                 let mod_matches = m.manifest.name.to_lowercase().contains(&filter)
                     || m.manifest.id.contains(&filter);
                 let items: Vec<&ItemRef> = app

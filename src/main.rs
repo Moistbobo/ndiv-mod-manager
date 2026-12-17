@@ -145,6 +145,10 @@ struct App {
     filter_field: ui::FilterField,
     /// Text in the pilot list's filter box.
     pilot_filter: String,
+    /// Which rows the mod, pilot and translation lists show.
+    mod_shown: ui::Shown,
+    pilot_shown: ui::Shown,
+    localization_shown: ui::Shown,
     tab: Tab,
     pane: ui::PilotPane,
     editor: ui::EditorPane,
@@ -217,6 +221,9 @@ impl App {
             filter: String::new(),
             filter_field: ui::FilterField::default(),
             pilot_filter: String::new(),
+            mod_shown: ui::Shown::default(),
+            pilot_shown: ui::Shown::default(),
+            localization_shown: ui::Shown::default(),
             tab: Tab::Mods,
             pane: ui::PilotPane::default(),
             editor: ui::EditorPane::default(),

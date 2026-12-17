@@ -573,6 +573,39 @@ fn status_bar(app: &App, root: &mut egui::Ui) {
         });
 }
 
+/// Which rows a list shows, by whether they are ticked.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum Shown {
+    #[default]
+    All,
+    Enabled,
+    Disabled,
+}
+
+impl Shown {
+    fn admits(self, on: bool) -> bool {
+        match self {
+            Shown::All => true,
+            Shown::Enabled => on,
+            Shown::Disabled => !on,
+        }
+    }
+}
+
+fn shown_switch(ui: &mut egui::Ui, shown: &mut Shown) {
+    ui.add_space(6.0);
+    ui.horizontal(|ui| {
+        ui.spacing_mut().item_spacing.x = 4.0;
+        for (choice, label) in [
+            (Shown::All, text::show_all()),
+            (Shown::Enabled, text::show_enabled()),
+            (Shown::Disabled, text::show_disabled()),
+        ] {
+            ui.selectable_value(shown, choice, label);
+        }
+    });
+}
+
 /// What the filter box searches.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum FilterField {
@@ -902,6 +935,7 @@ fn mod_list(app: &mut App, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
                     ui.label(RichText::new(count).monospace().color(pal.dim));
                 });
             });
+            shown_switch(ui, &mut app.mod_shown);
         });
 
     let mut sorted: Vec<_> = app.mods.iter().collect();
@@ -911,6 +945,7 @@ fn mod_list(app: &mut App, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
         .into_iter()
         .enumerate()
         .filter(|(_, m)| app.filter_field.matches(&app.filter, &m.manifest))
+        .filter(|(_, m)| app.mod_shown.admits(app.enabled().contains(&m.manifest.id)))
         .collect();
     let keys: Vec<String> = shown.iter().map(|(_, m)| m.entry_name()).collect();
     if let Some(on) = selection_bar(ui, &mut app.mod_selection, &keys, true) {
@@ -940,7 +975,9 @@ fn mod_list(app: &mut App, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
     let conflicted = app.conflicted_ids();
     // A copy, because the rows below also change the selection.
     let enabled = app.enabled().clone();
-    let missing = deploy::missing_for(&app.mods, &enabled);
+    let mut missing = deploy::missing_for(&app.mods, &enabled);
+    // They are all ticked.
+    missing.retain(|_| app.mod_shown.admits(true));
     let game_version = app.game_version.clone();
 
     egui::ScrollArea::vertical()

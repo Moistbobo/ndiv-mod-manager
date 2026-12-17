@@ -80,6 +80,10 @@ macro_rules! filled {
 }
 
 fixed! {
+    // The switch above each list.
+    show_all: "All", "全部", "全部", "すべて";
+    show_enabled: "Enabled", "已启用", "已啟用", "有効";
+    show_disabled: "Disabled", "已停用", "已停用", "無効";
     // The top bar, the settings and the status bar.
     version_unknown: "version unknown", "版本未知", "版本未知", "バージョン不明";
     unknown: "unknown", "未知", "未知", "不明";
