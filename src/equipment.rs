@@ -166,6 +166,14 @@ impl Document {
             .unwrap_or(false)
     }
 
+    /// Whether it has a second barrel, which gives it the 120 mm.
+    pub fn has_cannon(&self) -> bool {
+        self.0
+            .get("points")
+            .and_then(|p| p.get("muzzle2"))
+            .is_some()
+    }
+
     /// Writes `points.two_hand`. One hand is the game's default, so it is left out.
     pub fn set_two_hand(&mut self, two_hand: bool) {
         if two_hand != self.two_hand() {

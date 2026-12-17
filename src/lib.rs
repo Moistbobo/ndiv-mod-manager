@@ -13,6 +13,7 @@ pub mod manifest;
 pub mod model;
 pub mod pilots;
 pub mod profiles;
+pub mod score;
 pub mod sound;
 pub mod store;
 pub mod text;

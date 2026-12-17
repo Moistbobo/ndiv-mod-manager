@@ -13,6 +13,7 @@ use ndiv_mod_manager::store::StoreMod;
 use ndiv_mod_manager::text;
 
 use ndiv_mod_manager::limits::Limits;
+use ndiv_mod_manager::score::{self, Band};
 
 use super::theme::Palette;
 use super::widgets::{self, caps_label, paint_badge, section_header};
@@ -394,9 +395,12 @@ pub fn page(app: &mut App, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
                             hands(ui, &mut open.doc);
                             gun_cards(ui, open, rpm, limits, playing, actions);
                         }
-                        Kind::Shield => card(ui, text::shield_card(), |ui| {
-                            shield(ui, &mut open.doc, limits)
-                        }),
+                        Kind::Shield => {
+                            score_card(ui, &open.doc, Kind::Shield, limits);
+                            card(ui, text::shield_card(), |ui| {
+                                shield(ui, &mut open.doc, limits)
+                            });
+                        }
                     }
                     ui.label(
                         RichText::new(text::multiplayer())
@@ -673,9 +677,9 @@ fn summary(ui: &mut egui::Ui, doc: &Document, limits: Option<&Limits>) {
     let shot = value("dmg").zip(value("pellets")).map(|(d, p)| d * p);
     let rate = value("rate");
     let per_second = shot.zip(rate).map(|(s, r)| s * r);
-    let seconds = value("mag").zip(rate).filter(|(_, r)| *r > 0.0);
     let or_dash = |v: Option<String>| v.unwrap_or_else(|| "—".to_owned());
     ui.columns(4, |columns| {
+        score_card(&mut columns[3], doc, Kind::Gun, limits);
         for (ui, (label, value)) in columns.iter_mut().zip([
             (
                 text::rounds_a_minute(),
@@ -689,15 +693,46 @@ fn summary(ui: &mut egui::Ui, doc: &Document, limits: Option<&Limits>) {
                 text::damage_per_second(),
                 or_dash(per_second.map(|d| format!("{d:.0}"))),
             ),
-            (
-                text::magazine_lasts(),
-                or_dash(seconds.map(|(m, r)| format!("{:.1} s", m / r))),
-            ),
         ]) {
             card(ui, label, |ui| {
                 ui.label(RichText::new(value).monospace().size(20.0).color(pal.text));
             });
         }
+    });
+}
+
+/// Grey for weak and green for stock-like, then through orange to red at overpowered.
+fn score_color(score: f64, pal: Palette) -> egui::Color32 {
+    let along = |from: f64, to: f64| ((score - from) / (to - from)).clamp(0.0, 1.0) as f32;
+    match Band::of(score) {
+        Band::Weak => pal.dim,
+        _ if score <= 7.5 => pal.accent.lerp_to_gamma(pal.warn, along(6.0, 7.5)),
+        _ => pal.warn.lerp_to_gamma(pal.danger, along(7.5, 9.0)),
+    }
+}
+
+/// The balance score, coloured by how strong it is, with its band's name on hover.
+fn score_card(ui: &mut egui::Ui, doc: &Document, kind: Kind, limits: Option<&Limits>) {
+    let pal = Palette::of(ui);
+    let score = score::score(doc, kind, limits);
+    let (value, color, hover) = match score {
+        Some(score) => {
+            let band = match Band::of(score) {
+                Band::Weak => text::band_weak(),
+                Band::Stock => text::band_stock(),
+                Band::Strong => text::band_strong(),
+                Band::VeryStrong => text::band_very_strong(),
+                Band::Overpowered => text::band_overpowered(),
+            };
+            let color = score_color(score, pal);
+            let hover = format!("{band}. {}", text::score_help());
+            (format!("{score:.1}"), color, hover)
+        }
+        None => ("—".to_owned(), pal.text, text::score_help().to_owned()),
+    };
+    card(ui, text::balance_score(), |ui| {
+        ui.label(RichText::new(value).monospace().size(20.0).color(color))
+            .on_hover_text(hover);
     });
 }
 
