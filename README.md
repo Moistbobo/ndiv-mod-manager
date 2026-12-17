@@ -167,6 +167,7 @@ The manager doesn't change the game's own files. It adds and removes entries in 
 
 | Manager | Never Die in Vain |
 |---|---|
+| 0.2.2 | 0.7.7 and older. Adds the balance score, model preview, playing a gun's sound files, overwriting defaults, setting a mod's game version on save, and zip mods under any file name. |
 | 0.2.1 | 0.7.7 and older. Reads the 0.7.7 modding kit, keeps the editor's sliders without a kit, and drops the game version warning. |
 | 0.2.0 | 0.7.6 and older, and expected to work with later versions. Adds the Mod Editor, Localizations, and three interface languages. |
 | 0.1.0 | 0.7.5 and older |
