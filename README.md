@@ -21,6 +21,19 @@ The mod itself stays where it is.
 **The first time you use a mod**, also tick it in the game's MODS menu and restart the game. After
 that, the tick in the manager is enough.
 
+### Verifying the download
+
+The exe is not code-signed, so Windows SmartScreen may warn about an unknown publisher. Every
+release is built by GitHub Actions, scanned with Microsoft Defender and
+[VirusTotal](https://www.virustotal.com), and listed with its SHA-256 in the release notes. A clean
+scan means no engine flagged the file. It is not a guarantee. To check that a download is the
+unmodified build from this repository:
+
+```powershell
+gh attestation verify ndiv_mod_manager.exe --repo Moistbobo/ndiv-mod-manager
+(Get-FileHash ndiv_mod_manager.exe).Hash   # compare with the SHA-256 in the release notes
+```
+
 ## What's in it
 
 | Tab | What you do there |

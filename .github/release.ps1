@@ -3,6 +3,8 @@
 # Cargo.toml to release. Needs the whole history and tags. -DryRun prints and publishes nothing.
 param(
     [string]$Exe = "target/release/ndiv_mod_manager.exe",
+    # The VirusTotal report of the exe, when it was scanned.
+    [string]$ScanUrl = "",
     [switch]$DryRun
 )
 $ErrorActionPreference = "Stop"
@@ -38,7 +40,11 @@ $range = if ($previous) { "$previous..HEAD" } else { "HEAD" }
 $commits = @(Invoke-Checked { git -c i18n.logOutputEncoding=utf-8 log $range --no-merges --reverse "--pretty=format:- %s (%h)" })
 
 $title = if ($previous) { "## Changes since $previous" } else { "## Changes" }
-$notes = @($title, "") + $commits
+$verify = @("", "## Verify this download", "")
+if (Test-Path $Exe) { $verify += "- SHA-256: ``$((Get-FileHash $Exe -Algorithm SHA256).Hash.ToLowerInvariant())``" }
+if ($ScanUrl) { $verify += "- [VirusTotal report]($ScanUrl)" }
+$verify += "- Built by GitHub Actions: ``gh attestation verify ndiv_mod_manager.exe --repo Moistbobo/ndiv-mod-manager``"
+$notes = @($title, "") + $commits + $verify
 $file = Join-Path ([IO.Path]::GetTempPath()) "release-notes-$version.md"
 [IO.File]::WriteAllLines($file, [string[]]$notes)
 

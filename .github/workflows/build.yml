@@ -7,6 +7,8 @@ on:
 
 permissions:
   contents: write
+  id-token: write      # build provenance attestation
+  attestations: write
 
 # One build at a time per branch, so an older commit can't be released after a newer one.
 concurrency:
@@ -35,6 +37,29 @@ jobs:
       - name: Build release
         run: cargo build --release --locked
 
+      - name: Audit dependencies
+        uses: taiki-e/install-action@cargo-audit
+
+      - run: cargo audit
+
+      - name: Scan with Microsoft Defender
+        shell: pwsh
+        run: ./.github/defender-scan.ps1
+
+      - name: Scan on VirusTotal
+        id: virustotal
+        if: github.ref == 'refs/heads/master'
+        shell: pwsh
+        env:
+          VT_API_KEY: ${{ secrets.VT_API_KEY }}
+        run: ./.github/vt-scan.ps1
+
+      - name: Attest build provenance
+        if: github.ref == 'refs/heads/master'
+        uses: actions/attest-build-provenance@v2
+        with:
+          subject-path: target/release/ndiv_mod_manager.exe
+
       - name: Version and commit id
         id: build
         shell: pwsh
@@ -54,4 +79,5 @@ jobs:
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
-        run: ./.github/release.ps1
+          SCAN_URL: ${{ steps.virustotal.outputs.url }}
+        run: ./.github/release.ps1 -ScanUrl $env:SCAN_URL
