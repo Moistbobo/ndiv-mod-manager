@@ -212,8 +212,13 @@ mods first:
 $env:NDIV_MODS_DIR = "C:\path\to\mods"; cargo test -- --ignored
 ```
 
-Every push to `master` runs the same checks on GitHub Actions, builds the exe and publishes it as a
-release. Download the latest one from the Releases page.
+Every push to `master` runs the same checks on GitHub Actions and builds the exe. When the
+`version` in `Cargo.toml` has no release yet, the build is also published as release `v<version>`,
+with the commits since the last release as its notes. Download the latest one from the Releases
+page.
+
+To release, raise the version in `Cargo.toml`, run a build so that `Cargo.lock` follows, and add it
+to the table under [Versions](#versions).
 
 ### Code layout
 

@@ -18,6 +18,9 @@ jobs:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          # The release notes list the commits since the last release.
+          fetch-depth: 0
 
       - uses: dtolnay/rust-toolchain@stable
         with:
@@ -32,14 +35,16 @@ jobs:
       - name: Build release
         run: cargo build --release --locked
 
-      - name: Short commit id
-        id: sha
+      - name: Version and commit id
+        id: build
         shell: pwsh
-        run: '"short=$("${{ github.sha }}".Substring(0, 7))" >> $env:GITHUB_OUTPUT'
+        run: |
+          $version = (cargo metadata --no-deps --format-version 1 | ConvertFrom-Json).packages[0].version
+          "name=$version-$("${{ github.sha }}".Substring(0, 7))" >> $env:GITHUB_OUTPUT
 
       - uses: actions/upload-artifact@v4
         with:
-          name: ndiv_mod_manager-${{ steps.sha.outputs.short }}
+          name: ndiv_mod_manager-${{ steps.build.outputs.name }}
           path: target/release/ndiv_mod_manager.exe
           if-no-files-found: error
           retention-days: 30
@@ -49,13 +54,4 @@ jobs:
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
-        run: |
-          $tag = "build-${{ github.run_number }}"
-          $version = (cargo metadata --no-deps --format-version 1 | ConvertFrom-Json).packages[0].version
-          $exe = "target/release/ndiv_mod_manager.exe"
-          gh release view $tag *> $null
-          if ($LASTEXITCODE -eq 0) {
-            gh release upload $tag $exe --clobber
-          } else {
-            gh release create $tag $exe --target ${{ github.sha }} --title "$version, build ${{ github.run_number }} (${{ steps.sha.outputs.short }})" --generate-notes
-          }
+        run: ./.github/release.ps1
