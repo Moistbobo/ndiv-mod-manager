@@ -74,19 +74,12 @@ every tick is saved into it. The manager starts with `Default`.
 
 ### Custom pilots
 
-The **Custom Pilots** tab holds your `.glb` and `.vrm` pilot models. Set their
+The **Custom Pilots** tab holds your `.glb` pilot models. Set their
 folder in the settings (the gear), or drop a model onto the window.
 
 - Click a row to open the pilot in the side panel. Click its box to tick it.
 - A tick takes effect at once, and the game must be closed. Pick which character the pilot
   replaces in the game, under MODS > CUSTOM PILOTS.
-- Dropping a `.vrm` converts it in Blender into a pilot the game can animate, with its arms
-  lowered and its fingers on the game's grips. Right-click a VRM pilot and choose **Convert for
-  NDIV** to do the same for one already listed. Dropping a newer export of the same file rebuilds
-  the pilot and keeps its `pilot.json`. A pilot you did not convert is never overwritten; the new
-  one is named `<name>_ndiv`.
-- Converting needs Blender (tested with 4.4 and 5.3) and a VRM 0.x export with a humanoid rig.
-  Hair and skirt physics and facial expressions do not carry over.
 - The first tick moves a loose `name.glb` into a `name\` folder, with the `pilot.json` the game
   keeps its settings in. The game's `custom_pilots` folder then holds a junction to it.
 - A pilot added from the game's menu shows **ADDED IN GAME**. Unticking it moves its folder into
@@ -198,12 +191,11 @@ release. Download the latest one from the Releases page.
 | `deploy.rs` | Plans the links (a pure function), then applies them through the journal |
 | `link.rs` | Junctions, hard links and copies, and recognising them later |
 | `pilots.rs` | Listing custom pilots and switching them on and off |
-| `convert.rs`, `converter/` | Turning a VRM avatar into a pilot with Blender |
 | `conflict.rs` | Files replaced by more than one mod |
 | `watch.rs` | Noticing finished builds in the mods folder |
 | `config.rs` | Versioned JSON files, saved atomically |
 | `profiles.rs` | The named sets of ticked mods |
-| `model.rs` | Reading a `.glb` or `.vrm` into triangles for the preview |
+| `model.rs` | Reading a `.glb` into triangles for the preview |
 | `added.rs` | The dates mods and pilots were first seen |
 | `ui/` | The window, the themes, row selection and small painted widgets |
 

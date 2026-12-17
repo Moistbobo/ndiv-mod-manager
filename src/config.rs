@@ -83,8 +83,6 @@ pub struct Config {
     pub mods_source: Option<PathBuf>,
     /// Folder the custom pilots are read from. Unset means `AppPaths::pilots`.
     pub pilots_source: Option<PathBuf>,
-    /// The Blender that converts VRM avatars. Unset means the newest one installed.
-    pub blender: Option<PathBuf>,
     /// The ticked mods from before there were profiles. Read once, to make the first profile.
     #[serde(skip_serializing_if = "BTreeSet::is_empty")]
     pub enabled: BTreeSet<String>,
@@ -109,7 +107,6 @@ impl Default for Config {
             game_dir: None,
             mods_source: None,
             pilots_source: None,
-            blender: None,
             enabled: BTreeSet::new(),
             theme: ThemeChoice::System,
         }
@@ -126,13 +123,6 @@ impl Config {
         self.mods_source
             .clone()
             .unwrap_or_else(|| paths.store.clone())
-    }
-
-    pub fn blender_exe(&self) -> Option<PathBuf> {
-        self.blender.clone().or_else(|| {
-            let program_files = std::env::var_os("ProgramFiles")?;
-            crate::convert::newest_blender(Path::new(&program_files))
-        })
     }
 
     pub fn pilots_dir(&self, paths: &AppPaths) -> PathBuf {

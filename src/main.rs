@@ -1,6 +1,6 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
-use std::collections::{BTreeSet, VecDeque};
+use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 use std::sync::mpsc::{Receiver, Sender, channel};
 use std::time::{Duration, Instant};
@@ -9,7 +9,6 @@ use eframe::egui;
 use ndiv_mod_manager::added::{self, Added};
 use ndiv_mod_manager::config::{self, AppPaths, Config};
 use ndiv_mod_manager::conflict::{self, Conflict};
-use ndiv_mod_manager::convert::{self, Converted};
 use ndiv_mod_manager::deploy::Deployment;
 use ndiv_mod_manager::link::LinkKind;
 use ndiv_mod_manager::pilots::{Pilot, PilotState, Pilots};
@@ -64,12 +63,6 @@ fn reveal(path: &Path) -> std::io::Result<()> {
         .raw_arg(format!("/select,\"{}\"", path.display()))
         .spawn()
         .map(drop)
-}
-
-fn file_label(path: &Path) -> String {
-    path.file_name()
-        .map(|n| n.to_string_lossy().into_owned())
-        .unwrap_or_default()
 }
 
 fn main() -> eframe::Result {
@@ -127,11 +120,6 @@ struct App {
     watcher: Option<Watcher>,
     tx: Sender<WatchEvent>,
     rx: Receiver<WatchEvent>,
-    /// VRM avatars waiting to be converted, and the one Blender is working on.
-    to_convert: VecDeque<PathBuf>,
-    converting: Option<PathBuf>,
-    converted_tx: Sender<ndiv_mod_manager::Result<Converted>>,
-    converted_rx: Receiver<ndiv_mod_manager::Result<Converted>>,
     /// Entry names of finished builds not yet deployed because the game is running.
     waiting: BTreeSet<String>,
     last_poll: Instant,
@@ -185,7 +173,6 @@ impl App {
             .map_err(|e| errors.push(e.to_string()))
             .ok();
         let (tx, rx) = channel();
-        let (converted_tx, converted_rx) = channel();
         let mut app = Self {
             store: Store::new(config.store_dir(&paths)),
             paths,
@@ -203,10 +190,6 @@ impl App {
             watcher: None,
             tx,
             rx,
-            to_convert: VecDeque::new(),
-            converting: None,
-            converted_tx,
-            converted_rx,
             waiting: BTreeSet::new(),
             last_poll: Instant::now(),
             running: false,
@@ -686,14 +669,6 @@ impl App {
                     .any(|m| e.eq_ignore_ascii_case(m))
             });
         self.tab = if is_model { Tab::Pilots } else { Tab::Mods };
-        // The game loads a raw VRM but does not pose its arms, so an avatar is converted.
-        if is_model
-            && path
-                .extension()
-                .is_some_and(|e| e.eq_ignore_ascii_case("vrm"))
-        {
-            return self.queue_conversion(path.to_path_buf());
-        }
         if is_model {
             match self.pilots().map(|p| p.add(path)) {
                 Some(Ok(name)) => self.note(format!("Added pilot {name}. Tick it to use it.")),
@@ -713,66 +688,6 @@ impl App {
             Err(e) => self.fail(e),
         }
         self.refresh();
-    }
-
-    fn queue_conversion(&mut self, vrm: PathBuf) {
-        if self.converting.as_ref() != Some(&vrm) && !self.to_convert.contains(&vrm) {
-            self.to_convert.push_back(vrm);
-        }
-        self.convert_next();
-    }
-
-    /// Starts the next waiting avatar on a thread of its own, one Blender at a time.
-    fn convert_next(&mut self) {
-        if self.converting.is_some() {
-            return;
-        }
-        let Some(vrm) = self.to_convert.pop_front() else {
-            return;
-        };
-        let Some(game_dir) = self.config.game_dir.clone() else {
-            self.to_convert.clear();
-            return self.fail(ndiv_mod_manager::Error::GameNotFound);
-        };
-        let Some(blender) = self.config.blender_exe() else {
-            self.to_convert.clear();
-            return self.fail("Blender was not found. Install it, or choose it in Settings.");
-        };
-        let job = convert::Job {
-            blender,
-            game_dir,
-            vrm: vrm.clone(),
-            library: self.config.pilots_dir(&self.paths),
-        };
-        self.note(format!("Converting {}…", file_label(&vrm)));
-        self.converting = Some(vrm);
-        let (tx, ctx) = (self.converted_tx.clone(), self.ctx.clone());
-        std::thread::spawn(move || {
-            // The receiver only goes away when the window does.
-            let _ = tx.send(convert::run(&job));
-            if let Some(ctx) = ctx {
-                ctx.request_repaint();
-            }
-        });
-    }
-
-    fn on_converted(&mut self, result: ndiv_mod_manager::Result<Converted>) {
-        let source = self.converting.take();
-        match result {
-            Ok(c) => self.note(format!(
-                "Converted {}: {:.2} m, {} triangles, {:.1} MB. Restart the game if it is open.",
-                c.name,
-                c.height,
-                c.triangles,
-                c.bytes as f64 / 1_048_576.0
-            )),
-            Err(e) => {
-                let name = source.as_deref().map(file_label).unwrap_or_default();
-                self.fail(format!("Could not convert {name}: {e}"));
-            }
-        }
-        self.refresh_pilots();
-        self.convert_next();
     }
 
     fn note(&mut self, message: String) {
@@ -955,24 +870,6 @@ impl App {
                 }
             }
             Action::DefaultPilotsSource => self.set_pilots_source(None),
-            Action::Convert(model) => {
-                self.errors.clear();
-                self.queue_conversion(model);
-            }
-            Action::PickBlender => {
-                if let Some(exe) = rfd::FileDialog::new()
-                    .set_title("Choose blender.exe")
-                    .add_filter("Blender", &["exe"])
-                    .pick_file()
-                {
-                    self.config.blender = Some(exe);
-                    self.save_config();
-                }
-            }
-            Action::DefaultBlender => {
-                self.config.blender = None;
-                self.save_config();
-            }
             Action::Launch => {
                 self.errors.clear();
                 self.launch();
@@ -1038,9 +935,6 @@ impl eframe::App for App {
                 WatchEvent::Failed(e) => self.fail(e),
             }
         }
-        while let Ok(result) = self.converted_rx.try_recv() {
-            self.on_converted(result);
-        }
         if self.last_poll.elapsed() >= WAIT_POLL {
             self.try_auto_sync();
             self.refresh_pilots();
@@ -1050,44 +944,5 @@ impl eframe::App for App {
         for action in ui::draw(self, ui) {
             self.act(action, ui.ctx());
         }
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    /// Everything a drop does, short of the window: queue, Blender thread, result, pilot list.
-    #[test]
-    #[ignore = "needs Blender; set NDIV_GAME_DIR and NDIV_TEST_VRM"]
-    fn a_dropped_avatar_ends_up_in_the_pilot_list() {
-        let var = |name| PathBuf::from(std::env::var_os(name).expect(name));
-        let t = tempfile::tempdir().unwrap();
-        // A stand-in game folder, so the real one is never touched.
-        let game_dir = t.path().join("game");
-        let body = game::pilot_base_body(&game_dir);
-        std::fs::create_dir_all(body.parent().unwrap()).unwrap();
-        std::fs::copy(game::pilot_base_body(&var("NDIV_GAME_DIR")), &body).unwrap();
-        std::fs::write(game_dir.join(game::EXE_NAME), "").unwrap();
-        let mut app = App::new(AppPaths::in_dir(t.path()), t.path());
-        app.config.game_dir = Some(game_dir);
-        let vrm = var("NDIV_TEST_VRM");
-
-        app.add_dropped(&vrm);
-        app.add_dropped(&vrm);
-        assert!(app.converting.is_some() && app.to_convert.is_empty());
-        let result = app.converted_rx.recv_timeout(Duration::from_secs(300));
-        app.on_converted(result.unwrap());
-
-        assert_eq!(app.errors, Vec::<String>::new());
-        assert_eq!(app.converting, None);
-        let [pilot] = app.pilot_list.as_slice() else {
-            panic!("{:?}", app.pilot_list);
-        };
-        assert_eq!(
-            (pilot.format.as_str(), pilot.state),
-            ("GLB", PilotState::Off)
-        );
-        println!("{:?}", app.messages);
     }
 }

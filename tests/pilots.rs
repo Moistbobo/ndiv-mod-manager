@@ -57,12 +57,12 @@ fn row(name: &str, format: &str, state: PilotState) -> (String, String, PilotSta
 fn a_loose_model_is_switched_on_and_off_without_losing_it() {
     let f = Fixture::new();
     write(&f.library("Shiroko.glb"), "model");
-    write(&f.library("hoshino.vrm"), "other");
+    write(&f.library("hoshino.glb"), "other");
     write(&f.library("notes.txt"), "not a pilot");
     assert_eq!(
         f.states(),
         [
-            row("hoshino", "VRM", PilotState::Off),
+            row("hoshino", "GLB", PilotState::Off),
             row("Shiroko", "GLB", PilotState::Off),
         ]
     );
@@ -143,11 +143,14 @@ fn nothing_is_overwritten_when_both_sides_have_a_folder() {
 #[test]
 fn added_models_are_copied_and_never_clobber() {
     let f = Fixture::new();
-    let incoming = f.tmp.path().join("downloads/c.vrm");
+    let incoming = f.tmp.path().join("downloads/c.glb");
     write(&incoming, "c");
     assert_eq!(f.pilots.add(&incoming).unwrap(), "c");
-    assert_eq!(read(&f.library("c.vrm")), "c");
+    assert_eq!(read(&f.library("c.glb")), "c");
     assert!(f.pilots.add(&incoming).is_err());
+    let vrm = f.tmp.path().join("downloads/d.vrm");
+    write(&vrm, "d");
+    assert!(f.pilots.add(&vrm).is_err());
     assert!(f.pilots.add(&f.tmp.path().join("x.zip")).is_err());
 }
 
@@ -200,14 +203,14 @@ fn delete_removes_every_copy_and_nothing_else() {
     let f = Fixture::new();
     write(&f.library("Shiroko/Shiroko.glb"), "old build");
     write(&f.library("Shiroko.glb"), "new build");
-    write(&f.library("Hoshino.vrm"), "other");
+    write(&f.library("Hoshino.glb"), "other");
 
     assert_eq!(
         f.pilots.files("shiroko").unwrap(),
         [f.library("Shiroko"), f.library("Shiroko.glb")]
     );
     f.pilots.delete("shiroko").unwrap();
-    assert_eq!(f.states(), [row("Hoshino", "VRM", PilotState::Off)]);
+    assert_eq!(f.states(), [row("Hoshino", "GLB", PilotState::Off)]);
     f.pilots.delete("Hoshino").unwrap();
     assert!(f.states().is_empty());
     assert!(f.library("").is_dir());

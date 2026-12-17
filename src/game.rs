@@ -62,7 +62,7 @@ pub fn entry_id(name: &str) -> &str {
 pub const PILOTS_DIR: &str = "custom_pilots";
 pub const PILOT_RECORD: &str = "pilot.json";
 pub const PILOT_PORTRAIT: &str = "portrait.png";
-pub const PILOT_MODEL_EXTENSIONS: &[&str] = &["glb", "vrm"];
+pub const PILOT_MODEL_EXTENSIONS: &[&str] = &["glb"];
 
 /// `pilot.json` as the game writes it for a newly added model.
 pub fn new_pilot_record(name: &str) -> String {
@@ -70,11 +70,6 @@ pub fn new_pilot_record(name: &str) -> String {
     format!(
         "{{\n\t\"name\": {name},\n\t\"height\": 1.0,\n\t\"unlit\": false,\n\t\"background\": \"\"\n}}"
     )
-}
-
-/// The modding kit's bald pilot body: the skeleton and grip clips a converted avatar is put on.
-pub fn pilot_base_body(game_dir: &Path) -> PathBuf {
-    mods_dir(game_dir).join("MODDING_KIT/game_files/assets/pilots/set4/apose_web_rigged.glb")
 }
 
 pub fn pilots_dir(game_dir: &Path) -> PathBuf {

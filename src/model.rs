@@ -1,4 +1,4 @@
-//! Reads a `.glb` or `.vrm` into triangles in its rest pose, for the preview. Animations, morph
+//! Reads a `.glb` into triangles in its rest pose, for the preview. Animations, morph
 //! targets and every texture but the base color are left out.
 
 use std::path::Path;
@@ -58,12 +58,6 @@ fn parse(bytes: &[u8]) -> Result<Model, String> {
         return Err("this is not a binary glTF file".into());
     }
     let (doc, buffers, images) = gltf::import_slice(bytes).map_err(|e| e.to_string())?;
-    // VRM 0.x faces -Z; glTF and VRM 1.0 face +Z.
-    let root = if doc.extensions_used().any(|e| e == "VRM") {
-        Mat4::from_rotation_y(std::f32::consts::PI)
-    } else {
-        Mat4::IDENTITY
-    };
 
     // Where every node of the shown scene ends up, parents before children.
     let mut globals = vec![None; doc.nodes().len()];
@@ -71,7 +65,7 @@ fn parse(bytes: &[u8]) -> Result<Model, String> {
         .default_scene()
         .or_else(|| doc.scenes().next())
         .ok_or("the model has no scene")?;
-    let mut queue: Vec<_> = scene.nodes().map(|n| (n, root)).collect();
+    let mut queue: Vec<_> = scene.nodes().map(|n| (n, Mat4::IDENTITY)).collect();
     let mut shown = Vec::new();
     while let Some((node, parent)) = queue.pop() {
         if globals[node.index()].is_some() {
@@ -90,7 +84,7 @@ fn parse(bytes: &[u8]) -> Result<Model, String> {
     let mut used = vec![None; images.len()];
     for node in shown {
         let Some(mesh) = node.mesh() else { continue };
-        let global = globals[node.index()].unwrap_or(root);
+        let global = globals[node.index()].unwrap_or(Mat4::IDENTITY);
         // A skinned mesh is placed by its joints alone, not by its own node.
         let joints: Vec<Mat4> = match node.skin() {
             Some(skin) => {
@@ -102,7 +96,7 @@ fn parse(bytes: &[u8]) -> Result<Model, String> {
                 skin.joints()
                     .enumerate()
                     .map(|(i, j)| {
-                        globals[j.index()].unwrap_or(root)
+                        globals[j.index()].unwrap_or(Mat4::IDENTITY)
                             * inverse.get(i).copied().unwrap_or(Mat4::IDENTITY)
                     })
                     .collect()
@@ -331,19 +325,10 @@ mod tests {
 
     #[test]
     fn a_skinned_model_is_posed_by_its_joints() {
-        for name in ["a.glb", "a.vrm"] {
-            let m = load_bytes(name, &glb("")).unwrap();
-            assert_eq!(m.indices, [0, 1, 2]);
-            assert_eq!((m.min, m.max), ([0.0, 1.0, 0.0], [1.0, 2.0, 0.5]));
-            assert_eq!(m.vertices[0].color, [0.5, 1.0, 1.0, 1.0]);
-        }
-    }
-
-    #[test]
-    fn a_vrm_0_model_is_turned_to_face_front() {
-        let m = load_bytes("a.vrm", &glb(r#""extensionsUsed": ["VRM"],"#)).unwrap();
-        assert!((m.min[2] - -0.5).abs() < 1e-5, "{:?}", m.min);
-        assert!((m.min[0] - -1.0).abs() < 1e-5, "{:?}", m.min);
+        let m = load_bytes("a.glb", &glb("")).unwrap();
+        assert_eq!(m.indices, [0, 1, 2]);
+        assert_eq!((m.min, m.max), ([0.0, 1.0, 0.0], [1.0, 2.0, 0.5]));
+        assert_eq!(m.vertices[0].color, [0.5, 1.0, 1.0, 1.0]);
     }
 
     #[test]

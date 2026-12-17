@@ -35,7 +35,7 @@ pub enum PilotState {
 pub struct Pilot {
     /// Folder name, which is also how the game refers to the pilot.
     pub name: String,
-    /// `GLB` or `VRM`; empty when the model can't be found.
+    /// `GLB`; empty when the model can't be found.
     pub format: String,
     pub state: PilotState,
     /// The model or pilot folder itself: never our junction to it.
@@ -244,7 +244,7 @@ impl Pilots {
     /// Copies a model file into the library.
     pub fn add(&self, model: &Path) -> Result<String> {
         if model_extension(model).is_none() {
-            return Err(refuse(format!("{}: not a .glb or .vrm", model.display())));
+            return Err(refuse(format!("{}: not a .glb", model.display())));
         }
         let dst = self.library.join(file_name(model));
         let name = model
@@ -269,7 +269,7 @@ impl Pilots {
             [one] => Some(one),
             _ => {
                 return Err(refuse(format!(
-                    "{name} has both a .glb and a .vrm in the pilots folder; keep one"
+                    "{name} has more than one model in the pilots folder; keep one"
                 )));
             }
         };

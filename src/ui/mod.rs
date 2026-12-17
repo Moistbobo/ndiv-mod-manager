@@ -54,10 +54,6 @@ pub enum Action {
     RevertBackground,
     PickPilotsSource,
     DefaultPilotsSource,
-    /// A `.vrm` to turn into a pilot the game can animate.
-    Convert(PathBuf),
-    PickBlender,
-    DefaultBlender,
     Launch,
     SetTheme(ThemeChoice),
     DismissErrors,
@@ -306,7 +302,7 @@ fn settings(app: &App, root: &egui::Ui, actions: &mut Vec<Action>) {
             ui.horizontal(|ui| {
                 if ui
                     .button("Change…")
-                    .on_hover_text("Choose the folder your .glb and .vrm models are in")
+                    .on_hover_text("Choose the folder your .glb models are in")
                     .clicked()
                 {
                     actions.push(Action::PickPilotsSource);
@@ -320,32 +316,6 @@ fn settings(app: &App, root: &egui::Ui, actions: &mut Vec<Action>) {
                     .clicked()
                 {
                     actions.push(Action::DefaultPilotsSource);
-                }
-            });
-            ui.add_space(10.0);
-
-            caps_label(ui, "BLENDER (CONVERTS VRM AVATARS)");
-            match app.config.blender_exe() {
-                Some(exe) => path_label(ui, exe.display().to_string(), pal.text),
-                None => path_label(ui, "Not found".into(), pal.warn),
-            }
-            ui.horizontal(|ui| {
-                if ui
-                    .button("Change…")
-                    .on_hover_text("Choose blender.exe")
-                    .clicked()
-                {
-                    actions.push(Action::PickBlender);
-                }
-                if ui
-                    .add_enabled(
-                        app.config.blender.is_some(),
-                        egui::Button::new("Use default"),
-                    )
-                    .on_hover_text("Use the newest Blender in Program Files")
-                    .clicked()
-                {
-                    actions.push(Action::DefaultBlender);
                 }
             });
             ui.add_space(10.0);
@@ -646,24 +616,14 @@ fn tick_box(ui: &mut egui::Ui, row: egui::Rect, name_x: f32, key: &str) -> egui:
 }
 
 enum MenuChoice {
-    Convert,
     Open,
     Delete,
 }
 
 /// The right-click menu of a row. `selected` is how many rows Delete would take.
-fn row_menu(
-    response: &egui::Response,
-    selected: usize,
-    noun: &str,
-    convertible: bool,
-) -> Option<MenuChoice> {
+fn row_menu(response: &egui::Response, selected: usize, noun: &str) -> Option<MenuChoice> {
     let mut choice = None;
     response.context_menu(|ui| {
-        if convertible && ui.button("Convert for NDIV").clicked() {
-            choice = Some(MenuChoice::Convert);
-            ui.close();
-        }
         if ui.button("Open file location").clicked() {
             choice = Some(MenuChoice::Open);
             ui.close();
@@ -1019,8 +979,7 @@ fn mod_list(app: &mut App, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
                 if resp.secondary_clicked() {
                     app.mod_selection.context(key);
                 }
-                match row_menu(&resp, app.mod_selection.len(), "mods", false) {
-                    Some(MenuChoice::Convert) => {}
+                match row_menu(&resp, app.mod_selection.len(), "mods") {
                     Some(MenuChoice::Open) => {
                         actions.push(Action::OpenLocation(m.path.clone()));
                     }

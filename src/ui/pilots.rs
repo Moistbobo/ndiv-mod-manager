@@ -98,7 +98,7 @@ pub fn page(app: &mut App, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
                 });
             };
             if app.pilot_list.is_empty() {
-                note(ui, "Drop a .glb or .vrm onto this window to add a pilot.");
+                note(ui, "Drop a .glb onto this window to add a pilot.");
             }
             if shown.is_empty() && !app.pilot_list.is_empty() {
                 note(ui, "No pilots match the filter.");
@@ -172,11 +172,7 @@ pub fn page(app: &mut App, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
                 if resp.secondary_clicked() && app.pilot_selection.context(key) {
                     actions.push(Action::SelectPilot(key.clone()));
                 }
-                let convertible = pilot.format == "VRM";
-                match row_menu(&resp, app.pilot_selection.len(), "pilots", convertible) {
-                    Some(MenuChoice::Convert) => {
-                        actions.extend(pilot.model().map(Action::Convert));
-                    }
+                match row_menu(&resp, app.pilot_selection.len(), "pilots") {
                     Some(MenuChoice::Open) => {
                         actions.push(Action::OpenLocation(pilot.path.clone()));
                     }
@@ -200,7 +196,7 @@ pub fn page(app: &mut App, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
                     help_lines(
                         ui,
                         &[
-                            "Drop a .glb onto this window to add it, or a .vrm to convert it for the game.",
+                            "Drop a .glb onto this window to add it.",
                             "Click a row to preview it, with Shift or Ctrl to select more. Right-click to find or delete it.",
                             "A tick takes effect at once, with the game closed.",
                             "Pick which character the pilot replaces in the game, under MODS > CUSTOM PILOTS.",
