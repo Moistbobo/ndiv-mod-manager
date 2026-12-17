@@ -172,6 +172,8 @@ struct App {
     pending_delete: Option<PendingDelete>,
     /// Set while the editor asks about the selected item.
     pending_confirm: Option<Confirm>,
+    /// Set while the launch button asks about unsaved changes.
+    pending_launch: bool,
     /// The installed game's version, from its changelog.
     game_version: Option<String>,
     /// From the game's modding kit; `None` when it can't be read.
@@ -251,6 +253,7 @@ impl App {
             localization_selection: ui::Selection::default(),
             pending_delete: None,
             pending_confirm: None,
+            pending_launch: false,
             game_version: None,
             limits: None,
             settings_open: false,
@@ -1101,6 +1104,18 @@ impl App {
         }
     }
 
+    /// Launches straight away, or asks first when unsaved edits would be left out.
+    fn ask_launch(&mut self) {
+        if self.game_running() {
+            return self.fail(text::running_no_launch());
+        }
+        if self.editor.has_unsaved() || self.pane.has_unsaved() {
+            self.pending_launch = true;
+            return;
+        }
+        self.launch();
+    }
+
     fn launch(&mut self) {
         self.messages.clear();
         if self.game_running() {
@@ -1273,8 +1288,13 @@ impl App {
             Action::DefaultLocalizationsSource => self.set_localizations_source(None),
             Action::Launch => {
                 self.errors.clear();
+                self.ask_launch();
+            }
+            Action::ConfirmLaunch => {
+                self.pending_launch = false;
                 self.launch();
             }
+            Action::CancelLaunch => self.pending_launch = false,
             Action::SetTheme(choice) => {
                 self.config.theme = choice;
                 self.save_config();

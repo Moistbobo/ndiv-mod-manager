@@ -92,6 +92,9 @@ pub enum Action {
     PickLocalizationsSource,
     DefaultLocalizationsSource,
     Launch,
+    /// Launch after the warning about unsaved changes.
+    ConfirmLaunch,
+    CancelLaunch,
     SetTheme(ThemeChoice),
     SetLanguage(LanguageChoice),
     DismissErrors,
@@ -115,6 +118,9 @@ pub fn draw(app: &mut App, root: &mut egui::Ui) -> Vec<Action> {
     }
     if let Some(confirm) = app.pending_confirm {
         editor::confirm_dialog(app, confirm, root, &mut actions);
+    }
+    if app.pending_launch {
+        launch_warning(root, &mut actions);
     }
     profiles::dialog(app, root, &mut actions);
     status_bar(app, root);
@@ -283,6 +289,43 @@ fn top_bar(app: &App, root: &mut egui::Ui, actions: &mut Vec<Action>) {
                     });
                 });
             });
+    }
+}
+
+/// Warns that unsaved edits won't be part of the launch; Escape or a click outside cancels.
+fn launch_warning(root: &egui::Ui, actions: &mut Vec<Action>) {
+    let pal = Palette::of(root);
+    let frame = egui::Frame::new()
+        .fill(pal.panel)
+        .stroke(Stroke::new(1.0, pal.line))
+        .corner_radius(6)
+        .inner_margin(egui::Margin::same(18));
+    let response = egui::Modal::new(egui::Id::unique("confirm_launch"))
+        .frame(frame)
+        .show(root.ctx(), |ui| {
+            ui.set_width(420.0);
+            ui.spacing_mut().item_spacing.y = 6.0;
+            ui.label(RichText::new(text::unsaved_launch_q()).size(17.0).strong());
+            ui.label(text::unsaved_launch_warning());
+            ui.add_space(6.0);
+            ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                let confirmed =
+                    egui::Button::new(RichText::new(text::launch_anyway()).color(pal.bg).strong())
+                        .fill(pal.warn)
+                        .min_size(vec2(0.0, 28.0));
+                if ui.add(confirmed).clicked() {
+                    actions.push(Action::ConfirmLaunch);
+                }
+                if ui
+                    .add(egui::Button::new(text::cancel()).min_size(vec2(0.0, 28.0)))
+                    .clicked()
+                {
+                    actions.push(Action::CancelLaunch);
+                }
+            });
+        });
+    if response.should_close() {
+        actions.push(Action::CancelLaunch);
     }
 }
 

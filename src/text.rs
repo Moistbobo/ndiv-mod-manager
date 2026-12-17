@@ -95,6 +95,9 @@ fixed! {
     refresh_hover: "Read the game, mods and custom pilots folders again", "重新读取游戏、模组和自定义驾驶员文件夹", "重新讀取遊戲、模組與自訂駕駛員資料夾", "ゲーム、MOD、カスタムパイロットのフォルダーを読み直します";
     launch: "Launch", "启动游戏", "啟動遊戲", "ゲーム起動";
     launch_hover: "Deploy the ticked mods, then start the game", "部署勾选的模组，然后启动游戏", "部署勾選的模組，然後啟動遊戲", "チェックしたMODを配置してからゲームを起動します";
+    unsaved_launch_q: "Launch the game with unsaved changes?", "有未保存的修改，仍要启动游戏吗？", "有未儲存的修改，仍要啟動遊戲嗎？", "未保存の変更があります。ゲームを起動しますか？";
+    unsaved_launch_warning: "Unsaved changes in the Mod Editor or a pilot's background are not included in this run. Save or discard them first to use them.", "未保存的模组编辑或驾驶员背景修改不会包含在本次游戏中。如果要让它们生效，请先保存或放弃修改。", "未儲存的模組編輯或駕駛員背景修改不會包含在本次遊戲中。如果要讓它們生效，請先儲存或捨棄修改。", "MODエディターやパイロットの背景の未保存の変更は、今回の起動には反映されません。反映するには、先に保存するか変更を破棄してください。";
+    launch_anyway: "Launch anyway", "仍然启动", "仍然啟動", "このまま起動";
     dismiss: "Dismiss", "关闭", "關閉", "閉じる";
     settings: "Settings", "设置", "設定", "設定";
     close: "Close", "关闭", "關閉", "閉じる";

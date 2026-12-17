@@ -42,6 +42,10 @@ impl PilotPane {
         self.drafts.contains_key(key)
     }
 
+    pub fn has_unsaved(&self) -> bool {
+        !self.drafts.is_empty()
+    }
+
     pub fn draft(&self, key: &str) -> Option<&str> {
         self.drafts.get(key).map(String::as_str)
     }
