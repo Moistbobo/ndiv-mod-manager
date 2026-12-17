@@ -3,6 +3,7 @@
 use std::collections::BTreeMap;
 
 use eframe::egui::{self, RichText, Stroke, vec2};
+use ndiv_mod_manager::model::Source;
 use ndiv_mod_manager::pilots::Pilot;
 use ndiv_mod_manager::text;
 
@@ -76,7 +77,7 @@ impl PilotPane {
             self.drafts.remove(&key);
         }
         self.portrait.sync(&key, pilot, ctx);
-        self.preview.sync(pilot.model(), ctx);
+        self.preview.sync(pilot.model().map(Source::File), ctx);
     }
 }
 
@@ -188,9 +189,11 @@ fn pane_content(
     );
     ui.add_space(10.0);
 
-    app.pane
-        .preview
-        .show(ui, vec2(ui.available_width(), layout.model_h));
+    app.pane.preview.show(
+        ui,
+        vec2(ui.available_width(), layout.model_h),
+        text::no_model_file(),
+    );
     ui.add(
         egui::Label::new(
             RichText::new(text::preview_controls())

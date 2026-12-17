@@ -5,6 +5,7 @@ mod editor;
 pub mod fonts;
 pub mod icon;
 mod localizations;
+mod model_window;
 mod pilot_pane;
 mod pilots;
 mod portrait;
@@ -31,6 +32,7 @@ use ndiv_mod_manager::text;
 
 use crate::{App, ProfileDialog, Tab};
 pub use editor::EditorPane;
+pub use model_window::ModelWindow;
 pub use pilot_pane::PilotPane;
 pub use selection::Selection;
 use theme::Palette;
@@ -58,6 +60,8 @@ pub enum Action {
     CancelDelete,
     SelectPilot(String),
     SelectItem(ItemRef),
+    /// Open or close the window that shows the selected item's model.
+    ShowModel(bool),
     /// Open the mod with this id in the mod editor.
     EditMod(String),
     /// The selected item in the mod editor.
@@ -147,6 +151,9 @@ pub fn draw(app: &mut App, root: &mut egui::Ui) -> Vec<Action> {
             Tab::Editor => editor::page(app, ui, &mut actions),
             Tab::Localizations => localizations::page(app, ui, &mut actions),
         });
+    if app.tab == Tab::Editor {
+        model_window::show(app, root, &mut actions);
+    }
     actions
 }
 

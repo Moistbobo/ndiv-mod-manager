@@ -206,7 +206,7 @@ const PAGE_MAX_W: f32 = 1400.0;
 /// The shield's one short card.
 const SHIELD_MAX_W: f32 = 760.0;
 
-fn item_name<'a>(app: &'a App, item: &'a ItemRef) -> &'a str {
+pub(super) fn item_name<'a>(app: &'a App, item: &'a ItemRef) -> &'a str {
     let name = match app.editor.get(item) {
         Some(open) => open.doc.text("name"),
         None => app.editor.names.get(item).map_or("", String::as_str),
@@ -350,7 +350,7 @@ pub fn page(app: &mut App, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
         None => return,
     };
 
-    bar(ui, open, author_dirty, actions);
+    bar(ui, open, author_dirty, app.model_window.open, actions);
     egui::ScrollArea::vertical()
         .id_salt(&item)
         .auto_shrink(false)
@@ -468,7 +468,13 @@ fn feel_cards(
     });
 }
 
-fn bar(ui: &mut egui::Ui, open: &Open, author_dirty: bool, actions: &mut Vec<Action>) {
+fn bar(
+    ui: &mut egui::Ui,
+    open: &Open,
+    author_dirty: bool,
+    model_shown: bool,
+    actions: &mut Vec<Action>,
+) {
     let dirty = open.dirty() || author_dirty;
     let pal = Palette::of(ui);
     let frame = egui::Frame::new()
@@ -491,6 +497,13 @@ fn bar(ui: &mut egui::Ui, open: &Open, author_dirty: bool, actions: &mut Vec<Act
                     .clicked()
                 {
                     actions.push(Action::DiscardItem);
+                }
+                ui.separator();
+                if ui
+                    .selectable_label(model_shown, text::preview_model())
+                    .clicked()
+                {
+                    actions.push(Action::ShowModel(!model_shown));
                 }
                 ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                     let edited = matches!(open.backup, Backup::Edited { .. });

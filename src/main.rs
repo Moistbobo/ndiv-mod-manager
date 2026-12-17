@@ -110,6 +110,7 @@ fn main() -> eframe::Result {
             ui::theme::install(&cc.egui_ctx);
             ui::theme::apply(&cc.egui_ctx, app.config.theme);
             app.pane.preview.render_state = cc.wgpu_render_state.clone();
+            app.model_window.preview.render_state = cc.wgpu_render_state.clone();
             app.start_watch(cc.egui_ctx.clone());
             Ok(Box::new(app))
         }),
@@ -153,6 +154,7 @@ struct App {
     tab: Tab,
     pane: ui::PilotPane,
     editor: ui::EditorPane,
+    model_window: ui::ModelWindow,
     mod_selection: ui::Selection,
     pilot_selection: ui::Selection,
     localization_list: Vec<Localization>,
@@ -232,6 +234,7 @@ impl App {
             tab: Tab::Mods,
             pane: ui::PilotPane::default(),
             editor: ui::EditorPane::default(),
+            model_window: ui::ModelWindow::default(),
             mod_selection: ui::Selection::default(),
             pilot_selection: ui::Selection::default(),
             localization_list: Vec::new(),
@@ -1161,6 +1164,7 @@ impl App {
                 let backups = self.backups();
                 self.editor.select(item, &self.mods, &backups);
             }
+            Action::ShowModel(open) => self.model_window.open = open,
             Action::SaveItem => self.write_item(ItemWrite::Draft),
             Action::PickSound(key) => self.pick_sound(key),
             Action::SetRpm(rpm) => {

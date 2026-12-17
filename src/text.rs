@@ -255,6 +255,8 @@ fixed! {
     model_no_triangles: "the model has no triangles", "模型中没有三角形", "模型中沒有三角形", "モデルに三角形がありません";
 
     // The mod editor.
+    preview_model: "Preview model", "预览模型", "預覽模型", "モデルをプレビュー";
+    no_weapon_model: "No .glb to show. The mod may ship only Godot's imported model.", "没有可显示的 .glb。此模组可能只包含 Godot 导入后的模型。", "沒有可顯示的 .glb。此模組可能只包含 Godot 匯入後的模型。", "表示できる .glb がありません。このMODには Godot でインポート済みのモデルしかない可能性があります。";
     editor_filter: "Filter by mod or weapon…", "按模组或武器筛选…", "依模組或武器篩選…", "MOD名や武器名で絞り込み…";
     badge_gun: "GUN", "枪械", "槍械", "銃";
     badge_shield: "SHIELD", "盾牌", "盾牌", "シールド";

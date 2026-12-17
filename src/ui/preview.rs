@@ -2,7 +2,6 @@
 //! own wgpu device into a texture that egui shows as an image. It redraws only when the view changes.
 
 use ndiv_mod_manager::text;
-use std::path::PathBuf;
 use std::sync::mpsc::{Receiver, TryRecvError, channel};
 use std::time::SystemTime;
 
@@ -12,7 +11,7 @@ use eframe::wgpu;
 use eframe::wgpu::util::DeviceExt;
 use glam::camera::rh::{proj, view};
 use glam::{Quat, Vec3};
-use ndiv_mod_manager::model::{self, Model, Texture};
+use ndiv_mod_manager::model::{self, Model, Source, Texture};
 
 use super::theme::Palette;
 
@@ -61,13 +60,29 @@ fn fs(in: Out) -> @location(0) vec4<f32> {
 "#;
 
 #[derive(Debug, Clone, Copy, PartialEq)]
-struct Camera {
+pub struct Camera {
     yaw: f32,
     pitch: f32,
     /// Times the distance that fits the whole model.
     zoom: f32,
     /// Offset of the point looked at, along the screen's right and up.
     pan: Vec2,
+}
+
+impl Camera {
+    /// A gun's barrel runs along -Z, so this looks at its side, a little from the front.
+    pub const GUN: Self = Self {
+        yaw: 1.9,
+        pitch: 0.2,
+        zoom: 1.0,
+        pan: Vec2::ZERO,
+    };
+    pub const SHIELD: Self = Self {
+        yaw: 2.6,
+        pitch: 0.1,
+        zoom: 1.0,
+        pan: Vec2::ZERO,
+    };
 }
 
 impl Default for Camera {
@@ -116,10 +131,12 @@ struct Target {
 pub struct Preview {
     /// Set once the window exists; `None` leaves the view blank.
     pub render_state: Option<RenderState>,
-    /// The file on show and when it was written, so a rebuilt model loads again.
-    file: Option<(PathBuf, Option<SystemTime>)>,
+    /// The model on show and when its file was written, so a rebuilt model loads again.
+    file: Option<(Source, Option<SystemTime>)>,
     state: State,
     camera: Camera,
+    /// Where a reset puts the camera.
+    home: Camera,
     pipeline: Option<Pipeline>,
     target: Option<Target>,
     /// What the target holds; `None` when it must be drawn again.
@@ -133,6 +150,7 @@ impl Default for Preview {
             file: None,
             state: State::Empty,
             camera: Camera::default(),
+            home: Camera::default(),
             pipeline: None,
             target: None,
             drawn: None,
@@ -142,13 +160,18 @@ impl Default for Preview {
 
 impl Preview {
     pub fn reset_camera(&mut self) {
-        self.camera = Camera::default();
+        self.camera = self.home;
+    }
+
+    pub fn set_home(&mut self, home: Camera) {
+        self.home = home;
+        self.camera = home;
     }
 
     /// Starts loading `file` unless it is already the one on show.
-    pub fn sync(&mut self, file: Option<PathBuf>, ctx: &egui::Context) {
+    pub fn sync(&mut self, file: Option<Source>, ctx: &egui::Context) {
         let file = file.map(|f| {
-            let written = std::fs::metadata(&f).and_then(|m| m.modified()).ok();
+            let written = std::fs::metadata(f.file()).and_then(|m| m.modified()).ok();
             (f, written)
         });
         if file == self.file {
@@ -156,7 +179,7 @@ impl Preview {
         }
         self.file = file;
         self.drawn = None;
-        let Some((path, _)) = self.file.clone() else {
+        let Some((source, _)) = self.file.clone() else {
             self.state = State::Empty;
             return;
         };
@@ -165,7 +188,7 @@ impl Preview {
         self.state = State::Loading(rx);
         let ctx = ctx.clone();
         std::thread::spawn(move || {
-            let _ = tx.send(model::load(&path));
+            let _ = tx.send(model::load(&source));
             ctx.request_repaint();
         });
     }
@@ -194,7 +217,7 @@ impl Preview {
 
     /// Fills `size` with the view and handles the camera: drag to rotate, scroll to zoom,
     /// right-drag to pan, double-click to reset.
-    pub fn show(&mut self, ui: &mut egui::Ui, size: Vec2) {
+    pub fn show(&mut self, ui: &mut egui::Ui, size: Vec2, missing: &str) {
         let pal = Palette::of(ui);
         self.receive();
         let (rect, resp) = ui.allocate_exact_size(size, Sense::click_and_drag());
@@ -211,7 +234,7 @@ impl Preview {
         };
         let scene = match &self.state {
             State::Ready(scene) => scene,
-            State::Empty => return message(ui, text::no_model_file().into(), pal.dim),
+            State::Empty => return message(ui, missing.into(), pal.dim),
             State::Loading(_) => return message(ui, text::loading().into(), pal.dim),
             State::Failed(e) => {
                 return message(ui, text::cant_show_model(e), pal.danger);
@@ -235,7 +258,7 @@ impl Preview {
             self.camera.zoom = (self.camera.zoom * (-scroll * 0.002).exp()).clamp(0.08, 3.0);
         }
         if resp.double_clicked() {
-            self.camera = Camera::default();
+            self.camera = self.home;
         }
 
         let Some(rs) = self.render_state.clone() else {

@@ -9,6 +9,7 @@ use ndiv_mod_manager::equipment::{
     self, Backup, Backups, Document, ItemRef, Kind, ManifestEdit, STATS,
 };
 use ndiv_mod_manager::limits::{Limits, StatLimit};
+use ndiv_mod_manager::model::Source;
 use ndiv_mod_manager::store::{Store, StoreMod};
 
 const GUN: &str = "data/equipment/guns/g.json";
@@ -415,5 +416,25 @@ fn the_author_and_game_version_are_written_into_mod_json_and_nothing_else_change
         f.backups.edit_manifest(&m, version).unwrap();
         assert_eq!(fs::read(&m.path).ok(), written);
         assert_eq!(fs::metadata(&m.path).unwrap().modified().unwrap(), modified);
+    }
+}
+
+#[test]
+fn a_model_is_found_in_the_mod_then_in_the_modding_kit() {
+    let f = fixture();
+    let game = f.tmp.path().join("game");
+    let kit = game.join("mods/MODDING_KIT/game_files/assets");
+    fs::create_dir_all(&kit).unwrap();
+    fs::write(kit.join("base.glb"), b"glTF").unwrap();
+    for id in ["zipmod", "foldermod"] {
+        let (m, item) = f.get(id);
+        let find = |model: &str| equipment::model_source(&m, model, Some(&game)).unwrap();
+        let own = find(&format!("res://{}", item.rel)).unwrap();
+        assert!(own.file().starts_with(&m.path), "{id}: {own:?}");
+        let games = find("res://assets/base.glb").unwrap();
+        assert_eq!(games, Source::File(kit.join("base.glb")));
+        for none in ["", "res://assets/missing.glb", "res://../base.glb"] {
+            assert_eq!(find(none), None, "{id}: {none}");
+        }
     }
 }

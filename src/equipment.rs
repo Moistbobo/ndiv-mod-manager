@@ -6,7 +6,7 @@ use crate::text;
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::io::{Read, Write};
-use std::path::{Path, PathBuf};
+use std::path::{Component, Path, PathBuf};
 
 use serde::Serialize;
 use serde_json::{Map, Value};
@@ -14,6 +14,7 @@ use serde_json::{Map, Value};
 use crate::error::{Error, Result};
 use crate::game;
 use crate::limits::Limits;
+use crate::model::Source;
 use crate::sound;
 use crate::store::{ModKind, StoreMod};
 
@@ -324,6 +325,38 @@ pub fn read(m: &StoreMod, rel: &str) -> Result<Vec<u8>> {
             Ok(bytes)
         }
     }
+}
+
+/// The `.glb` an item's "model" names: the mod's own, else the game's copy in the modding kit.
+/// `None` when neither has it, as with a mod that ships only Godot's imported model.
+pub fn model_source(m: &StoreMod, model: &str, game_dir: Option<&Path>) -> Result<Option<Source>> {
+    let Some(rel) = model.strip_prefix("res://") else {
+        return Ok(None);
+    };
+    // The name comes from the mod, so it must not lead out of it.
+    if !Path::new(rel)
+        .components()
+        .all(|c| matches!(c, Component::Normal(_)))
+    {
+        return Ok(None);
+    }
+    let own = match m.kind {
+        ModKind::Folder => Some(m.path.join(rel))
+            .filter(|p| p.is_file())
+            .map(Source::File),
+        ModKind::Zip => m
+            .list_files()?
+            .iter()
+            .any(|f| f == rel)
+            .then(|| Source::Zipped {
+                zip: m.path.clone(),
+                entry: rel.to_owned(),
+            }),
+    };
+    Ok(own.or_else(|| {
+        let games = game::modding_kit_files(game_dir?).join(rel);
+        games.is_file().then_some(Source::File(games))
+    }))
 }
 
 fn open_zip(path: &Path) -> Result<zip::ZipArchive<fs::File>> {
