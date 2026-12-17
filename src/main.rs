@@ -12,6 +12,7 @@ use ndiv_mod_manager::conflict::{self, Conflict};
 use ndiv_mod_manager::deploy::Deployment;
 use ndiv_mod_manager::equipment::{self, Backup, Backups};
 use ndiv_mod_manager::link::LinkKind;
+use ndiv_mod_manager::localizations::{self, Localization, LocalizationState, Localizations};
 use ndiv_mod_manager::pilots::{Pilot, PilotState, Pilots};
 use ndiv_mod_manager::profiles::Profiles;
 use ndiv_mod_manager::sound;
@@ -29,6 +30,7 @@ enum Tab {
     Mods,
     Pilots,
     Editor,
+    Localizations,
 }
 
 /// How often the game-running check repeats, which is also how often a waiting update retries.
@@ -45,7 +47,7 @@ struct PendingDelete {
 }
 
 struct DeleteItem {
-    /// A mod's entry name, or a pilot's lower case name.
+    /// A mod's entry name, or a pilot's or translation's lower case name.
     key: String,
     name: String,
     /// What will be removed from disk, for the user to read.
@@ -148,6 +150,9 @@ struct App {
     editor: ui::EditorPane,
     mod_selection: ui::Selection,
     pilot_selection: ui::Selection,
+    localization_list: Vec<Localization>,
+    localization_filter: String,
+    localization_selection: ui::Selection,
     /// Set while the delete dialog is open.
     pending_delete: Option<PendingDelete>,
     /// The installed game's version, from its changelog.
@@ -217,6 +222,9 @@ impl App {
             editor: ui::EditorPane::default(),
             mod_selection: ui::Selection::default(),
             pilot_selection: ui::Selection::default(),
+            localization_list: Vec::new(),
+            localization_filter: String::new(),
+            localization_selection: ui::Selection::default(),
             pending_delete: None,
             game_version: None,
             settings_open: false,
@@ -245,9 +253,22 @@ impl App {
         ))
     }
 
+    fn localizations(&self) -> Option<Localizations> {
+        let game_dir = self.config.game_dir.as_deref()?;
+        Some(Localizations::new(
+            self.config.localizations_dir(&self.paths),
+            game_dir,
+            &self.paths.localization_journal,
+        ))
+    }
+
     fn recover(&mut self) {
         let pilots = self.pilots().map(|p| p.deployment());
-        for dep in [self.deployment(), pilots].into_iter().flatten() {
+        let translations = self.localizations().map(|l| l.deployment());
+        for dep in [self.deployment(), pilots, translations]
+            .into_iter()
+            .flatten()
+        {
             self.roll_back(&dep);
         }
     }
@@ -348,10 +369,11 @@ impl App {
         }
         self.refresh_deployed();
         self.refresh_pilots();
+        self.refresh_localizations();
         self.sync_editor();
     }
 
-    /// Dates the mods and pilots seen for the first time.
+    /// Dates the mods, pilots and translations seen for the first time.
     fn record_added(&mut self) {
         let Some(added) = &mut self.added else { return };
         let mut changed = false;
@@ -361,12 +383,15 @@ impl App {
         for p in &self.pilot_list {
             changed |= added::record(&mut added.pilots, &p.name.to_lowercase(), &p.path);
         }
+        for l in &self.localization_list {
+            changed |= added::record(&mut added.localizations, &l.name.to_lowercase(), &l.path);
+        }
         if changed && let Err(e) = config::save(&self.paths.added, added) {
             self.fail(e);
         }
     }
 
-    /// The Refresh button: reads the game, mods and pilots folders again. It links and unlinks
+    /// The Refresh button: reads the game, mods, pilots and translations folders again. It links and unlinks
     /// nothing.
     fn refresh_all(&mut self) {
         self.errors.clear();
@@ -381,11 +406,14 @@ impl App {
         self.read_game_version();
         self.running = self.game_running();
         self.refresh();
-        // The poll only logs these two, so that they don't repeat on screen.
+        // The poll only logs these three, so that they don't repeat on screen.
         if let Err(e) = self.try_refresh_deployed() {
             self.fail(e);
         }
         if let Err(e) = self.try_refresh_pilots() {
+            self.fail(e);
+        }
+        if let Err(e) = self.try_refresh_localizations() {
             self.fail(e);
         }
         if self.watcher.is_none() {
@@ -416,6 +444,106 @@ impl App {
         self.record_added();
         self.sync_pane();
         Ok(())
+    }
+
+    /// Like `refresh_pilots`: the player can put files in the game's folder by hand.
+    fn refresh_localizations(&mut self) {
+        if let Err(e) = self.try_refresh_localizations() {
+            log::warn!("localizations: {e}");
+        }
+    }
+
+    fn try_refresh_localizations(&mut self) -> ndiv_mod_manager::Result<()> {
+        self.localization_list = match self.localizations() {
+            Some(l) => l.list()?,
+            None => Vec::new(),
+        };
+        self.record_added();
+        Ok(())
+    }
+
+    fn set_localizations(&mut self, names: &[String], on: bool) {
+        self.errors.clear();
+        if self.game_running() {
+            return self.fail(text::close_before_translations());
+        }
+        let Some(localizations) = self.localizations() else {
+            return self.fail(ndiv_mod_manager::Error::GameNotFound);
+        };
+        let changing: Vec<String> = self
+            .localization_list
+            .iter()
+            .filter(|l| (l.state != LocalizationState::Off) != on && names.contains(&l.name))
+            .map(|l| l.name.clone())
+            .collect();
+        let mut done = 0;
+        for name in changing {
+            match localizations.set(&name, on) {
+                Ok(()) => done += 1,
+                Err(e) => self.fail(e),
+            }
+        }
+        if done > 0 {
+            self.note(if on {
+                text::translations_in(done)
+            } else {
+                text::translations_out(done)
+            });
+        }
+        self.refresh_localizations();
+    }
+
+    fn delete_localizations(&mut self, items: &[DeleteItem]) {
+        let Some(localizations) = self.localizations() else {
+            return self.fail(ndiv_mod_manager::Error::GameNotFound);
+        };
+        let mut deleted = 0;
+        for item in items {
+            if let Err(e) = localizations.delete(&item.name) {
+                self.fail(e);
+                continue;
+            }
+            deleted += 1;
+            log::info!("deleted translation {}", item.name);
+            if let Some(added) = &mut self.added {
+                added.localizations.remove(&item.key);
+            }
+        }
+        self.save_added();
+        self.refresh_localizations();
+        if deleted > 0 {
+            self.note(text::deleted_translations(deleted));
+        }
+    }
+
+    fn add_translation(&mut self, path: &Path) {
+        let Some(localizations) = self.localizations() else {
+            return self.fail(ndiv_mod_manager::Error::GameNotFound);
+        };
+        match localizations.add(path) {
+            Ok((name, false)) => self.note(text::added_translation(&name)),
+            Ok((name, true)) => {
+                self.note(text::updated_translation(&name));
+                // A running game keeps what it has; the next switch or drop relinks it.
+                if !self.game_running()
+                    && let Err(e) = localizations.sync()
+                {
+                    self.fail(e);
+                }
+            }
+            Err(e) => self.fail(e),
+        }
+        self.refresh_localizations();
+    }
+
+    fn set_localizations_source(&mut self, source: Option<PathBuf>) {
+        let in_game = self.config.game_dir.as_deref().map(game::translations_dir);
+        if source.is_some() && source == in_game {
+            return self.fail(text::games_own_translations_folder());
+        }
+        self.config.localizations_source = source;
+        self.save_config();
+        self.refresh_localizations();
     }
 
     fn sync_pane(&mut self) {
@@ -627,6 +755,27 @@ impl App {
                 }
             }
             Tab::Editor => {}
+            Tab::Localizations => {
+                let Some(localizations) = self.localizations() else {
+                    return self.fail(ndiv_mod_manager::Error::GameNotFound);
+                };
+                let listed: Vec<String> = self
+                    .localization_list
+                    .iter()
+                    .filter(|l| keys.contains(&l.name.to_lowercase()))
+                    .map(|l| l.name.clone())
+                    .collect();
+                for name in listed {
+                    match localizations.files(&name) {
+                        Ok(paths) => items.push(DeleteItem {
+                            key: name.to_lowercase(),
+                            name,
+                            paths,
+                        }),
+                        Err(e) => self.fail(e),
+                    }
+                }
+            }
             Tab::Pilots => {
                 let Some(pilots) = self.pilots() else {
                     return self.fail(ndiv_mod_manager::Error::GameNotFound);
@@ -666,6 +815,7 @@ impl App {
         match pending.tab {
             Tab::Mods => self.delete_mods(&pending.items),
             Tab::Pilots => self.delete_pilots(&pending.items),
+            Tab::Localizations => self.delete_localizations(&pending.items),
             Tab::Editor => {}
         }
     }
@@ -799,6 +949,10 @@ impl App {
                     .iter()
                     .any(|m| e.eq_ignore_ascii_case(m))
             });
+        if localizations::is_translation(path) {
+            self.tab = Tab::Localizations;
+            return self.add_translation(path);
+        }
         self.tab = if is_model { Tab::Pilots } else { Tab::Mods };
         if is_model {
             match self.pilots().map(|p| p.add(path)) {
@@ -1012,6 +1166,16 @@ impl App {
                 }
             }
             Action::DefaultPilotsSource => self.set_pilots_source(None),
+            Action::SetLocalizations(names, on) => self.set_localizations(&names, on),
+            Action::PickLocalizationsSource => {
+                if let Some(dir) = rfd::FileDialog::new()
+                    .set_title(text::choose_translations_dialog())
+                    .pick_folder()
+                {
+                    self.set_localizations_source(Some(dir));
+                }
+            }
+            Action::DefaultLocalizationsSource => self.set_localizations_source(None),
             Action::Launch => {
                 self.errors.clear();
                 self.launch();
@@ -1061,6 +1225,7 @@ impl App {
             self.read_game_version();
             self.refresh_deployed();
             self.refresh_pilots();
+            self.refresh_localizations();
         } else {
             self.fail(text::exe_not_there(game::EXE_NAME));
         }
@@ -1089,6 +1254,7 @@ impl eframe::App for App {
         if self.last_poll.elapsed() >= WAIT_POLL {
             self.try_auto_sync();
             self.refresh_pilots();
+            self.refresh_localizations();
         }
         ui.request_repaint_after(WAIT_POLL);
 

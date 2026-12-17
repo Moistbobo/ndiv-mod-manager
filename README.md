@@ -146,6 +146,17 @@ The side panel shows the pilot you clicked last:
 The game's custom pilot folders aren't documented in the modding kit, so a game update may change
 them. This was written against 0.7.3.
 
+### Localizations
+
+The **Localizations** tab holds your `.po` translations of the game (0.7.6 or newer). Set their
+folder in the settings (the gear), or drop a `.po` onto the window.
+
+- A tick puts the file in the game's `user-dropbox` folder. The game must be closed. Then pick the
+  language in the game, under SETTINGS > GAMEPLAY > LANGUAGE.
+- A file you put in `user-dropbox` yourself shows **ADDED IN GAME**. Unticking it moves it into your
+  localizations folder. Your music in the same folder is not touched.
+- Dropping a file with the same name as one in the list replaces it.
+
 ### Deleting
 
 **Delete** in the right-click menu can't be undone: nothing goes to the Recycle Bin. It needs the
@@ -241,6 +252,7 @@ to the table under [Versions](#versions).
 | `deploy.rs` | Plans the links (a pure function), then applies them through the journal |
 | `link.rs` | Junctions, hard links and copies, and recognising them later |
 | `pilots.rs` | Listing custom pilots and switching them on and off |
+| `localizations.rs` | Listing `.po` translations and switching them on and off |
 | `equipment.rs` | Reading, changing and saving gun and shield files |
 | `sound.rs` | Checking a sound file before it goes into a mod |
 | `conflict.rs` | Files replaced by more than one mod |

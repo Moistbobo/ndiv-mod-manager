@@ -4,6 +4,7 @@
 mod editor;
 pub mod fonts;
 pub mod icon;
+mod localizations;
 mod pilot_pane;
 mod pilots;
 mod portrait;
@@ -24,6 +25,7 @@ use ndiv_mod_manager::deploy;
 use ndiv_mod_manager::equipment::ItemRef;
 use ndiv_mod_manager::game;
 use ndiv_mod_manager::link::LinkKind;
+use ndiv_mod_manager::localizations::LocalizationState;
 use ndiv_mod_manager::pilots::PilotState;
 use ndiv_mod_manager::text;
 
@@ -50,7 +52,7 @@ pub enum Action {
     /// Pilot names to switch on or off.
     SetPilots(Vec<String>, bool),
     OpenLocation(PathBuf),
-    /// Mod entry names, or pilot keys, on the given page.
+    /// Mod entry names, or pilot or translation keys, on the given page.
     AskDelete(Tab, Vec<String>),
     ConfirmDelete,
     CancelDelete,
@@ -70,6 +72,10 @@ pub enum Action {
     RevertBackground,
     PickPilotsSource,
     DefaultPilotsSource,
+    /// Translation file names to switch on or off.
+    SetLocalizations(Vec<String>, bool),
+    PickLocalizationsSource,
+    DefaultLocalizationsSource,
     Launch,
     SetTheme(ThemeChoice),
     SetLanguage(LanguageChoice),
@@ -124,6 +130,8 @@ pub fn draw(app: &mut App, root: &mut egui::Ui) -> Vec<Action> {
                 .frame(page)
                 .show(root, |ui| editor::list(app, ui, &mut actions));
         }
+        // The list has nothing to put beside it.
+        Tab::Localizations => {}
     }
     egui::CentralPanel::default()
         .frame(page)
@@ -131,6 +139,7 @@ pub fn draw(app: &mut App, root: &mut egui::Ui) -> Vec<Action> {
             Tab::Mods => mod_list(app, ui, &mut actions),
             Tab::Pilots => pilots::page(app, ui, &mut actions),
             Tab::Editor => editor::page(app, ui, &mut actions),
+            Tab::Localizations => localizations::page(app, ui, &mut actions),
         });
     actions
 }
@@ -180,9 +189,18 @@ fn top_bar(app: &App, root: &mut egui::Ui, actions: &mut Vec<Action>) {
                     .iter()
                     .filter(|p| p.state != PilotState::Off)
                     .count();
+                let translations_on = app
+                    .localization_list
+                    .iter()
+                    .filter(|l| l.state != LocalizationState::Off)
+                    .count();
                 for (tab, label) in [
                     (Tab::Mods, text::tab_mods(app.mods.len())),
                     (Tab::Pilots, text::tab_pilots(on, app.pilot_list.len())),
+                    (
+                        Tab::Localizations,
+                        text::tab_localizations(translations_on, app.localization_list.len()),
+                    ),
                     (
                         Tab::Editor,
                         if app.editor.has_unsaved() {
@@ -271,132 +289,162 @@ fn settings(app: &App, root: &egui::Ui, actions: &mut Vec<Action>) {
             });
             ui.add_space(6.0);
 
-            let path_label = |ui: &mut egui::Ui, text: String, color| {
-                egui::Frame::new()
-                    .fill(ui.visuals().panel_fill)
-                    .stroke(Stroke::new(1.0, pal.line))
-                    .corner_radius(3)
-                    .inner_margin(egui::Margin::symmetric(8, 5))
-                    .show(ui, |ui| {
-                        ui.set_width(ui.available_width());
-                        ui.add(
-                            egui::Label::new(
-                                RichText::new(text).monospace().size(12.0).color(color),
-                            )
-                            .wrap(),
-                        );
+            // A short window scrolls the settings and keeps Done in view.
+            let room = ui.ctx().content_rect().height() - 160.0;
+            egui::ScrollArea::vertical()
+                .max_height(room)
+                .show(ui, |ui| {
+                    let path_label = |ui: &mut egui::Ui, text: String, color| {
+                        egui::Frame::new()
+                            .fill(ui.visuals().panel_fill)
+                            .stroke(Stroke::new(1.0, pal.line))
+                            .corner_radius(3)
+                            .inner_margin(egui::Margin::symmetric(8, 5))
+                            .show(ui, |ui| {
+                                ui.set_width(ui.available_width());
+                                ui.add(
+                                    egui::Label::new(
+                                        RichText::new(text).monospace().size(12.0).color(color),
+                                    )
+                                    .wrap(),
+                                );
+                            });
+                    };
+
+                    caps_label(ui, text::game_folder());
+                    match &app.config.game_dir {
+                        Some(dir) => path_label(ui, dir.display().to_string(), pal.text),
+                        None => path_label(ui, text::not_found_yet().into(), pal.warn),
+                    }
+                    ui.horizontal(|ui| {
+                        if ui
+                            .button(text::change())
+                            .on_hover_text(text::game_folder_hover())
+                            .clicked()
+                        {
+                            actions.push(Action::PickGameDir);
+                        }
+                        if app.config.game_dir.is_some() {
+                            let version = app.game_version.as_deref().unwrap_or(text::unknown());
+                            ui.label(RichText::new(text::game_version_is(version)).color(pal.dim));
+                        }
                     });
-            };
+                    ui.add_space(10.0);
 
-            caps_label(ui, text::game_folder());
-            match &app.config.game_dir {
-                Some(dir) => path_label(ui, dir.display().to_string(), pal.text),
-                None => path_label(ui, text::not_found_yet().into(), pal.warn),
-            }
-            ui.horizontal(|ui| {
-                if ui
-                    .button(text::change())
-                    .on_hover_text(text::game_folder_hover())
-                    .clicked()
-                {
-                    actions.push(Action::PickGameDir);
-                }
-                if app.config.game_dir.is_some() {
-                    let version = app.game_version.as_deref().unwrap_or(text::unknown());
-                    ui.label(RichText::new(text::game_version_is(version)).color(pal.dim));
-                }
-            });
-            ui.add_space(10.0);
+                    caps_label(ui, text::mods_folder());
+                    path_label(ui, app.store.root().display().to_string(), pal.text);
+                    ui.horizontal(|ui| {
+                        if ui
+                            .button(text::change())
+                            .on_hover_text(text::mods_folder_hover())
+                            .clicked()
+                        {
+                            actions.push(Action::PickModsSource);
+                        }
+                        if ui
+                            .add_enabled(
+                                app.config.mods_source.is_some(),
+                                egui::Button::new(text::use_default()),
+                            )
+                            .on_hover_text(text::default_mods_hover())
+                            .clicked()
+                        {
+                            actions.push(Action::DefaultModsSource);
+                        }
+                    });
+                    ui.add_space(10.0);
 
-            caps_label(ui, text::mods_folder());
-            path_label(ui, app.store.root().display().to_string(), pal.text);
-            ui.horizontal(|ui| {
-                if ui
-                    .button(text::change())
-                    .on_hover_text(text::mods_folder_hover())
-                    .clicked()
-                {
-                    actions.push(Action::PickModsSource);
-                }
-                if ui
-                    .add_enabled(
-                        app.config.mods_source.is_some(),
-                        egui::Button::new(text::use_default()),
-                    )
-                    .on_hover_text(text::default_mods_hover())
-                    .clicked()
-                {
-                    actions.push(Action::DefaultModsSource);
-                }
-            });
-            ui.add_space(10.0);
+                    caps_label(ui, text::pilots_folder());
+                    let pilots = app.config.pilots_dir(&app.paths);
+                    path_label(ui, pilots.display().to_string(), pal.text);
+                    ui.horizontal(|ui| {
+                        if ui
+                            .button(text::change())
+                            .on_hover_text(text::pilots_folder_hover())
+                            .clicked()
+                        {
+                            actions.push(Action::PickPilotsSource);
+                        }
+                        if ui
+                            .add_enabled(
+                                app.config.pilots_source.is_some(),
+                                egui::Button::new(text::use_default()),
+                            )
+                            .on_hover_text(text::default_pilots_hover())
+                            .clicked()
+                        {
+                            actions.push(Action::DefaultPilotsSource);
+                        }
+                    });
+                    ui.add_space(10.0);
 
-            caps_label(ui, text::pilots_folder());
-            let pilots = app.config.pilots_dir(&app.paths);
-            path_label(ui, pilots.display().to_string(), pal.text);
-            ui.horizontal(|ui| {
-                if ui
-                    .button(text::change())
-                    .on_hover_text(text::pilots_folder_hover())
-                    .clicked()
-                {
-                    actions.push(Action::PickPilotsSource);
-                }
-                if ui
-                    .add_enabled(
-                        app.config.pilots_source.is_some(),
-                        egui::Button::new(text::use_default()),
-                    )
-                    .on_hover_text(text::default_pilots_hover())
-                    .clicked()
-                {
-                    actions.push(Action::DefaultPilotsSource);
-                }
-            });
-            ui.add_space(10.0);
+                    caps_label(ui, text::translations_folder());
+                    let translations = app.config.localizations_dir(&app.paths);
+                    path_label(ui, translations.display().to_string(), pal.text);
+                    ui.horizontal(|ui| {
+                        if ui
+                            .button(text::change())
+                            .on_hover_text(text::translations_folder_hover())
+                            .clicked()
+                        {
+                            actions.push(Action::PickLocalizationsSource);
+                        }
+                        if ui
+                            .add_enabled(
+                                app.config.localizations_source.is_some(),
+                                egui::Button::new(text::use_default()),
+                            )
+                            .on_hover_text(text::default_translations_hover())
+                            .clicked()
+                        {
+                            actions.push(Action::DefaultLocalizationsSource);
+                        }
+                    });
+                    ui.add_space(10.0);
 
-            caps_label(ui, text::theme());
-            ui.horizontal(|ui| {
-                for (choice, label) in [
-                    (ThemeChoice::System, text::theme_system()),
-                    (ThemeChoice::Light, text::theme_light()),
-                    (ThemeChoice::Dark, text::theme_dark()),
-                ] {
-                    if ui
-                        .selectable_label(app.config.theme == choice, label)
-                        .clicked()
-                        && app.config.theme != choice
-                    {
-                        actions.push(Action::SetTheme(choice));
-                    }
-                }
-            });
-            ui.add_space(10.0);
+                    caps_label(ui, text::theme());
+                    ui.horizontal(|ui| {
+                        for (choice, label) in [
+                            (ThemeChoice::System, text::theme_system()),
+                            (ThemeChoice::Light, text::theme_light()),
+                            (ThemeChoice::Dark, text::theme_dark()),
+                        ] {
+                            if ui
+                                .selectable_label(app.config.theme == choice, label)
+                                .clicked()
+                                && app.config.theme != choice
+                            {
+                                actions.push(Action::SetTheme(choice));
+                            }
+                        }
+                    });
+                    ui.add_space(10.0);
 
-            caps_label(ui, text::language());
-            ui.horizontal(|ui| {
-                for (choice, label) in [
-                    (LanguageChoice::System, text::language_system()),
-                    (LanguageChoice::En, "English"),
-                    (LanguageChoice::ZhHans, "简体中文"),
-                    (LanguageChoice::ZhHant, "繁體中文"),
-                    (LanguageChoice::Ja, "日本語"),
-                ] {
-                    if ui
-                        .selectable_label(app.config.language == choice, label)
-                        .clicked()
-                        && app.config.language != choice
-                    {
-                        actions.push(Action::SetLanguage(choice));
-                    }
-                }
-            });
-            ui.add_space(10.0);
-            ui.label(
-                RichText::new(text::manager_version(env!("CARGO_PKG_VERSION")))
-                    .color(pal.dim)
-                    .size(12.0),
-            );
+                    caps_label(ui, text::language());
+                    ui.horizontal(|ui| {
+                        for (choice, label) in [
+                            (LanguageChoice::System, text::language_system()),
+                            (LanguageChoice::En, "English"),
+                            (LanguageChoice::ZhHans, "简体中文"),
+                            (LanguageChoice::ZhHant, "繁體中文"),
+                            (LanguageChoice::Ja, "日本語"),
+                        ] {
+                            if ui
+                                .selectable_label(app.config.language == choice, label)
+                                .clicked()
+                                && app.config.language != choice
+                            {
+                                actions.push(Action::SetLanguage(choice));
+                            }
+                        }
+                    });
+                    ui.add_space(10.0);
+                    ui.label(
+                        RichText::new(text::manager_version(env!("CARGO_PKG_VERSION")))
+                            .color(pal.dim)
+                            .size(12.0),
+                    );
+                });
             ui.add_space(12.0);
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                 if widgets::primary_button(ui, text::done(), true).clicked() {
@@ -424,6 +472,7 @@ fn delete_dialog(app: &App, root: &egui::Ui, actions: &mut Vec<Action>) {
         ([one], _) => text::delete_one(&one.name),
         (many, Tab::Mods | Tab::Editor) => text::delete_mods_q(many.len()),
         (many, Tab::Pilots) => text::delete_pilots_q(many.len()),
+        (many, Tab::Localizations) => text::delete_translations_q(many.len()),
     };
     let response = egui::Modal::new(egui::Id::unique("delete"))
         .frame(frame)

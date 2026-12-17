@@ -72,6 +72,16 @@ pub fn new_pilot_record(name: &str) -> String {
     )
 }
 
+/// From 0.7.6 (CHANGELOG.txt): a `.po` file here can be picked under SETTINGS > GAMEPLAY >
+/// LANGUAGE. The folder also holds the player's own music.
+pub const TRANSLATIONS_DIR: &str = "user-dropbox";
+pub const TRANSLATION_EXTENSION: &str = "po";
+pub const TRANSLATIONS_SINCE: &str = "0.7.6";
+
+pub fn translations_dir(game_dir: &Path) -> PathBuf {
+    game_dir.join(TRANSLATIONS_DIR)
+}
+
 pub fn pilots_dir(game_dir: &Path) -> PathBuf {
     game_dir.join(PILOTS_DIR)
 }

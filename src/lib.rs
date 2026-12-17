@@ -6,6 +6,7 @@ pub mod equipment;
 pub mod error;
 pub mod game;
 pub mod link;
+pub mod localizations;
 pub mod logger;
 pub mod manifest;
 pub mod model;

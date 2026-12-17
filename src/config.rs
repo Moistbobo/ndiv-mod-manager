@@ -84,6 +84,8 @@ pub struct Config {
     pub mods_source: Option<PathBuf>,
     /// Folder the custom pilots are read from. Unset means `AppPaths::pilots`.
     pub pilots_source: Option<PathBuf>,
+    /// Folder the `.po` translations are read from. Unset means `AppPaths::localizations`.
+    pub localizations_source: Option<PathBuf>,
     /// The ticked mods from before there were profiles. Read once, to make the first profile.
     #[serde(skip_serializing_if = "BTreeSet::is_empty")]
     pub enabled: BTreeSet<String>,
@@ -136,6 +138,7 @@ impl Default for Config {
             game_dir: None,
             mods_source: None,
             pilots_source: None,
+            localizations_source: None,
             enabled: BTreeSet::new(),
             theme: ThemeChoice::System,
             rpm: false,
@@ -156,6 +159,12 @@ impl Config {
             .unwrap_or_else(|| paths.store.clone())
     }
 
+    pub fn localizations_dir(&self, paths: &AppPaths) -> PathBuf {
+        self.localizations_source
+            .clone()
+            .unwrap_or_else(|| paths.localizations.clone())
+    }
+
     pub fn pilots_dir(&self, paths: &AppPaths) -> PathBuf {
         self.pilots_source
             .clone()
@@ -173,6 +182,8 @@ pub struct AppPaths {
     pub store: PathBuf,
     pub pilots: PathBuf,
     pub pilot_journal: PathBuf,
+    pub localizations: PathBuf,
+    pub localization_journal: PathBuf,
     /// What the mod editor keeps to restore an item file.
     pub edit_backups: PathBuf,
     pub log: PathBuf,
@@ -188,6 +199,8 @@ impl AppPaths {
             store: dir.join("store"),
             pilots: dir.join("custom_pilots"),
             pilot_journal: dir.join("deployed_pilots.json"),
+            localizations: dir.join("localizations"),
+            localization_journal: dir.join("deployed_localizations.json"),
             log: dir.join("ndiv_mod_manager.log"),
             edit_backups: dir.join("edit_backups"),
         }
