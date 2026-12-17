@@ -149,6 +149,12 @@ impl EditorPane {
 const ROW_LABEL_W: f32 = 120.0;
 const VALUE_W: f32 = 76.0;
 const NOTE_W: f32 = 108.0;
+/// A gun's cards go side by side from this width; under it, each column would crush its sliders.
+const TWO_COLUMNS_FROM: f32 = 900.0;
+/// Wider than this, the sliders only get harder to use.
+const PAGE_MAX_W: f32 = 1400.0;
+/// The shield's one short card.
+const SHIELD_MAX_W: f32 = 760.0;
 
 fn item_name<'a>(app: &'a App, item: &'a ItemRef) -> &'a str {
     let name = match app.editor.get(item) {
@@ -278,7 +284,11 @@ pub fn page(app: &mut App, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
             egui::Frame::new()
                 .inner_margin(egui::Margin::symmetric(16, 12))
                 .show(ui, |ui| {
-                    ui.set_max_width(760.0);
+                    let room = match item.kind {
+                        Kind::Gun => PAGE_MAX_W,
+                        Kind::Shield => SHIELD_MAX_W,
+                    };
+                    ui.set_max_width(ui.available_width().min(room));
                     ui.spacing_mut().item_spacing.y = 8.0;
                     header(ui, open, &item, &mod_name);
                     if open.backup == Backup::Overwritten {
@@ -300,15 +310,7 @@ pub fn page(app: &mut App, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
                                 note(ui, &text, pal.warn);
                             }
                             summary(ui, &open.doc);
-                            card(ui, "FIREPOWER", |ui| {
-                                stat_rows(ui, &mut open.doc, Group::Firepower)
-                            });
-                            card(ui, "AMMO", |ui| stat_rows(ui, &mut open.doc, Group::Ammo));
-                            card(ui, "HANDLING", |ui| {
-                                stat_rows(ui, &mut open.doc, Group::Handling)
-                            });
-                            card(ui, "FIRE CONTROL", |ui| fire_control(ui, &mut open.doc));
-                            card(ui, "SOUNDS", |ui| sounds(ui, &mut open.doc));
+                            gun_cards(ui, &mut open.doc);
                         }
                         Kind::Shield => card(ui, "SHIELD", |ui| shield(ui, &mut open.doc)),
                     }
@@ -322,6 +324,31 @@ pub fn page(app: &mut App, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
                     );
                 });
         });
+}
+
+fn gun_cards(ui: &mut egui::Ui, doc: &mut Document) {
+    if ui.available_width() < TWO_COLUMNS_FROM {
+        firing_cards(ui, doc);
+        feel_cards(ui, doc);
+        return;
+    }
+    ui.columns(2, |columns| {
+        firing_cards(&mut columns[0], doc);
+        feel_cards(&mut columns[1], doc);
+    });
+}
+
+/// What the gun fires: the left column, or the top of the only one.
+fn firing_cards(ui: &mut egui::Ui, doc: &mut Document) {
+    card(ui, "FIREPOWER", |ui| stat_rows(ui, doc, Group::Firepower));
+    card(ui, "AMMO", |ui| stat_rows(ui, doc, Group::Ammo));
+}
+
+/// How it handles and sounds.
+fn feel_cards(ui: &mut egui::Ui, doc: &mut Document) {
+    card(ui, "HANDLING", |ui| stat_rows(ui, doc, Group::Handling));
+    card(ui, "FIRE CONTROL", |ui| fire_control(ui, doc));
+    card(ui, "SOUNDS", |ui| sounds(ui, doc));
 }
 
 fn bar(ui: &mut egui::Ui, open: &Open, actions: &mut Vec<Action>) {
@@ -563,7 +590,7 @@ fn fire_control(ui: &mut egui::Ui, doc: &mut Document) {
     if !doc.two_hand() {
         return;
     }
-    ui.horizontal(|ui| {
+    ui.horizontal_wrapped(|ui| {
         row_label(
             ui,
             "Scope zoom",
