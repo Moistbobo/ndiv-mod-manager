@@ -4,6 +4,8 @@
 # The file becomes public on VirusTotal.
 param(
     [string]$Exe = "target/release/ndiv_mod_manager.exe",
+    # Where to save the verdict of every engine, to attach to the release.
+    [string]$Report = "target/release/virustotal-report.json",
     [int]$TimeoutMinutes = 15
 )
 $ErrorActionPreference = "Stop"
@@ -52,6 +54,16 @@ $url = "https://www.virustotal.com/gui/file/$sha256"
 Write-Host ("malicious={0} suspicious={1} harmless={2} undetected={3}" -f
     $stats.malicious, $stats.suspicious, $stats.harmless, $stats.undetected)
 Write-Host $url
+
+[ordered]@{
+    sha256  = $sha256
+    url     = $url
+    scanned = [DateTimeOffset]::FromUnixTimeSeconds($analysis.date).ToString("u")
+    stats   = $stats
+    engines = @($analysis.results.PSObject.Properties.Value | Sort-Object engine_name |
+        Select-Object engine_name, engine_version, category, result)
+} | ConvertTo-Json -Depth 5 | Set-Content -Path $Report -Encoding UTF8
+Write-Host "Saved $Report"
 
 if ($env:GITHUB_OUTPUT) {
     "sha256=$sha256" >> $env:GITHUB_OUTPUT

@@ -5,6 +5,8 @@ param(
     [string]$Exe = "target/release/ndiv_mod_manager.exe",
     # The VirusTotal report of the exe, when it was scanned.
     [string]$ScanUrl = "",
+    # The saved VirusTotal verdicts, attached to the release when the file exists.
+    [string]$Report = "target/release/virustotal-report.json",
     [switch]$DryRun
 )
 $ErrorActionPreference = "Stop"
@@ -18,6 +20,8 @@ function Invoke-Checked {
     $out
 }
 
+$assets = @($Exe) + @($Report | Where-Object { $ScanUrl -and (Test-Path $_) })
+
 $version = (Invoke-Checked { cargo metadata --no-deps --format-version 1 } | ConvertFrom-Json).packages[0].version
 $tag = "v$version"
 $head = Invoke-Checked { git rev-parse HEAD }
@@ -30,7 +34,7 @@ if (Invoke-Checked { git tag --list $tag }) {
     }
     # A second run on the release's own commit: put the exe up again.
     Write-Host "$tag is this commit; uploading the exe again."
-    if (-not $DryRun) { Invoke-Checked { gh release upload $tag $Exe --clobber } }
+    if (-not $DryRun) { Invoke-Checked { gh release upload $tag $assets --clobber } }
     exit 0
 }
 
@@ -42,7 +46,9 @@ $commits = @(Invoke-Checked { git -c i18n.logOutputEncoding=utf-8 log $range --n
 $title = if ($previous) { "## Changes since $previous" } else { "## Changes" }
 $verify = @("", "## Verify this download", "")
 if (Test-Path $Exe) { $verify += "- SHA-256: ``$((Get-FileHash $Exe -Algorithm SHA256).Hash.ToLowerInvariant())``" }
-if ($ScanUrl) { $verify += "- [VirusTotal report]($ScanUrl)" }
+if ($ScanUrl) {
+    $verify += "- [VirusTotal report]($ScanUrl), also saved here as ``virustotal-report.json``"
+}
 $verify += "- Built by GitHub Actions: ``gh attestation verify ndiv_mod_manager.exe --repo Moistbobo/ndiv-mod-manager``"
 $notes = @($title, "") + $commits + $verify
 $file = Join-Path ([IO.Path]::GetTempPath()) "release-notes-$version.md"
@@ -53,4 +59,4 @@ if ($DryRun) {
     Get-Content $file -Encoding UTF8
     exit 0
 }
-Invoke-Checked { gh release create $tag $Exe --target $head --title $version --notes-file $file }
+Invoke-Checked { gh release create $tag $assets --target $head --title $version --notes-file $file }
