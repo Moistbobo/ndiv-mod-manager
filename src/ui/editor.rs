@@ -334,6 +334,7 @@ pub fn page(app: &mut App, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
         .filter(|v| game::is_older(v, game::GUN_SETTINGS_SINCE));
     let rpm = app.config.rpm;
     let limits = app.limits.as_ref();
+    let playing = app.player.playing(&item);
     let no_kit = limits.is_none().then(|| {
         let readme = app.config.game_dir.as_deref().map(game::modding_kit_readme);
         let readme = readme.unwrap_or_else(|| game::modding_kit_readme(Path::new("")));
@@ -391,7 +392,7 @@ pub fn page(app: &mut App, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
                             }
                             summary(ui, &open.doc, limits);
                             hands(ui, &mut open.doc);
-                            gun_cards(ui, open, rpm, limits, actions);
+                            gun_cards(ui, open, rpm, limits, playing, actions);
                         }
                         Kind::Shield => card(ui, text::shield_card(), |ui| {
                             shield(ui, &mut open.doc, limits)
@@ -411,16 +412,17 @@ fn gun_cards(
     open: &mut Open,
     rpm: bool,
     limits: Option<&Limits>,
+    playing: Option<&str>,
     actions: &mut Vec<Action>,
 ) {
     if ui.available_width() < TWO_COLUMNS_FROM {
         firing_cards(ui, &mut open.doc, rpm, limits, actions);
-        feel_cards(ui, open, limits, actions);
+        feel_cards(ui, open, limits, playing, actions);
         return;
     }
     ui.columns(2, |columns| {
         firing_cards(&mut columns[0], &mut open.doc, rpm, limits, actions);
-        feel_cards(&mut columns[1], open, limits, actions);
+        feel_cards(&mut columns[1], open, limits, playing, actions);
     });
 }
 
@@ -454,6 +456,7 @@ fn feel_cards(
     ui: &mut egui::Ui,
     open: &mut Open,
     limits: Option<&Limits>,
+    playing: Option<&str>,
     actions: &mut Vec<Action>,
 ) {
     let doc = &mut open.doc;
@@ -464,7 +467,7 @@ fn feel_cards(
         fire_control(ui, doc, limits)
     });
     card(ui, text::sounds_card(), |ui| {
-        sounds(ui, open, limits, actions)
+        sounds(ui, open, limits, playing, actions)
     });
 }
 
@@ -1025,7 +1028,13 @@ fn fire_control(ui: &mut egui::Ui, doc: &mut Document, limits: Option<&Limits>) 
     });
 }
 
-fn sounds(ui: &mut egui::Ui, open: &mut Open, limits: Option<&Limits>, actions: &mut Vec<Action>) {
+fn sounds(
+    ui: &mut egui::Ui,
+    open: &mut Open,
+    limits: Option<&Limits>,
+    playing: Option<&str>,
+    actions: &mut Vec<Action>,
+) {
     let pal = Palette::of(ui);
     for (key, label, help) in [
         ("fire", text::sound_fire(), text::sound_fire_help()),
@@ -1070,6 +1079,20 @@ fn sounds(ui: &mut egui::Ui, open: &mut Open, limits: Option<&Limits>, actions: 
             if let Some(full) = &sound {
                 let when = if unsaved { text::copied_on_save() } else { "" };
                 menu.response.on_hover_text(format!("{full}{when}"));
+            }
+            let on = playing == Some(key);
+            let file = sound.as_deref().is_some_and(|s| s.starts_with("res://"));
+            let label = if on { text::stop() } else { text::play() };
+            if ui
+                .add_enabled(file, egui::Button::new(label))
+                .on_disabled_hover_text(text::cant_play_games_own())
+                .clicked()
+            {
+                actions.push(if on {
+                    Action::StopSound
+                } else {
+                    Action::PlaySound(key)
+                });
             }
             if ui
                 .button(text::choose_file())

@@ -92,6 +92,8 @@ Good to know:
   4 MB. **Save** copies your file into the mod.
 - **Save** also sets the mod's `game_version` to your installed game version. **Restore** doesn't
   change it.
+- **Play** beside a sound plays your own file. The game's sounds are packed inside the game, so the
+  manager can't play them.
 - **Preview model** opens a window with the weapon's 3D model. It needs the `.glb`, either in the
   mod or among the game's files in the modding kit.
 - A value marked **default** is left to the game. **Reset** returns a value to that.

@@ -257,6 +257,11 @@ fixed! {
     // The mod editor.
     preview_model: "Preview model", "预览模型", "預覽模型", "モデルをプレビュー";
     no_weapon_model: "No .glb to show. The mod may ship only Godot's imported model.", "没有可显示的 .glb。此模组可能只包含 Godot 导入后的模型。", "沒有可顯示的 .glb。此模組可能只包含 Godot 匯入後的模型。", "表示できる .glb がありません。このMODには Godot でインポート済みのモデルしかない可能性があります。";
+    play: "Play", "播放", "播放", "再生";
+    stop: "Stop", "停止", "停止", "停止";
+    cant_play_games_own: "The game's sounds are packed inside the game, so only your own files can be played.", "游戏自带的声音封装在游戏内部，只能播放你自己的文件。", "遊戲自帶的聲音封裝在遊戲內部，只能播放你自己的檔案。", "ゲームの効果音はゲーム内にまとめられているため、自分で追加したファイルのみ再生できます。";
+    sound_missing: "That sound file isn't in the mod.", "模组中没有该声音文件。", "模組中沒有該聲音檔案。", "その音声ファイルはMODにありません。";
+    no_audio_output: "Can't open an audio output device.", "无法打开音频输出设备。", "無法開啟音訊輸出裝置。", "音声出力デバイスを開けません。";
     editor_filter: "Filter by mod or weapon…", "按模组或武器筛选…", "依模組或武器篩選…", "MOD名や武器名で絞り込み…";
     badge_gun: "GUN", "枪械", "槍械", "銃";
     badge_shield: "SHIELD", "盾牌", "盾牌", "シールド";

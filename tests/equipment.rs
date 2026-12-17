@@ -438,3 +438,27 @@ fn a_model_is_found_in_the_mod_then_in_the_modding_kit() {
         }
     }
 }
+
+#[test]
+fn a_sound_is_read_from_the_unsaved_picks_then_the_mod_then_the_kit() {
+    let f = fixture();
+    let game = f.tmp.path().join("game");
+    let kit = game.join("mods/MODDING_KIT/game_files/audio");
+    fs::create_dir_all(&kit).unwrap();
+    fs::write(kit.join("base.wav"), b"kit").unwrap();
+    for id in ["zipmod", "foldermod"] {
+        let (m, item) = f.get(id);
+        let pending = BTreeMap::from([(item.rel.clone(), b"picked".to_vec())]);
+        let find =
+            |sound: &str, pending| equipment::sound_bytes(&m, sound, pending, Some(&game)).unwrap();
+        let own = format!("res://{}", item.rel);
+        let saved = BTreeMap::new();
+        assert_eq!(find(&own, &pending), Some(b"picked".to_vec()));
+        assert_eq!(find(&own, &saved), Some(ORIGINAL.to_vec()));
+        let games = find("res://audio/base.wav", &pending);
+        assert_eq!(games, Some(b"kit".to_vec()));
+        for none in ["ac57", "res://audio/missing.wav", "res://../base.wav"] {
+            assert_eq!(find(none, &pending), None, "{id}: {none}");
+        }
+    }
+}

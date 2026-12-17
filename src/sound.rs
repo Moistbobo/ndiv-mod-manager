@@ -1,4 +1,4 @@
-//! Checking a sound file before it goes into a mod: "An .ogg, .wav or .mp3 up to 4 MB works as
+//! Decoding sound files, to play them and to check one before it goes into a mod: "An .ogg, .wav or .mp3 up to 4 MB works as
 //! it is" (`mods/MODDING_KIT/README.txt` section 4d). The whole file is decoded, so a renamed or
 //! broken one is refused here and not silently in the game.
 
@@ -38,8 +38,28 @@ pub fn load(path: &Path, max_megabytes: Option<u64>) -> Result<Sound, String> {
     Ok(Sound { bytes, seconds })
 }
 
+/// A decoded sound.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Pcm {
+    pub channels: u16,
+    pub rate: u32,
+    /// One sample for each channel in turn.
+    pub samples: Vec<f32>,
+}
+
+impl Pcm {
+    fn seconds(&self) -> f64 {
+        (self.samples.len() / usize::from(self.channels)) as f64 / f64::from(self.rate)
+    }
+}
+
 /// How long the sound in `bytes` plays, if it is what its `name` says it is.
 pub fn check(name: &str, bytes: &[u8]) -> Result<f64, String> {
+    read(name, bytes).map(|pcm| pcm.seconds())
+}
+
+/// The samples of the sound in `bytes`, if it is what its `name` says it is.
+pub fn read(name: &str, bytes: &[u8]) -> Result<Pcm, String> {
     let extension = name.rsplit_once('.').map_or("", |(_, e)| e);
     // The game picks its loader by the extension, so the contents must agree with it.
     let matches = match extension {
@@ -57,7 +77,7 @@ pub fn check(name: &str, bytes: &[u8]) -> Result<f64, String> {
     decode(extension, bytes).map_err(|e| text::cant_play(&e))
 }
 
-fn decode(extension: &str, bytes: &[u8]) -> Result<f64, String> {
+fn decode(extension: &str, bytes: &[u8]) -> Result<Pcm, String> {
     let text = |e: symphonia::core::errors::Error| text::damaged_with(&e);
     let stream = MediaSourceStream::new(Box::new(Cursor::new(bytes.to_vec())), Default::default());
     let mut hint = Hint::new();
@@ -83,17 +103,26 @@ fn decode(extension: &str, bytes: &[u8]) -> Result<f64, String> {
         .make_audio_decoder(params, &AudioDecoderOptions::default())
         .map_err(|_| text::bad_codec())?;
     let id = track.id;
-    let (mut frames, mut rate) = (0usize, 1);
+    let (mut channels, mut rate) = (1, 1);
+    let (mut samples, mut packet_samples) = (Vec::new(), Vec::<f32>::new());
     while let Some(packet) = format.next_packet().map_err(text)? {
         if packet.track_id != id {
             continue;
         }
         let audio = decoder.decode(&packet).map_err(text)?;
-        frames += audio.frames();
         rate = audio.spec().rate().max(1);
+        channels = u16::try_from(audio.spec().channels().count())
+            .unwrap_or(1)
+            .max(1);
+        audio.copy_to_vec_interleaved(&mut packet_samples);
+        samples.extend_from_slice(&packet_samples);
     }
-    if frames > 0 {
-        Ok(frames as f64 / f64::from(rate))
+    if !samples.is_empty() {
+        Ok(Pcm {
+            channels,
+            rate,
+            samples,
+        })
     } else {
         Err(text::no_audio().into())
     }
@@ -146,6 +175,8 @@ mod tests {
     #[test]
     fn a_real_wav_passes_and_gives_its_length() {
         assert_eq!(check("a.wav", &wav(4000)), Ok(0.5));
+        let pcm = read("a.wav", &wav(4000)).unwrap();
+        assert_eq!((pcm.channels, pcm.rate, pcm.samples.len()), (1, 8000, 4000));
     }
 
     #[test]

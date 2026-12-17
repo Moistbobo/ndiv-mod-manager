@@ -8,6 +8,7 @@ mod localizations;
 mod model_window;
 mod pilot_pane;
 mod pilots;
+mod player;
 mod portrait;
 mod preview;
 mod profiles;
@@ -34,6 +35,7 @@ use crate::{App, ProfileDialog, Tab};
 pub use editor::EditorPane;
 pub use model_window::ModelWindow;
 pub use pilot_pane::PilotPane;
+pub use player::Player;
 pub use selection::Selection;
 use theme::Palette;
 use widgets::{caps_label, paint_badge, paint_check, section_header, status_dot};
@@ -68,6 +70,9 @@ pub enum Action {
     SaveItem,
     /// Browse for the selected gun's "fire" or "reload" sound.
     PickSound(&'static str),
+    /// Play the selected gun's "fire" or "reload" sound.
+    PlaySound(&'static str),
+    StopSound,
     /// Fire rates in rounds a minute (`true`) or a second.
     SetRpm(bool),
     DiscardItem,

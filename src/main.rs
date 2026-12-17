@@ -155,6 +155,7 @@ struct App {
     pane: ui::PilotPane,
     editor: ui::EditorPane,
     model_window: ui::ModelWindow,
+    player: ui::Player,
     mod_selection: ui::Selection,
     pilot_selection: ui::Selection,
     localization_list: Vec<Localization>,
@@ -235,6 +236,7 @@ impl App {
             pane: ui::PilotPane::default(),
             editor: ui::EditorPane::default(),
             model_window: ui::ModelWindow::default(),
+            player: ui::Player::default(),
             mod_selection: ui::Selection::default(),
             pilot_selection: ui::Selection::default(),
             localization_list: Vec::new(),
@@ -712,6 +714,29 @@ impl App {
         }
     }
 
+    fn play_sound(&mut self, key: &'static str) {
+        self.errors.clear();
+        let Some(item) = self.editor.selected.clone() else {
+            return;
+        };
+        let Some(open) = self.editor.get(&item) else {
+            return;
+        };
+        let Some(m) = self.mods.iter().find(|m| m.manifest.id == item.mod_id) else {
+            return self.fail(text::not_in_folder_now(&item.mod_id));
+        };
+        let name = open.doc.sound(key).unwrap_or_default().to_owned();
+        let game_dir = self.config.game_dir.as_deref();
+        let played = equipment::sound_bytes(m, &name, &open.sounds, game_dir)
+            .map_err(|e| e.to_string())
+            .and_then(|bytes| bytes.ok_or_else(|| text::sound_missing().to_owned()))
+            .and_then(|bytes| sound::read(&name.to_ascii_lowercase(), &bytes))
+            .and_then(|pcm| self.player.play(item, key, name.clone(), pcm));
+        if let Err(why) = played {
+            self.fail(text::sound_refused(&name, &why));
+        }
+    }
+
     fn set_mods(&mut self, ids: Vec<String>, on: bool) {
         let Some(profiles) = &mut self.profiles else {
             return;
@@ -1167,6 +1192,8 @@ impl App {
             Action::ShowModel(open) => self.model_window.open = open,
             Action::SaveItem => self.write_item(ItemWrite::Draft),
             Action::PickSound(key) => self.pick_sound(key),
+            Action::PlaySound(key) => self.play_sound(key),
+            Action::StopSound => self.player.stop(),
             Action::SetRpm(rpm) => {
                 self.config.rpm = rpm;
                 self.save_config();
@@ -1292,6 +1319,19 @@ impl eframe::App for App {
 
         for action in ui::draw(self, ui) {
             self.act(action, ui.ctx());
+        }
+        // A sound belongs to its row, so it ends when the row goes or names another file.
+        let selected = self
+            .editor
+            .selected
+            .as_ref()
+            .filter(|_| self.tab == Tab::Editor);
+        let named = |key: &str| {
+            let open = self.editor.get(selected?)?;
+            Some((selected?, open.doc.sound(key)?))
+        };
+        if self.player.update(named) {
+            ui.request_repaint_after(Duration::from_millis(100));
         }
     }
 }

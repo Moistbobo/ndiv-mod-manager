@@ -327,19 +327,48 @@ pub fn read(m: &StoreMod, rel: &str) -> Result<Vec<u8>> {
     }
 }
 
+/// The path a `res://` name stands for. The name comes from a mod, so one that would lead out of
+/// its folder is refused.
+fn mod_path(name: &str) -> Option<&str> {
+    name.strip_prefix("res://").filter(|rel| {
+        Path::new(rel)
+            .components()
+            .all(|c| matches!(c, Component::Normal(_)))
+    })
+}
+
+/// The bytes of the sound file an item names: one picked and not yet saved, else the mod's, else
+/// one in the modding kit. `None` for the game's own sounds, which only the game can read.
+pub fn sound_bytes(
+    m: &StoreMod,
+    sound: &str,
+    pending: &BTreeMap<String, Vec<u8>>,
+    game_dir: Option<&Path>,
+) -> Result<Option<Vec<u8>>> {
+    let Some(rel) = mod_path(sound) else {
+        return Ok(None);
+    };
+    if let Some(bytes) = pending.get(rel) {
+        return Ok(Some(bytes.clone()));
+    }
+    if m.list_files()?.iter().any(|f| f == rel) {
+        return read(m, rel).map(Some);
+    }
+    let Some(games) = game_dir.map(|d| game::modding_kit_files(d).join(rel)) else {
+        return Ok(None);
+    };
+    if !games.is_file() {
+        return Ok(None);
+    }
+    fs::read(&games).map(Some).map_err(Error::io(games))
+}
+
 /// The `.glb` an item's "model" names: the mod's own, else the game's copy in the modding kit.
 /// `None` when neither has it, as with a mod that ships only Godot's imported model.
 pub fn model_source(m: &StoreMod, model: &str, game_dir: Option<&Path>) -> Result<Option<Source>> {
-    let Some(rel) = model.strip_prefix("res://") else {
+    let Some(rel) = mod_path(model) else {
         return Ok(None);
     };
-    // The name comes from the mod, so it must not lead out of it.
-    if !Path::new(rel)
-        .components()
-        .all(|c| matches!(c, Component::Normal(_)))
-    {
-        return Ok(None);
-    }
     let own = match m.kind {
         ModKind::Folder => Some(m.path.join(rel))
             .filter(|p| p.is_file())
