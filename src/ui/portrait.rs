@@ -1,5 +1,6 @@
 //! The selected pilot's `portrait.png`: read from its folder, decoded once, and drawn above the model.
 
+use ndiv_mod_manager::text;
 use std::fs;
 use std::io::BufReader;
 use std::path::{Path, PathBuf};
@@ -33,9 +34,9 @@ pub enum PortraitError {
 impl PortraitError {
     fn message(self) -> &'static str {
         match self {
-            Self::Unreadable => "Can't open portrait.png. Check that the file can be read.",
-            Self::TooLarge => "portrait.png is too large. Use a PNG up to 2048 × 2048 pixels.",
-            Self::Invalid => "Can't read portrait.png. Replace it with a valid PNG.",
+            Self::Unreadable => text::portrait_unreadable(),
+            Self::TooLarge => text::portrait_too_large(),
+            Self::Invalid => text::portrait_invalid(),
         }
     }
 }
@@ -194,12 +195,9 @@ pub fn show(ui: &mut egui::Ui, state: Option<&PortraitState>, image_height: f32,
     }
 
     let (message, color) = match state {
-        Some(PortraitState::NoFolder) => (
-            "No folder yet. Tick this pilot once, then add portrait.png to it.",
-            pal.dim,
-        ),
+        Some(PortraitState::NoFolder) => (text::portrait_no_folder(), pal.dim),
         Some(PortraitState::Failed(e)) => (e.message(), pal.danger),
-        _ => ("No portrait.png in this pilot's folder.", pal.dim),
+        _ => (text::portrait_missing(), pal.dim),
     };
     let slot_width = max_slot_width.min(320.0);
     let slot = Rect::from_center_size(row.center(), vec2(slot_width, slot_height));

@@ -1,6 +1,7 @@
 //! The mods folder: `<id>.zip` zips and folder mods under any folder name. The game only sees
 //! the link's name, which is always the id.
 
+use crate::text;
 use std::fs;
 use std::path::{Path, PathBuf};
 
@@ -104,7 +105,7 @@ pub fn read_manifest(path: &Path) -> Result<(ModManifest, ModKind)> {
     if path.is_dir() {
         let file = path.join(game::MANIFEST_FILE);
         if !file.is_file() {
-            return Err(not_a_mod("no mod.json in the folder"));
+            return Err(not_a_mod(text::no_mod_json_folder()));
         }
         let bytes = fs::read(&file).map_err(Error::io(&file))?;
         return Ok((ModManifest::parse(&bytes)?, ModKind::Folder));
@@ -113,12 +114,12 @@ pub fn read_manifest(path: &Path) -> Result<(ModManifest, ModKind)> {
         .extension()
         .is_some_and(|e| e.eq_ignore_ascii_case(game::ZIP_EXTENSION));
     if !path.is_file() || !is_zip {
-        return Err(not_a_mod("expected a .zip or a folder"));
+        return Err(not_a_mod(text::expected_zip()));
     }
     let mut zip = open_zip(path)?;
     let mut entry = zip
         .by_name(game::MANIFEST_FILE)
-        .map_err(|_| not_a_mod("no mod.json at the zip's root"))?;
+        .map_err(|_| not_a_mod(text::no_mod_json_zip()))?;
     let mut bytes = Vec::new();
     std::io::Read::read_to_end(&mut entry, &mut bytes).map_err(Error::io(path))?;
     Ok((ModManifest::parse(&bytes)?, ModKind::Zip))
@@ -163,8 +164,7 @@ impl Store {
                     if m.is_well_named() {
                         scan.mods.push(m);
                     } else {
-                        scan.problems
-                            .push(format!("{}: name does not match mod id", path.display()));
+                        scan.problems.push(text::name_is_not_id(&path.display()));
                     }
                 }
                 Err(e) => scan.problems.push(e.to_string()),
@@ -182,11 +182,7 @@ impl Store {
         scan.mods.dedup_by(|extra, kept| {
             let same = extra.manifest.id == kept.manifest.id;
             if same {
-                problems.push(format!(
-                    "{}: same mod id as {}, which is used instead",
-                    extra.path.display(),
-                    kept.path.display()
-                ));
+                problems.push(text::same_id(&extra.path.display(), &kept.path.display()));
             }
             same
         });
@@ -198,7 +194,7 @@ impl Store {
         if m.path.parent() != Some(self.root.as_path()) {
             return Err(Error::NotAMod {
                 path: m.path.clone(),
-                reason: "not in the mods folder".into(),
+                reason: text::not_in_the_mods_folder().into(),
             });
         }
         delete_path(&m.path)

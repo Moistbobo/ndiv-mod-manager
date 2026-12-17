@@ -8,6 +8,7 @@
 //! ours when it matches that record, and current when the store item still has that identity.
 //! A build script that replaces `<id>.zip` makes the entry ours-but-outdated: it is replaced.
 
+use crate::text;
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -129,19 +130,17 @@ pub fn plan(
         };
         match (want.get(name), entry, disk) {
             (Some(_), _, _) if game::is_reserved_entry(name) => {
-                actions.push(refuse("reserved by the game"));
+                actions.push(refuse(text::refuse_reserved()));
             }
             (Some(d), None, None) | (Some(d), Some(_), None) => {
                 actions.push(Action::Create((*d).clone()));
             }
             (Some(_), None, Some(_)) => {
-                actions.push(refuse(
-                    "a different entry with this name already exists in mods/",
-                ));
+                actions.push(refuse(text::refuse_name_taken()));
             }
             (Some(_), Some(_), Some(disk)) if !disk.verified => {
                 actions.push(Action::Forget { name: owned(name) });
-                actions.push(refuse("the entry in mods/ was replaced by something else"));
+                actions.push(refuse(text::refuse_replaced()));
             }
             (Some(d), Some(e), Some(disk)) => {
                 if e.kind != d.kind || e.src != d.src || !disk.current {
@@ -367,7 +366,7 @@ impl Deployment {
             Err(Error::NotOurs { .. }) => {
                 report
                     .refused
-                    .push((name.to_string(), "no longer ours, left in place".into()));
+                    .push((name.to_string(), text::no_longer_ours().into()));
             }
             Err(err) => {
                 log::error!("remove {name}: {err}");
@@ -387,10 +386,9 @@ impl Deployment {
     ) -> Result<()> {
         let dst = self.mods_dir.join(&d.name);
         if fs::symlink_metadata(&dst).is_ok() {
-            report.refused.push((
-                d.name.clone(),
-                "something appeared at this name in mods/".into(),
-            ));
+            report
+                .refused
+                .push((d.name.clone(), text::refuse_appeared().into()));
             return Ok(());
         }
         let expected = match link::identity(d.kind, &d.src) {

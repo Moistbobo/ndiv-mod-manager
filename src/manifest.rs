@@ -2,6 +2,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::error::{Error, Result};
 use crate::game;
+use crate::text;
 
 /// mod.json (README section 1). Unknown fields are ignored so a game update that adds fields
 /// does not break parsing.
@@ -23,13 +24,10 @@ impl ModManifest {
         let m: ModManifest =
             serde_json::from_slice(bytes).map_err(|e| Error::Manifest(e.to_string()))?;
         if !game::is_valid_id(&m.id) {
-            return Err(Error::Manifest(format!(
-                "id \"{}\" must use only lower case letters, digits, - and _",
-                m.id
-            )));
+            return Err(Error::Manifest(text::bad_mod_id(&m.id)));
         }
         if m.name.trim().is_empty() {
-            return Err(Error::Manifest("name is empty".into()));
+            return Err(Error::Manifest(text::mod_name_empty().into()));
         }
         Ok(m)
     }

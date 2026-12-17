@@ -2,6 +2,7 @@
 //! it is" (`mods/MODDING_KIT/README.txt` section 4d). The whole file is decoded, so a renamed or
 //! broken one is refused here and not silently in the game.
 
+use crate::text;
 use std::fs;
 use std::io::Cursor;
 use std::path::Path;
@@ -26,10 +27,7 @@ pub struct Sound {
 pub fn load(path: &Path) -> Result<Sound, String> {
     let size = fs::metadata(path).map_err(|e| e.to_string())?.len();
     if size > MAX_BYTES {
-        return Err(format!(
-            "it is {:.1} MB, and the game takes up to 4 MB",
-            size as f64 / (1024.0 * 1024.0)
-        ));
+        return Err(text::sound_too_big(size as f64 / (1024.0 * 1024.0)));
     }
     let bytes = fs::read(path).map_err(|e| e.to_string())?;
     let name = path.file_name().map_or_else(Default::default, |n| {
@@ -50,16 +48,16 @@ pub fn check(name: &str, bytes: &[u8]) -> Result<f64, String> {
             bytes.starts_with(b"ID3")
                 || matches!(bytes, [0xff, second, ..] if second & 0xe0 == 0xe0)
         }
-        _ => return Err("it is not an .ogg, .wav or .mp3 file".into()),
+        _ => return Err(text::not_sound_type().into()),
     };
     if !matches {
-        return Err(format!("its contents are not {extension} audio"));
+        return Err(text::wrong_contents(extension));
     }
-    decode(extension, bytes).map_err(|e| format!("it can't be played: {e}"))
+    decode(extension, bytes).map_err(|e| text::cant_play(&e))
 }
 
 fn decode(extension: &str, bytes: &[u8]) -> Result<f64, String> {
-    let text = |e: symphonia::core::errors::Error| format!("it is damaged ({e})");
+    let text = |e: symphonia::core::errors::Error| text::damaged_with(&e);
     let stream = MediaSourceStream::new(Box::new(Cursor::new(bytes.to_vec())), Default::default());
     let mut hint = Hint::new();
     hint.with_extension(extension);
@@ -70,19 +68,19 @@ fn decode(extension: &str, bytes: &[u8]) -> Result<f64, String> {
             FormatOptions::default(),
             MetadataOptions::default(),
         )
-        .map_err(|_| "it is damaged, or not audio at all")?;
+        .map_err(|_| text::damaged_audio())?;
     let track = format
         .default_track(TrackType::Audio)
-        .ok_or("no audio in it")?;
+        .ok_or(text::no_audio())?;
     let params = track
         .codec_params
         .as_ref()
         .and_then(|p| p.audio())
-        .ok_or("no audio in it")?;
+        .ok_or(text::no_audio())?;
     // For .ogg this is what turns Opus and FLAC down: the game plays Vorbis only.
     let mut decoder = symphonia::default::get_codecs()
         .make_audio_decoder(params, &AudioDecoderOptions::default())
-        .map_err(|_| "the game can't play its codec (an .ogg must be Vorbis, not Opus)")?;
+        .map_err(|_| text::bad_codec())?;
     let id = track.id;
     let (mut frames, mut rate) = (0usize, 1);
     while let Some(packet) = format.next_packet().map_err(text)? {
@@ -96,7 +94,7 @@ fn decode(extension: &str, bytes: &[u8]) -> Result<f64, String> {
     if frames > 0 {
         Ok(frames as f64 / f64::from(rate))
     } else {
-        Err("no audio in it".into())
+        Err(text::no_audio().into())
     }
 }
 

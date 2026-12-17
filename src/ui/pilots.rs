@@ -2,6 +2,7 @@
 
 use eframe::egui::{self, Align, Align2, FontId, Layout, RichText, Sense, vec2};
 use ndiv_mod_manager::pilots::PilotState;
+use ndiv_mod_manager::text;
 
 use super::theme::Palette;
 use super::widgets::{caps_label, paint_badge, paint_check};
@@ -46,7 +47,7 @@ pub fn page(app: &mut App, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
         .inner_margin(egui::Margin::symmetric(10, 6))
         .show(ui, |ui| {
             ui.horizontal(|ui| {
-                caps_label(ui, "INSTALLED");
+                caps_label(ui, text::installed());
                 let on = app
                     .pilot_list
                     .iter()
@@ -55,7 +56,7 @@ pub fn page(app: &mut App, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
                 let count = format!("{on}/{}", app.pilot_list.len());
                 ui.add(
                     egui::TextEdit::singleline(&mut app.pilot_filter)
-                        .hint_text("Filter by name…")
+                        .hint_text(text::hint_name())
                         .desired_width(ui.available_width() - 48.0),
                 );
                 ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
@@ -82,9 +83,9 @@ pub fn page(app: &mut App, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
     column_titles(ui, |head| {
         let cols = Columns::new(head);
         vec![
-            (cols.name, Align2::LEFT_CENTER, "NAME"),
-            (cols.format_right, Align2::RIGHT_CENTER, "FORMAT"),
-            (cols.added, Align2::LEFT_CENTER, "ADDED"),
+            (cols.name, Align2::LEFT_CENTER, text::col_name()),
+            (cols.format_right, Align2::RIGHT_CENTER, text::col_format()),
+            (cols.added, Align2::LEFT_CENTER, text::col_added()),
         ]
     });
 
@@ -98,10 +99,10 @@ pub fn page(app: &mut App, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
                 });
             };
             if app.pilot_list.is_empty() {
-                note(ui, "Drop a .glb onto this window to add a pilot.");
+                note(ui, text::drop_pilot());
             }
             if shown.is_empty() && !app.pilot_list.is_empty() {
-                note(ui, "No pilots match the filter.");
+                note(ui, text::no_pilot_match());
             }
             for (i, (pilot, key)) in shown.iter().zip(&keys).enumerate() {
                 let on = pilot.state != PilotState::Off;
@@ -147,16 +148,14 @@ pub fn page(app: &mut App, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
                 );
                 let badge_at = egui::pos2(cols.badge_right, y);
                 if app.pane.has_draft(key) {
-                    paint_badge(ui, badge_at, "UNSAVED", pal.warn);
+                    paint_badge(ui, badge_at, text::badge_unsaved(), pal.warn);
                 } else if pilot.state == PilotState::InGame {
-                    paint_badge(ui, badge_at, "ADDED IN GAME", pal.info);
+                    paint_badge(ui, badge_at, text::badge_added_in_game(), pal.info);
                 }
                 let hover = match pilot.state {
-                    PilotState::Off => "Not in the game. Tick the box to add it.",
-                    PilotState::Linked => "Linked into the game. Untick the box to take it out.",
-                    PilotState::InGame => {
-                        "Added from the game's menu. Unticking moves it into your pilots folder."
-                    }
+                    PilotState::Off => text::pilot_off(),
+                    PilotState::Linked => text::pilot_linked(),
+                    PilotState::InGame => text::pilot_in_game(),
                 };
                 let tick = tick_box(ui, rect, cols.name, key).on_hover_text(hover);
                 if tick.clicked() {
@@ -172,7 +171,12 @@ pub fn page(app: &mut App, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
                 if resp.secondary_clicked() && app.pilot_selection.context(key) {
                     actions.push(Action::SelectPilot(key.clone()));
                 }
-                match row_menu(&resp, app.pilot_selection.len(), "pilots", None) {
+                match row_menu(
+                    &resp,
+                    app.pilot_selection.len(),
+                    text::delete_pilots_menu,
+                    None,
+                ) {
                     Some(MenuChoice::Open) => {
                         actions.push(Action::OpenLocation(pilot.path.clone()));
                     }
@@ -197,10 +201,10 @@ pub fn page(app: &mut App, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
                     help_lines(
                         ui,
                         &[
-                            "Drop a .glb onto this window to add it.",
-                            "Click a row to preview it, with Shift or Ctrl to select more. Right-click to find or delete it.",
-                            "A tick takes effect at once, with the game closed.",
-                            "Pick which character the pilot replaces in the game, under MODS > CUSTOM PILOTS.",
+                            text::help_drop_pilot(),
+                            text::help_preview_pilot(),
+                            text::help_tick_pilot(),
+                            text::help_pick_character(),
                         ],
                     );
                 });

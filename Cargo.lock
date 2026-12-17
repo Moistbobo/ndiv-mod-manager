@@ -2132,6 +2132,7 @@ dependencies = [
  "serde_json",
  "sha2",
  "symphonia",
+ "sys-locale",
  "sysinfo",
  "tempfile",
  "thiserror 2.0.21",

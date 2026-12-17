@@ -2,6 +2,7 @@
 //! (`mods/MODDING_KIT/README.txt` section 4d). Only the keys the editor knows are ever changed,
 //! so model points, heat glow and anything a game update adds survive a save.
 
+use crate::text;
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::io::{Read, Write};
@@ -79,7 +80,7 @@ pub enum Group {
 #[derive(Debug)]
 pub struct StatSpec {
     pub key: &'static str,
-    pub label: &'static str,
+    pub label: fn() -> &'static str,
     pub group: Group,
     pub min: f64,
     pub max: f64,
@@ -89,7 +90,7 @@ pub struct StatSpec {
     pub two_hand: f64,
     /// Decimal places; 0 is a whole number.
     pub decimals: u8,
-    pub help: &'static str,
+    pub help: fn() -> &'static str,
 }
 
 impl StatSpec {
@@ -103,18 +104,18 @@ impl StatSpec {
 }
 
 macro_rules! stats {
-    ($($key:literal $label:literal $group:ident $min:literal..$max:literal
-        $one:literal $two:literal $dec:literal $help:literal;)*) => {
+    ($($key:literal $label:ident $help:ident $group:ident $min:literal..$max:literal
+        $one:literal $two:literal $dec:literal;)*) => {
         &[$(StatSpec {
             key: $key,
-            label: $label,
+            label: text::$label,
             group: Group::$group,
             min: $min as f64,
             max: $max as f64,
             one_hand: $one as f64,
             two_hand: $two as f64,
             decimals: $dec,
-            help: $help,
+            help: text::$help,
         }),*]
     };
 }
@@ -122,26 +123,19 @@ macro_rules! stats {
 /// Ranges and defaults as the modding kit of 0.7.6 lists them.
 pub const STATS: &[StatSpec] = stats! {
     // Four places, so that a rate given in rounds a minute comes back as it was typed.
-    "rate" "Fire rate" Firepower 0.5..40 18 18 4 "Rounds a second.";
-    "dmg" "Damage" Firepower 0.1..20 1.5 2.5 2 "Damage of each projectile.";
-    "pellets" "Pellets" Firepower 1..12 1 1 0
-        "Projectiles in each shot, for a shotgun. A shot uses one round.";
-    "spread" "Spread" Firepower 0..0.05 0.004 0.0025 4
-        "The cone of a single round, in radians. Two hands: the cone on AUTO.";
-    "speed" "Round speed" Firepower 200..1600 1100 1400 0
-        "Metres a second. A round lasts 2.2 seconds, so a slow one doesn't go far.";
-    "pen" "Penetration" Firepower 0..1 0 0 2
-        "Above 0 the round goes through what it hits and on to the next, until it's spent.";
-    "mag" "Magazine" Ammo 10..3000 2000 2000 0 "Rounds in a magazine.";
-    "reload" "Reload time" Ammo 0.8..12 2.8 2.8 1 "Seconds to change a magazine.";
-    "spares" "Spare magazines" Ammo 0..3 1 1 0
-        "Spare magazines on each hip. One gun in hand uses both hips'.";
-    "sway" "Sway" Handling 0..2 0 0 2 "Degrees the aim wanders.";
-    "kick" "Kick" Handling 0..4 1 1 2
-        "How hard it kicks the view and the arm. It doesn't move your aim.";
-    "bloom_rounds" "Bloom rounds" Handling 1..200 24 30 0
-        "Rounds of held fire until the cone is at its widest.";
-    "bloom" "Bloom" Handling 1..10 4 2 1 "How wide that is: this many times the spread.";
+    "rate" stat_rate stat_rate_help Firepower 0.5..40 18 18 4;
+    "dmg" stat_damage stat_damage_help Firepower 0.1..20 1.5 2.5 2;
+    "pellets" stat_pellets stat_pellets_help Firepower 1..12 1 1 0;
+    "spread" stat_spread stat_spread_help Firepower 0..0.05 0.004 0.0025 4;
+    "speed" stat_speed stat_speed_help Firepower 200..1600 1100 1400 0;
+    "pen" stat_penetration stat_penetration_help Firepower 0..1 0 0 2;
+    "mag" stat_magazine stat_magazine_help Ammo 10..3000 2000 2000 0;
+    "reload" stat_reload stat_reload_help Ammo 0.8..12 2.8 2.8 1;
+    "spares" stat_spares stat_spares_help Ammo 0..3 1 1 0;
+    "sway" stat_sway stat_sway_help Handling 0..2 0 0 2;
+    "kick" stat_kick stat_kick_help Handling 0..4 1 1 2;
+    "bloom_rounds" stat_bloom_rounds stat_bloom_rounds_help Handling 1..200 24 30 0;
+    "bloom" stat_bloom stat_bloom_help Handling 1..10 4 2 1;
 };
 
 /// "Pellets x rate can't be more than 40 a second for one gun."
@@ -163,7 +157,7 @@ impl Document {
         let bytes = bytes.strip_prefix(b"\xef\xbb\xbf").unwrap_or(bytes);
         match serde_json::from_slice(bytes) {
             Ok(Value::Object(map)) => Ok(Self(map)),
-            Ok(_) => Err("the file is not a JSON object".into()),
+            Ok(_) => Err(text::not_json_object().into()),
             Err(e) => Err(e.to_string()),
         }
     }

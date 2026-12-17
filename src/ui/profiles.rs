@@ -2,6 +2,7 @@
 
 use eframe::egui::{self, Align, Layout, RichText, Stroke, vec2};
 use ndiv_mod_manager::profiles::MAX_NAME;
+use ndiv_mod_manager::text;
 
 use super::Action;
 use super::theme::Palette;
@@ -11,10 +12,10 @@ use crate::{App, ProfileDialog};
 pub fn row(app: &App, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
     ui.horizontal(|ui| {
         ui.spacing_mut().item_spacing.x = 8.0;
-        caps_label(ui, "PROFILE");
+        caps_label(ui, text::profile());
         let Some(profiles) = &app.profiles else {
             let pal = Palette::of(ui);
-            ui.label(RichText::new("profiles.json could not be read").color(pal.danger));
+            ui.label(RichText::new(text::profiles_unreadable()).color(pal.danger));
             return;
         };
         egui::ComboBox::from_id_salt("profile")
@@ -30,22 +31,25 @@ pub fn row(app: &App, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
                 }
             })
             .response
-            .on_hover_text("Each profile keeps its own ticks. Launch applies the one shown.");
+            .on_hover_text(text::profile_hover());
         if ui
-            .button("New…")
-            .on_hover_text("A new profile with the same ticks as this one")
+            .button(text::new())
+            .on_hover_text(text::new_hover())
             .clicked()
         {
             actions.push(Action::AskProfile(ProfileDialog::New(String::new())));
         }
-        if ui.button("Rename…").clicked() {
+        if ui.button(text::rename_more()).clicked() {
             let name = profiles.active().to_owned();
             actions.push(Action::AskProfile(ProfileDialog::Rename(name)));
         }
         if ui
-            .add_enabled(profiles.can_delete(), egui::Button::new("Delete…"))
-            .on_hover_text("Delete this profile. The mods are kept.")
-            .on_disabled_hover_text("The only profile can't be deleted")
+            .add_enabled(
+                profiles.can_delete(),
+                egui::Button::new(text::delete_more()),
+            )
+            .on_hover_text(text::delete_profile_hover())
+            .on_disabled_hover_text(text::only_profile())
             .clicked()
         {
             actions.push(Action::AskProfile(ProfileDialog::Delete));
@@ -74,20 +78,20 @@ pub fn dialog(app: &mut App, root: &egui::Ui, actions: &mut Vec<Action>) {
             };
             let (confirm, problem) = match dialog {
                 ProfileDialog::New(draft) => {
-                    title(ui, "New profile".into());
+                    title(ui, text::new_profile().into());
                     name_box(ui, draft);
-                    ("Create", profiles.check_name(draft, None).err())
+                    (text::create(), profiles.check_name(draft, None).err())
                 }
                 ProfileDialog::Rename(draft) => {
-                    title(ui, format!("Rename {}", profiles.active()));
+                    title(ui, text::rename_title(profiles.active()));
                     name_box(ui, draft);
                     let own = Some(profiles.active());
-                    ("Rename", profiles.check_name(draft, own).err())
+                    (text::rename(), profiles.check_name(draft, own).err())
                 }
                 ProfileDialog::Delete => {
-                    title(ui, format!("Delete the profile {}?", profiles.active()));
-                    ui.label(RichText::new("Its ticks are lost. The mods are kept."));
-                    ("Delete", None)
+                    title(ui, text::delete_profile_q(profiles.active()));
+                    ui.label(RichText::new(text::ticks_lost()));
+                    (text::delete(), None)
                 }
             };
             if let Some(problem) = problem {
@@ -109,7 +113,7 @@ pub fn dialog(app: &mut App, root: &egui::Ui, actions: &mut Vec<Action>) {
                     actions.push(Action::ConfirmProfile);
                 }
                 if ui
-                    .add(egui::Button::new("Cancel").min_size(vec2(0.0, 28.0)))
+                    .add(egui::Button::new(text::cancel()).min_size(vec2(0.0, 28.0)))
                     .clicked()
                 {
                     actions.push(Action::CancelProfile);
@@ -124,7 +128,7 @@ pub fn dialog(app: &mut App, root: &egui::Ui, actions: &mut Vec<Action>) {
 fn name_box(ui: &mut egui::Ui, draft: &mut String) {
     ui.add(
         egui::TextEdit::singleline(draft)
-            .hint_text("Profile name")
+            .hint_text(text::profile_name())
             .char_limit(MAX_NAME)
             .desired_width(f32::INFINITY),
     )

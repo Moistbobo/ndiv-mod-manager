@@ -11,6 +11,7 @@ use ndiv_mod_manager::equipment::{
 };
 use ndiv_mod_manager::game;
 use ndiv_mod_manager::store::StoreMod;
+use ndiv_mod_manager::text;
 
 use super::theme::Palette;
 use super::widgets::{self, caps_label, paint_badge, section_header};
@@ -193,7 +194,7 @@ impl EditorPane {
 
 const ROW_LABEL_W: f32 = 120.0;
 const VALUE_W: f32 = 76.0;
-const NOTE_W: f32 = 108.0;
+const NOTE_W: f32 = 136.0;
 const SOUND_NAME_CHARS: usize = 11;
 /// A gun's cards go side by side from this width; under it, each column would crush its sliders.
 const TWO_COLUMNS_FROM: f32 = 900.0;
@@ -223,7 +224,7 @@ pub fn list(app: &mut App, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
         .show(ui, |ui| {
             ui.add(
                 egui::TextEdit::singleline(&mut app.editor.filter)
-                    .hint_text("Filter by mod or weapon…")
+                    .hint_text(text::editor_filter())
                     .desired_width(f32::INFINITY),
             );
         });
@@ -272,11 +273,11 @@ pub fn list(app: &mut App, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
                     if app.editor.is_unsaved(item)
                         || app.editor.author_draft(&item.mod_id).is_some()
                     {
-                        paint_badge(ui, at, "UNSAVED", pal.warn);
+                        paint_badge(ui, at, text::badge_unsaved(), pal.warn);
                     } else {
                         let kind = match item.kind {
-                            Kind::Gun => "GUN",
-                            Kind::Shield => "SHIELD",
+                            Kind::Gun => text::badge_gun(),
+                            Kind::Shield => text::badge_shield(),
                         };
                         paint_badge(ui, at, kind, pal.dim);
                     }
@@ -289,9 +290,9 @@ pub fn list(app: &mut App, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
                 ui.add_space(12.0);
                 ui.vertical_centered(|ui| {
                     let text = if app.editor.items.is_empty() {
-                        "No installed mod has a gun or a shield."
+                        text::no_items()
                     } else {
-                        "Nothing matches the filter."
+                        text::nothing_matches()
                     };
                     ui.label(RichText::new(text).color(pal.dim));
                 });
@@ -304,7 +305,7 @@ pub fn page(app: &mut App, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
     let pal = Palette::of(ui);
     let Some(item) = app.editor.selected.clone() else {
         ui.centered_and_justified(|ui| {
-            ui.label(RichText::new("Pick a gun or a shield on the left.").color(pal.dim));
+            ui.label(RichText::new(text::pick_item()).color(pal.dim));
         });
         return;
     };
@@ -360,36 +361,26 @@ pub fn page(app: &mut App, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
                         }
                     }
                     if open.backup == Backup::Overwritten {
-                        note(
-                            ui,
-                            "The mod was rebuilt or updated after your last save, so your changes \
-                             are gone. Saving again keeps the new file as the original.",
-                            pal.warn,
-                        );
+                        note(ui, text::overwritten(), pal.warn);
                     }
                     match item.kind {
                         Kind::Gun => {
                             if let Some(v) = &old_game {
-                                let text = format!(
-                                    "The game is {v}. Pellets, round speed, reload, sounds, scope \
-                                     and the handling numbers need {} or newer.",
-                                    game::GUN_SETTINGS_SINCE
-                                );
+                                let text = text::old_game(v, game::GUN_SETTINGS_SINCE);
                                 note(ui, &text, pal.warn);
                             }
                             summary(ui, &open.doc);
                             hands(ui, &mut open.doc);
                             gun_cards(ui, open, rpm, actions);
                         }
-                        Kind::Shield => card(ui, "SHIELD", |ui| shield(ui, &mut open.doc)),
+                        Kind::Shield => {
+                            card(ui, text::shield_card(), |ui| shield(ui, &mut open.doc))
+                        }
                     }
                     ui.label(
-                        RichText::new(
-                            "In multiplayer everyone needs the same files, so share your edited \
-                             mod with the people you play with.",
-                        )
-                        .color(pal.faint)
-                        .size(12.0),
+                        RichText::new(text::multiplayer())
+                            .color(pal.faint)
+                            .size(12.0),
                     );
                 });
         });
@@ -409,7 +400,7 @@ fn gun_cards(ui: &mut egui::Ui, open: &mut Open, rpm: bool, actions: &mut Vec<Ac
 
 /// What the gun fires: the left column, or the top of the only one.
 fn firing_cards(ui: &mut egui::Ui, doc: &mut Document, rpm: bool, actions: &mut Vec<Action>) {
-    card(ui, "FIREPOWER", |ui| {
+    card(ui, text::firepower(), |ui| {
         for spec in STATS.iter().filter(|s| s.group == Group::Firepower) {
             if spec.key == "rate" {
                 // The file and the game count rounds a second; this only changes the form.
@@ -421,15 +412,17 @@ fn firing_cards(ui: &mut egui::Ui, doc: &mut Document, rpm: bool, actions: &mut 
             }
         }
     });
-    card(ui, "AMMO", |ui| stat_rows(ui, doc, Group::Ammo));
+    card(ui, text::ammo(), |ui| stat_rows(ui, doc, Group::Ammo));
 }
 
 /// How it handles and sounds.
 fn feel_cards(ui: &mut egui::Ui, open: &mut Open, actions: &mut Vec<Action>) {
     let doc = &mut open.doc;
-    card(ui, "HANDLING", |ui| stat_rows(ui, doc, Group::Handling));
-    card(ui, "FIRE CONTROL", |ui| fire_control(ui, doc));
-    card(ui, "SOUNDS", |ui| sounds(ui, open, actions));
+    card(ui, text::handling(), |ui| {
+        stat_rows(ui, doc, Group::Handling)
+    });
+    card(ui, text::fire_control_card(), |ui| fire_control(ui, doc));
+    card(ui, text::sounds_card(), |ui| sounds(ui, open, actions));
 }
 
 fn bar(ui: &mut egui::Ui, open: &Open, author_dirty: bool, actions: &mut Vec<Action>) {
@@ -444,14 +437,14 @@ fn bar(ui: &mut egui::Ui, open: &Open, author_dirty: bool, actions: &mut Vec<Act
         .frame(frame)
         .show(ui, |ui| {
             ui.horizontal(|ui| {
-                if widgets::primary_button(ui, "Save", dirty)
-                    .on_hover_text("Write the changes into the mod")
+                if widgets::primary_button(ui, text::save(), dirty)
+                    .on_hover_text(text::save_item_hover())
                     .clicked()
                 {
                     actions.push(Action::SaveItem);
                 }
                 if ui
-                    .add_enabled(dirty, egui::Button::new("Discard changes"))
+                    .add_enabled(dirty, egui::Button::new(text::discard()))
                     .clicked()
                 {
                     actions.push(Action::DiscardItem);
@@ -459,14 +452,14 @@ fn bar(ui: &mut egui::Ui, open: &Open, author_dirty: bool, actions: &mut Vec<Act
                 ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                     let edited = matches!(open.backup, Backup::Edited { .. });
                     if ui
-                        .add_enabled(edited, egui::Button::new("Restore original"))
-                        .on_hover_text("Put the file back as it was before your first save")
+                        .add_enabled(edited, egui::Button::new(text::restore()))
+                        .on_hover_text(text::restore_hover())
                         .clicked()
                     {
                         actions.push(Action::RestoreItem);
                     }
                     if edited {
-                        ui.label(RichText::new("edited by you").color(pal.dim));
+                        ui.label(RichText::new(text::edited_by_you()).color(pal.dim));
                     }
                 });
             });
@@ -508,7 +501,7 @@ fn header(ui: &mut egui::Ui, open: &mut Open, item: &ItemRef, mod_name: &str) {
     let pal = Palette::of(ui);
     let mut name = open.doc.text("name").to_owned();
     let edit = egui::TextEdit::singleline(&mut name)
-        .hint_text("Name shown in the hangar")
+        .hint_text(text::name_hint())
         .char_limit(MAX_NAME)
         .font(FontId::proportional(20.0))
         .desired_width(f32::INFINITY);
@@ -517,7 +510,7 @@ fn header(ui: &mut egui::Ui, open: &mut Open, item: &ItemRef, mod_name: &str) {
     }
     let mut about = open.doc.text("about").to_owned();
     let edit = egui::TextEdit::singleline(&mut about)
-        .hint_text("One line for the hangar")
+        .hint_text(text::about_hint())
         .desired_width(f32::INFINITY);
     if ui.add(edit).changed() {
         open.doc.set_text("about", &about);
@@ -533,13 +526,11 @@ fn header(ui: &mut egui::Ui, open: &mut Open, item: &ItemRef, mod_name: &str) {
 /// Returns whether the author was typed in.
 fn author_field(ui: &mut egui::Ui, author: &mut String) -> bool {
     ui.horizontal(|ui| {
-        ui.label("Author");
+        ui.label(text::author());
         let edit = egui::TextEdit::singleline(author)
-            .hint_text("Who made the mod")
+            .hint_text(text::author_hint())
             .desired_width(260.0);
-        ui.add(edit)
-            .on_hover_text("For the whole mod. Saved into its mod.json.")
-            .changed()
+        ui.add(edit).on_hover_text(text::author_hover()).changed()
     })
     .inner
 }
@@ -552,10 +543,10 @@ fn summary(ui: &mut egui::Ui, doc: &Document) {
     let seconds = doc.effective("mag") / rate;
     ui.columns(4, |columns| {
         for (ui, (label, value)) in columns.iter_mut().zip([
-            ("ROUNDS A MINUTE", trimmed(rate * 60.0, 0)),
-            ("DAMAGE PER SHOT", format!("{shot:.1}")),
-            ("DAMAGE PER SECOND", format!("{:.0}", shot * rate)),
-            ("MAGAZINE LASTS", format!("{seconds:.1} s")),
+            (text::rounds_a_minute(), trimmed(rate * 60.0, 0)),
+            (text::damage_per_shot(), format!("{shot:.1}")),
+            (text::damage_per_second(), format!("{:.0}", shot * rate)),
+            (text::magazine_lasts(), format!("{seconds:.1} s")),
         ]) {
             card(ui, label, |ui| {
                 ui.label(RichText::new(value).monospace().size(20.0).color(pal.text));
@@ -583,11 +574,15 @@ fn reset_or_default(ui: &mut egui::Ui, set: bool) -> bool {
     let pal = Palette::of(ui);
     if set {
         return ui
-            .small_button("Reset")
-            .on_hover_text("Leave this to the game")
+            .small_button(text::reset())
+            .on_hover_text(text::reset_hover())
             .clicked();
     }
-    ui.label(RichText::new("default").color(pal.faint).size(12.0));
+    ui.label(
+        RichText::new(text::default_value())
+            .color(pal.faint)
+            .size(12.0),
+    );
     false
 }
 
@@ -637,16 +632,18 @@ fn stat_row(ui: &mut egui::Ui, doc: &mut Document, spec: &StatSpec, unit: Unit) 
     } else {
         0
     };
-    let help = format!(
-        "{}\n{min} to {max}. The game's own: {default}.",
+    let help = text::stat_help(
         if unit.scale == 1.0 {
-            spec.help
+            (spec.help)()
         } else {
-            "Rounds a minute."
-        }
+            text::rounds_a_minute_help()
+        },
+        min,
+        max,
+        default,
     );
     ui.horizontal(|ui| {
-        row_label(ui, spec.label, &help);
+        row_label(ui, (spec.label)(), &help);
         ui.spacing_mut().slider_width = (ui.available_width() - VALUE_W - NOTE_W - 24.0).max(80.0);
         let slider = egui::Slider::new(&mut value, range.clone())
             .show_value(false)
@@ -679,7 +676,7 @@ fn stat_row(ui: &mut egui::Ui, doc: &mut Document, spec: &StatSpec, unit: Unit) 
                 (_, false) => 0,
             };
             ui.label(
-                RichText::new(format!("uses {}", trimmed(used * unit.scale, places)))
+                RichText::new(text::uses(&trimmed(used * unit.scale, places)))
                     .color(pal.warn)
                     .size(12.0),
             )
@@ -694,31 +691,27 @@ fn stat_row(ui: &mut egui::Ui, doc: &mut Document, spec: &StatSpec, unit: Unit) 
 /// Why the game will use another number than the file's.
 fn limit_reason(spec: &StatSpec, unit: Unit) -> &'static str {
     match (spec.key, unit.scale == 1.0) {
-        ("rate", true) => {
-            "The game's limit: the range is 0.5 to 40, and pellets times rate can't pass 40."
-        }
-        ("rate", false) => {
-            "The game's limit: the range is 30 to 2400, and pellets times rate can't pass 2400."
-        }
-        _ => "Outside the allowed range",
+        ("rate", true) => text::limit_rate(),
+        ("rate", false) => text::limit_rpm(),
+        _ => text::outside_range(),
     }
 }
 
 /// Under the fire rate: which unit its slider and box take.
 fn unit_switch(ui: &mut egui::Ui, rpm: bool, actions: &mut Vec<Action>) {
     let pal = Palette::of(ui);
-    let help = "The unit you type the fire rate in. The file always holds rounds a second.";
+    let help = text::input_unit_hover();
     ui.horizontal(|ui| {
         let (rect, resp) = ui.allocate_exact_size(vec2(ROW_LABEL_W, 20.0), egui::Sense::hover());
         ui.painter().text(
             rect.left_center() + vec2(12.0, 0.0),
             Align2::LEFT_CENTER,
-            "Input unit",
+            text::input_unit(),
             FontId::proportional(12.0),
             pal.dim,
         );
         resp.on_hover_text(help);
-        if let Some(choice) = either_or(ui, rpm, ["per second", "RPM"]) {
+        if let Some(choice) = either_or(ui, rpm, [text::per_second(), "RPM"]) {
             actions.push(Action::SetRpm(choice));
         }
     });
@@ -749,20 +742,19 @@ fn either_or(ui: &mut egui::Ui, second: bool, labels: [&str; 2]) -> Option<bool>
 fn hands(ui: &mut egui::Ui, doc: &mut Document) {
     let pal = Palette::of(ui);
     ui.horizontal_wrapped(|ui| {
-        ui.label("Held with");
-        if let Some(two) = either_or(ui, doc.two_hand(), ["One hand", "Two hands"]) {
+        ui.label(text::held_with());
+        if let Some(two) = either_or(ui, doc.two_hand(), [text::one_hand(), text::two_hands()]) {
             doc.set_two_hand(two);
         }
         let note = if doc.two_hand() {
-            "Scope on the right mouse button. Numbers you haven't set take the two-handed defaults."
+            text::two_hand_note()
         } else {
-            "Numbers you haven't set take the one-handed defaults."
+            text::one_hand_note()
         };
         ui.label(RichText::new(note).color(pal.faint).size(12.0));
     });
     if doc.two_hand() && !doc.places_second_hand() {
-        let text = "This mod doesn't say where the left hand and the shoulder butt go. Check how it \
-                    looks in the game.";
+        let text = text::no_second_hand();
         ui.label(RichText::new(text).color(pal.warn).size(12.0));
     }
 }
@@ -779,11 +771,7 @@ fn trimmed(value: f64, decimals: usize) -> String {
 
 fn fire_control(ui: &mut egui::Ui, doc: &mut Document) {
     ui.horizontal(|ui| {
-        row_label(
-            ui,
-            "Fire selector",
-            "The positions the gun's fire selector has.",
-        );
+        row_label(ui, text::fire_selector(), text::fire_selector_help());
         let set = doc.modes();
         let mut on: Vec<String> = set.clone().unwrap_or_else(|| {
             doc.default_modes()
@@ -811,11 +799,7 @@ fn fire_control(ui: &mut egui::Ui, doc: &mut Document) {
         return;
     }
     ui.horizontal_wrapped(|ui| {
-        row_label(
-            ui,
-            "Scope zoom",
-            "1 to 4 zoom levels, 2 to 30. Z steps through them.",
-        );
+        row_label(ui, text::scope_zoom(), text::scope_help());
         let set = doc.scope();
         let mut levels = set.clone().unwrap_or_default();
         let mut changed = false;
@@ -828,7 +812,7 @@ fn fire_control(ui: &mut egui::Ui, doc: &mut Document) {
                 .speed(0.1)
                 .suffix("×");
             changed |= ui.add(drag).changed();
-            if ui.small_button("✕").on_hover_text("Remove").clicked() {
+            if ui.small_button("✕").on_hover_text(text::remove()).clicked() {
                 remove = Some(i);
             }
         }
@@ -836,7 +820,7 @@ fn fire_control(ui: &mut egui::Ui, doc: &mut Document) {
             levels.remove(i);
             changed = true;
         }
-        if levels.len() < SCOPE_LEVELS && ui.button("Add level").clicked() {
+        if levels.len() < SCOPE_LEVELS && ui.button(text::add_level()).clicked() {
             let next = levels.last().map_or(5.0, |l| l * 2.0);
             levels.push(next.min(*SCOPE_RANGE.end()));
             changed = true;
@@ -853,8 +837,8 @@ fn fire_control(ui: &mut egui::Ui, doc: &mut Document) {
 fn sounds(ui: &mut egui::Ui, open: &mut Open, actions: &mut Vec<Action>) {
     let pal = Palette::of(ui);
     for (key, label, help) in [
-        ("fire", "Fire", "Heard once a shot."),
-        ("reload", "Reload", "Heard as the magazine change starts."),
+        ("fire", text::sound_fire(), text::sound_fire_help()),
+        ("reload", text::sound_reload(), text::sound_reload_help()),
     ] {
         let sound = open.doc.sound(key).map(str::to_owned);
         let unsaved = sound
@@ -864,7 +848,7 @@ fn sounds(ui: &mut egui::Ui, open: &mut Open, actions: &mut Vec<Action>) {
         ui.horizontal_wrapped(|ui| {
             row_label(ui, label, help);
             let shown = match sound.as_deref() {
-                None => "Game's own",
+                None => text::games_own(),
                 Some(s) => Path::new(s)
                     .file_name()
                     .and_then(|n| n.to_str())
@@ -876,7 +860,7 @@ fn sounds(ui: &mut egui::Ui, open: &mut Open, actions: &mut Vec<Action>) {
                 None => shown.to_owned(),
             };
             let menu = ui.menu_button(format!("{short}  ▾"), |ui| {
-                if ui.button("Game's own").clicked() {
+                if ui.button(text::games_own()).clicked() {
                     open.doc.set_sound(key, "");
                     ui.close();
                 }
@@ -889,16 +873,12 @@ fn sounds(ui: &mut egui::Ui, open: &mut Open, actions: &mut Vec<Action>) {
                 }
             });
             if let Some(full) = &sound {
-                let when = if unsaved {
-                    "\nCopied into the mod when you save."
-                } else {
-                    ""
-                };
+                let when = if unsaved { text::copied_on_save() } else { "" };
                 menu.response.on_hover_text(format!("{full}{when}"));
             }
             if ui
-                .button("Choose file…")
-                .on_hover_text("An .ogg, .wav or .mp3 of your own, up to 4 MB")
+                .button(text::choose_file())
+                .on_hover_text(text::choose_file_hover())
                 .clicked()
             {
                 actions.push(Action::PickSound(key));
@@ -909,32 +889,28 @@ fn sounds(ui: &mut egui::Ui, open: &mut Open, actions: &mut Vec<Action>) {
         });
     }
     ui.label(
-        RichText::new(
-            "The menu has the game's sounds that the modding kit names. A file you choose is \
-             checked, then copied into the mod when you save.",
-        )
-        .color(pal.faint)
-        .size(12.0),
+        RichText::new(text::sounds_note())
+            .color(pal.faint)
+            .size(12.0),
     );
 }
 
 fn shield(ui: &mut egui::Ui, doc: &mut Document) {
     let style = doc.text("style").to_owned();
     ui.horizontal(|ui| {
-        row_label(
-            ui,
-            "Style",
-            "plates: reactive plates fire when a block would break.\nedged: the bash cuts.",
-        );
-        for choice in ["plates", "edged"] {
-            if ui.selectable_label(style == choice, choice).clicked() {
+        row_label(ui, text::style(), text::style_help());
+        for (choice, label) in [
+            ("plates", text::style_plates()),
+            ("edged", text::style_edged()),
+        ] {
+            if ui.selectable_label(style == choice, label).clicked() {
                 doc.set_text("style", choice);
             }
         }
     });
     ui.add_enabled_ui(style != "edged", |ui| {
         ui.horizontal(|ui| {
-            row_label(ui, "Plates", "Charges, 0 to 20. Only for the plates style.");
+            row_label(ui, text::plates(), text::plates_help());
             let mut plates = doc.integer("plates").unwrap_or(0);
             let drag = egui::DragValue::new(&mut plates)
                 .range(0..=MAX_PLATES)
@@ -946,11 +922,7 @@ fn shield(ui: &mut egui::Ui, doc: &mut Document) {
         });
     });
     ui.horizontal(|ui| {
-        row_label(
-            ui,
-            "Block lift",
-            "Metres the block pose lifts the shield. The Jian's is 1.4.",
-        );
+        row_label(ui, text::block_lift(), text::block_lift_help());
         let mut lift = doc.float("block_lift").unwrap_or(0.0);
         let drag = egui::DragValue::new(&mut lift)
             .max_decimals(2)

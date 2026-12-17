@@ -4,6 +4,7 @@ use std::collections::BTreeMap;
 
 use eframe::egui::{self, RichText, Stroke, vec2};
 use ndiv_mod_manager::pilots::Pilot;
+use ndiv_mod_manager::text;
 
 use super::Action;
 use super::portrait::{self, PortraitPreview};
@@ -151,7 +152,7 @@ pub fn show(app: &mut App, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
     let Some(pilot) = pilot else {
         ui.add_space(12.0);
         ui.vertical_centered(|ui| {
-            ui.label(RichText::new("Click a pilot to preview it.").color(pal.dim));
+            ui.label(RichText::new(text::click_pilot()).color(pal.dim));
         });
         return;
     };
@@ -177,7 +178,7 @@ fn pane_content(
     actions: &mut Vec<Action>,
 ) {
     let pal = Palette::of(ui);
-    section_header(ui, "PROFILE IMAGE", "portrait.png");
+    section_header(ui, text::profile_image(), "portrait.png");
     ui.add_space(8.0);
     portrait::show(
         ui,
@@ -192,16 +193,14 @@ fn pane_content(
         .show(ui, vec2(ui.available_width(), layout.model_h));
     ui.add(
         egui::Label::new(
-            RichText::new(
-                "  Drag to rotate · scroll to zoom · right-drag to move · double-click to reset",
-            )
-            .size(11.0)
-            .color(pal.faint),
+            RichText::new(text::preview_controls())
+                .size(11.0)
+                .color(pal.faint),
         )
         .truncate(),
     );
 
-    section_header(ui, "BACKGROUND", "pilot.json");
+    section_header(ui, text::background(), "pilot.json");
     let on_disk = match &app.pane.record {
         Ok(text) => text.clone(),
         Err(e) => {
@@ -209,10 +208,7 @@ fn pane_content(
                 .inner_margin(egui::Margin::symmetric(10, 8))
                 .show(ui, |ui| {
                     ui.label(RichText::new(e).color(pal.danger));
-                    ui.label(
-                        RichText::new("Fix the file by hand. The manager won't write over it.")
-                            .color(pal.dim),
-                    );
+                    ui.label(RichText::new(text::fix_by_hand()).color(pal.dim));
                 });
             return;
         }
@@ -233,9 +229,7 @@ fn pane_content(
                         vec2(ui.available_width(), text_height),
                         egui::TextEdit::multiline(&mut text)
                             .id_salt(("background_text", key))
-                            .hint_text(
-                                "Who this pilot is and how they talk, for the game's AI chat.",
-                            )
+                            .hint_text(text::background_hint())
                             .desired_width(f32::INFINITY),
                     )
                     .changed()
@@ -251,23 +245,23 @@ fn pane_content(
             let dirty = app.pane.has_draft(key);
             ui.horizontal(|ui| {
                 ui.spacing_mut().item_spacing.x = 8.0;
-                if widgets::primary_button(ui, "Save", dirty && !app.running)
-                    .on_hover_text("Write this text into the pilot's pilot.json")
+                if widgets::primary_button(ui, text::save(), dirty && !app.running)
+                    .on_hover_text(text::save_background_hover())
                     .clicked()
                 {
                     actions.push(Action::SaveBackground);
                 }
                 if ui
-                    .add_enabled(dirty, egui::Button::new("Revert"))
-                    .on_hover_text("Go back to the saved text")
+                    .add_enabled(dirty, egui::Button::new(text::revert()))
+                    .on_hover_text(text::revert_hover())
                     .clicked()
                 {
                     actions.push(Action::RevertBackground);
                 }
                 if app.running {
-                    ui.label(RichText::new("Close the game to save.").color(pal.warn));
+                    ui.label(RichText::new(text::close_game_to_save()).color(pal.warn));
                 } else if dirty {
-                    ui.label(RichText::new("Not saved yet.").color(pal.warn));
+                    ui.label(RichText::new(text::not_saved_yet()).color(pal.warn));
                 }
             });
         });

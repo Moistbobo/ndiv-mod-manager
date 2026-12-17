@@ -13,6 +13,7 @@ pub mod pilots;
 pub mod profiles;
 pub mod sound;
 pub mod store;
+pub mod text;
 pub mod watch;
 
 pub use error::{Error, Result};

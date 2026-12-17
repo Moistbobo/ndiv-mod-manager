@@ -16,6 +16,7 @@ use ndiv_mod_manager::pilots::{Pilot, PilotState, Pilots};
 use ndiv_mod_manager::profiles::Profiles;
 use ndiv_mod_manager::sound;
 use ndiv_mod_manager::store::{Store, StoreMod};
+use ndiv_mod_manager::text;
 use ndiv_mod_manager::watch::{self, ReadyMod, WatchEvent, Watcher};
 use ndiv_mod_manager::{game, logger};
 
@@ -102,6 +103,7 @@ fn main() -> eframe::Result {
         "NDIV Mod Manager",
         options,
         Box::new(|cc| {
+            ui::fonts::install(&cc.egui_ctx, text::lang());
             ui::theme::install(&cc.egui_ctx);
             ui::theme::apply(&cc.egui_ctx, app.config.theme);
             app.pane.preview.render_state = cc.wgpu_render_state.clone();
@@ -158,6 +160,7 @@ struct App {
 
 impl App {
     fn new(paths: AppPaths, exe_dir: &Path) -> Self {
+        text::set_lang(config::LanguageChoice::System.lang());
         let mut errors = Vec::new();
         let loaded = config::load::<Config>(&paths.config);
         let config_read = loaded.is_ok();
@@ -165,6 +168,7 @@ impl App {
             errors.push(e.to_string());
             Config::default()
         });
+        text::set_lang(config.language.lang());
         // Without config.json the old ticks are unknown, so no first profile is made from them.
         let profiles = (config_read || paths.profiles.exists())
             .then(|| Profiles::open(&paths.profiles, &config.enabled))
@@ -251,10 +255,7 @@ impl App {
     fn roll_back(&mut self, dep: &Deployment) {
         match dep.load_journal().and_then(|mut j| dep.recover(&mut j)) {
             Ok(names) if !names.is_empty() => {
-                self.messages.push(format!(
-                    "Rolled back an unfinished change: {}",
-                    names.join(", ")
-                ));
+                self.messages.push(text::rolled_back(&names.join(", ")));
             }
             Ok(_) => {}
             Err(e) => self.fail(e),
@@ -297,9 +298,7 @@ impl App {
         self.save_profiles();
         self.refresh();
         let s = if on == 1 { "" } else { "s" };
-        self.note(format!(
-            "Profile {name}: {on} mod{s} ticked. Launch applies it."
-        ));
+        self.note(text::profile_applied(&name, on, s));
     }
 
     fn select_profile(&mut self, name: &str) {
@@ -393,11 +392,10 @@ impl App {
             self.restart_watch();
         }
         if self.errors.is_empty() {
-            self.note(format!(
-                "Refreshed: {} mods, {} linked, {} pilots.",
+            self.note(text::refreshed(
                 self.mods.len(),
                 self.deployed.len(),
-                self.pilot_list.len()
+                self.pilot_list.len(),
             ));
         }
     }
@@ -429,7 +427,7 @@ impl App {
     fn save_background(&mut self) {
         self.errors.clear();
         if self.game_running() {
-            return self.fail("Close the game before saving a pilot's background.");
+            return self.fail(text::close_before_background());
         }
         let Some(key) = self.pane.selected.clone() else {
             return;
@@ -443,7 +441,7 @@ impl App {
         match pilots.set_background(&key, &text) {
             Ok(()) => {
                 self.pane.discard_draft(&key);
-                self.note(format!("Saved the background of {key}."));
+                self.note(text::saved_background(&key));
             }
             Err(e) => self.fail(e),
         }
@@ -463,7 +461,7 @@ impl App {
     fn write_item(&mut self, what: ItemWrite) {
         self.errors.clear();
         if self.game_running() {
-            return self.fail("Close the game before changing a mod.");
+            return self.fail(text::close_before_mod());
         }
         let Some(item) = self.editor.selected.clone() else {
             return;
@@ -482,10 +480,7 @@ impl App {
             },
         };
         let Some(m) = self.mods.iter().find(|m| m.manifest.id == item.mod_id) else {
-            return self.fail(format!(
-                "{} is not in the mods folder right now",
-                item.mod_id
-            ));
+            return self.fail(text::not_in_folder_now(&item.mod_id));
         };
         let name = m.manifest.name.clone();
         let author = match what {
@@ -507,21 +502,20 @@ impl App {
                 if author.is_some() {
                     self.editor.discard_author(&item.mod_id);
                 }
-                let done = match what {
-                    ItemWrite::Draft => "Saved",
-                    ItemWrite::Original => "Restored",
+                let message = match (what, write_file, author.is_some()) {
+                    (_, false, _) => text::saved_author(&name),
+                    (ItemWrite::Draft, true, true) => {
+                        text::saved_item(&text::item_and_author(item.id()), &name)
+                    }
+                    (ItemWrite::Draft, true, false) => text::saved_item(item.id(), &name),
+                    (ItemWrite::Original, ..) => text::restored_item(item.id(), &name),
                 };
-                let what = match (write_file, author.is_some()) {
-                    (true, true) => format!("{} and the author", item.id()),
-                    (true, false) => item.id().to_owned(),
-                    (false, _) => "the author".to_owned(),
-                };
-                log::info!("editor: {done} {what} in {}", m.path.display());
-                self.note(format!("{done} {what} in {name}."));
+                log::info!("editor: wrote {}", m.path.display());
+                self.note(message);
             }
             Err(e @ ndiv_mod_manager::Error::ChangedOnDisk { .. }) => {
                 self.editor.forget(&item);
-                self.fail(format!("{e}. It has been read again."));
+                self.fail(format!("{e}\n{}", text::read_again()));
             }
             Err(e) => self.fail(e),
         }
@@ -540,8 +534,8 @@ impl App {
             return;
         };
         let Some(path) = rfd::FileDialog::new()
-            .set_title("Choose a sound")
-            .add_filter("Sound (.ogg, .wav, .mp3)", &sound::EXTENSIONS)
+            .set_title(text::choose_sound())
+            .add_filter(text::sound_filter(), &sound::EXTENSIONS)
             .pick_file()
         else {
             return;
@@ -551,13 +545,10 @@ impl App {
             .map_or_else(Default::default, |n| n.to_string_lossy().into_owned());
         let picked = match sound::load(&path) {
             Ok(picked) => picked,
-            Err(why) => return self.fail(format!("{name} was not added: {why}.")),
+            Err(why) => return self.fail(text::sound_refused(&name, &why)),
         };
         let Some(m) = self.mods.iter().find(|m| m.manifest.id == item.mod_id) else {
-            return self.fail(format!(
-                "{} is not in the mods folder right now",
-                item.mod_id
-            ));
+            return self.fail(text::not_in_folder_now(&item.mod_id));
         };
         let Some(open) = self.editor.get_mut(&item) else {
             return;
@@ -566,10 +557,7 @@ impl App {
             Ok(rel) => {
                 open.doc.set_sound(key, &format!("res://{rel}"));
                 open.sounds.insert(rel, picked.bytes);
-                self.note(format!(
-                    "{name} ({:.1} s) is added to the mod when you save.",
-                    picked.seconds
-                ));
+                self.note(text::sound_added(&name, picked.seconds));
             }
             Err(e) => self.fail(e),
         }
@@ -589,7 +577,7 @@ impl App {
     fn set_pilots(&mut self, names: &[String], on: bool) {
         self.errors.clear();
         if self.game_running() {
-            return self.fail("Close the game before switching custom pilots.");
+            return self.fail(text::close_before_pilots());
         }
         let Some(pilots) = self.pilots() else {
             return self.fail(ndiv_mod_manager::Error::GameNotFound);
@@ -608,11 +596,12 @@ impl App {
                 Err(e) => self.fail(e),
             }
         }
-        let place = if on { "in the game" } else { "out of the game" };
         match done.as_slice() {
             [] => {}
-            [one] => self.note(format!("Pilot {one} is {place}.")),
-            many => self.note(format!("{} pilots are {place}.", many.len())),
+            [one] if on => self.note(text::pilot_in(one)),
+            [one] => self.note(text::pilot_out(one)),
+            many if on => self.note(text::pilots_in(many.len())),
+            many => self.note(text::pilots_out(many.len())),
         }
         self.refresh_pilots();
     }
@@ -621,7 +610,7 @@ impl App {
     fn ask_delete(&mut self, tab: Tab, keys: Vec<String>) {
         self.errors.clear();
         if self.game_running() {
-            return self.fail("Close the game before deleting.");
+            return self.fail(text::close_before_delete());
         }
         let mut items = Vec::new();
         match tab {
@@ -672,7 +661,7 @@ impl App {
         };
         self.errors.clear();
         if self.game_running() {
-            return self.fail("Close the game before deleting.");
+            return self.fail(text::close_before_delete());
         }
         match pending.tab {
             Tab::Mods => self.delete_mods(&pending.items),
@@ -695,7 +684,7 @@ impl App {
             match dep.unlink(&names) {
                 Ok(report) => {
                     for (name, why) in report.refused.into_iter().chain(report.failed) {
-                        self.fail(format!("{name}: {why}. The mod was not deleted."));
+                        self.fail(text::mod_not_deleted(&name, &why));
                         kept.insert(name);
                     }
                 }
@@ -725,7 +714,7 @@ impl App {
         self.refresh();
         if deleted > 0 {
             let s = if deleted == 1 { "" } else { "s" };
-            self.note(format!("Deleted {deleted} mod{s}."));
+            self.note(text::deleted_mods(deleted, s));
         }
     }
 
@@ -750,7 +739,7 @@ impl App {
         self.refresh_pilots();
         if deleted > 0 {
             let s = if deleted == 1 { "" } else { "s" };
-            self.note(format!("Deleted {deleted} pilot{s}."));
+            self.note(text::deleted_pilots(deleted, s));
         }
     }
 
@@ -765,7 +754,7 @@ impl App {
     fn set_pilots_source(&mut self, source: Option<PathBuf>) {
         let game_pilots = self.config.game_dir.as_deref().map(game::pilots_dir);
         if source.is_some() && source == game_pilots {
-            return self.fail("That is the game's own folder. Keep your models somewhere else.");
+            return self.fail(text::games_own_folder());
         }
         self.config.pilots_source = source;
         self.save_config();
@@ -813,7 +802,7 @@ impl App {
         self.tab = if is_model { Tab::Pilots } else { Tab::Mods };
         if is_model {
             match self.pilots().map(|p| p.add(path)) {
-                Some(Ok(name)) => self.note(format!("Added pilot {name}. Tick it to use it.")),
+                Some(Ok(name)) => self.note(text::added_pilot(&name)),
                 Some(Err(e)) => self.fail(e),
                 None => self.fail(ndiv_mod_manager::Error::GameNotFound),
             }
@@ -821,10 +810,7 @@ impl App {
         }
         match self.store.add(path) {
             Ok(m) => {
-                self.messages.push(format!(
-                    "Added {}. Tick it, press Launch, then tick it once in the game's MODS menu.",
-                    m.manifest.name
-                ));
+                self.messages.push(text::added_mod(&m.manifest.name));
                 log::info!("added {}", m.manifest.id);
             }
             Err(e) => self.fail(e),
@@ -853,26 +839,23 @@ impl App {
             return false;
         };
         if self.profiles.is_none() {
-            self.fail("The mod profiles could not be read, so the mods folder was not changed.");
+            self.fail(text::profiles_not_read());
             return false;
         }
         match dep.sync_enabled(&self.mods, self.enabled()) {
             Ok(report) => {
                 self.waiting.clear();
                 for n in &report.rolled_back {
-                    self.note(format!("Rolled back an unfinished change: {n}"));
+                    self.note(text::rolled_back(n));
                 }
                 for (name, why) in report.apply.refused.iter().chain(&report.apply.failed) {
                     self.fail(format!("{name}: {why}"));
                 }
                 for name in &report.apply.source_missing {
-                    self.note(format!(
-                        "{}: source missing from the mods folder, its link was left as it is",
-                        game::entry_id(name)
-                    ));
+                    self.note(text::source_missing(game::entry_id(name)));
                 }
                 for name in report.created() {
-                    self.note(format!("{}: new build deployed", game::entry_id(name)));
+                    self.note(text::build_deployed(game::entry_id(name)));
                 }
                 self.refresh_deployed();
                 true
@@ -887,17 +870,14 @@ impl App {
     fn launch(&mut self) {
         self.messages.clear();
         if self.game_running() {
-            return self.fail(
-                "The game is running, so the mods folder was not changed and nothing was launched. \
-                 Close the game first; waiting updates are deployed when it exits.",
-            );
+            return self.fail(text::running_no_launch());
         }
         if !self.sync_now() {
             return;
         }
         if let Some(dir) = self.config.game_dir.clone() {
             match game::launch(&dir) {
-                Ok(()) => self.note("Game started.".into()),
+                Ok(()) => self.note(text::game_started().into()),
                 Err(e) => self.fail(e),
             }
         }
@@ -930,10 +910,7 @@ impl App {
         for r in ready {
             log::info!("watch: {} is ready", r.id);
             if !known.contains(&r.id) {
-                self.note(format!(
-                    "New mod {}. Tick it, press Launch, then tick it once in the game's MODS menu and restart the game.",
-                    r.id
-                ));
+                self.note(text::new_mod(&r.id));
             }
             if self.enabled().contains(&r.id) {
                 deploy_now = true;
@@ -953,7 +930,7 @@ impl App {
             return;
         }
         if self.running {
-            let msg = "update waiting: the game is running".to_string();
+            let msg = text::update_waiting().to_string();
             if self.messages.last() != Some(&msg) {
                 self.note(msg);
             }
@@ -974,7 +951,7 @@ impl App {
             Action::PickGameDir => self.pick_game_dir(),
             Action::PickModsSource => {
                 if let Some(dir) = rfd::FileDialog::new()
-                    .set_title("Choose the folder your mods are built into")
+                    .set_title(text::mods_folder_hover())
                     .pick_folder()
                 {
                     self.set_mods_source(Some(dir));
@@ -985,9 +962,9 @@ impl App {
             Action::OpenLocation(path) => {
                 self.errors.clear();
                 if !path.exists() {
-                    self.fail(format!("{} is no longer there", path.display()));
+                    self.fail(text::no_longer_there(&path.display().to_string()));
                 } else if let Err(e) = reveal(&path) {
-                    self.fail(format!("Could not open Explorer: {e}"));
+                    self.fail(text::explorer_failed(&e.to_string()));
                 }
             }
             Action::AskDelete(tab, keys) => self.ask_delete(tab, keys),
@@ -1028,7 +1005,7 @@ impl App {
             }
             Action::PickPilotsSource => {
                 if let Some(dir) = rfd::FileDialog::new()
-                    .set_title("Choose the folder your pilot models are in")
+                    .set_title(text::choose_pilots_dialog())
                     .pick_folder()
                 {
                     self.set_pilots_source(Some(dir));
@@ -1044,6 +1021,17 @@ impl App {
                 self.save_config();
                 ui::theme::apply(ctx, choice);
             }
+            Action::SetLanguage(choice) => {
+                self.config.language = choice;
+                self.save_config();
+                text::set_lang(choice.lang());
+                ui::fonts::install(ctx, text::lang());
+                // What has already been said stays in the old language, so drop it and read
+                // the folders again.
+                self.errors.clear();
+                self.messages.clear();
+                self.refresh();
+            }
             Action::DismissErrors => self.errors.clear(),
             Action::OpenSettings => self.settings_open = true,
             Action::CloseSettings => self.settings_open = false,
@@ -1057,14 +1045,11 @@ impl App {
         self.editor = ui::EditorPane::default();
         self.refresh();
         self.restart_watch();
-        self.note(format!(
-            "Mods folder is now {}. The next deploy moves the links over.",
-            self.store.root().display()
-        ));
+        self.note(text::mods_folder_now(&self.store.root().display()));
     }
     fn pick_game_dir(&mut self) {
         let Some(dir) = rfd::FileDialog::new()
-            .set_title("Choose the Never Die in Vain folder")
+            .set_title(text::choose_game_dialog())
             .pick_folder()
         else {
             return;
@@ -1077,7 +1062,7 @@ impl App {
             self.refresh_deployed();
             self.refresh_pilots();
         } else {
-            self.fail(format!("{} is not in that folder", game::EXE_NAME));
+            self.fail(text::exe_not_there(game::EXE_NAME));
         }
     }
 }

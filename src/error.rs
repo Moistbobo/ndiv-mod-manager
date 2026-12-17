@@ -1,5 +1,7 @@
 use std::path::PathBuf;
 
+use crate::text;
+
 pub type Result<T> = std::result::Result<T, Error>;
 
 #[derive(Debug, thiserror::Error)]
@@ -9,43 +11,45 @@ pub enum Error {
         path: PathBuf,
         source: std::io::Error,
     },
-    #[error("{path}: invalid JSON: {source}")]
+    #[error("{}", text::err_json(.path.display().to_string(), .source.to_string()))]
     Json {
         path: PathBuf,
         source: serde_json::Error,
     },
-    #[error("{path}: not a readable zip: {source}")]
+    #[error("{}", text::err_zip(.path.display().to_string(), .source.to_string()))]
     Zip {
         path: PathBuf,
         source: zip::result::ZipError,
     },
-    #[error("{path}: not a mod ({reason})")]
+    #[error("{}", text::err_not_a_mod(.path.display().to_string(), .reason.to_string()))]
     NotAMod { path: PathBuf, reason: String },
-    #[error("invalid mod.json: {0}")]
+    #[error("{}", text::err_manifest(.0.to_string()))]
     Manifest(String),
-    #[error(
-        "{file} was written by a newer version of this tool (file version {found}, this tool understands up to {supported})"
-    )]
+    #[error("{}", text::err_future_version(
+        .file.display().to_string(),
+        .found.to_string(),
+        .supported.to_string()
+    ))]
     FutureVersion {
         file: PathBuf,
         found: u64,
         supported: u32,
     },
-    #[error("{file}: missing or invalid \"version\" field")]
+    #[error("{}", text::err_bad_version(.file.display().to_string()))]
     BadVersion { file: PathBuf },
-    #[error("a mod with id \"{0}\" is already in the store")]
+    #[error("{}", text::err_already_stored(.0.to_string()))]
     AlreadyInStore(String),
-    #[error("{path} is not ours (it does not match the store), so it was left alone")]
+    #[error("{}", text::err_not_ours(.path.display().to_string()))]
     NotOurs { path: PathBuf },
-    #[error("link {kind} is not valid for this mod: {reason}")]
+    #[error("{}", text::err_link(.kind.to_string(), .reason.to_string()))]
     Link { kind: &'static str, reason: String },
-    #[error("{path}: cannot watch for changes: {reason}")]
+    #[error("{}", text::err_watch(.path.display().to_string(), .reason.to_string()))]
     Watch { path: PathBuf, reason: String },
     #[error("{0}")]
     Pilot(String),
-    #[error("{path}: {file} changed since it was opened, so it was not saved")]
+    #[error("{}", text::err_changed_on_disk(.path.display().to_string(), .file.to_string()))]
     ChangedOnDisk { path: PathBuf, file: String },
-    #[error("NDIV game folder not found")]
+    #[error("{}", text::game_not_found())]
     GameNotFound,
 }
 

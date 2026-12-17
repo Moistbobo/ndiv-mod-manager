@@ -2,6 +2,7 @@
 //! mods/ goes through `create`, `verify` and `remove`, so switching strategy (for example to
 //! copies everywhere) is a change here and in `LinkKind::choose`.
 
+use crate::text;
 use std::fs;
 use std::io::Read;
 use std::path::{Component, Path};
@@ -61,7 +62,7 @@ pub fn create(kind: LinkKind, src: &Path, dst: &Path) -> Result<()> {
             if !src.is_dir() {
                 return Err(Error::Link {
                     kind: kind.name(),
-                    reason: "source is not a folder".into(),
+                    reason: text::link_source_not_folder().into(),
                 });
             }
             junction::create(src, dst).map_err(Error::io(dst))
@@ -70,7 +71,7 @@ pub fn create(kind: LinkKind, src: &Path, dst: &Path) -> Result<()> {
             if !src.is_file() {
                 return Err(Error::Link {
                     kind: kind.name(),
-                    reason: "source is not a file".into(),
+                    reason: text::link_source_not_file().into(),
                 });
             }
             fs::hard_link(src, dst).map_err(Error::io(dst))
@@ -108,7 +109,7 @@ pub fn identity(kind: LinkKind, path: &Path) -> Result<Identity> {
             let target = match junction::get_target(path) {
                 Ok(target) => target,
                 Err(_) if path.is_dir() && !is_reparse_or_symlink(path) => path.to_path_buf(),
-                Err(_) => return Err(not_found(path, "not a folder or junction")),
+                Err(_) => return Err(not_found(path, text::link_not_junction())),
             };
             Ok(Identity::Junction {
                 target: normalize(&target),
@@ -116,7 +117,7 @@ pub fn identity(kind: LinkKind, path: &Path) -> Result<Identity> {
         }
         LinkKind::Hardlink => {
             if !path.is_file() || is_reparse_or_symlink(path) {
-                return Err(not_found(path, "not a plain file"));
+                return Err(not_found(path, text::link_not_plain_file()));
             }
             let file = fs::File::open(path).map_err(Error::io(path))?;
             let info = winapi_util::file::information(&file).map_err(Error::io(path))?;
@@ -127,7 +128,7 @@ pub fn identity(kind: LinkKind, path: &Path) -> Result<Identity> {
         }
         LinkKind::Copy => {
             if is_reparse_or_symlink(path) {
-                return Err(not_found(path, "is a link, not a copy"));
+                return Err(not_found(path, text::link_not_copy()));
             }
             let mut hasher = Sha256::new();
             let size = hash_tree(path, "", &mut hasher).map_err(Error::io(path))?;

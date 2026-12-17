@@ -1,6 +1,7 @@
 //! The 3D view of a pilot's model. It loads the file off the UI thread, then draws it with eframe's
 //! own wgpu device into a texture that egui shows as an image. It redraws only when the view changes.
 
+use ndiv_mod_manager::text;
 use std::path::PathBuf;
 use std::sync::mpsc::{Receiver, TryRecvError, channel};
 use std::time::SystemTime;
@@ -176,7 +177,7 @@ impl Preview {
         let loaded = match rx.try_recv() {
             Ok(loaded) => loaded,
             Err(TryRecvError::Empty) => return,
-            Err(TryRecvError::Disconnected) => Err("the model could not be read".into()),
+            Err(TryRecvError::Disconnected) => Err(text::model_unreadable().into()),
         };
         let Some(rs) = self.render_state.clone() else {
             return;
@@ -210,10 +211,10 @@ impl Preview {
         };
         let scene = match &self.state {
             State::Ready(scene) => scene,
-            State::Empty => return message(ui, "No model file.".into(), pal.dim),
-            State::Loading(_) => return message(ui, "Loading…".into(), pal.dim),
+            State::Empty => return message(ui, text::no_model_file().into(), pal.dim),
+            State::Loading(_) => return message(ui, text::loading().into(), pal.dim),
             State::Failed(e) => {
-                return message(ui, format!("Can't show this model: {e}"), pal.danger);
+                return message(ui, text::cant_show_model(e), pal.danger);
             }
         };
 
@@ -446,7 +447,7 @@ impl Scene {
         let vertex_bytes = (model.vertices.len() * VERTEX_FLOATS * 4) as u64;
         let index_bytes = (model.indices.len() * 4) as u64;
         if vertex_bytes.max(index_bytes) > limits.max_buffer_size {
-            return Err("the model is too large for the preview".into());
+            return Err(text::model_too_large().into());
         }
         let buffer = |contents: &[u8], usage| {
             rs.device

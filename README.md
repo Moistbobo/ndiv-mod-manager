@@ -43,6 +43,8 @@ comes as a patch release, such as 0.2.1.
   it for good, after a dialog that lists every path.
 - **Filter.** Search all fields, or pick one: name, version, game version or author.
 - **Light, dark or system theme.**
+- **Four languages.** English, 简体中文, 繁體中文 and 日本語. It follows the Windows language
+  unless you pick one.
 - **Mod Editor.** Change the numbers of a mod's guns and shields in a form, without opening its
   `.json`.
 - **Three pages.** **Mods**, **Custom Pilots** and **Mod Editor** have their own tab and filter.
@@ -50,7 +52,7 @@ comes as a patch release, such as 0.2.1.
   a mod is rebuilt. For items you had already, it is when the file or folder was created.
 - **Refresh.** Reads the game, mods and pilots folders again. It changes no links.
 - **Settings behind the gear.** The gear button beside the tabs opens the settings: game folder, mods
-  and pilots folders, and theme.
+  and pilots folders, theme and language.
 
 ![The manager in the light theme](docs/screenshots/light.png)
 
@@ -174,7 +176,7 @@ All of these sit beside the exe, so you can move the whole setup as one folder.
 
 | File | What it holds |
 |---|---|
-| `config.json` | Game folder, mods and pilots folders, theme |
+| `config.json` | Game folder, mods and pilots folders, theme, language |
 | `profiles.json` | The profiles, the mods ticked in each, and which one is active |
 | `deployed_pilots.json` | The pilot links the manager has made |
 | `custom_pilots\\` | Pilot models, unless you chose another folder |
@@ -247,6 +249,7 @@ to the table under [Versions](#versions).
 | `profiles.rs` | The named sets of ticked mods |
 | `model.rs` | Reading a `.glb` into triangles for the preview |
 | `added.rs` | The dates mods and pilots were first seen |
+| `text.rs` | Every word the manager shows, in each language |
 | `ui/` | The window, the themes, row selection and small painted widgets |
 
 ## Disclaimer

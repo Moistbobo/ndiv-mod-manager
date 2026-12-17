@@ -9,6 +9,7 @@
 //! time they are switched on. Which character a pilot replaces is set in the game, and this module
 //! never touches that record.
 
+use crate::text;
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -244,7 +245,7 @@ impl Pilots {
     /// Copies a model file into the library.
     pub fn add(&self, model: &Path) -> Result<String> {
         if model_extension(model).is_none() {
-            return Err(refuse(format!("{}: not a .glb", model.display())));
+            return Err(refuse(text::not_a_glb(&model.display())));
         }
         let dst = self.library.join(file_name(model));
         let name = model
@@ -252,7 +253,7 @@ impl Pilots {
             .map(|s| s.to_string_lossy().into_owned())
             .unwrap_or_default();
         if dst.exists() || self.library.join(&name).exists() {
-            return Err(refuse(format!("{name} is already in the pilots folder")));
+            return Err(refuse(text::already_in_pilots(&name)));
         }
         fs::create_dir_all(&self.library).map_err(Error::io(&self.library))?;
         fs::copy(model, &dst).map_err(Error::io(&dst))?;
@@ -268,9 +269,7 @@ impl Pilots {
             [] => None,
             [one] => Some(one),
             _ => {
-                return Err(refuse(format!(
-                    "{name} has more than one model in the pilots folder; keep one"
-                )));
+                return Err(refuse(text::many_models(name)));
             }
         };
         if let Some(model) = model {
@@ -278,17 +277,13 @@ impl Pilots {
             if let Some(old) = model_in(&folder)
                 && model_extension(&old) != model_extension(model)
             {
-                return Err(refuse(format!(
-                    "{} is in the way of {}; remove one",
-                    old.display(),
-                    model.display()
-                )));
+                return Err(refuse(text::in_the_way(&old.display(), &model.display())));
             }
             fs::create_dir_all(&folder).map_err(Error::io(&folder))?;
             fs::rename(model, &target).map_err(Error::io(&target))?;
         }
         if model_in(&folder).is_none() {
-            return Err(refuse(format!("{name}: no model in the pilots folder")));
+            return Err(refuse(text::no_model_for(name)));
         }
         let record = folder.join(game::PILOT_RECORD);
         if !record.exists() {
@@ -315,9 +310,7 @@ impl Pilots {
             }
             if is_junction(&path) {
                 let Some(ours) = journal.entries.get(&entry) else {
-                    return Err(refuse(format!(
-                        "{entry} is a link this manager did not make, so it was left alone"
-                    )));
+                    return Err(refuse(text::foreign_link(&entry)));
                 };
                 if ours.src.exists() {
                     add(ours.src.clone());
@@ -365,7 +358,7 @@ impl Pilots {
             .list()?
             .into_iter()
             .find(|p| p.name.to_lowercase() == name.to_lowercase())
-            .ok_or_else(|| refuse(format!("{name} is no longer there")))?;
+            .ok_or_else(|| refuse(text::no_longer_there(name)))?;
         let folder = if pilot.path.is_file() {
             self.wrap(&pilot.name)?;
             self.library.join(&pilot.name)
@@ -419,18 +412,14 @@ impl Pilots {
     fn move_to_library(&self, name: &str) -> Result<()> {
         let src = self.in_game.join(name);
         if is_junction(&src) {
-            return Err(refuse(format!(
-                "{name} is a link this manager did not make, so it was left alone"
-            )));
+            return Err(refuse(text::foreign_link(name)));
         }
         if !src.is_dir() {
             return Ok(());
         }
         let dst = self.library.join(name);
         if dst.exists() {
-            return Err(refuse(format!(
-                "{name} is in both the game and the pilots folder; rename or remove one"
-            )));
+            return Err(refuse(text::in_both(name)));
         }
         fs::create_dir_all(&self.library).map_err(Error::io(&self.library))?;
         if fs::rename(&src, &dst).is_err() {

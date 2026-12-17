@@ -10,6 +10,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 use crate::error::{Error, Result};
+use crate::text::Lang;
 
 /// A JSON file with a `"version"` field. Bump `VERSION` and extend `migrate` to change a format.
 pub trait Versioned: Serialize + DeserializeOwned + Default {
@@ -90,6 +91,8 @@ pub struct Config {
     pub theme: ThemeChoice,
     /// The mod editor shows and takes fire rates in rounds a minute, not a second.
     pub rpm: bool,
+    /// What the window is written in.
+    pub language: LanguageChoice,
 }
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -102,6 +105,30 @@ pub enum ThemeChoice {
     Dark,
 }
 
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum LanguageChoice {
+    /// Follow the operating system.
+    #[default]
+    System,
+    En,
+    ZhHans,
+    ZhHant,
+    Ja,
+}
+
+impl LanguageChoice {
+    pub fn lang(self) -> Lang {
+        match self {
+            Self::System => Lang::from_locale(&sys_locale::get_locale().unwrap_or_default()),
+            Self::En => Lang::En,
+            Self::ZhHans => Lang::ZhHans,
+            Self::ZhHant => Lang::ZhHant,
+            Self::Ja => Lang::Ja,
+        }
+    }
+}
+
 impl Default for Config {
     fn default() -> Self {
         Self {
@@ -112,6 +139,7 @@ impl Default for Config {
             enabled: BTreeSet::new(),
             theme: ThemeChoice::System,
             rpm: false,
+            language: LanguageChoice::System,
         }
     }
 }

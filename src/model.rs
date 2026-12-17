@@ -1,6 +1,7 @@
 //! Reads a `.glb` into triangles in its rest pose, for the preview. Animations, morph
 //! targets and every texture but the base color are left out.
 
+use crate::text;
 use std::path::Path;
 
 use glam::{Mat3, Mat4, Vec3, Vec4};
@@ -48,14 +49,13 @@ pub struct Model {
 pub fn load(path: &Path) -> Result<Model, String> {
     let bytes = std::fs::read(path).map_err(|e| e.to_string())?;
     // A damaged file can trip an assertion inside the parser.
-    std::panic::catch_unwind(|| parse(&bytes))
-        .unwrap_or_else(|_| Err("the model file is damaged".into()))
+    std::panic::catch_unwind(|| parse(&bytes)).unwrap_or_else(|_| Err(text::model_damaged().into()))
 }
 
 fn parse(bytes: &[u8]) -> Result<Model, String> {
     // Without this the parser reads anything else as JSON, and says so in those terms.
     if !bytes.starts_with(b"glTF") {
-        return Err("this is not a binary glTF file".into());
+        return Err(text::not_glb().into());
     }
     let (doc, buffers, images) = gltf::import_slice(bytes).map_err(|e| e.to_string())?;
 
@@ -64,7 +64,7 @@ fn parse(bytes: &[u8]) -> Result<Model, String> {
     let scene = doc
         .default_scene()
         .or_else(|| doc.scenes().next())
-        .ok_or("the model has no scene")?;
+        .ok_or(text::model_no_scene())?;
     let mut queue: Vec<_> = scene.nodes().map(|n| (n, Mat4::IDENTITY)).collect();
     let mut shown = Vec::new();
     while let Some((node, parent)) = queue.pop() {
@@ -119,7 +119,7 @@ fn parse(bytes: &[u8]) -> Result<Model, String> {
             };
             indices.truncate(indices.len() / 3 * 3);
             if indices.iter().any(|&i| i as usize >= count) {
-                return Err("the model has a triangle that points outside it".into());
+                return Err(text::model_bad_triangle().into());
             }
 
             let material = prim.material();
@@ -198,7 +198,7 @@ fn parse(bytes: &[u8]) -> Result<Model, String> {
     }
 
     if model.indices.is_empty() {
-        return Err("the model has no triangles".into());
+        return Err(text::model_no_triangles().into());
     }
     let (mut min, mut max) = (Vec3::MAX, Vec3::MIN);
     for &i in &model.indices {

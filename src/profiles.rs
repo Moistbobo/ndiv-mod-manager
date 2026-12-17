@@ -1,5 +1,6 @@
 //! profiles.json: named sets of ticked mods, one of which is always active.
 
+use crate::text;
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
@@ -36,10 +37,7 @@ impl TryFrom<Stored> for Profiles {
     /// A missing active profile is an error: picking another would unlink its mods.
     fn try_from(s: Stored) -> std::result::Result<Self, String> {
         if !s.profiles.contains_key(&s.active) {
-            return Err(format!(
-                "the active profile \"{}\" is not in the file",
-                s.active
-            ));
+            return Err(text::active_profile_missing(&s.active));
         }
         Ok(Self {
             version: s.version,
@@ -132,10 +130,10 @@ impl Profiles {
     ) -> std::result::Result<String, &'static str> {
         let name = name.trim();
         if name.is_empty() {
-            return Err("Type a name.");
+            return Err(text::type_a_name());
         }
         if name.chars().count() > MAX_NAME {
-            return Err("That name is too long.");
+            return Err(text::name_too_long());
         }
         let lower = name.to_lowercase();
         let taken = self
@@ -143,7 +141,7 @@ impl Profiles {
             .keys()
             .any(|n| Some(n.as_str()) != renaming && n.to_lowercase() == lower);
         if taken {
-            return Err("There is already a profile with that name.");
+            return Err(text::name_taken());
         }
         Ok(name.into())
     }
