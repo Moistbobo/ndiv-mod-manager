@@ -1241,7 +1241,11 @@ fn side_pane(app: &App, ui: &mut egui::Ui) {
                 );
                 paint_check(ui, rect.left_center() + vec2(46.0, 0.0), on);
                 let color = if on { pal.text } else { pal.faint };
-                let g = p.layout_no_wrap(name.clone(), FontId::monospace(12.5), color);
+                let g = p.layout_no_wrap(
+                    game::entry_id(name).to_owned(),
+                    FontId::monospace(12.5),
+                    color,
+                );
                 let pos = rect.left_center() + vec2(62.0, -g.size().y / 2.0);
                 let width = g.size().x;
                 p.galley(pos, g, color);
@@ -1274,7 +1278,7 @@ fn side_pane(app: &App, ui: &mut egui::Ui) {
                 p.text(
                     rect.left_center() + vec2(62.0, 0.0),
                     Align2::LEFT_CENTER,
-                    m.entry_name(),
+                    m.manifest.id.as_str(),
                     FontId::monospace(12.5),
                     pal.dim,
                 );
