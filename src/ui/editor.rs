@@ -377,7 +377,7 @@ pub fn page(app: &mut App, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
                                 );
                                 note(ui, &text, pal.warn);
                             }
-                            summary(ui, &open.doc, rpm);
+                            summary(ui, &open.doc);
                             hands(ui, &mut open.doc);
                             gun_cards(ui, open, rpm, actions);
                         }
@@ -545,7 +545,7 @@ fn author_field(ui: &mut egui::Ui, author: &mut String) -> bool {
 }
 
 /// What the numbers add up to, with the game's limits applied.
-fn summary(ui: &mut egui::Ui, doc: &Document, rpm: bool) {
+fn summary(ui: &mut egui::Ui, doc: &Document) {
     let pal = Palette::of(ui);
     let shot = doc.effective("dmg") * doc.effective("pellets");
     let rate = doc.effective("rate");
@@ -562,22 +562,6 @@ fn summary(ui: &mut egui::Ui, doc: &Document, rpm: bool) {
             });
         }
     });
-    let asked = doc.stat("rate");
-    if asked.is_some_and(|r| r > rate) {
-        let limit = if rpm {
-            format!(
-                "{:.0} RPM: the range is 30 to 2400, and pellets times rate can't pass 2400",
-                rate * 60.0
-            )
-        } else {
-            format!(
-                "{rate:.1} rounds a second: the range is 0.5 to 40, and pellets times rate \
-                 can't pass 40"
-            )
-        };
-        let text = format!("The game will fire {limit}.");
-        note(ui, &text, pal.warn);
-    }
 }
 
 fn row_label(ui: &mut egui::Ui, text: &str, help: &str) {
@@ -683,20 +667,41 @@ fn stat_row(ui: &mut egui::Ui, doc: &mut Document, spec: &StatSpec, unit: Unit) 
         if slid || typed {
             doc.set_stat(spec, Some(value / unit.scale));
         }
-        // A file may hold a number outside the range; the game moves it to the nearest one.
-        if set.is_some_and(|v| !(spec.min..=spec.max).contains(&v)) {
-            let used = value.clamp(min, max);
+        // Said in the row, so that nothing moves when it appears.
+        let asked = doc
+            .stat(spec.key)
+            .unwrap_or(spec.default_for(doc.two_hand()));
+        let used = doc.effective(spec.key);
+        if used != asked {
+            let places = match (spec.key, unit.scale == 1.0) {
+                ("rate", true) => 1,
+                (_, true) => usize::from(spec.decimals),
+                (_, false) => 0,
+            };
             ui.label(
-                RichText::new(format!("uses {used}"))
+                RichText::new(format!("uses {}", trimmed(used * unit.scale, places)))
                     .color(pal.warn)
                     .size(12.0),
             )
-            .on_hover_text("Outside the allowed range");
+            .on_hover_text(limit_reason(spec, unit));
         }
         if reset_or_default(ui, set.is_some()) {
             doc.set_stat(spec, None);
         }
     });
+}
+
+/// Why the game will use another number than the file's.
+fn limit_reason(spec: &StatSpec, unit: Unit) -> &'static str {
+    match (spec.key, unit.scale == 1.0) {
+        ("rate", true) => {
+            "The game's limit: the range is 0.5 to 40, and pellets times rate can't pass 40."
+        }
+        ("rate", false) => {
+            "The game's limit: the range is 30 to 2400, and pellets times rate can't pass 2400."
+        }
+        _ => "Outside the allowed range",
+    }
 }
 
 /// Under the fire rate: which unit its slider and box take.
