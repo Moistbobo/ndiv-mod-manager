@@ -24,9 +24,8 @@ that, the tick in the manager is enough.
 ### Verifying the download
 
 The exe is not code-signed, so Windows SmartScreen may warn about an unknown publisher. Every
-release is built by GitHub Actions, scanned with Microsoft Defender and
-[VirusTotal](https://www.virustotal.com), and listed with its SHA-256 in the release notes. A clean
-scan means no engine flagged the file. It is not a guarantee. To check that a download is the
+release is built by GitHub Actions, scanned on [VirusTotal](https://www.virustotal.com), and
+listed with its SHA-256 in the release notes. A clean scan means no engine flagged the file. It is not a guarantee. To check that a download is the
 unmodified build from this repository:
 
 ```powershell
