@@ -2,6 +2,7 @@
 //! (`mods/MODDING_KIT/README.txt` section 4d). Only the keys the editor knows are ever changed,
 //! so model points, heat glow and anything a game update adds survive a save.
 
+use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
@@ -10,6 +11,7 @@ use serde::Serialize;
 use serde_json::{Map, Value};
 
 use crate::error::{Error, Result};
+use crate::sound;
 use crate::store::{ModKind, StoreMod};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -344,45 +346,155 @@ fn open_zip(path: &Path) -> Result<zip::ZipArchive<fs::File>> {
     })
 }
 
-/// Replaces one file of the mod. The new file or zip is written beside the old one and renamed
-/// over it, so a crash leaves one or the other.
-fn write(m: &StoreMod, rel: &str, bytes: &[u8]) -> Result<()> {
-    let target = match m.kind {
-        ModKind::Folder => m.path.join(rel),
-        ModKind::Zip => m.path.clone(),
-    };
-    // Not ending in .zip or .json, so nothing takes the half-written file for a mod or an item.
-    let mut tmp = target.clone().into_os_string();
+/// Where the editor puts the sounds it adds. Everything under it is the editor's to remove.
+fn sounds_folder(mod_id: &str) -> String {
+    format!("assets/mods/{mod_id}/editor_sounds/")
+}
+
+/// The path in the mod for a picked sound: its own name, numbered if a different file has it.
+/// `pending` holds the sounds picked for this item and not yet saved.
+pub fn sound_path(
+    m: &StoreMod,
+    pending: &BTreeMap<String, Vec<u8>>,
+    name: &str,
+    bytes: &[u8],
+) -> Result<String> {
+    let folder = sounds_folder(&m.manifest.id);
+    let in_mod: BTreeSet<String> = m.list_files()?.into_iter().collect();
+    let mut n = 1;
+    loop {
+        let rel = format!("{folder}{}", sound::safe_name(name, n));
+        let free = match pending.get(&rel) {
+            Some(other) => other == bytes,
+            None => !in_mod.contains(&rel) || read(m, &rel)? == bytes,
+        };
+        if free {
+            return Ok(rel);
+        }
+        n += 1;
+    }
+}
+
+/// Files to put into a mod and to take out of it.
+#[derive(Debug, Default)]
+struct Changes {
+    put: BTreeMap<String, Vec<u8>>,
+    remove: BTreeSet<String>,
+}
+
+/// What saving `new` as `item` does to the mod: the item file, the sounds it now names, and the
+/// removal of sounds the editor added that no item names any more.
+fn changes(
+    m: &StoreMod,
+    item: &ItemRef,
+    new: &[u8],
+    sounds: &BTreeMap<String, Vec<u8>>,
+) -> Result<Changes> {
+    let folder = sounds_folder(&m.manifest.id);
+    let mut named = BTreeSet::new();
+    // An item file that can't be read might name any of them, so then none is removed.
+    let mut all_read = true;
+    for other in items(m)? {
+        let bytes = if other.rel == item.rel {
+            new.to_vec()
+        } else {
+            read(m, &other.rel)?
+        };
+        match Document::parse(&bytes) {
+            Ok(doc) => named.extend(
+                ["fire", "reload"]
+                    .into_iter()
+                    .filter_map(|key| doc.sound(key)?.strip_prefix("res://"))
+                    .map(str::to_owned),
+            ),
+            Err(_) => all_read = false,
+        }
+    }
+    let mut changes = Changes::default();
+    changes.put.insert(item.rel.clone(), new.to_vec());
+    for (rel, bytes) in sounds {
+        if named.contains(rel) {
+            changes.put.insert(rel.clone(), bytes.clone());
+        }
+    }
+    if all_read {
+        changes.remove = m
+            .list_files()?
+            .into_iter()
+            .filter(|f| f.starts_with(&folder) && !named.contains(f))
+            .collect();
+    }
+    Ok(changes)
+}
+
+/// Writes a file, or a zip, beside `target` and renames it over, so a crash leaves one or the
+/// other. The temporary name ends in neither .zip nor .json, so nothing takes it for a mod or an
+/// item.
+fn replace(target: &Path, write: impl FnOnce(&Path) -> Result<()>) -> Result<()> {
+    let mut tmp = target.to_path_buf().into_os_string();
     tmp.push(".tmp");
     let tmp = PathBuf::from(tmp);
-    let written = match m.kind {
-        ModKind::Folder => fs::write(&tmp, bytes).map_err(Error::io(&tmp)),
-        ModKind::Zip => write_zip(&target, &tmp, rel, bytes),
-    };
-    let result = written.and_then(|()| fs::rename(&tmp, &target).map_err(Error::io(&target)));
+    let result = write(&tmp).and_then(|()| fs::rename(&tmp, target).map_err(Error::io(target)));
     if result.is_err() {
         let _ = fs::remove_file(&tmp);
     }
     result
 }
 
-/// A copy of the zip at `from` with `rel` replaced. Other entries are copied still compressed.
-fn write_zip(from: &Path, to: &Path, rel: &str, bytes: &[u8]) -> Result<()> {
+fn apply(m: &StoreMod, changes: &Changes, item: &str) -> Result<()> {
+    match m.kind {
+        ModKind::Zip => replace(&m.path, |tmp| write_zip(&m.path, tmp, changes)),
+        ModKind::Folder => {
+            // The item file last, so that it never names a sound that isn't there yet.
+            let mut puts: Vec<_> = changes.put.iter().collect();
+            puts.sort_by_key(|(rel, _)| *rel == item);
+            for (rel, bytes) in puts {
+                let path = m.path.join(rel);
+                if let Some(dir) = path.parent() {
+                    fs::create_dir_all(dir).map_err(Error::io(dir))?;
+                }
+                replace(&path, |tmp| fs::write(tmp, bytes).map_err(Error::io(tmp)))?;
+            }
+            for rel in &changes.remove {
+                let path = m.path.join(rel);
+                fs::remove_file(&path).map_err(Error::io(path))?;
+            }
+            Ok(())
+        }
+    }
+}
+
+/// A copy of the zip at `from` with the changes made. Other entries are copied still compressed.
+fn write_zip(from: &Path, to: &Path, changes: &Changes) -> Result<()> {
     let zip_err = |source| Error::Zip {
         path: from.to_path_buf(),
         source,
     };
     let mut old = open_zip(from)?;
     let mut new = zip::ZipWriter::new(fs::File::create(to).map_err(Error::io(to))?);
+    let options = zip::write::SimpleFileOptions::default();
+    let mut put: BTreeMap<&str, &Vec<u8>> = changes
+        .put
+        .iter()
+        .map(|(rel, bytes)| (rel.as_str(), bytes))
+        .collect();
     for i in 0..old.len() {
         let entry = old.by_index_raw(i).map_err(zip_err)?;
-        if entry.name().map_err(zip_err)? == rel {
-            let options = zip::write::SimpleFileOptions::default();
-            new.start_file(rel, options).map_err(zip_err)?;
-            new.write_all(bytes).map_err(Error::io(to))?;
-        } else {
-            new.raw_copy_file(entry).map_err(zip_err)?;
+        let name = entry.name().map_err(zip_err)?.into_owned();
+        if changes.remove.contains(&name) {
+            continue;
         }
+        match put.remove(name.as_str()) {
+            Some(bytes) => {
+                new.start_file(name, options).map_err(zip_err)?;
+                new.write_all(bytes).map_err(Error::io(to))?;
+            }
+            None => new.raw_copy_file(entry).map_err(zip_err)?,
+        }
+    }
+    for (rel, bytes) in put {
+        new.start_file(rel, options).map_err(zip_err)?;
+        new.write_all(bytes).map_err(Error::io(to))?;
     }
     let file = new.finish().map_err(zip_err)?;
     file.sync_all().map_err(Error::io(to))
@@ -438,8 +550,16 @@ impl Backups {
         fs::write(&path, bytes).map_err(Error::io(path))
     }
 
-    /// Writes `new` into the mod, if the file is still what the caller `opened`.
-    pub fn save(&self, m: &StoreMod, item: &ItemRef, opened: &[u8], new: &[u8]) -> Result<()> {
+    /// Writes `new` into the mod, if the file is still what the caller `opened`. `sounds` are
+    /// files picked for it, by their path in the mod.
+    pub fn save(
+        &self,
+        m: &StoreMod,
+        item: &ItemRef,
+        opened: &[u8],
+        new: &[u8],
+        sounds: &BTreeMap<String, Vec<u8>>,
+    ) -> Result<()> {
         if read(m, &item.rel)? != opened {
             return Err(Error::ChangedOnDisk {
                 path: m.path.clone(),
@@ -449,7 +569,7 @@ impl Backups {
         if !matches!(self.state(item, opened), Backup::Edited { .. }) {
             self.keep(item, "orig", opened)?;
         }
-        write(m, &item.rel, new)?;
+        apply(m, &changes(m, item, new, sounds)?, &item.rel)?;
         self.keep(item, "saved", new)
     }
 }

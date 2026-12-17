@@ -91,6 +91,9 @@ The **Mod Editor** tab lists every mod that has a gun or a shield. Pick one to c
 - **Guns:** name and description, the 13 numbers under `stats` (fire rate, damage, pellets, spread,
   round speed, penetration, magazine, reload, spares, sway, kick and bloom), the fire selector,
   scope zoom levels (two-handed guns) and the fire and reload sounds.
+- **Sounds:** pick one of the game's own, or **Choose file…** for an `.ogg` (Vorbis), `.wav` or
+  `.mp3` of your own up to 4 MB. The whole file is decoded first, and one that can't be played is
+  refused. On **Save** it is copied into the mod, under `assets/mods/<id>/editor_sounds/`.
 - **Shields:** name and description, style, plates and block lift.
 - A value marked **default** is left to the game. **Reset** puts a value back to that.
 - The ranges are the modding kit's. A number already outside its range stays in the file, and the
@@ -230,6 +233,7 @@ to the table under [Versions](#versions).
 | `link.rs` | Junctions, hard links and copies, and recognising them later |
 | `pilots.rs` | Listing custom pilots and switching them on and off |
 | `equipment.rs` | Reading, changing and saving gun and shield files |
+| `sound.rs` | Checking a sound file before it goes into a mod |
 | `conflict.rs` | Files replaced by more than one mod |
 | `watch.rs` | Noticing finished builds in the mods folder |
 | `config.rs` | Versioned JSON files, saved atomically |

@@ -56,6 +56,8 @@ pub enum Action {
     SelectItem(ItemRef),
     /// The selected item in the mod editor.
     SaveItem,
+    /// Browse for the selected gun's "fire" or "reload" sound.
+    PickSound(&'static str),
     DiscardItem,
     RestoreItem,
     SaveBackground,

@@ -1,4 +1,4 @@
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::io::{Read, Write};
 use std::path::Path;
@@ -61,6 +61,10 @@ impl Fixture {
     }
 }
 
+fn none() -> BTreeMap<String, Vec<u8>> {
+    BTreeMap::new()
+}
+
 fn with_rate(bytes: &[u8], rate: f64) -> Vec<u8> {
     let mut doc = Document::parse(bytes).unwrap();
     doc.set_stat(&STATS[0], Some(rate));
@@ -121,16 +125,20 @@ fn save_and_restore_in_a_folder_and_in_a_zip() {
     for id in ["foldermod", "zipmod"] {
         let (m, item) = f.get(id);
         let first = with_rate(ORIGINAL, 25.0);
-        f.backups.save(&m, &item, ORIGINAL, &first).unwrap();
+        f.backups
+            .save(&m, &item, ORIGINAL, &first, &none())
+            .unwrap();
         assert_eq!(equipment::read(&m, GUN).unwrap(), first);
         let second = with_rate(&first, 30.0);
-        f.backups.save(&m, &item, &first, &second).unwrap();
+        f.backups.save(&m, &item, &first, &second, &none()).unwrap();
         // The original stays the one from before the first save.
         let Backup::Edited { original } = f.backups.state(&item, &second) else {
             panic!("{id}: not marked as edited");
         };
         assert_eq!(original, ORIGINAL);
-        f.backups.save(&m, &item, &second, &original).unwrap();
+        f.backups
+            .save(&m, &item, &second, &original, &none())
+            .unwrap();
         assert_eq!(equipment::read(&m, GUN).unwrap(), ORIGINAL);
         assert_eq!(f.backups.state(&item, ORIGINAL), Backup::Untouched);
     }
@@ -151,17 +159,23 @@ fn a_rebuilt_mod_is_noticed_and_becomes_the_new_original() {
     let f = fixture();
     let (m, item) = f.get("foldermod");
     let edited = with_rate(ORIGINAL, 25.0);
-    f.backups.save(&m, &item, ORIGINAL, &edited).unwrap();
+    f.backups
+        .save(&m, &item, ORIGINAL, &edited, &none())
+        .unwrap();
     let rebuilt = with_rate(ORIGINAL, 1.0);
     fs::write(m.path.join(GUN), &rebuilt).unwrap();
     assert_eq!(f.backups.state(&item, &rebuilt), Backup::Overwritten);
 
-    let stale = f.backups.save(&m, &item, &edited, &with_rate(&edited, 9.0));
+    let stale = f
+        .backups
+        .save(&m, &item, &edited, &with_rate(&edited, 9.0), &none());
     assert!(matches!(stale, Err(Error::ChangedOnDisk { .. })));
     assert_eq!(equipment::read(&m, GUN).unwrap(), rebuilt);
 
     let again = with_rate(&rebuilt, 12.0);
-    f.backups.save(&m, &item, &rebuilt, &again).unwrap();
+    f.backups
+        .save(&m, &item, &rebuilt, &again, &none())
+        .unwrap();
     assert_eq!(
         f.backups.state(&item, &again),
         Backup::Edited { original: rebuilt }
@@ -178,11 +192,55 @@ fn a_hard_linked_zip_reaches_the_game_at_the_next_sync() {
     dep.sync_enabled(std::slice::from_ref(&m), &on).unwrap();
 
     let edited = with_rate(ORIGINAL, 25.0);
-    f.backups.save(&m, &item, ORIGINAL, &edited).unwrap();
+    f.backups
+        .save(&m, &item, ORIGINAL, &edited, &none())
+        .unwrap();
     let report = dep.sync_enabled(std::slice::from_ref(&m), &on).unwrap();
     assert!(report.apply.refused.is_empty() && report.apply.failed.is_empty());
 
     let mut in_game = m.clone();
     in_game.path = mods_dir.join("zipmod.zip");
     assert_eq!(equipment::read(&in_game, GUN).unwrap(), edited);
+}
+
+#[test]
+fn a_picked_sound_goes_in_with_the_save_and_out_with_the_restore() {
+    let f = fixture();
+    for id in ["foldermod", "zipmod"] {
+        let (m, item) = f.get(id);
+        let sound = equipment::sound_path(&m, &none(), "Big Boom.ogg", b"one").unwrap();
+        assert_eq!(
+            sound,
+            format!("assets/mods/{id}/editor_sounds/big_boom.ogg")
+        );
+        let mut doc = Document::parse(ORIGINAL).unwrap();
+        doc.set_sound("fire", &format!("res://{sound}"));
+        let edited = doc.to_bytes();
+        // A second pick that was replaced before saving stays out.
+        let picked = BTreeMap::from([
+            (sound.clone(), b"one".to_vec()),
+            (sound.replace("big_boom", "unused"), b"two".to_vec()),
+        ]);
+        f.backups
+            .save(&m, &item, ORIGINAL, &edited, &picked)
+            .unwrap();
+        let added: Vec<String> = m
+            .list_files()
+            .unwrap()
+            .into_iter()
+            .filter(|p| p.contains("editor_sounds"))
+            .collect();
+        assert_eq!(added, std::slice::from_ref(&sound));
+        assert_eq!(equipment::read(&m, &sound).unwrap(), b"one");
+        // Another file of the same name gets a number; the same file is used again.
+        let again = equipment::sound_path(&m, &none(), "big boom.ogg", b"one").unwrap();
+        assert_eq!(again, sound);
+        let other = equipment::sound_path(&m, &none(), "big boom.ogg", b"three").unwrap();
+        assert!(other.ends_with("big_boom_2.ogg"), "{other}");
+
+        f.backups
+            .save(&m, &item, &edited, ORIGINAL, &none())
+            .unwrap();
+        assert!(!m.list_files().unwrap().contains(&sound), "{id}");
+    }
 }

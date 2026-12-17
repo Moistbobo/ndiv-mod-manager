@@ -2,6 +2,7 @@
 //! selected.
 
 use std::collections::BTreeMap;
+use std::path::Path;
 
 use eframe::egui::{self, Align, Align2, FontId, Layout, RichText, Stroke, vec2};
 use ndiv_mod_manager::equipment::{
@@ -23,6 +24,8 @@ pub struct Open {
     disk: Document,
     pub doc: Document,
     pub backup: Backup,
+    /// Sound files picked and not yet saved, by their path in the mod.
+    pub sounds: BTreeMap<String, Vec<u8>>,
 }
 
 impl Open {
@@ -46,6 +49,10 @@ pub struct EditorPane {
 impl EditorPane {
     pub fn get(&self, item: &ItemRef) -> Option<&Open> {
         self.open.get(item)?.as_ref().ok()
+    }
+
+    pub fn get_mut(&mut self, item: &ItemRef) -> Option<&mut Open> {
+        self.open.get_mut(item)?.as_mut().ok()
     }
 
     pub fn has_unsaved(&self) -> bool {
@@ -141,6 +148,7 @@ impl EditorPane {
             doc,
             bytes,
             backup,
+            sounds: BTreeMap::new(),
         });
         self.open.insert(item.clone(), read);
     }
@@ -149,6 +157,7 @@ impl EditorPane {
 const ROW_LABEL_W: f32 = 120.0;
 const VALUE_W: f32 = 76.0;
 const NOTE_W: f32 = 108.0;
+const SOUND_NAME_CHARS: usize = 11;
 /// A gun's cards go side by side from this width; under it, each column would crush its sliders.
 const TWO_COLUMNS_FROM: f32 = 900.0;
 /// Wider than this, the sliders only get harder to use.
@@ -310,7 +319,7 @@ pub fn page(app: &mut App, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
                                 note(ui, &text, pal.warn);
                             }
                             summary(ui, &open.doc);
-                            gun_cards(ui, &mut open.doc);
+                            gun_cards(ui, open, actions);
                         }
                         Kind::Shield => card(ui, "SHIELD", |ui| shield(ui, &mut open.doc)),
                     }
@@ -326,15 +335,15 @@ pub fn page(app: &mut App, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
         });
 }
 
-fn gun_cards(ui: &mut egui::Ui, doc: &mut Document) {
+fn gun_cards(ui: &mut egui::Ui, open: &mut Open, actions: &mut Vec<Action>) {
     if ui.available_width() < TWO_COLUMNS_FROM {
-        firing_cards(ui, doc);
-        feel_cards(ui, doc);
+        firing_cards(ui, &mut open.doc);
+        feel_cards(ui, open, actions);
         return;
     }
     ui.columns(2, |columns| {
-        firing_cards(&mut columns[0], doc);
-        feel_cards(&mut columns[1], doc);
+        firing_cards(&mut columns[0], &mut open.doc);
+        feel_cards(&mut columns[1], open, actions);
     });
 }
 
@@ -345,10 +354,11 @@ fn firing_cards(ui: &mut egui::Ui, doc: &mut Document) {
 }
 
 /// How it handles and sounds.
-fn feel_cards(ui: &mut egui::Ui, doc: &mut Document) {
+fn feel_cards(ui: &mut egui::Ui, open: &mut Open, actions: &mut Vec<Action>) {
+    let doc = &mut open.doc;
     card(ui, "HANDLING", |ui| stat_rows(ui, doc, Group::Handling));
     card(ui, "FIRE CONTROL", |ui| fire_control(ui, doc));
-    card(ui, "SOUNDS", |ui| sounds(ui, doc));
+    card(ui, "SOUNDS", |ui| sounds(ui, open, actions));
 }
 
 fn bar(ui: &mut egui::Ui, open: &Open, actions: &mut Vec<Action>) {
@@ -635,40 +645,68 @@ fn fire_control(ui: &mut egui::Ui, doc: &mut Document) {
     );
 }
 
-fn sounds(ui: &mut egui::Ui, doc: &mut Document) {
+fn sounds(ui: &mut egui::Ui, open: &mut Open, actions: &mut Vec<Action>) {
     let pal = Palette::of(ui);
     for (key, label, help) in [
         ("fire", "Fire", "Heard once a shot."),
         ("reload", "Reload", "Heard as the magazine change starts."),
     ] {
-        let mut sound = doc.sound(key).unwrap_or("").to_owned();
-        ui.horizontal(|ui| {
+        let sound = open.doc.sound(key).map(str::to_owned);
+        let unsaved = sound
+            .as_deref()
+            .and_then(|s| s.strip_prefix("res://"))
+            .is_some_and(|rel| open.sounds.contains_key(rel));
+        ui.horizontal_wrapped(|ui| {
             row_label(ui, label, help);
-            let edit = egui::TextEdit::singleline(&mut sound)
-                .hint_text("game default, a sound's name, or res://path/in/your/mod.ogg")
-                .desired_width((ui.available_width() - NOTE_W - 40.0).max(120.0));
-            let mut changed = ui.add(edit).changed();
-            ui.menu_button("▾", |ui| {
+            let shown = match sound.as_deref() {
+                None => "Game's own",
+                Some(s) => Path::new(s)
+                    .file_name()
+                    .and_then(|n| n.to_str())
+                    .unwrap_or(s),
+            };
+            // A long file name would push the buttons off the row; the hover has all of it.
+            let short = match shown.char_indices().nth(SOUND_NAME_CHARS) {
+                Some((end, _)) => format!("{}…", &shown[..end]),
+                None => shown.to_owned(),
+            };
+            let menu = ui.menu_button(format!("{short}  ▾"), |ui| {
+                if ui.button("Game's own").clicked() {
+                    open.doc.set_sound(key, "");
+                    ui.close();
+                }
+                ui.separator();
                 for name in BUILT_IN_SOUNDS {
                     if ui.button(name).clicked() {
-                        sound = name.to_owned();
-                        changed = true;
+                        open.doc.set_sound(key, name);
                         ui.close();
                     }
                 }
             });
-            if changed {
-                doc.set_sound(key, sound.trim());
+            if let Some(full) = &sound {
+                let when = if unsaved {
+                    "\nCopied into the mod when you save."
+                } else {
+                    ""
+                };
+                menu.response.on_hover_text(format!("{full}{when}"));
             }
-            if reset_or_default(ui, doc.sound(key).is_some()) {
-                doc.set_sound(key, "");
+            if ui
+                .button("Choose file…")
+                .on_hover_text("An .ogg, .wav or .mp3 of your own, up to 4 MB")
+                .clicked()
+            {
+                actions.push(Action::PickSound(key));
+            }
+            if reset_or_default(ui, sound.is_some()) {
+                open.doc.set_sound(key, "");
             }
         });
     }
     ui.label(
         RichText::new(
-            "The menu lists the names the modding kit gives. A file of your own must already be \
-             in the mod: .ogg, .wav or .mp3, up to 4 MB.",
+            "The menu has the game's sounds that the modding kit names. A file you choose is \
+             checked, then copied into the mod when you save.",
         )
         .color(pal.faint)
         .size(12.0),

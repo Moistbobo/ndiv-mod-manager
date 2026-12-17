@@ -10,10 +10,11 @@ use ndiv_mod_manager::added::{self, Added};
 use ndiv_mod_manager::config::{self, AppPaths, Config};
 use ndiv_mod_manager::conflict::{self, Conflict};
 use ndiv_mod_manager::deploy::Deployment;
-use ndiv_mod_manager::equipment::{Backup, Backups};
+use ndiv_mod_manager::equipment::{self, Backup, Backups};
 use ndiv_mod_manager::link::LinkKind;
 use ndiv_mod_manager::pilots::{Pilot, PilotState, Pilots};
 use ndiv_mod_manager::profiles::Profiles;
+use ndiv_mod_manager::sound;
 use ndiv_mod_manager::store::{Store, StoreMod};
 use ndiv_mod_manager::watch::{self, ReadyMod, WatchEvent, Watcher};
 use ndiv_mod_manager::{game, logger};
@@ -471,10 +472,10 @@ impl App {
             return;
         };
         let opened = open.bytes.clone();
-        let new = match what {
-            ItemWrite::Draft => open.doc.to_bytes(),
+        let (new, sounds) = match what {
+            ItemWrite::Draft => (open.doc.to_bytes(), open.sounds.clone()),
             ItemWrite::Original => match &open.backup {
-                Backup::Edited { original } => original.clone(),
+                Backup::Edited { original } => (original.clone(), Default::default()),
                 _ => return,
             },
         };
@@ -485,7 +486,7 @@ impl App {
             ));
         };
         let name = m.manifest.name.clone();
-        match self.backups().save(m, &item, &opened, &new) {
+        match self.backups().save(m, &item, &opened, &new, &sounds) {
             Ok(()) => {
                 self.editor.forget(&item);
                 let done = match what {
@@ -502,6 +503,48 @@ impl App {
             Err(e) => self.fail(e),
         }
         self.sync_editor();
+    }
+
+    /// Puts a sound file the user picks on the selected gun. It reaches the mod on Save.
+    fn pick_sound(&mut self, key: &str) {
+        self.errors.clear();
+        let Some(item) = self.editor.selected.clone() else {
+            return;
+        };
+        let Some(path) = rfd::FileDialog::new()
+            .set_title("Choose a sound")
+            .add_filter("Sound (.ogg, .wav, .mp3)", &sound::EXTENSIONS)
+            .pick_file()
+        else {
+            return;
+        };
+        let name = path
+            .file_name()
+            .map_or_else(Default::default, |n| n.to_string_lossy().into_owned());
+        let picked = match sound::load(&path) {
+            Ok(picked) => picked,
+            Err(why) => return self.fail(format!("{name} was not added: {why}.")),
+        };
+        let Some(m) = self.mods.iter().find(|m| m.manifest.id == item.mod_id) else {
+            return self.fail(format!(
+                "{} is not in the mods folder right now",
+                item.mod_id
+            ));
+        };
+        let Some(open) = self.editor.get_mut(&item) else {
+            return;
+        };
+        match equipment::sound_path(m, &open.sounds, &name, &picked.bytes) {
+            Ok(rel) => {
+                open.doc.set_sound(key, &format!("res://{rel}"));
+                open.sounds.insert(rel, picked.bytes);
+                self.note(format!(
+                    "{name} ({:.1} s) is added to the mod when you save.",
+                    picked.seconds
+                ));
+            }
+            Err(e) => self.fail(e),
+        }
     }
 
     fn set_mods(&mut self, ids: Vec<String>, on: bool) {
@@ -932,6 +975,7 @@ impl App {
                 self.editor.select(item, &self.mods, &backups);
             }
             Action::SaveItem => self.write_item(ItemWrite::Draft),
+            Action::PickSound(key) => self.pick_sound(key),
             Action::RestoreItem => self.write_item(ItemWrite::Original),
             Action::DiscardItem => {
                 if let Some(item) = self.editor.selected.clone() {
