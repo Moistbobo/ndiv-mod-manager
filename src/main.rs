@@ -31,6 +31,7 @@ enum Tab {
 
 /// How often the game-running check repeats, which is also how often a waiting update retries.
 const WAIT_POLL: Duration = Duration::from_secs(3);
+const TITLE: &str = concat!("NDIV Mod Manager ", env!("CARGO_PKG_VERSION"));
 /// Newest messages kept on screen; the log file has all of them.
 const MAX_MESSAGES: usize = 8;
 
@@ -86,7 +87,7 @@ fn main() -> eframe::Result {
     let mut app = App::new(paths, &exe_dir);
     let options = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()
-            .with_title("NDIV Mod Manager")
+            .with_title(TITLE)
             .with_inner_size([1280.0, 800.0])
             .with_min_inner_size([1060.0, 520.0])
             .with_icon(egui::IconData {

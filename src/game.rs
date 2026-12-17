@@ -135,6 +135,10 @@ pub fn installed_version(game_dir: &Path) -> Option<String> {
 /// The first version whose guns read pellets, round speed, reload time, sounds and scope.
 pub const GUN_SETTINGS_SINCE: &str = "0.7.6";
 
+/// The newest game version this manager was made for. Raise it with each release that has been
+/// checked against a newer game.
+pub const NEWEST_SUPPORTED_VERSION: &str = "0.7.6";
+
 pub fn is_older(version: &str, than: &str) -> bool {
     let parts = |v: &str| -> Vec<u32> { v.split('.').map_while(|p| p.parse().ok()).collect() };
     parts(version) < parts(than)
@@ -270,5 +274,20 @@ mod tests {
         assert!(is_conflict_ignored(".godot/uid_cache.bin"));
         assert!(!is_conflict_ignored("data/mod.json"));
         assert!(is_import_cache(".godot/imported/x.scn"));
+    }
+}
+
+#[cfg(test)]
+mod version_tests {
+    use super::*;
+
+    #[test]
+    fn only_a_later_game_is_newer_than_supported() {
+        let newer = |v| is_older(NEWEST_SUPPORTED_VERSION, v);
+        assert!(!newer("0.7.5"));
+        assert!(!newer("0.7.6"));
+        assert!(newer("0.7.7"));
+        assert!(newer("0.7.6.1"));
+        assert!(newer("0.10"));
     }
 }

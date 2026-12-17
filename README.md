@@ -9,6 +9,16 @@ manager's latest build is on the [Releases page](https://github.com/Moistbobo/nd
 
 ![The manager in the dark theme](docs/screenshots/dark.png)
 
+## Versions
+
+| Manager | Never Die in Vain |
+|---|---|
+| 0.2.0 | 0.7.6 and older. Adds the Mod Editor. |
+| 0.1.0 | 0.7.5 and older |
+
+The version is in the window's title and in the settings. A game newer than the manager supports is
+marked in the top bar; nothing is blocked.
+
 ## Features
 
 - **Tick to enable.** Each ticked mod is linked into `<game>\mods`: a junction for a folder mod, a

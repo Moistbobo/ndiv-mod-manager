@@ -51,10 +51,11 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           $tag = "build-${{ github.run_number }}"
+          $version = (cargo metadata --no-deps --format-version 1 | ConvertFrom-Json).packages[0].version
           $exe = "target/release/ndiv_mod_manager.exe"
           gh release view $tag *> $null
           if ($LASTEXITCODE -eq 0) {
             gh release upload $tag $exe --clobber
           } else {
-            gh release create $tag $exe --target ${{ github.sha }} --title "Build ${{ github.run_number }} (${{ steps.sha.outputs.short }})" --generate-notes
+            gh release create $tag $exe --target ${{ github.sha }} --title "$version, build ${{ github.run_number }} (${{ steps.sha.outputs.short }})" --generate-notes
           }
