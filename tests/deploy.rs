@@ -33,15 +33,15 @@ fn fixture() -> Fixture {
     let root = tmp.path();
     let store = Store::new(root.join("store"));
     let incoming = root.join("incoming");
-    fs::create_dir_all(incoming.join("folder_mod")).unwrap();
+    fs::create_dir_all(incoming.join("foldermod")).unwrap();
     make_zip(&incoming.join("zipmod.zip"), "zipmod");
     fs::write(
-        incoming.join("folder_mod/mod.json"),
+        incoming.join("foldermod/mod.json"),
         r#"{"id":"foldermod","name":"F","version":"1"}"#,
     )
     .unwrap();
     store.add(&incoming.join("zipmod.zip")).unwrap();
-    store.add(&incoming.join("folder_mod")).unwrap();
+    store.add(&incoming.join("foldermod")).unwrap();
     let mods_dir = root.join("game/mods");
     fs::create_dir_all(mods_dir.join("MODDING_KIT")).unwrap();
     fs::write(mods_dir.join("game_files.txt"), "list").unwrap();

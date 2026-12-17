@@ -206,24 +206,22 @@ impl Store {
         delete_path(&m.path)
     }
 
-    /// Validates `src` (a .zip or a folder with mod.json) and copies it into the store.
+    /// Validates `src` (a .zip or a folder with mod.json) and copies it into the store under its
+    /// own name.
     pub fn add(&self, src: &Path) -> Result<StoreMod> {
         let (manifest, kind) = read_manifest(src)?;
+        // A source such as `..` has no name of its own.
+        let name = src.file_name().map_or_else(
+            || game::entry_name(&manifest.id, kind == ModKind::Zip).into(),
+            ToOwned::to_owned,
+        );
         let m = StoreMod {
-            path: self
-                .root
-                .join(game::entry_name(&manifest.id, kind == ModKind::Zip)),
+            path: self.root.join(name),
             manifest,
             kind,
         };
-        let other_kind = self
-            .root
-            .join(game::entry_name(&m.manifest.id, kind == ModKind::Folder));
         let listed = self.scan()?.mods;
-        if m.path.exists()
-            || other_kind.exists()
-            || listed.iter().any(|x| x.manifest.id == m.manifest.id)
-        {
+        if m.path.exists() || listed.iter().any(|x| x.manifest.id == m.manifest.id) {
             return Err(Error::AlreadyInStore(m.manifest.id));
         }
         fs::create_dir_all(&self.root).map_err(Error::io(&self.root))?;
@@ -285,6 +283,8 @@ mod tests {
         let store = Store::new(t.path().join("store"));
         let a = store.add(&z).unwrap();
         let b = store.add(&folder).unwrap();
+        assert_eq!(a.path, t.path().join("store").join("whatever.zip"));
+        assert_eq!(b.path, t.path().join("store").join("src_beta"));
         assert_eq!(a.entry_name(), "alpha.zip");
         assert_eq!(b.entry_name(), "beta");
         assert!(matches!(store.add(&z), Err(Error::AlreadyInStore(_))));

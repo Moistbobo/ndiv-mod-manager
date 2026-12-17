@@ -211,8 +211,8 @@ A mod is a `.zip` or a folder with a `mod.json`:
 ```
 
 - An `id` may contain only lowercase letters, digits, `-`, and `_`.
-- A zip or a folder can have any name, such as `my_mod-1.2.0.zip`. It is linked as `mods\my_mod.zip`
-  or `mods\my_mod`.
+- A zip or a folder can have any name, such as `my_mod-1.2.0.zip`, and adding a mod keeps it. It is
+  linked as `mods\my_mod.zip` or `mods\my_mod`.
 - A folder is linked, not copied, so your edits reach the game without a rebuild.
 - If two mods share an `id`, only one is listed. The highest `version` wins, then the one named after
   the `id`, then the first by name. The log names the others.
