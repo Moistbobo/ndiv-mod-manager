@@ -471,6 +471,8 @@ impl App {
         let Some(open) = self.editor.get(&item) else {
             return;
         };
+        // Saving an unchanged file would still lay it out again, so only a changed one is written.
+        let write_file = matches!(what, ItemWrite::Original) || open.dirty();
         let opened = open.bytes.clone();
         let (new, sounds) = match what {
             ItemWrite::Draft => (open.doc.to_bytes(), open.sounds.clone()),
@@ -486,15 +488,36 @@ impl App {
             ));
         };
         let name = m.manifest.name.clone();
-        match self.backups().save(m, &item, &opened, &new, &sounds) {
+        let author = match what {
+            ItemWrite::Draft => self.editor.author_draft(&item.mod_id).map(str::to_owned),
+            ItemWrite::Original => None,
+        };
+        let written = if write_file {
+            self.backups().save(m, &item, &opened, &new, &sounds)
+        } else {
+            Ok(())
+        };
+        let written = written.and_then(|()| match &author {
+            Some(author) => self.backups().set_author(m, author.trim()),
+            None => Ok(()),
+        });
+        match written {
             Ok(()) => {
                 self.editor.forget(&item);
+                if author.is_some() {
+                    self.editor.discard_author(&item.mod_id);
+                }
                 let done = match what {
                     ItemWrite::Draft => "Saved",
                     ItemWrite::Original => "Restored",
                 };
-                log::info!("editor: {done} {} in {}", item.rel, m.path.display());
-                self.note(format!("{done} {} in {name}.", item.id()));
+                let what = match (write_file, author.is_some()) {
+                    (true, true) => format!("{} and the author", item.id()),
+                    (true, false) => item.id().to_owned(),
+                    (false, _) => "the author".to_owned(),
+                };
+                log::info!("editor: {done} {what} in {}", m.path.display());
+                self.note(format!("{done} {what} in {name}."));
             }
             Err(e @ ndiv_mod_manager::Error::ChangedOnDisk { .. }) => {
                 self.editor.forget(&item);
@@ -502,7 +525,12 @@ impl App {
             }
             Err(e) => self.fail(e),
         }
-        self.sync_editor();
+        // The mod list shows the author, so read the mods again rather than wait for the watcher.
+        if author.is_some() {
+            self.refresh();
+        } else {
+            self.sync_editor();
+        }
     }
 
     /// Puts a sound file the user picks on the selected gun. It reaches the mod on Save.
@@ -970,6 +998,11 @@ impl App {
                 self.sync_pane();
             }
             Action::SaveBackground => self.save_background(),
+            Action::EditMod(id) => {
+                let backups = self.backups();
+                self.editor.show_mod(&id, &self.mods, &backups);
+                self.tab = Tab::Editor;
+            }
             Action::SelectItem(item) => {
                 let backups = self.backups();
                 self.editor.select(item, &self.mods, &backups);
@@ -984,6 +1017,7 @@ impl App {
             Action::DiscardItem => {
                 if let Some(item) = self.editor.selected.clone() {
                     self.editor.forget(&item);
+                    self.editor.discard_author(&item.mod_id);
                     self.sync_editor();
                 }
             }

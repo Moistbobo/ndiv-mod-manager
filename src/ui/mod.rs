@@ -54,6 +54,8 @@ pub enum Action {
     CancelDelete,
     SelectPilot(String),
     SelectItem(ItemRef),
+    /// Open the mod with this id in the mod editor.
+    EditMod(String),
     /// The selected item in the mod editor.
     SaveItem,
     /// Browse for the selected gun's "fire" or "reload" sound.
@@ -656,14 +658,31 @@ fn tick_box(ui: &mut egui::Ui, row: egui::Rect, name_x: f32, key: &str) -> egui:
 }
 
 enum MenuChoice {
+    Edit,
     Open,
     Delete,
 }
 
-/// The right-click menu of a row. `selected` is how many rows Delete would take.
-fn row_menu(response: &egui::Response, selected: usize, noun: &str) -> Option<MenuChoice> {
+/// The right-click menu of a row. `selected` is how many rows Delete would take. `edit` adds Edit,
+/// greyed out when `false`.
+fn row_menu(
+    response: &egui::Response,
+    selected: usize,
+    noun: &str,
+    edit: Option<bool>,
+) -> Option<MenuChoice> {
     let mut choice = None;
     response.context_menu(|ui| {
+        if let Some(can) = edit
+            && ui
+                .add_enabled(can, egui::Button::new("Edit"))
+                .on_hover_text("Open in Mod Editor")
+                .on_disabled_hover_text("This mod has no gun or shield to edit")
+                .clicked()
+        {
+            choice = Some(MenuChoice::Edit);
+            ui.close();
+        }
         if ui.button("Open file location").clicked() {
             choice = Some(MenuChoice::Open);
             ui.close();
@@ -1019,7 +1038,9 @@ fn mod_list(app: &mut App, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
                 if resp.secondary_clicked() {
                     app.mod_selection.context(key);
                 }
-                match row_menu(&resp, app.mod_selection.len(), "mods") {
+                let can_edit = app.editor.has_items(&mf.id);
+                match row_menu(&resp, app.mod_selection.len(), "mods", Some(can_edit)) {
+                    Some(MenuChoice::Edit) => actions.push(Action::EditMod(mf.id.clone())),
                     Some(MenuChoice::Open) => {
                         actions.push(Action::OpenLocation(m.path.clone()));
                     }
@@ -1186,7 +1207,7 @@ fn side_pane(app: &App, ui: &mut egui::Ui) {
                         &[
                         "Drop a .zip or mod folder onto this window to add it to the mods folder.",
                         "Tick a mod and press Launch to link it into the game.",
-                        "Click a row to select it, with Shift or Ctrl for more. Right-click to find or delete it.",
+                        "Click a row to select it, with Shift or Ctrl for more. Right-click to edit, find or delete it.",
                         "A mod linked for the first time must be ticked once in the game's MODS menu, then restart the game.",
                         "Load order is set in the game's MODS menu: the mod lower in that list wins a conflict.",
                     ],

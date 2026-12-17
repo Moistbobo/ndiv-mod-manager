@@ -39,7 +39,7 @@ comes as a patch release, such as 0.2.1.
 - **Select several.** Click a row to select it, Shift+click for a range, Ctrl+click to add or remove
   one. **Select All** and **Deselect All** sit above the list, and **Enable** and **Disable** act on
   the selected rows.
-- **Right-click menu.** **Open file location** shows the mod or pilot in Explorer. **Delete** removes
+- **Right-click menu.** **Edit** opens a mod in the Mod Editor. **Open file location** shows the mod or pilot in Explorer. **Delete** removes
   it for good, after a dialog that lists every path.
 - **Filter.** Search all fields, or pick one: name, version, game version or author.
 - **Light, dark or system theme.**
@@ -86,7 +86,10 @@ every tick is saved into it. The manager starts with `Default`.
 
 ### Mod Editor
 
-The **Mod Editor** tab lists every mod that has a gun or a shield. Pick one to change it.
+The **Mod Editor** tab lists every mod that has a gun or a shield. Pick one to change it, or
+right-click the mod on the **Mods** page and pick **Edit**.
+
+- **Author:** the mod's author, saved into its `mod.json`. It belongs to the whole mod.
 
 - **Guns:** name and description, the 13 numbers under `stats` (fire rate, damage, pellets, spread,
   round speed, penetration, magazine, reload, spares, sway, kick and bloom), the fire selector,

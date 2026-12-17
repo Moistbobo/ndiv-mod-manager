@@ -44,6 +44,10 @@ pub struct EditorPane {
     open: BTreeMap<ItemRef, Result<Open, String>>,
     pub selected: Option<ItemRef>,
     filter: String,
+    /// Authors typed and not yet saved, by mod id. The author is the whole mod's, not one item's.
+    authors: BTreeMap<String, String>,
+    /// Scroll the list to the selected item, for a jump from another page.
+    reveal: bool,
 }
 
 impl EditorPane {
@@ -56,7 +60,34 @@ impl EditorPane {
     }
 
     pub fn has_unsaved(&self) -> bool {
-        self.open.values().flatten().any(Open::dirty)
+        !self.authors.is_empty() || self.open.values().flatten().any(Open::dirty)
+    }
+
+    pub fn author_draft(&self, mod_id: &str) -> Option<&str> {
+        self.authors.get(mod_id).map(String::as_str)
+    }
+
+    pub fn discard_author(&mut self, mod_id: &str) {
+        self.authors.remove(mod_id);
+    }
+
+    /// Whether the mod has anything for this page to show.
+    pub fn has_items(&self, mod_id: &str) -> bool {
+        self.items.iter().any(|i| i.mod_id == mod_id)
+    }
+
+    /// Selects one of the mod's items, keeping the selected one if it is the mod's, and brings it
+    /// into view.
+    pub fn show_mod(&mut self, mod_id: &str, mods: &[StoreMod], backups: &Backups) {
+        let current = self.selected.as_ref().filter(|s| s.mod_id == mod_id);
+        let item = current
+            .or_else(|| self.items.iter().find(|i| i.mod_id == mod_id))
+            .cloned();
+        if let Some(item) = item {
+            self.filter.clear();
+            self.reveal = true;
+            self.select(item, mods, backups);
+        }
     }
 
     fn is_unsaved(&self, item: &ItemRef) -> bool {
@@ -71,6 +102,7 @@ impl EditorPane {
     /// Drops everything remembered about a deleted mod.
     pub fn forget_mod(&mut self, id: &str) {
         self.open.retain(|item, _| item.mod_id != id);
+        self.authors.remove(id);
         if self.selected.as_ref().is_some_and(|s| s.mod_id == id) {
             self.selected = None;
         }
@@ -96,6 +128,11 @@ impl EditorPane {
                 Some((item.clone(), doc.text("name").to_owned()))
             })
             .collect();
+        self.authors.retain(|id, author| {
+            !mods
+                .iter()
+                .any(|m| m.manifest.id == *id && m.manifest.author == *author)
+        });
         self.open
             .retain(|item, open| match (open, self.items.contains(item)) {
                 (Ok(open), _) if open.dirty() => true,
@@ -191,6 +228,7 @@ pub fn list(app: &mut App, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
             );
         });
 
+    let reveal = std::mem::take(&mut app.editor.reveal);
     let filter = app.editor.filter.trim().to_lowercase();
     let mut mods: Vec<&StoreMod> = app.mods.iter().collect();
     mods.sort_by_key(|m| m.manifest.name.to_lowercase());
@@ -217,6 +255,9 @@ pub fn list(app: &mut App, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
                     let (rect, resp) = keyed_row(ui, n, item);
                     if app.editor.selected.as_ref() == Some(item) {
                         paint_selected(ui, rect);
+                        if reveal {
+                            resp.scroll_to_me(Some(Align::Center));
+                        }
                     }
                     ui.painter()
                         .with_clip_rect(rect.with_max_x(rect.right() - 74.0))
@@ -228,7 +269,9 @@ pub fn list(app: &mut App, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
                             pal.text,
                         );
                     let at = rect.right_center() - vec2(10.0, 0.0);
-                    if app.editor.is_unsaved(item) {
+                    if app.editor.is_unsaved(item)
+                        || app.editor.author_draft(&item.mod_id).is_some()
+                    {
                         paint_badge(ui, at, "UNSAVED", pal.warn);
                     } else {
                         let kind = match item.kind {
@@ -265,11 +308,14 @@ pub fn page(app: &mut App, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
         });
         return;
     };
-    let mod_name = app
-        .mods
-        .iter()
-        .find(|m| m.manifest.id == item.mod_id)
-        .map_or(item.mod_id.clone(), |m| m.manifest.name.clone());
+    let found = app.mods.iter().find(|m| m.manifest.id == item.mod_id);
+    let mod_name = found.map_or(item.mod_id.clone(), |m| m.manifest.name.clone());
+    let saved_author = found.map(|m| m.manifest.author.clone());
+    let mut author = match app.editor.author_draft(&item.mod_id) {
+        Some(draft) => draft.to_owned(),
+        None => saved_author.clone().unwrap_or_default(),
+    };
+    let author_dirty = app.editor.author_draft(&item.mod_id).is_some();
     let old_game = app
         .game_version
         .clone()
@@ -286,7 +332,7 @@ pub fn page(app: &mut App, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
         None => return,
     };
 
-    bar(ui, open, actions);
+    bar(ui, open, author_dirty, actions);
     egui::ScrollArea::vertical()
         .id_salt(&item)
         .auto_shrink(false)
@@ -301,6 +347,18 @@ pub fn page(app: &mut App, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
                     ui.set_max_width(ui.available_width().min(room));
                     ui.spacing_mut().item_spacing.y = 8.0;
                     header(ui, open, &item, &mod_name);
+                    // Without the mod there is no mod.json to put it in.
+                    if let Some(saved) = &saved_author
+                        && author_field(ui, &mut author)
+                    {
+                        if author == *saved {
+                            app.editor.authors.remove(&item.mod_id);
+                        } else {
+                            app.editor
+                                .authors
+                                .insert(item.mod_id.clone(), author.clone());
+                        }
+                    }
                     if open.backup == Backup::Overwritten {
                         note(
                             ui,
@@ -374,7 +432,8 @@ fn feel_cards(ui: &mut egui::Ui, open: &mut Open, actions: &mut Vec<Action>) {
     card(ui, "SOUNDS", |ui| sounds(ui, open, actions));
 }
 
-fn bar(ui: &mut egui::Ui, open: &Open, actions: &mut Vec<Action>) {
+fn bar(ui: &mut egui::Ui, open: &Open, author_dirty: bool, actions: &mut Vec<Action>) {
+    let dirty = open.dirty() || author_dirty;
     let pal = Palette::of(ui);
     let frame = egui::Frame::new()
         .fill(pal.panel)
@@ -385,14 +444,14 @@ fn bar(ui: &mut egui::Ui, open: &Open, actions: &mut Vec<Action>) {
         .frame(frame)
         .show(ui, |ui| {
             ui.horizontal(|ui| {
-                if widgets::primary_button(ui, "Save", open.dirty())
+                if widgets::primary_button(ui, "Save", dirty)
                     .on_hover_text("Write the changes into the mod")
                     .clicked()
                 {
                     actions.push(Action::SaveItem);
                 }
                 if ui
-                    .add_enabled(open.dirty(), egui::Button::new("Discard changes"))
+                    .add_enabled(dirty, egui::Button::new("Discard changes"))
                     .clicked()
                 {
                     actions.push(Action::DiscardItem);
@@ -469,6 +528,20 @@ fn header(ui: &mut egui::Ui, open: &mut Open, item: &ItemRef, mod_name: &str) {
             .size(11.5)
             .color(pal.dim),
     );
+}
+
+/// Returns whether the author was typed in.
+fn author_field(ui: &mut egui::Ui, author: &mut String) -> bool {
+    ui.horizontal(|ui| {
+        ui.label("Author");
+        let edit = egui::TextEdit::singleline(author)
+            .hint_text("Who made the mod")
+            .desired_width(260.0);
+        ui.add(edit)
+            .on_hover_text("For the whole mod. Saved into its mod.json.")
+            .changed()
+    })
+    .inner
 }
 
 /// What the numbers add up to, with the game's limits applied.

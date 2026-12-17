@@ -172,14 +172,15 @@ pub fn page(app: &mut App, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
                 if resp.secondary_clicked() && app.pilot_selection.context(key) {
                     actions.push(Action::SelectPilot(key.clone()));
                 }
-                match row_menu(&resp, app.pilot_selection.len(), "pilots") {
+                match row_menu(&resp, app.pilot_selection.len(), "pilots", None) {
                     Some(MenuChoice::Open) => {
                         actions.push(Action::OpenLocation(pilot.path.clone()));
                     }
                     Some(MenuChoice::Delete) => {
                         actions.push(Action::AskDelete(Tab::Pilots, app.pilot_selection.keys()));
                     }
-                    None => {}
+                    // Pilots are not given an Edit entry.
+                    Some(MenuChoice::Edit) | None => {}
                 }
             }
 

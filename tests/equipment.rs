@@ -268,3 +268,18 @@ fn hands_can_be_switched_without_disturbing_the_other_points() {
     doc.set_two_hand(false);
     assert_eq!(doc.to_bytes(), original.to_bytes());
 }
+
+#[test]
+fn the_author_is_written_into_mod_json_and_nothing_else_changes() {
+    let f = fixture();
+    for id in ["zipmod", "foldermod"] {
+        let (m, item) = f.get(id);
+        f.backups.set_author(&m, "Someone").unwrap();
+        let (m, _) = f.get(id);
+        assert_eq!(m.manifest.author, "Someone");
+        assert_eq!(m.manifest.version, "1");
+        assert_eq!(equipment::read(&m, &item.rel).unwrap(), ORIGINAL);
+        let kept = f.tmp.path().join("backups").join(id).join("mod.json.orig");
+        assert_eq!(fs::read_to_string(kept).unwrap(), manifest(id));
+    }
+}

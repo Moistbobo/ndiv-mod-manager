@@ -11,6 +11,7 @@ use serde::Serialize;
 use serde_json::{Map, Value};
 
 use crate::error::{Error, Result};
+use crate::game;
 use crate::sound;
 use crate::store::{ModKind, StoreMod};
 
@@ -516,6 +517,13 @@ fn write_zip(from: &Path, to: &Path, changes: &Changes) -> Result<()> {
     file.sync_all().map_err(Error::io(to))
 }
 
+fn write_backup(path: &Path, bytes: &[u8]) -> Result<()> {
+    if let Some(dir) = path.parent() {
+        fs::create_dir_all(dir).map_err(Error::io(dir))?;
+    }
+    fs::write(path, bytes).map_err(Error::io(path))
+}
+
 /// What the backups say about an item file.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Backup {
@@ -559,11 +567,7 @@ impl Backups {
     }
 
     fn keep(&self, item: &ItemRef, suffix: &str, bytes: &[u8]) -> Result<()> {
-        let path = self.path(item, suffix);
-        if let Some(dir) = path.parent() {
-            fs::create_dir_all(dir).map_err(Error::io(dir))?;
-        }
-        fs::write(&path, bytes).map_err(Error::io(path))
+        write_backup(&self.path(item, suffix), bytes)
     }
 
     /// Writes `new` into the mod, if the file is still what the caller `opened`. `sounds` are
@@ -587,5 +591,22 @@ impl Backups {
         }
         apply(m, &changes(m, item, new, sounds)?, &item.rel)?;
         self.keep(item, "saved", new)
+    }
+
+    /// Writes the mod's author into its mod.json, keeping the first one found beside the other
+    /// backups.
+    pub fn set_author(&self, m: &StoreMod, author: &str) -> Result<()> {
+        let rel = game::MANIFEST_FILE;
+        let old = read(m, rel)?;
+        let mut doc = Document::parse(&old)
+            .map_err(|e| Error::Manifest(format!("{}: {e}", m.path.display())))?;
+        doc.set_text("author", author);
+        let original = self.root.join(&m.manifest.id).join(format!("{rel}.orig"));
+        if !original.exists() {
+            write_backup(&original, &old)?;
+        }
+        let mut changes = Changes::default();
+        changes.put.insert(rel.into(), doc.to_bytes());
+        apply(m, &changes, rel)
     }
 }
