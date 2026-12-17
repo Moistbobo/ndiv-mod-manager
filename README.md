@@ -40,7 +40,7 @@ gh attestation verify ndiv_mod_manager.exe --repo Moistbobo/ndiv-mod-manager
 | **Mods** | Turn mods on and off, and keep profiles |
 | **Custom Pilots** | Turn `.glb` pilot models on and off, preview them, and edit their background |
 | **Localizations** | Install `.po` translations of the game |
-| **Mod Editor** | Change the stats of a mod's guns and shields |
+| **Mod Editor** | Change the stats of a mod's guns and shields, preview their models, and check their balance score |
 
 The gear button holds the settings: folders, theme, and language. The manager is available in
 English, 简体中文, 繁體中文, and 日本語. It follows the Windows language unless you pick one.
@@ -88,6 +88,8 @@ You can change:
 The game's own gun or shield of the same kind is 5. The colour goes from grey (weak) through green to
 red (overpowered). It updates as you edit. It is the manager's estimate, not a number the game uses.
 Edged shields always score 5, as their files hold nothing to compare.
+
+![A weapon's 3D model in the preview window, with its balance score](docs/screenshots/model-preview.png)
 
 Good to know:
 
