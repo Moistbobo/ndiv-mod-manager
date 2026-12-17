@@ -859,7 +859,7 @@ fn sounds(ui: &mut egui::Ui, open: &mut Open, actions: &mut Vec<Action>) {
                 Some((end, _)) => format!("{}…", &shown[..end]),
                 None => shown.to_owned(),
             };
-            let menu = ui.menu_button(format!("{short}  ▾"), |ui| {
+            let menu = ui.menu_button(short.to_string(), |ui| {
                 if ui.button(text::games_own()).clicked() {
                     open.doc.set_sound(key, "");
                     ui.close();
