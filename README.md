@@ -90,6 +90,8 @@ Good to know:
   second.
 - **Sounds** can be one of the game's own, or your own `.ogg` (Vorbis), `.wav`, or `.mp3` file up to
   4 MB. **Save** copies your file into the mod.
+- **Save** also sets the mod's `game_version` to your installed game version. **Restore** doesn't
+  change it.
 - A value marked **default** is left to the game. **Reset** returns a value to that.
 - **Ranges and defaults** come from `mods\MODDING_KIT\README.txt` in your game folder. From game
   version 0.7.7 the sound names come from `mods\MODDING_KIT\reference\gun_sounds.txt`. If the manager
