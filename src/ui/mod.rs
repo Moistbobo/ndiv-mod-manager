@@ -67,6 +67,9 @@ pub enum Action {
     /// Fire rates in rounds a minute (`true`) or a second.
     SetRpm(bool),
     DiscardItem,
+    /// Ask before restoring: it can't be undone.
+    AskRestore,
+    CancelRestore,
     RestoreItem,
     SaveBackground,
     RevertBackground,
@@ -97,6 +100,9 @@ pub fn draw(app: &mut App, root: &mut egui::Ui) -> Vec<Action> {
     }
     if app.pending_delete.is_some() {
         delete_dialog(app, root, &mut actions);
+    }
+    if app.pending_restore {
+        editor::restore_dialog(app, root, &mut actions);
     }
     profiles::dialog(app, root, &mut actions);
     status_bar(app, root);

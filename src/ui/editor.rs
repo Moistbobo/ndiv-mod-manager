@@ -499,7 +499,7 @@ fn bar(ui: &mut egui::Ui, open: &Open, author_dirty: bool, actions: &mut Vec<Act
                         .on_hover_text(text::restore_hover())
                         .clicked()
                     {
-                        actions.push(Action::RestoreItem);
+                        actions.push(Action::AskRestore);
                     }
                     if edited {
                         ui.label(RichText::new(text::edited_by_you()).color(pal.dim));
@@ -507,6 +507,48 @@ fn bar(ui: &mut egui::Ui, open: &Open, author_dirty: bool, actions: &mut Vec<Act
                 });
             });
         });
+}
+
+/// The "are you sure" dialog for Restore original; Escape or a click outside cancels.
+pub fn restore_dialog(app: &App, root: &egui::Ui, actions: &mut Vec<Action>) {
+    let Some(item) = &app.editor.selected else {
+        return;
+    };
+    let pal = Palette::of(root);
+    let frame = egui::Frame::new()
+        .fill(pal.panel)
+        .stroke(Stroke::new(1.0, pal.line))
+        .corner_radius(6)
+        .inner_margin(egui::Margin::same(18));
+    let response = egui::Modal::new(egui::Id::unique("restore"))
+        .frame(frame)
+        .show(root.ctx(), |ui| {
+            ui.set_width(420.0);
+            ui.spacing_mut().item_spacing.y = 6.0;
+            let title = text::restore_item_q(item_name(app, item));
+            ui.label(RichText::new(title).size(17.0).strong());
+            ui.label(text::restore_warning());
+            ui.label(RichText::new(text::cannot_be_undone()).color(pal.danger));
+            ui.add_space(6.0);
+            ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                let restore =
+                    egui::Button::new(RichText::new(text::restore()).color(pal.panel).strong())
+                        .fill(pal.danger)
+                        .min_size(vec2(0.0, 28.0));
+                if ui.add(restore).clicked() {
+                    actions.push(Action::RestoreItem);
+                }
+                if ui
+                    .add(egui::Button::new(text::cancel()).min_size(vec2(0.0, 28.0)))
+                    .clicked()
+                {
+                    actions.push(Action::CancelRestore);
+                }
+            });
+        });
+    if response.should_close() {
+        actions.push(Action::CancelRestore);
+    }
 }
 
 fn note(ui: &mut egui::Ui, text: &str, color: egui::Color32) {

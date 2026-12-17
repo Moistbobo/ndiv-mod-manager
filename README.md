@@ -83,7 +83,7 @@ Good to know:
 - A value marked **default** is left to the game. **Reset** returns a value to that.
 - **Ranges and defaults** come from `mods\MODDING_KIT\README.txt` in your game folder. If the manager
   can't read them, a banner says so, and you can type any number.
-- **Restore original** undoes everything since your first save.
+- **Restore original** undoes everything since your first save. It asks first, because it can't be undone.
 - Rebuilding or updating a mod replaces your edits.
 - Unsaved edits are lost when you close the manager.
 - In multiplayer, everyone needs the same files.

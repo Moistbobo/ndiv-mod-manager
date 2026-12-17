@@ -160,6 +160,8 @@ struct App {
     localization_selection: ui::Selection,
     /// Set while the delete dialog is open.
     pending_delete: Option<PendingDelete>,
+    /// Set while the editor asks whether to restore the selected item.
+    pending_restore: bool,
     /// The installed game's version, from its changelog.
     game_version: Option<String>,
     /// From the game's modding kit; `None` when it can't be read.
@@ -236,6 +238,7 @@ impl App {
             localization_filter: String::new(),
             localization_selection: ui::Selection::default(),
             pending_delete: None,
+            pending_restore: false,
             game_version: None,
             limits: None,
             settings_open: false,
@@ -1160,7 +1163,12 @@ impl App {
                 self.config.rpm = rpm;
                 self.save_config();
             }
-            Action::RestoreItem => self.write_item(ItemWrite::Original),
+            Action::AskRestore => self.pending_restore = true,
+            Action::CancelRestore => self.pending_restore = false,
+            Action::RestoreItem => {
+                self.pending_restore = false;
+                self.write_item(ItemWrite::Original);
+            }
             Action::DiscardItem => {
                 if let Some(item) = self.editor.selected.clone() {
                     self.editor.forget(&item);
