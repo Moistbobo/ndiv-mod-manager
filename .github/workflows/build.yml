@@ -2,7 +2,7 @@ name: build
 
 on:
   push:
-    branches: [master]
+    branches: [master, release]
   workflow_dispatch:
 
 permissions:
@@ -48,14 +48,14 @@ jobs:
 
       - name: Scan on VirusTotal
         id: virustotal
-        if: github.ref == 'refs/heads/master'
+        if: github.ref == 'refs/heads/release'
         shell: pwsh
         env:
           VT_API_KEY: ${{ secrets.VT_API_KEY }}
         run: ./.github/vt-scan.ps1
 
       - name: Attest build provenance
-        if: github.ref == 'refs/heads/master'
+        if: github.ref == 'refs/heads/release'
         uses: actions/attest-build-provenance@v2
         with:
           subject-path: target/release/ndiv_mod_manager.exe
@@ -75,7 +75,7 @@ jobs:
           retention-days: 30
 
       - name: Publish release
-        if: github.ref == 'refs/heads/master'
+        if: github.ref == 'refs/heads/release'
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}

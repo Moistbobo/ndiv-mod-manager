@@ -224,10 +224,11 @@ cargo test -- --ignored
 1. Raise `version` in `Cargo.toml`.
 2. Build, so that `Cargo.lock` follows.
 3. Add the version to the [Versions](#versions) table.
-4. Push to `master`.
+4. Push to `master`, then merge `master` into `release`.
 
-GitHub Actions checks and builds every push to `master`. If the version has no release yet, it
-publishes `v<version>`, with the commits since the last release as notes.
+GitHub Actions checks and builds every push to `master` and `release`. Only a push to `release`
+scans the exe on VirusTotal, attests the build, and publishes `v<version>`, with the commits since
+the last release as notes, if that version has no release yet.
 
 ### Code layout
 
