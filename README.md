@@ -1,205 +1,171 @@
 # NDIV Mod Manager
 
 A mod manager for [**Never Die in Vain**](https://ndiv.itch.io/neverdieinvain), in the style of
-Mod Organizer. Your mods live in their own folder, and the manager links the ones you tick into the
-game's `mods` folder. Untick a mod and its link goes away. The mod itself stays where it is.
+Mod Organizer. Tick a mod and the manager links it into the game. Untick it and the link goes away.
+The mod itself stays where it is.
 
-The game is a free Windows download from [itch.io](https://ndiv.itch.io/neverdieinvain). The
-manager's latest build is on the [Releases page](https://github.com/Moistbobo/ndiv-mod-manager/releases/latest).
+![The Mods tab](docs/screenshots/mods.png)
 
-![The manager in the dark theme](docs/screenshots/dark.png)
+## Get started
+
+1. Download the game from [itch.io](https://ndiv.itch.io/neverdieinvain). It's free, for Windows.
+2. Download `ndiv_mod_manager.exe` from the
+   [Releases page](https://github.com/Moistbobo/ndiv-mod-manager/releases/latest).
+3. Put the exe in its own folder. If that folder is inside the game folder, the manager finds the
+   game by itself.
+4. Start the manager. If it can't find the game, click **Choose…** and select the folder that
+   contains `NDIV.exe`.
+5. Drop a mod `.zip` or mod folder onto the window.
+6. Tick the mod and press **Launch**.
+
+**The first time you use a mod**, also tick it in the game's MODS menu and restart the game. After
+that, the tick in the manager is enough.
+
+## What's in it
+
+| Tab | What you do there |
+|---|---|
+| **Mods** | Turn mods on and off, and keep profiles |
+| **Custom Pilots** | Turn `.glb` pilot models on and off, preview them, and edit their background |
+| **Localizations** | Install `.po` translations of the game |
+| **Mod Editor** | Change the stats of a mod's guns and shields |
+
+The gear button holds the settings: folders, theme, and language. The manager is available in
+English, 简体中文, 繁體中文, and 日本語. It follows the Windows language unless you pick one.
+
+## Mods
+
+To use a folder that already holds your mods, such as your build output, open the settings and
+change the **Mods folder**. Otherwise mods are kept in `store\` beside the exe.
+
+- **Select several.** Shift+click selects a range. Ctrl+click adds or removes one. **Enable** and
+  **Disable** act on the selection.
+- **Right-click** a mod to edit it, show it in Explorer, or delete it.
+- **Filter** by name, version, game version, author, or all of them.
+- **Conflicts.** The manager warns you when two ticked mods replace the same game file.
+- **Game version.** A red **GAME VERSION** badge means the mod was made for another version. A mod
+  made for `0.7` fits any `0.7.x`.
+- **New builds.** When a ticked mod is rebuilt, the manager links the new build. If the game is
+  running, it waits until the game closes.
+- **Refresh** reads your folders again. It changes no links.
+
+### Profiles
+
+A profile is a named set of ticked mods. Pick one in the **Profile** box, then press **Launch** to
+apply it.
+
+- **New…** copies the current ticks into a new profile.
+- **Rename…** and **Delete…** act on the current profile. Deleting a profile keeps the mods.
+- Profiles don't cover pilots, translations, or load order.
+
+## Mod Editor
+
+Pick a mod in the **Mod Editor** tab, or right-click it on the **Mods** tab and choose **Edit**.
+Change the values, then press **Save** with the game closed.
+
+![The Mod Editor tab, in the light theme](docs/screenshots/mod-editor.png)
+
+You can change:
+
+- **The mod:** author
+- **Guns:** name, description, the 13 `stats`, fire modes, scope zoom, fire and reload sounds, and
+  whether it's held with one hand or two
+- **Shields:** name, description, style, plates, and block lift
+
+Good to know:
+
+- **Fire rate** can be typed in rounds a second or rounds a minute. The file always stores rounds a
+  second.
+- **Sounds** can be one of the game's own, or your own `.ogg` (Vorbis), `.wav`, or `.mp3` file up to
+  4 MB. **Save** copies your file into the mod.
+- A value marked **default** is left to the game. **Reset** returns a value to that.
+- **Restore original** undoes everything since your first save.
+- Rebuilding or updating a mod replaces your edits.
+- Unsaved edits are lost when you close the manager.
+- In multiplayer, everyone needs the same files.
+
+Gun stats other than fire rate, damage, spread, and magazine need game version 0.7.6 or newer.
+
+## Custom pilots
+
+Drop a `.glb` model onto the window, then tick it. The game must be closed. In the game, choose
+which character it replaces under MODS > CUSTOM PILOTS.
+
+Click a pilot to open the side panel:
+
+- **Profile image** shows `portrait.png` from the pilot's folder.
+- **Model** is a 3D preview. Drag to rotate, scroll to zoom, right-drag to move, and double-click to
+  reset.
+- **Background** is the text the game's AI chat reads. **Save** needs the game closed.
+
+To update a model, put the new `name.glb` beside the pilot's `name\` folder, then untick and tick
+it.
+
+A pilot you added from the game's menu shows **ADDED IN GAME**. Unticking it moves it into your
+pilots folder.
+
+The modding kit doesn't document custom pilots, so a game update may break this. It was written
+against game version 0.7.3.
+
+## Localizations
+
+Drop a `.po` file onto the window, then tick it. The game must be closed. In the game, pick the
+language under SETTINGS > GAMEPLAY > LANGUAGE. This needs game version 0.7.6 or newer.
+
+![The Localizations tab](docs/screenshots/localizations.png)
+
+- Ticked files go into the game's `user-dropbox` folder. Your music there is not touched.
+- A file you put there yourself shows **ADDED IN GAME**. Unticking it moves it into your
+  localizations folder.
+- To update a translation, drop a file with the same name.
+
+## Deleting
+
+**Delete** is permanent. Nothing goes to the Recycle Bin.
+
+The game must be closed. The dialog lists every file that will be deleted, so check it: the list may
+include your build output. If an entry is a junction, only the link is removed.
+
+## Limits
+
+- **Load order** is set by the game. When two mods replace the same file, the one lower in the MODS
+  list wins. A mod you turn off and on again moves to the bottom.
+- **Launch** does nothing while the game is running.
+
+The manager doesn't change the game's own files. It adds and removes entries in `mods`,
+`custom_pilots`, and `user-dropbox`.
 
 ## Versions
 
 | Manager | Never Die in Vain |
 |---|---|
-| 0.2.0 | 0.7.6 and older, and expected to work with later versions. Adds the Mod Editor. |
+| 0.2.0 | 0.7.6 and older, and expected to work with later versions. Adds the Mod Editor, Localizations, and three interface languages. |
 | 0.1.0 | 0.7.5 and older |
 
-The version is in the window's title and in the settings. If a game update breaks something, the fix
-comes as a patch release, such as 0.2.1.
-
-## Features
-
-- **Tick to enable.** Each ticked mod is linked into `<game>\mods`: a junction for a folder mod, a
-  hard link for a zip, or a copy when the mods and the game are on different drives.
-- **Profiles.** Keep a different set of ticks for each setup, and switch between them.
-- **Your own mods folder.** By default, mods are kept in `store\` beside the exe. Point the manager
-  at another folder, such as your build output, and it uses that instead.
-- **New builds deployed as they finish.** The manager watches the mods folder. When a ticked mod is
-  rebuilt, its new version is linked into the game. If the game is running, the update waits until
-  the game exits.
-- **Conflict check.** Two ticked mods that replace the same game file are flagged, with the file
-  and the mods involved.
-- **Safe changes.** Each link is recorded in `deployed.json` before it is made, so a crash or a
-  power cut is rolled back on the next start. The manager only removes links it made itself.
-- **Version check.** The top bar shows the installed game's version, read from the game's
-  `CHANGELOG.txt`. Each mod shows the game version it was made for, in red with a **GAME VERSION**
-  badge when it doesn't fit: a mod made for `0.7` fits any `0.7.x`.
-- **Select several.** Click a row to select it, Shift+click for a range, Ctrl+click to add or remove
-  one. **Select All** and **Deselect All** sit above the list, and **Enable** and **Disable** act on
-  the selected rows.
-- **Right-click menu.** **Edit** opens a mod in the Mod Editor. **Open file location** shows the mod or pilot in Explorer. **Delete** removes
-  it for good, after a dialog that lists every path.
-- **Filter.** Search all fields, or pick one: name, version, game version or author.
-- **Light, dark or system theme.**
-- **Four languages.** English, 简体中文, 繁體中文 and 日本語. It follows the Windows language
-  unless you pick one.
-- **Mod Editor.** Change the numbers of a mod's guns and shields in a form, without opening its
-  `.json`.
-- **Three pages.** **Mods**, **Custom Pilots** and **Mod Editor** have their own tab and filter.
-- **Date added.** Both lists show when the manager first saw each item. The date stays the same when
-  a mod is rebuilt. For items you had already, it is when the file or folder was created.
-- **Refresh.** Reads the game, mods and pilots folders again. It changes no links.
-- **Settings behind the gear.** The gear button beside the tabs opens the settings: game folder, mods
-  and pilots folders, theme and language.
-
-![The manager in the light theme](docs/screenshots/light.png)
-
-## Usage
-
-1. Get the game from [itch.io](https://ndiv.itch.io/neverdieinvain) and the latest
-   `ndiv_mod_manager.exe` from the [Releases page](https://github.com/Moistbobo/ndiv-mod-manager/releases/latest).
-   Put the exe in a folder of its own. A subfolder of the game folder is easiest: the manager then
-   finds the game by itself.
-2. Start it. If it can't find the game, click **Choose…** in the top bar and select the Never Die in
-   Vain folder, the one that contains `NDIV.exe`. You can change it later in the settings (the gear).
-3. Add mods:
-   - Drop a mod `.zip` or mod folder onto the window to copy it into the mods folder, **or**
-   - Click the gear beside the tabs, then **Change…** under **Mods folder**, and choose a folder
-     that already holds your mods.
-4. Tick the boxes of the mods you want and press **Launch**. The manager links them into the game, then starts it.
-5. **The first time** a mod is linked, tick it once in the game's MODS menu and restart the game.
-   After that, ticking and unticking it in the manager is enough.
-
-### Profiles
-
-The **Profile** box above the mod list holds named sets of ticks. One profile is always active, and
-every tick is saved into it. The manager starts with `Default`.
-
-- **New…** makes a profile with the same ticks as the one shown, and switches to it.
-- **Rename…** and **Delete…** act on the profile shown. Deleting a profile keeps the mods, and the
-  only profile can't be deleted.
-- Switching changes nothing in the game by itself. Press **Launch** to apply the profile. If a new
-  build of a ticked mod finishes first, the whole profile is applied then.
-- A mod that one profile leaves out and another brings back returns at the bottom of the game's
-  MODS list, because the game keeps the load order (see below). Profiles don't store an order.
-- Profiles hold mods only. Custom pilot ticks are the same in every profile.
-
-### Mod Editor
-
-The **Mod Editor** tab lists every mod that has a gun or a shield. Pick one to change it, or
-right-click the mod on the **Mods** page and pick **Edit**.
-
-- **Author:** the mod's author, saved into its `mod.json`. It belongs to the whole mod.
-
-- **Guns:** name and description, the 13 numbers under `stats` (fire rate, damage, pellets, spread,
-  round speed, penetration, magazine, reload, spares, sway, kick and bloom), the fire selector,
-  scope zoom levels (two-handed guns) and the fire and reload sounds.
-- **Held with:** one hand or two. It changes the defaults, and two hands adds the scope zoom. The
-  mod's model points are not touched.
-- **Fire rate:** type it in rounds a second, as the game counts it, or in rounds a minute. The
-  **Input unit** switch changes only the form, and is remembered. The file always holds rounds a second.
-- **Sounds:** pick one of the game's own, or **Choose file…** for an `.ogg` (Vorbis), `.wav` or
-  `.mp3` of your own up to 4 MB. The whole file is decoded first, and one that can't be played is
-  refused. On **Save** it is copied into the mod, under `assets/mods/<id>/editor_sounds/`.
-- **Shields:** name and description, style, plates and block lift.
-- A value marked **default** is left to the game. **Reset** puts a value back to that.
-- The ranges are the modding kit's. A number already outside its range stays in the file, and the
-  row shows what the game uses instead.
-- **Save** writes into the mod's folder or zip, and needs the game closed. Only the values you
-  changed are different afterwards. Model points and file paths are not editable.
-- **Restore original** puts the file back as it was before your first save.
-- A rebuild or an update of the mod replaces your changes. The page says so when that happens.
-- Unsaved changes are kept while you look at other items, and are lost if you close the manager.
-- In multiplayer everyone needs the same files.
-
-The gun settings beyond rate, damage, spread and magazine need game version 0.7.6 or newer.
-
-### Custom pilots
-
-The **Custom Pilots** tab holds your `.glb` pilot models. Set their
-folder in the settings (the gear), or drop a model onto the window.
-
-- Click a row to open the pilot in the side panel. Click its box to tick it.
-- A tick takes effect at once, and the game must be closed. Pick which character the pilot
-  replaces in the game, under MODS > CUSTOM PILOTS.
-- The first tick moves a loose `name.glb` into a `name\` folder, with the `pilot.json` the game
-  keeps its settings in. The game's `custom_pilots` folder then holds a junction to it.
-- A pilot added from the game's menu shows **ADDED IN GAME**. Unticking it moves its folder into
-  your pilots folder.
-- To update a model, drop the new `name.glb` beside the `name\` folder, then untick and tick it.
-
-The side panel shows the pilot you clicked last:
-
-- **Profile image.** The `portrait.png` in the pilot's folder, above the model. It shows at half
-  of its native 244 × 250 size (122 × 125) when there is room and shrinks on shorter windows. A
-  loose model has no folder yet, so the panel explains how to add one. The image is only shown,
-  never changed.
-- **Model.** Drag to rotate, scroll to zoom, right-drag to move, double-click to reset. It shows the
-  rest pose with its base textures, without animations, facial morphs or the game's shading.
-- **Background.** The `background` text in the pilot's `pilot.json`, which the game's AI chat reads.
-  **Save** changes only that field, and needs the game closed. Unsaved text is kept while you look at
-  other pilots, and is lost if you close the manager. Saving for a loose `name.glb` moves it into a
-  `name\` folder first.
-
-The game's custom pilot folders aren't documented in the modding kit, so a game update may change
-them. This was written against 0.7.3.
-
-### Localizations
-
-The **Localizations** tab holds your `.po` translations of the game (0.7.6 or newer). Set their
-folder in the settings (the gear), or drop a `.po` onto the window.
-
-- A tick puts the file in the game's `user-dropbox` folder. The game must be closed. Then pick the
-  language in the game, under SETTINGS > GAMEPLAY > LANGUAGE.
-- A file you put in `user-dropbox` yourself shows **ADDED IN GAME**. Unticking it moves it into your
-  localizations folder. Your music in the same folder is not touched.
-- Dropping a file with the same name as one in the list replaces it.
-
-### Deleting
-
-**Delete** in the right-click menu can't be undone: nothing goes to the Recycle Bin. It needs the
-game closed. The dialog lists the real files, which may be your build output.
-
-- **A mod** is taken out of the game's `mods` folder, then deleted from your mods folder.
-- **A pilot** is deleted everywhere it has that name: its folder, a loose model in your pilots
-  folder, and the game's own folder if you added it from the game's menu.
-- A junction is only unlinked. What it points to is kept.
-
-Rows the filter hides are never selected, so **Enable**, **Disable** and **Delete** can't reach them.
-
-### Things the manager can't do
-
-- **Load order.** The game keeps the order of the MODS list itself. When two mods replace the
-  same file, the one lower in that list wins. A mod you turn off and on again returns at the bottom
-  of the list, so check the order in the game afterwards.
-- **The first tick.** A mod the game has never seen must be ticked in its MODS menu once.
-- **Changes while the game runs.** **Launch** does nothing while the game is running. Close the game
-  first.
-
-The manager never opens or changes the game's own files. It only adds and removes entries in the
-game's `mods` and `custom_pilots` folders.
+If a game update breaks something, the fix arrives as a patch release, such as 0.2.1.
 
 ## Files
 
-All of these sit beside the exe, so you can move the whole setup as one folder.
+Everything sits beside the exe, so you can move the whole setup as one folder.
 
-| File | What it holds |
+| File or folder | What it holds |
 |---|---|
-| `config.json` | Game folder, mods and pilots folders, theme, language |
-| `profiles.json` | The profiles, the mods ticked in each, and which one is active |
-| `deployed_pilots.json` | The pilot links the manager has made |
-| `custom_pilots\\` | Pilot models, unless you chose another folder |
-| `deployed.json` | The links the manager has made in the game's `mods` folder |
-| `added.json` | When each mod and pilot was first seen |
-| `edit_backups\` | What **Restore original** in the Mod Editor uses |
-| `store\` | Mods dropped onto the window, unless you chose another mods folder |
-| `ndiv_mod_manager.log` | A log of everything the manager did |
+| `config.json` | Your settings |
+| `profiles.json` | Your profiles |
+| `store\` | Mods, unless you chose another folder |
+| `custom_pilots\` | Pilots, unless you chose another folder |
+| `localizations\` | Translations, unless you chose another folder |
+| `deployed.json`, `deployed_pilots.json`, `deployed_localizations.json` | The links the manager made |
+| `added.json` | When each item was first seen |
+| `edit_backups\` | The originals for **Restore original** |
+| `ndiv_mod_manager.log` | What the manager did |
+
+The manager records each link before it makes it. After a crash or a power cut, it rolls back the
+unfinished change on the next start. It only removes links it made itself.
 
 ## Mod format
 
-A mod is a `.zip` or a folder containing a `mod.json`:
+A mod is a `.zip` or a folder with a `mod.json`:
 
 ```json
 {
@@ -212,57 +178,55 @@ A mod is a `.zip` or a folder containing a `mod.json`:
 }
 ```
 
-An `id` may contain only lowercase letters, digits, `-` and `_`. In the mods folder, a zip must be
-named after the `id` (`my_mod.zip`). A folder mod can have any folder name, and is linked into the
-game as `mods\my_mod`. Edits to its files reach the game through the link, without a rebuild.
-
-If two entries have the same `id`, only one is listed: the one named after the `id`, otherwise the
-first by name. The log names the one that was skipped.
+- An `id` may contain only lowercase letters, digits, `-`, and `_`.
+- A zip must be named after its `id`, such as `my_mod.zip`.
+- A folder can have any name. It is linked as `mods\my_mod`, so your edits reach the game without a
+  rebuild.
+- If two mods share an `id`, only one is listed. The one named after the `id` wins, then the first by
+  name. The log names the other.
 
 ## Building
 
-You need Rust (stable, MSVC toolchain) on Windows.
+You need stable Rust with the MSVC toolchain, on Windows.
 
 ```powershell
 cargo build --release          # target\release\ndiv_mod_manager.exe
-.\check.ps1                    # fmt, clippy -D warnings, tests
+.\check.ps1                    # fmt, clippy, tests
 ```
 
-One test reads real mods and is skipped by default. To run it, set `NDIV_MODS_DIR` to a folder of
-mods first:
+One test reads real mods and is skipped by default. To run it:
 
 ```powershell
 $env:NDIV_MODS_DIR = "C:\path\to\mods"; cargo test -- --ignored
 ```
 
-Every push to `master` runs the same checks on GitHub Actions and builds the exe. When the
-`version` in `Cargo.toml` has no release yet, the build is also published as release `v<version>`,
-with the commits since the last release as its notes. Download the latest one from the Releases
-page.
+### Releasing
 
-To release, raise the version in `Cargo.toml`, run a build so that `Cargo.lock` follows, and add it
-to the table under [Versions](#versions).
+1. Raise `version` in `Cargo.toml`.
+2. Build, so that `Cargo.lock` follows.
+3. Add the version to the [Versions](#versions) table.
+4. Push to `master`.
+
+GitHub Actions checks and builds every push to `master`. If the version has no release yet, it
+publishes `v<version>`, with the commits since the last release as notes.
 
 ### Code layout
 
 | Module | Role |
 |---|---|
-| `game.rs` | All Never Die in Vain rules: file names, ids, ignored files, launching |
-| `store.rs`, `manifest.rs` | Reading mods and their `mod.json` |
-| `deploy.rs` | Plans the links (a pure function), then applies them through the journal |
-| `link.rs` | Junctions, hard links and copies, and recognising them later |
-| `pilots.rs` | Listing custom pilots and switching them on and off |
-| `localizations.rs` | Listing `.po` translations and switching them on and off |
-| `equipment.rs` | Reading, changing and saving gun and shield files |
-| `sound.rs` | Checking a sound file before it goes into a mod |
+| `game.rs` | Game rules: file names, ids, ignored files, launching |
+| `store.rs`, `manifest.rs` | Reading mods and `mod.json` |
+| `deploy.rs`, `link.rs` | Planning and making junctions, hard links, and copies |
+| `pilots.rs` | Custom pilots |
+| `localizations.rs` | `.po` translations |
+| `equipment.rs` | Reading and saving gun and shield files |
+| `sound.rs` | Checking sound files |
 | `conflict.rs` | Files replaced by more than one mod |
-| `watch.rs` | Noticing finished builds in the mods folder |
-| `config.rs` | Versioned JSON files, saved atomically |
-| `profiles.rs` | The named sets of ticked mods |
-| `model.rs` | Reading a `.glb` into triangles for the preview |
-| `added.rs` | The dates mods and pilots were first seen |
-| `text.rs` | Every word the manager shows, in each language |
-| `ui/` | The window, the themes, row selection and small painted widgets |
+| `watch.rs` | Noticing new builds |
+| `config.rs`, `profiles.rs`, `added.rs` | Settings, profiles, and date added |
+| `model.rs` | Reading `.glb` files for the preview |
+| `text.rs` | All interface text, in each language |
+| `ui/` | The window |
 
 ## Disclaimer
 
@@ -275,8 +239,8 @@ non-infringement. In no event shall the author be liable for any claim, damages 
 whether in an action of contract, tort or otherwise, arising from, out of or in connection with
 the software or the use or other dealings in the software.
 
-The manager adds and removes links in your game folder, and **Delete** removes mod and pilot files
-for good. Use it at your own risk, and keep copies of anything you don't want to lose.
+The manager adds and removes links in your game folder, and **Delete** removes files for good. Use
+it at your own risk, and keep copies of anything you don't want to lose.
 
 ## License
 
