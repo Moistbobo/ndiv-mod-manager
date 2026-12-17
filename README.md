@@ -33,7 +33,9 @@ manager's latest build is on the [Releases page](https://github.com/Moistbobo/nd
   it for good, after a dialog that lists every path.
 - **Filter.** Search all fields, or pick one: name, version, game version or author.
 - **Light, dark or system theme.**
-- **Two pages.** **Mods** and **Custom Pilots** have their own tab and filter.
+- **Mod Editor.** Change the numbers of a mod's guns and shields in a form, without opening its
+  `.json`.
+- **Three pages.** **Mods**, **Custom Pilots** and **Mod Editor** have their own tab and filter.
 - **Date added.** Both lists show when the manager first saw each item. The date stays the same when
   a mod is rebuilt. For items you had already, it is when the file or folder was created.
 - **Refresh.** Reads the game, mods and pilots folders again. It changes no links.
@@ -71,6 +73,26 @@ every tick is saved into it. The manager starts with `Default`.
 - A mod that one profile leaves out and another brings back returns at the bottom of the game's
   MODS list, because the game keeps the load order (see below). Profiles don't store an order.
 - Profiles hold mods only. Custom pilot ticks are the same in every profile.
+
+### Mod Editor
+
+The **Mod Editor** tab lists every mod that has a gun or a shield. Pick one to change it.
+
+- **Guns:** name and description, the 13 numbers under `stats` (fire rate, damage, pellets, spread,
+  round speed, penetration, magazine, reload, spares, sway, kick and bloom), the fire selector,
+  scope zoom levels (two-handed guns) and the fire and reload sounds.
+- **Shields:** name and description, style, plates and block lift.
+- A value marked **default** is left to the game. **Reset** puts a value back to that.
+- The ranges are the modding kit's. A number already outside its range stays in the file, and the
+  row shows what the game uses instead.
+- **Save** writes into the mod's folder or zip, and needs the game closed. Only the values you
+  changed are different afterwards. Model points and file paths are not editable.
+- **Restore original** puts the file back as it was before your first save.
+- A rebuild or an update of the mod replaces your changes. The page says so when that happens.
+- Unsaved changes are kept while you look at other items, and are lost if you close the manager.
+- In multiplayer everyone needs the same files.
+
+The gun settings beyond rate, damage, spread and magazine need game version 0.7.6 or newer.
 
 ### Custom pilots
 
@@ -138,6 +160,7 @@ All of these sit beside the exe, so you can move the whole setup as one folder.
 | `custom_pilots\\` | Pilot models, unless you chose another folder |
 | `deployed.json` | The links the manager has made in the game's `mods` folder |
 | `added.json` | When each mod and pilot was first seen |
+| `edit_backups\` | What **Restore original** in the Mod Editor uses |
 | `store\` | Mods dropped onto the window, unless you chose another mods folder |
 | `ndiv_mod_manager.log` | A log of everything the manager did |
 
@@ -191,6 +214,7 @@ release. Download the latest one from the Releases page.
 | `deploy.rs` | Plans the links (a pure function), then applies them through the journal |
 | `link.rs` | Junctions, hard links and copies, and recognising them later |
 | `pilots.rs` | Listing custom pilots and switching them on and off |
+| `equipment.rs` | Reading, changing and saving gun and shield files |
 | `conflict.rs` | Files replaced by more than one mod |
 | `watch.rs` | Noticing finished builds in the mods folder |
 | `config.rs` | Versioned JSON files, saved atomically |

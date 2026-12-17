@@ -43,6 +43,8 @@ pub enum Error {
     Watch { path: PathBuf, reason: String },
     #[error("{0}")]
     Pilot(String),
+    #[error("{path}: {file} changed since it was opened, so it was not saved")]
+    ChangedOnDisk { path: PathBuf, file: String },
     #[error("NDIV game folder not found")]
     GameNotFound,
 }

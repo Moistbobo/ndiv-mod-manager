@@ -142,6 +142,8 @@ pub struct AppPaths {
     pub store: PathBuf,
     pub pilots: PathBuf,
     pub pilot_journal: PathBuf,
+    /// What the mod editor keeps to restore an item file.
+    pub edit_backups: PathBuf,
     pub log: PathBuf,
 }
 
@@ -156,6 +158,7 @@ impl AppPaths {
             pilots: dir.join("custom_pilots"),
             pilot_journal: dir.join("deployed_pilots.json"),
             log: dir.join("ndiv_mod_manager.log"),
+            edit_backups: dir.join("edit_backups"),
         }
     }
 }

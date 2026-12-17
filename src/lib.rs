@@ -2,6 +2,7 @@ pub mod added;
 pub mod config;
 pub mod conflict;
 pub mod deploy;
+pub mod equipment;
 pub mod error;
 pub mod game;
 pub mod link;

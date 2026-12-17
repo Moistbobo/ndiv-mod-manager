@@ -1,6 +1,7 @@
 //! The window: top bar, mod list, side pane, status bar. Drawing only reads `App`; anything the
 //! user does comes back as an `Action` for `App::act` to carry out.
 
+mod editor;
 pub mod icon;
 mod pilot_pane;
 mod pilots;
@@ -19,11 +20,13 @@ use ndiv_mod_manager::added;
 use ndiv_mod_manager::config::ThemeChoice;
 use ndiv_mod_manager::conflict::ConflictKind;
 use ndiv_mod_manager::deploy;
+use ndiv_mod_manager::equipment::ItemRef;
 use ndiv_mod_manager::game;
 use ndiv_mod_manager::link::LinkKind;
 use ndiv_mod_manager::pilots::PilotState;
 
 use crate::{App, ProfileDialog, Tab};
+pub use editor::EditorPane;
 pub use pilot_pane::PilotPane;
 pub use selection::Selection;
 use theme::Palette;
@@ -50,6 +53,11 @@ pub enum Action {
     ConfirmDelete,
     CancelDelete,
     SelectPilot(String),
+    SelectItem(ItemRef),
+    /// The selected item in the mod editor.
+    SaveItem,
+    DiscardItem,
+    RestoreItem,
     SaveBackground,
     RevertBackground,
     PickPilotsSource,
@@ -64,6 +72,7 @@ pub enum Action {
 const ROW_H: f32 = 26.0;
 const LIST_MIN_W: f32 = 730.0;
 const PILOT_LIST_MIN_W: f32 = 420.0;
+const EDITOR_PAGE_MIN_W: f32 = 700.0;
 
 pub fn draw(app: &mut App, root: &mut egui::Ui) -> Vec<Action> {
     let mut actions = Vec::new();
@@ -77,29 +86,42 @@ pub fn draw(app: &mut App, root: &mut egui::Ui) -> Vec<Action> {
     profiles::dialog(app, root, &mut actions);
     status_bar(app, root);
     let page = egui::Frame::new().fill(root.visuals().panel_fill);
-    if app.tab == Tab::Mods {
-        // The list keeps the width its columns need.
-        let widest = (root.available_width() - LIST_MIN_W).clamp(280.0, 700.0);
-        egui::Panel::right("side")
-            .resizable(true)
-            .default_size(420.0)
-            .size_range(280.0..=widest)
-            .frame(page)
-            .show(root, |ui| side_pane(app, ui));
-    } else {
-        let widest = (root.available_width() - PILOT_LIST_MIN_W).max(320.0);
-        egui::Panel::right("pilot_pane")
-            .resizable(true)
-            .default_size(460.0)
-            .size_range(320.0..=widest)
-            .frame(page)
-            .show(root, |ui| pilot_pane::show(app, ui, &mut actions));
+    match app.tab {
+        Tab::Mods => {
+            // The list keeps the width its columns need.
+            let widest = (root.available_width() - LIST_MIN_W).clamp(280.0, 700.0);
+            egui::Panel::right("side")
+                .resizable(true)
+                .default_size(420.0)
+                .size_range(280.0..=widest)
+                .frame(page)
+                .show(root, |ui| side_pane(app, ui));
+        }
+        Tab::Pilots => {
+            let widest = (root.available_width() - PILOT_LIST_MIN_W).max(320.0);
+            egui::Panel::right("pilot_pane")
+                .resizable(true)
+                .default_size(460.0)
+                .size_range(320.0..=widest)
+                .frame(page)
+                .show(root, |ui| pilot_pane::show(app, ui, &mut actions));
+        }
+        Tab::Editor => {
+            let widest = (root.available_width() - EDITOR_PAGE_MIN_W).max(240.0);
+            egui::Panel::left("editor_list")
+                .resizable(true)
+                .default_size(300.0)
+                .size_range(240.0..=widest)
+                .frame(page)
+                .show(root, |ui| editor::list(app, ui, &mut actions));
+        }
     }
     egui::CentralPanel::default()
         .frame(page)
         .show(root, |ui| match app.tab {
             Tab::Mods => mod_list(app, ui, &mut actions),
             Tab::Pilots => pilots::page(app, ui, &mut actions),
+            Tab::Editor => editor::page(app, ui, &mut actions),
         });
     actions
 }
@@ -155,6 +177,14 @@ fn top_bar(app: &App, root: &mut egui::Ui, actions: &mut Vec<Action>) {
                     (
                         Tab::Pilots,
                         format!("Custom Pilots ({on}/{})", app.pilot_list.len()),
+                    ),
+                    (
+                        Tab::Editor,
+                        if app.editor.has_unsaved() {
+                            "Mod Editor •".to_owned()
+                        } else {
+                            "Mod Editor".to_owned()
+                        },
                     ),
                 ] {
                     if ui.selectable_label(app.tab == tab, label).clicked() {
@@ -360,7 +390,7 @@ fn delete_dialog(app: &App, root: &egui::Ui, actions: &mut Vec<Action>) {
         .corner_radius(6)
         .inner_margin(egui::Margin::same(18));
     let noun = match pending.tab {
-        Tab::Mods => "mods",
+        Tab::Mods | Tab::Editor => "mods",
         Tab::Pilots => "pilots",
     };
     let title = match pending.items.as_slice() {

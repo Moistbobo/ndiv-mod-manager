@@ -10,6 +10,7 @@ use ndiv_mod_manager::added::{self, Added};
 use ndiv_mod_manager::config::{self, AppPaths, Config};
 use ndiv_mod_manager::conflict::{self, Conflict};
 use ndiv_mod_manager::deploy::Deployment;
+use ndiv_mod_manager::equipment::{Backup, Backups};
 use ndiv_mod_manager::link::LinkKind;
 use ndiv_mod_manager::pilots::{Pilot, PilotState, Pilots};
 use ndiv_mod_manager::profiles::Profiles;
@@ -25,6 +26,7 @@ use ui::Action;
 enum Tab {
     Mods,
     Pilots,
+    Editor,
 }
 
 /// How often the game-running check repeats, which is also how often a waiting update retries.
@@ -45,6 +47,13 @@ struct DeleteItem {
     name: String,
     /// What will be removed from disk, for the user to read.
     paths: Vec<PathBuf>,
+}
+
+/// What the mod editor writes into an item file.
+#[derive(Clone, Copy)]
+enum ItemWrite {
+    Draft,
+    Original,
 }
 
 /// The open profile dialog, with the name being typed.
@@ -132,6 +141,7 @@ struct App {
     pilot_filter: String,
     tab: Tab,
     pane: ui::PilotPane,
+    editor: ui::EditorPane,
     mod_selection: ui::Selection,
     pilot_selection: ui::Selection,
     /// Set while the delete dialog is open.
@@ -198,6 +208,7 @@ impl App {
             pilot_filter: String::new(),
             tab: Tab::Mods,
             pane: ui::PilotPane::default(),
+            editor: ui::EditorPane::default(),
             mod_selection: ui::Selection::default(),
             pilot_selection: ui::Selection::default(),
             pending_delete: None,
@@ -336,6 +347,7 @@ impl App {
         }
         self.refresh_deployed();
         self.refresh_pilots();
+        self.sync_editor();
     }
 
     /// Dates the mods and pilots seen for the first time.
@@ -436,6 +448,61 @@ impl App {
         self.refresh_pilots();
     }
 
+    fn backups(&self) -> Backups {
+        Backups::new(&self.paths.edit_backups)
+    }
+
+    fn sync_editor(&mut self) {
+        let backups = self.backups();
+        self.editor.sync(&self.mods, &backups);
+    }
+
+    /// Writes the selected item's changes, or its original, into its mod.
+    fn write_item(&mut self, what: ItemWrite) {
+        self.errors.clear();
+        if self.game_running() {
+            return self.fail("Close the game before changing a mod.");
+        }
+        let Some(item) = self.editor.selected.clone() else {
+            return;
+        };
+        let Some(open) = self.editor.get(&item) else {
+            return;
+        };
+        let opened = open.bytes.clone();
+        let new = match what {
+            ItemWrite::Draft => open.doc.to_bytes(),
+            ItemWrite::Original => match &open.backup {
+                Backup::Edited { original } => original.clone(),
+                _ => return,
+            },
+        };
+        let Some(m) = self.mods.iter().find(|m| m.manifest.id == item.mod_id) else {
+            return self.fail(format!(
+                "{} is not in the mods folder right now",
+                item.mod_id
+            ));
+        };
+        let name = m.manifest.name.clone();
+        match self.backups().save(m, &item, &opened, &new) {
+            Ok(()) => {
+                self.editor.forget(&item);
+                let done = match what {
+                    ItemWrite::Draft => "Saved",
+                    ItemWrite::Original => "Restored",
+                };
+                log::info!("editor: {done} {} in {}", item.rel, m.path.display());
+                self.note(format!("{done} {} in {name}.", item.id()));
+            }
+            Err(e @ ndiv_mod_manager::Error::ChangedOnDisk { .. }) => {
+                self.editor.forget(&item);
+                self.fail(format!("{e}. It has been read again."));
+            }
+            Err(e) => self.fail(e),
+        }
+        self.sync_editor();
+    }
+
     fn set_mods(&mut self, ids: Vec<String>, on: bool) {
         let Some(profiles) = &mut self.profiles else {
             return;
@@ -498,6 +565,7 @@ impl App {
                     }
                 }
             }
+            Tab::Editor => {}
             Tab::Pilots => {
                 let Some(pilots) = self.pilots() else {
                     return self.fail(ndiv_mod_manager::Error::GameNotFound);
@@ -537,6 +605,7 @@ impl App {
         match pending.tab {
             Tab::Mods => self.delete_mods(&pending.items),
             Tab::Pilots => self.delete_pilots(&pending.items),
+            Tab::Editor => {}
         }
     }
 
@@ -574,6 +643,7 @@ impl App {
                 profiles.forget_mod(id);
             }
             self.waiting.remove(id);
+            self.editor.forget_mod(id);
             if let Some(added) = &mut self.added {
                 added.mods.remove(id);
             }
@@ -856,6 +926,18 @@ impl App {
                 self.sync_pane();
             }
             Action::SaveBackground => self.save_background(),
+            Action::SelectItem(item) => {
+                let backups = self.backups();
+                self.editor.select(item, &self.mods, &backups);
+            }
+            Action::SaveItem => self.write_item(ItemWrite::Draft),
+            Action::RestoreItem => self.write_item(ItemWrite::Original),
+            Action::DiscardItem => {
+                if let Some(item) = self.editor.selected.clone() {
+                    self.editor.forget(&item);
+                    self.sync_editor();
+                }
+            }
             Action::RevertBackground => {
                 if let Some(key) = self.pane.selected.clone() {
                     self.pane.discard_draft(&key);
@@ -889,6 +971,7 @@ impl App {
         self.config.mods_source = source;
         self.save_config();
         self.store = Store::new(self.config.store_dir(&self.paths));
+        self.editor = ui::EditorPane::default();
         self.refresh();
         self.restart_watch();
         self.note(format!(

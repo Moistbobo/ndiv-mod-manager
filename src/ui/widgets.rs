@@ -37,8 +37,11 @@ pub fn section_header(ui: &mut egui::Ui, title: &str, right: &str) {
         rect.bottom() - 0.5,
         Stroke::new(1.0, pal.line),
     );
+    let right_w = galley(ui, right, FontId::monospace(11.0), pal.dim).size().x;
     let g = ui.painter().layout_job(caps_job(title, 10.5, pal.dim));
-    p.galley(
+    // A long title stops short of the text on the right.
+    let room = rect.with_max_x(rect.right() - right_w - 18.0);
+    p.with_clip_rect(room).galley(
         rect.left_center() + vec2(10.0, -g.size().y / 2.0),
         g,
         pal.dim,

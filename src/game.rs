@@ -132,6 +132,14 @@ pub fn installed_version(game_dir: &Path) -> Option<String> {
         .map(str::to_owned)
 }
 
+/// The first version whose guns read pellets, round speed, reload time, sounds and scope.
+pub const GUN_SETTINGS_SINCE: &str = "0.7.6";
+
+pub fn is_older(version: &str, than: &str) -> bool {
+    let parts = |v: &str| -> Vec<u32> { v.split('.').map_while(|p| p.parse().ok()).collect() };
+    parts(version) < parts(than)
+}
+
 fn is_version(s: &str) -> bool {
     !s.is_empty()
         && s.split('.')
