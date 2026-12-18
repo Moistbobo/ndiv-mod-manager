@@ -666,13 +666,6 @@ pub enum Backup {
     Overwritten,
 }
 
-/// What the editor writes into a mod's mod.json. A `None` field is left as it is.
-#[derive(Debug, Clone, Copy, Default)]
-pub struct ManifestEdit<'a> {
-    pub author: Option<&'a str>,
-    pub game_version: Option<&'a str>,
-}
-
 /// Originals and last saves, under `<root>/<mod id>/<path in the mod>`.
 #[derive(Debug, Clone)]
 pub struct Backups {
@@ -750,25 +743,17 @@ impl Backups {
         Ok(())
     }
 
-    /// Writes `edit` into the mod's mod.json, keeping the first one found beside the other
-    /// backups. Leaves the file alone when it already says all of it.
-    pub fn edit_manifest(&self, m: &StoreMod, edit: ManifestEdit) -> Result<()> {
+    /// Writes the mod's author into its mod.json, keeping the first one found beside the other
+    /// backups. Leaves the file alone when it already says that.
+    pub fn set_author(&self, m: &StoreMod, author: &str) -> Result<()> {
         let rel = game::MANIFEST_FILE;
         let old = read(m, rel)?;
         let mut doc = Document::parse(&old)
             .map_err(|e| Error::Manifest(format!("{}: {e}", m.path.display())))?;
-        let changed: Vec<(&str, &str)> =
-            [("author", edit.author), ("game_version", edit.game_version)]
-                .into_iter()
-                .filter_map(|(key, value)| Some((key, value?)))
-                .filter(|&(key, value)| doc.text(key) != value)
-                .collect();
-        if changed.is_empty() {
+        if doc.text("author") == author {
             return Ok(());
         }
-        for (key, value) in changed {
-            doc.set_text(key, value);
-        }
+        doc.set_text("author", author);
         let original = self.root.join(&m.manifest.id).join(format!("{rel}.orig"));
         if !original.exists() {
             write_backup(&original, &old)?;
