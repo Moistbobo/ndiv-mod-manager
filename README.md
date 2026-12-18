@@ -97,8 +97,6 @@ Good to know:
   second.
 - **Sounds** can be one of the game's own, or your own `.ogg` (Vorbis), `.wav`, or `.mp3` file up to
   4 MB. **Save** copies your file into the mod.
-- **Save** also sets the mod's `game_version` to your installed game version. **Restore** doesn't
-  change it.
 - **Play** beside a sound plays your own file. The game's sounds are packed inside the game, so the
   manager can't play them.
 - **Preview model** opens a window with the weapon's 3D model. It needs the `.glb`, either in the
