@@ -132,11 +132,12 @@ Click a pilot to open the side panel:
   reset.
 - **Contact sheet** makes a shareable JPG of the model with a fixed 3×3 grid of nine angles
   spaced around it (0° to 320°, a full 360° turn) and a band of statistics: triangles, source
-  vertices, materials, textures, dimensions, and file size. Each angle shows a different pose,
-  sampled from the modding kit's shared `UAL1_Standard.glb` idle loop (`Idle_Loop`), so every
-  sheet uses the same nine distinct poses. Without the library or a compatible skeleton, the
-  model's longest embedded clip is used, or the rest pose when it has none. Morph targets stay in
-  their default shape.
+  vertices, materials, textures, dimensions, and file size. Each angle has a fixed pose from the
+  modding kit's shared `UAL1_Standard.glb`, so every contact sheet uses the same angle-pose pairs:
+  0° `Idle_Loop`, 40° `Walk_Loop`, 80° `Jog_Fwd_Loop`, 120° `Jump_Loop`, 160° `Dance_Loop`,
+  200° `Crouch_Idle_Loop`, 240° `Sitting_Idle_Loop`, 280° `Pistol_Aim_Neutral`, and
+  320° `Sword_Attack`. Without the library or a compatible skeleton, all nine angles use the
+  rest pose. Morph targets stay in their default shape.
   - Clicking **Contact sheet** renders the sheet in the background and opens a preview. Once it is
     ready, **Save JPG…** asks where to save it (suggesting `<pilot> contact sheet.jpg`). Nothing is
     written into the pilot's folder or anywhere else until you save it.

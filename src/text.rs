@@ -557,7 +557,7 @@ filled! {
     sheet_primitives(n: usize): "triangle primitives: {n}", "三角形图元：{n}", "三角形圖元：{n}", "三角形プリミティブ：{n}";
     sheet_images(n: usize): "base-colour images: {n}", "基础颜色贴图：{n}", "基礎顏色貼圖：{n}", "ベースカラー画像：{n}";
     sheet_views_subtitle(n: usize): "{n} views around the model (360°)", "{n} 个环绕模型的视角（360°）", "{n} 個環繞模型的視角（360°）", "モデルを一周する {n} 視点（360°）";
-    sheet_poses_around(clip: &str, n: usize): "{n} poses from {clip}, one at each angle (360°)", "{n} 个来自 {clip} 的姿势，每个角度一个（360°）", "{n} 個來自 {clip} 的姿勢，每個角度一個（360°）", "{clip} の {n} ポーズを各角度に 1 つずつ（360°）";
+    sheet_fixed_poses(n: usize): "{n} fixed UAL1 poses, one at each angle (360°)", "{n} 个固定的 UAL1 姿势，每个角度一个（360°）", "{n} 個固定的 UAL1 姿勢，每個角度一個（360°）", "固定の UAL1 ポーズ {n} 個を各角度に 1 つずつ（360°）";
     sheet_status_rendering(done: usize, total: usize): "Rendering view {done}/{total}", "正在渲染视图 {done}/{total}", "正在渲染檢視 {done}/{total}", "ビューを描画中 {done}/{total}";
     sheet_exported(path: &dyn Display): "Contact sheet saved to {path}.", "联系表已保存到 {path}。", "聯絡表已儲存到 {path}。", "コンタクトシートを {path} に保存しました。";
     sheet_export_failed(why: &dyn Display): "The contact sheet could not be saved: {why}", "无法保存联系表：{why}", "無法儲存聯絡表：{why}", "コンタクトシートを保存できません：{why}";
