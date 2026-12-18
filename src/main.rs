@@ -2,6 +2,7 @@
 
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
+use std::rc::Rc;
 use std::sync::mpsc::{Receiver, Sender, channel};
 use std::time::{Duration, Instant};
 
@@ -614,6 +615,30 @@ impl App {
         self.editor.sync(&self.mods, &backups);
     }
 
+    /// Ctrl+Z and redo belong to the Mod Editor only, and not while a dialog is over it. A focused
+    /// text field keeps its own undo, which knows where the cursor is.
+    fn editor_shortcuts_enabled(&self, ctx: &egui::Context) -> bool {
+        self.tab == Tab::Editor
+            && !ctx.text_edit_focused()
+            && self.pending_delete.is_none()
+            && self.pending_confirm.is_none()
+            && !self.pending_launch
+            && self.profile_dialog.is_none()
+            && !self.settings_open
+    }
+
+    fn undo_item(&mut self) {
+        if let Some(item) = self.editor.selected.clone() {
+            self.editor.undo(&item);
+        }
+    }
+
+    fn redo_item(&mut self) {
+        if let Some(item) = self.editor.selected.clone() {
+            self.editor.redo(&item);
+        }
+    }
+
     /// Writes the selected item's changes, or its original, into its mod.
     /// Saves what is unsaved, then makes the item as it is the one Restore original returns to.
     fn overwrite_defaults(&mut self) {
@@ -626,7 +651,10 @@ impl App {
             return;
         }
         match self.backups().make_default(&item) {
-            Ok(()) => self.note(text::defaults_overwritten(item.id())),
+            Ok(()) => {
+                self.editor.clear_history(&item);
+                self.note(text::defaults_overwritten(item.id()));
+            }
             Err(e) => self.fail(e),
         }
         self.sync_editor();
@@ -716,6 +744,7 @@ impl App {
         let Some(item) = self.editor.selected.clone() else {
             return;
         };
+        let before = self.editor.draft(&item);
         let Some(path) = rfd::FileDialog::new()
             .set_title(text::choose_sound())
             .add_filter(text::sound_filter(), &sound::EXTENSIONS)
@@ -736,13 +765,16 @@ impl App {
         let Some(open) = self.editor.get_mut(&item) else {
             return;
         };
-        match equipment::sound_path(m, &open.sounds, &name, &picked.bytes) {
-            Ok(rel) => {
-                open.doc.set_sound(key, &format!("res://{rel}"));
-                open.sounds.insert(rel, picked.bytes);
-                self.note(text::sound_added(&name, picked.seconds));
-            }
-            Err(e) => self.fail(e),
+        let rel = match equipment::sound_path(m, &open.sounds, &name, &picked.bytes) {
+            Ok(rel) => rel,
+            Err(e) => return self.fail(e),
+        };
+        open.doc.set_sound(key, &format!("res://{rel}"));
+        open.sounds.insert(rel, Rc::new(picked.bytes));
+        let seconds = picked.seconds;
+        self.note(text::sound_added(&name, seconds));
+        if let Some(before) = before {
+            self.editor.record_change(&item, before);
         }
     }
 
@@ -1262,6 +1294,8 @@ impl App {
                     self.sync_editor();
                 }
             }
+            Action::Undo => self.undo_item(),
+            Action::Redo => self.redo_item(),
             Action::RevertBackground => {
                 if let Some(key) = self.pane.selected.clone() {
                     self.pane.discard_draft(&key);
@@ -1372,6 +1406,28 @@ impl eframe::App for App {
             self.refresh_localizations();
         }
         ui.request_repaint_after(WAIT_POLL);
+
+        // Redo has to be checked first: egui ignores an extra Shift on Ctrl+Z.
+        if self.editor_shortcuts_enabled(ui.ctx()) {
+            let shortcut = ui.input_mut(|i| {
+                if i.consume_key(
+                    egui::Modifiers::COMMAND | egui::Modifiers::SHIFT,
+                    egui::Key::Z,
+                ) || i.consume_key(egui::Modifiers::COMMAND, egui::Key::Y)
+                {
+                    Some(Action::Redo)
+                } else if i.consume_key(egui::Modifiers::COMMAND, egui::Key::Z) {
+                    Some(Action::Undo)
+                } else {
+                    None
+                }
+            });
+            match shortcut {
+                Some(Action::Undo) => self.undo_item(),
+                Some(Action::Redo) => self.redo_item(),
+                _ => {}
+            }
+        }
 
         for action in ui::draw(self, ui) {
             self.act(action, ui.ctx());

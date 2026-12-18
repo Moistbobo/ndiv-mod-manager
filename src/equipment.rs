@@ -7,6 +7,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::io::{Read, Write};
 use std::path::{Component, Path, PathBuf};
+use std::rc::Rc;
 
 use serde::Serialize;
 use serde_json::{Map, Value};
@@ -17,6 +18,10 @@ use crate::limits::Limits;
 use crate::model::Source;
 use crate::sound;
 use crate::store::{ModKind, StoreMod};
+
+/// Sound files picked for an item and not yet saved, by their path in the mod. The bytes are
+/// shared so that undo snapshots of a draft stay cheap.
+pub type PendingSounds = BTreeMap<String, Rc<Vec<u8>>>;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum Kind {
@@ -108,19 +113,56 @@ macro_rules! stats {
 pub const STATS: &[StatSpec] = stats! {
     // Four places, so that a rate given in rounds a minute comes back as it was typed.
     "rate" stat_rate stat_rate_help Firepower 4 0.5 40.0;
-    "dmg" stat_damage stat_damage_help Firepower 2 0.1 20.0;
-    "pellets" stat_pellets stat_pellets_help Firepower 0 1.0 12.0;
+    "dmg" stat_damage stat_damage_help Firepower 2 0.1 50.0;
+    "pellets" stat_pellets stat_pellets_help Firepower 0 1.0 18.0;
     "spread" stat_spread stat_spread_help Firepower 4 0.0 0.05;
     "speed" stat_speed stat_speed_help Firepower 0 200.0 1600.0;
     "pen" stat_penetration stat_penetration_help Firepower 2 0.0 1.0;
-    "mag" stat_magazine stat_magazine_help Ammo 0 10.0 3000.0;
-    "reload" stat_reload stat_reload_help Ammo 1 0.8 12.0;
+    "mag" stat_magazine stat_magazine_help Ammo 0 10.0 5000.0;
+    "reload" stat_reload stat_reload_help Ammo 1 0.8 18.0;
     "spares" stat_spares stat_spares_help Ammo 0 0.0 3.0;
-    "sway" stat_sway stat_sway_help Handling 2 0.0 2.0;
-    "kick" stat_kick stat_kick_help Handling 2 0.0 4.0;
-    "bloom_rounds" stat_bloom_rounds stat_bloom_rounds_help Handling 0 1.0 200.0;
-    "bloom" stat_bloom stat_bloom_help Handling 1 1.0 10.0;
+    "sway" stat_sway stat_sway_help Handling 2 0.0 3.0;
+    "kick" stat_kick stat_kick_help Handling 2 0.0 6.0;
+    "bloom_rounds" stat_bloom_rounds stat_bloom_rounds_help Handling 0 1.0 300.0;
+    "bloom" stat_bloom stat_bloom_help Handling 1 1.0 15.0;
 };
+
+/// The hold points of a two-handed gun, as the kit words them (section 4d), with the example
+/// values it gives, which a point starts from when it is first set.
+pub struct PointSpec {
+    pub key: &'static str,
+    pub label: fn() -> &'static str,
+    pub help: fn() -> &'static str,
+    pub start: [f64; 3],
+}
+
+/// The most characters the kit allows in a calibre.
+pub const CALIBRE_CHARS: usize = 8;
+
+/// Places of a point's numbers: the kit writes them to one or two.
+pub const POINT_DECIMALS: u8 = 2;
+
+/// In the order the game uses them: `two_palm` is read before `two_support`.
+pub const HOLD_POINTS: &[PointSpec] = &[
+    PointSpec {
+        key: "two_palm",
+        label: text::point_two_palm,
+        help: text::point_two_palm_help,
+        start: [0.0, -0.3, -3.3],
+    },
+    PointSpec {
+        key: "two_support",
+        label: text::point_two_support,
+        help: text::point_two_support_help,
+        start: [-0.8, -0.4, -3.0],
+    },
+    PointSpec {
+        key: "two_butt",
+        label: text::point_two_butt,
+        help: text::point_two_butt_help,
+        start: [0.0, 0.62, 6.2],
+    },
+];
 
 pub const MODES: [&str; 3] = ["AUTO", "SEMI", "BURST"];
 
@@ -181,12 +223,50 @@ impl Document {
         }
     }
 
+    /// The calibre the LORE HUD shows (0.7.8): a number such as 57, or up to eight characters.
+    pub fn calibre(&self) -> Option<String> {
+        match self.0.get("calibre")? {
+            Value::String(s) => Some(s.clone()),
+            Value::Number(n) => Some(n.to_string()),
+            _ => None,
+        }
+    }
+
+    /// Whole digits are written as a number, as the kit does; anything else as text. Empty
+    /// removes it, so the HUD shows 36mm.
+    pub fn set_calibre(&mut self, calibre: &str) {
+        let calibre: String = calibre.trim().chars().take(CALIBRE_CHARS).collect();
+        let value = if calibre.is_empty() {
+            None
+        } else if calibre.chars().all(|c| c.is_ascii_digit()) {
+            calibre.parse::<u64>().ok().map(Value::from)
+        } else {
+            Some(Value::from(calibre))
+        };
+        self.set("calibre", value);
+    }
+
+    /// A three-number entry of `points`; `None` when the file leaves it to the game.
+    pub fn point(&self, key: &str) -> Option<[f64; 3]> {
+        let list = self.0.get("points")?.get(key)?.as_array()?;
+        match list.as_slice() {
+            [x, y, z] => Some([x.as_f64()?, y.as_f64()?, z.as_f64()?]),
+            _ => None,
+        }
+    }
+
+    /// `None` removes the entry, so the game's own hold applies.
+    pub fn set_point(&mut self, key: &str, point: Option<[f64; 3]>) {
+        let value =
+            point.map(|p| Value::Array(p.iter().map(|v| number(*v, POINT_DECIMALS)).collect()));
+        self.set_nested("points", key, value);
+    }
+
     /// Whether the file says where the left hand and the shoulder butt go on a two-handed gun.
+    /// The left hand is placed by `two_support` or, from 0.7.8, `two_palm`.
     pub fn places_second_hand(&self) -> bool {
-        let points = self.0.get("points");
-        ["two_support", "two_butt"]
-            .iter()
-            .all(|key| points.and_then(|p| p.get(key)).is_some())
+        let has = |key| self.0.get("points").and_then(|p| p.get(key)).is_some();
+        (has("two_support") || has("two_palm")) && has("two_butt")
     }
 
     /// `None` when the file leaves the stat to the game.
@@ -350,14 +430,14 @@ fn mod_path(name: &str) -> Option<&str> {
 pub fn sound_bytes(
     m: &StoreMod,
     sound: &str,
-    pending: &BTreeMap<String, Vec<u8>>,
+    pending: &PendingSounds,
     game_dir: Option<&Path>,
 ) -> Result<Option<Vec<u8>>> {
     let Some(rel) = mod_path(sound) else {
         return Ok(None);
     };
     if let Some(bytes) = pending.get(rel) {
-        return Ok(Some(bytes.clone()));
+        return Ok(Some(bytes.as_ref().clone()));
     }
     if m.list_files()?.iter().any(|f| f == rel) {
         return read(m, rel).map(Some);
@@ -413,7 +493,7 @@ fn sounds_folder(mod_id: &str) -> String {
 /// `pending` holds the sounds picked for this item and not yet saved.
 pub fn sound_path(
     m: &StoreMod,
-    pending: &BTreeMap<String, Vec<u8>>,
+    pending: &PendingSounds,
     name: &str,
     bytes: &[u8],
 ) -> Result<String> {
@@ -423,7 +503,7 @@ pub fn sound_path(
     loop {
         let rel = format!("{folder}{}", sound::safe_name(name, n));
         let free = match pending.get(&rel) {
-            Some(other) => other == bytes,
+            Some(other) => other.as_slice() == bytes,
             None => !in_mod.contains(&rel) || read(m, &rel)? == bytes,
         };
         if free {
@@ -459,7 +539,7 @@ fn changes(
     m: &StoreMod,
     item: &ItemRef,
     new: &[u8],
-    sounds: &BTreeMap<String, Vec<u8>>,
+    sounds: &PendingSounds,
     originals: &[Vec<u8>],
 ) -> Result<Changes> {
     let folder = sounds_folder(&m.manifest.id);
@@ -482,7 +562,7 @@ fn changes(
     changes.put.insert(item.rel.clone(), new.to_vec());
     for (rel, bytes) in sounds {
         if named.contains(rel) {
-            changes.put.insert(rel.clone(), bytes.clone());
+            changes.put.insert(rel.clone(), bytes.as_ref().clone());
         }
     }
     if all_read {
@@ -636,7 +716,7 @@ impl Backups {
         item: &ItemRef,
         opened: &[u8],
         new: &[u8],
-        sounds: &BTreeMap<String, Vec<u8>>,
+        sounds: &PendingSounds,
     ) -> Result<()> {
         if read(m, &item.rel)? != opened {
             return Err(Error::ChangedOnDisk {
