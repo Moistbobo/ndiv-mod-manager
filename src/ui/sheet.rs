@@ -1,6 +1,6 @@
-//! Generates a contact sheet in a worker thread: draws nine fixed orbit views with the preview's
-//! shader into an off-screen wgpu target, then composes the poster and text on the CPU and
-//! encodes it as JPG.
+//! Generates a contact sheet in a worker thread: draws nine orbit angles, each in a different
+//! pose, with the preview's shader into an off-screen wgpu target, then composes the poster and
+//! text on the CPU and encodes it as JPG.
 
 use std::path::PathBuf;
 use std::sync::mpsc;
@@ -10,7 +10,7 @@ use eframe::wgpu;
 use eframe::wgpu::util::DeviceExt;
 use glam::camera::rh::{proj, view};
 use glam::{Quat, Vec3};
-use ndiv_mod_manager::model::{self, Model, Source, Texture, Vertex};
+use ndiv_mod_manager::model::{self, AnimationLibrary, Model, Pose, Source, Texture, Vertex};
 use ndiv_mod_manager::text;
 
 use super::preview::{FOV_Y, Pipeline};
@@ -61,7 +61,9 @@ pub struct SheetRequest {
     pub key: String,
     pub pilot: String,
     pub source: Source,
+    pub library: Option<PathBuf>,
     pub fingerprint: Fingerprint,
+    pub library_fingerprint: Option<Fingerprint>,
 }
 
 #[derive(Debug, Clone)]
@@ -94,23 +96,134 @@ struct TilePlan {
     shot: Shot,
 }
 
-/// How many views fill the grid: nine evenly spaced steps around the model, so every sheet shows
-/// the same full turn from front to back.
+struct Plan {
+    tiles: Vec<TilePlan>,
+    poses: Vec<Pose>,
+    subtitle: String,
+}
+
+/// How many poses fill the grid: nine evenly spaced steps around the model, each with its own
+/// pose, so every sheet shows the same full turn.
 pub const SHEET_VIEWS: usize = 9;
 
-fn view_plan() -> Vec<TilePlan> {
+fn angle(index: usize) -> (usize, f32) {
     let step = std::f32::consts::TAU / SHEET_VIEWS as f32;
-    (0..SHEET_VIEWS)
-        .map(|i| TilePlan {
-            label: format!("{}°", i * (360 / SHEET_VIEWS)),
-            shot: Shot {
-                yaw: -(i as f32) * step,
-                pitch: 0.08,
-                zoom: 1.0,
-                focus_y: 0.0,
-            },
+    (index * (360 / SHEET_VIEWS), -(index as f32) * step)
+}
+
+fn shot(yaw: f32) -> Shot {
+    Shot {
+        yaw,
+        pitch: 0.08,
+        zoom: 1.0,
+        focus_y: 0.0,
+    }
+}
+
+/// Time of pose `index` in the grid. Loops skip the repeated final key; one-shots include it.
+fn sample_time(duration: f32, clip: &str, index: usize) -> f32 {
+    let duration = duration.max(0.0);
+    let steps = if model::is_looping_clip(clip) {
+        SHEET_VIEWS
+    } else {
+        SHEET_VIEWS - 1
+    };
+    duration * index as f32 / steps as f32
+}
+
+fn rest_pose(model: &Model) -> Pose {
+    Pose {
+        vertices: model.vertices.clone(),
+        indices: model.indices.clone(),
+        min: model.min,
+        max: model.max,
+    }
+}
+
+fn plan_sheet(
+    asset: &model::Asset,
+    library: Option<&AnimationLibrary>,
+    cancelled: &dyn Fn() -> bool,
+) -> Result<Plan, GenerateError> {
+    let rig = asset.rig.as_ref();
+    // The shared UAL idle clip gives every sheet the same nine distinct poses. Without it, use
+    // the model's own longest clip when it has a rig, and the rest pose otherwise.
+    if let (Some(library), Some(rig)) = (library, rig)
+        && rig.retargets(library)
+    {
+        let library_clips = library.clips();
+        if let Some(clip_index) = model::preferred_library_clip(&library_clips) {
+            let info = &library_clips[clip_index];
+            let mut poses = Vec::with_capacity(SHEET_VIEWS);
+            let mut tiles = Vec::with_capacity(SHEET_VIEWS);
+            for i in 0..SHEET_VIEWS {
+                if cancelled() {
+                    return Err(GenerateError::Cancelled);
+                }
+                let t = sample_time(info.duration, &info.name, i);
+                let pose = library
+                    .pose(rig, clip_index, t, None)
+                    .map_err(GenerateError::Failed)?;
+                poses.push(pose);
+                let (degrees, yaw) = angle(i);
+                tiles.push(TilePlan {
+                    label: format!("{degrees}°  ·  {:.2}s  ·  UAL1", t),
+                    shot: shot(yaw),
+                });
+            }
+            return Ok(Plan {
+                tiles,
+                poses,
+                subtitle: text::sheet_poses_around(&info.name, SHEET_VIEWS),
+            });
+        }
+    }
+    if let Some(rig) = rig {
+        let clips = rig.clips();
+        if !clips.is_empty() {
+            let index = clips
+                .iter()
+                .enumerate()
+                .max_by(|(_, a), (_, b)| a.duration.total_cmp(&b.duration))
+                .map_or(0, |(index, _)| index);
+            let info = &clips[index];
+            let mut poses = Vec::with_capacity(SHEET_VIEWS);
+            let mut tiles = Vec::with_capacity(SHEET_VIEWS);
+            for i in 0..SHEET_VIEWS {
+                if cancelled() {
+                    return Err(GenerateError::Cancelled);
+                }
+                let t = sample_time(info.duration, &info.name, i);
+                let pose = rig.pose(index, t).map_err(GenerateError::Failed)?;
+                poses.push(pose);
+                let (degrees, yaw) = angle(i);
+                tiles.push(TilePlan {
+                    label: format!("{degrees}°  ·  {:.2}s", t),
+                    shot: shot(yaw),
+                });
+            }
+            return Ok(Plan {
+                tiles,
+                poses,
+                subtitle: text::sheet_poses_around(&info.name, SHEET_VIEWS),
+            });
+        }
+    }
+    let rest = rest_pose(&asset.model);
+    let tiles = (0..SHEET_VIEWS)
+        .map(|i| {
+            let (degrees, yaw) = angle(i);
+            TilePlan {
+                label: format!("{degrees}°"),
+                shot: shot(yaw),
+            }
         })
-        .collect()
+        .collect();
+    Ok(Plan {
+        tiles,
+        poses: vec![rest; SHEET_VIEWS],
+        subtitle: text::sheet_views_subtitle(SHEET_VIEWS),
+    })
 }
 
 /// Generates one sheet. `progress` and `cancelled` may be called from this worker thread.
@@ -129,20 +242,26 @@ pub fn generate(
     if cancelled() {
         return Err(GenerateError::Cancelled);
     }
+    let library = request
+        .library
+        .as_deref()
+        .and_then(|path| model::load_animation_library(path).ok());
+    let plan = plan_sheet(&asset, library.as_ref(), &cancelled)?;
     let model = &asset.model;
     let file_len = std::fs::metadata(request.source.file())
         .map(|m| m.len())
         .unwrap_or(request.fingerprint.len);
-    let half = (Vec3::from(model.max) - Vec3::from(model.min)) / 2.0;
-    let fit_half = half.max(Vec3::splat(1e-3));
-    let center = (Vec3::from(model.min) + Vec3::from(model.max)) / 2.0;
+    let mut fit_half = Vec3::splat(1e-3);
+    for pose in &plan.poses {
+        let half = (Vec3::from(pose.max) - Vec3::from(pose.min)) / 2.0;
+        fit_half = fit_half.max(half.max(Vec3::splat(1e-3)));
+    }
 
     let gpu = GpuModel::new(&device, &queue, model).map_err(GenerateError::Failed)?;
     let mut canvas = Canvas::new(SHEET_W, SHEET_H, BG);
-    let tiles = view_plan();
-    let total = tiles.len();
+    let total = plan.tiles.len();
     progress(Progress::Rendering { done: 0, total });
-    for (i, tile) in tiles.iter().enumerate() {
+    for (i, tile) in plan.tiles.iter().enumerate() {
         if cancelled() {
             return Err(GenerateError::Cancelled);
         }
@@ -155,12 +274,14 @@ pub fn generate(
             [30, 41, 55],
             [19, 27, 38],
         );
+        let pose = &plan.poses[i];
+        let center = (Vec3::from(pose.min) + Vec3::from(pose.max)) / 2.0;
         let rgba = gpu
             .render(
                 &device,
                 &queue,
-                &model.vertices,
-                &model.indices,
+                &pose.vertices,
+                &pose.indices,
                 &tile.shot,
                 center,
                 fit_half,
@@ -175,7 +296,15 @@ pub fn generate(
     }
     progress(Progress::Compositing);
     let text = TextRenderer::new();
-    draw_poster_text(&mut canvas, &text, request, &tiles, model, file_len);
+    draw_poster_text(
+        &mut canvas,
+        &text,
+        request,
+        &plan.tiles,
+        &plan.subtitle,
+        model,
+        file_len,
+    );
     let rgba = canvas.rgba;
     let image = image::RgbaImage::from_raw(SHEET_W, SHEET_H, rgba)
         .ok_or_else(|| GenerateError::Failed("contact sheet buffer has the wrong size".into()))?;
@@ -199,6 +328,7 @@ fn draw_poster_text(
     text: &TextRenderer,
     request: &SheetRequest,
     tiles: &[TilePlan],
+    subtitle: &str,
     model: &Model,
     file_len: u64,
 ) {
@@ -209,7 +339,6 @@ fn draw_poster_text(
         .file_name()
         .map(|n| n.to_string_lossy().into_owned())
         .unwrap_or_else(|| request.pilot.clone());
-    let subtitle = text::sheet_views_subtitle(tiles.len());
 
     // Header.
     text.draw_spaced(
@@ -785,9 +914,81 @@ pub(super) mod test_support {
 
     /// A small, valid GLB with one coloured triangle.
     pub fn triangle_glb() -> Vec<u8> {
+        triangle_glb_with(false)
+    }
+
+    /// The same triangle, sliding two units right over a one-second clip called "Slide".
+    pub fn animated_triangle_glb() -> Vec<u8> {
+        triangle_glb_with(true)
+    }
+
+    fn triangle_glb_with(animate: bool) -> Vec<u8> {
         let mut bin = Vec::new();
         for position in [[0.0_f32, 0.0, 0.0], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0]] {
             for f in position {
+                bin.extend(f.to_le_bytes());
+            }
+        }
+        let (views, accessors, animations) = if animate {
+            for t in [0.0_f32, 1.0] {
+                bin.extend(t.to_le_bytes());
+            }
+            for x in [0.0_f32, 2.0] {
+                for f in [x, 0.0, 0.0] {
+                    bin.extend(f.to_le_bytes());
+                }
+            }
+            (
+                r#", {"buffer": 0, "byteOffset": 36, "byteLength": 8},
+                    {"buffer": 0, "byteOffset": 44, "byteLength": 24}"#,
+                r#", {"bufferView": 1, "componentType": 5126, "count": 2, "type": "SCALAR",
+                      "min": [0.0], "max": [1.0]},
+                    {"bufferView": 2, "componentType": 5126, "count": 2, "type": "VEC3"}"#,
+                r#", "animations": [{"name": "Slide",
+                    "samplers": [{"input": 1, "output": 2, "interpolation": "LINEAR"}],
+                    "channels": [{"sampler": 0, "target": {"node": 0, "path": "translation"}}]}]"#,
+            )
+        } else {
+            ("", "", "")
+        };
+        let json = format!(
+            r#"{{
+            "asset": {{"version": "2.0"}},
+            "scene": 0, "scenes": [{{"nodes": [0]}}],
+            "nodes": [{{"mesh": 0, "name": "joint"}}],
+            "materials": [{{"pbrMetallicRoughness": {{"baseColorFactor": [0.2, 0.8, 0.5, 1]}}}}],
+            "meshes": [{{"primitives": [{{"material": 0, "attributes": {{"POSITION": 0}}}}]}}],
+            "buffers": [{{"byteLength": {len}}}],
+            "bufferViews": [{{"buffer": 0, "byteOffset": 0, "byteLength": 36}}{views}],
+            "accessors": [{{"bufferView": 0, "componentType": 5126, "count": 3, "type": "VEC3",
+                "min": [0, 0, 0], "max": [1, 1, 0]}}{accessors}]{animations}
+        }}"#,
+            len = bin.len()
+        );
+        let mut json = json.into_bytes();
+        json.resize(json.len().next_multiple_of(4), b' ');
+        let total = 12 + 8 + json.len() + 8 + bin.len();
+        let mut out = b"glTF".to_vec();
+        out.extend(2_u32.to_le_bytes());
+        out.extend((total as u32).to_le_bytes());
+        out.extend((json.len() as u32).to_le_bytes());
+        out.extend(b"JSON");
+        out.extend(json);
+        out.extend((bin.len() as u32).to_le_bytes());
+        out.extend(b"BIN\0");
+        out.extend(bin);
+        out
+    }
+
+    /// A meshless library with one clip on the same `joint` bone as the triangle fixtures.
+    /// `Idle_Loop` slides the joint two units right over two seconds.
+    pub fn library_glb() -> Vec<u8> {
+        let mut bin = Vec::new();
+        for t in [0.0_f32, 2.0] {
+            bin.extend(t.to_le_bytes());
+        }
+        for x in [0.0_f32, 2.0] {
+            for f in [x, 0.0, 0.0] {
                 bin.extend(f.to_le_bytes());
             }
         }
@@ -795,13 +996,16 @@ pub(super) mod test_support {
             r#"{{
             "asset": {{"version": "2.0"}},
             "scene": 0, "scenes": [{{"nodes": [0]}}],
-            "nodes": [{{"mesh": 0}}],
-            "materials": [{{"pbrMetallicRoughness": {{"baseColorFactor": [0.2, 0.8, 0.5, 1]}}}}],
-            "meshes": [{{"primitives": [{{"material": 0, "attributes": {{"POSITION": 0}}}}]}}],
+            "nodes": [{{"name": "joint"}}],
             "buffers": [{{"byteLength": {len}}}],
-            "bufferViews": [{{"buffer": 0, "byteOffset": 0, "byteLength": 36}}],
-            "accessors": [{{"bufferView": 0, "componentType": 5126, "count": 3, "type": "VEC3",
-                "min": [0, 0, 0], "max": [1, 1, 0]}}]
+            "bufferViews": [{{"buffer": 0, "byteOffset": 0, "byteLength": 8}},
+                {{"buffer": 0, "byteOffset": 8, "byteLength": 24}}],
+            "accessors": [{{"bufferView": 0, "componentType": 5126, "count": 2, "type": "SCALAR",
+                "min": [0.0], "max": [2.0]}},
+                {{"bufferView": 1, "componentType": 5126, "count": 2, "type": "VEC3"}}],
+            "animations": [{{"name": "Idle_Loop",
+                "samplers": [{{"input": 0, "output": 1, "interpolation": "LINEAR"}}],
+                "channels": [{{"sampler": 0, "target": {{"node": 0, "path": "translation"}}}}]}}]
         }}"#,
             len = bin.len()
         );
@@ -843,6 +1047,8 @@ mod tests {
             pilot: "Tester テスト".into(),
             fingerprint: Fingerprint::of(&source),
             source,
+            library: None,
+            library_fingerprint: None,
         };
         let progress = RefCell::new(Vec::new());
         let output = generate(
@@ -874,24 +1080,60 @@ mod tests {
     }
 
     #[test]
-    fn every_sheet_uses_nine_distinct_views_around_the_model() {
-        let tiles = view_plan();
-        assert_eq!(tiles.len(), SHEET_VIEWS);
-        let labels: std::collections::BTreeSet<_> = tiles.iter().map(|t| &t.label).collect();
-        assert_eq!(labels.len(), SHEET_VIEWS);
-        assert_eq!(tiles[0].label, "0°");
-        assert_eq!(tiles[8].label, "320°");
-        for tile in &tiles {
-            assert_eq!(tile.shot.pitch, tiles[0].shot.pitch);
-            assert_eq!(tile.shot.zoom, 1.0);
-        }
-        // Each yaw is different, and the last step leaves a full 40° gap back to the first.
+    fn each_angle_gets_a_distinct_pose_from_the_library() {
+        let dir = tempfile::tempdir().unwrap();
+        let pilot = dir.path().join("slide.glb");
+        let library_path = dir.path().join("ual.glb");
+        std::fs::write(&pilot, animated_triangle_glb()).unwrap();
+        std::fs::write(&library_path, library_glb()).unwrap();
+        let asset = model::load_asset(&Source::File(pilot)).unwrap();
+        let library = model::load_animation_library(&library_path).unwrap();
+
+        let plan = plan_sheet(&asset, Some(&library), &|| false).unwrap();
+        assert_eq!(plan.tiles.len(), SHEET_VIEWS);
+        assert_eq!(plan.poses.len(), SHEET_VIEWS);
+        assert_eq!(plan.tiles[0].label, "0°  ·  0.00s  ·  UAL1");
+        assert_eq!(plan.tiles[8].label, "320°  ·  1.78s  ·  UAL1");
+        assert!(plan.subtitle.contains("Idle_Loop"));
+
+        // Every tile has its own angle and its own pose.
         let step = std::f32::consts::TAU / SHEET_VIEWS as f32;
-        for (i, tile) in tiles.iter().enumerate() {
+        for (i, tile) in plan.tiles.iter().enumerate() {
             let expected = -(i as f32) * step;
             assert!((tile.shot.yaw - expected).abs() < 1e-5);
-            assert!((tile.shot.yaw - tiles[(i + 1) % SHEET_VIEWS].shot.yaw).abs() > 0.5);
+            assert_eq!(tile.shot.pitch, plan.tiles[0].shot.pitch);
         }
+        for (i, a) in plan.poses.iter().enumerate() {
+            for b in plan.poses.iter().skip(i + 1) {
+                assert_ne!(a.vertices, b.vertices, "poses {i} and another repeat");
+            }
+        }
+    }
+
+    #[test]
+    fn without_a_library_embedded_clips_or_rest_poses_fill_the_angles() {
+        let dir = tempfile::tempdir().unwrap();
+        let animated = dir.path().join("slide.glb");
+        let still = dir.path().join("still.glb");
+        std::fs::write(&animated, animated_triangle_glb()).unwrap();
+        std::fs::write(&still, triangle_glb()).unwrap();
+
+        let asset = model::load_asset(&Source::File(animated)).unwrap();
+        let embedded = plan_sheet(&asset, None, &|| false).unwrap();
+        assert_eq!(embedded.tiles[0].label, "0°  ·  0.00s");
+        // A one-shot embedded clip includes its final pose at t = 1.
+        assert_eq!(embedded.tiles[8].label, "320°  ·  1.00s");
+        assert_ne!(embedded.poses[0].vertices, embedded.poses[8].vertices);
+
+        let rest_asset = model::load_asset(&Source::File(still)).unwrap();
+        let rest = plan_sheet(&rest_asset, None, &|| false).unwrap();
+        assert_eq!(rest.tiles[0].label, "0°");
+        assert_eq!(rest.tiles[8].label, "320°");
+        assert!(
+            rest.poses
+                .iter()
+                .all(|pose| pose.vertices == rest.poses[0].vertices)
+        );
     }
 
     #[test]
@@ -905,6 +1147,8 @@ mod tests {
             pilot: "Tester".into(),
             fingerprint: Fingerprint::of(&source),
             source,
+            library: None,
+            library_fingerprint: None,
         };
         let result = generate(device, queue, &request, |_| {}, || true);
         assert!(matches!(result, Err(GenerateError::Cancelled)));

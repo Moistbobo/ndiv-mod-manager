@@ -1,11 +1,13 @@
-//! Reads a `.glb` for the preview and contact sheets. The model is flattened into triangles and
-//! its skeleton and clips are read for the preview. Morph targets and every texture but the base
-//! color are left out.
+//! Reads a `.glb` for the preview and contact sheets. The model is flattened into triangles;
+//! contact sheets can also sample the clips embedded in the file. Morph targets and every
+//! texture but the base color are left out.
 
 use crate::text;
-use std::collections::BTreeSet;
+use std::collections::{BTreeSet, HashMap};
 use std::io::Read;
 use std::path::{Path, PathBuf};
+use std::sync::{Arc, Mutex, OnceLock};
+use std::time::SystemTime;
 
 use glam::{Mat3, Mat4, Quat, Vec3, Vec4};
 use gltf::animation::util::ReadOutputs;
@@ -131,17 +133,36 @@ pub struct Pose {
     pub max: [f32; 3],
 }
 
-/// The skeleton, source primitives and sampled channels of an animated model.
+/// A shared animation library such as the modding kit's `UAL1_Standard.glb`. Its clips are
+/// played on a model's own skeleton by matching bone names, so the library needs no mesh.
+#[derive(Debug, Clone)]
+pub struct AnimationLibrary(Arc<Skeleton>);
+
+/// The skeleton, source primitives and sampled channels of a model.
 #[derive(Debug, Clone)]
 pub struct Rig {
-    nodes: Vec<RigNode>,
+    skeleton: Skeleton,
     primitives: Vec<RigPrimitive>,
+}
+
+/// Nodes and clips for one skeleton. A model's rig keeps its own skeleton; a library's clips
+/// are sampled through this and written onto another skeleton by bone name.
+#[derive(Debug, Clone)]
+struct Skeleton {
+    nodes: Vec<RigNode>,
     clips: Vec<Clip>,
+    /// Lower-case bone names are not folded: glTF bone names are matched exactly.
+    by_name: HashMap<String, usize>,
+    /// Names of every node targeted by a clip channel, used to reject incompatible skeletons.
+    required_names: Vec<String>,
+    /// Nodes that at least one `Grip_*` clip moves away from the model's rest pose.
+    grip_mask: Vec<bool>,
 }
 
 #[derive(Debug, Clone)]
 struct RigNode {
     parent: Option<usize>,
+    name: Option<String>,
     translation: Vec3,
     rotation: Quat,
     scale: Vec3,
@@ -191,8 +212,32 @@ enum Sampling {
     Cubic,
 }
 
-impl Rig {
-    pub fn clips(&self) -> Vec<ClipInfo> {
+impl Skeleton {
+    fn new(nodes: Vec<RigNode>, clips: Vec<Clip>) -> Self {
+        let by_name = nodes
+            .iter()
+            .enumerate()
+            .filter_map(|(index, node)| node.name.as_ref().map(|name| (name.clone(), index)))
+            .collect();
+        let mut required: BTreeSet<String> = BTreeSet::new();
+        for clip in &clips {
+            for channel in &clip.channels {
+                if let Some(name) = nodes.get(channel.node).and_then(|n| n.name.as_ref()) {
+                    required.insert(name.clone());
+                }
+            }
+        }
+        let grip_mask = grip_mask(&nodes, &clips);
+        Self {
+            nodes,
+            clips,
+            by_name,
+            required_names: required.into_iter().collect(),
+            grip_mask,
+        }
+    }
+
+    fn clips(&self) -> Vec<ClipInfo> {
         self.clips
             .iter()
             .map(|clip| ClipInfo {
@@ -202,46 +247,137 @@ impl Rig {
             .collect()
     }
 
-    pub fn clip(&self, index: usize) -> Option<ClipInfo> {
+    fn clip(&self, index: usize) -> Option<ClipInfo> {
         self.clips.get(index).map(|clip| ClipInfo {
             name: clip.name.clone(),
             duration: clip.duration,
         })
     }
 
-    /// Poses the skeleton at `time` seconds into `clip`. A missing clip or bad index is an error;
-    /// partially bad channels are skipped while the clip is read.
+    fn has_names(&self, names: &[String]) -> bool {
+        !names.is_empty() && names.iter().all(|name| self.by_name.contains_key(name))
+    }
+}
+
+/// Which bones a set of `Grip_*` clips actually move. A clip such as `Grip_open` that only
+/// repeats the rest pose still belongs to the hand layer: it is meant to reset the fingers, not
+/// the rest of the body.
+fn grip_mask(nodes: &[RigNode], clips: &[Clip]) -> Vec<bool> {
+    let mut mask = vec![false; nodes.len()];
+    for clip in clips.iter().filter(|clip| is_grip_clip(&clip.name)) {
+        for channel in &clip.channels {
+            let Some(node) = nodes.get(channel.node) else {
+                continue;
+            };
+            if !mask[channel.node] && channel.differs_from_rest(node) {
+                mask[channel.node] = true;
+            }
+        }
+    }
+    mask
+}
+
+/// Whether a clip name follows the modding kit's `Grip_*` naming for hand overlays.
+pub fn is_grip_clip(name: &str) -> bool {
+    name.to_ascii_lowercase().starts_with("grip")
+}
+
+/// Whether a clip name marks a loop, whose last key repeats its first.
+pub fn is_looping_clip(name: &str) -> bool {
+    name.to_ascii_lowercase().contains("loop")
+}
+
+/// The in-game clip Auto uses when the library is available: `Idle_Loop`, another idle, the
+/// first loop, or the first clip.
+pub fn preferred_library_clip(clips: &[ClipInfo]) -> Option<usize> {
+    let lower = |i: usize| clips[i].name.to_ascii_lowercase();
+    (0..clips.len())
+        .find(|&i| clips[i].name.eq_ignore_ascii_case("Idle_Loop"))
+        .or_else(|| (0..clips.len()).find(|&i| lower(i).contains("idle")))
+        .or_else(|| (0..clips.len()).find(|&i| is_looping_clip(&clips[i].name)))
+        .or_else(|| (!clips.is_empty()).then_some(0))
+}
+
+impl Rig {
+    pub fn clips(&self) -> Vec<ClipInfo> {
+        self.skeleton.clips()
+    }
+
+    pub fn clip(&self, index: usize) -> Option<ClipInfo> {
+        self.skeleton.clip(index)
+    }
+
+    /// Whether every bone named by the library exists in this model's skeleton.
+    pub fn retargets(&self, library: &AnimationLibrary) -> bool {
+        self.skeleton.has_names(&library.0.required_names)
+    }
+
+    /// Poses the skeleton at `time` seconds into an embedded `clip`. A missing clip or bad index
+    /// is an error the sheet can show; partially bad channels are skipped while the clip is read.
     pub fn pose(&self, clip: usize, time: f32) -> Result<Pose, String> {
-        let clip = self
+        self.pose_layers(&self.skeleton, clip, time, None)
+    }
+
+    /// Pilot rest pose, then every channel of `body` (matched by bone name when it comes from
+    /// another skeleton), then an optional embedded grip clip on the bones grip clips move.
+    fn pose_layers(
+        &self,
+        body: &Skeleton,
+        body_clip: usize,
+        body_time: f32,
+        overlay: Option<(usize, f32)>,
+    ) -> Result<Pose, String> {
+        let clip = body
             .clips
-            .get(clip)
-            .ok_or_else(|| "animation clip is missing".to_owned())?;
-        let time = time.clamp(0.0, clip.duration);
+            .get(body_clip)
+            .ok_or_else(|| text::sheet_missing_clip().to_owned())?;
+        let time = body_time.clamp(0.0, clip.duration);
         let mut locals: Vec<(Vec3, Quat, Vec3)> = self
+            .skeleton
             .nodes
             .iter()
             .map(|n| (n.translation, n.rotation, n.scale))
             .collect();
-        for channel in &clip.channels {
-            let Some(target) = locals.get_mut(channel.node) else {
-                continue;
-            };
-            let v = channel.sample(time);
-            match channel.property {
-                Property::Translation => target.0 = Vec3::new(v[0], v[1], v[2]),
-                Property::Rotation => {
-                    let q = Quat::from_xyzw(v[0], v[1], v[2], v[3]);
-                    target.1 = normalize_quat(q);
-                }
-                Property::Scale => target.2 = Vec3::new(v[0], v[1], v[2]),
-                Property::MorphTargetWeights => {}
-            }
+        let mut applied = 0;
+        apply_clip(
+            &mut locals,
+            &self.skeleton,
+            body,
+            clip,
+            time,
+            None,
+            &mut applied,
+        );
+        if !clip.channels.is_empty() && applied == 0 {
+            return Err(text::sheet_incompatible().into());
         }
+        if let Some((overlay_clip, overlay_time)) = overlay {
+            let clip = self
+                .skeleton
+                .clips
+                .get(overlay_clip)
+                .ok_or_else(|| text::sheet_missing_clip().to_owned())?;
+            let time = overlay_time.clamp(0.0, clip.duration);
+            let mut ignored = 0;
+            apply_clip(
+                &mut locals,
+                &self.skeleton,
+                &self.skeleton,
+                clip,
+                time,
+                Some(&self.skeleton.grip_mask),
+                &mut ignored,
+            );
+        }
+        self.finish_pose(locals)
+    }
 
-        let mut globals = vec![Mat4::IDENTITY; self.nodes.len()];
-        let mut seen = vec![0_u8; self.nodes.len()];
-        for node in 0..self.nodes.len() {
-            global(node, &self.nodes, &locals, &mut globals, &mut seen);
+    fn finish_pose(&self, locals: Vec<(Vec3, Quat, Vec3)>) -> Result<Pose, String> {
+        let nodes = &self.skeleton.nodes;
+        let mut globals = vec![Mat4::IDENTITY; nodes.len()];
+        let mut seen = vec![0_u8; nodes.len()];
+        for node in 0..nodes.len() {
+            global(node, nodes, &locals, &mut globals, &mut seen);
         }
 
         let mut vertices = Vec::new();
@@ -300,6 +436,177 @@ impl Rig {
             max,
         })
     }
+}
+
+/// Writes a sampled clip from `source` onto `target`'s local transforms, matching bones by name
+/// when the skeletons differ. `mask` limits which source nodes may write.
+fn apply_clip(
+    locals: &mut [(Vec3, Quat, Vec3)],
+    target: &Skeleton,
+    source: &Skeleton,
+    clip: &Clip,
+    time: f32,
+    mask: Option<&[bool]>,
+    applied: &mut usize,
+) {
+    let same = std::ptr::eq(target, source);
+    for channel in &clip.channels {
+        if mask.is_some_and(|mask| !mask.get(channel.node).copied().unwrap_or(false)) {
+            continue;
+        }
+        let target_node = if same {
+            Some(channel.node)
+        } else {
+            source
+                .nodes
+                .get(channel.node)
+                .and_then(|node| node.name.as_deref())
+                .and_then(|name| target.by_name.get(name).copied())
+        };
+        let Some(target) = target_node.and_then(|node| locals.get_mut(node)) else {
+            continue;
+        };
+        let v = channel.sample(time);
+        match channel.property {
+            Property::Translation => target.0 = Vec3::new(v[0], v[1], v[2]),
+            Property::Rotation => {
+                target.1 = normalize_quat(Quat::from_xyzw(v[0], v[1], v[2], v[3]));
+            }
+            Property::Scale => target.2 = Vec3::new(v[0], v[1], v[2]),
+            Property::MorphTargetWeights => continue,
+        }
+        *applied += 1;
+    }
+}
+
+impl AnimationLibrary {
+    pub fn clips(&self) -> Vec<ClipInfo> {
+        self.0.clips()
+    }
+
+    pub fn clip(&self, index: usize) -> Option<ClipInfo> {
+        self.0.clip(index)
+    }
+
+    /// Poses `rig` with this library's `clip`, optionally adding one of the model's embedded
+    /// grip clips on the bones grip clips move.
+    pub fn pose(
+        &self,
+        rig: &Rig,
+        clip: usize,
+        time: f32,
+        overlay: Option<(usize, f32)>,
+    ) -> Result<Pose, String> {
+        rig.pose_layers(&self.0, clip, time, overlay)
+    }
+}
+
+/// The modding kit's shared pilot animations inside a game folder.
+pub fn ual_path(game_dir: &Path) -> PathBuf {
+    game_dir
+        .join("mods")
+        .join("MODDING_KIT")
+        .join("game_files")
+        .join("assets")
+        .join("quaternius")
+        .join("ual")
+        .join("UAL1_Standard.glb")
+}
+
+/// A configured library wins when it exists; otherwise the modding kit's copy is used.
+pub fn find_animation_library(
+    configured: Option<&Path>,
+    game_dir: Option<&Path>,
+) -> Option<PathBuf> {
+    if let Some(path) = configured.filter(|path| path.is_file()) {
+        return Some(path.to_path_buf());
+    }
+    game_dir.map(ual_path).filter(|path| path.is_file())
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+struct LibraryKey {
+    path: PathBuf,
+    len: u64,
+    modified: Option<SystemTime>,
+}
+
+type LibraryCache = Mutex<HashMap<LibraryKey, Result<AnimationLibrary, String>>>;
+
+/// Loads the shared clip library, reusing the parsed skeleton and clips until the file changes.
+pub fn load_animation_library(path: &Path) -> Result<AnimationLibrary, String> {
+    static CACHE: OnceLock<LibraryCache> = OnceLock::new();
+    let meta = std::fs::metadata(path).map_err(|e| e.to_string())?;
+    let key = LibraryKey {
+        path: path.to_path_buf(),
+        len: meta.len(),
+        modified: meta.modified().ok(),
+    };
+    let cache = CACHE.get_or_init(|| Mutex::new(HashMap::new()));
+    if let Some(hit) = cache
+        .lock()
+        .map_err(|_| "animation library cache is unavailable".to_owned())?
+        .get(&key)
+    {
+        return hit.clone();
+    }
+    let result = std::fs::read(path)
+        .map_err(|e| e.to_string())
+        .and_then(|bytes| {
+            std::panic::catch_unwind(|| parse_library(&bytes))
+                .unwrap_or_else(|_| Err(text::model_damaged().into()))
+        });
+    cache
+        .lock()
+        .map_err(|_| "animation library cache is unavailable".to_owned())?
+        .insert(key, result.clone());
+    result
+}
+
+fn parse_library(bytes: &[u8]) -> Result<AnimationLibrary, String> {
+    if !bytes.starts_with(b"glTF") {
+        return Err(text::not_glb().into());
+    }
+    let parsed = gltf::Gltf::from_slice(bytes).map_err(|e| e.to_string())?;
+    let doc = &parsed.document;
+    let blob = parsed.blob.as_deref().unwrap_or_default();
+    let data = |buffer: buffer::Buffer| match buffer.source() {
+        buffer::Source::Bin => Some(blob),
+        buffer::Source::Uri(_) => None,
+    };
+    let clips = read_clips(doc, data)?;
+    if clips.is_empty() {
+        return Err(text::sheet_library_empty().into());
+    }
+    let nodes = read_nodes(doc);
+    Ok(AnimationLibrary(Arc::new(Skeleton::new(nodes, clips))))
+}
+
+/// Every node's parent and rest transform, with its name for matching across skeletons.
+fn read_nodes(doc: &gltf::Document) -> Vec<RigNode> {
+    let mut parents = vec![None; doc.nodes().len()];
+    for node in doc.nodes() {
+        for child in node.children() {
+            parents[child.index()] = Some(node.index());
+        }
+    }
+    doc.nodes()
+        .map(|node| {
+            let (translation, rotation, scale) = node.transform().decomposed();
+            RigNode {
+                parent: parents[node.index()],
+                name: node.name().map(str::to_owned),
+                translation: Vec3::from(translation),
+                rotation: normalize_quat(Quat::from_xyzw(
+                    rotation[0],
+                    rotation[1],
+                    rotation[2],
+                    rotation[3],
+                )),
+                scale: Vec3::from(scale),
+            }
+        })
+        .collect()
 }
 
 /// Global matrix of a node, following parents wherever they sit in the file.
@@ -394,6 +701,28 @@ impl Channel {
     }
 }
 
+impl Channel {
+    /// Whether any key moves this channel away from the node's rest transform.
+    fn differs_from_rest(&self, rest: &RigNode) -> bool {
+        self.inputs.iter().any(|&time| {
+            let v = self.sample(time);
+            match self.property {
+                Property::Translation => {
+                    (Vec3::new(v[0], v[1], v[2]) - rest.translation).length_squared() > 1e-8
+                }
+                Property::Rotation => {
+                    let q = Quat::from_xyzw(v[0], v[1], v[2], v[3]);
+                    1.0 - q.dot(rest.rotation).abs() > 1e-6
+                }
+                Property::Scale => {
+                    (Vec3::new(v[0], v[1], v[2]) - rest.scale).length_squared() > 1e-8
+                }
+                Property::MorphTargetWeights => false,
+            }
+        })
+    }
+}
+
 fn normalize_quat(q: Quat) -> Quat {
     if q.length_squared() > f32::EPSILON {
         q.normalize()
@@ -437,29 +766,11 @@ fn parse(bytes: &[u8]) -> Result<Asset, String> {
     shown.sort_by_key(|n| n.index());
 
     let has_animations = doc.animations().len() > 0;
-    let nodes: Vec<RigNode> = if has_animations {
-        let mut parents = vec![None; doc.nodes().len()];
-        for node in doc.nodes() {
-            for child in node.children() {
-                parents[child.index()] = Some(node.index());
-            }
-        }
-        doc.nodes()
-            .map(|node| {
-                let (translation, rotation, scale) = node.transform().decomposed();
-                RigNode {
-                    parent: parents[node.index()],
-                    translation: Vec3::from(translation),
-                    rotation: normalize_quat(Quat::from_xyzw(
-                        rotation[0],
-                        rotation[1],
-                        rotation[2],
-                        rotation[3],
-                    )),
-                    scale: Vec3::from(scale),
-                }
-            })
-            .collect()
+    // A skinned model keeps its skeleton even without clips so shared in-game animations can
+    // still be applied to it.
+    let has_rig = has_animations || shown.iter().any(|node| node.skin().is_some());
+    let nodes = if has_rig {
+        read_nodes(&doc)
     } else {
         Vec::new()
     };
@@ -595,7 +906,7 @@ fn parse(bytes: &[u8]) -> Result<Asset, String> {
                     AlphaMode::Blend => 0.5,
                 },
             });
-            if has_animations {
+            if has_rig {
                 rig_primitives.push(RigPrimitive {
                     node: node.index(),
                     positions: positions.clone(),
@@ -622,9 +933,9 @@ fn parse(bytes: &[u8]) -> Result<Asset, String> {
     model.min = min;
     model.max = max;
     let clips = if has_animations {
-        Some(read_clips(&doc, data)?)
+        read_clips(&doc, data)?
     } else {
-        None
+        Vec::new()
     };
     model.info = ModelInfo {
         triangles: model.indices.len() / 3,
@@ -633,12 +944,11 @@ fn parse(bytes: &[u8]) -> Result<Asset, String> {
         materials: material_ids.len(),
         textures: model.textures.len(),
         skins: skin_ids.len(),
-        clips: clips.as_ref().map_or(0, Vec::len),
+        clips: clips.len(),
     };
-    let rig = clips.map(|clips| Rig {
-        nodes,
+    let rig = has_rig.then(|| Rig {
+        skeleton: Skeleton::new(nodes, clips),
         primitives: rig_primitives,
-        clips,
     });
     Ok(Asset { model, rig })
 }
@@ -861,6 +1171,188 @@ mod tests {
         load_asset(&Source::File(path))
     }
 
+    /// Small GLB builder for the retargeting fixtures.
+    struct Bin {
+        bytes: Vec<u8>,
+        views: Vec<(usize, usize, Option<&'static str>)>,
+        accessors: Vec<String>,
+    }
+
+    impl Bin {
+        fn new() -> Self {
+            Self {
+                bytes: Vec::new(),
+                views: Vec::new(),
+                accessors: Vec::new(),
+            }
+        }
+
+        fn view(&mut self, data: &[u8]) -> usize {
+            while !self.bytes.len().is_multiple_of(4) {
+                self.bytes.push(0);
+            }
+            let offset = self.bytes.len();
+            self.bytes.extend_from_slice(data);
+            self.views.push((offset, data.len(), None));
+            self.views.len() - 1
+        }
+
+        fn accessor(
+            &mut self,
+            view: usize,
+            component: u32,
+            count: usize,
+            kind: &str,
+            bounds: Option<(&str, &str)>,
+        ) -> usize {
+            let bounds = bounds
+                .map(|(min, max)| format!(r#","min":{min},"max":{max}"#))
+                .unwrap_or_default();
+            self.accessors.push(format!(
+                r#"{{"bufferView":{view},"componentType":{component},"count":{count},"type":"{kind}"{bounds}}}"#
+            ));
+            self.accessors.len() - 1
+        }
+
+        fn floats(&mut self, values: &[f32], count: usize, kind: &str) -> usize {
+            let data: Vec<u8> = values.iter().flat_map(|v| v.to_le_bytes()).collect();
+            let view = self.view(&data);
+            self.accessor(view, 5126, count, kind, None)
+        }
+
+        fn wrap(self, body: &str) -> Vec<u8> {
+            let views: Vec<String> = self
+                .views
+                .iter()
+                .map(|&(offset, len, target)| {
+                    let target = target.map_or(String::new(), |t| format!(r#","target":"{t}""#));
+                    format!(r#"{{"buffer":0,"byteOffset":{offset},"byteLength":{len}{target}}}"#)
+                })
+                .collect();
+            let json = format!(
+                r#"{{"asset":{{"version":"2.0"}},"scene":0,{body},"buffers":[{{"byteLength":{}}}],"bufferViews":[{}],"accessors":[{}]}}"#,
+                self.bytes.len(),
+                views.join(","),
+                self.accessors.join(",")
+            );
+            let mut json = json.into_bytes();
+            json.resize(json.len().next_multiple_of(4), b' ');
+            let total = 12 + 8 + json.len() + 8 + self.bytes.len();
+            let mut out = b"glTF".to_vec();
+            out.extend(2_u32.to_le_bytes());
+            out.extend((total as u32).to_le_bytes());
+            out.extend((json.len() as u32).to_le_bytes());
+            out.extend(b"JSON");
+            out.extend(json);
+            out.extend((self.bytes.len() as u32).to_le_bytes());
+            out.extend(b"BIN\0");
+            out.extend(self.bytes);
+            out
+        }
+    }
+
+    fn rotation_x(degrees: f32) -> [f32; 4] {
+        let half = degrees.to_radians() / 2.0;
+        [half.sin(), 0.0, 0.0, half.cos()]
+    }
+
+    /// A skinned triangle on a three-bone hand chain. `Grip_fist` bends the finger; `Grip_open`
+    /// repeats the rest pose while still targeting the whole chain.
+    fn pilot_with_grips() -> Vec<u8> {
+        let mut bin = Bin::new();
+        let positions = bin.floats(&[0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0, 0.0], 3, "VEC3");
+        bin.accessors[positions] =
+            bin.accessors[positions].replace("}", r#","min":[0,0,0],"max":[1,1,0]}"#);
+        let joints_view = bin.view(&[2, 0, 0, 0, 2, 0, 0, 0, 2, 0, 0, 0]);
+        let joints = bin.accessor(joints_view, 5121, 3, "VEC4", None);
+        let weights = bin.floats(
+            &[1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0],
+            3,
+            "VEC4",
+        );
+        let times = bin.floats(&[0.0, 1.0], 2, "SCALAR");
+        let root_rest = bin.floats(&[0.0; 6], 2, "VEC3");
+        let hand_rest = bin.floats(&[0.0, 1.0, 0.0, 0.0, 1.0, 0.0], 2, "VEC3");
+        let fist = rotation_x(90.0);
+        let fist_rotation = bin.floats(
+            &[0.0, 0.0, 0.0, 1.0, fist[0], fist[1], fist[2], fist[3]],
+            2,
+            "VEC4",
+        );
+        let open_rotation = bin.floats(&[0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0], 2, "VEC4");
+        let animation = |name: &str, index: usize| {
+            format!(
+                r#"{{"name":"{name}","samplers":[
+                    {{"input":{times},"output":{root_rest},"interpolation":"LINEAR"}},
+                    {{"input":{times},"output":{hand_rest},"interpolation":"LINEAR"}},
+                    {{"input":{times},"output":{index},"interpolation":"LINEAR"}}
+                ],"channels":[
+                    {{"sampler":0,"target":{{"node":1,"path":"translation"}}}},
+                    {{"sampler":1,"target":{{"node":2,"path":"translation"}}}},
+                    {{"sampler":2,"target":{{"node":3,"path":"rotation"}}}}
+                ]}}"#
+            )
+        };
+        let body = format!(
+            r#""scenes":[{{"nodes":[0,1]}}],
+            "nodes":[
+                {{"name":"mesh","mesh":0,"skin":0,"translation":[9,9,9]}},
+                {{"name":"root","children":[2]}},
+                {{"name":"hand_r","translation":[0,1,0],"children":[3]}},
+                {{"name":"index_01_r","translation":[0,1,0]}}
+            ],
+            "skins":[{{"joints":[1,2,3]}}],
+            "materials":[{{"pbrMetallicRoughness":{{"baseColorFactor":[0.5,1,1,1]}}}}],
+            "meshes":[{{"primitives":[{{"material":0,"attributes":{{"POSITION":{positions},"JOINTS_0":{joints},"WEIGHTS_0":{weights}}}}}]}}],
+            "animations":[{},{}]"#,
+            animation("Grip_fist", fist_rotation),
+            animation("Grip_open", open_rotation)
+        );
+        bin.wrap(&body)
+    }
+
+    /// A meshless animation library on the same named bones. `Idle_Loop` lifts the root two units
+    /// and holds the finger at 60 degrees.
+    fn library_with_idle() -> Vec<u8> {
+        let mut bin = Bin::new();
+        let times = bin.floats(&[0.0, 2.0], 2, "SCALAR");
+        let root_lift = bin.floats(&[0.0, 0.0, 0.0, 0.0, 2.0, 0.0], 2, "VEC3");
+        let hand_rest = bin.floats(&[0.0, 1.0, 0.0, 0.0, 1.0, 0.0], 2, "VEC3");
+        let finger = rotation_x(60.0);
+        let finger_rest = bin.floats(
+            &[
+                finger[0], finger[1], finger[2], finger[3], finger[0], finger[1], finger[2],
+                finger[3],
+            ],
+            2,
+            "VEC4",
+        );
+        let body = format!(
+            r#""scenes":[{{"nodes":[0]}}],
+            "nodes":[
+                {{"name":"root","children":[1]}},
+                {{"name":"hand_r","translation":[0,1,0],"children":[2]}},
+                {{"name":"index_01_r","translation":[0,1,0]}}
+            ],
+            "animations":[{{"name":"Idle_Loop","samplers":[
+                {{"input":{times},"output":{root_lift},"interpolation":"LINEAR"}},
+                {{"input":{times},"output":{hand_rest},"interpolation":"LINEAR"}},
+                {{"input":{times},"output":{finger_rest},"interpolation":"LINEAR"}}
+            ],"channels":[
+                {{"sampler":0,"target":{{"node":0,"path":"translation"}}}},
+                {{"sampler":1,"target":{{"node":1,"path":"translation"}}}},
+                {{"sampler":2,"target":{{"node":2,"path":"rotation"}}}}
+            ]}}]"#
+        );
+        bin.wrap(&body)
+    }
+
+    fn assert_near(position: [f32; 3], expected: [f32; 3]) {
+        for (a, b) in position.into_iter().zip(expected) {
+            assert!((a - b).abs() < 1e-4, "{position:?} != {expected:?}");
+        }
+    }
+
     #[test]
     fn a_skinned_model_is_posed_by_its_joints() {
         let m = load_bytes("a.glb", &glb("", false)).unwrap();
@@ -895,9 +1387,71 @@ mod tests {
     }
 
     #[test]
-    fn a_model_without_clips_has_no_rig() {
+    fn a_skinned_model_without_clips_keeps_its_rig() {
         let asset = load_asset_bytes("still.glb", &glb("", false)).unwrap();
-        assert!(asset.rig.is_none());
+        let rig = asset.rig.as_ref().expect("a skinned model keeps its bones");
+        assert!(rig.clips().is_empty());
+    }
+
+    #[test]
+    fn kit_library_is_discovered_and_a_configured_file_wins() {
+        let game = tempfile::tempdir().unwrap();
+        assert_eq!(find_animation_library(None, Some(game.path())), None);
+
+        let kit = ual_path(game.path());
+        std::fs::create_dir_all(kit.parent().unwrap()).unwrap();
+        std::fs::write(&kit, library_with_idle()).unwrap();
+        assert_eq!(
+            find_animation_library(None, Some(game.path())),
+            Some(kit.clone())
+        );
+
+        let elsewhere = tempfile::tempdir().unwrap();
+        let custom = elsewhere.path().join("custom_ual.glb");
+        std::fs::write(&custom, library_with_idle()).unwrap();
+        assert_eq!(
+            find_animation_library(Some(&custom), Some(game.path())),
+            Some(custom)
+        );
+        // A configured file that was moved away falls back to the kit's copy.
+        let missing = elsewhere.path().join("moved.glb");
+        assert_eq!(
+            find_animation_library(Some(&missing), Some(game.path())),
+            Some(kit)
+        );
+    }
+
+    #[test]
+    fn library_clips_retarget_by_name_and_grips_only_touch_moved_bones() {
+        let asset = load_asset_bytes("pilot.glb", &pilot_with_grips()).unwrap();
+        let rig = asset.rig.as_ref().unwrap();
+        assert_eq!(
+            rig.clips()
+                .iter()
+                .map(|c| c.name.as_str())
+                .collect::<Vec<_>>(),
+            ["Grip_fist", "Grip_open"]
+        );
+        let library = parse_library(&library_with_idle()).unwrap();
+        assert_eq!(library.clips()[0].name, "Idle_Loop");
+        assert_eq!(library.clips()[0].duration, 2.0);
+        assert!(rig.retargets(&library));
+        assert!(preferred_library_clip(&library.clips()) == Some(0));
+
+        // Without an overlay the library's 60-degree finger rotation and root lift apply.
+        let base = library.pose(rig, 0, 0.0, None).unwrap();
+        assert_near(base.vertices[2].position, [0.0, 2.5, 0.8660]);
+        let lifted = library.pose(rig, 0, 1.0, None).unwrap();
+        assert_near(lifted.vertices[0].position, [0.0, 3.0, 0.0]);
+
+        // Grip_open repeats the rest pose. Layered over Idle_Loop it opens the finger (the
+        // vertex on the finger comes back to +Y) but leaves the lifted root and hand alone.
+        let opened = library.pose(rig, 0, 1.0, Some((1, 0.0))).unwrap();
+        assert_near(opened.vertices[2].position, [0.0, 4.0, 0.0]);
+
+        // Grip_fist's 90-degree finger bend applies on the grip bones only.
+        let fisted = library.pose(rig, 0, 1.0, Some((0, 1.0))).unwrap();
+        assert_near(fisted.vertices[2].position, [0.0, 3.0, 1.0]);
     }
 
     #[test]

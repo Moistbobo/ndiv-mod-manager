@@ -420,7 +420,7 @@ fixed! {
 
     // Contact sheets: window, queue and poster.
     contact_sheet: "Contact sheet", "联系表", "聯絡表", "コンタクトシート";
-    contact_sheet_hover: "Generate a 360° contact sheet and preview it before saving", "生成 360° 联系表并在保存前预览", "產生 360° 聯絡表並在儲存前預覽", "360° のコンタクトシートを作成して保存前にプレビューします";
+    contact_sheet_hover: "Generate a 360° contact sheet with a different pose at every angle, then preview it before saving", "生成每个角度姿势都不同的 360° 联系表，并在保存前预览", "產生每個角度姿勢都不同的 360° 聯絡表，並在儲存前預覽", "角度ごとに違うポーズの 360° コンタクトシートを作成し、保存前にプレビューします";
     sheet_save_jpg: "Save JPG…", "保存 JPG…", "儲存 JPG…", "JPG を保存…";
     sheet_queue: "QUEUE", "队列", "佇列", "キュー";
     sheet_no_sheet: "No contact sheet yet.", "还没有联系表。", "還沒有聯絡表。", "コンタクトシートはまだありません。";
@@ -436,10 +436,13 @@ fixed! {
     sheet_loading_model: "Loading the model…", "正在加载模型…", "正在載入模型…", "モデルを読み込み中…";
     sheet_compositing: "Laying out the sheet…", "正在排版…", "正在排版…", "シートをレイアウト中…";
     sheet_cancelling: "Cancelling…", "正在取消…", "正在取消…", "キャンセル中…";
+    sheet_library_empty: "the animation library has no clips", "动画库中没有片段", "動畫庫中沒有片段", "アニメーションライブラリにクリップがありません";
+    sheet_incompatible: "this pilot is not skinned to the shared pilot skeleton, so in-game clips cannot be applied", "此驾驶员未绑定到共用的驾驶员骨架，因此无法应用游戏内片段", "此駕駛員未綁定到共用的駕駛員骨架，因此無法套用遊戲內片段", "このパイロットは共通のパイロットスケルトンに割り当てられていないため、ゲーム内クリップを適用できません";
+    sheet_missing_clip: "this model no longer has that animation clip", "此模型已没有该动画片段", "此模型已沒有該動畫片段", "このモデルにはそのアニメーションクリップがありません";
     sheet_export_title: "Save contact sheet as JPG", "保存联系表为 JPG", "儲存聯絡表為 JPG", "コンタクトシートを JPG として保存";
     sheet_no_gpu: "The graphics device is unavailable, so contact sheets cannot be generated right now.", "图形设备不可用，目前无法生成联系表。", "圖形裝置無法使用，目前無法產生聯絡表。", "グラフィックデバイスを利用できないため、現在はコンタクトシートを作成できません。";
     sheet_worker_stopped: "The contact sheet worker stopped unexpectedly.", "联系表生成线程意外停止。", "聯絡表產生執行緒意外停止。", "コンタクトシートの処理が予期せず停止しました。";
-    sheet_stale: "The model changed since this sheet was made. Save it again to update it.", "生成此联系表后模型已更改。请重新保存以更新。", "產生此聯絡表後模型已變更。請重新儲存以更新。", "このシートを作成した後にモデルが変更されました。更新するにはもう一度保存してください。";
+    sheet_stale: "The model or animation changed since this sheet was made. Generate it again, then save it to update the file.", "生成此联系表后模型或动画已更改。请重新生成并保存以更新文件。", "產生此聯絡表後模型或動畫已變更。請重新產生並儲存以更新檔案。", "このシートを作成した後にモデルまたはアニメーションが変更されました。もう一度作成して保存すると更新されます。";
     sheet_kicker: "CONTACT SHEET", "模型联系表", "模型聯絡表", "コンタクトシート";
     sheet_triangles: "Triangles", "三角形", "三角形", "三角形";
     sheet_vertices: "Vertices", "顶点", "頂點", "頂点";
@@ -554,6 +557,7 @@ filled! {
     sheet_primitives(n: usize): "triangle primitives: {n}", "三角形图元：{n}", "三角形圖元：{n}", "三角形プリミティブ：{n}";
     sheet_images(n: usize): "base-colour images: {n}", "基础颜色贴图：{n}", "基礎顏色貼圖：{n}", "ベースカラー画像：{n}";
     sheet_views_subtitle(n: usize): "{n} views around the model (360°)", "{n} 个环绕模型的视角（360°）", "{n} 個環繞模型的視角（360°）", "モデルを一周する {n} 視点（360°）";
+    sheet_poses_around(clip: &str, n: usize): "{n} poses from {clip}, one at each angle (360°)", "{n} 个来自 {clip} 的姿势，每个角度一个（360°）", "{n} 個來自 {clip} 的姿勢，每個角度一個（360°）", "{clip} の {n} ポーズを各角度に 1 つずつ（360°）";
     sheet_status_rendering(done: usize, total: usize): "Rendering view {done}/{total}", "正在渲染视图 {done}/{total}", "正在渲染檢視 {done}/{total}", "ビューを描画中 {done}/{total}";
     sheet_exported(path: &dyn Display): "Contact sheet saved to {path}.", "联系表已保存到 {path}。", "聯絡表已儲存到 {path}。", "コンタクトシートを {path} に保存しました。";
     sheet_export_failed(why: &dyn Display): "The contact sheet could not be saved: {why}", "无法保存联系表：{why}", "無法儲存聯絡表：{why}", "コンタクトシートを保存できません：{why}";

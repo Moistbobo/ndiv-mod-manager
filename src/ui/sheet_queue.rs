@@ -3,6 +3,7 @@
 //! queued job start. Finished sheets stay in memory as encoded JPG bytes until removed, so the
 //! window can preview them before the user saves one.
 
+use std::path::PathBuf;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{Receiver, TryRecvError, channel};
@@ -53,11 +54,18 @@ impl Job {
         }
     }
 
-    /// True when the model on disk is no longer the one this job is generating or has generated.
+    /// True when the model or animation library on disk is no longer the one this job is
+    /// generating or has generated.
     pub fn is_stale(&self) -> bool {
         match self.status {
             Status::Finished(_) | Status::Running { .. } => {
-                Fingerprint::of(&self.request.source) != self.request.fingerprint
+                let model_changed =
+                    Fingerprint::of(&self.request.source) != self.request.fingerprint;
+                let library_changed = self.request.library.as_ref().is_some_and(|path| {
+                    self.request.library_fingerprint.as_ref()
+                        != Some(&Fingerprint::of(&Source::File(path.clone())))
+                });
+                model_changed || library_changed
             }
             _ => false,
         }
@@ -188,22 +196,31 @@ impl SheetQueue {
         key: &str,
         pilot: &str,
         source: Source,
+        library: Option<PathBuf>,
         ctx: &egui::Context,
     ) -> JobId {
         self.open = true;
         self.view_key = Some(key.to_owned());
         let fingerprint = Fingerprint::of(&source);
+        let library_fingerprint = library
+            .as_ref()
+            .map(|path| Fingerprint::of(&Source::File(path.clone())));
         let existing = self
             .jobs
             .iter()
             .rev()
             .find(|job| {
-                // A queued job takes a fresh fingerprint when it starts, so it covers a model
-                // changed while waiting. Running and finished work must already match it.
+                // A queued job takes fresh fingerprints when it starts, so it covers files
+                // changed while waiting. Running and finished work must already match them.
                 let current = match job.status {
-                    Status::Queued => job.request.fingerprint.path == fingerprint.path,
+                    Status::Queued => {
+                        job.request.fingerprint.path == fingerprint.path
+                            && job.request.library == library
+                    }
                     Status::Running { .. } | Status::Finished(_) => {
                         job.request.fingerprint == fingerprint
+                            && job.request.library == library
+                            && job.request.library_fingerprint == library_fingerprint
                     }
                     Status::Failed(_) | Status::Cancelled => false,
                 };
@@ -225,7 +242,9 @@ impl SheetQueue {
                 key: key.to_owned(),
                 pilot: pilot.to_owned(),
                 source,
+                library,
                 fingerprint,
+                library_fingerprint,
             },
             status: Status::Queued,
         });
@@ -336,9 +355,14 @@ impl SheetQueue {
             }
             return;
         };
-        // A model may have been rebuilt while this job waited. Its fingerprint describes what
-        // the worker is about to read, not what was on disk when the job was queued.
+        // A model or library may have been rebuilt while this job waited. Their fingerprints
+        // describe what the worker is about to read, not what was on disk when it was queued.
         self.jobs[index].request.fingerprint = Fingerprint::of(&self.jobs[index].request.source);
+        self.jobs[index].request.library_fingerprint = self.jobs[index]
+            .request
+            .library
+            .as_ref()
+            .map(|path| Fingerprint::of(&Source::File(path.clone())));
         let id = self.jobs[index].id;
         let request = self.jobs[index].request.clone();
         self.jobs[index].status = Status::Running {
@@ -779,14 +803,14 @@ mod tests {
         let mut sheets = SheetQueue::default();
         sheets.set_gpu_for_test(device, queue);
 
-        let first = sheets.generate("tester", "Tester", source_a.clone(), &ctx);
+        let first = sheets.generate("tester", "Tester", source_a.clone(), None, &ctx);
         // Same model: the live job is selected instead of duplicated.
-        let again = sheets.generate("tester", "Tester", source_a.clone(), &ctx);
+        let again = sheets.generate("tester", "Tester", source_a.clone(), None, &ctx);
         assert_eq!(first, again);
         assert_eq!(sheets.jobs().len(), 1);
 
         // Another pilot is a new job, and it waits behind the active one.
-        let second = sheets.generate("other", "Other", source_b, &ctx);
+        let second = sheets.generate("other", "Other", source_b, None, &ctx);
         assert_ne!(first, second);
         assert_eq!(sheets.jobs().len(), 2);
         assert!(sheets.jobs()[0].is_running());
@@ -814,7 +838,7 @@ mod tests {
         assert_eq!(&jpg[..3], &[0xFF, 0xD8, 0xFF]);
 
         // A finished, up-to-date sheet is reused rather than rendered again.
-        let third = sheets.generate("tester", "Tester", source_a, &ctx);
+        let third = sheets.generate("tester", "Tester", source_a, None, &ctx);
         assert_eq!(first, third);
         assert_eq!(sheets.jobs().len(), 2);
         assert_eq!(sheets.selected_export().unwrap().0, "Tester");

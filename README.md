@@ -130,11 +130,13 @@ Click a pilot to open the side panel:
 - **Profile image** shows `portrait.png` from the pilot's folder.
 - **Model** is a 3D preview. Drag to rotate, scroll to zoom, right-drag to move, and double-click to
   reset.
-- **Contact sheet** makes a shareable JPG of the model with a fixed 3×3 grid of nine different
-  views spaced around it (0° to 320°, a full 360° turn) and a band of statistics: triangles,
-  source vertices, materials, textures, dimensions, and file size. Every sheet uses the same nine
-  views, so contact sheets are consistent from pilot to pilot. Morph targets stay in their default
-  shape.
+- **Contact sheet** makes a shareable JPG of the model with a fixed 3×3 grid of nine angles
+  spaced around it (0° to 320°, a full 360° turn) and a band of statistics: triangles, source
+  vertices, materials, textures, dimensions, and file size. Each angle shows a different pose,
+  sampled from the modding kit's shared `UAL1_Standard.glb` idle loop (`Idle_Loop`), so every
+  sheet uses the same nine distinct poses. Without the library or a compatible skeleton, the
+  model's longest embedded clip is used, or the rest pose when it has none. Morph targets stay in
+  their default shape.
   - Clicking **Contact sheet** renders the sheet in the background and opens a preview. Once it is
     ready, **Save JPG…** asks where to save it (suggesting `<pilot> contact sheet.jpg`). Nothing is
     written into the pilot's folder or anywhere else until you save it.
@@ -142,8 +144,8 @@ Click a pilot to open the side panel:
     removed, a running job can be cancelled, and failed jobs can be retried. **Clear finished**
     releases stored sheets. Clicking **Contact sheet** again while a finished sheet is still
     current reuses it without rendering it again.
-  - If the model changes, its old sheet is marked as stale. Click **Contact sheet** again, then
-    save it to refresh the file.
+  - If the model or animation library changes, its old sheet is marked as stale. Click **Contact
+    sheet** again, then save it to refresh the file.
   - Everything is rendered inside the manager with the preview's shaders and the fonts the window
     already uses. Blender or another external tool is not needed.
 - **Background** is the text the game's AI chat reads. **Save** needs the game closed.
