@@ -1,6 +1,8 @@
 # Publishes the built exe as release v<version from Cargo.toml>, with the commits since the last
 # release as its notes. A version that is already released is left alone, so raise it in
 # Cargo.toml to release. Needs the whole history and tags. -DryRun prints and publishes nothing.
+# The release PR may be merged, squashed or rebased: a squash leaves one commit on `release`, so
+# the notes then come from the PR's own commits.
 param(
     [string]$Exe = "target/release/ndiv_mod_manager.exe",
     # The VirusTotal report of the exe, when it was scanned.
@@ -42,6 +44,20 @@ if (Invoke-Checked { git tag --list $tag }) {
 $previous = git tag --merged HEAD --list "v*" "build-*" --sort=-creatordate | Select-Object -First 1
 $range = if ($previous) { "$previous..HEAD" } else { "HEAD" }
 $commits = @(Invoke-Checked { git -c i18n.logOutputEncoding=utf-8 log $range --no-merges --reverse "--pretty=format:- %s (%h)" })
+
+# A squash merge leaves a single one-parent commit named "... (#N)". The commits it stands for are
+# the PR's, so list those, as the merge-commit route would have.
+$parents = (Invoke-Checked { git rev-list --parents -n 1 HEAD }) -split "\s+"
+$subject = Invoke-Checked { git log -1 --pretty=format:%s HEAD }
+if ($parents.Count -eq 2 -and $subject -match '\(#(\d+)\)$') {
+    $pr = $Matches[1]
+    $json = gh pr view $pr --json commits
+    if ($LASTEXITCODE -eq 0 -and $json) {
+        $commits = @(($json | ConvertFrom-Json).commits | ForEach-Object { "- $($_.messageHeadline) ($($_.oid.Substring(0, 7)))" })
+    } else {
+        Write-Warning "Couldn't read PR #$pr; the notes list only the squashed commit."
+    }
+}
 
 $title = if ($previous) { "## Changes since $previous" } else { "## Changes" }
 $verify = @("", "## Verify this download", "")

@@ -9,6 +9,7 @@ permissions:
   contents: write
   id-token: write      # build provenance attestation
   attestations: write
+  pull-requests: read  # the release notes of a squash-merged release come from its PR
 
 # One build at a time per branch, so an older commit can't be released after a newer one.
 concurrency:
