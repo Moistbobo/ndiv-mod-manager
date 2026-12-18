@@ -2196,8 +2196,10 @@ dependencies = [
 name = "ndiv_mod_manager"
 version = "0.3.0"
 dependencies = [
+ "ab_glyph",
  "chrono",
  "eframe",
+ "epaint_default_fonts",
  "glam",
  "gltf",
  "ico",
@@ -2205,6 +2207,7 @@ dependencies = [
  "junction",
  "log",
  "notify-debouncer-mini",
+ "pollster",
  "rfd",
  "rodio",
  "serde",

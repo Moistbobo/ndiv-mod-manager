@@ -15,6 +15,7 @@ use ndiv_mod_manager::equipment::{self, Backup, Backups, ManifestEdit};
 use ndiv_mod_manager::limits::Limits;
 use ndiv_mod_manager::link::LinkKind;
 use ndiv_mod_manager::localizations::{self, Localization, LocalizationState, Localizations};
+use ndiv_mod_manager::model::Source;
 use ndiv_mod_manager::pilots::{Pilot, PilotState, Pilots};
 use ndiv_mod_manager::profiles::Profiles;
 use ndiv_mod_manager::sound;
@@ -119,6 +120,7 @@ fn main() -> eframe::Result {
             ui::theme::apply(&cc.egui_ctx, app.config.theme);
             app.pane.preview.render_state = cc.wgpu_render_state.clone();
             app.model_window.preview.render_state = cc.wgpu_render_state.clone();
+            app.sheets.set_gpu(cc.wgpu_render_state.as_ref());
             app.start_watch(cc.egui_ctx.clone());
             Ok(Box::new(app))
         }),
@@ -163,6 +165,7 @@ struct App {
     pane: ui::PilotPane,
     editor: ui::EditorPane,
     model_window: ui::ModelWindow,
+    sheets: ui::SheetQueue,
     player: ui::Player,
     mod_selection: ui::Selection,
     pilot_selection: ui::Selection,
@@ -246,6 +249,7 @@ impl App {
             pane: ui::PilotPane::default(),
             editor: ui::EditorPane::default(),
             model_window: ui::ModelWindow::default(),
+            sheets: ui::SheetQueue::default(),
             player: ui::Player::default(),
             mod_selection: ui::Selection::default(),
             pilot_selection: ui::Selection::default(),
@@ -1252,8 +1256,9 @@ impl App {
             Action::ConfirmDelete => self.confirm_delete(),
             Action::CancelDelete => self.pending_delete = None,
             Action::SelectPilot(key) => {
-                self.pane.select(key);
+                self.pane.select(key.clone());
                 self.sync_pane();
+                self.sheets.follow_pilot(&key);
             }
             Action::SaveBackground => self.save_background(),
             Action::EditMod(id) => {
@@ -1301,6 +1306,19 @@ impl App {
                     self.pane.discard_draft(&key);
                 }
             }
+            Action::ContactSheet => {
+                self.sheets.set_open(true);
+                self.generate_sheet(ctx);
+            }
+            Action::GenerateSheet => self.generate_sheet(ctx),
+            Action::SetSheetPlan(plan) => self.sheets.set_plan(plan),
+            Action::SelectSheetJob(id) => self.sheets.select(id, ctx),
+            Action::CancelSheetJob(id) => self.sheets.cancel(id),
+            Action::RemoveSheetJob(id) => self.sheets.remove(id, ctx),
+            Action::RetrySheetJob(id) => self.sheets.retry(id, ctx),
+            Action::ClearSheetJobs => self.sheets.clear_finished(ctx),
+            Action::ExportSheet => self.export_sheet(),
+            Action::CloseContactSheet => self.sheets.close(),
             Action::PickPilotsSource => {
                 if let Some(dir) = rfd::FileDialog::new()
                     .set_title(text::choose_pilots_dialog())
@@ -1379,6 +1397,48 @@ impl App {
             self.fail(text::exe_not_there(game::EXE_NAME));
         }
     }
+
+    fn generate_sheet(&mut self, ctx: &egui::Context) {
+        let Some(key) = self.pane.selected.clone() else {
+            return;
+        };
+        let Some(pilot) = self
+            .pilot_list
+            .iter()
+            .find(|pilot| pilot.name.to_lowercase() == key)
+            .cloned()
+        else {
+            return;
+        };
+        let Some(model) = pilot.model() else {
+            self.fail(text::no_model_file());
+            return;
+        };
+        self.sheets
+            .generate(&key, &pilot.name, Source::File(model), ctx);
+    }
+
+    fn export_sheet(&mut self) {
+        let Some((pilot, png)) = self.sheets.selected_export() else {
+            return;
+        };
+        let file_name = text::sheet_export_name(&pilot);
+        let Some(path) = rfd::FileDialog::new()
+            .set_title(text::sheet_export_title())
+            .set_file_name(&file_name)
+            .add_filter("PNG", &["png"])
+            .save_file()
+        else {
+            return;
+        };
+        match std::fs::write(&path, png) {
+            Ok(()) => {
+                log::info!("contact sheet saved to {}", path.display());
+                self.note(text::sheet_exported(&path.display()));
+            }
+            Err(e) => self.fail(text::sheet_export_failed(&e)),
+        }
+    }
 }
 
 impl eframe::App for App {
@@ -1429,6 +1489,7 @@ impl eframe::App for App {
             }
         }
 
+        self.sheets.pump(ui.ctx());
         for action in ui::draw(self, ui) {
             self.act(action, ui.ctx());
         }

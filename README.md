@@ -130,6 +130,20 @@ Click a pilot to open the side panel:
 - **Profile image** shows `portrait.png` from the pilot's folder.
 - **Model** is a 3D preview. Drag to rotate, scroll to zoom, right-drag to move, and double-click to
   reset.
+- **Contact sheet** makes a shareable PNG of the model with a 3×3 grid of views or poses and a band
+  of statistics: triangles, source vertices, materials, textures, dimensions, and file size.
+  - When the GLB contains animation clips, **Auto** samples nine poses across its longest clip.
+    Pick another clip, or **Orbit views**, from the pose list. Models without clips use orbit
+    views. Morph targets stay in their default shape.
+  - **Generate** adds the sheet to the queue. One sheet renders at a time; switching pilots or
+    tabs does not stop it. Pending jobs can be removed, a running job can be cancelled, and failed
+    jobs can be retried. **Clear finished** releases stored sheets.
+  - Finished sheets stay in memory until removed or the manager closes, so export the ones you
+    want to keep. **Export PNG…** asks where to save the file and never writes into the pilot's
+    folder by itself.
+  - If the model changes, its old sheet is marked as stale. Generate again to refresh it.
+  - Everything is rendered inside the manager with the preview's shaders and the fonts the window
+    already uses. Blender or another external tool is not needed.
 - **Background** is the text the game's AI chat reads. **Save** needs the game closed.
 
 To update a model, put the new `name.glb` beside the pilot's `name\` folder, then untick and tick
@@ -265,7 +279,7 @@ the last release as notes, if that version has no release yet.
 | `conflict.rs` | Files replaced by more than one mod |
 | `watch.rs` | Noticing new builds |
 | `config.rs`, `profiles.rs`, `added.rs` | Settings, profiles, and date added |
-| `model.rs` | Reading `.glb` files for the preview |
+| `model.rs` | Reading `.glb` files, model statistics, and embedded animation clips |
 | `text.rs` | All interface text, in each language |
 | `ui/` | The window |
 

@@ -13,6 +13,9 @@ mod portrait;
 mod preview;
 mod profiles;
 mod selection;
+mod sheet;
+mod sheet_canvas;
+mod sheet_queue;
 pub mod theme;
 mod widgets;
 
@@ -37,6 +40,8 @@ pub use model_window::ModelWindow;
 pub use pilot_pane::PilotPane;
 pub use player::Player;
 pub use selection::Selection;
+pub use sheet::PosePlan;
+pub use sheet_queue::SheetQueue;
 use theme::Palette;
 use widgets::{caps_label, paint_badge, paint_check, section_header, status_dot};
 
@@ -88,6 +93,18 @@ pub enum Action {
     OverwriteDefaults,
     SaveBackground,
     RevertBackground,
+    /// Open the contact sheet window and queue the selected pilot's sheet.
+    ContactSheet,
+    /// Queue a sheet for the selected pilot using the pose source chosen in the window.
+    GenerateSheet,
+    SetSheetPlan(PosePlan),
+    SelectSheetJob(u64),
+    CancelSheetJob(u64),
+    RemoveSheetJob(u64),
+    RetrySheetJob(u64),
+    ClearSheetJobs,
+    ExportSheet,
+    CloseContactSheet,
     PickPilotsSource,
     DefaultPilotsSource,
     /// Translation file names to switch on or off.
@@ -171,6 +188,7 @@ pub fn draw(app: &mut App, root: &mut egui::Ui) -> Vec<Action> {
     if app.tab == Tab::Editor {
         model_window::show(app, root, &mut actions);
     }
+    sheet_queue::window(app, root.ctx(), &mut actions);
     actions
 }
 
