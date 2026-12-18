@@ -857,6 +857,10 @@ fn row_menu(
             choice = Some(MenuChoice::Edit);
             ui.close();
         }
+        if ui.button(text::open_location()).clicked() {
+            choice = Some(MenuChoice::Open);
+            ui.close();
+        }
         if let Some(can) = contact_sheet
             && ui
                 .add_enabled(can, egui::Button::new(text::generate_contact_sheet()))
@@ -867,16 +871,13 @@ fn row_menu(
             choice = Some(MenuChoice::ContactSheet);
             ui.close();
         }
-        if ui.button(text::open_location()).clicked() {
-            choice = Some(MenuChoice::Open);
-            ui.close();
-        }
         let delete = if selected > 1 {
             delete_many(selected)
         } else {
             text::delete().to_owned()
         };
-        if ui.button(delete).clicked() {
+        let danger = Palette::of(ui).danger;
+        if ui.button(RichText::new(delete).color(danger)).clicked() {
             choice = Some(MenuChoice::Delete);
             ui.close();
         }
