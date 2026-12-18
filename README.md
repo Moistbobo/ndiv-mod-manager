@@ -171,6 +171,7 @@ The manager doesn't change the game's own files. It adds and removes entries in 
 
 | Manager | Never Die in Vain |
 |---|---|
+| 0.3.1 | 0.7.8 and older. Saving a mod in the editor no longer changes its game version. |
 | 0.3.0 | 0.7.8 and older. Reads the 0.7.8 modding kit's higher limits, adds a Calibre card, and no longer warns that a two-handed gun lacks hand points on 0.7.8, where they are optional. |
 | 0.2.2 | 0.7.7 and older. Adds the balance score, model preview, playing a gun's sound files, overwriting defaults, setting a mod's game version on save, and zip mods under any file name. |
 | 0.2.1 | 0.7.7 and older. Reads the 0.7.7 modding kit, keeps the editor's sliders without a kit, and drops the game version warning. |
