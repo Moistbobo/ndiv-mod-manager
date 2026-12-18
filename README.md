@@ -106,13 +106,17 @@ Good to know:
 - **Overwrite defaults** saves your modified values as the new default: **Restore original** returns
   to them from then on. It asks first and can't be undone.
 - A value marked **default** is left to the game. **Reset** returns a value to that.
+- **Calibre** is what the LORE HUD shows for the gun: 57 shows 57mm, or up to 8 characters such as `.50 CAL`. It needs game version 0.7.8.
 - **Ranges and defaults** come from `mods\MODDING_KIT\README.txt` in your game folder. From game
   version 0.7.7 the sound names come from `mods\MODDING_KIT\reference\gun_sounds.txt`. If the manager
-  can't read them, a banner says so, the sliders keep the 0.7.7 ranges, and you can type any number.
+  can't read them, a banner says so, the sliders keep the 0.7.8 ranges, and you can type any number.
+- **Ctrl+Z** undoes your last unsaved change to the item, and **Ctrl+Y** or **Ctrl+Shift+Z** redoes it. It works only in the Mod Editor tab. Save, Discard, Restore and Overwrite defaults are not undone.
 - **Restore original** undoes everything since your first save. It asks first, because it can't be undone.
 - Rebuilding or updating a mod replaces your edits.
 - Unsaved edits are lost when you close the manager.
 - In multiplayer, everyone needs the same files.
+
+The hold points of a two-handed gun (`two_palm`, `two_support`, `two_butt`) have no editor yet. A Positioning card was built, but changing them did not work in game 0.7.8, so it is hidden. It will be tried again in a future version. The points can still be edited by hand in the gun's `.json`, and the editor keeps them.
 
 Gun stats other than fire rate, damage, spread, and magazine need game version 0.7.6 or newer.
 
@@ -169,6 +173,7 @@ The manager doesn't change the game's own files. It adds and removes entries in 
 
 | Manager | Never Die in Vain |
 |---|---|
+| 0.3.0 | 0.7.8 and older. Reads the 0.7.8 modding kit's higher limits, adds a Calibre card, and no longer warns that a two-handed gun lacks hand points on 0.7.8, where they are optional. |
 | 0.2.2 | 0.7.7 and older. Adds the balance score, model preview, playing a gun's sound files, overwriting defaults, setting a mod's game version on save, and zip mods under any file name. |
 | 0.2.1 | 0.7.7 and older. Reads the 0.7.7 modding kit, keeps the editor's sliders without a kit, and drops the game version warning. |
 | 0.2.0 | 0.7.6 and older, and expected to work with later versions. Adds the Mod Editor, Localizations, and three interface languages. |

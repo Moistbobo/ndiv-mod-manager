@@ -76,6 +76,9 @@ pub enum Action {
     /// Fire rates in rounds a minute (`true`) or a second.
     SetRpm(bool),
     DiscardItem,
+    /// Ctrl+Z and redo in the Mod Editor.
+    Undo,
+    Redo,
     /// Ask before restoring: it can't be undone.
     AskRestore,
     /// Ask before making the current values the ones a restore returns to.

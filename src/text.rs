@@ -278,6 +278,16 @@ fixed! {
     ammo: "AMMO", "弹药", "彈藥", "弾薬";
     handling: "HANDLING", "操控", "操控", "操作性";
     fire_control_card: "FIRE CONTROL", "射击控制", "射擊控制", "射撃管制";
+    calibre: "Calibre", "口径", "口徑", "口径表示";
+    calibre_help: "What the LORE HUD shows for this gun: 57 shows 57mm, or type up to 8 characters such as .50 CAL. Game version 0.7.8 or newer; without it the HUD shows 36mm.", "LORE 平视显示器上显示的口径：输入 57 显示 57mm，或输入最多 8 个字符，如 .50 CAL。需要游戏版本 0.7.8 或更新；留空则显示 36mm。", "LORE 抬頭顯示器上顯示的口徑：輸入 57 顯示 57mm，或輸入最多 8 個字元，如 .50 CAL。需要遊戲版本 0.7.8 或更新；留空則顯示 36mm。", "LORE HUD に表示される口径。57 なら 57mm、または .50 CAL のように最大8文字。ゲームバージョン 0.7.8 以降が必要。空欄なら 36mm と表示されます。";
+    positioning_card: "POSITIONING", "持握位置", "持握位置", "構え位置";
+    positioning_note: "Where the hands and the butt go on a two-handed gun, in the model's units. Leave a point at default and the game holds the gun the way the Type 87 Support is held. Needs game version 0.7.8 for two_palm and the butt to take effect.", "双手枪械上双手与枪托的位置，单位与模型一致。保持默认时，游戏按 87 式支援炮的持握方式持枪。two_palm 和枪托需要游戏版本 0.7.8。", "雙手槍械上雙手與槍托的位置，單位與模型一致。保持預設時，遊戲依 87 式支援炮的持握方式持槍。two_palm 和槍托需要遊戲版本 0.7.8。", "両手持ちの銃で、手と銃床が来る位置（モデルの単位）。既定のままなら、87式支援砲と同じ持ち方になります。two_palm と銃床にはゲームバージョン 0.7.8 が必要です。";
+    point_two_palm: "Left palm", "左掌", "左掌", "左手のひら";
+    point_two_palm_help: "two_palm: where the left palm meets the gun's underside. Used before the support point.", "two_palm：左掌接触枪身下侧的位置，优先于支撑点使用。", "two_palm：左掌接觸槍身下側的位置，優先於支撐點使用。", "two_palm：左手のひらが銃の下面に触れる位置。支持点より先に使われます。";
+    point_two_support: "Left hand", "左手", "左手", "左手";
+    point_two_support_help: "two_support: the left hand's place under the gun.", "two_support：左手在枪身下方的位置。", "two_support：左手在槍身下方的位置。", "two_support：銃の下での左手の位置。";
+    point_two_butt: "Butt", "枪托", "槍托", "銃床";
+    point_two_butt_help: "two_butt: the middle of the butt. It moves the whole hold: a higher butt holds the gun lower, a butt further back holds it further forward.", "two_butt：枪托中心。它会移动整个持握：枪托越高，枪越低；枪托越靠后，枪越靠前。", "two_butt：槍托中心。它會移動整個持握：槍托越高，槍越低；槍托越靠後，槍越靠前。", "two_butt：銃床の中心。持ち方全体が動きます。高くすると銃は低く、後ろにすると前に出ます。";
     sounds_card: "SOUNDS", "音效", "音效", "サウンド";
     save_item_hover: "Write the changes into the mod", "将修改写入模组", "將修改寫入模組", "変更をMODに書き込みます";
     discard: "Discard changes", "放弃修改", "捨棄修改", "変更を破棄";

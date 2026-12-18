@@ -1,12 +1,13 @@
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeSet;
 use std::fs;
 use std::io::{Read, Write};
 use std::path::Path;
+use std::rc::Rc;
 
 use ndiv_mod_manager::Error;
 use ndiv_mod_manager::deploy::Deployment;
 use ndiv_mod_manager::equipment::{
-    self, Backup, Backups, Document, ItemRef, Kind, ManifestEdit, STATS,
+    self, Backup, Backups, Document, ItemRef, Kind, ManifestEdit, PendingSounds, STATS,
 };
 use ndiv_mod_manager::limits::{Limits, StatLimit};
 use ndiv_mod_manager::model::Source;
@@ -65,8 +66,8 @@ impl Fixture {
     }
 }
 
-fn none() -> BTreeMap<String, Vec<u8>> {
-    BTreeMap::new()
+fn none() -> PendingSounds {
+    PendingSounds::new()
 }
 
 fn with_rate(bytes: &[u8], rate: f64) -> Vec<u8> {
@@ -335,9 +336,12 @@ fn a_picked_sound_goes_in_with_the_save_and_out_with_the_restore() {
         doc.set_sound("fire", &format!("res://{sound}"));
         let edited = doc.to_bytes();
         // A second pick that was replaced before saving stays out.
-        let picked = BTreeMap::from([
-            (sound.clone(), b"one".to_vec()),
-            (sound.replace("big_boom", "unused"), b"two".to_vec()),
+        let picked = PendingSounds::from([
+            (sound.clone(), Rc::new(b"one".to_vec())),
+            (
+                sound.replace("big_boom", "unused"),
+                Rc::new(b"two".to_vec()),
+            ),
         ]);
         f.backups
             .save(&m, &item, ORIGINAL, &edited, &picked)
@@ -448,11 +452,11 @@ fn a_sound_is_read_from_the_unsaved_picks_then_the_mod_then_the_kit() {
     fs::write(kit.join("base.wav"), b"kit").unwrap();
     for id in ["zipmod", "foldermod"] {
         let (m, item) = f.get(id);
-        let pending = BTreeMap::from([(item.rel.clone(), b"picked".to_vec())]);
+        let pending = PendingSounds::from([(item.rel.clone(), Rc::new(b"picked".to_vec()))]);
         let find =
             |sound: &str, pending| equipment::sound_bytes(&m, sound, pending, Some(&game)).unwrap();
         let own = format!("res://{}", item.rel);
-        let saved = BTreeMap::new();
+        let saved = PendingSounds::new();
         assert_eq!(find(&own, &pending), Some(b"picked".to_vec()));
         assert_eq!(find(&own, &saved), Some(ORIGINAL.to_vec()));
         let games = find("res://audio/base.wav", &pending);
@@ -474,7 +478,7 @@ fn a_new_default_is_what_a_restore_returns_to_and_keeps_its_sounds() {
             let mut doc = Document::parse(&opened).unwrap();
             doc.set_sound("fire", &format!("res://{rel}"));
             let new = doc.to_bytes();
-            let sounds = BTreeMap::from([(rel.clone(), b"sound".to_vec())]);
+            let sounds = PendingSounds::from([(rel.clone(), Rc::new(b"sound".to_vec()))]);
             f.backups.save(&m, &item, &opened, &new, &sounds).unwrap();
             (new, rel)
         };
@@ -490,10 +494,108 @@ fn a_new_default_is_what_a_restore_returns_to_and_keeps_its_sounds() {
         let (m, _) = f.get(id);
         assert!(m.list_files().unwrap().contains(&kept), "{id}");
         f.backups
-            .save(&m, &item, &edited, &original, &BTreeMap::new())
+            .save(&m, &item, &edited, &original, &PendingSounds::new())
             .unwrap();
         let (m, _) = f.get(id);
         let files = m.list_files().unwrap();
         assert!(files.contains(&kept) && !files.contains(&dropped), "{id}");
     }
+}
+
+#[test]
+fn the_078_kits_higher_limits_are_read() {
+    let rows = [
+        ("rate", "0.5 - 40 18 18"),
+        ("dmg", "0.1 - 50 1.5 2.5"),
+        ("spread", "0 - 0.05 0.004 0.0025"),
+        ("mag", "10 - 5000 2000 2000"),
+        ("pellets", "1 - 18 1 1"),
+        ("speed", "200 - 1600 1100 1400"),
+        ("pen", "0 - 1 0 0"),
+        ("reload", "0.8 - 18 2.8 2.8"),
+        ("spares", "0 - 3 1 1"),
+        ("sway", "0 - 3 0 0"),
+        ("kick", "0 - 6 1 1"),
+        ("bloom_rounds", "1 - 300 24 30"),
+        ("bloom", "1 - 15 4 2"),
+    ];
+    let mut readme = String::from(
+        "(32 characters at most)\ncharges (0-20), \"plates\" style only\n\
+         two-handed guns: 1 to 4 zoom levels, 2 to 30 (Z steps through)\n\
+         A gun's numbers (\"stats\"). Give only the ones you want.\n",
+    );
+    for (key, row) in rows {
+        readme.push_str(&format!("  {key} {row} words\n"));
+    }
+    readme.push_str(
+        "Pellets x rate can't be more than 40 a second for one gun.\n\
+         by name: bang ...\nAn .ogg, .wav or .mp3 up to 4 MB works.\n",
+    );
+    let limits = Limits::parse(&readme, None).unwrap();
+    let max = |key| limits.stat(key).max;
+    assert_eq!(
+        [max("dmg"), max("mag"), max("pellets"), max("reload")],
+        [50.0, 5000.0, 18.0, 18.0]
+    );
+    assert_eq!(
+        [max("sway"), max("kick"), max("bloom_rounds"), max("bloom")],
+        [3.0, 6.0, 300.0, 15.0]
+    );
+}
+
+#[test]
+fn a_two_handed_guns_hand_is_placed_by_two_support_or_two_palm_with_a_butt() {
+    let placed = |points: &str| {
+        let json = format!(r#"{{"points":{{"two_hand":true,{points}}}}}"#);
+        Document::parse(json.as_bytes())
+            .unwrap()
+            .places_second_hand()
+    };
+    assert!(placed(r#""two_support":[0,0,0],"two_butt":[0,0,0]"#));
+    assert!(placed(r#""two_palm":[0,0,0],"two_butt":[0,0,0]"#));
+    assert!(!placed(r#""two_palm":[0,0,0]"#));
+    assert!(!placed(r#""two_butt":[0,0,0]"#));
+    assert!(!placed(r#""muzzle":[0,0,0]"#));
+}
+
+#[test]
+fn hold_points_are_written_into_points_and_removed_cleanly() {
+    let text = br#"{"points": {"muzzle": [0, 1, 2], "two_hand": true}}"#;
+    let original = Document::parse(text).unwrap();
+    let mut doc = original.clone();
+    assert_eq!(doc.point("two_palm"), None);
+    doc.set_point("two_palm", Some([0.0, -0.3, -3.3]));
+    doc.set_point("two_butt", Some([0.0, 0.625, 6.2]));
+    let saved = Document::parse(&doc.to_bytes()).unwrap();
+    assert_eq!(saved.point("two_palm"), Some([0.0, -0.3, -3.3]));
+    assert_eq!(saved.point("two_butt"), Some([0.0, 0.63, 6.2]));
+    assert!(saved.two_hand());
+    assert!(saved.places_second_hand());
+    doc.set_point("two_palm", None);
+    doc.set_point("two_butt", None);
+    assert_eq!(doc.to_bytes(), original.to_bytes());
+}
+
+#[test]
+fn a_malformed_hold_point_is_read_as_not_set() {
+    let doc = Document::parse(br#"{"points": {"two_butt": [1, 2]}}"#).unwrap();
+    assert_eq!(doc.point("two_butt"), None);
+}
+
+#[test]
+fn calibre_is_a_number_for_digits_and_text_otherwise() {
+    let original = Document::parse(br#"{"stats": {"dmg": 2}}"#).unwrap();
+    let mut doc = original.clone();
+    assert_eq!(doc.calibre(), None);
+    doc.set_calibre(" 57 ");
+    assert!(
+        String::from_utf8(doc.to_bytes())
+            .unwrap()
+            .contains("\"calibre\": 57")
+    );
+    assert_eq!(doc.calibre().as_deref(), Some("57"));
+    doc.set_calibre(".50 CALIBRE");
+    assert_eq!(doc.calibre().as_deref(), Some(".50 CALI"));
+    doc.set_calibre("");
+    assert_eq!(doc.to_bytes(), original.to_bytes());
 }
