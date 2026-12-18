@@ -162,13 +162,6 @@ impl SheetQueue {
             .find(|job| Some(job.id) == self.selected && job.request.key == key)
     }
 
-    pub fn queued_or_running(&self) -> usize {
-        self.jobs
-            .iter()
-            .filter(|job| matches!(job.status, Status::Queued | Status::Running { .. }))
-            .count()
-    }
-
     pub fn close(&mut self) {
         self.open = false;
     }

@@ -173,12 +173,17 @@ pub fn page(app: &mut App, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
                 if resp.secondary_clicked() && app.pilot_selection.context(key) {
                     actions.push(Action::SelectPilot(key.clone()));
                 }
+                let has_model = pilot.model().is_some();
                 match row_menu(
                     &resp,
                     app.pilot_selection.len(),
                     text::delete_pilots_menu,
                     None,
+                    Some(has_model),
                 ) {
+                    Some(MenuChoice::ContactSheet) => {
+                        actions.push(Action::ContactSheet(key.clone()));
+                    }
                     Some(MenuChoice::Open) => {
                         actions.push(Action::OpenLocation(pilot.path.clone()));
                     }

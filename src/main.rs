@@ -1306,7 +1306,7 @@ impl App {
                     self.pane.discard_draft(&key);
                 }
             }
-            Action::ContactSheet => self.contact_sheet(ctx),
+            Action::ContactSheet(key) => self.contact_sheet(&key, ctx),
             Action::SaveSheetJpg => self.export_sheet(),
             Action::SelectSheetJob(id) => self.sheets.select(id, ctx),
             Action::CancelSheetJob(id) => self.sheets.cancel(id),
@@ -1393,10 +1393,7 @@ impl App {
         }
     }
 
-    fn contact_sheet(&mut self, ctx: &egui::Context) {
-        let Some(key) = self.pane.selected.clone() else {
-            return;
-        };
+    fn contact_sheet(&mut self, key: &str, ctx: &egui::Context) {
         let Some(pilot) = self
             .pilot_list
             .iter()
@@ -1409,9 +1406,12 @@ impl App {
             self.fail(text::no_model_file());
             return;
         };
+        // The menu can target a selected row other than the one shown in the side panel.
+        self.pane.select(key.to_owned());
+        self.sync_pane();
         let library = model::find_animation_library(None, self.config.game_dir.as_deref());
         self.sheets
-            .generate(&key, &pilot.name, Source::File(model), library, ctx);
+            .generate(key, &pilot.name, Source::File(model), library, ctx);
     }
 
     fn export_sheet(&mut self) {

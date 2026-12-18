@@ -420,11 +420,12 @@ fixed! {
 
     // Contact sheets: window, queue and poster.
     contact_sheet: "Contact sheet", "联系表", "聯絡表", "コンタクトシート";
-    contact_sheet_hover: "Generate a 360° contact sheet with a different pose at every angle, then preview it before saving", "生成每个角度姿势都不同的 360° 联系表，并在保存前预览", "產生每個角度姿勢都不同的 360° 聯絡表，並在儲存前預覽", "角度ごとに違うポーズの 360° コンタクトシートを作成し、保存前にプレビューします";
+    generate_contact_sheet: "Generate Contact Sheet", "生成联系表", "產生聯絡表", "コンタクトシートを生成";
+    generate_contact_sheet_hover: "Generate a 360° contact sheet with a different pose at every angle, then preview it before saving", "生成每个角度姿势都不同的 360° 联系表，并在保存前预览", "產生每個角度姿勢都不同的 360° 聯絡表，並在儲存前預覽", "角度ごとに違うポーズの 360° コンタクトシートを作成し、保存前にプレビューします";
     sheet_save_jpg: "Save JPG…", "保存 JPG…", "儲存 JPG…", "JPG を保存…";
     sheet_queue: "QUEUE", "队列", "佇列", "キュー";
     sheet_no_sheet: "No contact sheet yet.", "还没有联系表。", "還沒有聯絡表。", "コンタクトシートはまだありません。";
-    sheet_no_sheet_hint: "Choose a pilot, then click Contact sheet to preview it.", "选择驾驶员，然后点击联系表进行预览。", "選擇駕駛員，然後點擊聯絡表進行預覽。", "パイロットを選んでコンタクトシートをクリックするとプレビューできます。";
+    sheet_no_sheet_hint: "Right-click a pilot, then choose Generate Contact Sheet to preview it.", "右键点击驾驶员，然后选择“生成联系表”进行预览。", "右鍵點擊駕駛員，然後選擇「產生聯絡表」進行預覽。", "パイロットを右クリックして「コンタクトシートを生成」を選ぶとプレビューできます。";
     sheet_queue_empty: "Nothing is queued.", "队列中没有项目。", "佇列中沒有項目。", "キューは空です。";
     sheet_clear_finished: "Clear finished", "清除已完成", "清除已完成", "完了分を消去";
     sheet_remove: "Remove", "移除", "移除", "削除";

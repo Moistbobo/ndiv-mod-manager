@@ -91,9 +91,8 @@ const MIN_TEXT_HEIGHT: f32 = 96.0;
 const MAX_TEXT_HEIGHT: f32 = 180.0;
 /// Everything in the pane except the portrait slot, the model, and the background text:
 /// the portrait header (24), gaps above and below the portrait (18), the model hint (16),
-/// the contact sheet row (36), the background header (24), and the background frame's margins,
-/// spacing, and buttons (46).
-const PANE_OVERHEAD: f32 = 164.0;
+/// the background header (24), and the background frame's margins, spacing, and buttons (46).
+const PANE_OVERHEAD: f32 = 128.0;
 
 /// Heights in the side panel. The portrait shrinks before the model drops below its floor.
 struct PaneLayout {
@@ -207,30 +206,6 @@ fn pane_content(
         )
         .truncate(),
     );
-    let has_model = app
-        .pilot_list
-        .iter()
-        .find(|pilot| pilot.name.to_lowercase() == key)
-        .and_then(Pilot::model)
-        .is_some();
-    ui.horizontal(|ui| {
-        ui.spacing_mut().item_spacing.x = 8.0;
-        if ui
-            .add_enabled(has_model, egui::Button::new(text::contact_sheet()))
-            .on_hover_text(text::contact_sheet_hover())
-            .clicked()
-        {
-            actions.push(Action::ContactSheet);
-        }
-        let pending = app.sheets.queued_or_running();
-        if pending > 0 {
-            ui.label(
-                RichText::new(format!("{} {pending}", text::sheet_queue()))
-                    .size(11.0)
-                    .color(pal.dim),
-            );
-        }
-    });
     ui.add_space(8.0);
 
     section_header(ui, text::background(), "pilot.json");
@@ -333,22 +308,22 @@ mod tests {
         assert_eq!(short.slot_h, MIN_IMAGE_HEIGHT + 2.0 * portrait::SLOT_PAD);
         assert_eq!(short.model_h, MIN_MODEL_HEIGHT);
         assert_eq!(short.text_h, MIN_TEXT_HEIGHT);
-        assert_eq!(total(&short), 490.0);
+        assert_eq!(total(&short), 454.0);
     }
 
     #[test]
     fn a_missing_portrait_gives_its_extra_room_to_the_model() {
         let with_image = PaneLayout::new(500.0, true);
-        let without = PaneLayout::new(510.0, false);
+        let without = PaneLayout::new(500.0, false);
         assert!(!without.scrolls);
         assert_eq!(without.slot_h, portrait::MESSAGE_SLOT);
-        assert_eq!(total(&without), 510.0);
+        assert_eq!(total(&without), 500.0);
         assert!(without.model_h > with_image.model_h);
 
         let short = PaneLayout::new(300.0, false);
         assert!(short.scrolls);
         assert_eq!(short.model_h, MIN_MODEL_HEIGHT);
         assert_eq!(short.text_h, MIN_TEXT_HEIGHT);
-        assert_eq!(total(&short), 502.0);
+        assert_eq!(total(&short), 466.0);
     }
 }

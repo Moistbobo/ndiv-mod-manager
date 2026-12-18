@@ -92,8 +92,8 @@ pub enum Action {
     OverwriteDefaults,
     SaveBackground,
     RevertBackground,
-    /// Open the contact sheet window and queue the selected pilot's sheet so it can be previewed.
-    ContactSheet,
+    /// Open the contact sheet window and queue this pilot's sheet so it can be previewed.
+    ContactSheet(String),
     SaveSheetJpg,
     SelectSheetJob(u64),
     CancelSheetJob(u64),
@@ -833,15 +833,17 @@ enum MenuChoice {
     Edit,
     Open,
     Delete,
+    ContactSheet,
 }
 
 /// The right-click menu of a row. `selected` is how many rows Delete would take. `edit` adds Edit,
-/// greyed out when `false`.
+/// greyed out when `false`. `contact_sheet` adds Generate Contact Sheet, greyed out when `false`.
 fn row_menu(
     response: &egui::Response,
     selected: usize,
     delete_many: fn(usize) -> String,
     edit: Option<bool>,
+    contact_sheet: Option<bool>,
 ) -> Option<MenuChoice> {
     let mut choice = None;
     response.context_menu(|ui| {
@@ -853,6 +855,16 @@ fn row_menu(
                 .clicked()
         {
             choice = Some(MenuChoice::Edit);
+            ui.close();
+        }
+        if let Some(can) = contact_sheet
+            && ui
+                .add_enabled(can, egui::Button::new(text::generate_contact_sheet()))
+                .on_hover_text(text::generate_contact_sheet_hover())
+                .on_disabled_hover_text(text::no_model_file())
+                .clicked()
+        {
+            choice = Some(MenuChoice::ContactSheet);
             ui.close();
         }
         if ui.button(text::open_location()).clicked() {
@@ -1216,6 +1228,7 @@ fn mod_list(app: &mut App, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
                     app.mod_selection.len(),
                     text::delete_mods_menu,
                     Some(can_edit),
+                    None,
                 ) {
                     Some(MenuChoice::Edit) => actions.push(Action::EditMod(mf.id.clone())),
                     Some(MenuChoice::Open) => {
@@ -1224,7 +1237,7 @@ fn mod_list(app: &mut App, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
                     Some(MenuChoice::Delete) => {
                         actions.push(Action::AskDelete(Tab::Mods, app.mod_selection.keys()));
                     }
-                    None => {}
+                    Some(MenuChoice::ContactSheet) | None => {}
                 }
             }
             if shown.is_empty() && !app.mods.is_empty() {

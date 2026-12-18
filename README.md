@@ -130,26 +130,29 @@ Click a pilot to open the side panel:
 - **Profile image** shows `portrait.png` from the pilot's folder.
 - **Model** is a 3D preview. Drag to rotate, scroll to zoom, right-drag to move, and double-click to
   reset.
-- **Contact sheet** makes a shareable JPG of the model with a fixed 3×3 grid of nine angles
-  spaced around it (0° to 320°, a full 360° turn) and a band of statistics: triangles, source
-  vertices, materials, textures, dimensions, and file size. Each angle has a fixed pose from the
-  modding kit's shared `UAL1_Standard.glb`, so every contact sheet uses the same angle-pose pairs:
-  0° `Idle_Loop`, 40° `Walk_Loop`, 80° `Jog_Fwd_Loop`, 120° `Jump_Loop`, 160° `Dance_Loop`,
-  200° `Crouch_Idle_Loop`, 240° `Sitting_Idle_Loop`, 280° `Pistol_Aim_Neutral`, and
-  320° `Sword_Attack`. Without the library or a compatible skeleton, all nine angles use the
-  rest pose. Morph targets stay in their default shape.
-  - Clicking **Contact sheet** renders the sheet in the background and opens a preview. Once it is
-    ready, **Save JPG…** asks where to save it (suggesting `<pilot> contact sheet.jpg`). Nothing is
-    written into the pilot's folder or anywhere else until you save it.
+- **Background** is the text the game's AI chat reads. **Save** needs the game closed.
+
+Right-click the pilot row and choose **Generate Contact Sheet**:
+
+- **Generate Contact Sheet** makes a shareable JPG of the model with a fixed 3×3 grid of nine
+  angles spaced around it (0° to 320°, a full 360° turn) and a band of statistics: triangles,
+  source vertices, materials, textures, dimensions, and file size. Each angle has a fixed pose
+  from the modding kit's shared `UAL1_Standard.glb`, so every contact sheet uses the same
+  angle-pose pairs: 0° `Idle_Loop`, 40° `Walk_Loop`, 80° `Jog_Fwd_Loop`, 120° `Jump_Loop`,
+  160° `Dance_Loop`, 200° `Crouch_Idle_Loop`, 240° `Sitting_Idle_Loop`,
+  280° `Pistol_Aim_Neutral`, and 320° `Sword_Attack`. Without the library or a compatible
+  skeleton, all nine angles use the rest pose. Morph targets stay in their default shape.
+  - Choosing **Generate Contact Sheet** renders the sheet in the background and opens a preview.
+    Once it is ready, **Save JPG…** asks where to save it (suggesting `<pilot> contact sheet.jpg`).
+    Nothing is written into the pilot's folder or anywhere else until you save it.
   - One sheet renders at a time; switching pilots or tabs does not stop it. Pending jobs can be
     removed, a running job can be cancelled, and failed jobs can be retried. **Clear finished**
-    releases stored sheets. Clicking **Contact sheet** again while a finished sheet is still
-    current reuses it without rendering it again.
-  - If the model or animation library changes, its old sheet is marked as stale. Click **Contact
-    sheet** again, then save it to refresh the file.
+    releases stored sheets. Choosing **Generate Contact Sheet** again while a finished sheet is
+    still current reuses it without rendering it again.
+  - If the model or animation library changes, its old sheet is marked as stale. Choose
+    **Generate Contact Sheet** again, then save it to refresh the file.
   - Everything is rendered inside the manager with the preview's shaders and the fonts the window
     already uses. Blender or another external tool is not needed.
-- **Background** is the text the game's AI chat reads. **Save** needs the game closed.
 
 To update a model, put the new `name.glb` beside the pilot's `name\` folder, then untick and tick
 it.
