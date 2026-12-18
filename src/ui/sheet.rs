@@ -1,6 +1,6 @@
-//! Generates a contact sheet in a worker thread: draws nine orbit angles, each with a fixed,
-//! different UAL1 pose, with the preview's shader into an off-screen wgpu target, then composes
-//! the poster and text on the CPU and encodes it as JPG.
+//! Generates a contact sheet in a worker thread: draws nine orbit angles of the model in its rest
+//! pose with the preview's shader into an off-screen wgpu target, then composes the poster and
+//! text on the CPU and encodes it as JPG.
 
 use std::path::PathBuf;
 use std::sync::mpsc;
@@ -10,7 +10,7 @@ use eframe::wgpu;
 use eframe::wgpu::util::DeviceExt;
 use glam::camera::rh::{proj, view};
 use glam::{Quat, Vec3};
-use ndiv_mod_manager::model::{self, AnimationLibrary, Model, Pose, Source, Texture, Vertex};
+use ndiv_mod_manager::model::{self, Model, Pose, Source, Texture, Vertex};
 use ndiv_mod_manager::text;
 
 use super::preview::{FOV_Y, Pipeline};
@@ -61,9 +61,7 @@ pub struct SheetRequest {
     pub key: String,
     pub pilot: String,
     pub source: Source,
-    pub library: Option<PathBuf>,
     pub fingerprint: Fingerprint,
-    pub library_fingerprint: Option<Fingerprint>,
 }
 
 #[derive(Debug, Clone)]
@@ -102,24 +100,9 @@ struct Plan {
     subtitle: String,
 }
 
-/// How many poses fill the grid: nine evenly spaced steps around the model, each with its own
-/// pose, so every sheet shows the same full turn.
+/// How many views fill the grid: nine evenly spaced steps around the model, so every sheet shows
+/// the same full turn.
 pub const SHEET_VIEWS: usize = 9;
-
-/// The fixed UAL1 pose for each grid position, in angle order (0° through 320°). Fractions are
-/// positions within each clip chosen for a clear, distinctive silhouette. Every sheet uses this
-/// exact angle-pose pairing, whichever pilot is selected.
-const POSE_TABLE: [(&str, f32); SHEET_VIEWS] = [
-    ("Idle_Loop", 0.5),
-    ("Walk_Loop", 0.25),
-    ("Jog_Fwd_Loop", 0.625),
-    ("Jump_Loop", 0.75),
-    ("Dance_Loop", 0.25),
-    ("Crouch_Idle_Loop", 0.5),
-    ("Sitting_Idle_Loop", 0.5),
-    ("Pistol_Aim_Neutral", 0.0),
-    ("Sword_Attack", 0.375),
-];
 
 fn angle(index: usize) -> (usize, f32) {
     let step = std::f32::consts::TAU / SHEET_VIEWS as f32;
@@ -144,47 +127,7 @@ fn rest_pose(model: &Model) -> Pose {
     }
 }
 
-fn plan_sheet(
-    asset: &model::Asset,
-    library: Option<&AnimationLibrary>,
-    cancelled: &dyn Fn() -> bool,
-) -> Result<Plan, GenerateError> {
-    let rig = asset.rig.as_ref();
-    // The shared UAL library gives every sheet the same nine angle-pose pairs. If any table clip
-    // is missing, or the library or skeleton is unavailable, fall back to the rest pose.
-    if let (Some(library), Some(rig)) = (library, rig)
-        && rig.retargets(library)
-    {
-        let library_clips = library.clips();
-        let indices: Option<Vec<usize>> = POSE_TABLE
-            .iter()
-            .map(|&(name, _)| library_clips.iter().position(|clip| clip.name == name))
-            .collect();
-        if let Some(indices) = indices {
-            let mut poses = Vec::with_capacity(SHEET_VIEWS);
-            let mut tiles = Vec::with_capacity(SHEET_VIEWS);
-            for (i, (&(name, at), &clip_index)) in POSE_TABLE.iter().zip(&indices).enumerate() {
-                if cancelled() {
-                    return Err(GenerateError::Cancelled);
-                }
-                let t = library_clips[clip_index].duration.max(0.0) * at;
-                let pose = library
-                    .pose(rig, clip_index, t, None)
-                    .map_err(GenerateError::Failed)?;
-                poses.push(pose);
-                let (degrees, yaw) = angle(i);
-                tiles.push(TilePlan {
-                    label: format!("{degrees}°  ·  {name}"),
-                    shot: shot(yaw),
-                });
-            }
-            return Ok(Plan {
-                tiles,
-                poses,
-                subtitle: text::sheet_fixed_poses(SHEET_VIEWS),
-            });
-        }
-    }
+fn plan_sheet(asset: &model::Asset) -> Plan {
     let rest = rest_pose(&asset.model);
     let tiles = (0..SHEET_VIEWS)
         .map(|i| {
@@ -195,11 +138,11 @@ fn plan_sheet(
             }
         })
         .collect();
-    Ok(Plan {
+    Plan {
         tiles,
         poses: vec![rest; SHEET_VIEWS],
         subtitle: text::sheet_views_subtitle(SHEET_VIEWS),
-    })
+    }
 }
 
 /// Generates one sheet. `progress` and `cancelled` may be called from this worker thread.
@@ -218,11 +161,7 @@ pub fn generate(
     if cancelled() {
         return Err(GenerateError::Cancelled);
     }
-    let library = request
-        .library
-        .as_deref()
-        .and_then(|path| model::load_animation_library(path).ok());
-    let plan = plan_sheet(&asset, library.as_ref(), &cancelled)?;
+    let plan = plan_sheet(&asset);
     let model = &asset.model;
     let file_len = std::fs::metadata(request.source.file())
         .map(|m| m.len())
@@ -955,72 +894,6 @@ pub(super) mod test_support {
         out.extend(bin);
         out
     }
-
-    /// A meshless library with every clip named in `POSE_TABLE` on the `joint` bone. Each clip
-    /// holds the joint at its own fixed offset, so its pose is distinct from every other one.
-    pub fn library_glb() -> Vec<u8> {
-        let mut bin = Vec::new();
-        for t in [0.0_f32, 2.0] {
-            bin.extend(t.to_le_bytes());
-        }
-        let mut views = vec![r#"{"buffer": 0, "byteOffset": 0, "byteLength": 8}"#.to_owned()];
-        let mut accessors = vec![
-            r#"{"bufferView": 0, "componentType": 5126, "count": 2, "type": "SCALAR",
-                "min": [0.0], "max": [2.0]}"#
-                .to_owned(),
-        ];
-        let mut animations = Vec::new();
-        for (index, (name, _)) in POSE_TABLE.iter().enumerate() {
-            let offset = bin.len();
-            let x = index as f32 + 1.0;
-            for _ in 0..2 {
-                for f in [x, 0.0, 0.0] {
-                    bin.extend(f.to_le_bytes());
-                }
-            }
-            views.push(format!(
-                r#"{{"buffer": 0, "byteOffset": {offset}, "byteLength": 24}}"#
-            ));
-            accessors.push(format!(
-                r#"{{"bufferView": {}, "componentType": 5126, "count": 2, "type": "VEC3"}}"#,
-                index + 1
-            ));
-            animations.push(format!(
-                r#"{{"name": "{name}",
-                    "samplers": [{{"input": 0, "output": {}, "interpolation": "STEP"}}],
-                    "channels": [{{"sampler": 0, "target": {{"node": 0, "path": "translation"}}}}]}}"#,
-                index + 1
-            ));
-        }
-        let json = format!(
-            r#"{{
-            "asset": {{"version": "2.0"}},
-            "scene": 0, "scenes": [{{"nodes": [0]}}],
-            "nodes": [{{"name": "joint"}}],
-            "buffers": [{{"byteLength": {len}}}],
-            "bufferViews": [{views}],
-            "accessors": [{accessors}],
-            "animations": [{animations}]
-        }}"#,
-            len = bin.len(),
-            views = views.join(", "),
-            accessors = accessors.join(", "),
-            animations = animations.join(", "),
-        );
-        let mut json = json.into_bytes();
-        json.resize(json.len().next_multiple_of(4), b' ');
-        let total = 12 + 8 + json.len() + 8 + bin.len();
-        let mut out = b"glTF".to_vec();
-        out.extend(2_u32.to_le_bytes());
-        out.extend((total as u32).to_le_bytes());
-        out.extend((json.len() as u32).to_le_bytes());
-        out.extend(b"JSON");
-        out.extend(json);
-        out.extend((bin.len() as u32).to_le_bytes());
-        out.extend(b"BIN\0");
-        out.extend(bin);
-        out
-    }
 }
 
 #[cfg(test)]
@@ -1045,8 +918,6 @@ mod tests {
             pilot: "Tester テスト".into(),
             fingerprint: Fingerprint::of(&source),
             source,
-            library: None,
-            library_fingerprint: None,
         };
         let progress = RefCell::new(Vec::new());
         let output = generate(
@@ -1078,52 +949,31 @@ mod tests {
     }
 
     #[test]
-    fn each_angle_gets_a_distinct_pose_from_the_library() {
-        let dir = tempfile::tempdir().unwrap();
-        let pilot = dir.path().join("slide.glb");
-        let library_path = dir.path().join("ual.glb");
-        std::fs::write(&pilot, animated_triangle_glb()).unwrap();
-        std::fs::write(&library_path, library_glb()).unwrap();
-        let asset = model::load_asset(&Source::File(pilot)).unwrap();
-        let library = model::load_animation_library(&library_path).unwrap();
-
-        let plan = plan_sheet(&asset, Some(&library), &|| false).unwrap();
-        assert_eq!(plan.tiles.len(), SHEET_VIEWS);
-        assert_eq!(plan.poses.len(), SHEET_VIEWS);
-        assert!(plan.subtitle.contains("fixed UAL1"));
-
-        // Every grid position uses the same fixed angle-clip pair.
-        let step = std::f32::consts::TAU / SHEET_VIEWS as f32;
-        for (i, (tile, &(clip, _))) in plan.tiles.iter().zip(&POSE_TABLE).enumerate() {
-            assert_eq!(tile.label, format!("{}°  ·  {clip}", i * 40));
-            let expected = -(i as f32) * step;
-            assert!((tile.shot.yaw - expected).abs() < 1e-5);
-            assert_eq!(tile.shot.pitch, plan.tiles[0].shot.pitch);
-        }
-        assert_eq!(plan.tiles[0].label, "0°  ·  Idle_Loop");
-        assert_eq!(plan.tiles[8].label, "320°  ·  Sword_Attack");
-
-        // Every tile also has its own pose.
-        for (i, a) in plan.poses.iter().enumerate() {
-            for b in plan.poses.iter().skip(i + 1) {
-                assert_ne!(a.vertices, b.vertices, "poses {i} and another repeat");
-            }
-        }
-    }
-
-    #[test]
-    fn without_the_library_every_angle_uses_the_rest_pose() {
+    fn every_angle_uses_the_rest_pose_even_when_the_model_has_clips() {
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join("slide.glb");
         std::fs::write(&path, animated_triangle_glb()).unwrap();
         let asset = model::load_asset(&Source::File(path)).unwrap();
-        let rest = plan_sheet(&asset, None, &|| false).unwrap();
-        assert_eq!(rest.tiles[0].label, "0°");
-        assert_eq!(rest.tiles[8].label, "320°");
+        let plan = plan_sheet(&asset);
+        assert_eq!(plan.tiles.len(), SHEET_VIEWS);
+        assert_eq!(plan.poses.len(), SHEET_VIEWS);
+        assert!(plan.subtitle.contains("views around"));
+
+        let step = std::f32::consts::TAU / SHEET_VIEWS as f32;
+        for (i, tile) in plan.tiles.iter().enumerate() {
+            assert_eq!(tile.label, format!("{}°", i * 40));
+            let expected = -(i as f32) * step;
+            assert!((tile.shot.yaw - expected).abs() < 1e-5);
+            assert_eq!(tile.shot.pitch, plan.tiles[0].shot.pitch);
+        }
+        assert_eq!(plan.tiles[0].label, "0°");
+        assert_eq!(plan.tiles[8].label, "320°");
+
+        let rest = rest_pose(&asset.model);
         assert!(
-            rest.poses
+            plan.poses
                 .iter()
-                .all(|pose| pose.vertices == rest.poses[0].vertices)
+                .all(|pose| pose.vertices == rest.vertices && pose.indices == rest.indices)
         );
     }
 
@@ -1138,8 +988,6 @@ mod tests {
             pilot: "Tester".into(),
             fingerprint: Fingerprint::of(&source),
             source,
-            library: None,
-            library_fingerprint: None,
         };
         let result = generate(device, queue, &request, |_| {}, || true);
         assert!(matches!(result, Err(GenerateError::Cancelled)));

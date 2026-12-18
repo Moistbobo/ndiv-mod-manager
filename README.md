@@ -136,12 +136,9 @@ Right-click the pilot row and choose **Generate Contact Sheet**:
 
 - **Generate Contact Sheet** makes a shareable JPG of the model with a fixed 3×3 grid of nine
   angles spaced around it (0° to 320°, a full 360° turn) and a band of statistics: triangles,
-  source vertices, materials, textures, dimensions, and file size. Each angle has a fixed pose
-  from the modding kit's shared `UAL1_Standard.glb`, so every contact sheet uses the same
-  angle-pose pairs: 0° `Idle_Loop`, 40° `Walk_Loop`, 80° `Jog_Fwd_Loop`, 120° `Jump_Loop`,
-  160° `Dance_Loop`, 200° `Crouch_Idle_Loop`, 240° `Sitting_Idle_Loop`,
-  280° `Pistol_Aim_Neutral`, and 320° `Sword_Attack`. Without the library or a compatible
-  skeleton, all nine angles use the rest pose. Morph targets stay in their default shape.
+  source vertices, materials, textures, dimensions, and file size. Every angle shows the model in
+  its resting T/A pose, with no animation applied, so models that do not work with the shared
+  animation clips still produce a clean sheet. Morph targets stay in their default shape.
   - Choosing **Generate Contact Sheet** renders the sheet in the background and opens a preview.
     Once it is ready, **Save JPG…** asks where to save it (suggesting `<pilot> contact sheet.jpg`).
     Nothing is written into the pilot's folder or anywhere else until you save it.
@@ -149,8 +146,8 @@ Right-click the pilot row and choose **Generate Contact Sheet**:
     removed, a running job can be cancelled, and failed jobs can be retried. **Clear finished**
     releases stored sheets. Choosing **Generate Contact Sheet** again while a finished sheet is
     still current reuses it without rendering it again.
-  - If the model or animation library changes, its old sheet is marked as stale. Choose
-    **Generate Contact Sheet** again, then save it to refresh the file.
+  - If the model changes, its old sheet is marked as stale. Choose **Generate Contact Sheet**
+    again, then save it to refresh the file.
   - Everything is rendered inside the manager with the preview's shaders and the fonts the window
     already uses. Blender or another external tool is not needed.
 

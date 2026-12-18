@@ -421,7 +421,7 @@ fixed! {
     // Contact sheets: window, queue and poster.
     contact_sheet: "Contact sheet", "联系表", "聯絡表", "コンタクトシート";
     generate_contact_sheet: "Generate Contact Sheet", "生成联系表", "產生聯絡表", "コンタクトシートを生成";
-    generate_contact_sheet_hover: "Generate a 360° contact sheet with a different pose at every angle, then preview it before saving", "生成每个角度姿势都不同的 360° 联系表，并在保存前预览", "產生每個角度姿勢都不同的 360° 聯絡表，並在儲存前預覽", "角度ごとに違うポーズの 360° コンタクトシートを作成し、保存前にプレビューします";
+    generate_contact_sheet_hover: "Generate a 360° contact sheet of the model in its rest pose, then preview it before saving", "生成模型静止姿势的 360° 联系表，并在保存前预览", "產生模型靜止姿勢的 360° 聯絡表，並在儲存前預覽", "モデルをレストポーズのまま 360° コンタクトシートにし、保存前にプレビューします";
     sheet_save_jpg: "Save JPG…", "保存 JPG…", "儲存 JPG…", "JPG を保存…";
     sheet_queue: "QUEUE", "队列", "佇列", "キュー";
     sheet_no_sheet: "No contact sheet yet.", "还没有联系表。", "還沒有聯絡表。", "コンタクトシートはまだありません。";
@@ -443,7 +443,7 @@ fixed! {
     sheet_export_title: "Save contact sheet as JPG", "保存联系表为 JPG", "儲存聯絡表為 JPG", "コンタクトシートを JPG として保存";
     sheet_no_gpu: "The graphics device is unavailable, so contact sheets cannot be generated right now.", "图形设备不可用，目前无法生成联系表。", "圖形裝置無法使用，目前無法產生聯絡表。", "グラフィックデバイスを利用できないため、現在はコンタクトシートを作成できません。";
     sheet_worker_stopped: "The contact sheet worker stopped unexpectedly.", "联系表生成线程意外停止。", "聯絡表產生執行緒意外停止。", "コンタクトシートの処理が予期せず停止しました。";
-    sheet_stale: "The model or animation changed since this sheet was made. Generate it again, then save it to update the file.", "生成此联系表后模型或动画已更改。请重新生成并保存以更新文件。", "產生此聯絡表後模型或動畫已變更。請重新產生並儲存以更新檔案。", "このシートを作成した後にモデルまたはアニメーションが変更されました。もう一度作成して保存すると更新されます。";
+    sheet_stale: "The model changed since this sheet was made. Generate it again, then save it to update the file.", "生成此联系表后模型已更改。请重新生成并保存以更新文件。", "產生此聯絡表後模型已變更。請重新產生並儲存以更新檔案。", "このシートを作成した後にモデルが変更されました。もう一度作成して保存すると更新されます。";
     sheet_kicker: "CONTACT SHEET", "模型联系表", "模型聯絡表", "コンタクトシート";
     sheet_triangles: "Triangles", "三角形", "三角形", "三角形";
     sheet_vertices: "Vertices", "顶点", "頂點", "頂点";
@@ -558,7 +558,6 @@ filled! {
     sheet_primitives(n: usize): "triangle primitives: {n}", "三角形图元：{n}", "三角形圖元：{n}", "三角形プリミティブ：{n}";
     sheet_images(n: usize): "base-colour images: {n}", "基础颜色贴图：{n}", "基礎顏色貼圖：{n}", "ベースカラー画像：{n}";
     sheet_views_subtitle(n: usize): "{n} views around the model (360°)", "{n} 个环绕模型的视角（360°）", "{n} 個環繞模型的視角（360°）", "モデルを一周する {n} 視点（360°）";
-    sheet_fixed_poses(n: usize): "{n} fixed UAL1 poses, one at each angle (360°)", "{n} 个固定的 UAL1 姿势，每个角度一个（360°）", "{n} 個固定的 UAL1 姿勢，每個角度一個（360°）", "固定の UAL1 ポーズ {n} 個を各角度に 1 つずつ（360°）";
     sheet_status_rendering(done: usize, total: usize): "Rendering view {done}/{total}", "正在渲染视图 {done}/{total}", "正在渲染檢視 {done}/{total}", "ビューを描画中 {done}/{total}";
     sheet_exported(path: &dyn Display): "Contact sheet saved to {path}.", "联系表已保存到 {path}。", "聯絡表已儲存到 {path}。", "コンタクトシートを {path} に保存しました。";
     sheet_export_failed(why: &dyn Display): "The contact sheet could not be saved: {why}", "无法保存联系表：{why}", "無法儲存聯絡表：{why}", "コンタクトシートを保存できません：{why}";

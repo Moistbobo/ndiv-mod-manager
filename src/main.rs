@@ -15,7 +15,7 @@ use ndiv_mod_manager::equipment::{self, Backup, Backups, ManifestEdit};
 use ndiv_mod_manager::limits::Limits;
 use ndiv_mod_manager::link::LinkKind;
 use ndiv_mod_manager::localizations::{self, Localization, LocalizationState, Localizations};
-use ndiv_mod_manager::model::{self, Source};
+use ndiv_mod_manager::model::Source;
 use ndiv_mod_manager::pilots::{Pilot, PilotState, Pilots};
 use ndiv_mod_manager::profiles::Profiles;
 use ndiv_mod_manager::sound;
@@ -1409,9 +1409,8 @@ impl App {
         // The menu can target a selected row other than the one shown in the side panel.
         self.pane.select(key.to_owned());
         self.sync_pane();
-        let library = model::find_animation_library(None, self.config.game_dir.as_deref());
         self.sheets
-            .generate(key, &pilot.name, Source::File(model), library, ctx);
+            .generate(key, &pilot.name, Source::File(model), ctx);
     }
 
     fn export_sheet(&mut self) {
