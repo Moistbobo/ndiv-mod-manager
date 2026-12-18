@@ -420,11 +420,11 @@ fixed! {
 
     // Contact sheets: window, queue and poster.
     contact_sheet: "Contact sheet", "联系表", "聯絡表", "コンタクトシート";
-    contact_sheet_hover: "Generate a 360° contact sheet and save it as JPG", "生成 360° 联系表并保存为 JPG", "產生 360° 聯絡表並儲存為 JPG", "360° のコンタクトシートを作成して JPG で保存します";
+    contact_sheet_hover: "Generate a 360° contact sheet and preview it before saving", "生成 360° 联系表并在保存前预览", "產生 360° 聯絡表並在儲存前預覽", "360° のコンタクトシートを作成して保存前にプレビューします";
     sheet_save_jpg: "Save JPG…", "保存 JPG…", "儲存 JPG…", "JPG を保存…";
     sheet_queue: "QUEUE", "队列", "佇列", "キュー";
     sheet_no_sheet: "No contact sheet yet.", "还没有联系表。", "還沒有聯絡表。", "コンタクトシートはまだありません。";
-    sheet_no_sheet_hint: "Choose a pilot, then save its contact sheet.", "选择驾驶员，然后保存其联系表。", "選擇駕駛員，然後儲存其聯絡表。", "パイロットを選んでコンタクトシートを保存してください。";
+    sheet_no_sheet_hint: "Choose a pilot, then click Contact sheet to preview it.", "选择驾驶员，然后点击联系表进行预览。", "選擇駕駛員，然後點擊聯絡表進行預覽。", "パイロットを選んでコンタクトシートをクリックするとプレビューできます。";
     sheet_queue_empty: "Nothing is queued.", "队列中没有项目。", "佇列中沒有項目。", "キューは空です。";
     sheet_clear_finished: "Clear finished", "清除已完成", "清除已完成", "完了分を消去";
     sheet_remove: "Remove", "移除", "移除", "削除";

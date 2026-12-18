@@ -40,7 +40,7 @@ pub use model_window::ModelWindow;
 pub use pilot_pane::PilotPane;
 pub use player::Player;
 pub use selection::Selection;
-pub use sheet_queue::{SheetQueue, safe_file_stem};
+pub use sheet_queue::SheetQueue;
 use theme::Palette;
 use widgets::{caps_label, paint_badge, paint_check, section_header, status_dot};
 
@@ -92,8 +92,9 @@ pub enum Action {
     OverwriteDefaults,
     SaveBackground,
     RevertBackground,
-    /// Choose where to save the selected pilot's contact sheet, generate it, and write the JPG.
+    /// Open the contact sheet window and queue the selected pilot's sheet so it can be previewed.
     ContactSheet,
+    SaveSheetJpg,
     SelectSheetJob(u64),
     CancelSheetJob(u64),
     RemoveSheetJob(u64),

@@ -1,9 +1,8 @@
 //! The contact sheet queue and its window. At most one job runs: a job holds the single active
 //! slot until its worker thread finishes, is cancelled, or fails, and only then does the next
-//! queued job start. Finished sheets stay in memory as encoded JPG bytes until removed, and are
-//! written to their chosen file automatically.
+//! queued job start. Finished sheets stay in memory as encoded JPG bytes until removed, so the
+//! window can preview them before the user saves one.
 
-use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{Receiver, TryRecvError, channel};
@@ -40,10 +39,6 @@ pub struct Job {
     pub id: JobId,
     pub request: SheetRequest,
     pub status: Status,
-    /// Where the finished JPG is written automatically, if a destination was chosen.
-    pub destination: Option<PathBuf>,
-    /// The result of writing the finished sheet to `destination`.
-    pub saved: Option<Result<PathBuf, String>>,
 }
 
 impl Job {
@@ -187,17 +182,14 @@ impl SheetQueue {
     }
 
     /// Queues the current pilot's fixed nine-view sheet, unless the same model already has a live
-    /// or finished job. `destination` is written as a JPG when the sheet finishes; a current
-    /// finished sheet is written at once instead of rendered again. Returns the immediate save
-    /// result when an existing finished sheet was reused.
+    /// or finished job. Returns the job that now represents it.
     pub fn generate(
         &mut self,
         key: &str,
         pilot: &str,
         source: Source,
-        destination: Option<PathBuf>,
         ctx: &egui::Context,
-    ) -> Option<Result<PathBuf, String>> {
+    ) -> JobId {
         self.open = true;
         self.view_key = Some(key.to_owned());
         let fingerprint = Fingerprint::of(&source);
@@ -219,25 +211,11 @@ impl SheetQueue {
             })
             .map(|job| job.id);
         if let Some(id) = existing {
-            let mut immediate = None;
-            if let Some(job) = self.jobs.iter_mut().find(|job| job.id == id) {
-                job.destination = destination.clone();
-                if matches!(job.status, Status::Finished(_)) {
-                    let result = destination.map(|path| match job.output() {
-                        Some(output) => write_jpg(output, &path),
-                        None => Err(text::sheet_export_failed(&"no finished sheet")),
-                    });
-                    job.saved = result.clone();
-                    immediate = result;
-                } else {
-                    job.saved = None;
-                }
-            }
             self.selected = Some(id);
             self.preview = None;
             self.preview_error = None;
             self.ensure_preview(ctx);
-            return immediate;
+            return id;
         }
         let id = self.next_id;
         self.next_id += 1;
@@ -250,15 +228,13 @@ impl SheetQueue {
                 fingerprint,
             },
             status: Status::Queued,
-            destination,
-            saved: None,
         });
         self.selected = Some(id);
         self.preview = None;
         self.preview_error = None;
         self.start_next(ctx);
         self.ensure_preview(ctx);
-        None
+        id
     }
 
     pub fn select(&mut self, id: JobId, ctx: &egui::Context) {
@@ -308,7 +284,6 @@ impl SheetQueue {
             return;
         }
         job.status = Status::Queued;
-        job.saved = None;
         self.selected = Some(id);
         self.view_key = Some(job.request.key.clone());
         self.preview = None;
@@ -333,6 +308,13 @@ impl SheetQueue {
             self.preview_error = None;
         }
         self.ensure_preview(ctx);
+    }
+
+    /// The selected finished sheet's pilot name and JPG bytes, ready for a save dialog.
+    pub fn selected_export(&self) -> Option<(String, Vec<u8>)> {
+        let job = self.jobs.iter().find(|job| Some(job.id) == self.selected)?;
+        let output = job.output()?;
+        Some((safe_file_stem(&job.request.pilot), output.jpg.clone()))
     }
 
     fn start_next(&mut self, ctx: &egui::Context) {
@@ -400,13 +382,11 @@ impl SheetQueue {
         }
     }
 
-    /// Takes in worker progress and results, starts the next queued job if the slot is free, and
-    /// writes any newly finished sheet to its chosen destination. Returns those save results.
-    pub fn pump(&mut self, ctx: &egui::Context) -> Vec<Result<PathBuf, String>> {
-        let mut notices = Vec::new();
+    /// Takes in worker progress and results, then starts the next queued job if the slot is free.
+    pub fn pump(&mut self, ctx: &egui::Context) {
         let Some(active) = &self.active else {
             self.ensure_preview(ctx);
-            return notices;
+            return;
         };
         let id = active.id;
         let mut events = Vec::new();
@@ -452,20 +432,6 @@ impl SheetQueue {
                         Err(GenerateError::Cancelled) => Status::Cancelled,
                         Err(GenerateError::Failed(message)) => Status::Failed(message),
                     };
-                    if matches!(job.status, Status::Finished(_)) {
-                        if let Some(path) = job.destination.clone() {
-                            let saved = match job.output() {
-                                Some(output) => write_jpg(output, &path),
-                                None => Err(text::sheet_export_failed(&"no finished sheet")),
-                            };
-                            job.saved = Some(saved.clone());
-                            notices.push(saved);
-                        } else {
-                            job.saved = None;
-                        }
-                    } else {
-                        job.saved = None;
-                    }
                 }
             }
         }
@@ -473,7 +439,6 @@ impl SheetQueue {
             self.start_next(ctx);
             self.ensure_preview(ctx);
         }
-        notices
     }
 
     fn ensure_preview(&mut self, ctx: &egui::Context) {
@@ -529,11 +494,6 @@ pub fn safe_file_stem(name: &str) -> String {
     }
 }
 
-fn write_jpg(output: &SheetOutput, path: &Path) -> Result<PathBuf, String> {
-    std::fs::write(path, &output.jpg).map_err(|e| text::sheet_export_failed(&e))?;
-    Ok(path.to_path_buf())
-}
-
 fn status_line(job: &Job) -> String {
     match &job.status {
         Status::Queued => text::sheet_queued().into(),
@@ -566,7 +526,7 @@ pub fn window(app: &App, ctx: &egui::Context, actions: &mut Vec<Action>) {
                     .iter()
                     .find(|pilot| pilot.name.to_lowercase() == key)
             });
-            let can_save = current.is_some_and(|pilot| pilot.model().is_some());
+            let can_save = app.sheets.viewed().and_then(Job::output).is_some();
 
             ui.horizontal(|ui| {
                 let title = current
@@ -577,7 +537,7 @@ pub fn window(app: &App, ctx: &egui::Context, actions: &mut Vec<Action>) {
                     if super::widgets::primary_button(ui, text::sheet_save_jpg(), can_save)
                         .clicked()
                     {
-                        actions.push(Action::ContactSheet);
+                        actions.push(Action::SaveSheetJpg);
                     }
                 });
             });
@@ -746,27 +706,6 @@ fn queue_area(app: &App, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
                             )
                             .wrap(),
                         );
-                        match &job.saved {
-                            Some(Ok(path)) => {
-                                ui.add(
-                                    egui::Label::new(
-                                        RichText::new(text::sheet_exported(&path.display()))
-                                            .size(11.0)
-                                            .color(pal.dim),
-                                    )
-                                    .wrap(),
-                                );
-                            }
-                            Some(Err(why)) => {
-                                ui.add(
-                                    egui::Label::new(
-                                        RichText::new(why).size(11.0).color(pal.danger),
-                                    )
-                                    .wrap(),
-                                );
-                            }
-                            None => {}
-                        }
                         if job.is_stale() {
                             ui.label(
                                 RichText::new(text::sheet_stale())
@@ -824,7 +763,7 @@ mod tests {
     }
 
     #[test]
-    fn jobs_run_one_at_a_time_dedupe_save_and_clear() {
+    fn jobs_run_one_at_a_time_dedupe_preview_export_and_clear() {
         let Some((device, queue)) = headless_gpu() else {
             eprintln!("skipped: no headless wgpu adapter");
             return;
@@ -836,53 +775,26 @@ mod tests {
         std::fs::write(&path_b, triangle_glb()).unwrap();
         let source_a = Source::File(path_a);
         let source_b = Source::File(path_b);
-        let out_a = dir.path().join("a.jpg");
-        let out_b = dir.path().join("b.jpg");
         let ctx = egui::Context::default();
         let mut sheets = SheetQueue::default();
         sheets.set_gpu_for_test(device, queue);
 
-        assert!(
-            sheets
-                .generate(
-                    "tester",
-                    "Tester",
-                    source_a.clone(),
-                    Some(out_a.clone()),
-                    &ctx
-                )
-                .is_none()
-        );
+        let first = sheets.generate("tester", "Tester", source_a.clone(), &ctx);
         // Same model: the live job is selected instead of duplicated.
-        assert!(
-            sheets
-                .generate(
-                    "tester",
-                    "Tester",
-                    source_a.clone(),
-                    Some(out_a.clone()),
-                    &ctx
-                )
-                .is_none()
-        );
+        let again = sheets.generate("tester", "Tester", source_a.clone(), &ctx);
+        assert_eq!(first, again);
         assert_eq!(sheets.jobs().len(), 1);
 
         // Another pilot is a new job, and it waits behind the active one.
-        assert!(
-            sheets
-                .generate("other", "Other", source_b, Some(out_b.clone()), &ctx)
-                .is_none()
-        );
+        let second = sheets.generate("other", "Other", source_b, &ctx);
+        assert_ne!(first, second);
         assert_eq!(sheets.jobs().len(), 2);
         assert!(sheets.jobs()[0].is_running());
         assert!(matches!(sheets.jobs()[1].status, Status::Queued));
 
-        let first_id = sheets.jobs()[0].id;
-        let second_id = sheets.jobs()[1].id;
-        let mut notices = Vec::new();
         let deadline = std::time::Instant::now() + std::time::Duration::from_secs(45);
         loop {
-            notices.extend(sheets.pump(&ctx));
+            sheets.pump(&ctx);
             if sheets.active.is_none()
                 && sheets
                     .jobs()
@@ -894,22 +806,18 @@ mod tests {
             assert!(std::time::Instant::now() < deadline, "jobs did not finish");
             std::thread::sleep(std::time::Duration::from_millis(10));
         }
-        assert_eq!(notices.len(), 2);
-        assert!(notices.iter().all(Result::is_ok));
-        for path in [&out_a, &out_b] {
-            let bytes = std::fs::read(path).unwrap();
-            assert_eq!(&bytes[..3], &[0xFF, 0xD8, 0xFF]);
-        }
-        assert!(sheets.texture(first_id).is_none());
+        assert!(sheets.texture(first).is_none());
         // The second job finished last and is selected, so only its preview is decoded.
-        assert!(sheets.texture(second_id).is_some());
+        assert!(sheets.texture(second).is_some());
+        let (pilot, jpg) = sheets.selected_export().unwrap();
+        assert_eq!(pilot, "Other");
+        assert_eq!(&jpg[..3], &[0xFF, 0xD8, 0xFF]);
 
-        // A finished, up-to-date sheet is reused: a new save writes it without rendering again.
-        let reused = dir.path().join("reused.jpg");
-        let immediate = sheets.generate("tester", "Tester", source_a, Some(reused.clone()), &ctx);
-        assert!(matches!(immediate, Some(Ok(path)) if path == reused));
+        // A finished, up-to-date sheet is reused rather than rendered again.
+        let third = sheets.generate("tester", "Tester", source_a, &ctx);
+        assert_eq!(first, third);
         assert_eq!(sheets.jobs().len(), 2);
-        assert_eq!(&std::fs::read(&reused).unwrap()[..3], &[0xFF, 0xD8, 0xFF]);
+        assert_eq!(sheets.selected_export().unwrap().0, "Tester");
 
         sheets.clear_finished(&ctx);
         assert!(sheets.jobs().is_empty());

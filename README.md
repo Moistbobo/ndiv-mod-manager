@@ -135,14 +135,15 @@ Click a pilot to open the side panel:
   source vertices, materials, textures, dimensions, and file size. Every sheet uses the same nine
   views, so contact sheets are consistent from pilot to pilot. Morph targets stay in their default
   shape.
-  - Clicking **Contact sheet** asks where to save the JPG (suggesting `<pilot> contact sheet.jpg`),
-    then renders and saves it in the background. **Save JPG…** in the contact sheet window does the
-    same. Nothing is written into the pilot's folder by itself.
+  - Clicking **Contact sheet** renders the sheet in the background and opens a preview. Once it is
+    ready, **Save JPG…** asks where to save it (suggesting `<pilot> contact sheet.jpg`). Nothing is
+    written into the pilot's folder or anywhere else until you save it.
   - One sheet renders at a time; switching pilots or tabs does not stop it. Pending jobs can be
     removed, a running job can be cancelled, and failed jobs can be retried. **Clear finished**
-    releases stored sheets. Saving again while a finished sheet is still current reuses it without
-    rendering it again.
-  - If the model changes, its old sheet is marked as stale. Save it again to refresh it.
+    releases stored sheets. Clicking **Contact sheet** again while a finished sheet is still
+    current reuses it without rendering it again.
+  - If the model changes, its old sheet is marked as stale. Click **Contact sheet** again, then
+    save it to refresh the file.
   - Everything is rendered inside the manager with the preview's shaders and the fonts the window
     already uses. Blender or another external tool is not needed.
 - **Background** is the text the game's AI chat reads. **Save** needs the game closed.

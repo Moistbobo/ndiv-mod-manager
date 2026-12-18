@@ -1307,6 +1307,7 @@ impl App {
                 }
             }
             Action::ContactSheet => self.contact_sheet(ctx),
+            Action::SaveSheetJpg => self.export_sheet(),
             Action::SelectSheetJob(id) => self.sheets.select(id, ctx),
             Action::CancelSheetJob(id) => self.sheets.cancel(id),
             Action::RemoveSheetJob(id) => self.sheets.remove(id, ctx),
@@ -1408,7 +1409,15 @@ impl App {
             self.fail(text::no_model_file());
             return;
         };
-        let file_name = text::sheet_export_name(&ui::safe_file_stem(&pilot.name));
+        self.sheets
+            .generate(&key, &pilot.name, Source::File(model), ctx);
+    }
+
+    fn export_sheet(&mut self) {
+        let Some((pilot, jpg)) = self.sheets.selected_export() else {
+            return;
+        };
+        let file_name = text::sheet_export_name(&pilot);
         let Some(path) = rfd::FileDialog::new()
             .set_title(text::sheet_export_title())
             .set_file_name(&file_name)
@@ -1417,24 +1426,13 @@ impl App {
         else {
             return;
         };
-        if let Some(saved) = self.sheets.generate(
-            &key,
-            &pilot.name,
-            Source::File(model),
-            Some(jpg_path(path)),
-            ctx,
-        ) {
-            self.note_sheet_saved(saved);
-        }
-    }
-
-    fn note_sheet_saved(&mut self, saved: Result<PathBuf, String>) {
-        match saved {
-            Ok(path) => {
+        let path = jpg_path(path);
+        match std::fs::write(&path, jpg) {
+            Ok(()) => {
                 log::info!("contact sheet saved to {}", path.display());
                 self.note(text::sheet_exported(&path.display()));
             }
-            Err(e) => self.fail(e),
+            Err(e) => self.fail(text::sheet_export_failed(&e)),
         }
     }
 }
@@ -1504,9 +1502,7 @@ impl eframe::App for App {
             }
         }
 
-        for saved in self.sheets.pump(ui.ctx()) {
-            self.note_sheet_saved(saved);
-        }
+        self.sheets.pump(ui.ctx());
         for action in ui::draw(self, ui) {
             self.act(action, ui.ctx());
         }
