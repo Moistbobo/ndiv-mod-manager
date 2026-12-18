@@ -11,7 +11,7 @@ use ndiv_mod_manager::added::{self, Added};
 use ndiv_mod_manager::config::{self, AppPaths, Config};
 use ndiv_mod_manager::conflict::{self, Conflict};
 use ndiv_mod_manager::deploy::Deployment;
-use ndiv_mod_manager::equipment::{self, Backup, Backups, ManifestEdit};
+use ndiv_mod_manager::equipment::{self, Backup, Backups};
 use ndiv_mod_manager::limits::Limits;
 use ndiv_mod_manager::link::LinkKind;
 use ndiv_mod_manager::localizations::{self, Localization, LocalizationState, Localizations};
@@ -697,14 +697,10 @@ impl App {
         } else {
             Ok(())
         };
-        // A save marks the mod as made for the installed game. A restore is no change of the
-        // user's, so it marks nothing.
-        let saving = matches!(what, ItemWrite::Draft) && (write_file || author.is_some());
-        let edit = ManifestEdit {
-            author: author.as_deref().map(str::trim),
-            game_version: self.game_version.as_deref().filter(|_| saving),
-        };
-        let written = written.and_then(|()| self.backups().edit_manifest(m, edit));
+        let written = written.and_then(|()| match &author {
+            Some(author) => self.backups().set_author(m, author.trim()),
+            None => Ok(()),
+        });
         let done = written.is_ok();
         match written {
             Ok(()) => {
