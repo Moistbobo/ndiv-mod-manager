@@ -1,6 +1,6 @@
 //! The CPU side of a contact sheet: an RGBA canvas and small text rasterizer. Text uses the
 //! manager's built-in faces first, then the same Windows CJK faces the UI falls back to, so an
-//! exported PNG keeps a pilot's name readable in every language the window speaks.
+//! exported JPG keeps a pilot's name readable in every language the window speaks.
 
 use std::path::PathBuf;
 

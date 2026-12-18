@@ -1,6 +1,6 @@
-//! Generates a contact sheet in a worker thread: samples poses or orbit views, draws each tile
-//! with the preview's shader into an off-screen wgpu target, then composes the poster and text
-//! on the CPU and encodes it as PNG.
+//! Generates a contact sheet in a worker thread: draws nine fixed orbit views with the preview's
+//! shader into an off-screen wgpu target, then composes the poster and text on the CPU and
+//! encodes it as JPG.
 
 use std::path::PathBuf;
 use std::sync::mpsc;
@@ -10,7 +10,7 @@ use eframe::wgpu;
 use eframe::wgpu::util::DeviceExt;
 use glam::camera::rh::{proj, view};
 use glam::{Quat, Vec3};
-use ndiv_mod_manager::model::{self, ClipInfo, Model, Pose, Source, Texture, Vertex};
+use ndiv_mod_manager::model::{self, Model, Source, Texture, Vertex};
 use ndiv_mod_manager::text;
 
 use super::preview::{FOV_Y, Pipeline};
@@ -34,16 +34,6 @@ const TEXT: [u8; 4] = [237, 242, 248, 255];
 const DIM: [u8; 4] = [150, 165, 182, 255];
 const FAINT: [u8; 4] = [100, 116, 134, 255];
 const ACCENT: [u8; 4] = [94, 224, 176, 255];
-
-/// What a sheet shows. `Auto` chooses the longest embedded clip, or orbit views when the model
-/// has no clips.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash)]
-pub enum PosePlan {
-    #[default]
-    Auto,
-    Views,
-    Clip(usize),
-}
 
 /// The file facts used to tell whether a finished sheet still matches the model on disk.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -71,14 +61,12 @@ pub struct SheetRequest {
     pub key: String,
     pub pilot: String,
     pub source: Source,
-    pub plan: PosePlan,
     pub fingerprint: Fingerprint,
 }
 
 #[derive(Debug, Clone)]
 pub struct SheetOutput {
-    pub png: Vec<u8>,
-    pub clips: Vec<ClipInfo>,
+    pub jpg: Vec<u8>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -104,180 +92,25 @@ struct Shot {
 struct TilePlan {
     label: String,
     shot: Shot,
-    pose: usize,
 }
 
-struct Plan {
-    tiles: Vec<TilePlan>,
-    poses: Vec<Pose>,
-    clip_name: Option<String>,
-}
+/// How many views fill the grid: nine evenly spaced steps around the model, so every sheet shows
+/// the same full turn from front to back.
+pub const SHEET_VIEWS: usize = 9;
 
-const HERO: Shot = Shot {
-    yaw: 0.55,
-    pitch: 0.10,
-    zoom: 1.0,
-    focus_y: 0.0,
-};
-
-type ViewEntry = (Shot, fn() -> &'static str);
-
-fn orbit_plan() -> Vec<ViewEntry> {
-    vec![
-        (
-            Shot {
-                yaw: 0.0,
-                pitch: 0.06,
+fn view_plan() -> Vec<TilePlan> {
+    let step = std::f32::consts::TAU / SHEET_VIEWS as f32;
+    (0..SHEET_VIEWS)
+        .map(|i| TilePlan {
+            label: format!("{}°", i * (360 / SHEET_VIEWS)),
+            shot: Shot {
+                yaw: -(i as f32) * step,
+                pitch: 0.08,
                 zoom: 1.0,
                 focus_y: 0.0,
             },
-            text::sheet_view_front,
-        ),
-        (
-            Shot {
-                yaw: -0.65,
-                pitch: 0.10,
-                zoom: 1.0,
-                focus_y: 0.0,
-            },
-            text::sheet_view_front_quarter,
-        ),
-        (
-            Shot {
-                yaw: -1.57,
-                pitch: 0.06,
-                zoom: 1.0,
-                focus_y: 0.0,
-            },
-            text::sheet_view_side,
-        ),
-        (
-            Shot {
-                yaw: -2.5,
-                pitch: 0.10,
-                zoom: 1.0,
-                focus_y: 0.0,
-            },
-            text::sheet_view_back_quarter,
-        ),
-        (
-            Shot {
-                yaw: std::f32::consts::PI,
-                pitch: 0.06,
-                zoom: 1.0,
-                focus_y: 0.0,
-            },
-            text::sheet_view_back,
-        ),
-        (
-            Shot {
-                yaw: 0.65,
-                pitch: -0.28,
-                zoom: 0.98,
-                focus_y: 0.0,
-            },
-            text::sheet_view_low,
-        ),
-        (
-            Shot {
-                yaw: 0.5,
-                pitch: 0.55,
-                zoom: 1.0,
-                focus_y: 0.0,
-            },
-            text::sheet_view_high,
-        ),
-        (
-            Shot {
-                yaw: 0.0,
-                pitch: 1.18,
-                zoom: 1.0,
-                focus_y: 0.0,
-            },
-            text::sheet_view_overhead,
-        ),
-        (
-            Shot {
-                yaw: 0.55,
-                pitch: 0.12,
-                zoom: 0.72,
-                focus_y: 0.20,
-            },
-            text::sheet_view_closeup,
-        ),
-    ]
-}
-
-fn plan_sheet(
-    asset: &model::Asset,
-    clips: &[ClipInfo],
-    requested: PosePlan,
-    cancelled: &dyn Fn() -> bool,
-) -> Result<Plan, GenerateError> {
-    let plan = match requested {
-        PosePlan::Auto if !clips.is_empty() => {
-            let longest = clips
-                .iter()
-                .enumerate()
-                .max_by(|(_, a), (_, b)| a.duration.total_cmp(&b.duration))
-                .map_or(0, |(i, _)| i);
-            PosePlan::Clip(longest)
-        }
-        PosePlan::Auto => PosePlan::Views,
-        other => other,
-    };
-    match plan {
-        PosePlan::Clip(index) => {
-            let clip = clips
-                .get(index)
-                .ok_or_else(|| GenerateError::Failed(text::sheet_missing_clip().into()))?;
-            let rig = asset
-                .rig
-                .as_ref()
-                .ok_or_else(|| GenerateError::Failed(text::sheet_missing_clip().into()))?;
-            let mut poses = Vec::with_capacity(9);
-            let mut tiles = Vec::with_capacity(9);
-            for i in 0..9 {
-                if cancelled() {
-                    return Err(GenerateError::Cancelled);
-                }
-                let t = clip.duration * i as f32 / 8.0;
-                let pose = rig.pose(index, t).map_err(GenerateError::Failed)?;
-                poses.push(pose);
-                tiles.push(TilePlan {
-                    label: format!("{}  ·  {:.2}s", clip.name, t),
-                    shot: Shot { ..HERO },
-                    pose: i,
-                });
-            }
-            Ok(Plan {
-                tiles,
-                poses,
-                clip_name: Some(clip.name.clone()),
-            })
-        }
-        PosePlan::Views | PosePlan::Auto => {
-            let rest = Pose {
-                vertices: asset.model.vertices.clone(),
-                indices: asset.model.indices.clone(),
-                min: asset.model.min,
-                max: asset.model.max,
-            };
-            let tiles = orbit_plan()
-                .into_iter()
-                .map(|(shot, label)| TilePlan {
-                    label: label().to_owned(),
-                    shot,
-                    pose: 0,
-                })
-                .collect();
-            Ok(Plan {
-                tiles,
-                poses: vec![rest],
-                clip_name: None,
-            })
-        }
-    }
+        })
+        .collect()
 }
 
 /// Generates one sheet. `progress` and `cancelled` may be called from this worker thread.
@@ -296,27 +129,20 @@ pub fn generate(
     if cancelled() {
         return Err(GenerateError::Cancelled);
     }
-    let clips = asset
-        .rig
-        .as_ref()
-        .map(|rig| rig.clips())
-        .unwrap_or_default();
-    let plan = plan_sheet(&asset, &clips, request.plan, &cancelled)?;
-
+    let model = &asset.model;
     let file_len = std::fs::metadata(request.source.file())
         .map(|m| m.len())
         .unwrap_or(request.fingerprint.len);
-    let mut fit_half = Vec3::splat(1e-3);
-    for pose in &plan.poses {
-        let half = (Vec3::from(pose.max) - Vec3::from(pose.min)) / 2.0;
-        fit_half = fit_half.max(half.max(Vec3::splat(1e-3)));
-    }
+    let half = (Vec3::from(model.max) - Vec3::from(model.min)) / 2.0;
+    let fit_half = half.max(Vec3::splat(1e-3));
+    let center = (Vec3::from(model.min) + Vec3::from(model.max)) / 2.0;
 
-    let gpu = GpuModel::new(&device, &queue, &asset.model).map_err(GenerateError::Failed)?;
+    let gpu = GpuModel::new(&device, &queue, model).map_err(GenerateError::Failed)?;
     let mut canvas = Canvas::new(SHEET_W, SHEET_H, BG);
-    let total = plan.tiles.len();
+    let tiles = view_plan();
+    let total = tiles.len();
     progress(Progress::Rendering { done: 0, total });
-    for (i, tile) in plan.tiles.iter().enumerate() {
+    for (i, tile) in tiles.iter().enumerate() {
         if cancelled() {
             return Err(GenerateError::Cancelled);
         }
@@ -329,14 +155,12 @@ pub fn generate(
             [30, 41, 55],
             [19, 27, 38],
         );
-        let pose = &plan.poses[tile.pose];
-        let center = (Vec3::from(pose.min) + Vec3::from(pose.max)) / 2.0;
         let rgba = gpu
             .render(
                 &device,
                 &queue,
-                &pose.vertices,
-                &pose.indices,
+                &model.vertices,
+                &model.indices,
                 &tile.shot,
                 center,
                 fit_half,
@@ -351,15 +175,16 @@ pub fn generate(
     }
     progress(Progress::Compositing);
     let text = TextRenderer::new();
-    draw_poster_text(&mut canvas, &text, request, &plan, &asset.model, file_len);
+    draw_poster_text(&mut canvas, &text, request, &tiles, model, file_len);
     let rgba = canvas.rgba;
     let image = image::RgbaImage::from_raw(SHEET_W, SHEET_H, rgba)
         .ok_or_else(|| GenerateError::Failed("contact sheet buffer has the wrong size".into()))?;
-    let mut png = Vec::new();
-    image::DynamicImage::ImageRgba8(image)
-        .write_to(&mut std::io::Cursor::new(&mut png), image::ImageFormat::Png)
+    let rgb = image::DynamicImage::ImageRgba8(image).to_rgb8();
+    let mut jpg = Vec::new();
+    image::codecs::jpeg::JpegEncoder::new_with_quality(&mut jpg, 92)
+        .encode_image(&rgb)
         .map_err(|e| GenerateError::Failed(e.to_string()))?;
-    Ok(SheetOutput { png, clips })
+    Ok(SheetOutput { jpg })
 }
 
 fn tile_origin(index: usize) -> (u32, u32) {
@@ -373,7 +198,7 @@ fn draw_poster_text(
     canvas: &mut Canvas,
     text: &TextRenderer,
     request: &SheetRequest,
-    plan: &Plan,
+    tiles: &[TilePlan],
     model: &Model,
     file_len: u64,
 ) {
@@ -384,10 +209,7 @@ fn draw_poster_text(
         .file_name()
         .map(|n| n.to_string_lossy().into_owned())
         .unwrap_or_else(|| request.pilot.clone());
-    let subtitle = match &plan.clip_name {
-        Some(clip) => text::sheet_poses_subtitle(clip, plan.tiles.len()),
-        None => text::sheet_views_subtitle(plan.tiles.len()),
-    };
+    let subtitle = text::sheet_views_subtitle(tiles.len());
 
     // Header.
     text.draw_spaced(
@@ -423,7 +245,7 @@ fn draw_poster_text(
     canvas.fill_rect(MARGIN_X as i32, 172, content_w as i32, 1, [45, 59, 75, 255]);
 
     // Each tile's caption in a dark pill, over the lower-left corner of the view.
-    for (i, tile) in plan.tiles.iter().enumerate() {
+    for (i, tile) in tiles.iter().enumerate() {
         let (x, y) = tile_origin(i);
         let shown: String = tile.label.chars().take(36).collect();
         let tw = text.width(&shown, 17.0, false);
@@ -961,45 +783,14 @@ pub(super) mod test_support {
         .ok()
     }
 
-    /// A small, valid GLB with one coloured triangle and no animations.
+    /// A small, valid GLB with one coloured triangle.
     pub fn triangle_glb() -> Vec<u8> {
-        triangle_glb_with(false)
-    }
-
-    /// The same triangle, sliding two units right over a one-second clip called "Slide".
-    pub fn animated_triangle_glb() -> Vec<u8> {
-        triangle_glb_with(true)
-    }
-
-    fn triangle_glb_with(animate: bool) -> Vec<u8> {
         let mut bin = Vec::new();
         for position in [[0.0_f32, 0.0, 0.0], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0]] {
             for f in position {
                 bin.extend(f.to_le_bytes());
             }
         }
-        let (views, accessors, animations) = if animate {
-            for t in [0.0_f32, 1.0] {
-                bin.extend(t.to_le_bytes());
-            }
-            for x in [0.0_f32, 2.0] {
-                for f in [x, 0.0, 0.0] {
-                    bin.extend(f.to_le_bytes());
-                }
-            }
-            (
-                r#", {"buffer": 0, "byteOffset": 36, "byteLength": 8},
-                    {"buffer": 0, "byteOffset": 44, "byteLength": 24}"#,
-                r#", {"bufferView": 1, "componentType": 5126, "count": 2, "type": "SCALAR",
-                      "min": [0.0], "max": [1.0]},
-                    {"bufferView": 2, "componentType": 5126, "count": 2, "type": "VEC3"}"#,
-                r#", "animations": [{"name": "Slide",
-                    "samplers": [{"input": 1, "output": 2, "interpolation": "LINEAR"}],
-                    "channels": [{"sampler": 0, "target": {"node": 0, "path": "translation"}}]}]"#,
-            )
-        } else {
-            ("", "", "")
-        };
         let json = format!(
             r#"{{
             "asset": {{"version": "2.0"}},
@@ -1008,9 +799,9 @@ pub(super) mod test_support {
             "materials": [{{"pbrMetallicRoughness": {{"baseColorFactor": [0.2, 0.8, 0.5, 1]}}}}],
             "meshes": [{{"primitives": [{{"material": 0, "attributes": {{"POSITION": 0}}}}]}}],
             "buffers": [{{"byteLength": {len}}}],
-            "bufferViews": [{{"buffer": 0, "byteOffset": 0, "byteLength": 36}}{views}],
+            "bufferViews": [{{"buffer": 0, "byteOffset": 0, "byteLength": 36}}],
             "accessors": [{{"bufferView": 0, "componentType": 5126, "count": 3, "type": "VEC3",
-                "min": [0, 0, 0], "max": [1, 1, 0]}}{accessors}]{animations}
+                "min": [0, 0, 0], "max": [1, 1, 0]}}]
         }}"#,
             len = bin.len()
         );
@@ -1052,7 +843,6 @@ mod tests {
             pilot: "Tester テスト".into(),
             fingerprint: Fingerprint::of(&source),
             source,
-            plan: PosePlan::Views,
         };
         let progress = RefCell::new(Vec::new());
         let output = generate(
@@ -1075,36 +865,33 @@ mod tests {
         );
         assert!(steps.contains(&Progress::Rendering { done: 9, total: 9 }));
 
-        let image = image::load_from_memory(&output.png).unwrap();
+        assert_eq!(&output.jpg[..3], &[0xFF, 0xD8, 0xFF]);
+        let image = image::load_from_memory(&output.jpg).unwrap();
         assert_eq!((image.width(), image.height()), (SHEET_W, SHEET_H));
-        assert!(output.clips.is_empty());
         if let Some(sample) = std::env::var_os("NDIV_SHEET_SAMPLE") {
-            std::fs::write(sample, &output.png).unwrap();
+            std::fs::write(sample, &output.jpg).unwrap();
         }
     }
 
     #[test]
-    fn auto_uses_the_embedded_clip_for_its_poses() {
-        let Some((device, queue)) = headless_gpu() else {
-            eprintln!("skipped: no headless wgpu adapter");
-            return;
-        };
-        let dir = tempfile::tempdir().unwrap();
-        let path = dir.path().join("slide.glb");
-        std::fs::write(&path, animated_triangle_glb()).unwrap();
-        let source = Source::File(path);
-        let request = SheetRequest {
-            key: "tester".into(),
-            pilot: "Tester".into(),
-            fingerprint: Fingerprint::of(&source),
-            source,
-            plan: PosePlan::Auto,
-        };
-        let output = generate(device, queue, &request, |_| {}, || false).unwrap();
-        assert_eq!(output.clips.len(), 1);
-        assert_eq!(output.clips[0].name, "Slide");
-        let image = image::load_from_memory(&output.png).unwrap();
-        assert_eq!((image.width(), image.height()), (SHEET_W, SHEET_H));
+    fn every_sheet_uses_nine_distinct_views_around_the_model() {
+        let tiles = view_plan();
+        assert_eq!(tiles.len(), SHEET_VIEWS);
+        let labels: std::collections::BTreeSet<_> = tiles.iter().map(|t| &t.label).collect();
+        assert_eq!(labels.len(), SHEET_VIEWS);
+        assert_eq!(tiles[0].label, "0°");
+        assert_eq!(tiles[8].label, "320°");
+        for tile in &tiles {
+            assert_eq!(tile.shot.pitch, tiles[0].shot.pitch);
+            assert_eq!(tile.shot.zoom, 1.0);
+        }
+        // Each yaw is different, and the last step leaves a full 40° gap back to the first.
+        let step = std::f32::consts::TAU / SHEET_VIEWS as f32;
+        for (i, tile) in tiles.iter().enumerate() {
+            let expected = -(i as f32) * step;
+            assert!((tile.shot.yaw - expected).abs() < 1e-5);
+            assert!((tile.shot.yaw - tiles[(i + 1) % SHEET_VIEWS].shot.yaw).abs() > 0.5);
+        }
     }
 
     #[test]
@@ -1118,7 +905,6 @@ mod tests {
             pilot: "Tester".into(),
             fingerprint: Fingerprint::of(&source),
             source,
-            plan: PosePlan::Auto,
         };
         let result = generate(device, queue, &request, |_| {}, || true);
         assert!(matches!(result, Err(GenerateError::Cancelled)));

@@ -130,18 +130,19 @@ Click a pilot to open the side panel:
 - **Profile image** shows `portrait.png` from the pilot's folder.
 - **Model** is a 3D preview. Drag to rotate, scroll to zoom, right-drag to move, and double-click to
   reset.
-- **Contact sheet** makes a shareable PNG of the model with a 3×3 grid of views or poses and a band
-  of statistics: triangles, source vertices, materials, textures, dimensions, and file size.
-  - When the GLB contains animation clips, **Auto** samples nine poses across its longest clip.
-    Pick another clip, or **Orbit views**, from the pose list. Models without clips use orbit
-    views. Morph targets stay in their default shape.
-  - **Generate** adds the sheet to the queue. One sheet renders at a time; switching pilots or
-    tabs does not stop it. Pending jobs can be removed, a running job can be cancelled, and failed
-    jobs can be retried. **Clear finished** releases stored sheets.
-  - Finished sheets stay in memory until removed or the manager closes, so export the ones you
-    want to keep. **Export PNG…** asks where to save the file and never writes into the pilot's
-    folder by itself.
-  - If the model changes, its old sheet is marked as stale. Generate again to refresh it.
+- **Contact sheet** makes a shareable JPG of the model with a fixed 3×3 grid of nine different
+  views spaced around it (0° to 320°, a full 360° turn) and a band of statistics: triangles,
+  source vertices, materials, textures, dimensions, and file size. Every sheet uses the same nine
+  views, so contact sheets are consistent from pilot to pilot. Morph targets stay in their default
+  shape.
+  - Clicking **Contact sheet** asks where to save the JPG (suggesting `<pilot> contact sheet.jpg`),
+    then renders and saves it in the background. **Save JPG…** in the contact sheet window does the
+    same. Nothing is written into the pilot's folder by itself.
+  - One sheet renders at a time; switching pilots or tabs does not stop it. Pending jobs can be
+    removed, a running job can be cancelled, and failed jobs can be retried. **Clear finished**
+    releases stored sheets. Saving again while a finished sheet is still current reuses it without
+    rendering it again.
+  - If the model changes, its old sheet is marked as stale. Save it again to refresh it.
   - Everything is rendered inside the manager with the preview's shaders and the fonts the window
     already uses. Blender or another external tool is not needed.
 - **Background** is the text the game's AI chat reads. **Save** needs the game closed.

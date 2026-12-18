@@ -1306,18 +1306,12 @@ impl App {
                     self.pane.discard_draft(&key);
                 }
             }
-            Action::ContactSheet => {
-                self.sheets.set_open(true);
-                self.generate_sheet(ctx);
-            }
-            Action::GenerateSheet => self.generate_sheet(ctx),
-            Action::SetSheetPlan(plan) => self.sheets.set_plan(plan),
+            Action::ContactSheet => self.contact_sheet(ctx),
             Action::SelectSheetJob(id) => self.sheets.select(id, ctx),
             Action::CancelSheetJob(id) => self.sheets.cancel(id),
             Action::RemoveSheetJob(id) => self.sheets.remove(id, ctx),
             Action::RetrySheetJob(id) => self.sheets.retry(id, ctx),
             Action::ClearSheetJobs => self.sheets.clear_finished(ctx),
-            Action::ExportSheet => self.export_sheet(),
             Action::CloseContactSheet => self.sheets.close(),
             Action::PickPilotsSource => {
                 if let Some(dir) = rfd::FileDialog::new()
@@ -1398,7 +1392,7 @@ impl App {
         }
     }
 
-    fn generate_sheet(&mut self, ctx: &egui::Context) {
+    fn contact_sheet(&mut self, ctx: &egui::Context) {
         let Some(key) = self.pane.selected.clone() else {
             return;
         };
@@ -1414,31 +1408,52 @@ impl App {
             self.fail(text::no_model_file());
             return;
         };
-        self.sheets
-            .generate(&key, &pilot.name, Source::File(model), ctx);
-    }
-
-    fn export_sheet(&mut self) {
-        let Some((pilot, png)) = self.sheets.selected_export() else {
-            return;
-        };
-        let file_name = text::sheet_export_name(&pilot);
+        let file_name = text::sheet_export_name(&ui::safe_file_stem(&pilot.name));
         let Some(path) = rfd::FileDialog::new()
             .set_title(text::sheet_export_title())
             .set_file_name(&file_name)
-            .add_filter("PNG", &["png"])
+            .add_filter("JPG", &["jpg", "jpeg"])
             .save_file()
         else {
             return;
         };
-        match std::fs::write(&path, png) {
-            Ok(()) => {
+        if let Some(saved) = self.sheets.generate(
+            &key,
+            &pilot.name,
+            Source::File(model),
+            Some(jpg_path(path)),
+            ctx,
+        ) {
+            self.note_sheet_saved(saved);
+        }
+    }
+
+    fn note_sheet_saved(&mut self, saved: Result<PathBuf, String>) {
+        match saved {
+            Ok(path) => {
                 log::info!("contact sheet saved to {}", path.display());
                 self.note(text::sheet_exported(&path.display()));
             }
-            Err(e) => self.fail(text::sheet_export_failed(&e)),
+            Err(e) => self.fail(e),
         }
     }
+}
+
+/// Makes sure a chosen contact-sheet path ends in `.jpg`.
+fn jpg_path(mut path: PathBuf) -> PathBuf {
+    let is_jpg = path
+        .extension()
+        .and_then(|e| e.to_str())
+        .is_some_and(|e| e.eq_ignore_ascii_case("jpg") || e.eq_ignore_ascii_case("jpeg"));
+    if !is_jpg {
+        let mut name = path
+            .file_name()
+            .map(|n| n.to_os_string())
+            .unwrap_or_default();
+        name.push(".jpg");
+        path.set_file_name(name);
+    }
+    path
 }
 
 impl eframe::App for App {
@@ -1489,7 +1504,9 @@ impl eframe::App for App {
             }
         }
 
-        self.sheets.pump(ui.ctx());
+        for saved in self.sheets.pump(ui.ctx()) {
+            self.note_sheet_saved(saved);
+        }
         for action in ui::draw(self, ui) {
             self.act(action, ui.ctx());
         }

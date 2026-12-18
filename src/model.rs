@@ -1,6 +1,6 @@
-//! Reads a `.glb` for the preview and contact sheets. The model is flattened into triangles;
-//! contact sheets can also sample the clips embedded in the file. Morph targets and every
-//! texture but the base color are left out.
+//! Reads a `.glb` for the preview and contact sheets. The model is flattened into triangles and
+//! its skeleton and clips are read for the preview. Morph targets and every texture but the base
+//! color are left out.
 
 use crate::text;
 use std::collections::BTreeSet;
@@ -209,13 +209,13 @@ impl Rig {
         })
     }
 
-    /// Poses the skeleton at `time` seconds into `clip`. A missing clip or bad index is an error
-    /// the sheet can show; partially bad channels are skipped while the clip is read.
+    /// Poses the skeleton at `time` seconds into `clip`. A missing clip or bad index is an error;
+    /// partially bad channels are skipped while the clip is read.
     pub fn pose(&self, clip: usize, time: f32) -> Result<Pose, String> {
         let clip = self
             .clips
             .get(clip)
-            .ok_or_else(|| text::sheet_missing_clip().to_owned())?;
+            .ok_or_else(|| "animation clip is missing".to_owned())?;
         let time = time.clamp(0.0, clip.duration);
         let mut locals: Vec<(Vec3, Quat, Vec3)> = self
             .nodes

@@ -10,7 +10,7 @@ eframe = "0.38.0"
 epaint_default_fonts = "0.38.0"
 glam = "0.34.3"
 gltf = "1.4.1"
-image = { version = "0.25.10", default-features = false, features = ["png"] }
+image = { version = "0.25.10", default-features = false, features = ["png", "jpeg"] }
 junction = "2.1.0"
 log = "0.4.35"
 notify-debouncer-mini = "0.8.0"
