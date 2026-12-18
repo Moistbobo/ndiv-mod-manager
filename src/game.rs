@@ -154,6 +154,10 @@ pub fn installed_version(game_dir: &Path) -> Option<String> {
 /// The first version whose guns read pellets, round speed, reload time, sounds and scope.
 pub const GUN_SETTINGS_SINCE: &str = "0.7.6";
 
+/// From 0.7.8 a two-handed gun may leave out `two_support`, `two_palm` and `two_butt`: it is then
+/// held the way the Type 87 Support is.
+pub const TWO_HAND_HOLD_SINCE: &str = "0.7.8";
+
 pub fn is_older(version: &str, than: &str) -> bool {
     let parts = |v: &str| -> Vec<u32> { v.split('.').map_while(|p| p.parse().ok()).collect() };
     parts(version) < parts(than)
@@ -277,5 +281,7 @@ mod version_tests {
         assert!(is_older("0.7.5", "0.7.6"));
         assert!(!is_older("0.7.6", "0.7.6"));
         assert!(!is_older("0.10", "0.7.6"));
+        assert!(is_older("0.7.7", TWO_HAND_HOLD_SINCE));
+        assert!(!is_older("0.7.8", TWO_HAND_HOLD_SINCE));
     }
 }

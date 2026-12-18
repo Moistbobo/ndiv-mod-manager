@@ -3,10 +3,12 @@
 
 use std::collections::BTreeMap;
 use std::path::Path;
+use std::rc::Rc;
 
 use eframe::egui::{self, Align, Align2, FontId, Layout, RichText, Stroke, vec2};
 use ndiv_mod_manager::equipment::{
-    self, Backup, Backups, Document, Group, ItemRef, Kind, MODES, STATS, StatSpec,
+    self, Backup, Backups, CALIBRE_CHARS, Document, Group, HOLD_POINTS, ItemRef, Kind, MODES,
+    POINT_DECIMALS, PendingSounds, STATS, StatSpec,
 };
 use ndiv_mod_manager::game;
 use ndiv_mod_manager::store::StoreMod;
@@ -20,6 +22,134 @@ use super::widgets::{self, caps_label, paint_badge, section_header};
 use super::{Action, Shown, keyed_row, paint_selected, shown_switch};
 use crate::{App, Confirm};
 
+/// The unsaved state Ctrl+Z returns to: the item's edits and the mod's author draft.
+#[derive(Clone)]
+pub(crate) struct Draft {
+    doc: Document,
+    sounds: PendingSounds,
+    author: Option<String>,
+}
+
+impl Draft {
+    /// Compares sounds by pointer first, so a frame without sound changes doesn't walk the bytes.
+    fn same(&self, other: &Draft) -> bool {
+        self.doc == other.doc
+            && self.author == other.author
+            && self.sounds.len() == other.sounds.len()
+            && self
+                .sounds
+                .iter()
+                .zip(&other.sounds)
+                .all(|((a, x), (b, y))| a == b && (Rc::ptr_eq(x, y) || x == y))
+    }
+}
+
+/// The interaction that made the newest undo step, while it is still going on.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Gesture {
+    Pointer,
+    Text(egui::Id),
+    Other,
+}
+
+/// How many edits one item's undo stack keeps.
+const MAX_UNDO: usize = 50;
+
+/// One item's undo and redo stacks. Every draft in them is unsaved.
+#[derive(Default)]
+struct History {
+    undo: Vec<Draft>,
+    redo: Vec<Draft>,
+    /// The gesture whose step is already at the top of `undo`, so the rest of it is one step.
+    active: Option<Gesture>,
+}
+
+impl History {
+    fn record(&mut self, before: Draft, current: &Draft, ctx: &egui::Context) {
+        let gesture = self.gesture(ctx);
+        self.record_with(before, current, gesture);
+    }
+
+    fn record_discrete(&mut self, before: Draft, current: &Draft) {
+        self.record_with(before, current, Gesture::Other);
+    }
+
+    fn record_with(&mut self, before: Draft, current: &Draft, gesture: Gesture) {
+        // A text field's own undo can put the draft back where the last step started; then that
+        // step has nothing left to do.
+        if self.undone_by_hand(current) {
+            return;
+        }
+        if gesture != Gesture::Other && self.active == Some(gesture) {
+            return;
+        }
+        self.push(before, gesture);
+    }
+
+    fn undone_by_hand(&mut self, current: &Draft) -> bool {
+        if self.undo.last().is_some_and(|top| top.same(current)) {
+            self.undo.pop();
+            self.active = None;
+            true
+        } else {
+            false
+        }
+    }
+
+    fn push(&mut self, before: Draft, gesture: Gesture) {
+        self.redo.clear();
+        self.undo.push(before);
+        if self.undo.len() > MAX_UNDO {
+            self.undo.remove(0);
+        }
+        self.active = (gesture != Gesture::Other).then_some(gesture);
+    }
+
+    fn gesture(&self, ctx: &egui::Context) -> Gesture {
+        if ctx.input(|i| i.pointer.any_down()) {
+            return Gesture::Pointer;
+        }
+        if let Some(id) = ctx.memory(|m| m.focused())
+            && ctx.text_edit_focused()
+        {
+            return Gesture::Text(id);
+        }
+        // The release frame still belongs to the drag that was just ending.
+        if self.active == Some(Gesture::Pointer) && ctx.input(|i| i.pointer.any_released()) {
+            return Gesture::Pointer;
+        }
+        Gesture::Other
+    }
+
+    fn finish(&mut self, ctx: &egui::Context) {
+        let Some(active) = self.active else {
+            return;
+        };
+        let still = match active {
+            Gesture::Pointer => ctx.input(|i| i.pointer.any_down()),
+            Gesture::Text(id) => ctx.memory(|m| m.focused()) == Some(id) && ctx.text_edit_focused(),
+            Gesture::Other => false,
+        };
+        if !still {
+            self.active = None;
+        }
+    }
+
+    fn undo(&mut self, current: Draft) -> Option<Draft> {
+        let previous = self.undo.pop()?;
+        self.redo.push(current);
+        self.active = None;
+        Some(previous)
+    }
+
+    fn redo(&mut self, current: Draft) -> Option<Draft> {
+        let next = self.redo.pop()?;
+        self.undo.push(current);
+        self.active = None;
+        Some(next)
+    }
+}
+
 /// An item file that has been read, with the changes not yet saved.
 pub struct Open {
     /// The file as it was read; a save is refused if it no longer matches.
@@ -28,7 +158,8 @@ pub struct Open {
     pub doc: Document,
     pub backup: Backup,
     /// Sound files picked and not yet saved, by their path in the mod.
-    pub sounds: BTreeMap<String, Vec<u8>>,
+    pub sounds: PendingSounds,
+    history: History,
 }
 
 impl Open {
@@ -102,6 +233,116 @@ impl EditorPane {
     /// Forgets what was read and typed for `item`; the next `sync` reads it again.
     pub fn forget(&mut self, item: &ItemRef) {
         self.open.remove(item);
+    }
+
+    /// The item's unsaved state, for the undo history. `None` when it can't be edited.
+    pub(crate) fn draft(&self, item: &ItemRef) -> Option<Draft> {
+        let open = self.get(item)?;
+        Some(Draft {
+            doc: open.doc.clone(),
+            sounds: open.sounds.clone(),
+            author: self.authors.get(&item.mod_id).cloned(),
+        })
+    }
+
+    /// Records what the page just changed, if anything. A slider drag or one stay in a text field
+    /// is one step.
+    fn record_edit(&mut self, item: &ItemRef, before: Draft, ctx: &egui::Context) {
+        let Some(Ok(open)) = self.open.get_mut(item) else {
+            return;
+        };
+        let current = Draft {
+            doc: open.doc.clone(),
+            sounds: open.sounds.clone(),
+            author: self.authors.get(&item.mod_id).cloned(),
+        };
+        if !before.same(&current) {
+            open.history.record(before, &current, ctx);
+        }
+        open.history.finish(ctx);
+    }
+
+    /// Records a change made outside the page, such as picking a sound file.
+    pub(crate) fn record_change(&mut self, item: &ItemRef, before: Draft) {
+        let author = self.authors.get(&item.mod_id).cloned();
+        let Some(Ok(open)) = self.open.get_mut(item) else {
+            return;
+        };
+        let current = Draft {
+            doc: open.doc.clone(),
+            sounds: open.sounds.clone(),
+            author,
+        };
+        if !before.same(&current) {
+            open.history.record_discrete(before, &current);
+        }
+    }
+
+    /// Steps the item's unsaved state back. Returns whether there was a step to undo.
+    pub fn undo(&mut self, item: &ItemRef) -> bool {
+        let author = self.authors.get(&item.mod_id).cloned();
+        let Some(Ok(open)) = self.open.get_mut(item) else {
+            return false;
+        };
+        let current = Draft {
+            doc: open.doc.clone(),
+            sounds: open.sounds.clone(),
+            author,
+        };
+        let Some(Draft {
+            doc,
+            sounds,
+            author,
+        }) = open.history.undo(current)
+        else {
+            return false;
+        };
+        open.doc = doc;
+        open.sounds = sounds;
+        self.set_author(&item.mod_id, author);
+        true
+    }
+
+    /// Steps the item's unsaved state forward again after an undo.
+    pub fn redo(&mut self, item: &ItemRef) -> bool {
+        let author = self.authors.get(&item.mod_id).cloned();
+        let Some(Ok(open)) = self.open.get_mut(item) else {
+            return false;
+        };
+        let current = Draft {
+            doc: open.doc.clone(),
+            sounds: open.sounds.clone(),
+            author,
+        };
+        let Some(Draft {
+            doc,
+            sounds,
+            author,
+        }) = open.history.redo(current)
+        else {
+            return false;
+        };
+        open.doc = doc;
+        open.sounds = sounds;
+        self.set_author(&item.mod_id, author);
+        true
+    }
+
+    pub fn clear_history(&mut self, item: &ItemRef) {
+        if let Some(Ok(open)) = self.open.get_mut(item) {
+            open.history = History::default();
+        }
+    }
+
+    fn set_author(&mut self, mod_id: &str, author: Option<String>) {
+        match author {
+            Some(author) => {
+                self.authors.insert(mod_id.to_owned(), author);
+            }
+            None => {
+                self.authors.remove(mod_id);
+            }
+        }
     }
 
     /// Drops everything remembered about a deleted mod.
@@ -190,7 +431,8 @@ impl EditorPane {
             doc,
             bytes,
             backup,
-            sounds: BTreeMap::new(),
+            sounds: PendingSounds::new(),
+            history: History::default(),
         });
         self.open.insert(item.clone(), read);
     }
@@ -199,6 +441,10 @@ impl EditorPane {
 const ROW_LABEL_W: f32 = 120.0;
 const VALUE_W: f32 = 76.0;
 const NOTE_W: f32 = 136.0;
+const POINT_W: f32 = 64.0;
+/// The Positioning card is built but hidden: in 0.7.8 testing, changing the hold points did not
+/// give the result the kit describes. Turn this on to try again with a later game version.
+const SHOW_POSITIONING: bool = false;
 const SOUND_NAME_CHARS: usize = 11;
 /// A gun's cards go side by side from this width; under it, each column would crush its sliders.
 const TWO_COLUMNS_FROM: f32 = 900.0;
@@ -321,6 +567,15 @@ pub fn page(app: &mut App, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
         });
         return;
     };
+    let before = app.editor.draft(&item);
+    form(app, ui, actions, &item);
+    if let Some(before) = before {
+        app.editor.record_edit(&item, before, ui.ctx());
+    }
+}
+
+fn form(app: &mut App, ui: &mut egui::Ui, actions: &mut Vec<Action>, item: &ItemRef) {
+    let pal = Palette::of(ui);
     let found = app.mods.iter().find(|m| m.manifest.id == item.mod_id);
     let mod_name = found.map_or(item.mod_id.clone(), |m| m.manifest.name.clone());
     let saved_author = found.map(|m| m.manifest.author.clone());
@@ -333,15 +588,19 @@ pub fn page(app: &mut App, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
         .game_version
         .clone()
         .filter(|v| game::is_older(v, game::GUN_SETTINGS_SINCE));
+    let needs_hold_points = app
+        .game_version
+        .as_deref()
+        .is_some_and(|v| game::is_older(v, game::TWO_HAND_HOLD_SINCE));
     let rpm = app.config.rpm;
     let limits = app.limits.as_ref();
-    let playing = app.player.playing(&item);
+    let playing = app.player.playing(item);
     let no_kit = limits.is_none().then(|| {
         let readme = app.config.game_dir.as_deref().map(game::modding_kit_readme);
         let readme = readme.unwrap_or_else(|| game::modding_kit_readme(Path::new("")));
         text::no_kit(&readme.display())
     });
-    let open = match app.editor.open.get_mut(&item) {
+    let open = match app.editor.open.get_mut(item) {
         Some(Ok(open)) => open,
         Some(Err(why)) => {
             let why = why.clone();
@@ -354,7 +613,7 @@ pub fn page(app: &mut App, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
 
     bar(ui, open, author_dirty, app.model_window.open, actions);
     egui::ScrollArea::vertical()
-        .id_salt(&item)
+        .id_salt(item)
         .auto_shrink(false)
         .show(ui, |ui| {
             egui::Frame::new()
@@ -369,7 +628,7 @@ pub fn page(app: &mut App, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
                     if let Some(text) = &no_kit {
                         note(ui, text, pal.warn);
                     }
-                    header(ui, open, &item, &mod_name, limits);
+                    header(ui, open, item, &mod_name, limits);
                     // Without the mod there is no mod.json to put it in.
                     if let Some(saved) = &saved_author
                         && author_field(ui, &mut author)
@@ -392,7 +651,7 @@ pub fn page(app: &mut App, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
                                 note(ui, &text, pal.warn);
                             }
                             summary(ui, &open.doc, limits);
-                            hands(ui, &mut open.doc);
+                            hands(ui, &mut open.doc, needs_hold_points);
                             gun_cards(ui, open, rpm, limits, playing, actions);
                         }
                         Kind::Shield => {
@@ -453,6 +712,7 @@ fn firing_cards(
     card(ui, text::ammo(), |ui| {
         stat_rows(ui, doc, Group::Ammo, limits)
     });
+    card(ui, text::calibre(), |ui| calibre_row(ui, doc));
 }
 
 /// How it handles and sounds.
@@ -470,6 +730,9 @@ fn feel_cards(
     card(ui, text::fire_control_card(), |ui| {
         fire_control(ui, doc, limits)
     });
+    if SHOW_POSITIONING && doc.two_hand() {
+        card(ui, text::positioning_card(), |ui| positioning(ui, doc));
+    }
     card(ui, text::sounds_card(), |ui| {
         sounds(ui, open, limits, playing, actions)
     });
@@ -990,7 +1253,7 @@ fn either_or(ui: &mut egui::Ui, second: bool, labels: [&str; 2]) -> Option<bool>
 }
 
 /// Above the cards, since it changes what every number left alone defaults to.
-fn hands(ui: &mut egui::Ui, doc: &mut Document) {
+fn hands(ui: &mut egui::Ui, doc: &mut Document, needs_hold_points: bool) {
     let pal = Palette::of(ui);
     ui.horizontal_wrapped(|ui| {
         ui.label(text::held_with());
@@ -1004,9 +1267,68 @@ fn hands(ui: &mut egui::Ui, doc: &mut Document) {
         };
         ui.label(RichText::new(note).color(pal.faint).size(12.0));
     });
-    if doc.two_hand() && !doc.places_second_hand() {
+    if needs_hold_points && doc.two_hand() && !doc.places_second_hand() {
         let text = text::no_second_hand();
         ui.label(RichText::new(text).color(pal.warn).size(12.0));
+    }
+}
+
+/// The calibre the LORE HUD shows for the gun.
+fn calibre_row(ui: &mut egui::Ui, doc: &mut Document) {
+    let set = doc.calibre();
+    ui.horizontal(|ui| {
+        row_label(ui, text::calibre(), text::calibre_help());
+        let mut typed = set.clone().unwrap_or_default();
+        let edit = egui::TextEdit::singleline(&mut typed)
+            .char_limit(CALIBRE_CHARS)
+            .hint_text("36")
+            .desired_width(VALUE_W);
+        if ui.add(edit).on_hover_text(text::calibre_help()).changed() {
+            doc.set_calibre(&typed);
+        }
+        if reset_or_default(ui, set.is_some()) {
+            doc.set_calibre("");
+        }
+    });
+}
+
+/// The hold points of a two-handed gun, a row of x, y and z each.
+fn positioning(ui: &mut egui::Ui, doc: &mut Document) {
+    let pal = Palette::of(ui);
+    ui.label(
+        RichText::new(text::positioning_note())
+            .color(pal.faint)
+            .size(12.0),
+    );
+    for spec in HOLD_POINTS {
+        let set = doc.point(spec.key);
+        ui.horizontal_wrapped(|ui| {
+            row_label(ui, (spec.label)(), (spec.help)());
+            let mut point = set.unwrap_or(spec.start);
+            let mut changed = false;
+            for (axis, name) in point.iter_mut().zip(["x ", "y ", "z "]) {
+                let mut drag = egui::DragValue::new(axis)
+                    .range(-50.0..=50.0)
+                    .max_decimals(usize::from(POINT_DECIMALS))
+                    .speed(0.02)
+                    .prefix(name);
+                if set.is_none() {
+                    drag = drag
+                        .custom_formatter(|_, _| "—".to_owned())
+                        .custom_parser(|typed| typed.trim().parse().ok());
+                }
+                changed |= ui
+                    .add_sized(vec2(POINT_W, 20.0), drag)
+                    .on_hover_text((spec.help)())
+                    .changed();
+            }
+            if changed {
+                doc.set_point(spec.key, Some(point));
+            }
+            if reset_or_default(ui, set.is_some()) {
+                doc.set_point(spec.key, None);
+            }
+        });
     }
 }
 
@@ -1216,4 +1538,150 @@ fn shield(ui: &mut egui::Ui, doc: &mut Document, limits: Option<&Limits>) {
             doc.set_float("block_lift", lift);
         }
     });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn doc(name: &str) -> Document {
+        Document::parse(format!(r#"{{"name":"{name}"}}"#).as_bytes()).unwrap()
+    }
+
+    fn draft(name: &str) -> Draft {
+        Draft {
+            doc: doc(name),
+            sounds: PendingSounds::new(),
+            author: None,
+        }
+    }
+
+    fn item() -> ItemRef {
+        ItemRef {
+            mod_id: "m".into(),
+            kind: Kind::Gun,
+            rel: "data/equipment/guns/g.json".into(),
+        }
+    }
+
+    #[test]
+    fn undo_and_redo_walk_the_steps_and_a_new_edit_clears_redo() {
+        let mut h = History::default();
+        let (a, b, c) = (draft("a"), draft("b"), draft("c"));
+        h.record_with(a.clone(), &b, Gesture::Other);
+        h.record_with(b.clone(), &c, Gesture::Other);
+
+        let previous = h.undo(c.clone()).unwrap();
+        assert!(previous.same(&b));
+        let previous = h.undo(b.clone()).unwrap();
+        assert!(previous.same(&a));
+        assert!(h.undo(a.clone()).is_none());
+
+        let next = h.redo(a.clone()).unwrap();
+        assert!(next.same(&b));
+        let next = h.redo(b.clone()).unwrap();
+        assert!(next.same(&c));
+
+        h.undo(c.clone()).unwrap();
+        let d = draft("d");
+        h.record_with(b.clone(), &d, Gesture::Other);
+        assert!(h.redo.is_empty());
+    }
+
+    #[test]
+    fn a_drag_or_one_stay_in_a_text_field_is_one_step() {
+        let mut h = History::default();
+        let (a, b, c, d) = (draft("a"), draft("b"), draft("c"), draft("d"));
+
+        h.record_with(a.clone(), &b, Gesture::Pointer);
+        h.record_with(b.clone(), &c, Gesture::Pointer);
+        let previous = h.undo(c.clone()).unwrap();
+        assert!(previous.same(&a), "the whole drag is undone at once");
+
+        let field = egui::Id::unique("name");
+        h.record_with(a.clone(), &b, Gesture::Text(field));
+        h.record_with(b.clone(), &c, Gesture::Text(field));
+        let previous = h.undo(c.clone()).unwrap();
+        assert!(previous.same(&a), "typing in one field is one step");
+
+        // A second drag after the first ended is its own step.
+        h.record_with(a.clone(), &b, Gesture::Pointer);
+        h.active = None;
+        h.record_with(b.clone(), &d, Gesture::Pointer);
+        let previous = h.undo(d).unwrap();
+        assert!(previous.same(&b));
+    }
+
+    #[test]
+    fn the_oldest_steps_fall_off_a_full_stack() {
+        let mut h = History::default();
+        let mut before = draft("0");
+        for n in 1..=MAX_UNDO + 10 {
+            let current = draft(&n.to_string());
+            h.record_with(before, &current, Gesture::Other);
+            before = current;
+        }
+        let mut current = before;
+        let mut steps = 0;
+        while let Some(previous) = h.undo(current.clone()) {
+            current = previous;
+            steps += 1;
+        }
+        assert_eq!(steps, MAX_UNDO);
+        assert_eq!(current.doc.text("name"), "10");
+    }
+
+    #[test]
+    fn returning_to_the_step_start_leaves_no_dead_step() {
+        let mut h = History::default();
+        let (a, b) = (draft("a"), draft("b"));
+        h.record_with(a.clone(), &b, Gesture::Other);
+        h.record_with(b, &a, Gesture::Other);
+        assert!(h.undo(a).is_none());
+    }
+
+    #[test]
+    fn undo_restores_the_document_sounds_and_author() {
+        let item = item();
+        let before = Draft {
+            doc: doc("a"),
+            sounds: PendingSounds::from([("a.wav".into(), Rc::new(vec![1, 2, 3]))]),
+            author: None,
+        };
+        let after = Draft {
+            doc: doc("b"),
+            sounds: PendingSounds::new(),
+            author: Some("me".into()),
+        };
+        let mut history = History::default();
+        history.record_with(before.clone(), &after, Gesture::Other);
+
+        let mut pane = EditorPane::default();
+        pane.open.insert(
+            item.clone(),
+            Ok(Open {
+                bytes: b"{}".to_vec(),
+                disk: doc("a"),
+                doc: after.doc.clone(),
+                backup: Backup::Untouched,
+                sounds: after.sounds.clone(),
+                history,
+            }),
+        );
+        pane.authors.insert("m".into(), "me".into());
+
+        assert!(pane.undo(&item));
+        let open = pane.get(&item).unwrap();
+        assert_eq!(open.doc.text("name"), "a");
+        assert_eq!(open.sounds.len(), 1);
+        assert!(pane.author_draft("m").is_none());
+        assert!(!open.dirty());
+
+        assert!(pane.redo(&item));
+        let open = pane.get(&item).unwrap();
+        assert_eq!(open.doc.text("name"), "b");
+        assert!(open.sounds.is_empty());
+        assert_eq!(pane.author_draft("m"), Some("me"));
+        assert!(open.dirty());
+    }
 }
