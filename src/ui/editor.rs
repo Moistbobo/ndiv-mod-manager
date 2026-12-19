@@ -615,10 +615,20 @@ pub fn page(app: &mut App, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
         return;
     };
     let before = app.editor.draft(&item);
-    form(app, ui, actions, &item);
-    if let Some(before) = before {
-        app.editor.record_edit(&item, before, ui.ctx());
-    }
+    item_scope(ui, &item, |ui| {
+        form(app, ui, actions, &item);
+        if let Some(before) = before {
+            app.editor.record_edit(&item, before, ui.ctx());
+        }
+    });
+}
+
+/// Runs an item's page under widget ids of its own. Egui keeps focus, text undo history and
+/// half-typed numbers by widget id; the ids inside a `ScrollArea::id_salt` are not salted, so
+/// without this the next item picked would inherit them from the last one (for example Ctrl+Z
+/// in the calibre field writing the previous gun's calibre into the new one).
+fn item_scope<R>(ui: &mut egui::Ui, item: &ItemRef, add: impl FnOnce(&mut egui::Ui) -> R) -> R {
+    ui.push_id(item, add).inner
 }
 
 fn form(app: &mut App, ui: &mut egui::Ui, actions: &mut Vec<Action>, item: &ItemRef) {
@@ -1730,5 +1740,69 @@ mod tests {
         assert!(open.sounds.is_empty());
         assert_eq!(pane.author_draft("m"), Some("me"));
         assert!(open.dirty());
+    }
+
+    /// Draws one item's calibre field the way the page does: inside `item_scope` and a ScrollArea.
+    fn calibre_page(
+        ctx: &egui::Context,
+        item: &ItemRef,
+        focus: bool,
+        text: &mut String,
+        time: f64,
+        events: Vec<egui::Event>,
+    ) {
+        let input = egui::RawInput {
+            time: Some(time),
+            events,
+            ..Default::default()
+        };
+        let mut out = ctx.run_ui(input, |ui| {
+            item_scope(ui, item, |ui| {
+                egui::ScrollArea::vertical().id_salt(item).show(ui, |ui| {
+                    let edit = egui::TextEdit::singleline(text)
+                        .char_limit(CALIBRE_CHARS)
+                        .hint_text("36");
+                    let response = ui.add(edit);
+                    if focus {
+                        response.request_focus();
+                    }
+                });
+            });
+        });
+        out.textures_delta.clear();
+    }
+
+    #[test]
+    fn picking_another_item_drops_the_last_ones_text_undo() {
+        let first_item = item();
+        let second_item = ItemRef {
+            rel: "data/equipment/guns/other.json".into(),
+            ..item()
+        };
+        let ctx = egui::Context::default();
+        let (mut first, mut second) = (String::new(), String::new());
+        // Focus the first item's calibre field, type 57 and let egui's text undo settle.
+        calibre_page(&ctx, &first_item, true, &mut first, 0.0, vec![]);
+        calibre_page(&ctx, &first_item, true, &mut first, 0.1, vec![]);
+        calibre_page(
+            &ctx,
+            &first_item,
+            false,
+            &mut first,
+            0.2,
+            vec![egui::Event::Text("57".into())],
+        );
+        calibre_page(&ctx, &first_item, false, &mut first, 2.0, vec![]);
+        // Pick the second item, whose field is empty, and press Ctrl+Z.
+        let undo = egui::Event::Key {
+            key: egui::Key::Z,
+            physical_key: Some(egui::Key::Z),
+            pressed: true,
+            repeat: false,
+            modifiers: egui::Modifiers::COMMAND,
+        };
+        calibre_page(&ctx, &second_item, false, &mut second, 2.1, vec![undo]);
+        assert_eq!(first, "57");
+        assert_eq!(second, "", "the second item took the first item's calibre");
     }
 }
