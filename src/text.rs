@@ -259,6 +259,9 @@ fixed! {
 
     // The mod editor.
     preview_model: "Preview model", "预览模型", "預覽模型", "モデルをプレビュー";
+    adjust_in_3d: "Adjust in 3D", "在 3D 中调整", "在 3D 中調整", "3D で調整";
+    adjust_in_3d_help: "Open the model preview and drag the colored arrows to place the alternate fire point.", "打开模型预览，拖动彩色箭头放置副武器发射点。", "開啟模型預覽，拖曳彩色箭頭放置副武器發射點。", "モデルプレビューを開き、色付きの矢印をドラッグして副兵装の発射点を置きます。";
+    point_tool_controls: "  Drag a colored arrow to move the point · drag elsewhere to rotate · right-drag to pan · scroll to zoom", "  拖动彩色箭头移动发射点 · 拖动其他位置旋转 · 右键拖动平移 · 滚轮缩放", "  拖曳彩色箭頭移動發射點 · 拖曳其他位置旋轉 · 右鍵拖曳平移 · 滾輪縮放", "  色付きの矢印をドラッグして点を移動 · 他をドラッグで回転 · 右ドラッグで移動 · スクロールで拡大縮小";
     no_weapon_model: "No .glb to show. The mod may ship only Godot's imported model.", "没有可显示的 .glb。此模组可能只包含 Godot 导入后的模型。", "沒有可顯示的 .glb。此模組可能只包含 Godot 匯入後的模型。", "表示できる .glb がありません。このMODには Godot でインポート済みのモデルしかない可能性があります。";
     play: "Play", "播放", "播放", "再生";
     stop: "Stop", "停止", "停止", "停止";
@@ -330,6 +333,10 @@ fixed! {
     no_second_hand: "This mod doesn't say where the left hand and the shoulder butt go. Check how it looks in the game.", "此模组未指定左手和枪托抵肩的位置。请在游戏中检查外观。", "此模組未指定左手和槍托抵肩的位置。請在遊戲中檢查外觀。", "このMODは左手と銃床の位置を指定していません。ゲーム内で見た目を確認してください。";
     fire_selector: "Fire selector", "射击模式", "射擊模式", "射撃モード";
     fire_selector_help: "The positions the gun's fire selector has.", "枪械快慢机可用的档位。", "槍械快慢機可用的檔位。", "銃のセレクターで選べるモード。";
+    alternate_fire: "Alternate fire", "副武器开火", "副武器開火", "副兵装射撃";
+    alternate_fire_help: "Alternate fire on G. The game gives it to a gun only while points.muzzle2 is in its file. It fires from that point.", "按 G 发射的副武器。只有文件中存在 points.muzzle2 时游戏才会赋予它。炮弹从该点射出。", "按 G 發射的副武器。只有檔案中存在 points.muzzle2 時遊戲才會賦予它。砲彈從該點射出。", "G キーで切り替える副兵装。ファイルに points.muzzle2 があるときだけゲームが付与します。弾はその点から発射されます。";
+    alternate_fire_point: "Alternate fire point", "副武器发射点", "副武器發射點", "副兵装の発射点";
+    alternate_fire_point_help: "Where alternate fire shoots from, in the gun's own frame. It starts at the main muzzle.", "副武器的射出位置，使用枪械自身坐标系。初始位于主炮口。", "副武器的射出位置，使用槍械自身座標系。初始位於主砲口。", "副兵装が発射される位置（銃自身の座標）。最初は主砲口にあります。";
     scope_zoom: "Scope zoom", "瞄准镜倍率", "瞄準鏡倍率", "スコープ倍率";
     scope_help: "1 to 4 zoom levels, 2 to 30. Z steps through them.", "1 到 4 档倍率，每档 2 到 30。按 Z 切换。", "1 到 4 段倍率，每段 2 到 30。按 Z 切換。", "倍率は1～4段階、各2～30。Zキーで切り替えます。";
     remove: "Remove", "移除", "移除", "削除";

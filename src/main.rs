@@ -1263,6 +1263,8 @@ impl App {
             }
             Action::SaveBackground => self.save_background(),
             Action::EditMod(id) => {
+                self.model_window.finish_drag(&mut self.editor);
+                self.model_window.stop_tool();
                 let backups = self.backups();
                 self.editor.show_mod(&id, &self.mods, &backups);
                 self.tab = Tab::Editor;
@@ -1271,11 +1273,22 @@ impl App {
                 }
             }
             Action::SelectItem(item) => {
+                self.model_window.finish_drag(&mut self.editor);
+                self.model_window.stop_tool();
                 let backups = self.backups();
                 self.editor.select(item.clone(), &self.mods, &backups);
                 self.follow_editor_item(&item);
             }
-            Action::ShowModel(open) => self.model_window.open = open,
+            Action::ShowModel(open) => {
+                self.model_window.finish_drag(&mut self.editor);
+                self.model_window.stop_tool();
+                self.model_window.open = open;
+            }
+            Action::AdjustCannonPoint => {
+                self.model_window.finish_drag(&mut self.editor);
+                self.model_window.open = true;
+                self.model_window.adjust_cannon();
+            }
             Action::SaveItem => {
                 self.write_item(ItemWrite::Draft);
             }
