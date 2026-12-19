@@ -166,6 +166,11 @@ pub const HOLD_POINTS: &[PointSpec] = &[
 
 pub const MODES: [&str; 3] = ["AUTO", "SEMI", "BURST"];
 
+/// Where the game fires alternate fire from. Present only when the gun has it.
+pub const MUZZLE2: &str = "muzzle2";
+/// Where a newly enabled alternate fire point starts when the gun has no `muzzle` to copy.
+pub const MUZZLE2_FALLBACK: [f64; 3] = [0.0, 1.0, -4.0];
+
 /// A parsed item file.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Document(Map<String, Value>);
@@ -208,12 +213,15 @@ impl Document {
             .unwrap_or(false)
     }
 
-    /// Whether it has a second barrel, which gives it the 120 mm.
+    /// The point a freshly enabled alternate fire starts from: the main muzzle when the
+    /// gun has one, so it fires from the barrel area until it is moved to the second barrel.
+    pub fn default_muzzle2(&self) -> [f64; 3] {
+        self.point("muzzle").unwrap_or(MUZZLE2_FALLBACK)
+    }
+
+    /// Whether it has a second barrel, which gives it alternate fire.
     pub fn has_cannon(&self) -> bool {
-        self.0
-            .get("points")
-            .and_then(|p| p.get("muzzle2"))
-            .is_some()
+        self.0.get("points").and_then(|p| p.get(MUZZLE2)).is_some()
     }
 
     /// Writes `points.two_hand`. One hand is the game's default, so it is left out.

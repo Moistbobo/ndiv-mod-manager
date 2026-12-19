@@ -70,6 +70,8 @@ pub enum Action {
     SelectItem(ItemRef),
     /// Open or close the window that shows the selected item's model.
     ShowModel(bool),
+    /// Open the model preview with the alternate fire point tool active.
+    AdjustCannonPoint,
     /// Open the mod with this id in the mod editor.
     EditMod(String),
     /// The selected item in the mod editor.

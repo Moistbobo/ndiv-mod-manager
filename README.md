@@ -80,8 +80,8 @@ Change the values, then press **Save** with the game closed.
 You can change:
 
 - **The mod:** author
-- **Guns:** name, description, the 13 `stats`, fire modes, scope zoom, fire and reload sounds, and
-  whether it's held with one hand or two
+- **Guns:** name, description, the 13 `stats`, fire modes, scope zoom, alternate fire, fire and
+  reload sounds, and whether it's held with one hand or two
 - **Shields:** name, description, style, plates, and block lift
 
 **Balance score.** Each gun and shield gets a score from 0.0 to 10.0, to show when one is too strong.
@@ -101,6 +101,15 @@ Good to know:
   manager can't play them.
 - **Preview model** opens a window with the weapon's 3D model. It needs the `.glb`, either in the
   mod or among the game's files in the modding kit.
+- **Alternate fire** in **FIRE CONTROL** adds or removes `points.muzzle2`, which is what gives a
+  gun the alternate fire on G. Turning it on copies the gun's `muzzle` point (or starts at
+  `[0, 1, -4]` when it has none), then the x, y and z fields set it. Turning it off or pressing
+  **Reset** removes the point, so the gun has no alternate fire.
+- **Adjust in 3D** beside the alternate fire point opens the model preview with colored X, Y and Z
+  arrows. Drag an arrow to move that coordinate in the model's own frame, or drag elsewhere to
+  rotate the view. An orange arrow from the point shows the direction alternate fire travels (out
+  of the barrel, along the model's -Z). **Save** writes the result into the item file; the `.glb`
+  is not changed.
 - **Generate Contact Sheet** is in the right-click menu of every item in the Mod Editor's list. It
   renders the same nine-view JPG as a pilot's sheet, previews it in the contact sheet window, and
   suggests `<item> contact sheet.jpg` when saving. It needs the same `.glb` as **Preview model**.

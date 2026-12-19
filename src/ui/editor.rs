@@ -657,6 +657,10 @@ fn form(app: &mut App, ui: &mut egui::Ui, actions: &mut Vec<Action>, item: &Item
         let readme = readme.unwrap_or_else(|| game::modding_kit_readme(Path::new("")));
         text::no_kit(&readme.display())
     });
+    let has_model = app
+        .editor
+        .model_source(item, &app.mods, app.config.game_dir.as_deref())
+        .is_ok_and(|source| source.is_some());
     let open = match app.editor.open.get_mut(item) {
         Some(Ok(open)) => open,
         Some(Err(why)) => {
@@ -709,7 +713,7 @@ fn form(app: &mut App, ui: &mut egui::Ui, actions: &mut Vec<Action>, item: &Item
                             }
                             summary(ui, &open.doc, limits);
                             hands(ui, &mut open.doc, needs_hold_points);
-                            gun_cards(ui, open, rpm, limits, playing, actions);
+                            gun_cards(ui, open, rpm, limits, playing, has_model, actions);
                         }
                         Kind::Shield => {
                             score_card(ui, &open.doc, Kind::Shield, limits);
@@ -733,16 +737,17 @@ fn gun_cards(
     rpm: bool,
     limits: Option<&Limits>,
     playing: Option<&str>,
+    has_model: bool,
     actions: &mut Vec<Action>,
 ) {
     if ui.available_width() < TWO_COLUMNS_FROM {
         firing_cards(ui, &mut open.doc, rpm, limits, actions);
-        feel_cards(ui, open, limits, playing, actions);
+        feel_cards(ui, open, limits, playing, has_model, actions);
         return;
     }
     ui.columns(2, |columns| {
         firing_cards(&mut columns[0], &mut open.doc, rpm, limits, actions);
-        feel_cards(&mut columns[1], open, limits, playing, actions);
+        feel_cards(&mut columns[1], open, limits, playing, has_model, actions);
     });
 }
 
@@ -778,6 +783,7 @@ fn feel_cards(
     open: &mut Open,
     limits: Option<&Limits>,
     playing: Option<&str>,
+    has_model: bool,
     actions: &mut Vec<Action>,
 ) {
     let doc = &mut open.doc;
@@ -785,7 +791,7 @@ fn feel_cards(
         stat_rows(ui, doc, Group::Handling, limits)
     });
     card(ui, text::fire_control_card(), |ui| {
-        fire_control(ui, doc, limits)
+        fire_control(ui, doc, limits, has_model, actions)
     });
     if SHOW_POSITIONING && doc.two_hand() {
         card(ui, text::positioning_card(), |ui| positioning(ui, doc));
@@ -1399,7 +1405,13 @@ fn trimmed(value: f64, decimals: usize) -> String {
     }
 }
 
-fn fire_control(ui: &mut egui::Ui, doc: &mut Document, limits: Option<&Limits>) {
+fn fire_control(
+    ui: &mut egui::Ui,
+    doc: &mut Document,
+    limits: Option<&Limits>,
+    has_model: bool,
+    actions: &mut Vec<Action>,
+) {
     ui.horizontal(|ui| {
         row_label(ui, text::fire_selector(), text::fire_selector_help());
         let set = doc.modes();
@@ -1425,43 +1437,104 @@ fn fire_control(ui: &mut egui::Ui, doc: &mut Document, limits: Option<&Limits>) 
             doc.set_modes(None);
         }
     });
-    if !doc.two_hand() {
-        return;
+    if doc.two_hand() {
+        ui.horizontal_wrapped(|ui| {
+            row_label(ui, text::scope_zoom(), text::scope_help());
+            let set = doc.scope();
+            let mut levels = set.clone().unwrap_or_default();
+            let mut changed = false;
+            let mut remove = None;
+            let range = limits.map_or(0.0..=f64::MAX, |l| l.scope.clone());
+            let most = limits.map_or(usize::MAX, |l| l.scope_levels);
+            for (i, level) in levels.iter_mut().enumerate() {
+                let drag = egui::DragValue::new(level)
+                    .range(range.clone())
+                    .clamp_existing_to_range(false)
+                    .max_decimals(1)
+                    .speed(0.1)
+                    .suffix("×");
+                changed |= ui.add(drag).changed();
+                if ui.small_button("✕").on_hover_text(text::remove()).clicked() {
+                    remove = Some(i);
+                }
+            }
+            if let Some(i) = remove {
+                levels.remove(i);
+                changed = true;
+            }
+            if levels.len() < most && ui.button(text::add_level()).clicked() {
+                let next = levels.last().map_or(5.0, |l| l * 2.0);
+                levels.push(next.min(*range.end()));
+                changed = true;
+            }
+            if changed {
+                doc.set_scope((!levels.is_empty()).then_some(levels));
+            }
+            if reset_or_default(ui, set.is_some()) {
+                doc.set_scope(None);
+            }
+        });
     }
+    alternate_fire(ui, doc, has_model, actions);
+}
+
+/// Alternate fire on G. The game gives it to a gun only when `points.muzzle2` exists.
+fn alternate_fire(
+    ui: &mut egui::Ui,
+    doc: &mut Document,
+    has_model: bool,
+    actions: &mut Vec<Action>,
+) {
+    let set = doc.point(equipment::MUZZLE2);
     ui.horizontal_wrapped(|ui| {
-        row_label(ui, text::scope_zoom(), text::scope_help());
-        let set = doc.scope();
-        let mut levels = set.clone().unwrap_or_default();
-        let mut changed = false;
-        let mut remove = None;
-        let range = limits.map_or(0.0..=f64::MAX, |l| l.scope.clone());
-        let most = limits.map_or(usize::MAX, |l| l.scope_levels);
-        for (i, level) in levels.iter_mut().enumerate() {
-            let drag = egui::DragValue::new(level)
-                .range(range.clone())
-                .clamp_existing_to_range(false)
-                .max_decimals(1)
-                .speed(0.1)
-                .suffix("×");
-            changed |= ui.add(drag).changed();
-            if ui.small_button("✕").on_hover_text(text::remove()).clicked() {
-                remove = Some(i);
+        let mut on = set.is_some();
+        if ui
+            .checkbox(&mut on, text::alternate_fire())
+            .on_hover_text(text::alternate_fire_help())
+            .changed()
+        {
+            if on {
+                let point = doc.default_muzzle2();
+                doc.set_point(equipment::MUZZLE2, Some(point));
+            } else {
+                doc.set_point(equipment::MUZZLE2, None);
             }
         }
-        if let Some(i) = remove {
-            levels.remove(i);
-            changed = true;
+        if reset_or_default(ui, set.is_some()) {
+            doc.set_point(equipment::MUZZLE2, None);
         }
-        if levels.len() < most && ui.button(text::add_level()).clicked() {
-            let next = levels.last().map_or(5.0, |l| l * 2.0);
-            levels.push(next.min(*range.end()));
-            changed = true;
+    });
+    let Some(set) = doc.point(equipment::MUZZLE2) else {
+        return;
+    };
+    ui.horizontal_wrapped(|ui| {
+        row_label(
+            ui,
+            text::alternate_fire_point(),
+            text::alternate_fire_point_help(),
+        );
+        let mut point = set;
+        let mut changed = false;
+        let height = ui.spacing().interact_size.y;
+        for (i, axis) in point.iter_mut().enumerate() {
+            let drag = egui::DragValue::new(axis)
+                .range(-50.0..=50.0)
+                .clamp_existing_to_range(false)
+                .max_decimals(usize::from(POINT_DECIMALS))
+                .speed(0.02)
+                .prefix(["x ", "y ", "z "][i]);
+            changed |= ui.add_sized(vec2(POINT_W, height), drag).changed();
         }
         if changed {
-            doc.set_scope((!levels.is_empty()).then_some(levels));
+            doc.set_point(equipment::MUZZLE2, Some(point));
         }
-        if reset_or_default(ui, set.is_some()) {
-            doc.set_scope(None);
+        if ui
+            .add_enabled(has_model, egui::Button::new(text::adjust_in_3d()))
+            .on_hover_text(text::adjust_in_3d_help())
+            .on_disabled_hover_text(text::no_model_file())
+            .clicked()
+        {
+            actions.push(Action::AdjustCannonPoint);
         }
     });
 }
