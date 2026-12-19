@@ -101,6 +101,9 @@ Good to know:
   manager can't play them.
 - **Preview model** opens a window with the weapon's 3D model. It needs the `.glb`, either in the
   mod or among the game's files in the modding kit.
+- **Generate Contact Sheet** is in the right-click menu of every item in the Mod Editor's list. It
+  renders the same nine-view JPG as a pilot's sheet, previews it in the contact sheet window, and
+  suggests `<item> contact sheet.jpg` when saving. It needs the same `.glb` as **Preview model**.
 - **Overwrite defaults** saves your modified values as the new default: **Restore original** returns
   to them from then on. It asks first and can't be undone.
 - A value marked **default** is left to the game. **Reset** returns a value to that.
@@ -129,6 +132,26 @@ Click a pilot to open the side panel:
 - **Model** is a 3D preview. Drag to rotate, scroll to zoom, right-drag to move, and double-click to
   reset.
 - **Background** is the text the game's AI chat reads. **Save** needs the game closed.
+
+Right-click the pilot row and choose **Generate Contact Sheet** (Mod Editor items have the same
+entry in their list's right-click menu):
+
+- **Generate Contact Sheet** makes a shareable JPG of the model with a fixed 3×3 grid of nine
+  angles spaced around it (0° to 320°, a full 360° turn) and a band of statistics: triangles,
+  source vertices, materials, textures, dimensions, and file size. Every angle shows the model in
+  its resting T/A pose, with no animation applied, so models that do not work with the shared
+  animation clips still produce a clean sheet. Morph targets stay in their default shape.
+  - Choosing **Generate Contact Sheet** renders the sheet in the background and opens a preview.
+    Once it is ready, **Save JPG…** asks where to save it (suggesting `<pilot> contact sheet.jpg`).
+    Nothing is written into the pilot's folder or anywhere else until you save it.
+  - One sheet renders at a time; switching pilots or tabs does not stop it. Pending jobs can be
+    removed, a running job can be cancelled, and failed jobs can be retried. **Clear finished**
+    releases stored sheets. Choosing **Generate Contact Sheet** again while a finished sheet is
+    still current reuses it without rendering it again.
+  - If the model changes, its old sheet is marked as stale. Choose **Generate Contact Sheet**
+    again, then save it to refresh the file.
+  - Everything is rendered inside the manager with the preview's shaders and the fonts the window
+    already uses. Blender or another external tool is not needed.
 
 To update a model, put the new `name.glb` beside the pilot's `name\` folder, then untick and tick
 it.
@@ -264,7 +287,7 @@ the last release as notes, if that version has no release yet.
 | `conflict.rs` | Files replaced by more than one mod |
 | `watch.rs` | Noticing new builds |
 | `config.rs`, `profiles.rs`, `added.rs` | Settings, profiles, and date added |
-| `model.rs` | Reading `.glb` files for the preview |
+| `model.rs` | Reading `.glb` files, model statistics, and embedded animation clips |
 | `text.rs` | All interface text, in each language |
 | `ui/` | The window |
 

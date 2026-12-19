@@ -206,6 +206,7 @@ fn pane_content(
         )
         .truncate(),
     );
+    ui.add_space(8.0);
 
     section_header(ui, text::background(), "pilot.json");
     let on_disk = match &app.pane.record {

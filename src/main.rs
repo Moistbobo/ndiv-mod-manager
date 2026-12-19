@@ -11,10 +11,11 @@ use ndiv_mod_manager::added::{self, Added};
 use ndiv_mod_manager::config::{self, AppPaths, Config};
 use ndiv_mod_manager::conflict::{self, Conflict};
 use ndiv_mod_manager::deploy::Deployment;
-use ndiv_mod_manager::equipment::{self, Backup, Backups};
+use ndiv_mod_manager::equipment::{self, Backup, Backups, ItemRef};
 use ndiv_mod_manager::limits::Limits;
 use ndiv_mod_manager::link::LinkKind;
 use ndiv_mod_manager::localizations::{self, Localization, LocalizationState, Localizations};
+use ndiv_mod_manager::model::Source;
 use ndiv_mod_manager::pilots::{Pilot, PilotState, Pilots};
 use ndiv_mod_manager::profiles::Profiles;
 use ndiv_mod_manager::sound;
@@ -24,7 +25,7 @@ use ndiv_mod_manager::watch::{self, ReadyMod, WatchEvent, Watcher};
 use ndiv_mod_manager::{game, logger};
 
 mod ui;
-use ui::Action;
+use ui::{Action, SheetKey};
 
 /// Which page the window shows.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -119,6 +120,7 @@ fn main() -> eframe::Result {
             ui::theme::apply(&cc.egui_ctx, app.config.theme);
             app.pane.preview.render_state = cc.wgpu_render_state.clone();
             app.model_window.preview.render_state = cc.wgpu_render_state.clone();
+            app.sheets.set_gpu(cc.wgpu_render_state.as_ref());
             app.start_watch(cc.egui_ctx.clone());
             Ok(Box::new(app))
         }),
@@ -163,6 +165,7 @@ struct App {
     pane: ui::PilotPane,
     editor: ui::EditorPane,
     model_window: ui::ModelWindow,
+    sheets: ui::SheetQueue,
     player: ui::Player,
     mod_selection: ui::Selection,
     pilot_selection: ui::Selection,
@@ -246,6 +249,7 @@ impl App {
             pane: ui::PilotPane::default(),
             editor: ui::EditorPane::default(),
             model_window: ui::ModelWindow::default(),
+            sheets: ui::SheetQueue::default(),
             player: ui::Player::default(),
             mod_selection: ui::Selection::default(),
             pilot_selection: ui::Selection::default(),
@@ -1248,18 +1252,28 @@ impl App {
             Action::ConfirmDelete => self.confirm_delete(),
             Action::CancelDelete => self.pending_delete = None,
             Action::SelectPilot(key) => {
-                self.pane.select(key);
+                self.pane.select(key.clone());
                 self.sync_pane();
+                let label = self
+                    .pilot_list
+                    .iter()
+                    .find(|pilot| pilot.name.to_lowercase() == key)
+                    .map_or_else(|| key.clone(), |pilot| pilot.name.clone());
+                self.sheets.follow(&SheetKey::Pilot(key), &label);
             }
             Action::SaveBackground => self.save_background(),
             Action::EditMod(id) => {
                 let backups = self.backups();
                 self.editor.show_mod(&id, &self.mods, &backups);
                 self.tab = Tab::Editor;
+                if let Some(item) = self.editor.selected.clone() {
+                    self.follow_editor_item(&item);
+                }
             }
             Action::SelectItem(item) => {
                 let backups = self.backups();
-                self.editor.select(item, &self.mods, &backups);
+                self.editor.select(item.clone(), &self.mods, &backups);
+                self.follow_editor_item(&item);
             }
             Action::ShowModel(open) => self.model_window.open = open,
             Action::SaveItem => {
@@ -1297,6 +1311,15 @@ impl App {
                     self.pane.discard_draft(&key);
                 }
             }
+            Action::ContactSheet(key) => self.contact_sheet(&key, ctx),
+            Action::ItemContactSheet(item) => self.item_contact_sheet(item, ctx),
+            Action::SaveSheetJpg => self.export_sheet(),
+            Action::SelectSheetJob(id) => self.sheets.select(id, ctx),
+            Action::CancelSheetJob(id) => self.sheets.cancel(id),
+            Action::RemoveSheetJob(id) => self.sheets.remove(id, ctx),
+            Action::RetrySheetJob(id) => self.sheets.retry(id, ctx),
+            Action::ClearSheetJobs => self.sheets.clear_finished(ctx),
+            Action::CloseContactSheet => self.sheets.close(),
             Action::PickPilotsSource => {
                 if let Some(dir) = rfd::FileDialog::new()
                     .set_title(text::choose_pilots_dialog())
@@ -1375,6 +1398,99 @@ impl App {
             self.fail(text::exe_not_there(game::EXE_NAME));
         }
     }
+
+    fn contact_sheet(&mut self, key: &str, ctx: &egui::Context) {
+        let Some(pilot) = self
+            .pilot_list
+            .iter()
+            .find(|pilot| pilot.name.to_lowercase() == key)
+            .cloned()
+        else {
+            return;
+        };
+        let Some(model) = pilot.model() else {
+            self.fail(text::no_model_file());
+            return;
+        };
+        // The menu can target a selected row other than the one shown in the side panel.
+        self.pane.select(key.to_owned());
+        self.sync_pane();
+        self.sheets.generate(
+            &SheetKey::Pilot(key.to_owned()),
+            &pilot.name,
+            Source::File(model),
+            ctx,
+        );
+    }
+
+    /// Follows the selected editor item in the contact sheet window, if it is open.
+    fn follow_editor_item(&mut self, item: &ItemRef) {
+        let label = self.editor.item_name(item).to_owned();
+        self.sheets.follow(&SheetKey::item(item), &label);
+    }
+
+    fn item_contact_sheet(&mut self, item: ItemRef, ctx: &egui::Context) {
+        let backups = self.backups();
+        self.editor.select(item.clone(), &self.mods, &backups);
+        let source =
+            match self
+                .editor
+                .model_source(&item, &self.mods, self.config.game_dir.as_deref())
+            {
+                Ok(Some(source)) => source,
+                Ok(None) => {
+                    self.fail(text::no_model_file());
+                    return;
+                }
+                Err(e) => {
+                    self.fail(e);
+                    return;
+                }
+            };
+        let label = self.editor.item_name(&item).to_owned();
+        self.sheets
+            .generate(&SheetKey::item(&item), &label, source, ctx);
+    }
+
+    fn export_sheet(&mut self) {
+        let Some((pilot, jpg)) = self.sheets.selected_export() else {
+            return;
+        };
+        let file_name = text::sheet_export_name(&pilot);
+        let Some(path) = rfd::FileDialog::new()
+            .set_title(text::sheet_export_title())
+            .set_file_name(&file_name)
+            .add_filter("JPG", &["jpg", "jpeg"])
+            .save_file()
+        else {
+            return;
+        };
+        let path = jpg_path(path);
+        match std::fs::write(&path, jpg) {
+            Ok(()) => {
+                log::info!("contact sheet saved to {}", path.display());
+                self.note(text::sheet_exported(&path.display()));
+            }
+            Err(e) => self.fail(text::sheet_export_failed(&e)),
+        }
+    }
+}
+
+/// Makes sure a chosen contact-sheet path ends in `.jpg`.
+fn jpg_path(mut path: PathBuf) -> PathBuf {
+    let is_jpg = path
+        .extension()
+        .and_then(|e| e.to_str())
+        .is_some_and(|e| e.eq_ignore_ascii_case("jpg") || e.eq_ignore_ascii_case("jpeg"));
+    if !is_jpg {
+        let mut name = path
+            .file_name()
+            .map(|n| n.to_os_string())
+            .unwrap_or_default();
+        name.push(".jpg");
+        path.set_file_name(name);
+    }
+    path
 }
 
 impl eframe::App for App {
@@ -1425,6 +1541,7 @@ impl eframe::App for App {
             }
         }
 
+        self.sheets.pump(ui.ctx());
         for action in ui::draw(self, ui) {
             self.act(action, ui.ctx());
         }

@@ -185,6 +185,7 @@ pub fn page(app: &mut App, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
                     app.localization_selection.len(),
                     text::delete_translations_menu,
                     None,
+                    None,
                 ) {
                     Some(MenuChoice::Open) => {
                         actions.push(Action::OpenLocation(file.path.clone()));
@@ -196,7 +197,7 @@ pub fn page(app: &mut App, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
                         ));
                     }
                     // There is nothing to edit here.
-                    Some(MenuChoice::Edit) | None => {}
+                    Some(MenuChoice::Edit) | Some(MenuChoice::ContactSheet) | None => {}
                 }
             }
 

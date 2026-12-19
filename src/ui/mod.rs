@@ -13,6 +13,9 @@ mod portrait;
 mod preview;
 mod profiles;
 mod selection;
+mod sheet;
+mod sheet_canvas;
+mod sheet_queue;
 pub mod theme;
 mod widgets;
 
@@ -37,8 +40,11 @@ pub use model_window::ModelWindow;
 pub use pilot_pane::PilotPane;
 pub use player::Player;
 pub use selection::Selection;
+pub use sheet_queue::SheetQueue;
 use theme::Palette;
 use widgets::{caps_label, paint_badge, paint_check, section_header, status_dot};
+
+pub use sheet::SheetKey;
 
 pub enum Action {
     /// Mod ids to tick or untick.
@@ -88,6 +94,17 @@ pub enum Action {
     OverwriteDefaults,
     SaveBackground,
     RevertBackground,
+    /// Open the contact sheet window and queue this pilot's sheet so it can be previewed.
+    ContactSheet(String),
+    /// Open the contact sheet window and queue this Mod Editor item's sheet.
+    ItemContactSheet(ItemRef),
+    SaveSheetJpg,
+    SelectSheetJob(u64),
+    CancelSheetJob(u64),
+    RemoveSheetJob(u64),
+    RetrySheetJob(u64),
+    ClearSheetJobs,
+    CloseContactSheet,
     PickPilotsSource,
     DefaultPilotsSource,
     /// Translation file names to switch on or off.
@@ -171,6 +188,7 @@ pub fn draw(app: &mut App, root: &mut egui::Ui) -> Vec<Action> {
     if app.tab == Tab::Editor {
         model_window::show(app, root, &mut actions);
     }
+    sheet_queue::window(app, root.ctx(), &mut actions);
     actions
 }
 
@@ -819,15 +837,17 @@ enum MenuChoice {
     Edit,
     Open,
     Delete,
+    ContactSheet,
 }
 
 /// The right-click menu of a row. `selected` is how many rows Delete would take. `edit` adds Edit,
-/// greyed out when `false`.
+/// greyed out when `false`. `contact_sheet` adds Generate Contact Sheet, greyed out when `false`.
 fn row_menu(
     response: &egui::Response,
     selected: usize,
     delete_many: fn(usize) -> String,
     edit: Option<bool>,
+    contact_sheet: Option<bool>,
 ) -> Option<MenuChoice> {
     let mut choice = None;
     response.context_menu(|ui| {
@@ -845,12 +865,23 @@ fn row_menu(
             choice = Some(MenuChoice::Open);
             ui.close();
         }
+        if let Some(can) = contact_sheet
+            && ui
+                .add_enabled(can, egui::Button::new(text::generate_contact_sheet()))
+                .on_hover_text(text::generate_contact_sheet_hover())
+                .on_disabled_hover_text(text::no_model_file())
+                .clicked()
+        {
+            choice = Some(MenuChoice::ContactSheet);
+            ui.close();
+        }
         let delete = if selected > 1 {
             delete_many(selected)
         } else {
             text::delete().to_owned()
         };
-        if ui.button(delete).clicked() {
+        let danger = Palette::of(ui).danger;
+        if ui.button(RichText::new(delete).color(danger)).clicked() {
             choice = Some(MenuChoice::Delete);
             ui.close();
         }
@@ -1202,6 +1233,7 @@ fn mod_list(app: &mut App, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
                     app.mod_selection.len(),
                     text::delete_mods_menu,
                     Some(can_edit),
+                    None,
                 ) {
                     Some(MenuChoice::Edit) => actions.push(Action::EditMod(mf.id.clone())),
                     Some(MenuChoice::Open) => {
@@ -1210,7 +1242,7 @@ fn mod_list(app: &mut App, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
                     Some(MenuChoice::Delete) => {
                         actions.push(Action::AskDelete(Tab::Mods, app.mod_selection.keys()));
                     }
-                    None => {}
+                    Some(MenuChoice::ContactSheet) | None => {}
                 }
             }
             if shown.is_empty() && !app.mods.is_empty() {

@@ -4,11 +4,13 @@ version = "0.3.1"
 edition = "2024"
 
 [dependencies]
+ab_glyph = "0.2.33"
 chrono = { version = "0.4.46", default-features = false, features = ["clock"] }
 eframe = "0.38.0"
+epaint_default_fonts = "0.38.0"
 glam = "0.34.3"
 gltf = "1.4.1"
-image = { version = "0.25.10", default-features = false, features = ["png"] }
+image = { version = "0.25.10", default-features = false, features = ["png", "jpeg"] }
 junction = "2.1.0"
 log = "0.4.35"
 notify-debouncer-mini = "0.8.0"
@@ -26,6 +28,7 @@ winapi-util = "0.1.11"
 zip = { version = "9.9.0", default-features = false, features = ["deflate"] }
 
 [dev-dependencies]
+pollster = "1.0.3"
 
 [build-dependencies]
 ico = "0.6.0"

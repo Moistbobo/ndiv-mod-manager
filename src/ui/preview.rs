@@ -19,7 +19,7 @@ use super::theme::Palette;
 const COLOR: wgpu::TextureFormat = wgpu::TextureFormat::Rgba8Unorm;
 const DEPTH: wgpu::TextureFormat = wgpu::TextureFormat::Depth32Float;
 const SAMPLES: u32 = 4;
-const FOV_Y: f32 = 0.52;
+pub(super) const FOV_Y: f32 = 0.52;
 /// Position, normal, texture coordinate, color.
 const VERTEX_FLOATS: usize = 12;
 
@@ -112,12 +112,12 @@ struct Scene {
     half: Vec3,
 }
 
-struct Pipeline {
-    pipeline: wgpu::RenderPipeline,
-    view: wgpu::Buffer,
-    view_group: wgpu::BindGroup,
-    material_layout: wgpu::BindGroupLayout,
-    sampler: wgpu::Sampler,
+pub(super) struct Pipeline {
+    pub(super) pipeline: wgpu::RenderPipeline,
+    pub(super) view: wgpu::Buffer,
+    pub(super) view_group: wgpu::BindGroup,
+    pub(super) material_layout: wgpu::BindGroupLayout,
+    pub(super) sampler: wgpu::Sampler,
 }
 
 struct Target {
@@ -286,7 +286,7 @@ impl Preview {
 }
 
 impl Pipeline {
-    fn new(device: &wgpu::Device) -> Self {
+    pub(super) fn new(device: &wgpu::Device) -> Self {
         let uniform = |binding, visibility| wgpu::BindGroupLayoutEntry {
             binding,
             visibility,

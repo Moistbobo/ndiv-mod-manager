@@ -4,7 +4,7 @@ use std::path::PathBuf;
 use std::time::SystemTime;
 
 use eframe::egui::{self, Align2, RichText, vec2};
-use ndiv_mod_manager::equipment::{self, ItemRef, Kind};
+use ndiv_mod_manager::equipment::{ItemRef, Kind};
 use ndiv_mod_manager::model::Source;
 use ndiv_mod_manager::text;
 
@@ -62,7 +62,9 @@ pub fn show(app: &mut App, root: &egui::Ui, actions: &mut Vec<Action>) {
                 Kind::Shield => Camera::SHIELD,
             });
         }
-        let source = equipment::model_source(m, &wanted.model, wanted.game_dir.as_deref())
+        let source = app
+            .editor
+            .model_source(&wanted.item, &app.mods, wanted.game_dir.as_deref())
             .unwrap_or_else(|e| {
                 log::warn!("editor: {e}");
                 None
