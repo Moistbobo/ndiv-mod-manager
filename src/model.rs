@@ -90,6 +90,28 @@ impl Source {
         }
     }
 
+    /// The model's own file name: the `.glb` name inside a zip, not the zip itself.
+    pub fn display_name(&self) -> Option<String> {
+        match self {
+            Source::File(path) => path.file_name(),
+            Source::Zipped { entry, .. } => Path::new(entry).file_name(),
+        }
+        .map(|name| name.to_string_lossy().into_owned())
+    }
+
+    /// The size of the model bytes, not the zip holding them.
+    pub fn byte_len(&self) -> Option<u64> {
+        match self {
+            Source::File(path) => std::fs::metadata(path).ok().map(|meta| meta.len()),
+            Source::Zipped { zip, entry } => {
+                let file = std::fs::File::open(zip).ok()?;
+                let mut archive = zip::ZipArchive::new(file).ok()?;
+                let entry = archive.by_name(entry).ok()?;
+                Some(entry.size())
+            }
+        }
+    }
+
     fn read(&self) -> Result<Vec<u8>, String> {
         let err = |e: &dyn std::fmt::Display| e.to_string();
         match self {
@@ -1078,7 +1100,36 @@ fn rgba(data: &image::Data) -> Option<Texture> {
 
 #[cfg(test)]
 mod tests {
+    use std::io::Write;
+
     use super::*;
+
+    #[test]
+    fn a_zipped_source_names_and_measures_the_model_entry() {
+        let dir = tempfile::tempdir().unwrap();
+        let zip_path = dir.path().join("mod.zip");
+        let mut z = zip::ZipWriter::new(std::fs::File::create(&zip_path).unwrap());
+        z.start_file(
+            "data/equipment/guns/model.glb",
+            zip::write::SimpleFileOptions::default(),
+        )
+        .unwrap();
+        z.write_all(b"glb-bytes").unwrap();
+        z.finish().unwrap();
+        let source = Source::Zipped {
+            zip: zip_path.clone(),
+            entry: "data/equipment/guns/model.glb".into(),
+        };
+        assert_eq!(source.display_name().as_deref(), Some("model.glb"));
+        assert_eq!(source.byte_len(), Some(9));
+        assert_eq!(source.file(), zip_path.as_path());
+        assert_eq!(
+            Source::File(dir.path().join("other.glb"))
+                .display_name()
+                .as_deref(),
+            Some("other.glb")
+        );
+    }
 
     /// One triangle skinned to a joint one unit up, on a mesh node that is off to the side.
     fn glb(extensions: &str, animate: bool) -> Vec<u8> {

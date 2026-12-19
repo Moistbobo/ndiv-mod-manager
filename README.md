@@ -103,6 +103,9 @@ Good to know:
   manager can't play them.
 - **Preview model** opens a window with the weapon's 3D model. It needs the `.glb`, either in the
   mod or among the game's files in the modding kit.
+- **Generate Contact Sheet** is in the right-click menu of every item in the Mod Editor's list. It
+  renders the same nine-view JPG as a pilot's sheet, previews it in the contact sheet window, and
+  suggests `<item> contact sheet.jpg` when saving. It needs the same `.glb` as **Preview model**.
 - **Overwrite defaults** saves your modified values as the new default: **Restore original** returns
   to them from then on. It asks first and can't be undone.
 - A value marked **default** is left to the game. **Reset** returns a value to that.
@@ -132,7 +135,8 @@ Click a pilot to open the side panel:
   reset.
 - **Background** is the text the game's AI chat reads. **Save** needs the game closed.
 
-Right-click the pilot row and choose **Generate Contact Sheet**:
+Right-click the pilot row and choose **Generate Contact Sheet** (Mod Editor items have the same
+entry in their list's right-click menu):
 
 - **Generate Contact Sheet** makes a shareable JPG of the model with a fixed 3×3 grid of nine
   angles spaced around it (0° to 320°, a full 360° turn) and a band of statistics: triangles,

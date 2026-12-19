@@ -11,7 +11,7 @@ use ndiv_mod_manager::added::{self, Added};
 use ndiv_mod_manager::config::{self, AppPaths, Config};
 use ndiv_mod_manager::conflict::{self, Conflict};
 use ndiv_mod_manager::deploy::Deployment;
-use ndiv_mod_manager::equipment::{self, Backup, Backups, ManifestEdit};
+use ndiv_mod_manager::equipment::{self, Backup, Backups, ItemRef, ManifestEdit};
 use ndiv_mod_manager::limits::Limits;
 use ndiv_mod_manager::link::LinkKind;
 use ndiv_mod_manager::localizations::{self, Localization, LocalizationState, Localizations};
@@ -25,7 +25,7 @@ use ndiv_mod_manager::watch::{self, ReadyMod, WatchEvent, Watcher};
 use ndiv_mod_manager::{game, logger};
 
 mod ui;
-use ui::Action;
+use ui::{Action, SheetKey};
 
 /// Which page the window shows.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -1258,17 +1258,26 @@ impl App {
             Action::SelectPilot(key) => {
                 self.pane.select(key.clone());
                 self.sync_pane();
-                self.sheets.follow_pilot(&key);
+                let label = self
+                    .pilot_list
+                    .iter()
+                    .find(|pilot| pilot.name.to_lowercase() == key)
+                    .map_or_else(|| key.clone(), |pilot| pilot.name.clone());
+                self.sheets.follow(&SheetKey::Pilot(key), &label);
             }
             Action::SaveBackground => self.save_background(),
             Action::EditMod(id) => {
                 let backups = self.backups();
                 self.editor.show_mod(&id, &self.mods, &backups);
                 self.tab = Tab::Editor;
+                if let Some(item) = self.editor.selected.clone() {
+                    self.follow_editor_item(&item);
+                }
             }
             Action::SelectItem(item) => {
                 let backups = self.backups();
-                self.editor.select(item, &self.mods, &backups);
+                self.editor.select(item.clone(), &self.mods, &backups);
+                self.follow_editor_item(&item);
             }
             Action::ShowModel(open) => self.model_window.open = open,
             Action::SaveItem => {
@@ -1307,6 +1316,7 @@ impl App {
                 }
             }
             Action::ContactSheet(key) => self.contact_sheet(&key, ctx),
+            Action::ItemContactSheet(item) => self.item_contact_sheet(item, ctx),
             Action::SaveSheetJpg => self.export_sheet(),
             Action::SelectSheetJob(id) => self.sheets.select(id, ctx),
             Action::CancelSheetJob(id) => self.sheets.cancel(id),
@@ -1409,8 +1419,41 @@ impl App {
         // The menu can target a selected row other than the one shown in the side panel.
         self.pane.select(key.to_owned());
         self.sync_pane();
+        self.sheets.generate(
+            &SheetKey::Pilot(key.to_owned()),
+            &pilot.name,
+            Source::File(model),
+            ctx,
+        );
+    }
+
+    /// Follows the selected editor item in the contact sheet window, if it is open.
+    fn follow_editor_item(&mut self, item: &ItemRef) {
+        let label = self.editor.item_name(item).to_owned();
+        self.sheets.follow(&SheetKey::item(item), &label);
+    }
+
+    fn item_contact_sheet(&mut self, item: ItemRef, ctx: &egui::Context) {
+        let backups = self.backups();
+        self.editor.select(item.clone(), &self.mods, &backups);
+        let source =
+            match self
+                .editor
+                .model_source(&item, &self.mods, self.config.game_dir.as_deref())
+            {
+                Ok(Some(source)) => source,
+                Ok(None) => {
+                    self.fail(text::no_model_file());
+                    return;
+                }
+                Err(e) => {
+                    self.fail(e);
+                    return;
+                }
+            };
+        let label = self.editor.item_name(&item).to_owned();
         self.sheets
-            .generate(key, &pilot.name, Source::File(model), ctx);
+            .generate(&SheetKey::item(&item), &label, source, ctx);
     }
 
     fn export_sheet(&mut self) {

@@ -425,7 +425,7 @@ fixed! {
     sheet_save_jpg: "Save JPG…", "保存 JPG…", "儲存 JPG…", "JPG を保存…";
     sheet_queue: "QUEUE", "队列", "佇列", "キュー";
     sheet_no_sheet: "No contact sheet yet.", "还没有联系表。", "還沒有聯絡表。", "コンタクトシートはまだありません。";
-    sheet_no_sheet_hint: "Right-click a pilot, then choose Generate Contact Sheet to preview it.", "右键点击驾驶员，然后选择“生成联系表”进行预览。", "右鍵點擊駕駛員，然後選擇「產生聯絡表」進行預覽。", "パイロットを右クリックして「コンタクトシートを生成」を選ぶとプレビューできます。";
+    sheet_no_sheet_hint: "Right-click a pilot or a Mod Editor item, then choose Generate Contact Sheet to preview it.", "右键点击驾驶员或模组编辑器中的物品，然后选择“生成联系表”进行预览。", "右鍵點擊駕駛員或模組編輯器中的物品，然後選擇「產生聯絡表」進行預覽。", "パイロットまたはMODエディターのアイテムを右クリックして「コンタクトシートを生成」を選ぶとプレビューできます。";
     sheet_queue_empty: "Nothing is queued.", "队列中没有项目。", "佇列中沒有項目。", "キューは空です。";
     sheet_clear_finished: "Clear finished", "清除已完成", "清除已完成", "完了分を消去";
     sheet_remove: "Remove", "移除", "移除", "削除";

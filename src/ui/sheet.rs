@@ -10,6 +10,7 @@ use eframe::wgpu;
 use eframe::wgpu::util::DeviceExt;
 use glam::camera::rh::{proj, view};
 use glam::{Quat, Vec3};
+use ndiv_mod_manager::equipment::ItemRef;
 use ndiv_mod_manager::model::{self, Model, Pose, Source, Texture, Vertex};
 use ndiv_mod_manager::text;
 
@@ -55,11 +56,27 @@ impl Fingerprint {
     }
 }
 
+/// What a sheet belongs to: a pilot, or an item in the Mod Editor. Keys are compared as a whole,
+/// so an item can never share a job with a pilot of the same name.
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+pub enum SheetKey {
+    Pilot(String),
+    Item { mod_id: String, rel: String },
+}
+
+impl SheetKey {
+    pub fn item(item: &ItemRef) -> Self {
+        Self::Item {
+            mod_id: item.mod_id.clone(),
+            rel: item.rel.clone(),
+        }
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SheetRequest {
-    /// Lower-case pilot key, used to find the pilot's latest sheet.
-    pub key: String,
-    pub pilot: String,
+    pub key: SheetKey,
+    pub label: String,
     pub source: Source,
     pub fingerprint: Fingerprint,
 }
@@ -163,9 +180,7 @@ pub fn generate(
     }
     let plan = plan_sheet(&asset);
     let model = &asset.model;
-    let file_len = std::fs::metadata(request.source.file())
-        .map(|m| m.len())
-        .unwrap_or(request.fingerprint.len);
+    let file_len = request.source.byte_len().unwrap_or(request.fingerprint.len);
     let mut fit_half = Vec3::splat(1e-3);
     for pose in &plan.poses {
         let half = (Vec3::from(pose.max) - Vec3::from(pose.min)) / 2.0;
@@ -250,10 +265,8 @@ fn draw_poster_text(
     let content_w = (SHEET_W - MARGIN_X * 2) as f32;
     let file_name = request
         .source
-        .file()
-        .file_name()
-        .map(|n| n.to_string_lossy().into_owned())
-        .unwrap_or_else(|| request.pilot.clone());
+        .display_name()
+        .unwrap_or_else(|| request.label.clone());
 
     // Header.
     text.draw_spaced(
@@ -267,7 +280,7 @@ fn draw_poster_text(
     );
     text.draw_fitted(
         canvas,
-        &request.pilot,
+        &request.label,
         MARGIN_X as f32,
         110.0,
         62.0,
@@ -914,8 +927,8 @@ mod tests {
         std::fs::write(&path, triangle_glb()).unwrap();
         let source = Source::File(path);
         let request = SheetRequest {
-            key: "tester".into(),
-            pilot: "Tester テスト".into(),
+            key: SheetKey::Pilot("tester".into()),
+            label: "Tester テスト".into(),
             fingerprint: Fingerprint::of(&source),
             source,
         };
@@ -984,8 +997,8 @@ mod tests {
         };
         let source = Source::File(PathBuf::from("not-read.glb"));
         let request = SheetRequest {
-            key: "tester".into(),
-            pilot: "Tester".into(),
+            key: SheetKey::Pilot("tester".into()),
+            label: "Tester".into(),
             fingerprint: Fingerprint::of(&source),
             source,
         };

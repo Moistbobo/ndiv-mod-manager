@@ -44,6 +44,8 @@ pub use sheet_queue::SheetQueue;
 use theme::Palette;
 use widgets::{caps_label, paint_badge, paint_check, section_header, status_dot};
 
+pub use sheet::SheetKey;
+
 pub enum Action {
     /// Mod ids to tick or untick.
     SetMods(Vec<String>, bool),
@@ -94,6 +96,8 @@ pub enum Action {
     RevertBackground,
     /// Open the contact sheet window and queue this pilot's sheet so it can be previewed.
     ContactSheet(String),
+    /// Open the contact sheet window and queue this Mod Editor item's sheet.
+    ItemContactSheet(ItemRef),
     SaveSheetJpg,
     SelectSheetJob(u64),
     CancelSheetJob(u64),

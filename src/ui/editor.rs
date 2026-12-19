@@ -11,6 +11,7 @@ use ndiv_mod_manager::equipment::{
     POINT_DECIMALS, PendingSounds, STATS, StatSpec,
 };
 use ndiv_mod_manager::game;
+use ndiv_mod_manager::model::Source;
 use ndiv_mod_manager::store::StoreMod;
 use ndiv_mod_manager::text;
 
@@ -186,6 +187,37 @@ pub struct EditorPane {
 }
 
 impl EditorPane {
+    /// The item's display name: its saved or draft name, else its id.
+    pub fn item_name<'a>(&'a self, item: &'a ItemRef) -> &'a str {
+        let name = match self.get(item) {
+            Some(open) => open.doc.text("name"),
+            None => self.names.get(item).map_or("", String::as_str),
+        };
+        if name.is_empty() { item.id() } else { name }
+    }
+
+    /// The model an item names, read from its open draft or from the file when it is not open.
+    /// `None` when neither the mod nor the modding kit has the `.glb`.
+    pub fn model_source(
+        &self,
+        item: &ItemRef,
+        mods: &[StoreMod],
+        game_dir: Option<&Path>,
+    ) -> Result<Option<Source>, String> {
+        let Some(m) = mods.iter().find(|m| m.manifest.id == item.mod_id) else {
+            return Ok(None);
+        };
+        let model = match self.get(item) {
+            Some(open) => open.doc.text("model").to_owned(),
+            None => {
+                let bytes = equipment::read(m, &item.rel).map_err(|e| e.to_string())?;
+                let doc = Document::parse(&bytes).map_err(|e| e.to_string())?;
+                doc.text("model").to_owned()
+            }
+        };
+        equipment::model_source(m, &model, game_dir).map_err(|e| e.to_string())
+    }
+
     pub fn get(&self, item: &ItemRef) -> Option<&Open> {
         self.open.get(item)?.as_ref().ok()
     }
@@ -454,11 +486,7 @@ const PAGE_MAX_W: f32 = 1400.0;
 const SHIELD_MAX_W: f32 = 760.0;
 
 pub(super) fn item_name<'a>(app: &'a App, item: &'a ItemRef) -> &'a str {
-    let name = match app.editor.get(item) {
-        Some(open) => open.doc.text("name"),
-        None => app.editor.names.get(item).map_or("", String::as_str),
-    };
-    if name.is_empty() { item.id() } else { name }
+    app.editor.item_name(item)
 }
 
 /// The left panel: every mod that has items, and its items.
@@ -541,6 +569,25 @@ pub fn list(app: &mut App, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
                     }
                     if resp.clicked() {
                         actions.push(Action::SelectItem(item.clone()));
+                    }
+                    let mut sheet_item = None;
+                    resp.context_menu(|ui| {
+                        let can = app
+                            .editor
+                            .model_source(item, &app.mods, app.config.game_dir.as_deref())
+                            .is_ok_and(|source| source.is_some());
+                        if ui
+                            .add_enabled(can, egui::Button::new(text::generate_contact_sheet()))
+                            .on_hover_text(text::generate_contact_sheet_hover())
+                            .on_disabled_hover_text(text::no_model_file())
+                            .clicked()
+                        {
+                            sheet_item = Some(item.clone());
+                            ui.close();
+                        }
+                    });
+                    if let Some(item) = sheet_item {
+                        actions.push(Action::ItemContactSheet(item));
                     }
                 }
             }

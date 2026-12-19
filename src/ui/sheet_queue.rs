@@ -16,7 +16,8 @@ use ndiv_mod_manager::text;
 
 use super::Action;
 use super::sheet::{
-    Fingerprint, GenerateError, Progress, SHEET_H, SHEET_W, SheetOutput, SheetRequest, generate,
+    Fingerprint, GenerateError, Progress, SHEET_H, SHEET_W, SheetKey, SheetOutput, SheetRequest,
+    generate,
 };
 use super::theme::Palette;
 use crate::App;
@@ -82,8 +83,9 @@ pub struct SheetQueue {
     active: Option<Active>,
     gpu: Option<(wgpu::Device, wgpu::Queue)>,
     open: bool,
-    /// The pilot whose sheet the window is showing.
-    view_key: Option<String>,
+    /// The pilot or Mod Editor item whose sheet the window is showing.
+    view_key: Option<SheetKey>,
+    view_label: Option<String>,
     selected: Option<JobId>,
     preview: Option<(JobId, egui::TextureHandle)>,
     preview_error: Option<String>,
@@ -98,6 +100,7 @@ impl Default for SheetQueue {
             gpu: None,
             open: false,
             view_key: None,
+            view_label: None,
             selected: None,
             preview: None,
             preview_error: None,
@@ -146,45 +149,52 @@ impl SheetQueue {
         self.preview_error.as_deref()
     }
 
-    /// The selected job, if it belongs to the pilot the window is showing.
+    /// The name shown in the window's header for the pilot or item it is following.
+    pub fn view_label(&self) -> Option<&str> {
+        self.view_label.as_deref()
+    }
+
+    /// The selected job, if it belongs to the pilot or item the window is showing.
     pub fn viewed(&self) -> Option<&Job> {
-        let key = self.view_key.as_deref()?;
+        let key = self.view_key.as_ref()?;
         self.jobs
             .iter()
-            .find(|job| Some(job.id) == self.selected && job.request.key == key)
+            .find(|job| Some(job.id) == self.selected && &job.request.key == key)
     }
 
     pub fn close(&mut self) {
         self.open = false;
     }
 
-    /// Follows a newly selected pilot without generating anything.
-    pub fn follow_pilot(&mut self, key: &str) {
+    /// Follows a newly selected pilot or item without generating anything.
+    pub fn follow(&mut self, key: &SheetKey, label: &str) {
         if !self.open {
             return;
         }
-        self.view_key = Some(key.to_owned());
+        self.view_key = Some(key.clone());
+        self.view_label = Some(label.to_owned());
         self.selected = self
             .jobs
             .iter()
             .rev()
-            .find(|job| job.request.key == key)
+            .find(|job| &job.request.key == key)
             .map(|job| job.id);
         self.preview = None;
         self.preview_error = None;
     }
 
-    /// Queues the current pilot's fixed nine-view sheet, unless the same model already has a live
-    /// or finished job. Returns the job that now represents it.
+    /// Queues the current pilot's or item's fixed nine-view sheet, unless the same model already
+    /// has a live or finished job. Returns the job that now represents it.
     pub fn generate(
         &mut self,
-        key: &str,
-        pilot: &str,
+        key: &SheetKey,
+        label: &str,
         source: Source,
         ctx: &egui::Context,
     ) -> JobId {
         self.open = true;
-        self.view_key = Some(key.to_owned());
+        self.view_key = Some(key.clone());
+        self.view_label = Some(label.to_owned());
         let fingerprint = Fingerprint::of(&source);
         let existing = self
             .jobs
@@ -200,7 +210,7 @@ impl SheetQueue {
                     }
                     Status::Failed(_) | Status::Cancelled => false,
                 };
-                job.request.key == key && current
+                &job.request.key == key && current
             })
             .map(|job| job.id);
         if let Some(id) = existing {
@@ -215,8 +225,8 @@ impl SheetQueue {
         self.jobs.push(Job {
             id,
             request: SheetRequest {
-                key: key.to_owned(),
-                pilot: pilot.to_owned(),
+                key: key.clone(),
+                label: label.to_owned(),
                 source,
                 fingerprint,
             },
@@ -234,6 +244,7 @@ impl SheetQueue {
         if let Some(job) = self.jobs.iter().find(|job| job.id == id) {
             self.selected = Some(id);
             self.view_key = Some(job.request.key.clone());
+            self.view_label = Some(job.request.label.clone());
             self.ensure_preview(ctx);
         }
     }
@@ -279,6 +290,7 @@ impl SheetQueue {
         job.status = Status::Queued;
         self.selected = Some(id);
         self.view_key = Some(job.request.key.clone());
+        self.view_label = Some(job.request.label.clone());
         self.preview = None;
         self.preview_error = None;
         self.start_next(ctx);
@@ -307,7 +319,7 @@ impl SheetQueue {
     pub fn selected_export(&self) -> Option<(String, Vec<u8>)> {
         let job = self.jobs.iter().find(|job| Some(job.id) == self.selected)?;
         let output = job.output()?;
-        Some((safe_file_stem(&job.request.pilot), output.jpg.clone()))
+        Some((safe_file_stem(&job.request.label), output.jpg.clone()))
     }
 
     fn start_next(&mut self, ctx: &egui::Context) {
@@ -481,7 +493,7 @@ pub fn safe_file_stem(name: &str) -> String {
         .collect();
     let trimmed = cleaned.trim().trim_end_matches('.').trim().to_owned();
     if trimmed.is_empty() {
-        "pilot".into()
+        "model".into()
     } else {
         trimmed
     }
@@ -514,17 +526,10 @@ pub fn window(app: &App, ctx: &egui::Context, actions: &mut Vec<Action>) {
         .default_size([1200.0, 840.0])
         .min_size([760.0, 520.0])
         .show(ctx, |ui| {
-            let current = app.pane.selected.as_deref().and_then(|key| {
-                app.pilot_list
-                    .iter()
-                    .find(|pilot| pilot.name.to_lowercase() == key)
-            });
             let can_save = app.sheets.viewed().and_then(Job::output).is_some();
 
             ui.horizontal(|ui| {
-                let title = current
-                    .map(|pilot| pilot.name.as_str())
-                    .unwrap_or(text::click_pilot());
+                let title = app.sheets.view_label().unwrap_or(text::contact_sheet());
                 ui.label(RichText::new(title).size(18.0).strong());
                 ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                     if super::widgets::primary_button(ui, text::sheet_save_jpg(), can_save)
@@ -591,7 +596,7 @@ fn preview_area(app: &App, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
             };
             ui.label(RichText::new(status).color(color).size(14.0));
             ui.add_space(4.0);
-            ui.label(RichText::new(&job.request.pilot).color(pal.faint));
+            ui.label(RichText::new(&job.request.label).color(pal.faint));
             if matches!(job.status, Status::Failed(_) | Status::Cancelled) {
                 if ui.button(text::sheet_retry()).clicked() {
                     actions.push(Action::RetrySheetJob(job.id));
@@ -681,7 +686,7 @@ fn queue_area(app: &App, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
                         ui.set_width(ui.available_width());
                         let selected = app.sheets.selected_id() == Some(job.id);
                         if ui
-                            .selectable_label(selected, RichText::new(&job.request.pilot).strong())
+                            .selectable_label(selected, RichText::new(&job.request.label).strong())
                             .clicked()
                         {
                             actions.push(Action::SelectSheetJob(job.id));
@@ -752,7 +757,7 @@ mod tests {
     fn export_names_are_safe_file_stems() {
         assert_eq!(safe_file_stem("Shiroko"), "Shiroko");
         assert_eq!(safe_file_stem("a/b:c?"), "a_b_c_");
-        assert_eq!(safe_file_stem(" .. "), "pilot");
+        assert_eq!(safe_file_stem(" .. "), "model");
     }
 
     #[test]
@@ -772,14 +777,19 @@ mod tests {
         let mut sheets = SheetQueue::default();
         sheets.set_gpu_for_test(device, queue);
 
-        let first = sheets.generate("tester", "Tester", source_a.clone(), &ctx);
-        // Same model: the live job is selected instead of duplicated.
-        let again = sheets.generate("tester", "Tester", source_a.clone(), &ctx);
+        let tester = SheetKey::Pilot("tester".into());
+        let item = SheetKey::Item {
+            mod_id: "m".into(),
+            rel: "data/equipment/guns/other.json".into(),
+        };
+        let first = sheets.generate(&tester, "Tester", source_a.clone(), &ctx);
+        // Same model and target: the live job is selected instead of duplicated.
+        let again = sheets.generate(&tester, "Tester", source_a.clone(), &ctx);
         assert_eq!(first, again);
         assert_eq!(sheets.jobs().len(), 1);
 
-        // Another pilot is a new job, and it waits behind the active one.
-        let second = sheets.generate("other", "Other", source_b, &ctx);
+        // An editor item is a new job, and it waits behind the active one.
+        let second = sheets.generate(&item, "Other", source_b, &ctx);
         assert_ne!(first, second);
         assert_eq!(sheets.jobs().len(), 2);
         assert!(sheets.jobs()[0].is_running());
@@ -807,7 +817,7 @@ mod tests {
         assert_eq!(&jpg[..3], &[0xFF, 0xD8, 0xFF]);
 
         // A finished, up-to-date sheet is reused rather than rendered again.
-        let third = sheets.generate("tester", "Tester", source_a, &ctx);
+        let third = sheets.generate(&tester, "Tester", source_a.clone(), &ctx);
         assert_eq!(first, third);
         assert_eq!(sheets.jobs().len(), 2);
         assert_eq!(sheets.selected_export().unwrap().0, "Tester");
@@ -815,5 +825,33 @@ mod tests {
         sheets.clear_finished(&ctx);
         assert!(sheets.jobs().is_empty());
         assert!(sheets.active.is_none());
+
+        // A pilot and an item with the same key text and model still get separate jobs.
+        let same_pilot = SheetKey::Pilot("same".into());
+        let same_item = SheetKey::Item {
+            mod_id: "same".into(),
+            rel: "data/equipment/guns/same.json".into(),
+        };
+        let pilot_job = sheets.generate(&same_pilot, "Same", source_a.clone(), &ctx);
+        let item_job = sheets.generate(&same_item, "Same", source_a, &ctx);
+        assert_ne!(pilot_job, item_job);
+        assert_eq!(sheets.jobs().len(), 2);
+        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(45);
+        loop {
+            sheets.pump(&ctx);
+            if sheets.active.is_none()
+                && sheets
+                    .jobs()
+                    .iter()
+                    .all(|job| matches!(job.status, Status::Finished(_)))
+            {
+                break;
+            }
+            assert!(std::time::Instant::now() < deadline, "jobs did not finish");
+            std::thread::sleep(std::time::Duration::from_millis(10));
+        }
+        assert_eq!(sheets.jobs()[0].request.key, same_pilot);
+        assert_eq!(sheets.jobs()[1].request.key, same_item);
+        assert_eq!(sheets.selected_export().unwrap().0, "Same");
     }
 }
