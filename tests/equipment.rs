@@ -7,7 +7,7 @@ use std::rc::Rc;
 use ndiv_mod_manager::Error;
 use ndiv_mod_manager::deploy::Deployment;
 use ndiv_mod_manager::equipment::{
-    self, Backup, Backups, Document, ItemRef, Kind, ManifestEdit, PendingSounds, STATS,
+    self, Backup, Backups, Document, ItemRef, Kind, PendingSounds, STATS,
 };
 use ndiv_mod_manager::limits::{Limits, StatLimit};
 use ndiv_mod_manager::model::Source;
@@ -17,7 +17,7 @@ const GUN: &str = "data/equipment/guns/g.json";
 const ORIGINAL: &[u8] = br#"{"name":"G","points":{"muzzle":[0,1.5,-18.98]},"future":{"x":1},"stats":{"rate":20,"dmg":8.0}}"#;
 
 fn manifest(id: &str) -> String {
-    format!(r#"{{"id":"{id}","name":"{id}","version":"1"}}"#)
+    format!(r#"{{"id":"{id}","name":"{id}","version":"1","game_version":"0.7.1"}}"#)
 }
 
 fn make_zip(path: &Path) {
@@ -392,24 +392,14 @@ fn hands_can_be_switched_without_disturbing_the_other_points() {
 }
 
 #[test]
-fn the_author_and_game_version_are_written_into_mod_json_and_nothing_else_changes() {
+fn the_author_is_written_into_mod_json_and_nothing_else_changes() {
     let f = fixture();
     for id in ["zipmod", "foldermod"] {
         let (m, item) = f.get(id);
-        let author = ManifestEdit {
-            author: Some("Someone"),
-            ..Default::default()
-        };
-        f.backups.edit_manifest(&m, author).unwrap();
-        let (m, _) = f.get(id);
-        let version = ManifestEdit {
-            game_version: Some("0.7.7"),
-            ..Default::default()
-        };
-        f.backups.edit_manifest(&m, version).unwrap();
+        f.backups.set_author(&m, "Someone").unwrap();
         let (m, _) = f.get(id);
         assert_eq!(m.manifest.author, "Someone");
-        assert_eq!(m.manifest.game_version, "0.7.7");
+        assert_eq!(m.manifest.game_version, "0.7.1");
         assert_eq!(m.manifest.version, "1");
         assert_eq!(equipment::read(&m, &item.rel).unwrap(), ORIGINAL);
         let kept = f.tmp.path().join("backups").join(id).join("mod.json.orig");
@@ -417,7 +407,7 @@ fn the_author_and_game_version_are_written_into_mod_json_and_nothing_else_change
 
         let written = fs::read(&m.path).ok();
         let modified = fs::metadata(&m.path).unwrap().modified().unwrap();
-        f.backups.edit_manifest(&m, version).unwrap();
+        f.backups.set_author(&m, "Someone").unwrap();
         assert_eq!(fs::read(&m.path).ok(), written);
         assert_eq!(fs::metadata(&m.path).unwrap().modified().unwrap(), modified);
     }
