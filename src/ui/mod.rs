@@ -515,6 +515,7 @@ fn settings(app: &App, root: &egui::Ui, actions: &mut Vec<Action>) {
                             (LanguageChoice::ZhHans, "简体中文"),
                             (LanguageChoice::ZhHant, "繁體中文"),
                             (LanguageChoice::Ja, "日本語"),
+                            (LanguageChoice::Ko, "한국어"),
                         ] {
                             if ui
                                 .selectable_label(app.config.language == choice, label)

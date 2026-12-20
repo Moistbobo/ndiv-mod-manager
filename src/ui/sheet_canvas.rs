@@ -294,15 +294,36 @@ fn font_stack(mono: bool) -> Vec<FontVec> {
     let dir = PathBuf::from(std::env::var_os("WINDIR").unwrap_or_else(|| "C:\\Windows".into()))
         .join("Fonts");
     let names: &[&str] = match text::lang() {
+        Lang::Ko => &[
+            "malgun.ttf",
+            "gulim.ttc",
+            "batang.ttc",
+            "msyh.ttc",
+            "msjh.ttc",
+            "YuGothM.ttc",
+        ],
         Lang::Ja => &[
             "YuGothM.ttc",
             "meiryo.ttc",
             "msgothic.ttc",
             "msyh.ttc",
             "msjh.ttc",
+            "malgun.ttf",
         ],
-        Lang::ZhHant => &["msjh.ttc", "mingliu.ttc", "msyh.ttc", "YuGothM.ttc"],
-        Lang::ZhHans | Lang::En => &["msyh.ttc", "simsun.ttc", "msjh.ttc", "YuGothM.ttc"],
+        Lang::ZhHant => &[
+            "msjh.ttc",
+            "mingliu.ttc",
+            "msyh.ttc",
+            "YuGothM.ttc",
+            "malgun.ttf",
+        ],
+        Lang::ZhHans | Lang::En => &[
+            "msyh.ttc",
+            "simsun.ttc",
+            "msjh.ttc",
+            "YuGothM.ttc",
+            "malgun.ttf",
+        ],
     };
     for name in names {
         if let Ok(bytes) = std::fs::read(dir.join(name)) {

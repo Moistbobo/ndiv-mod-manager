@@ -117,6 +117,7 @@ pub enum LanguageChoice {
     ZhHans,
     ZhHant,
     Ja,
+    Ko,
 }
 
 impl LanguageChoice {
@@ -127,6 +128,7 @@ impl LanguageChoice {
             Self::ZhHans => Lang::ZhHans,
             Self::ZhHant => Lang::ZhHant,
             Self::Ja => Lang::Ja,
+            Self::Ko => Lang::Ko,
         }
     }
 }
