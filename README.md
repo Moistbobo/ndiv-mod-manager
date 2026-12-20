@@ -33,6 +33,14 @@ gh attestation verify ndiv_mod_manager.exe --repo Moistbobo/ndiv-mod-manager
 (Get-FileHash ndiv_mod_manager.exe).Hash   # compare with the SHA-256 in the release notes
 ```
 
+## Update check
+
+At startup the manager asks GitHub for the newest release. If it is newer than the one you have,
+a link appears beside **Launch** and in the settings; it opens the release page in your browser.
+Nothing is downloaded or installed. The check sends one request to `api.github.com` with no
+account or identifier, and can be turned off under **Check for updates on startup** in the
+settings.
+
 ## What's in it
 
 | Tab | What you do there |
@@ -43,7 +51,7 @@ gh attestation verify ndiv_mod_manager.exe --repo Moistbobo/ndiv-mod-manager
 | **Mod Editor** | Change the stats of a mod's guns and shields, preview their models, and check their balance score |
 
 The gear button holds the settings: folders, theme, and language. The manager is available in
-English, 简体中文, 繁體中文, and 日本語. It follows the Windows language unless you pick one.
+English, 简体中文, 繁體中文, 日本語, and 한국어. It follows the Windows language unless you pick one.
 
 ## Mods
 
@@ -57,6 +65,11 @@ change the **Mods folder**. Otherwise mods are kept in `store\` beside the exe.
 - **Right-click** a mod to edit it, show it in Explorer, or delete it.
 - **Filter** by name, version, game version, author, or all of them.
 - **Conflicts.** The manager warns you when two ticked mods replace the same game file.
+- **Mods using `override.cfg`.** If `override.cfg` beside the game loads a script from outside the
+  game's `mods` folder, the Mods tab shows a caution that those mods aren't covered by the manager
+  or the modding kit. Its button steps through **I understand**, **Really???**, **Truly???**, and
+  **OK!!!!**; the last click hides the caution for that game folder. Nothing is changed and Launch
+  isn't blocked.
 - **New builds.** When a ticked mod is rebuilt, the manager links the new build. If the game is
   running, it waits until the game closes.
 - **Refresh** reads your folders again. It changes no links.
@@ -80,8 +93,8 @@ Change the values, then press **Save** with the game closed.
 You can change:
 
 - **The mod:** author
-- **Guns:** name, description, the 13 `stats`, fire modes, scope zoom, fire and reload sounds, and
-  whether it's held with one hand or two
+- **Guns:** name, description, the 13 `stats`, fire modes, scope zoom, alternate fire, fire and
+  reload sounds, and whether it's held with one hand or two
 - **Shields:** name, description, style, plates, and block lift
 
 **Balance score.** Each gun and shield gets a score from 0.0 to 10.0, to show when one is too strong.
@@ -101,6 +114,18 @@ Good to know:
   manager can't play them.
 - **Preview model** opens a window with the weapon's 3D model. It needs the `.glb`, either in the
   mod or among the game's files in the modding kit.
+- **Alternate fire** in **FIRE CONTROL** adds or removes `points.muzzle2`, which is what gives a
+  gun the alternate fire on G. Turning it on copies the gun's `muzzle` point (or starts at
+  `[0, 1, -4]` when it has none), then the x, y and z fields set it. Turning it off or pressing
+  **Reset** removes the point, so the gun has no alternate fire.
+- **Adjust in 3D** beside the alternate fire point opens the model preview with colored X, Y and Z
+  arrows. Drag an arrow to move that coordinate in the model's own frame, or drag elsewhere to
+  rotate the view. An orange arrow from the point shows the direction alternate fire travels (out
+  of the barrel, along the model's -Z). **Save** writes the result into the item file; the `.glb`
+  is not changed.
+- **Generate Contact Sheet** is in the right-click menu of every item in the Mod Editor's list. It
+  renders the same nine-view JPG as a pilot's sheet, previews it in the contact sheet window, and
+  suggests `<item> contact sheet.jpg` when saving. It needs the same `.glb` as **Preview model**.
 - **Overwrite defaults** saves your modified values as the new default: **Restore original** returns
   to them from then on. It asks first and can't be undone.
 - A value marked **default** is left to the game. **Reset** returns a value to that.
@@ -129,6 +154,26 @@ Click a pilot to open the side panel:
 - **Model** is a 3D preview. Drag to rotate, scroll to zoom, right-drag to move, and double-click to
   reset.
 - **Background** is the text the game's AI chat reads. **Save** needs the game closed.
+
+Right-click the pilot row and choose **Generate Contact Sheet** (Mod Editor items have the same
+entry in their list's right-click menu):
+
+- **Generate Contact Sheet** makes a shareable JPG of the model with a fixed 3×3 grid of nine
+  angles spaced around it (0° to 320°, a full 360° turn) and a band of statistics: triangles,
+  source vertices, materials, textures, dimensions, and file size. Every angle shows the model in
+  its resting T/A pose, with no animation applied, so models that do not work with the shared
+  animation clips still produce a clean sheet. Morph targets stay in their default shape.
+  - Choosing **Generate Contact Sheet** renders the sheet in the background and opens a preview.
+    Once it is ready, **Save JPG…** asks where to save it (suggesting `<pilot> contact sheet.jpg`).
+    Nothing is written into the pilot's folder or anywhere else until you save it.
+  - One sheet renders at a time; switching pilots or tabs does not stop it. Pending jobs can be
+    removed, a running job can be cancelled, and failed jobs can be retried. **Clear finished**
+    releases stored sheets. Choosing **Generate Contact Sheet** again while a finished sheet is
+    still current reuses it without rendering it again.
+  - If the model changes, its old sheet is marked as stale. Choose **Generate Contact Sheet**
+    again, then save it to refresh the file.
+  - Everything is rendered inside the manager with the preview's shaders and the fonts the window
+    already uses. Blender or another external tool is not needed.
 
 To update a model, put the new `name.glb` beside the pilot's `name\` folder, then untick and tick
 it.
@@ -171,6 +216,7 @@ The manager doesn't change the game's own files. It adds and removes entries in 
 
 | Manager | Never Die in Vain |
 |---|---|
+| 0.4.0 | 0.7.9 and older. Adds alternate fire editing with a 3D point tool and firing-direction arrow, contact sheets, a Korean interface, a caution for mods that use `override.cfg`, and a check for newer releases at startup. |
 | 0.3.1 | 0.7.8 and older. Saving a mod in the editor no longer changes its game version. |
 | 0.3.0 | 0.7.8 and older. Reads the 0.7.8 modding kit's higher limits, adds a Calibre card, and no longer warns that a two-handed gun lacks hand points on 0.7.8, where they are optional. |
 | 0.2.2 | 0.7.7 and older. Adds the balance score, model preview, playing a gun's sound files, overwriting defaults, setting a mod's game version on save, and zip mods under any file name. |
@@ -264,7 +310,7 @@ the last release as notes, if that version has no release yet.
 | `conflict.rs` | Files replaced by more than one mod |
 | `watch.rs` | Noticing new builds |
 | `config.rs`, `profiles.rs`, `added.rs` | Settings, profiles, and date added |
-| `model.rs` | Reading `.glb` files for the preview |
+| `model.rs` | Reading `.glb` files, model statistics, and embedded animation clips |
 | `text.rs` | All interface text, in each language |
 | `ui/` | The window |
 

@@ -13,6 +13,9 @@ mod portrait;
 mod preview;
 mod profiles;
 mod selection;
+mod sheet;
+mod sheet_canvas;
+mod sheet_queue;
 pub mod theme;
 mod widgets;
 
@@ -30,6 +33,7 @@ use ndiv_mod_manager::link::LinkKind;
 use ndiv_mod_manager::localizations::LocalizationState;
 use ndiv_mod_manager::pilots::PilotState;
 use ndiv_mod_manager::text;
+use ndiv_mod_manager::update;
 
 use crate::{App, ProfileDialog, Tab};
 pub use editor::EditorPane;
@@ -37,8 +41,11 @@ pub use model_window::ModelWindow;
 pub use pilot_pane::PilotPane;
 pub use player::Player;
 pub use selection::Selection;
+pub use sheet_queue::SheetQueue;
 use theme::Palette;
 use widgets::{caps_label, paint_badge, paint_check, section_header, status_dot};
+
+pub use sheet::SheetKey;
 
 pub enum Action {
     /// Mod ids to tick or untick.
@@ -64,6 +71,8 @@ pub enum Action {
     SelectItem(ItemRef),
     /// Open or close the window that shows the selected item's model.
     ShowModel(bool),
+    /// Open the model preview with the alternate fire point tool active.
+    AdjustCannonPoint,
     /// Open the mod with this id in the mod editor.
     EditMod(String),
     /// The selected item in the mod editor.
@@ -88,6 +97,17 @@ pub enum Action {
     OverwriteDefaults,
     SaveBackground,
     RevertBackground,
+    /// Open the contact sheet window and queue this pilot's sheet so it can be previewed.
+    ContactSheet(String),
+    /// Open the contact sheet window and queue this Mod Editor item's sheet.
+    ItemContactSheet(ItemRef),
+    SaveSheetJpg,
+    SelectSheetJob(u64),
+    CancelSheetJob(u64),
+    RemoveSheetJob(u64),
+    RetrySheetJob(u64),
+    ClearSheetJobs,
+    CloseContactSheet,
     PickPilotsSource,
     DefaultPilotsSource,
     /// Translation file names to switch on or off.
@@ -100,7 +120,15 @@ pub enum Action {
     CancelLaunch,
     SetTheme(ThemeChoice),
     SetLanguage(LanguageChoice),
+    /// The "check for updates on startup" box.
+    SetCheckUpdates(bool),
+    /// Run an update check now.
+    CheckUpdates,
+    /// Open the release page for this URL.
+    OpenRelease(String),
     DismissErrors,
+    /// The next wording on the external-install notice, or its acknowledgement at the last one.
+    ExternalInstallNext,
     OpenSettings,
     CloseSettings,
 }
@@ -171,6 +199,7 @@ pub fn draw(app: &mut App, root: &mut egui::Ui) -> Vec<Action> {
     if app.tab == Tab::Editor {
         model_window::show(app, root, &mut actions);
     }
+    sheet_queue::window(app, root.ctx(), &mut actions);
     actions
 }
 
@@ -265,6 +294,14 @@ fn top_bar(app: &App, root: &mut egui::Ui, actions: &mut Vec<Action>) {
                             .on_hover_text(text::launch_hover());
                     if launch.clicked() {
                         actions.push(Action::Launch);
+                    }
+                    if let update::State::Available(latest) = &app.update
+                        && ui
+                            .link(text::update_available_short())
+                            .on_hover_text(text::release_hover(&latest.release_url()))
+                            .clicked()
+                    {
+                        actions.push(Action::OpenRelease(latest.release_url()));
                     }
                 });
             });
@@ -495,6 +532,7 @@ fn settings(app: &App, root: &egui::Ui, actions: &mut Vec<Action>) {
                             (LanguageChoice::ZhHans, "简体中文"),
                             (LanguageChoice::ZhHant, "繁體中文"),
                             (LanguageChoice::Ja, "日本語"),
+                            (LanguageChoice::Ko, "한국어"),
                         ] {
                             if ui
                                 .selectable_label(app.config.language == choice, label)
@@ -506,11 +544,58 @@ fn settings(app: &App, root: &egui::Ui, actions: &mut Vec<Action>) {
                         }
                     });
                     ui.add_space(10.0);
-                    ui.label(
-                        RichText::new(text::manager_version(env!("CARGO_PKG_VERSION")))
-                            .color(pal.dim)
-                            .size(12.0),
-                    );
+                    caps_label(ui, text::updates());
+                    ui.horizontal_wrapped(|ui| {
+                        ui.spacing_mut().item_spacing.x = 6.0;
+                        ui.label(
+                            RichText::new(text::manager_version(env!("CARGO_PKG_VERSION")))
+                                .color(pal.dim)
+                                .size(12.0),
+                        );
+                        let status = match &app.update {
+                            update::State::Available(latest) => {
+                                let latest = latest.version.to_string();
+                                Some((text::update_available(&latest), pal.info))
+                            }
+                            update::State::Checking => {
+                                Some((text::update_checking().to_owned(), pal.dim))
+                            }
+                            update::State::UpToDate => {
+                                Some((text::update_up_to_date().to_owned(), pal.dim))
+                            }
+                            update::State::Idle if !app.config.check_updates => {
+                                Some((text::update_check_off().to_owned(), pal.dim))
+                            }
+                            update::State::Idle => None,
+                        };
+                        if let Some((status, color)) = status {
+                            ui.label(RichText::new("·").color(pal.faint).size(12.0));
+                            ui.label(RichText::new(status).color(color).size(12.0));
+                        }
+                    });
+                    ui.horizontal(|ui| {
+                        let mut check = app.config.check_updates;
+                        if ui.checkbox(&mut check, text::check_on_startup()).changed() {
+                            actions.push(Action::SetCheckUpdates(check));
+                        }
+                        ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                            let checking = app.update == update::State::Checking;
+                            if ui
+                                .add_enabled(!checking, egui::Button::new(text::check_now()))
+                                .clicked()
+                            {
+                                actions.push(Action::CheckUpdates);
+                            }
+                            if let update::State::Available(latest) = &app.update
+                                && ui
+                                    .link(text::view_release())
+                                    .on_hover_text(text::release_hover(&latest.release_url()))
+                                    .clicked()
+                            {
+                                actions.push(Action::OpenRelease(latest.release_url()));
+                            }
+                        });
+                    });
                 });
             ui.add_space(12.0);
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
@@ -819,15 +904,17 @@ enum MenuChoice {
     Edit,
     Open,
     Delete,
+    ContactSheet,
 }
 
 /// The right-click menu of a row. `selected` is how many rows Delete would take. `edit` adds Edit,
-/// greyed out when `false`.
+/// greyed out when `false`. `contact_sheet` adds Generate Contact Sheet, greyed out when `false`.
 fn row_menu(
     response: &egui::Response,
     selected: usize,
     delete_many: fn(usize) -> String,
     edit: Option<bool>,
+    contact_sheet: Option<bool>,
 ) -> Option<MenuChoice> {
     let mut choice = None;
     response.context_menu(|ui| {
@@ -845,12 +932,23 @@ fn row_menu(
             choice = Some(MenuChoice::Open);
             ui.close();
         }
+        if let Some(can) = contact_sheet
+            && ui
+                .add_enabled(can, egui::Button::new(text::generate_contact_sheet()))
+                .on_hover_text(text::generate_contact_sheet_hover())
+                .on_disabled_hover_text(text::no_model_file())
+                .clicked()
+        {
+            choice = Some(MenuChoice::ContactSheet);
+            ui.close();
+        }
         let delete = if selected > 1 {
             delete_many(selected)
         } else {
             text::delete().to_owned()
         };
-        if ui.button(delete).clicked() {
+        let danger = Palette::of(ui).danger;
+        if ui.button(RichText::new(delete).color(danger)).clicked() {
             choice = Some(MenuChoice::Delete);
             ui.close();
         }
@@ -965,9 +1063,48 @@ fn paint_added(
     }
 }
 
+/// A caution for mods installed through `override.cfg`. It does not name or blame a mod, and it
+/// never offers to remove anything from the game folder.
+fn external_install_notice(app: &App, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
+    let pal = Palette::of(ui);
+    let label = match app.external_install_step {
+        0 => text::external_install_understood(),
+        1 => text::external_install_really(),
+        2 => text::external_install_truly(),
+        _ => text::external_install_ok(),
+    };
+    egui::Frame::new()
+        .fill(pal.warn.gamma_multiply(0.10))
+        .stroke(Stroke::new(1.0, pal.warn.gamma_multiply(0.55)))
+        .corner_radius(4)
+        .inner_margin(egui::Margin::symmetric(12, 9))
+        .show(ui, |ui| {
+            ui.set_width(ui.available_width());
+            ui.horizontal(|ui| {
+                ui.spacing_mut().item_spacing.x = 14.0;
+                ui.label(text::external_install_notice());
+                ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                    let button = egui::Button::new(RichText::new(label).color(pal.warn))
+                        .fill(pal.warn.gamma_multiply(0.08))
+                        .stroke(Stroke::new(1.0, pal.warn.gamma_multiply(0.45)))
+                        .min_size(vec2(104.0, 24.0));
+                    if ui.add(button).clicked() {
+                        actions.push(Action::ExternalInstallNext);
+                    }
+                });
+            });
+        });
+}
+
 fn mod_list(app: &mut App, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
     let pal = Palette::of(ui);
     ui.spacing_mut().item_spacing.y = 0.0;
+
+    if app.external_install_notice {
+        egui::Frame::new()
+            .inner_margin(egui::Margin::symmetric(10, 8))
+            .show(ui, |ui| external_install_notice(app, ui, actions));
+    }
 
     egui::Frame::new()
         .fill(pal.panel)
@@ -1202,6 +1339,7 @@ fn mod_list(app: &mut App, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
                     app.mod_selection.len(),
                     text::delete_mods_menu,
                     Some(can_edit),
+                    None,
                 ) {
                     Some(MenuChoice::Edit) => actions.push(Action::EditMod(mf.id.clone())),
                     Some(MenuChoice::Open) => {
@@ -1210,7 +1348,7 @@ fn mod_list(app: &mut App, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
                     Some(MenuChoice::Delete) => {
                         actions.push(Action::AskDelete(Tab::Mods, app.mod_selection.keys()));
                     }
-                    None => {}
+                    Some(MenuChoice::ContactSheet) | None => {}
                 }
             }
             if shown.is_empty() && !app.mods.is_empty() {

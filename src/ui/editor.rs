@@ -11,6 +11,7 @@ use ndiv_mod_manager::equipment::{
     POINT_DECIMALS, PendingSounds, STATS, StatSpec,
 };
 use ndiv_mod_manager::game;
+use ndiv_mod_manager::model::Source;
 use ndiv_mod_manager::store::StoreMod;
 use ndiv_mod_manager::text;
 
@@ -186,6 +187,37 @@ pub struct EditorPane {
 }
 
 impl EditorPane {
+    /// The item's display name: its saved or draft name, else its id.
+    pub fn item_name<'a>(&'a self, item: &'a ItemRef) -> &'a str {
+        let name = match self.get(item) {
+            Some(open) => open.doc.text("name"),
+            None => self.names.get(item).map_or("", String::as_str),
+        };
+        if name.is_empty() { item.id() } else { name }
+    }
+
+    /// The model an item names, read from its open draft or from the file when it is not open.
+    /// `None` when neither the mod nor the modding kit has the `.glb`.
+    pub fn model_source(
+        &self,
+        item: &ItemRef,
+        mods: &[StoreMod],
+        game_dir: Option<&Path>,
+    ) -> Result<Option<Source>, String> {
+        let Some(m) = mods.iter().find(|m| m.manifest.id == item.mod_id) else {
+            return Ok(None);
+        };
+        let model = match self.get(item) {
+            Some(open) => open.doc.text("model").to_owned(),
+            None => {
+                let bytes = equipment::read(m, &item.rel).map_err(|e| e.to_string())?;
+                let doc = Document::parse(&bytes).map_err(|e| e.to_string())?;
+                doc.text("model").to_owned()
+            }
+        };
+        equipment::model_source(m, &model, game_dir).map_err(|e| e.to_string())
+    }
+
     pub fn get(&self, item: &ItemRef) -> Option<&Open> {
         self.open.get(item)?.as_ref().ok()
     }
@@ -454,11 +486,7 @@ const PAGE_MAX_W: f32 = 1400.0;
 const SHIELD_MAX_W: f32 = 760.0;
 
 pub(super) fn item_name<'a>(app: &'a App, item: &'a ItemRef) -> &'a str {
-    let name = match app.editor.get(item) {
-        Some(open) => open.doc.text("name"),
-        None => app.editor.names.get(item).map_or("", String::as_str),
-    };
-    if name.is_empty() { item.id() } else { name }
+    app.editor.item_name(item)
 }
 
 /// The left panel: every mod that has items, and its items.
@@ -542,6 +570,25 @@ pub fn list(app: &mut App, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
                     if resp.clicked() {
                         actions.push(Action::SelectItem(item.clone()));
                     }
+                    let mut sheet_item = None;
+                    resp.context_menu(|ui| {
+                        let can = app
+                            .editor
+                            .model_source(item, &app.mods, app.config.game_dir.as_deref())
+                            .is_ok_and(|source| source.is_some());
+                        if ui
+                            .add_enabled(can, egui::Button::new(text::generate_contact_sheet()))
+                            .on_hover_text(text::generate_contact_sheet_hover())
+                            .on_disabled_hover_text(text::no_model_file())
+                            .clicked()
+                        {
+                            sheet_item = Some(item.clone());
+                            ui.close();
+                        }
+                    });
+                    if let Some(item) = sheet_item {
+                        actions.push(Action::ItemContactSheet(item));
+                    }
                 }
             }
             if !any {
@@ -568,10 +615,20 @@ pub fn page(app: &mut App, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
         return;
     };
     let before = app.editor.draft(&item);
-    form(app, ui, actions, &item);
-    if let Some(before) = before {
-        app.editor.record_edit(&item, before, ui.ctx());
-    }
+    item_scope(ui, &item, |ui| {
+        form(app, ui, actions, &item);
+        if let Some(before) = before {
+            app.editor.record_edit(&item, before, ui.ctx());
+        }
+    });
+}
+
+/// Runs an item's page under widget ids of its own. Egui keeps focus, text undo history and
+/// half-typed numbers by widget id; the ids inside a `ScrollArea::id_salt` are not salted, so
+/// without this the next item picked would inherit them from the last one (for example Ctrl+Z
+/// in the calibre field writing the previous gun's calibre into the new one).
+fn item_scope<R>(ui: &mut egui::Ui, item: &ItemRef, add: impl FnOnce(&mut egui::Ui) -> R) -> R {
+    ui.push_id(item, add).inner
 }
 
 fn form(app: &mut App, ui: &mut egui::Ui, actions: &mut Vec<Action>, item: &ItemRef) {
@@ -600,6 +657,10 @@ fn form(app: &mut App, ui: &mut egui::Ui, actions: &mut Vec<Action>, item: &Item
         let readme = readme.unwrap_or_else(|| game::modding_kit_readme(Path::new("")));
         text::no_kit(&readme.display())
     });
+    let has_model = app
+        .editor
+        .model_source(item, &app.mods, app.config.game_dir.as_deref())
+        .is_ok_and(|source| source.is_some());
     let open = match app.editor.open.get_mut(item) {
         Some(Ok(open)) => open,
         Some(Err(why)) => {
@@ -652,7 +713,7 @@ fn form(app: &mut App, ui: &mut egui::Ui, actions: &mut Vec<Action>, item: &Item
                             }
                             summary(ui, &open.doc, limits);
                             hands(ui, &mut open.doc, needs_hold_points);
-                            gun_cards(ui, open, rpm, limits, playing, actions);
+                            gun_cards(ui, open, rpm, limits, playing, has_model, actions);
                         }
                         Kind::Shield => {
                             score_card(ui, &open.doc, Kind::Shield, limits);
@@ -676,16 +737,17 @@ fn gun_cards(
     rpm: bool,
     limits: Option<&Limits>,
     playing: Option<&str>,
+    has_model: bool,
     actions: &mut Vec<Action>,
 ) {
     if ui.available_width() < TWO_COLUMNS_FROM {
         firing_cards(ui, &mut open.doc, rpm, limits, actions);
-        feel_cards(ui, open, limits, playing, actions);
+        feel_cards(ui, open, limits, playing, has_model, actions);
         return;
     }
     ui.columns(2, |columns| {
         firing_cards(&mut columns[0], &mut open.doc, rpm, limits, actions);
-        feel_cards(&mut columns[1], open, limits, playing, actions);
+        feel_cards(&mut columns[1], open, limits, playing, has_model, actions);
     });
 }
 
@@ -721,6 +783,7 @@ fn feel_cards(
     open: &mut Open,
     limits: Option<&Limits>,
     playing: Option<&str>,
+    has_model: bool,
     actions: &mut Vec<Action>,
 ) {
     let doc = &mut open.doc;
@@ -728,7 +791,7 @@ fn feel_cards(
         stat_rows(ui, doc, Group::Handling, limits)
     });
     card(ui, text::fire_control_card(), |ui| {
-        fire_control(ui, doc, limits)
+        fire_control(ui, doc, limits, has_model, actions)
     });
     if SHOW_POSITIONING && doc.two_hand() {
         card(ui, text::positioning_card(), |ui| positioning(ui, doc));
@@ -1342,7 +1405,13 @@ fn trimmed(value: f64, decimals: usize) -> String {
     }
 }
 
-fn fire_control(ui: &mut egui::Ui, doc: &mut Document, limits: Option<&Limits>) {
+fn fire_control(
+    ui: &mut egui::Ui,
+    doc: &mut Document,
+    limits: Option<&Limits>,
+    has_model: bool,
+    actions: &mut Vec<Action>,
+) {
     ui.horizontal(|ui| {
         row_label(ui, text::fire_selector(), text::fire_selector_help());
         let set = doc.modes();
@@ -1368,43 +1437,104 @@ fn fire_control(ui: &mut egui::Ui, doc: &mut Document, limits: Option<&Limits>) 
             doc.set_modes(None);
         }
     });
-    if !doc.two_hand() {
-        return;
+    if doc.two_hand() {
+        ui.horizontal_wrapped(|ui| {
+            row_label(ui, text::scope_zoom(), text::scope_help());
+            let set = doc.scope();
+            let mut levels = set.clone().unwrap_or_default();
+            let mut changed = false;
+            let mut remove = None;
+            let range = limits.map_or(0.0..=f64::MAX, |l| l.scope.clone());
+            let most = limits.map_or(usize::MAX, |l| l.scope_levels);
+            for (i, level) in levels.iter_mut().enumerate() {
+                let drag = egui::DragValue::new(level)
+                    .range(range.clone())
+                    .clamp_existing_to_range(false)
+                    .max_decimals(1)
+                    .speed(0.1)
+                    .suffix("×");
+                changed |= ui.add(drag).changed();
+                if ui.small_button("✕").on_hover_text(text::remove()).clicked() {
+                    remove = Some(i);
+                }
+            }
+            if let Some(i) = remove {
+                levels.remove(i);
+                changed = true;
+            }
+            if levels.len() < most && ui.button(text::add_level()).clicked() {
+                let next = levels.last().map_or(5.0, |l| l * 2.0);
+                levels.push(next.min(*range.end()));
+                changed = true;
+            }
+            if changed {
+                doc.set_scope((!levels.is_empty()).then_some(levels));
+            }
+            if reset_or_default(ui, set.is_some()) {
+                doc.set_scope(None);
+            }
+        });
     }
+    alternate_fire(ui, doc, has_model, actions);
+}
+
+/// Alternate fire on G. The game gives it to a gun only when `points.muzzle2` exists.
+fn alternate_fire(
+    ui: &mut egui::Ui,
+    doc: &mut Document,
+    has_model: bool,
+    actions: &mut Vec<Action>,
+) {
+    let set = doc.point(equipment::MUZZLE2);
     ui.horizontal_wrapped(|ui| {
-        row_label(ui, text::scope_zoom(), text::scope_help());
-        let set = doc.scope();
-        let mut levels = set.clone().unwrap_or_default();
-        let mut changed = false;
-        let mut remove = None;
-        let range = limits.map_or(0.0..=f64::MAX, |l| l.scope.clone());
-        let most = limits.map_or(usize::MAX, |l| l.scope_levels);
-        for (i, level) in levels.iter_mut().enumerate() {
-            let drag = egui::DragValue::new(level)
-                .range(range.clone())
-                .clamp_existing_to_range(false)
-                .max_decimals(1)
-                .speed(0.1)
-                .suffix("×");
-            changed |= ui.add(drag).changed();
-            if ui.small_button("✕").on_hover_text(text::remove()).clicked() {
-                remove = Some(i);
+        let mut on = set.is_some();
+        if ui
+            .checkbox(&mut on, text::alternate_fire())
+            .on_hover_text(text::alternate_fire_help())
+            .changed()
+        {
+            if on {
+                let point = doc.default_muzzle2();
+                doc.set_point(equipment::MUZZLE2, Some(point));
+            } else {
+                doc.set_point(equipment::MUZZLE2, None);
             }
         }
-        if let Some(i) = remove {
-            levels.remove(i);
-            changed = true;
+        if reset_or_default(ui, set.is_some()) {
+            doc.set_point(equipment::MUZZLE2, None);
         }
-        if levels.len() < most && ui.button(text::add_level()).clicked() {
-            let next = levels.last().map_or(5.0, |l| l * 2.0);
-            levels.push(next.min(*range.end()));
-            changed = true;
+    });
+    let Some(set) = doc.point(equipment::MUZZLE2) else {
+        return;
+    };
+    ui.horizontal_wrapped(|ui| {
+        row_label(
+            ui,
+            text::alternate_fire_point(),
+            text::alternate_fire_point_help(),
+        );
+        let mut point = set;
+        let mut changed = false;
+        let height = ui.spacing().interact_size.y;
+        for (i, axis) in point.iter_mut().enumerate() {
+            let drag = egui::DragValue::new(axis)
+                .range(-50.0..=50.0)
+                .clamp_existing_to_range(false)
+                .max_decimals(usize::from(POINT_DECIMALS))
+                .speed(0.02)
+                .prefix(["x ", "y ", "z "][i]);
+            changed |= ui.add_sized(vec2(POINT_W, height), drag).changed();
         }
         if changed {
-            doc.set_scope((!levels.is_empty()).then_some(levels));
+            doc.set_point(equipment::MUZZLE2, Some(point));
         }
-        if reset_or_default(ui, set.is_some()) {
-            doc.set_scope(None);
+        if ui
+            .add_enabled(has_model, egui::Button::new(text::adjust_in_3d()))
+            .on_hover_text(text::adjust_in_3d_help())
+            .on_disabled_hover_text(text::no_model_file())
+            .clicked()
+        {
+            actions.push(Action::AdjustCannonPoint);
         }
     });
 }
@@ -1683,5 +1813,69 @@ mod tests {
         assert!(open.sounds.is_empty());
         assert_eq!(pane.author_draft("m"), Some("me"));
         assert!(open.dirty());
+    }
+
+    /// Draws one item's calibre field the way the page does: inside `item_scope` and a ScrollArea.
+    fn calibre_page(
+        ctx: &egui::Context,
+        item: &ItemRef,
+        focus: bool,
+        text: &mut String,
+        time: f64,
+        events: Vec<egui::Event>,
+    ) {
+        let input = egui::RawInput {
+            time: Some(time),
+            events,
+            ..Default::default()
+        };
+        let mut out = ctx.run_ui(input, |ui| {
+            item_scope(ui, item, |ui| {
+                egui::ScrollArea::vertical().id_salt(item).show(ui, |ui| {
+                    let edit = egui::TextEdit::singleline(text)
+                        .char_limit(CALIBRE_CHARS)
+                        .hint_text("36");
+                    let response = ui.add(edit);
+                    if focus {
+                        response.request_focus();
+                    }
+                });
+            });
+        });
+        out.textures_delta.clear();
+    }
+
+    #[test]
+    fn picking_another_item_drops_the_last_ones_text_undo() {
+        let first_item = item();
+        let second_item = ItemRef {
+            rel: "data/equipment/guns/other.json".into(),
+            ..item()
+        };
+        let ctx = egui::Context::default();
+        let (mut first, mut second) = (String::new(), String::new());
+        // Focus the first item's calibre field, type 57 and let egui's text undo settle.
+        calibre_page(&ctx, &first_item, true, &mut first, 0.0, vec![]);
+        calibre_page(&ctx, &first_item, true, &mut first, 0.1, vec![]);
+        calibre_page(
+            &ctx,
+            &first_item,
+            false,
+            &mut first,
+            0.2,
+            vec![egui::Event::Text("57".into())],
+        );
+        calibre_page(&ctx, &first_item, false, &mut first, 2.0, vec![]);
+        // Pick the second item, whose field is empty, and press Ctrl+Z.
+        let undo = egui::Event::Key {
+            key: egui::Key::Z,
+            physical_key: Some(egui::Key::Z),
+            pressed: true,
+            repeat: false,
+            modifiers: egui::Modifiers::COMMAND,
+        };
+        calibre_page(&ctx, &second_item, false, &mut second, 2.1, vec![undo]);
+        assert_eq!(first, "57");
+        assert_eq!(second, "", "the second item took the first item's calibre");
     }
 }

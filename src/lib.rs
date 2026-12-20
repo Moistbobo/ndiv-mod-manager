@@ -11,12 +11,14 @@ pub mod localizations;
 pub mod logger;
 pub mod manifest;
 pub mod model;
+pub mod notice;
 pub mod pilots;
 pub mod profiles;
 pub mod score;
 pub mod sound;
 pub mod store;
 pub mod text;
+pub mod update;
 pub mod watch;
 
 pub use error::{Error, Result};

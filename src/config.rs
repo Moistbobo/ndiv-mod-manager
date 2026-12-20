@@ -89,12 +89,17 @@ pub struct Config {
     /// The ticked mods from before there were profiles. Read once, to make the first profile.
     #[serde(skip_serializing_if = "BTreeSet::is_empty")]
     pub enabled: BTreeSet<String>,
+    /// Game folder whose external-install notice the player dismissed with "OK!!!!". The notice
+    /// stays hidden for that folder and is evaluated fresh in a different one.
+    pub external_install_acknowledged_for: Option<PathBuf>,
     /// Window theme. Added like `mods_source`: a file without it loads as `System`.
     pub theme: ThemeChoice,
     /// The mod editor shows and takes fire rates in rounds a minute, not a second.
     pub rpm: bool,
     /// What the window is written in.
     pub language: LanguageChoice,
+    /// Ask GitHub for the newest release once at startup. On unless turned off.
+    pub check_updates: bool,
 }
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -117,6 +122,7 @@ pub enum LanguageChoice {
     ZhHans,
     ZhHant,
     Ja,
+    Ko,
 }
 
 impl LanguageChoice {
@@ -127,6 +133,7 @@ impl LanguageChoice {
             Self::ZhHans => Lang::ZhHans,
             Self::ZhHant => Lang::ZhHant,
             Self::Ja => Lang::Ja,
+            Self::Ko => Lang::Ko,
         }
     }
 }
@@ -140,9 +147,11 @@ impl Default for Config {
             pilots_source: None,
             localizations_source: None,
             enabled: BTreeSet::new(),
+            external_install_acknowledged_for: None,
             theme: ThemeChoice::System,
             rpm: false,
             language: LanguageChoice::System,
+            check_updates: true,
         }
     }
 }
@@ -255,6 +264,40 @@ mod tests {
                 .contains("\"theme\": \"light\"")
         );
         assert_eq!(load::<Config>(&p).unwrap().theme, ThemeChoice::Light);
+    }
+
+    #[test]
+    fn update_check_defaults_to_on_and_roundtrips_off() {
+        let t = tempfile::tempdir().unwrap();
+        let p = t.path().join("config.json");
+        fs::write(&p, r#"{"version": 1, "enabled": []}"#).unwrap();
+        let mut c = load::<Config>(&p).unwrap();
+        assert!(c.check_updates);
+        c.check_updates = false;
+        save(&p, &c).unwrap();
+        assert!(
+            fs::read_to_string(&p)
+                .unwrap()
+                .contains("\"check_updates\": false")
+        );
+        assert!(!load::<Config>(&p).unwrap().check_updates);
+    }
+
+    #[test]
+    fn acknowledged_external_install_notice_roundtrips() {
+        let t = tempfile::tempdir().unwrap();
+        let p = t.path().join("config.json");
+        fs::write(&p, r#"{"version": 1, "enabled": []}"#).unwrap();
+        let mut c = load::<Config>(&p).unwrap();
+        assert_eq!(c.external_install_acknowledged_for, None);
+        c.external_install_acknowledged_for = Some(PathBuf::from(r"D:\Games\ndiv"));
+        save(&p, &c).unwrap();
+        assert_eq!(
+            load::<Config>(&p)
+                .unwrap()
+                .external_install_acknowledged_for,
+            Some(PathBuf::from(r"D:\Games\ndiv"))
+        );
     }
 
     #[test]

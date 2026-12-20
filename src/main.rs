@@ -3,7 +3,7 @@
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
-use std::sync::mpsc::{Receiver, Sender, channel};
+use std::sync::mpsc::{Receiver, Sender, TryRecvError, channel};
 use std::time::{Duration, Instant};
 
 use eframe::egui;
@@ -11,20 +11,23 @@ use ndiv_mod_manager::added::{self, Added};
 use ndiv_mod_manager::config::{self, AppPaths, Config};
 use ndiv_mod_manager::conflict::{self, Conflict};
 use ndiv_mod_manager::deploy::Deployment;
-use ndiv_mod_manager::equipment::{self, Backup, Backups};
+use ndiv_mod_manager::equipment::{self, Backup, Backups, ItemRef};
 use ndiv_mod_manager::limits::Limits;
 use ndiv_mod_manager::link::LinkKind;
 use ndiv_mod_manager::localizations::{self, Localization, LocalizationState, Localizations};
+use ndiv_mod_manager::model::Source;
+use ndiv_mod_manager::notice;
 use ndiv_mod_manager::pilots::{Pilot, PilotState, Pilots};
 use ndiv_mod_manager::profiles::Profiles;
 use ndiv_mod_manager::sound;
 use ndiv_mod_manager::store::{Store, StoreMod};
 use ndiv_mod_manager::text;
+use ndiv_mod_manager::update;
 use ndiv_mod_manager::watch::{self, ReadyMod, WatchEvent, Watcher};
 use ndiv_mod_manager::{game, logger};
 
 mod ui;
-use ui::Action;
+use ui::{Action, SheetKey};
 
 /// Which page the window shows.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -88,6 +91,14 @@ fn reveal(path: &Path) -> std::io::Result<()> {
         .map(drop)
 }
 
+/// Opens a web page in the user's default browser.
+fn open_url(url: &str) -> std::io::Result<()> {
+    std::process::Command::new("rundll32.exe")
+        .args(["url.dll,FileProtocolHandler", url])
+        .spawn()
+        .map(drop)
+}
+
 fn main() -> eframe::Result {
     let exe_dir = std::env::current_exe()
         .ok()
@@ -119,7 +130,11 @@ fn main() -> eframe::Result {
             ui::theme::apply(&cc.egui_ctx, app.config.theme);
             app.pane.preview.render_state = cc.wgpu_render_state.clone();
             app.model_window.preview.render_state = cc.wgpu_render_state.clone();
+            app.sheets.set_gpu(cc.wgpu_render_state.as_ref());
             app.start_watch(cc.egui_ctx.clone());
+            if app.config.check_updates {
+                app.start_update_check(&cc.egui_ctx);
+            }
             Ok(Box::new(app))
         }),
     )
@@ -163,6 +178,7 @@ struct App {
     pane: ui::PilotPane,
     editor: ui::EditorPane,
     model_window: ui::ModelWindow,
+    sheets: ui::SheetQueue,
     player: ui::Player,
     mod_selection: ui::Selection,
     pilot_selection: ui::Selection,
@@ -181,6 +197,16 @@ struct App {
     limits: Option<Limits>,
     /// Whether the settings dialog is open.
     settings_open: bool,
+    /// Where a running update check sends its answer, while one is running.
+    update_rx: Option<Receiver<Result<update::Update, String>>>,
+    /// What the last finished update check found.
+    update: update::State,
+    /// Whether files in the game folder load outside the MODS list, such as an `override.cfg`
+    /// autoload. The Mods tab then shows a caution; nothing is changed.
+    external_install_notice: bool,
+    /// Which button wording the notice shows: 0 "I understand", 1 "Really???", 2 "Truly???",
+    /// 3 "OK!!!!". Clicking it at 3 dismisses the notice for this game folder.
+    external_install_step: u8,
     /// What the journal says is linked into the game's mods folder.
     deployed: Vec<(String, LinkKind)>,
 }
@@ -246,6 +272,7 @@ impl App {
             pane: ui::PilotPane::default(),
             editor: ui::EditorPane::default(),
             model_window: ui::ModelWindow::default(),
+            sheets: ui::SheetQueue::default(),
             player: ui::Player::default(),
             mod_selection: ui::Selection::default(),
             pilot_selection: ui::Selection::default(),
@@ -258,6 +285,10 @@ impl App {
             game_version: None,
             limits: None,
             settings_open: false,
+            update_rx: None,
+            update: update::State::Idle,
+            external_install_notice: false,
+            external_install_step: 0,
             deployed: Vec::new(),
         };
         app.read_game_version();
@@ -400,7 +431,26 @@ impl App {
         self.refresh_deployed();
         self.refresh_pilots();
         self.refresh_localizations();
+        self.check_external_install_notice();
         self.sync_editor();
+    }
+
+    /// Reads `override.cfg` beside the game, if there is one. Nothing is changed. A notice that
+    /// was acknowledged for this game folder stays hidden.
+    fn check_external_install_notice(&mut self) {
+        let show = self
+            .config
+            .game_dir
+            .as_deref()
+            .filter(|d| game::is_game_dir(d))
+            .is_some_and(|d| {
+                self.config.external_install_acknowledged_for.as_deref() != Some(d)
+                    && notice::external_install_notice(d)
+            });
+        if !show {
+            self.external_install_step = 0;
+        }
+        self.external_install_notice = show;
     }
 
     /// Dates the mods, pilots and translations seen for the first time.
@@ -425,6 +475,7 @@ impl App {
     /// nothing.
     fn refresh_all(&mut self) {
         self.errors.clear();
+        let previous_game_dir = self.config.game_dir.clone();
         if !self
             .config
             .game_dir
@@ -432,6 +483,9 @@ impl App {
             .is_some_and(game::is_game_dir)
         {
             self.config.game_dir = game::detect_game_dir(&self.exe_dir);
+        }
+        if self.config.game_dir != previous_game_dir {
+            self.external_install_step = 0;
         }
         self.read_game_version();
         self.running = self.game_running();
@@ -1180,6 +1234,41 @@ impl App {
         }
     }
 
+    /// Starts a GitHub release check unless one is already running. The result is picked up by
+    /// `poll_update` on a later frame; a failure is only logged.
+    fn start_update_check(&mut self, ctx: &egui::Context) {
+        if self.update_rx.is_some() {
+            return;
+        }
+        let wake_ctx = ctx.clone();
+        self.update_rx = Some(update::start(move || wake_ctx.request_repaint()));
+        self.update = update::State::Checking;
+    }
+
+    fn poll_update(&mut self) {
+        let Some(rx) = &self.update_rx else { return };
+        let result = match rx.try_recv() {
+            Ok(result) => result,
+            Err(TryRecvError::Empty) => return,
+            Err(TryRecvError::Disconnected) => Err("update check stopped without an answer".into()),
+        };
+        self.update_rx = None;
+        match result {
+            Ok(latest) if update::current().is_some_and(|now| latest.version > now) => {
+                log::info!("update check: {} is available", latest.version);
+                self.update = update::State::Available(latest);
+            }
+            Ok(latest) => {
+                log::info!("update check: {} is up to date", latest.version);
+                self.update = update::State::UpToDate;
+            }
+            Err(why) => {
+                log::info!("update check failed: {why}");
+                self.update = update::State::Idle;
+            }
+        }
+    }
+
     fn on_ready(&mut self, ready: Vec<ReadyMod>) {
         let known: BTreeSet<String> = self.mods.iter().map(|m| m.manifest.id.clone()).collect();
         self.refresh();
@@ -1248,20 +1337,43 @@ impl App {
             Action::ConfirmDelete => self.confirm_delete(),
             Action::CancelDelete => self.pending_delete = None,
             Action::SelectPilot(key) => {
-                self.pane.select(key);
+                self.pane.select(key.clone());
                 self.sync_pane();
+                let label = self
+                    .pilot_list
+                    .iter()
+                    .find(|pilot| pilot.name.to_lowercase() == key)
+                    .map_or_else(|| key.clone(), |pilot| pilot.name.clone());
+                self.sheets.follow(&SheetKey::Pilot(key), &label);
             }
             Action::SaveBackground => self.save_background(),
             Action::EditMod(id) => {
+                self.model_window.finish_drag(&mut self.editor);
+                self.model_window.stop_tool();
                 let backups = self.backups();
                 self.editor.show_mod(&id, &self.mods, &backups);
                 self.tab = Tab::Editor;
+                if let Some(item) = self.editor.selected.clone() {
+                    self.follow_editor_item(&item);
+                }
             }
             Action::SelectItem(item) => {
+                self.model_window.finish_drag(&mut self.editor);
+                self.model_window.stop_tool();
                 let backups = self.backups();
-                self.editor.select(item, &self.mods, &backups);
+                self.editor.select(item.clone(), &self.mods, &backups);
+                self.follow_editor_item(&item);
             }
-            Action::ShowModel(open) => self.model_window.open = open,
+            Action::ShowModel(open) => {
+                self.model_window.finish_drag(&mut self.editor);
+                self.model_window.stop_tool();
+                self.model_window.open = open;
+            }
+            Action::AdjustCannonPoint => {
+                self.model_window.finish_drag(&mut self.editor);
+                self.model_window.open = true;
+                self.model_window.adjust_cannon();
+            }
             Action::SaveItem => {
                 self.write_item(ItemWrite::Draft);
             }
@@ -1297,6 +1409,15 @@ impl App {
                     self.pane.discard_draft(&key);
                 }
             }
+            Action::ContactSheet(key) => self.contact_sheet(&key, ctx),
+            Action::ItemContactSheet(item) => self.item_contact_sheet(item, ctx),
+            Action::SaveSheetJpg => self.export_sheet(),
+            Action::SelectSheetJob(id) => self.sheets.select(id, ctx),
+            Action::CancelSheetJob(id) => self.sheets.cancel(id),
+            Action::RemoveSheetJob(id) => self.sheets.remove(id, ctx),
+            Action::RetrySheetJob(id) => self.sheets.retry(id, ctx),
+            Action::ClearSheetJobs => self.sheets.clear_finished(ctx),
+            Action::CloseContactSheet => self.sheets.close(),
             Action::PickPilotsSource => {
                 if let Some(dir) = rfd::FileDialog::new()
                     .set_title(text::choose_pilots_dialog())
@@ -1330,6 +1451,21 @@ impl App {
                 self.save_config();
                 ui::theme::apply(ctx, choice);
             }
+            Action::SetCheckUpdates(on) => {
+                self.config.check_updates = on;
+                self.save_config();
+                // Turning the box on checks now, unless a result is already known or a check runs.
+                if on && self.update == update::State::Idle {
+                    self.start_update_check(ctx);
+                }
+            }
+            Action::CheckUpdates => self.start_update_check(ctx),
+            Action::OpenRelease(url) => {
+                self.errors.clear();
+                if let Err(e) = open_url(&url) {
+                    self.fail(text::browser_failed(&e.to_string()));
+                }
+            }
             Action::SetLanguage(choice) => {
                 self.config.language = choice;
                 self.save_config();
@@ -1342,6 +1478,16 @@ impl App {
                 self.refresh();
             }
             Action::DismissErrors => self.errors.clear(),
+            Action::ExternalInstallNext => {
+                if self.external_install_step < 3 {
+                    self.external_install_step += 1;
+                } else if let Some(dir) = self.config.game_dir.clone() {
+                    self.config.external_install_acknowledged_for = Some(dir);
+                    self.save_config();
+                    self.external_install_notice = false;
+                    self.external_install_step = 0;
+                }
+            }
             Action::OpenSettings => self.settings_open = true,
             Action::CloseSettings => self.settings_open = false,
         }
@@ -1365,16 +1511,111 @@ impl App {
         };
         if game::is_game_dir(&dir) {
             self.config.game_dir = Some(dir);
+            self.external_install_step = 0;
             self.save_config();
             self.recover();
             self.read_game_version();
             self.refresh_deployed();
             self.refresh_pilots();
             self.refresh_localizations();
+            self.check_external_install_notice();
         } else {
             self.fail(text::exe_not_there(game::EXE_NAME));
         }
     }
+
+    fn contact_sheet(&mut self, key: &str, ctx: &egui::Context) {
+        let Some(pilot) = self
+            .pilot_list
+            .iter()
+            .find(|pilot| pilot.name.to_lowercase() == key)
+            .cloned()
+        else {
+            return;
+        };
+        let Some(model) = pilot.model() else {
+            self.fail(text::no_model_file());
+            return;
+        };
+        // The menu can target a selected row other than the one shown in the side panel.
+        self.pane.select(key.to_owned());
+        self.sync_pane();
+        self.sheets.generate(
+            &SheetKey::Pilot(key.to_owned()),
+            &pilot.name,
+            Source::File(model),
+            ctx,
+        );
+    }
+
+    /// Follows the selected editor item in the contact sheet window, if it is open.
+    fn follow_editor_item(&mut self, item: &ItemRef) {
+        let label = self.editor.item_name(item).to_owned();
+        self.sheets.follow(&SheetKey::item(item), &label);
+    }
+
+    fn item_contact_sheet(&mut self, item: ItemRef, ctx: &egui::Context) {
+        let backups = self.backups();
+        self.editor.select(item.clone(), &self.mods, &backups);
+        let source =
+            match self
+                .editor
+                .model_source(&item, &self.mods, self.config.game_dir.as_deref())
+            {
+                Ok(Some(source)) => source,
+                Ok(None) => {
+                    self.fail(text::no_model_file());
+                    return;
+                }
+                Err(e) => {
+                    self.fail(e);
+                    return;
+                }
+            };
+        let label = self.editor.item_name(&item).to_owned();
+        self.sheets
+            .generate(&SheetKey::item(&item), &label, source, ctx);
+    }
+
+    fn export_sheet(&mut self) {
+        let Some((pilot, jpg)) = self.sheets.selected_export() else {
+            return;
+        };
+        let file_name = text::sheet_export_name(&pilot);
+        let Some(path) = rfd::FileDialog::new()
+            .set_title(text::sheet_export_title())
+            .set_file_name(&file_name)
+            .add_filter("JPG", &["jpg", "jpeg"])
+            .save_file()
+        else {
+            return;
+        };
+        let path = jpg_path(path);
+        match std::fs::write(&path, jpg) {
+            Ok(()) => {
+                log::info!("contact sheet saved to {}", path.display());
+                self.note(text::sheet_exported(&path.display()));
+            }
+            Err(e) => self.fail(text::sheet_export_failed(&e)),
+        }
+    }
+}
+
+/// Makes sure a chosen contact-sheet path ends in `.jpg`.
+fn jpg_path(mut path: PathBuf) -> PathBuf {
+    let is_jpg = path
+        .extension()
+        .and_then(|e| e.to_str())
+        .is_some_and(|e| e.eq_ignore_ascii_case("jpg") || e.eq_ignore_ascii_case("jpeg"));
+    if !is_jpg {
+        let mut name = path
+            .file_name()
+            .map(|n| n.to_os_string())
+            .unwrap_or_default();
+        name.push(".jpg");
+        path.set_file_name(name);
+    }
+    path
 }
 
 impl eframe::App for App {
@@ -1396,6 +1637,7 @@ impl eframe::App for App {
                 WatchEvent::Failed(e) => self.fail(e),
             }
         }
+        self.poll_update();
         if self.last_poll.elapsed() >= WAIT_POLL {
             self.try_auto_sync();
             self.refresh_pilots();
@@ -1425,6 +1667,7 @@ impl eframe::App for App {
             }
         }
 
+        self.sheets.pump(ui.ctx());
         for action in ui::draw(self, ui) {
             self.act(action, ui.ctx());
         }

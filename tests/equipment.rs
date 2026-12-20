@@ -11,6 +11,7 @@ use ndiv_mod_manager::equipment::{
 };
 use ndiv_mod_manager::limits::{Limits, StatLimit};
 use ndiv_mod_manager::model::Source;
+use ndiv_mod_manager::score::score;
 use ndiv_mod_manager::store::{Store, StoreMod};
 
 const GUN: &str = "data/equipment/guns/g.json";
@@ -570,6 +571,50 @@ fn hold_points_are_written_into_points_and_removed_cleanly() {
 fn a_malformed_hold_point_is_read_as_not_set() {
     let doc = Document::parse(br#"{"points": {"two_butt": [1, 2]}}"#).unwrap();
     assert_eq!(doc.point("two_butt"), None);
+}
+
+#[test]
+fn alternate_fire_starts_at_the_muzzle_and_removes_cleanly() {
+    let original = Document::parse(br#"{"points": {"muzzle": [0, 1.5, -18.98]}}"#).unwrap();
+    let mut doc = original.clone();
+    assert!(!doc.has_cannon());
+    assert_eq!(doc.default_muzzle2(), [0.0, 1.5, -18.98]);
+    let start = doc.default_muzzle2();
+    doc.set_point(equipment::MUZZLE2, Some(start));
+    let saved = Document::parse(&doc.to_bytes()).unwrap();
+    assert!(saved.has_cannon());
+    assert_eq!(saved.point(equipment::MUZZLE2), Some([0.0, 1.5, -18.98]));
+    // The main muzzle is untouched and the alternate-fire point keeps its two decimals.
+    assert_eq!(saved.point("muzzle"), Some([0.0, 1.5, -18.98]));
+    doc.set_point(equipment::MUZZLE2, Some([1.234, -0.004, 3.0]));
+    let saved = Document::parse(&doc.to_bytes()).unwrap();
+    assert_eq!(saved.point(equipment::MUZZLE2), Some([1.23, 0.0, 3.0]));
+    doc.set_point(equipment::MUZZLE2, None);
+    assert_eq!(doc.to_bytes(), original.to_bytes());
+
+    // A gun without a usable main muzzle starts at the fallback, and the last point drops
+    // the whole empty `points` object.
+    let bare = Document::parse(b"{}").unwrap();
+    assert_eq!(bare.default_muzzle2(), equipment::MUZZLE2_FALLBACK);
+    let malformed = Document::parse(br#"{"points": {"muzzle": [1, 2]}}"#).unwrap();
+    assert_eq!(malformed.default_muzzle2(), equipment::MUZZLE2_FALLBACK);
+    let only = Document::parse(br#"{"points": {"muzzle2": [0, 1, -4]}}"#).unwrap();
+    let mut doc = only.clone();
+    assert!(doc.has_cannon());
+    doc.set_point(equipment::MUZZLE2, None);
+    assert_eq!(doc.to_bytes(), Document::parse(b"{}").unwrap().to_bytes());
+}
+
+#[test]
+fn toggling_alternate_fire_changes_the_balance_score() {
+    let limits = Limits::parse(&readme(), None).unwrap();
+    let mut doc = Document::parse(br#"{"stats": {"dmg": 1.5}}"#).unwrap();
+    let off = score(&doc, Kind::Gun, Some(&limits)).unwrap();
+    doc.set_point("muzzle2", Some(doc.default_muzzle2()));
+    let on = score(&doc, Kind::Gun, Some(&limits)).unwrap();
+    assert!(on > off, "on {on} off {off}");
+    doc.set_point("muzzle2", None);
+    assert_eq!(score(&doc, Kind::Gun, Some(&limits)).unwrap(), off);
 }
 
 #[test]
