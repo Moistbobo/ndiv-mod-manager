@@ -1,4 +1,5 @@
-# Scans the built exe on VirusTotal and fails when any engine calls it malicious. Needs the
+# Scans the built exe on VirusTotal and fails when any engine calls it malicious, except for the
+# verdicts listed in $ignored below. Needs the
 # VT_API_KEY environment variable. Prints the verdict counts and, under GitHub Actions, writes
 # `sha256` and `url` to $GITHUB_OUTPUT. A clean scan means "no engine flagged it", not "safe".
 # The file becomes public on VirusTotal.
@@ -11,6 +12,11 @@ param(
 $ErrorActionPreference = "Stop"
 
 if (-not $env:VT_API_KEY) { throw "VT_API_KEY is not set" }
+# "engine: result" pairs known to be false positives. Each matches that exact label only.
+$ignored = @(
+    # A low-confidence machine-learning score, set off by the update check's HTTPS code.
+    "Trapmine: suspicious.low.ml.score"
+)
 $api = "https://www.virustotal.com/api/v3"
 $headers = @{ "x-apikey" = $env:VT_API_KEY }
 
@@ -70,9 +76,13 @@ if ($env:GITHUB_OUTPUT) {
     "url=$url" >> $env:GITHUB_OUTPUT
 }
 
-if ($stats.malicious -gt 0) {
-    $flagged = $analysis.results.PSObject.Properties.Value |
-        Where-Object { $_.category -eq "malicious" } |
-        ForEach-Object { "$($_.engine_name): $($_.result)" }
-    throw "Flagged as malicious by $($stats.malicious) engine(s):`n$($flagged -join "`n")"
+$flagged = @($analysis.results.PSObject.Properties.Value |
+    Where-Object { $_.category -eq "malicious" } |
+    ForEach-Object { "$($_.engine_name): $($_.result)" })
+foreach ($verdict in $flagged | Where-Object { $ignored -contains $_ }) {
+    Write-Host "::warning::Ignored a known false positive: $verdict"
+}
+$blocking = @($flagged | Where-Object { $ignored -notcontains $_ })
+if ($blocking) {
+    throw "Flagged as malicious by $($blocking.Count) engine(s):`n$($blocking -join "`n")"
 }
