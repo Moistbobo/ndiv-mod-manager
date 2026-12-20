@@ -33,6 +33,14 @@ gh attestation verify ndiv_mod_manager.exe --repo Moistbobo/ndiv-mod-manager
 (Get-FileHash ndiv_mod_manager.exe).Hash   # compare with the SHA-256 in the release notes
 ```
 
+## Update check
+
+At startup the manager asks GitHub for the newest release. If it is newer than the one you have,
+a link appears beside **Launch** and in the settings; it opens the release page in your browser.
+Nothing is downloaded or installed. The check sends one request to `api.github.com` with no
+account or identifier, and can be turned off under **Check for updates on startup** in the
+settings.
+
 ## What's in it
 
 | Tab | What you do there |

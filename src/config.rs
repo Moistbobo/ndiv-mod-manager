@@ -98,6 +98,8 @@ pub struct Config {
     pub rpm: bool,
     /// What the window is written in.
     pub language: LanguageChoice,
+    /// Ask GitHub for the newest release once at startup. On unless turned off.
+    pub check_updates: bool,
 }
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -149,6 +151,7 @@ impl Default for Config {
             theme: ThemeChoice::System,
             rpm: false,
             language: LanguageChoice::System,
+            check_updates: true,
         }
     }
 }
@@ -261,6 +264,23 @@ mod tests {
                 .contains("\"theme\": \"light\"")
         );
         assert_eq!(load::<Config>(&p).unwrap().theme, ThemeChoice::Light);
+    }
+
+    #[test]
+    fn update_check_defaults_to_on_and_roundtrips_off() {
+        let t = tempfile::tempdir().unwrap();
+        let p = t.path().join("config.json");
+        fs::write(&p, r#"{"version": 1, "enabled": []}"#).unwrap();
+        let mut c = load::<Config>(&p).unwrap();
+        assert!(c.check_updates);
+        c.check_updates = false;
+        save(&p, &c).unwrap();
+        assert!(
+            fs::read_to_string(&p)
+                .unwrap()
+                .contains("\"check_updates\": false")
+        );
+        assert!(!load::<Config>(&p).unwrap().check_updates);
     }
 
     #[test]
