@@ -11,6 +11,7 @@ pub mod localizations;
 pub mod logger;
 pub mod manifest;
 pub mod model;
+pub mod notice;
 pub mod pilots;
 pub mod profiles;
 pub mod score;

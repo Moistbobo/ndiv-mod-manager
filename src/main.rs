@@ -16,6 +16,7 @@ use ndiv_mod_manager::limits::Limits;
 use ndiv_mod_manager::link::LinkKind;
 use ndiv_mod_manager::localizations::{self, Localization, LocalizationState, Localizations};
 use ndiv_mod_manager::model::Source;
+use ndiv_mod_manager::notice;
 use ndiv_mod_manager::pilots::{Pilot, PilotState, Pilots};
 use ndiv_mod_manager::profiles::Profiles;
 use ndiv_mod_manager::sound;
@@ -184,6 +185,12 @@ struct App {
     limits: Option<Limits>,
     /// Whether the settings dialog is open.
     settings_open: bool,
+    /// Whether files in the game folder load outside the MODS list, such as an `override.cfg`
+    /// autoload. The Mods tab then shows a caution; nothing is changed.
+    external_install_notice: bool,
+    /// Which button wording the notice shows: 0 "I understand", 1 "Really???", 2 "Truly???",
+    /// 3 "OK!!!!". Clicking it at 3 dismisses the notice for this game folder.
+    external_install_step: u8,
     /// What the journal says is linked into the game's mods folder.
     deployed: Vec<(String, LinkKind)>,
 }
@@ -262,6 +269,8 @@ impl App {
             game_version: None,
             limits: None,
             settings_open: false,
+            external_install_notice: false,
+            external_install_step: 0,
             deployed: Vec::new(),
         };
         app.read_game_version();
@@ -404,7 +413,26 @@ impl App {
         self.refresh_deployed();
         self.refresh_pilots();
         self.refresh_localizations();
+        self.check_external_install_notice();
         self.sync_editor();
+    }
+
+    /// Reads `override.cfg` beside the game, if there is one. Nothing is changed. A notice that
+    /// was acknowledged for this game folder stays hidden.
+    fn check_external_install_notice(&mut self) {
+        let show = self
+            .config
+            .game_dir
+            .as_deref()
+            .filter(|d| game::is_game_dir(d))
+            .is_some_and(|d| {
+                self.config.external_install_acknowledged_for.as_deref() != Some(d)
+                    && notice::external_install_notice(d)
+            });
+        if !show {
+            self.external_install_step = 0;
+        }
+        self.external_install_notice = show;
     }
 
     /// Dates the mods, pilots and translations seen for the first time.
@@ -429,6 +457,7 @@ impl App {
     /// nothing.
     fn refresh_all(&mut self) {
         self.errors.clear();
+        let previous_game_dir = self.config.game_dir.clone();
         if !self
             .config
             .game_dir
@@ -436,6 +465,9 @@ impl App {
             .is_some_and(game::is_game_dir)
         {
             self.config.game_dir = game::detect_game_dir(&self.exe_dir);
+        }
+        if self.config.game_dir != previous_game_dir {
+            self.external_install_step = 0;
         }
         self.read_game_version();
         self.running = self.game_running();
@@ -1378,6 +1410,16 @@ impl App {
                 self.refresh();
             }
             Action::DismissErrors => self.errors.clear(),
+            Action::ExternalInstallNext => {
+                if self.external_install_step < 3 {
+                    self.external_install_step += 1;
+                } else if let Some(dir) = self.config.game_dir.clone() {
+                    self.config.external_install_acknowledged_for = Some(dir);
+                    self.save_config();
+                    self.external_install_notice = false;
+                    self.external_install_step = 0;
+                }
+            }
             Action::OpenSettings => self.settings_open = true,
             Action::CloseSettings => self.settings_open = false,
         }
@@ -1401,12 +1443,14 @@ impl App {
         };
         if game::is_game_dir(&dir) {
             self.config.game_dir = Some(dir);
+            self.external_install_step = 0;
             self.save_config();
             self.recover();
             self.read_game_version();
             self.refresh_deployed();
             self.refresh_pilots();
             self.refresh_localizations();
+            self.check_external_install_notice();
         } else {
             self.fail(text::exe_not_there(game::EXE_NAME));
         }

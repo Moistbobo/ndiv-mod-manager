@@ -57,6 +57,11 @@ change the **Mods folder**. Otherwise mods are kept in `store\` beside the exe.
 - **Right-click** a mod to edit it, show it in Explorer, or delete it.
 - **Filter** by name, version, game version, author, or all of them.
 - **Conflicts.** The manager warns you when two ticked mods replace the same game file.
+- **Mods using `override.cfg`.** If `override.cfg` beside the game loads a script from outside the
+  game's `mods` folder, the Mods tab shows a caution that those mods aren't covered by the manager
+  or the modding kit. Its button steps through **I understand**, **Really???**, **Truly???**, and
+  **OK!!!!**; the last click hides the caution for that game folder. Nothing is changed and Launch
+  isn't blocked.
 - **New builds.** When a ticked mod is rebuilt, the manager links the new build. If the game is
   running, it waits until the game closes.
 - **Refresh** reads your folders again. It changes no links.
