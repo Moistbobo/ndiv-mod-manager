@@ -1,5 +1,5 @@
-//! Chinese and Japanese letters, from the fonts Windows ships. egui's own have none. All three are
-//! always loaded, so a mod named in any of them reads right whatever the window is written in.
+//! Chinese, Japanese and Korean letters, from the fonts Windows ships. egui's own have none. All
+//! are always loaded, so a mod named in any of them reads right whatever the window is written in.
 
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -11,14 +11,16 @@ use ndiv_mod_manager::text::Lang;
 const HANS: &[&str] = &["msyh.ttc", "simsun.ttc"];
 const HANT: &[&str] = &["msjh.ttc", "mingliu.ttc"];
 const JA: &[&str] = &["YuGothM.ttc", "meiryo.ttc", "msgothic.ttc"];
+const KO: &[&str] = &["malgun.ttf", "gulim.ttc", "batang.ttc"];
 
-/// Sets the fonts for `lang`. The three scripts share characters but draw some differently, so
-/// the language's own comes first.
+/// Sets the fonts for `lang`. The scripts share characters but draw some differently, so the
+/// language's own comes first.
 pub fn install(ctx: &egui::Context, lang: Lang) {
     let order = match lang {
-        Lang::En | Lang::ZhHans => [HANS, HANT, JA],
-        Lang::ZhHant => [HANT, HANS, JA],
-        Lang::Ja => [JA, HANS, HANT],
+        Lang::En | Lang::ZhHans => [HANS, HANT, JA, KO],
+        Lang::ZhHant => [HANT, HANS, JA, KO],
+        Lang::Ja => [JA, HANS, HANT, KO],
+        Lang::Ko => [KO, HANS, HANT, JA],
     };
     let dir = PathBuf::from(std::env::var_os("WINDIR").unwrap_or_else(|| "C:\\Windows".into()))
         .join("Fonts");

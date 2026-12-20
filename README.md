@@ -43,7 +43,7 @@ gh attestation verify ndiv_mod_manager.exe --repo Moistbobo/ndiv-mod-manager
 | **Mod Editor** | Change the stats of a mod's guns and shields, preview their models, and check their balance score |
 
 The gear button holds the settings: folders, theme, and language. The manager is available in
-English, 简体中文, 繁體中文, and 日本語. It follows the Windows language unless you pick one.
+English, 简体中文, 繁體中文, 日本語, and 한국어. It follows the Windows language unless you pick one.
 
 ## Mods
 
