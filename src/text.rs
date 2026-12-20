@@ -168,6 +168,11 @@ fixed! {
     col_added: "ADDED", "添加日期", "新增日期", "追加日", "추가일";
     col_format: "FORMAT", "格式", "格式", "形式", "형식";
     not_in_mods_folder: "NOT IN MODS FOLDER", "不在模组文件夹中", "不在模組資料夾中", "MODフォルダーにありません", "모드 폴더에 없음";
+    external_install_notice: "Mods using override.cfg aren’t supported by the mod manager or the modding kit.", "使用 override.cfg 的模组不受模组管理器或模组制作工具包的支持。", "使用 override.cfg 的模組不受模組管理員或模組製作工具包支援。", "override.cfg を使う MOD は、MOD マネージャーや MOD 制作キットのサポート対象外です。", "override.cfg를 사용하는 모드는 모드 관리자나 모딩 키트의 지원 대상이 아닙니다.";
+    external_install_understood: "I understand", "我明白了", "我明白了", "わかりました", "이해했어요";
+    external_install_really: "Really???", "真的吗？？？", "真的嗎？？？", "本当に？？？", "정말요???";
+    external_install_truly: "Truly???", "确实？？？", "確實？？？", "マジで？？？", "진짜요???";
+    external_install_ok: "OK!!!!", "好吧！！！！", "好吧！！！！", "わかりました！！！！", "알겠습니다!!!!";
     badge_missing: "MISSING", "缺失", "缺少", "不足", "누락";
     missing_hover: "Ticked, but not in the mods folder right now. Click to untick it.", "已勾选，但目前不在模组文件夹中。点击可取消勾选。", "已勾選，但目前不在模組資料夾中。點一下可取消勾選。", "チェックされていますが、現在MODフォルダーにありません。クリックするとチェックを外します。", "체크되어 있지만 지금 모드 폴더에 없습니다. 클릭하면 체크가 해제됩니다.";
     mods_header: "MODS", "模组", "模組", "MOD", "모드";
