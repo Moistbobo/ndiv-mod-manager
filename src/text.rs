@@ -124,14 +124,6 @@ fixed! {
     theme_dark: "Dark", "深色", "深色", "ダーク", "다크";
     language: "LANGUAGE", "语言", "語言", "言語", "언어";
     language_system: "System", "跟随系统", "跟隨系統", "システム", "시스템 설정";
-    updates: "UPDATES", "更新", "更新", "アップデート", "업데이트";
-    check_on_startup: "Check for updates on startup", "启动时检查更新", "啟動時檢查更新", "起動時にアップデートを確認", "시작 시 업데이트 확인";
-    check_now: "Check now", "立即检查", "立即檢查", "今すぐ確認", "지금 확인";
-    view_release: "View release ↗", "查看发布页 ↗", "查看發布頁 ↗", "リリースを見る ↗", "릴리스 보기 ↗";
-    update_up_to_date: "up to date", "已是最新版本", "已是最新版本", "最新です", "최신 버전입니다";
-    update_checking: "checking…", "正在检查…", "正在檢查…", "確認中…", "확인 중…";
-    update_check_off: "checking on startup is off", "启动时检查已关闭", "啟動時檢查已關閉", "起動時の確認はオフです", "시작 시 확인이 꺼져 있음";
-    update_available_short: "New update available", "有新的更新可用", "有新的更新可用", "新しいアップデートがあります", "새 업데이트 있음";
     done: "Done", "完成", "完成", "完了", "완료";
     delete_permanent: "This cannot be undone. The files are permanently deleted, not moved to the Recycle Bin.", "此操作无法撤销。文件会被永久删除，不会移到回收站。", "此操作無法復原。檔案會被永久刪除，不會移到資源回收筒。", "この操作は元に戻せません。ファイルはごみ箱に移されず、完全に削除されます。", "이 작업은 되돌릴 수 없습니다. 파일은 휴지통으로 이동하지 않고 영구적으로 삭제됩니다.";
     delete: "Delete", "删除", "刪除", "削除", "삭제";
@@ -500,9 +492,6 @@ filled! {
     tab_pilots(on: usize, n: usize): "Custom Pilots ({on}/{n})", "自定义驾驶员 ({on}/{n})", "自訂駕駛員 ({on}/{n})", "カスタムパイロット ({on}/{n})", "사용자 지정 파일럿 ({on}/{n})";
     game_version_is(version: &str): "Game version {version}", "游戏版本 {version}", "遊戲版本 {version}", "ゲームバージョン {version}", "게임 버전 {version}";
     manager_version(version: &str): "Mod manager {version}", "模组管理器 {version}", "模組管理器 {version}", "MODマネージャー {version}", "모드 매니저 {version}";
-    update_available(latest: &str): "v{latest} is available", "v{latest} 可用", "v{latest} 可用", "v{latest} が利用可能です", "v{latest} 사용 가능";
-    release_hover(url: &str): "Open the release page:\n{url}", "打开发布页：\n{url}", "開啟發布頁：\n{url}", "リリースページを開く：\n{url}", "릴리스 페이지 열기:\n{url}";
-    browser_failed(why: &str): "Could not open the browser: {why}", "无法打开浏览器：{why}", "無法開啟瀏覽器：{why}", "ブラウザーを開けませんでした：{why}", "브라우저를 열 수 없습니다: {why}";
     delete_one(name: &str): "Delete {name}?", "删除 {name}？", "刪除 {name}？", "{name} を削除しますか？", "{name}을(를) 삭제할까요?";
     delete_mods_q(n: usize): "Delete {n} mods?", "删除 {n} 个模组？", "刪除 {n} 個模組？", "{n} 個のMODを削除しますか？", "모드 {n}개를 삭제할까요?";
     delete_pilots_q(n: usize): "Delete {n} pilots?", "删除 {n} 名驾驶员？", "刪除 {n} 名駕駛員？", "{n} 人のパイロットを削除しますか？", "파일럿 {n}명을 삭제할까요?";

@@ -33,7 +33,6 @@ use ndiv_mod_manager::link::LinkKind;
 use ndiv_mod_manager::localizations::LocalizationState;
 use ndiv_mod_manager::pilots::PilotState;
 use ndiv_mod_manager::text;
-use ndiv_mod_manager::update;
 
 use crate::{App, ProfileDialog, Tab};
 pub use editor::EditorPane;
@@ -120,12 +119,6 @@ pub enum Action {
     CancelLaunch,
     SetTheme(ThemeChoice),
     SetLanguage(LanguageChoice),
-    /// The "check for updates on startup" box.
-    SetCheckUpdates(bool),
-    /// Run an update check now.
-    CheckUpdates,
-    /// Open the release page for this URL.
-    OpenRelease(String),
     DismissErrors,
     /// The next wording on the external-install notice, or its acknowledgement at the last one.
     ExternalInstallNext,
@@ -294,14 +287,6 @@ fn top_bar(app: &App, root: &mut egui::Ui, actions: &mut Vec<Action>) {
                             .on_hover_text(text::launch_hover());
                     if launch.clicked() {
                         actions.push(Action::Launch);
-                    }
-                    if let update::State::Available(latest) = &app.update
-                        && ui
-                            .link(text::update_available_short())
-                            .on_hover_text(text::release_hover(&latest.release_url()))
-                            .clicked()
-                    {
-                        actions.push(Action::OpenRelease(latest.release_url()));
                     }
                 });
             });
@@ -544,58 +529,11 @@ fn settings(app: &App, root: &egui::Ui, actions: &mut Vec<Action>) {
                         }
                     });
                     ui.add_space(10.0);
-                    caps_label(ui, text::updates());
-                    ui.horizontal_wrapped(|ui| {
-                        ui.spacing_mut().item_spacing.x = 6.0;
-                        ui.label(
-                            RichText::new(text::manager_version(env!("CARGO_PKG_VERSION")))
-                                .color(pal.dim)
-                                .size(12.0),
-                        );
-                        let status = match &app.update {
-                            update::State::Available(latest) => {
-                                let latest = latest.version.to_string();
-                                Some((text::update_available(&latest), pal.info))
-                            }
-                            update::State::Checking => {
-                                Some((text::update_checking().to_owned(), pal.dim))
-                            }
-                            update::State::UpToDate => {
-                                Some((text::update_up_to_date().to_owned(), pal.dim))
-                            }
-                            update::State::Idle if !app.config.check_updates => {
-                                Some((text::update_check_off().to_owned(), pal.dim))
-                            }
-                            update::State::Idle => None,
-                        };
-                        if let Some((status, color)) = status {
-                            ui.label(RichText::new("·").color(pal.faint).size(12.0));
-                            ui.label(RichText::new(status).color(color).size(12.0));
-                        }
-                    });
-                    ui.horizontal(|ui| {
-                        let mut check = app.config.check_updates;
-                        if ui.checkbox(&mut check, text::check_on_startup()).changed() {
-                            actions.push(Action::SetCheckUpdates(check));
-                        }
-                        ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                            let checking = app.update == update::State::Checking;
-                            if ui
-                                .add_enabled(!checking, egui::Button::new(text::check_now()))
-                                .clicked()
-                            {
-                                actions.push(Action::CheckUpdates);
-                            }
-                            if let update::State::Available(latest) = &app.update
-                                && ui
-                                    .link(text::view_release())
-                                    .on_hover_text(text::release_hover(&latest.release_url()))
-                                    .clicked()
-                            {
-                                actions.push(Action::OpenRelease(latest.release_url()));
-                            }
-                        });
-                    });
+                    ui.label(
+                        RichText::new(text::manager_version(env!("CARGO_PKG_VERSION")))
+                            .color(pal.dim)
+                            .size(12.0),
+                    );
                 });
             ui.add_space(12.0);
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {

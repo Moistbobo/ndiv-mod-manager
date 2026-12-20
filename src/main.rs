@@ -3,7 +3,7 @@
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
-use std::sync::mpsc::{Receiver, Sender, TryRecvError, channel};
+use std::sync::mpsc::{Receiver, Sender, channel};
 use std::time::{Duration, Instant};
 
 use eframe::egui;
@@ -22,7 +22,6 @@ use ndiv_mod_manager::profiles::Profiles;
 use ndiv_mod_manager::sound;
 use ndiv_mod_manager::store::{Store, StoreMod};
 use ndiv_mod_manager::text;
-use ndiv_mod_manager::update;
 use ndiv_mod_manager::watch::{self, ReadyMod, WatchEvent, Watcher};
 use ndiv_mod_manager::{game, logger};
 
@@ -91,14 +90,6 @@ fn reveal(path: &Path) -> std::io::Result<()> {
         .map(drop)
 }
 
-/// Opens a web page in the user's default browser.
-fn open_url(url: &str) -> std::io::Result<()> {
-    std::process::Command::new("rundll32.exe")
-        .args(["url.dll,FileProtocolHandler", url])
-        .spawn()
-        .map(drop)
-}
-
 fn main() -> eframe::Result {
     let exe_dir = std::env::current_exe()
         .ok()
@@ -132,9 +123,6 @@ fn main() -> eframe::Result {
             app.model_window.preview.render_state = cc.wgpu_render_state.clone();
             app.sheets.set_gpu(cc.wgpu_render_state.as_ref());
             app.start_watch(cc.egui_ctx.clone());
-            if app.config.check_updates {
-                app.start_update_check(&cc.egui_ctx);
-            }
             Ok(Box::new(app))
         }),
     )
@@ -197,10 +185,6 @@ struct App {
     limits: Option<Limits>,
     /// Whether the settings dialog is open.
     settings_open: bool,
-    /// Where a running update check sends its answer, while one is running.
-    update_rx: Option<Receiver<Result<update::Update, String>>>,
-    /// What the last finished update check found.
-    update: update::State,
     /// Whether files in the game folder load outside the MODS list, such as an `override.cfg`
     /// autoload. The Mods tab then shows a caution; nothing is changed.
     external_install_notice: bool,
@@ -285,8 +269,6 @@ impl App {
             game_version: None,
             limits: None,
             settings_open: false,
-            update_rx: None,
-            update: update::State::Idle,
             external_install_notice: false,
             external_install_step: 0,
             deployed: Vec::new(),
@@ -1234,41 +1216,6 @@ impl App {
         }
     }
 
-    /// Starts a GitHub release check unless one is already running. The result is picked up by
-    /// `poll_update` on a later frame; a failure is only logged.
-    fn start_update_check(&mut self, ctx: &egui::Context) {
-        if self.update_rx.is_some() {
-            return;
-        }
-        let wake_ctx = ctx.clone();
-        self.update_rx = Some(update::start(move || wake_ctx.request_repaint()));
-        self.update = update::State::Checking;
-    }
-
-    fn poll_update(&mut self) {
-        let Some(rx) = &self.update_rx else { return };
-        let result = match rx.try_recv() {
-            Ok(result) => result,
-            Err(TryRecvError::Empty) => return,
-            Err(TryRecvError::Disconnected) => Err("update check stopped without an answer".into()),
-        };
-        self.update_rx = None;
-        match result {
-            Ok(latest) if update::current().is_some_and(|now| latest.version > now) => {
-                log::info!("update check: {} is available", latest.version);
-                self.update = update::State::Available(latest);
-            }
-            Ok(latest) => {
-                log::info!("update check: {} is up to date", latest.version);
-                self.update = update::State::UpToDate;
-            }
-            Err(why) => {
-                log::info!("update check failed: {why}");
-                self.update = update::State::Idle;
-            }
-        }
-    }
-
     fn on_ready(&mut self, ready: Vec<ReadyMod>) {
         let known: BTreeSet<String> = self.mods.iter().map(|m| m.manifest.id.clone()).collect();
         self.refresh();
@@ -1451,21 +1398,6 @@ impl App {
                 self.save_config();
                 ui::theme::apply(ctx, choice);
             }
-            Action::SetCheckUpdates(on) => {
-                self.config.check_updates = on;
-                self.save_config();
-                // Turning the box on checks now, unless a result is already known or a check runs.
-                if on && self.update == update::State::Idle {
-                    self.start_update_check(ctx);
-                }
-            }
-            Action::CheckUpdates => self.start_update_check(ctx),
-            Action::OpenRelease(url) => {
-                self.errors.clear();
-                if let Err(e) = open_url(&url) {
-                    self.fail(text::browser_failed(&e.to_string()));
-                }
-            }
             Action::SetLanguage(choice) => {
                 self.config.language = choice;
                 self.save_config();
@@ -1637,7 +1569,6 @@ impl eframe::App for App {
                 WatchEvent::Failed(e) => self.fail(e),
             }
         }
-        self.poll_update();
         if self.last_poll.elapsed() >= WAIT_POLL {
             self.try_auto_sync();
             self.refresh_pilots();
