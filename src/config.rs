@@ -89,6 +89,9 @@ pub struct Config {
     /// The ticked mods from before there were profiles. Read once, to make the first profile.
     #[serde(skip_serializing_if = "BTreeSet::is_empty")]
     pub enabled: BTreeSet<String>,
+    /// Game folder whose external-install notice the player dismissed with "OK!!!!". The notice
+    /// stays hidden for that folder and is evaluated fresh in a different one.
+    pub external_install_acknowledged_for: Option<PathBuf>,
     /// Window theme. Added like `mods_source`: a file without it loads as `System`.
     pub theme: ThemeChoice,
     /// The mod editor shows and takes fire rates in rounds a minute, not a second.
@@ -142,6 +145,7 @@ impl Default for Config {
             pilots_source: None,
             localizations_source: None,
             enabled: BTreeSet::new(),
+            external_install_acknowledged_for: None,
             theme: ThemeChoice::System,
             rpm: false,
             language: LanguageChoice::System,
@@ -257,6 +261,23 @@ mod tests {
                 .contains("\"theme\": \"light\"")
         );
         assert_eq!(load::<Config>(&p).unwrap().theme, ThemeChoice::Light);
+    }
+
+    #[test]
+    fn acknowledged_external_install_notice_roundtrips() {
+        let t = tempfile::tempdir().unwrap();
+        let p = t.path().join("config.json");
+        fs::write(&p, r#"{"version": 1, "enabled": []}"#).unwrap();
+        let mut c = load::<Config>(&p).unwrap();
+        assert_eq!(c.external_install_acknowledged_for, None);
+        c.external_install_acknowledged_for = Some(PathBuf::from(r"D:\Games\ndiv"));
+        save(&p, &c).unwrap();
+        assert_eq!(
+            load::<Config>(&p)
+                .unwrap()
+                .external_install_acknowledged_for,
+            Some(PathBuf::from(r"D:\Games\ndiv"))
+        );
     }
 
     #[test]

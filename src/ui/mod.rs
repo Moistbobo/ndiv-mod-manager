@@ -120,6 +120,8 @@ pub enum Action {
     SetTheme(ThemeChoice),
     SetLanguage(LanguageChoice),
     DismissErrors,
+    /// The next wording on the external-install notice, or its acknowledgement at the last one.
+    ExternalInstallNext,
     OpenSettings,
     CloseSettings,
 }
@@ -999,9 +1001,48 @@ fn paint_added(
     }
 }
 
+/// A caution for mods installed through `override.cfg`. It does not name or blame a mod, and it
+/// never offers to remove anything from the game folder.
+fn external_install_notice(app: &App, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
+    let pal = Palette::of(ui);
+    let label = match app.external_install_step {
+        0 => text::external_install_understood(),
+        1 => text::external_install_really(),
+        2 => text::external_install_truly(),
+        _ => text::external_install_ok(),
+    };
+    egui::Frame::new()
+        .fill(pal.warn.gamma_multiply(0.10))
+        .stroke(Stroke::new(1.0, pal.warn.gamma_multiply(0.55)))
+        .corner_radius(4)
+        .inner_margin(egui::Margin::symmetric(12, 9))
+        .show(ui, |ui| {
+            ui.set_width(ui.available_width());
+            ui.horizontal(|ui| {
+                ui.spacing_mut().item_spacing.x = 14.0;
+                ui.label(text::external_install_notice());
+                ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                    let button = egui::Button::new(RichText::new(label).color(pal.warn))
+                        .fill(pal.warn.gamma_multiply(0.08))
+                        .stroke(Stroke::new(1.0, pal.warn.gamma_multiply(0.45)))
+                        .min_size(vec2(104.0, 24.0));
+                    if ui.add(button).clicked() {
+                        actions.push(Action::ExternalInstallNext);
+                    }
+                });
+            });
+        });
+}
+
 fn mod_list(app: &mut App, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
     let pal = Palette::of(ui);
     ui.spacing_mut().item_spacing.y = 0.0;
+
+    if app.external_install_notice {
+        egui::Frame::new()
+            .inner_margin(egui::Margin::symmetric(10, 8))
+            .show(ui, |ui| external_install_notice(app, ui, actions));
+    }
 
     egui::Frame::new()
         .fill(pal.panel)
