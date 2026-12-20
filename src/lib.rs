@@ -18,7 +18,6 @@ pub mod score;
 pub mod sound;
 pub mod store;
 pub mod text;
-pub mod update;
 pub mod watch;
 
 pub use error::{Error, Result};
