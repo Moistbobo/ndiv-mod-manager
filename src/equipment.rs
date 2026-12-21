@@ -17,6 +17,7 @@ use crate::bounded;
 use crate::error::{Error, Result};
 use crate::game;
 use crate::limits::Limits;
+use crate::link;
 use crate::model::Source;
 use crate::sound;
 use crate::store::{ModKind, StoreMod};
@@ -62,7 +63,7 @@ pub fn items(m: &StoreMod) -> Result<Vec<ItemRef>> {
     let mut found: Vec<ItemRef> = m
         .list_files()?
         .into_iter()
-        .filter(|rel| archive::is_safe_name(rel))
+        .filter(|rel| link::is_safe_rel(rel))
         .filter_map(|rel| {
             let kind = [Kind::Gun, Kind::Shield].into_iter().find(|k| {
                 rel.strip_prefix(k.folder())
@@ -413,11 +414,8 @@ fn number(value: f64, decimals: u8) -> Value {
 
 /// The item file's bytes as they are in the mod now.
 pub fn read(m: &StoreMod, rel: &str) -> Result<Vec<u8>> {
-    if !archive::is_safe_name(rel) {
-        return Err(Error::UnsafePath {
-            path: m.path.clone(),
-            name: rel.to_owned(),
-        });
+    if !link::is_safe_rel(rel) {
+        return Err(link::unsafe_path(&m.path, rel));
     }
     read_bounded(m, rel, MAX_ITEM_BYTES, |path| Error::TooLarge {
         path: path.to_path_buf(),
@@ -434,7 +432,7 @@ fn read_bounded(
 ) -> Result<Vec<u8>> {
     match m.kind {
         ModKind::Folder => {
-            let path = m.path.join(rel);
+            let path = link::confined_rel(&m.path, rel)?;
             bounded::read_file(&path, max_bytes).map_err(|source| {
                 if bounded::is_too_large(&source) {
                     too_large(&path)
@@ -468,15 +466,15 @@ fn read_bounded(
 /// The path a `res://` name stands for. The name comes from a mod, so one that would lead out of
 /// its folder is refused.
 fn mod_path(name: &str) -> Option<&str> {
-    name.strip_prefix("res://")
-        .filter(|rel| archive::is_safe_name(rel))
+    let rel = name.strip_prefix("res://")?;
+    link::is_safe_rel(rel).then_some(rel)
 }
 
 /// How many bytes `rel` takes in the mod, from the folder metadata or the zip header.
 fn size_in_mod(m: &StoreMod, rel: &str) -> Result<u64> {
     match m.kind {
         ModKind::Folder => {
-            let path = m.path.join(rel);
+            let path = link::confined_rel(&m.path, rel)?;
             fs::metadata(&path)
                 .map(|meta| meta.len())
                 .map_err(Error::io(path))
@@ -544,7 +542,8 @@ pub fn model_source(m: &StoreMod, model: &str, game_dir: Option<&Path>) -> Resul
         return Ok(None);
     };
     let own = match m.kind {
-        ModKind::Folder => Some(m.path.join(rel))
+        ModKind::Folder => link::confined_rel(&m.path, rel)
+            .ok()
             .filter(|p| p.is_file())
             .map(Source::File),
         ModKind::Zip => m
@@ -605,6 +604,7 @@ fn named_sounds(bytes: &[u8]) -> Option<Vec<String>> {
         ["fire", "reload"]
             .into_iter()
             .filter_map(|key| doc.sound(key)?.strip_prefix("res://"))
+            .filter(|rel| link::is_safe_rel(rel))
             .map(str::to_owned)
             .collect(),
     )
@@ -639,7 +639,7 @@ fn changes(
     let mut changes = Changes::default();
     changes.put.insert(item.rel.clone(), new.to_vec());
     for (rel, bytes) in sounds {
-        if named.contains(rel) {
+        if named.contains(rel) && link::is_safe_rel(rel) {
             changes.put.insert(rel.clone(), bytes.as_ref().clone());
         }
     }
@@ -657,9 +657,17 @@ fn changes(
 /// other. The temporary name ends in neither .zip nor .json, so nothing takes it for a mod or an
 /// item.
 fn replace(target: &Path, write: impl FnOnce(&Path) -> Result<()>) -> Result<()> {
+    if link::is_reparse_or_symlink(target) {
+        let name = target
+            .file_name()
+            .map(|n| n.to_string_lossy().into_owned())
+            .unwrap_or_default();
+        return Err(link::unsafe_path(target.parent().unwrap_or(target), &name));
+    }
     let mut tmp = target.to_path_buf().into_os_string();
     tmp.push(".tmp");
     let tmp = PathBuf::from(tmp);
+    link::clear_tmp(&tmp)?;
     let result = write(&tmp).and_then(|()| fs::rename(&tmp, target).map_err(Error::io(target)));
     if result.is_err() {
         let _ = fs::remove_file(&tmp);
@@ -667,34 +675,42 @@ fn replace(target: &Path, write: impl FnOnce(&Path) -> Result<()>) -> Result<()>
     result
 }
 
+fn parent_rel(rel: &str) -> Option<&str> {
+    rel.rsplit_once('/').map(|(dir, _)| dir)
+}
+
 fn apply(m: &StoreMod, changes: &Changes, item: &str) -> Result<()> {
+    for rel in changes
+        .put
+        .keys()
+        .map(String::as_str)
+        .chain(changes.remove.iter().map(String::as_str))
+        .chain(std::iter::once(item))
+    {
+        if !link::is_safe_rel(rel) {
+            return Err(link::unsafe_path(&m.path, rel));
+        }
+    }
     match m.kind {
-        ModKind::Zip => replace(&m.path, |tmp| write_zip(&m.path, tmp, changes)),
+        ModKind::Zip => {
+            if link::is_reparse_or_symlink(&m.path) {
+                return Err(link::unsafe_path(&m.path, &m.manifest.id));
+            }
+            replace(&m.path, |tmp| write_zip(&m.path, tmp, changes))
+        }
         ModKind::Folder => {
             // The item file last, so that it never names a sound that isn't there yet.
             let mut puts: Vec<_> = changes.put.iter().collect();
             puts.sort_by_key(|(rel, _)| *rel == item);
             for (rel, bytes) in puts {
-                if !archive::is_safe_name(rel) {
-                    return Err(Error::UnsafePath {
-                        path: m.path.clone(),
-                        name: rel.clone(),
-                    });
+                if let Some(dir) = parent_rel(rel) {
+                    link::ensure_dir(&m.path, dir)?;
                 }
-                let path = m.path.join(rel);
-                if let Some(dir) = path.parent() {
-                    fs::create_dir_all(dir).map_err(Error::io(dir))?;
-                }
-                replace(&path, |tmp| fs::write(tmp, bytes).map_err(Error::io(tmp)))?;
+                let path = link::confined_rel(&m.path, rel)?;
+                replace(&path, |tmp| link::write_new_file(tmp, bytes))?;
             }
             for rel in &changes.remove {
-                if !archive::is_safe_name(rel) {
-                    return Err(Error::UnsafePath {
-                        path: m.path.clone(),
-                        name: rel.clone(),
-                    });
-                }
-                let path = m.path.join(rel);
+                let path = link::confined_rel(&m.path, rel)?;
                 fs::remove_file(&path).map_err(Error::io(path))?;
             }
             Ok(())
@@ -708,16 +724,8 @@ fn write_zip(from: &Path, to: &Path, changes: &Changes) -> Result<()> {
         path: from.to_path_buf(),
         source,
     };
-    for rel in changes.put.keys() {
-        if !archive::is_safe_name(rel) {
-            return Err(Error::UnsafePath {
-                path: from.to_path_buf(),
-                name: rel.clone(),
-            });
-        }
-    }
     let mut old = archive::open(from)?;
-    let mut new = zip::ZipWriter::new(fs::File::create(to).map_err(Error::io(to))?);
+    let mut new = zip::ZipWriter::new(link::create_new_file(to)?);
     let options = zip::write::SimpleFileOptions::default();
     let mut put: BTreeMap<&str, &Vec<u8>> = changes
         .put
@@ -752,13 +760,6 @@ fn write_zip(from: &Path, to: &Path, changes: &Changes) -> Result<()> {
     file.sync_all().map_err(Error::io(to))
 }
 
-fn write_backup(path: &Path, bytes: &[u8]) -> Result<()> {
-    if let Some(dir) = path.parent() {
-        fs::create_dir_all(dir).map_err(Error::io(dir))?;
-    }
-    fs::write(path, bytes).map_err(Error::io(path))
-}
-
 /// What the backups say about an item file.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Backup {
@@ -781,29 +782,40 @@ impl Backups {
         Self { root: root.into() }
     }
 
-    fn path(&self, item: &ItemRef, suffix: &str) -> Option<PathBuf> {
-        archive::is_safe_name(&item.rel).then(|| {
-            self.root
-                .join(&item.mod_id)
-                .join(format!("{}.{suffix}", item.rel))
-        })
+    fn path(&self, item: &ItemRef, suffix: &str) -> Result<PathBuf> {
+        self.path_for(&item.mod_id, &item.rel, suffix)
     }
 
-    fn unsafe_item(&self, item: &ItemRef) -> Error {
-        Error::UnsafePath {
-            path: self.root.join(&item.mod_id),
-            name: item.rel.clone(),
+    fn path_for(&self, mod_id: &str, rel: &str, suffix: &str) -> Result<PathBuf> {
+        if !link::is_plain_name(mod_id) {
+            return Err(link::unsafe_path(&self.root, mod_id));
         }
+        if !link::is_safe_rel(rel) {
+            return Err(link::unsafe_path(&self.root, rel));
+        }
+        let full = format!("{mod_id}/{rel}.{suffix}");
+        link::confined_rel(&self.root, &full)
+    }
+
+    fn write_backup(&self, mod_id: &str, rel: &str, suffix: &str, bytes: &[u8]) -> Result<()> {
+        let full = format!("{mod_id}/{rel}.{suffix}");
+        if let Some(dir) = parent_rel(&full) {
+            link::ensure_dir(&self.root, dir)?;
+        }
+        let path = link::confined_rel(&self.root, &full)?;
+        let path = path.as_path();
+        replace(path, |tmp| link::write_new_file(tmp, bytes))
     }
 
     pub fn state(&self, item: &ItemRef, current: &[u8]) -> Backup {
-        let (Some(original_path), Some(saved_path)) =
-            (self.path(item, "orig"), self.path(item, "saved"))
-        else {
+        let Ok(original) = self.path(item, "orig") else {
             return Backup::Untouched;
         };
-        let original = fs::read(original_path);
-        let saved = fs::read(saved_path);
+        let Ok(saved) = self.path(item, "saved") else {
+            return Backup::Untouched;
+        };
+        let original = fs::read(original);
+        let saved = fs::read(saved);
         match (original, saved) {
             (Ok(original), Ok(saved)) if current == saved && current != original => {
                 Backup::Edited { original }
@@ -816,10 +828,8 @@ impl Backups {
     }
 
     fn keep(&self, item: &ItemRef, suffix: &str, bytes: &[u8]) -> Result<()> {
-        let path = self
-            .path(item, suffix)
-            .ok_or_else(|| self.unsafe_item(item))?;
-        write_backup(&path, bytes)
+        let _ = self.path(item, suffix)?;
+        self.write_backup(&item.mod_id, &item.rel, suffix, bytes)
     }
 
     /// Writes `new` into the mod, if the file is still what the caller `opened`. `sounds` are
@@ -832,9 +842,6 @@ impl Backups {
         new: &[u8],
         sounds: &PendingSounds,
     ) -> Result<()> {
-        if !archive::is_safe_name(&item.rel) {
-            return Err(self.unsafe_item(item));
-        }
         if read(m, &item.rel)? != opened {
             return Err(Error::ChangedOnDisk {
                 path: m.path.clone(),
@@ -846,7 +853,8 @@ impl Backups {
         }
         let originals: Vec<Vec<u8>> = items(m)?
             .iter()
-            .filter_map(|i| self.path(i, "orig").and_then(|path| fs::read(path).ok()))
+            .filter_map(|i| self.path(i, "orig").ok())
+            .filter_map(|p| fs::read(p).ok())
             .collect();
         apply(m, &changes(m, item, new, sounds, &originals)?, &item.rel)?;
         self.keep(item, "saved", new)
@@ -855,13 +863,8 @@ impl Backups {
     /// Makes the file as it is now the one a restore returns to, by dropping what was kept of
     /// the earlier one. The next save keeps it.
     pub fn make_default(&self, item: &ItemRef) -> Result<()> {
-        if !archive::is_safe_name(&item.rel) {
-            return Err(self.unsafe_item(item));
-        }
         for suffix in ["orig", "saved"] {
-            let path = self
-                .path(item, suffix)
-                .ok_or_else(|| self.unsafe_item(item))?;
+            let path = self.path(item, suffix)?;
             match fs::remove_file(&path) {
                 Err(e) if e.kind() != std::io::ErrorKind::NotFound => {
                     return Err(Error::io(path)(e));
@@ -883,12 +886,83 @@ impl Backups {
             return Ok(());
         }
         doc.set_text("author", author);
-        let original = self.root.join(&m.manifest.id).join(format!("{rel}.orig"));
+        let original = self.path_for(&m.manifest.id, rel, "orig")?;
         if !original.exists() {
-            write_backup(&original, &old)?;
+            self.write_backup(&m.manifest.id, rel, "orig", &old)?;
         }
         let mut changes = Changes::default();
         changes.put.insert(rel.into(), doc.to_bytes());
         apply(m, &changes, rel)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::store::Store;
+
+    fn folder_mod(root: &Path) -> StoreMod {
+        let path = root.join("mods/m");
+        fs::create_dir_all(path.join("data/equipment/guns")).unwrap();
+        fs::write(
+            path.join("mod.json"),
+            r#"{"id":"m","name":"m","version":"1"}"#,
+        )
+        .unwrap();
+        fs::write(path.join("data/equipment/guns/g.json"), b"{}").unwrap();
+        Store::new(root.join("mods"))
+            .scan()
+            .unwrap()
+            .mods
+            .into_iter()
+            .next()
+            .unwrap()
+    }
+
+    #[test]
+    fn apply_refuses_writes_and_deletes_through_a_junction() {
+        let t = tempfile::tempdir().unwrap();
+        let m = folder_mod(t.path());
+        let outside = t.path().join("outside");
+        fs::create_dir_all(&outside).unwrap();
+        fs::write(outside.join("g.json"), "outside marker").unwrap();
+        let guns = m.path.join("data/equipment/guns");
+        fs::remove_dir_all(&guns).unwrap();
+        junction::create(&outside, &guns).unwrap();
+        let mut put = BTreeMap::new();
+        put.insert(
+            "data/equipment/guns/g.json".to_string(),
+            b"changed".to_vec(),
+        );
+        let changes = Changes {
+            put,
+            remove: BTreeSet::new(),
+        };
+        let err = apply(&m, &changes, "data/equipment/guns/g.json").unwrap_err();
+        assert!(matches!(err, Error::UnsafePath { .. }), "{err}");
+        assert_eq!(
+            fs::read_to_string(outside.join("g.json")).unwrap(),
+            "outside marker"
+        );
+
+        let m2 = folder_mod(&t.path().join("second"));
+        let outside_sounds = t.path().join("outside_sounds");
+        fs::create_dir_all(&outside_sounds).unwrap();
+        fs::write(outside_sounds.join("x.wav"), "outside sound").unwrap();
+        let sounds = m2.path.join("assets/mods/m/editor_sounds");
+        fs::create_dir_all(sounds.parent().unwrap()).unwrap();
+        junction::create(&outside_sounds, &sounds).unwrap();
+        let mut remove = BTreeSet::new();
+        remove.insert("assets/mods/m/editor_sounds/x.wav".to_string());
+        let changes = Changes {
+            put: BTreeMap::new(),
+            remove,
+        };
+        let err = apply(&m2, &changes, "data/equipment/guns/g.json").unwrap_err();
+        assert!(matches!(err, Error::UnsafePath { .. }), "{err}");
+        assert_eq!(
+            fs::read_to_string(outside_sounds.join("x.wav")).unwrap(),
+            "outside sound"
+        );
     }
 }

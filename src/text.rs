@@ -431,6 +431,7 @@ fixed! {
     refuse_name_taken: "a different entry with this name already exists in mods/", "mods/ 中已有同名的其他项目", "mods/ 中已有同名的其他項目", "mods/ に同じ名前の別の項目があります", "mods/에 같은 이름의 다른 항목이 이미 있습니다";
     refuse_replaced: "the entry in mods/ was replaced by something else", "mods/ 中的项目已被其他内容替换", "mods/ 中的項目已被其他內容取代", "mods/ 内の項目が別のものに置き換えられています", "mods/의 항목이 다른 내용으로 바뀌었습니다";
     refuse_appeared: "something appeared at this name in mods/", "mods/ 中该名称处出现了其他内容", "mods/ 中該名稱處出現了其他內容", "mods/ にこの名前のものが現れました", "mods/의 이 이름 위치에 다른 항목이 나타났습니다";
+    refuse_unsafe_name: "this name would leave its folder", "此名称会超出其文件夹范围", "此名稱會超出其資料夾範圍", "この名前はフォルダーの外を指します", "이 이름은 해당 폴더를 벗어납니다";
     no_mod_json_folder: "no mod.json in the folder", "文件夹中没有 mod.json", "資料夾中沒有 mod.json", "フォルダーに mod.json がありません", "폴더에 mod.json이 없습니다";
     expected_zip: "expected a .zip or a folder", "需要 .zip 或文件夹", "需要 .zip 或資料夾", ".zip かフォルダーが必要です", ".zip 또는 폴더가 필요합니다";
     no_mod_json_zip: "no mod.json at the zip's root", "zip 根目录中没有 mod.json", "zip 根目錄中沒有 mod.json", "zipの直下に mod.json がありません", "zip 루트에 mod.json이 없습니다";
