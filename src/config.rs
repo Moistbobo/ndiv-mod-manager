@@ -84,8 +84,9 @@ pub struct Config {
     pub mods_source: Option<PathBuf>,
     /// Folder the custom pilots are read from. Unset means `AppPaths::pilots`.
     pub pilots_source: Option<PathBuf>,
-    /// Folder the `.po` translations are read from. Unset means `AppPaths::localizations`.
-    pub localizations_source: Option<PathBuf>,
+    /// Folder the `.po` translations and music are read from. Unset means `AppPaths::user_dropbox`.
+    /// It became the one folder for both in version 2; version 1 called it `localizations_source`.
+    pub user_dropbox_source: Option<PathBuf>,
     /// The ticked mods from before there were profiles. Read once, to make the first profile.
     #[serde(skip_serializing_if = "BTreeSet::is_empty")]
     pub enabled: BTreeSet<String>,
@@ -143,7 +144,7 @@ impl Default for Config {
             game_dir: None,
             mods_source: None,
             pilots_source: None,
-            localizations_source: None,
+            user_dropbox_source: None,
             enabled: BTreeSet::new(),
             external_install_acknowledged_for: None,
             theme: ThemeChoice::System,
@@ -154,7 +155,21 @@ impl Default for Config {
 }
 
 impl Versioned for Config {
-    const VERSION: u32 = 1;
+    const VERSION: u32 = 2;
+
+    /// Version 1 had `localizations_source`, the translations folder alone. It becomes the User
+    /// Dropbox folder: a folder already chosen stays the one in use.
+    fn migrate(from: u32, mut value: Value) -> Result<Value> {
+        if from < 2
+            && let Some(old) = value
+                .as_object_mut()
+                .and_then(|object| object.remove("localizations_source"))
+            && !old.is_null()
+        {
+            value["user_dropbox_source"] = old;
+        }
+        Ok(value)
+    }
 }
 
 impl Config {
@@ -165,10 +180,11 @@ impl Config {
             .unwrap_or_else(|| paths.store.clone())
     }
 
-    pub fn localizations_dir(&self, paths: &AppPaths) -> PathBuf {
-        self.localizations_source
+    /// The User Dropbox folder: translations and music, read from here and dropped files copied here.
+    pub fn user_dropbox_dir(&self, paths: &AppPaths) -> PathBuf {
+        self.user_dropbox_source
             .clone()
-            .unwrap_or_else(|| paths.localizations.clone())
+            .unwrap_or_else(|| paths.user_dropbox.clone())
     }
 
     pub fn pilots_dir(&self, paths: &AppPaths) -> PathBuf {
@@ -188,8 +204,11 @@ pub struct AppPaths {
     pub store: PathBuf,
     pub pilots: PathBuf,
     pub pilot_journal: PathBuf,
-    pub localizations: PathBuf,
-    pub localization_journal: PathBuf,
+    /// The User Dropbox folder: translations and music.
+    pub user_dropbox: PathBuf,
+    /// The journal for links in the game's `user-dropbox/`. The file name is the one translations
+    /// used before music joined them; it holds both kinds now.
+    pub dropbox_journal: PathBuf,
     /// What the mod editor keeps to restore an item file.
     pub edit_backups: PathBuf,
     pub log: PathBuf,
@@ -205,8 +224,8 @@ impl AppPaths {
             store: dir.join("store"),
             pilots: dir.join("custom_pilots"),
             pilot_journal: dir.join("deployed_pilots.json"),
-            localizations: dir.join("localizations"),
-            localization_journal: dir.join("deployed_localizations.json"),
+            user_dropbox: dir.join("user_dropbox"),
+            dropbox_journal: dir.join("deployed_localizations.json"),
             log: dir.join("ndiv_mod_manager.log"),
             edit_backups: dir.join("edit_backups"),
         }
@@ -226,7 +245,47 @@ mod tests {
         c.enabled.insert("mk57".into());
         save(&p, &c).unwrap();
         assert_eq!(load::<Config>(&p).unwrap(), c);
-        assert!(fs::read_to_string(&p).unwrap().contains("\"version\": 1"));
+        assert!(fs::read_to_string(&p).unwrap().contains("\"version\": 2"));
+    }
+
+    #[test]
+    fn version_one_localizations_folder_becomes_the_user_dropbox_folder() {
+        let t = tempfile::tempdir().unwrap();
+        let p = t.path().join("config.json");
+        fs::write(
+            &p,
+            r#"{"version": 1, "enabled": [], "localizations_source": "D:\\translations"}"#,
+        )
+        .unwrap();
+        let c = load::<Config>(&p).unwrap();
+        assert_eq!(
+            c.user_dropbox_source,
+            Some(PathBuf::from(r"D:\translations"))
+        );
+        assert_eq!(
+            c.user_dropbox_dir(&AppPaths::in_dir(t.path())),
+            PathBuf::from(r"D:\translations")
+        );
+
+        fs::write(
+            &p,
+            r#"{"version": 1, "enabled": [], "localizations_source": null}"#,
+        )
+        .unwrap();
+        let c = load::<Config>(&p).unwrap();
+        assert_eq!(c.user_dropbox_source, None);
+        assert_eq!(
+            c.user_dropbox_dir(&AppPaths::in_dir(t.path())),
+            t.path().join("user_dropbox")
+        );
+
+        let mut c = load::<Config>(&p).unwrap();
+        c.user_dropbox_source = Some(PathBuf::from(r"E:\music and more"));
+        save(&p, &c).unwrap();
+        let written = fs::read_to_string(&p).unwrap();
+        assert!(written.contains("\"user_dropbox_source\""));
+        assert!(!written.contains("localizations_source"));
+        assert_eq!(load::<Config>(&p).unwrap(), c);
     }
 
     #[test]
@@ -289,7 +348,7 @@ mod tests {
             load::<Config>(&p),
             Err(Error::FutureVersion {
                 found: 99,
-                supported: 1,
+                supported: 2,
                 ..
             })
         ));

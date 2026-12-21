@@ -76,7 +76,11 @@ pub fn new_pilot_record(name: &str) -> String {
 /// LANGUAGE. The folder also holds the player's own music.
 pub const TRANSLATIONS_DIR: &str = "user-dropbox";
 pub const TRANSLATION_EXTENSION: &str = "po";
-pub const TRANSLATIONS_SINCE: &str = "0.7.6";
+/// `user-dropbox/README.txt` (0.7.9): "Put your own music in this folder: MP3, OGG (Vorbis) or WAV,
+/// up to 100 MB a file." Music arrived in 0.7.6 beside translations.
+pub const MUSIC_MAX_MEGABYTES: u64 = 100;
+/// 0.7.6 (CHANGELOG.txt): translations and your own music in `user-dropbox/`.
+pub const USER_FILES_SINCE: &str = "0.7.6";
 
 pub fn translations_dir(game_dir: &Path) -> PathBuf {
     game_dir.join(TRANSLATIONS_DIR)

@@ -11,10 +11,10 @@ use ndiv_mod_manager::added::{self, Added};
 use ndiv_mod_manager::config::{self, AppPaths, Config};
 use ndiv_mod_manager::conflict::{self, Conflict};
 use ndiv_mod_manager::deploy::Deployment;
+use ndiv_mod_manager::dropbox::{self, AddOutcome, Dropbox, FileKind, FileState, UserFile};
 use ndiv_mod_manager::equipment::{self, Backup, Backups, ItemRef};
 use ndiv_mod_manager::limits::Limits;
 use ndiv_mod_manager::link::LinkKind;
-use ndiv_mod_manager::localizations::{self, Localization, LocalizationState, Localizations};
 use ndiv_mod_manager::model::Source;
 use ndiv_mod_manager::notice;
 use ndiv_mod_manager::pilots::{Pilot, PilotState, Pilots};
@@ -34,7 +34,7 @@ enum Tab {
     Mods,
     Pilots,
     Editor,
-    Localizations,
+    UserFiles,
 }
 
 /// How often the game-running check repeats, which is also how often a waiting update retries.
@@ -47,11 +47,13 @@ const MAX_MESSAGES: usize = 8;
 struct PendingDelete {
     /// The page the items are on.
     tab: Tab,
+    /// For the User files page: which panel the items came from, for the dialog's wording.
+    file_kind: Option<FileKind>,
     items: Vec<DeleteItem>,
 }
 
 struct DeleteItem {
-    /// A mod's entry name, or a pilot's or translation's lower case name.
+    /// A mod's entry name, or a pilot's or user file's lower case name.
     key: String,
     name: String,
     /// What will be removed from disk, for the user to read.
@@ -150,6 +152,8 @@ struct App {
     rx: Receiver<WatchEvent>,
     /// Entry names of finished builds not yet deployed because the game is running.
     waiting: BTreeSet<String>,
+    /// Songs dropped while the game was running, to switch on once it has closed.
+    pending_music: BTreeSet<String>,
     last_poll: Instant,
     /// Whether the game was running at the last poll.
     running: bool,
@@ -158,10 +162,11 @@ struct App {
     filter_field: ui::FilterField,
     /// Text in the pilot list's filter box.
     pilot_filter: String,
-    /// Which rows the mod, pilot and translation lists show.
+    /// Which rows the mod, pilot, translation and music lists show.
     mod_shown: ui::Shown,
     pilot_shown: ui::Shown,
-    localization_shown: ui::Shown,
+    translation_shown: ui::Shown,
+    music_shown: ui::Shown,
     tab: Tab,
     pane: ui::PilotPane,
     editor: ui::EditorPane,
@@ -170,9 +175,12 @@ struct App {
     player: ui::Player,
     mod_selection: ui::Selection,
     pilot_selection: ui::Selection,
-    localization_list: Vec<Localization>,
-    localization_filter: String,
-    localization_selection: ui::Selection,
+    translation_list: Vec<UserFile>,
+    translation_filter: String,
+    translation_selection: ui::Selection,
+    music_list: Vec<UserFile>,
+    music_filter: String,
+    music_selection: ui::Selection,
     /// Set while the delete dialog is open.
     pending_delete: Option<PendingDelete>,
     /// Set while the editor asks about the selected item.
@@ -225,6 +233,20 @@ impl App {
         let added = config::load::<Added>(&paths.added)
             .map_err(|e| errors.push(e.to_string()))
             .ok();
+        // Translations and music now share one folder. Carry the old default `localizations\`
+        // folder and the journal's paths over once, unless a folder of the user's own was chosen.
+        if config_read && config.user_dropbox_source.is_none() {
+            let old = paths.user_dropbox.with_file_name("localizations");
+            match dropbox::carry_over_library(&old, &paths.user_dropbox, &paths.dropbox_journal) {
+                Ok(true) => log::info!(
+                    "moved {} to {}",
+                    old.display(),
+                    paths.user_dropbox.display()
+                ),
+                Ok(false) => {}
+                Err(e) => errors.push(e.to_string()),
+            }
+        }
         let (tx, rx) = channel();
         let mut app = Self {
             store: Store::new(config.store_dir(&paths)),
@@ -244,6 +266,7 @@ impl App {
             tx,
             rx,
             waiting: BTreeSet::new(),
+            pending_music: BTreeSet::new(),
             last_poll: Instant::now(),
             running: false,
             filter: String::new(),
@@ -251,7 +274,8 @@ impl App {
             pilot_filter: String::new(),
             mod_shown: ui::Shown::default(),
             pilot_shown: ui::Shown::default(),
-            localization_shown: ui::Shown::default(),
+            translation_shown: ui::Shown::default(),
+            music_shown: ui::Shown::default(),
             tab: Tab::Mods,
             pane: ui::PilotPane::default(),
             editor: ui::EditorPane::default(),
@@ -260,9 +284,12 @@ impl App {
             player: ui::Player::default(),
             mod_selection: ui::Selection::default(),
             pilot_selection: ui::Selection::default(),
-            localization_list: Vec::new(),
-            localization_filter: String::new(),
-            localization_selection: ui::Selection::default(),
+            translation_list: Vec::new(),
+            translation_filter: String::new(),
+            translation_selection: ui::Selection::default(),
+            music_list: Vec::new(),
+            music_filter: String::new(),
+            music_selection: ui::Selection::default(),
             pending_delete: None,
             pending_confirm: None,
             pending_launch: false,
@@ -296,22 +323,19 @@ impl App {
         ))
     }
 
-    fn localizations(&self) -> Option<Localizations> {
+    fn dropbox(&self) -> Option<Dropbox> {
         let game_dir = self.config.game_dir.as_deref()?;
-        Some(Localizations::new(
-            self.config.localizations_dir(&self.paths),
+        Some(Dropbox::new(
+            self.config.user_dropbox_dir(&self.paths),
             game_dir,
-            &self.paths.localization_journal,
+            &self.paths.dropbox_journal,
         ))
     }
 
     fn recover(&mut self) {
         let pilots = self.pilots().map(|p| p.deployment());
-        let translations = self.localizations().map(|l| l.deployment());
-        for dep in [self.deployment(), pilots, translations]
-            .into_iter()
-            .flatten()
-        {
+        let dropbox = self.dropbox().map(|d| d.deployment());
+        for dep in [self.deployment(), pilots, dropbox].into_iter().flatten() {
             self.roll_back(&dep);
         }
     }
@@ -412,7 +436,7 @@ impl App {
         }
         self.refresh_deployed();
         self.refresh_pilots();
-        self.refresh_localizations();
+        self.refresh_user_files();
         self.check_external_install_notice();
         self.sync_editor();
     }
@@ -435,7 +459,7 @@ impl App {
         self.external_install_notice = show;
     }
 
-    /// Dates the mods, pilots and translations seen for the first time.
+    /// Dates the mods, pilots, translations and songs seen for the first time.
     fn record_added(&mut self) {
         let Some(added) = &mut self.added else { return };
         let mut changed = false;
@@ -445,16 +469,19 @@ impl App {
         for p in &self.pilot_list {
             changed |= added::record(&mut added.pilots, &p.name.to_lowercase(), &p.path);
         }
-        for l in &self.localization_list {
+        for l in &self.translation_list {
             changed |= added::record(&mut added.localizations, &l.name.to_lowercase(), &l.path);
+        }
+        for m in &self.music_list {
+            changed |= added::record(&mut added.music, &m.name.to_lowercase(), &m.path);
         }
         if changed && let Err(e) = config::save(&self.paths.added, added) {
             self.fail(e);
         }
     }
 
-    /// The Refresh button: reads the game, mods, pilots and translations folders again. It links and unlinks
-    /// nothing.
+    /// The Refresh button: reads the game, mods, pilots and user files folders again. It links
+    /// and unlinks nothing.
     fn refresh_all(&mut self) {
         self.errors.clear();
         let previous_game_dir = self.config.game_dir.clone();
@@ -479,7 +506,7 @@ impl App {
         if let Err(e) = self.try_refresh_pilots() {
             self.fail(e);
         }
-        if let Err(e) = self.try_refresh_localizations() {
+        if let Err(e) = self.try_refresh_user_files() {
             self.fail(e);
         }
         if self.watcher.is_none() {
@@ -513,103 +540,171 @@ impl App {
     }
 
     /// Like `refresh_pilots`: the player can put files in the game's folder by hand.
-    fn refresh_localizations(&mut self) {
-        if let Err(e) = self.try_refresh_localizations() {
-            log::warn!("localizations: {e}");
+    fn refresh_user_files(&mut self) {
+        if let Err(e) = self.try_refresh_user_files() {
+            log::warn!("user files: {e}");
         }
     }
 
-    fn try_refresh_localizations(&mut self) -> ndiv_mod_manager::Result<()> {
-        self.localization_list = match self.localizations() {
-            Some(l) => l.list()?,
-            None => Vec::new(),
+    fn try_refresh_user_files(&mut self) -> ndiv_mod_manager::Result<()> {
+        let (translations, music) = match self.dropbox() {
+            Some(files) => {
+                let mut translations = Vec::new();
+                let mut music = Vec::new();
+                for file in files.list()? {
+                    match file.kind {
+                        FileKind::Translation => translations.push(file),
+                        FileKind::Music => music.push(file),
+                    }
+                }
+                (translations, music)
+            }
+            None => (Vec::new(), Vec::new()),
         };
+        self.translation_list = translations;
+        self.music_list = music;
         self.record_added();
         Ok(())
     }
 
-    fn set_localizations(&mut self, names: &[String], on: bool) {
+    /// Ticks or unticks files in one panel of the User files page.
+    fn set_user_files(&mut self, kind: FileKind, names: &[String], on: bool) {
         self.errors.clear();
         if self.game_running() {
-            return self.fail(text::close_before_translations());
+            return self.fail(text::close_before_user_files());
         }
-        let Some(localizations) = self.localizations() else {
+        let Some(files) = self.dropbox() else {
             return self.fail(ndiv_mod_manager::Error::GameNotFound);
         };
-        let changing: Vec<String> = self
-            .localization_list
+        let list = match kind {
+            FileKind::Translation => &self.translation_list,
+            FileKind::Music => &self.music_list,
+        };
+        let changing: Vec<String> = list
             .iter()
-            .filter(|l| (l.state != LocalizationState::Off) != on && names.contains(&l.name))
+            .filter(|l| (l.state != FileState::Off) != on && names.contains(&l.name))
             .map(|l| l.name.clone())
             .collect();
         let mut done = 0;
         for name in changing {
-            match localizations.set(&name, on) {
+            match files.set(&name, on) {
                 Ok(()) => done += 1,
                 Err(e) => self.fail(e),
             }
         }
         if done > 0 {
-            self.note(if on {
-                text::translations_in(done)
-            } else {
-                text::translations_out(done)
+            self.note(match (kind, on) {
+                (FileKind::Translation, true) => text::translations_in(done),
+                (FileKind::Translation, false) => text::translations_out(done),
+                (FileKind::Music, true) => text::music_in(done),
+                (FileKind::Music, false) => text::music_out(done),
             });
         }
-        self.refresh_localizations();
+        self.refresh_user_files();
     }
 
-    fn delete_localizations(&mut self, items: &[DeleteItem]) {
-        let Some(localizations) = self.localizations() else {
+    fn delete_user_files(&mut self, items: &[DeleteItem]) {
+        let Some(files) = self.dropbox() else {
             return self.fail(ndiv_mod_manager::Error::GameNotFound);
         };
-        let mut deleted = 0;
+        let (mut translations, mut music) = (0, 0);
         for item in items {
-            if let Err(e) = localizations.delete(&item.name) {
+            let is_music = self.music_list.iter().any(|f| f.name == item.name);
+            if let Err(e) = files.delete(&item.name) {
                 self.fail(e);
                 continue;
             }
-            deleted += 1;
-            log::info!("deleted translation {}", item.name);
+            if is_music {
+                music += 1;
+            } else {
+                translations += 1;
+            }
+            log::info!("deleted user file {}", item.name);
             if let Some(added) = &mut self.added {
-                added.localizations.remove(&item.key);
+                if is_music {
+                    added.music.remove(&item.key);
+                } else {
+                    added.localizations.remove(&item.key);
+                }
             }
         }
         self.save_added();
-        self.refresh_localizations();
-        if deleted > 0 {
-            self.note(text::deleted_translations(deleted));
+        self.refresh_user_files();
+        if translations > 0 {
+            self.note(text::deleted_translations(translations));
+        }
+        if music > 0 {
+            self.note(text::deleted_music(music));
         }
     }
 
-    fn add_translation(&mut self, path: &Path) {
-        let Some(localizations) = self.localizations() else {
+    /// Copies a dropped translation or song into the User Dropbox folder. A new song is switched
+    /// on straight away, or queued for when the game closes.
+    fn add_user_file(&mut self, path: &Path) {
+        let Some(files) = self.dropbox() else {
             return self.fail(ndiv_mod_manager::Error::GameNotFound);
         };
-        match localizations.add(path) {
-            Ok((name, false)) => self.note(text::added_translation(&name)),
-            Ok((name, true)) => {
-                self.note(text::updated_translation(&name));
-                // A running game keeps what it has; the next switch or drop relinks it.
-                if !self.game_running()
-                    && let Err(e) = localizations.sync()
-                {
-                    self.fail(e);
-                }
+        match files.add_for_drop(path, self.game_running()) {
+            Ok(AddOutcome::TranslationAdded(added)) => {
+                self.note(text::added_translation(&added.name));
+            }
+            Ok(AddOutcome::TranslationUpdated { file, .. }) => {
+                self.note(text::updated_file(&file.name));
+            }
+            Ok(AddOutcome::MusicAddedAndOn(added)) => {
+                self.note(text::added_music(&added.name));
+            }
+            Ok(AddOutcome::MusicAddedWaiting(added)) => {
+                self.pending_music.insert(added.name.clone());
+                self.note(text::added_music_waiting(&added.name));
+            }
+            Ok(AddOutcome::MusicUpdatedRelinked(added))
+            | Ok(AddOutcome::MusicUpdatedOff(added)) => {
+                self.note(text::updated_file(&added.name));
+            }
+            Ok(AddOutcome::MusicUpdatedWaiting(added)) => {
+                self.pending_music.insert(added.name.clone());
+                self.note(text::updated_file(&added.name));
             }
             Err(e) => self.fail(e),
         }
-        self.refresh_localizations();
+        self.refresh_user_files();
     }
 
-    fn set_localizations_source(&mut self, source: Option<PathBuf>) {
+    /// Switches on songs dropped (or updated) while the game was running. Called from the poll;
+    /// a name whose library file is gone is skipped.
+    fn try_switch_pending_music(&mut self) {
+        if self.pending_music.is_empty() || self.running || self.config.game_dir.is_none() {
+            return;
+        }
+        let pending = std::mem::take(&mut self.pending_music);
+        let Some(files) = self.dropbox() else {
+            return;
+        };
+        let mut switched = 0;
+        for name in pending {
+            if !files.library().join(&name).is_file() {
+                continue;
+            }
+            match files.set(&name, true) {
+                Ok(()) => switched += 1,
+                Err(e) => self.fail(e),
+            }
+        }
+        if switched > 0 {
+            self.note(text::music_in(switched));
+        }
+        self.refresh_user_files();
+    }
+
+    fn set_user_dropbox_source(&mut self, source: Option<PathBuf>) {
         let in_game = self.config.game_dir.as_deref().map(game::translations_dir);
         if source.is_some() && source == in_game {
-            return self.fail(text::games_own_translations_folder());
+            return self.fail(text::games_own_dropbox_folder());
         }
-        self.config.localizations_source = source;
+        self.config.user_dropbox_source = source;
         self.save_config();
-        self.refresh_localizations();
+        self.refresh_user_files();
     }
 
     fn sync_pane(&mut self) {
@@ -876,13 +971,14 @@ impl App {
         self.refresh_pilots();
     }
 
-    /// Opens the delete dialog for these mod entry names or pilot keys.
+    /// Opens the delete dialog for these mod entry names, pilot or user file keys.
     fn ask_delete(&mut self, tab: Tab, keys: Vec<String>) {
         self.errors.clear();
         if self.game_running() {
             return self.fail(text::close_before_delete());
         }
         let mut items = Vec::new();
+        let mut file_kind = None;
         match tab {
             Tab::Mods => {
                 for m in &self.mods {
@@ -897,23 +993,27 @@ impl App {
                 }
             }
             Tab::Editor => {}
-            Tab::Localizations => {
-                let Some(localizations) = self.localizations() else {
+            Tab::UserFiles => {
+                let Some(files) = self.dropbox() else {
                     return self.fail(ndiv_mod_manager::Error::GameNotFound);
                 };
-                let listed: Vec<String> = self
-                    .localization_list
+                let listed: Vec<UserFile> = self
+                    .translation_list
                     .iter()
+                    .chain(&self.music_list)
                     .filter(|l| keys.contains(&l.name.to_lowercase()))
-                    .map(|l| l.name.clone())
+                    .cloned()
                     .collect();
-                for name in listed {
-                    match localizations.files(&name) {
-                        Ok(paths) => items.push(DeleteItem {
-                            key: name.to_lowercase(),
-                            name,
-                            paths,
-                        }),
+                for file in listed {
+                    match files.files(&file.name) {
+                        Ok(paths) => {
+                            file_kind = Some(file.kind);
+                            items.push(DeleteItem {
+                                key: file.name.to_lowercase(),
+                                name: file.name,
+                                paths,
+                            });
+                        }
                         Err(e) => self.fail(e),
                     }
                 }
@@ -941,7 +1041,11 @@ impl App {
             }
         }
         if !items.is_empty() {
-            self.pending_delete = Some(PendingDelete { tab, items });
+            self.pending_delete = Some(PendingDelete {
+                tab,
+                file_kind,
+                items,
+            });
         }
     }
 
@@ -957,7 +1061,7 @@ impl App {
         match pending.tab {
             Tab::Mods => self.delete_mods(&pending.items),
             Tab::Pilots => self.delete_pilots(&pending.items),
-            Tab::Localizations => self.delete_localizations(&pending.items),
+            Tab::UserFiles => self.delete_user_files(&pending.items),
             Tab::Editor => {}
         }
     }
@@ -1096,9 +1200,9 @@ impl App {
                     .iter()
                     .any(|m| e.eq_ignore_ascii_case(m))
             });
-        if localizations::is_translation(path) {
-            self.tab = Tab::Localizations;
-            return self.add_translation(path);
+        if dropbox::is_user_file(path) {
+            self.tab = Tab::UserFiles;
+            return self.add_user_file(path);
         }
         self.tab = if is_model { Tab::Pilots } else { Tab::Mods };
         if is_model {
@@ -1235,10 +1339,11 @@ impl App {
         }
     }
 
-    /// Deploys waiting builds unless the game is running; then it stays waiting.
+    /// Deploys waiting builds and switches on waiting songs unless the game is running.
     fn try_auto_sync(&mut self) {
         self.last_poll = Instant::now();
         self.running = self.game_running();
+        self.try_switch_pending_music();
         if self.waiting.is_empty() || self.config.game_dir.is_none() {
             return;
         }
@@ -1374,16 +1479,16 @@ impl App {
                 }
             }
             Action::DefaultPilotsSource => self.set_pilots_source(None),
-            Action::SetLocalizations(names, on) => self.set_localizations(&names, on),
-            Action::PickLocalizationsSource => {
+            Action::SetFiles(kind, names, on) => self.set_user_files(kind, &names, on),
+            Action::PickDropboxSource => {
                 if let Some(dir) = rfd::FileDialog::new()
-                    .set_title(text::choose_translations_dialog())
+                    .set_title(text::choose_dropbox_dialog())
                     .pick_folder()
                 {
-                    self.set_localizations_source(Some(dir));
+                    self.set_user_dropbox_source(Some(dir));
                 }
             }
-            Action::DefaultLocalizationsSource => self.set_localizations_source(None),
+            Action::DefaultDropboxSource => self.set_user_dropbox_source(None),
             Action::Launch => {
                 self.errors.clear();
                 self.ask_launch();
@@ -1449,7 +1554,7 @@ impl App {
             self.read_game_version();
             self.refresh_deployed();
             self.refresh_pilots();
-            self.refresh_localizations();
+            self.refresh_user_files();
             self.check_external_install_notice();
         } else {
             self.fail(text::exe_not_there(game::EXE_NAME));
@@ -1572,7 +1677,7 @@ impl eframe::App for App {
         if self.last_poll.elapsed() >= WAIT_POLL {
             self.try_auto_sync();
             self.refresh_pilots();
-            self.refresh_localizations();
+            self.refresh_user_files();
         }
         ui.request_repaint_after(WAIT_POLL);
 

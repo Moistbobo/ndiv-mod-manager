@@ -1,4 +1,4 @@
-//! added.json: when the manager first saw each mod, pilot and localization.
+//! added.json: when the manager first saw each mod, pilot, translation and song.
 //!
 //! The date is kept rather than read from disk each time, because a rebuilt mod is a new file and
 //! a pilot switched on moves into a new folder. A removed item keeps its date.
@@ -22,6 +22,8 @@ pub struct Added {
     pub pilots: BTreeMap<String, u64>,
     /// Keyed by lower case file name.
     pub localizations: BTreeMap<String, u64>,
+    /// Keyed by lower case file name, like `localizations`.
+    pub music: BTreeMap<String, u64>,
 }
 
 impl Default for Added {
@@ -31,6 +33,7 @@ impl Default for Added {
             mods: BTreeMap::new(),
             pilots: BTreeMap::new(),
             localizations: BTreeMap::new(),
+            music: BTreeMap::new(),
         }
     }
 }

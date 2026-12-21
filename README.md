@@ -39,7 +39,7 @@ gh attestation verify ndiv_mod_manager.exe --repo Moistbobo/ndiv-mod-manager
 |---|---|
 | **Mods** | Turn mods on and off, and keep profiles |
 | **Custom Pilots** | Turn `.glb` pilot models on and off, preview them, and edit their background |
-| **Localizations** | Install `.po` translations of the game |
+| **User files** | Install `.po` translations and your own music (`.mp3`, `.ogg`, `.wav`) into the game's `user-dropbox` folder |
 | **Mod Editor** | Change the stats of a mod's guns and shields, preview their models, and check their balance score |
 
 The gear button holds the settings: folders, theme, and language. The manager is available in
@@ -73,7 +73,7 @@ apply it.
 
 - **New…** copies the current ticks into a new profile.
 - **Rename…** and **Delete…** act on the current profile. Deleting a profile keeps the mods.
-- Profiles don't cover pilots, translations, or load order.
+- Profiles don't cover pilots, user files, or load order.
 
 ## Mod Editor
 
@@ -176,17 +176,33 @@ pilots folder.
 The modding kit doesn't document custom pilots, so a game update may break this. It was written
 against game version 0.7.3.
 
-## Localizations
+## User files
 
-Drop a `.po` file onto the window, then tick it. The game must be closed. In the game, pick the
-language under SETTINGS > GAMEPLAY > LANGUAGE. This needs game version 0.7.6 or newer.
+The **User files** tab has two panels: **Translations** on the left and **Music** on the right. Both
+work the same way and need game version 0.7.6 or newer.
 
-![The Localizations tab](docs/screenshots/localizations.png)
+- **Translations:** drop a `.po` file onto the window, then tick it. In the game, pick the language
+  under SETTINGS > GAMEPLAY > LANGUAGE.
+- **Music:** drop an `.mp3`, `.ogg` (Vorbis only) or `.wav` file, up to 100 MB. A new song is copied
+  in and switched on straight away. In the game, press `,` until it says MY MUSIC; `.` plays the next
+  song.
 
-- Ticked files go into the game's `user-dropbox` folder. Your music there is not touched.
-- A file you put there yourself shows **ADDED IN GAME**. Unticking it moves it into your
-  localizations folder.
-- To update a translation, drop a file with the same name.
+Each panel has its own filter, **All / Enabled / Disabled** switch, **Select All** / **Deselect All**,
+**Enable** / **Disable**, and right-click menu (show in Explorer, delete).
+
+The game must be closed to tick, untick or delete.
+
+- Ticked files go into the game's `user-dropbox` folder. Unticked files stay in your **User Dropbox**
+  folder (`user_dropbox\` beside the exe, unless you chose another folder in the settings), which
+  holds both translations and music. The game's own files there are never touched.
+- A file you put in the game's `user-dropbox` folder yourself shows **ADDED IN GAME**. Unticking it
+  moves it into your User Dropbox folder.
+- To update a translation or a song, drop a file with the same name. It replaces the copy in your
+  User Dropbox folder. If it was ticked it is relinked; if you had unticked it, it stays off.
+- A new song dropped while the game is running is copied in and switched on as soon as the game
+  closes.
+- Music is checked when it is added: the extension, the 100 MB limit, that the contents match the
+  extension, and that an `.ogg` is Vorbis rather than Opus or FLAC.
 
 ## Deleting
 
@@ -228,14 +244,18 @@ Everything sits beside the exe, so you can move the whole setup as one folder.
 | `profiles.json` | Your profiles |
 | `store\` | Mods, unless you chose another folder |
 | `custom_pilots\` | Pilots, unless you chose another folder |
-| `localizations\` | Translations, unless you chose another folder |
-| `deployed.json`, `deployed_pilots.json`, `deployed_localizations.json` | The links the manager made |
+| `user_dropbox\` | Translations and music, unless you chose another folder |
+| `deployed.json`, `deployed_pilots.json`, `deployed_localizations.json` | The links the manager made (`deployed_localizations.json` covers both translations and music) |
 | `added.json` | When each item was first seen |
 | `edit_backups\` | The originals for **Restore original** |
 | `ndiv_mod_manager.log` | What the manager did |
 
 The manager records each link before it makes it. After a crash or a power cut, it rolls back the
 unfinished change on the next start. It only removes links it made itself.
+
+Upgrading from a version with a `localizations\` folder: on first start it is renamed to
+`user_dropbox\` and its links are kept. A custom translations folder chosen in the settings becomes
+the User Dropbox folder.
 
 ## Mod format
 
@@ -295,7 +315,7 @@ the last release as notes, if that version has no release yet.
 | `store.rs`, `manifest.rs` | Reading mods and `mod.json` |
 | `deploy.rs`, `link.rs` | Planning and making junctions, hard links, and copies |
 | `pilots.rs` | Custom pilots |
-| `localizations.rs` | `.po` translations |
+| `dropbox.rs` | Translations and music in the game's `user-dropbox` folder |
 | `equipment.rs` | Reading and saving gun and shield files |
 | `limits.rs` | Reading ranges and defaults from the modding kit |
 | `sound.rs` | Checking sound files |
