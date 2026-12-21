@@ -4,7 +4,7 @@
 
 use crate::text;
 use std::fs;
-use std::io::Cursor;
+use std::io::{Cursor, Read};
 use std::path::Path;
 
 use symphonia::core::codecs::audio::AudioDecoderOptions;
@@ -58,23 +58,94 @@ pub fn check(name: &str, bytes: &[u8]) -> Result<f64, String> {
     read(name, bytes).map(|pcm| pcm.seconds())
 }
 
-/// The samples of the sound in `bytes`, if it is what its `name` says it is.
-pub fn read(name: &str, bytes: &[u8]) -> Result<Pcm, String> {
-    let extension = name.rsplit_once('.').map_or("", |(_, e)| e);
-    // The game picks its loader by the extension, so the contents must agree with it.
-    let matches = match extension {
+/// The first bytes that tell whether `bytes` start like `extension` audio, or `None` when the
+/// game does not take that extension.
+fn signature_ok(extension: &str, bytes: &[u8]) -> Option<bool> {
+    Some(match extension {
         "ogg" => bytes.starts_with(b"OggS"),
         "wav" => bytes.starts_with(b"RIFF") && bytes.get(8..12) == Some(b"WAVE"),
         "mp3" => {
             bytes.starts_with(b"ID3")
                 || matches!(bytes, [0xff, second, ..] if second & 0xe0 == 0xe0)
         }
-        _ => return Err(text::not_sound_type().into()),
+        _ => return None,
+    })
+}
+
+/// The samples of the sound in `bytes`, if it is what its `name` says it is.
+pub fn read(name: &str, bytes: &[u8]) -> Result<Pcm, String> {
+    let extension = name.rsplit_once('.').map_or("", |(_, e)| e);
+    // The game picks its loader by the extension, so the contents must agree with it.
+    let Some(matches) = signature_ok(extension, bytes) else {
+        return Err(text::not_sound_type().into());
     };
     if !matches {
         return Err(text::wrong_contents(extension));
     }
     decode(extension, bytes).map_err(|e| text::cant_play(&e))
+}
+
+/// Checks a music file for the game's `user-dropbox` folder without decoding the whole song. The
+/// extension must be one the game takes, the size must fit `max_megabytes`, the header must match
+/// the extension, the container must open and the codec must be one the game plays (Vorbis for
+/// `.ogg`, not Opus or FLAC). The first audio packet is decoded, so an empty or cut file fails.
+pub fn check_music(path: &Path, max_megabytes: u64) -> Result<(), String> {
+    let size = fs::metadata(path).map_err(|e| e.to_string())?.len();
+    if size > max_megabytes * 1024 * 1024 {
+        return Err(text::sound_too_big(
+            size as f64 / (1024.0 * 1024.0),
+            max_megabytes,
+        ));
+    }
+    let name = path.file_name().map_or_else(Default::default, |n| {
+        n.to_string_lossy().to_ascii_lowercase()
+    });
+    let extension = name.rsplit_once('.').map_or("", |(_, e)| e);
+    let mut head = Vec::new();
+    fs::File::open(path)
+        .and_then(|f| f.take(12).read_to_end(&mut head))
+        .map_err(|e| e.to_string())?;
+    let Some(ok) = signature_ok(extension, &head) else {
+        return Err(text::not_sound_type().into());
+    };
+    if !ok {
+        return Err(text::wrong_contents(extension));
+    }
+    let file = fs::File::open(path).map_err(|e| e.to_string())?;
+    let stream = MediaSourceStream::new(Box::new(file), Default::default());
+    let mut hint = Hint::new();
+    hint.with_extension(extension);
+    let mut format = symphonia::default::get_probe()
+        .probe(
+            &hint,
+            stream,
+            FormatOptions::default(),
+            MetadataOptions::default(),
+        )
+        .map_err(|_| text::damaged_audio().to_owned())?;
+    let track = format
+        .default_track(TrackType::Audio)
+        .ok_or_else(|| text::no_audio().to_owned())?;
+    let params = track
+        .codec_params
+        .as_ref()
+        .and_then(|p| p.audio())
+        .ok_or_else(|| text::no_audio().to_owned())?;
+    // For .ogg this is what turns Opus and FLAC down: the game plays Vorbis only.
+    let mut decoder = symphonia::default::get_codecs()
+        .make_audio_decoder(params, &AudioDecoderOptions::default())
+        .map_err(|_| text::bad_codec().to_owned())?;
+    let id = track.id;
+    while let Some(packet) = format.next_packet().map_err(|e| text::damaged_with(&e))? {
+        if packet.track_id != id {
+            continue;
+        }
+        decoder
+            .decode(&packet)
+            .map_err(|e| text::damaged_with(&e))?;
+        return Ok(());
+    }
+    Err(text::no_audio().into())
 }
 
 fn decode(extension: &str, bytes: &[u8]) -> Result<Pcm, String> {
@@ -200,5 +271,43 @@ mod tests {
     fn names_are_made_safe() {
         assert_eq!(safe_name("My Big Boom (1).OGG", 1), "my_big_boom__1_.ogg");
         assert_eq!(safe_name("boom.ogg", 2), "boom_2.ogg");
+    }
+
+    #[test]
+    fn music_check_takes_real_audio_within_the_cap_and_refuses_the_rest() {
+        let t = tempfile::tempdir().unwrap();
+        let good = t.path().join("song.wav");
+        fs::write(&good, wav(4000)).unwrap();
+        assert_eq!(check_music(&good, 100), Ok(()));
+        assert_eq!(
+            check_music(&good, 0),
+            Err(text::sound_too_big(
+                wav(4000).len() as f64 / (1024.0 * 1024.0),
+                0
+            ))
+        );
+
+        let fake = t.path().join("fake.ogg");
+        fs::write(&fake, wav(4000)).unwrap();
+        assert_eq!(check_music(&fake, 100), Err(text::wrong_contents("ogg")));
+
+        let cut = t.path().join("cut.wav");
+        fs::write(&cut, &wav(4000)[..20]).unwrap();
+        assert_eq!(
+            check_music(&cut, 100),
+            Err(text::damaged_audio().to_owned())
+        );
+
+        let empty = t.path().join("empty.wav");
+        fs::write(&empty, wav(0)).unwrap();
+        assert_eq!(check_music(&empty, 100), Err(text::no_audio().to_owned()));
+
+        let junk = t.path().join("junk.mp3");
+        fs::write(&junk, b"ID3 but nothing after it").unwrap();
+        assert!(check_music(&junk, 100).is_err());
+
+        let other = t.path().join("notes.txt");
+        fs::write(&other, "x").unwrap();
+        assert_eq!(check_music(&other, 100), Err(text::not_sound_type().into()));
     }
 }

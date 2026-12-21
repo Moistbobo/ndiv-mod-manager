@@ -1,10 +1,10 @@
 //! The window: top bar, mod list, side pane, status bar. Drawing only reads `App`; anything the
 //! user does comes back as an `Action` for `App::act` to carry out.
 
+mod dropbox;
 mod editor;
 pub mod fonts;
 pub mod icon;
-mod localizations;
 mod model_window;
 mod pilot_pane;
 mod pilots;
@@ -27,10 +27,10 @@ use ndiv_mod_manager::added;
 use ndiv_mod_manager::config::{LanguageChoice, ThemeChoice};
 use ndiv_mod_manager::conflict::ConflictKind;
 use ndiv_mod_manager::deploy;
+use ndiv_mod_manager::dropbox::{FileKind, FileState};
 use ndiv_mod_manager::equipment::ItemRef;
 use ndiv_mod_manager::game;
 use ndiv_mod_manager::link::LinkKind;
-use ndiv_mod_manager::localizations::LocalizationState;
 use ndiv_mod_manager::pilots::PilotState;
 use ndiv_mod_manager::text;
 
@@ -109,10 +109,10 @@ pub enum Action {
     CloseContactSheet,
     PickPilotsSource,
     DefaultPilotsSource,
-    /// Translation file names to switch on or off.
-    SetLocalizations(Vec<String>, bool),
-    PickLocalizationsSource,
-    DefaultLocalizationsSource,
+    /// A User files panel's file names, to switch on or off in the game.
+    SetFiles(FileKind, Vec<String>, bool),
+    PickDropboxSource,
+    DefaultDropboxSource,
     Launch,
     /// Launch after the warning about unsaved changes.
     ConfirmLaunch,
@@ -179,7 +179,7 @@ pub fn draw(app: &mut App, root: &mut egui::Ui) -> Vec<Action> {
                 .show(root, |ui| editor::list(app, ui, &mut actions));
         }
         // The list has nothing to put beside it.
-        Tab::Localizations => {}
+        Tab::UserFiles => {}
     }
     egui::CentralPanel::default()
         .frame(page)
@@ -187,7 +187,7 @@ pub fn draw(app: &mut App, root: &mut egui::Ui) -> Vec<Action> {
             Tab::Mods => mod_list(app, ui, &mut actions),
             Tab::Pilots => pilots::page(app, ui, &mut actions),
             Tab::Editor => editor::page(app, ui, &mut actions),
-            Tab::Localizations => localizations::page(app, ui, &mut actions),
+            Tab::UserFiles => dropbox::page(app, ui, &mut actions),
         });
     if app.tab == Tab::Editor {
         model_window::show(app, root, &mut actions);
@@ -241,18 +241,17 @@ fn top_bar(app: &App, root: &mut egui::Ui, actions: &mut Vec<Action>) {
                     .iter()
                     .filter(|p| p.state != PilotState::Off)
                     .count();
-                let translations_on = app
-                    .localization_list
+                let files_on = app
+                    .translation_list
                     .iter()
-                    .filter(|l| l.state != LocalizationState::Off)
+                    .chain(&app.music_list)
+                    .filter(|l| l.state != FileState::Off)
                     .count();
+                let files_total = app.translation_list.len() + app.music_list.len();
                 for (tab, label) in [
                     (Tab::Mods, text::tab_mods(app.mods.len())),
                     (Tab::Pilots, text::tab_pilots(on, app.pilot_list.len())),
-                    (
-                        Tab::Localizations,
-                        text::tab_localizations(translations_on, app.localization_list.len()),
-                    ),
+                    (Tab::UserFiles, text::tab_user_files(files_on, files_total)),
                     (
                         Tab::Editor,
                         if app.editor.has_unsaved() {
@@ -467,26 +466,26 @@ fn settings(app: &App, root: &egui::Ui, actions: &mut Vec<Action>) {
                     });
                     ui.add_space(10.0);
 
-                    caps_label(ui, text::translations_folder());
-                    let translations = app.config.localizations_dir(&app.paths);
-                    path_label(ui, translations.display().to_string(), pal.text);
+                    caps_label(ui, text::dropbox_folder());
+                    let dropbox = app.config.user_dropbox_dir(&app.paths);
+                    path_label(ui, dropbox.display().to_string(), pal.text);
                     ui.horizontal(|ui| {
                         if ui
                             .button(text::change())
-                            .on_hover_text(text::translations_folder_hover())
+                            .on_hover_text(text::dropbox_folder_hover())
                             .clicked()
                         {
-                            actions.push(Action::PickLocalizationsSource);
+                            actions.push(Action::PickDropboxSource);
                         }
                         if ui
                             .add_enabled(
-                                app.config.localizations_source.is_some(),
+                                app.config.user_dropbox_source.is_some(),
                                 egui::Button::new(text::use_default()),
                             )
-                            .on_hover_text(text::default_translations_hover())
+                            .on_hover_text(text::default_dropbox_hover())
                             .clicked()
                         {
-                            actions.push(Action::DefaultLocalizationsSource);
+                            actions.push(Action::DefaultDropboxSource);
                         }
                     });
                     ui.add_space(10.0);
@@ -562,7 +561,10 @@ fn delete_dialog(app: &App, root: &egui::Ui, actions: &mut Vec<Action>) {
         ([one], _) => text::delete_one(&one.name),
         (many, Tab::Mods | Tab::Editor) => text::delete_mods_q(many.len()),
         (many, Tab::Pilots) => text::delete_pilots_q(many.len()),
-        (many, Tab::Localizations) => text::delete_translations_q(many.len()),
+        (many, Tab::UserFiles) if pending.file_kind == Some(FileKind::Music) => {
+            text::delete_music_q(many.len())
+        }
+        (many, Tab::UserFiles) => text::delete_translations_q(many.len()),
     };
     let response = egui::Modal::new(egui::Id::unique("delete"))
         .frame(frame)

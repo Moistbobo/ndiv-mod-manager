@@ -210,22 +210,29 @@ fixed! {
     name_too_long: "That name is too long.", "名称太长。", "名稱太長。", "名前が長すぎます。", "이름이 너무 깁니다.";
     name_taken: "There is already a profile with that name.", "已存在同名的配置档。", "已有同名的設定檔。", "同じ名前のプロファイルがあります。", "같은 이름의 프로필이 이미 있습니다.";
 
-    // Localizations.
+    // User files: translations (.po) and music (.mp3, .ogg, .wav).
+    panel_translations: "TRANSLATIONS", "翻译", "翻譯", "翻訳", "번역";
+    panel_music: "MUSIC", "音乐", "音樂", "音楽", "음악";
     drop_translation: "Drop a .po translation onto this window to add it.", "将 .po 翻译文件拖到此窗口即可添加。", "將 .po 翻譯檔拖到此視窗即可新增。", ".po 翻訳ファイルをこのウィンドウにドロップすると追加できます。", ".po 번역 파일을 이 창에 끌어다 놓으면 추가됩니다.";
     no_translation_match: "No translations match the filter.", "没有符合筛选条件的翻译。", "沒有符合篩選條件的翻譯。", "条件に合う翻訳はありません。", "필터와 일치하는 번역이 없습니다.";
+    drop_music: "Drop an .ogg, .wav or .mp3 song onto this window to add it.", "将 .ogg、.wav 或 .mp3 歌曲拖到此窗口即可添加。", "將 .ogg、.wav 或 .mp3 歌曲拖到此視窗即可新增。", ".ogg、.wav、.mp3 の曲をこのウィンドウにドロップすると追加できます。", ".ogg, .wav 또는 .mp3 노래를 이 창에 끌어다 놓으면 추가됩니다.";
+    no_music_match: "No music matches the filter.", "没有符合筛选条件的音乐。", "沒有符合篩選條件的音樂。", "条件に合う音楽はありません。", "필터와 일치하는 음악이 없습니다.";
     col_language: "LANGUAGE", "语言", "語言", "言語", "언어";
-    translation_off: "Not in the game. Tick the box to add it.", "不在游戏中。勾选即可添加。", "不在遊戲中。勾選即可新增。", "ゲームに入っていません。チェックすると追加します。", "게임에 없습니다. 체크하면 추가됩니다.";
-    translation_linked: "In the game. Untick the box to take it out.", "已在游戏中。取消勾选即可移出。", "已在遊戲中。取消勾選即可移出。", "ゲームに入っています。チェックを外すと取り除きます。", "게임에 있습니다. 체크를 해제하면 제거됩니다.";
-    translation_in_game: "Put in the game's user-dropbox folder by hand. Unticking moves it into your translations folder.", "手动放入游戏 user-dropbox 文件夹的文件。取消勾选会将其移到你的翻译文件夹。", "手動放入遊戲 user-dropbox 資料夾的檔案。取消勾選會將其移到你的翻譯資料夾。", "ゲームの user-dropbox フォルダーに手動で入れたファイルです。チェックを外すと翻訳フォルダーに移します。", "게임의 user-dropbox 폴더에 직접 넣은 파일입니다. 체크를 해제하면 번역 폴더로 이동합니다.";
+    file_off: "Not in the game. Tick the box to add it.", "不在游戏中。勾选即可添加。", "不在遊戲中。勾選即可新增。", "ゲームに入っていません。チェックすると追加します。", "게임에 없습니다. 체크하면 추가됩니다.";
+    file_linked: "In the game. Untick the box to take it out.", "已在游戏中。取消勾选即可移出。", "已在遊戲中。取消勾選即可移出。", "ゲームに入っています。チェックを外すと取り除きます。", "게임에 있습니다. 체크를 해제하면 제거됩니다.";
+    file_in_game: "Put in the game's user-dropbox folder by hand. Unticking moves it into your User Dropbox folder.", "手动放入游戏 user-dropbox 文件夹的文件。取消勾选会将其移到你的 User Dropbox 文件夹。", "手動放入遊戲 user-dropbox 資料夾的檔案。取消勾選會將其移到你的 User Dropbox 資料夾。", "ゲームの user-dropbox フォルダーに手動で入れたファイルです。チェックを外すと User Dropbox フォルダーに移します。", "게임의 user-dropbox 폴더에 직접 넣은 파일입니다. 체크를 해제하면 User Dropbox 폴더로 이동합니다.";
     help_drop_translation: "Drop a .po onto this window to add it. A file of the same name replaces the old one.", "将 .po 拖到此窗口即可添加。同名文件会替换旧文件。", "將 .po 拖到此視窗即可新增。同名檔案會取代舊檔案。", ".po をこのウィンドウにドロップすると追加されます。同じ名前のファイルは置き換えられます。", ".po 파일을 이 창에 끌어다 놓으면 추가됩니다. 같은 이름의 파일은 기존 파일을 대체합니다.";
     help_tick_translation: "A tick takes effect at once, with the game closed.", "勾选在游戏关闭时立即生效。", "勾選在遊戲關閉時立即生效。", "チェックはゲームを閉じていればすぐに反映されます。", "게임이 닫혀 있으면 체크가 즉시 적용됩니다.";
     help_pick_language: "Then pick the language in the game, under SETTINGS > GAMEPLAY > LANGUAGE.", "然后在游戏的 SETTINGS > GAMEPLAY > LANGUAGE 中选择语言。", "然後在遊戲的 SETTINGS > GAMEPLAY > LANGUAGE 中選擇語言。", "その後、ゲームの SETTINGS > GAMEPLAY > LANGUAGE で言語を選びます。", "그다음 게임의 SETTINGS > GAMEPLAY > LANGUAGE에서 언어를 선택하세요.";
-    translations_folder: "LOCALIZATIONS FOLDER", "本地化文件夹", "在地化資料夾", "翻訳ファイルのフォルダー", "번역 폴더";
-    translations_folder_hover: "Choose the folder your .po files are in", "选择存放 .po 文件的文件夹", "選擇存放 .po 檔案的資料夾", ".po ファイルがあるフォルダーを選びます", ".po 파일이 있는 폴더를 선택합니다";
-    default_translations_hover: "Use the localizations folder beside the manager", "使用管理器旁边的 localizations 文件夹", "使用管理器旁邊的 localizations 資料夾", "マネージャーと同じ場所の localizations フォルダーを使います", "매니저 옆의 localizations 폴더를 사용합니다";
-    choose_translations_dialog: "Choose the folder your translation files are in", "选择存放翻译文件的文件夹", "選擇存放翻譯檔的資料夾", "翻訳ファイルがあるフォルダーを選択", "번역 파일이 있는 폴더 선택";
-    close_before_translations: "Close the game before switching translations.", "切换翻译前请先关闭游戏。", "切換翻譯前請先關閉遊戲。", "翻訳を切り替える前にゲームを閉じてください。", "번역을 전환하기 전에 게임을 닫으세요.";
-    games_own_translations_folder: "That is the game's own user-dropbox folder. Choose another one.", "这是游戏自身的 user-dropbox 文件夹，请另选一个。", "這是遊戲本身的 user-dropbox 資料夾，請另選一個。", "そこはゲーム本体の user-dropbox フォルダーです。別の場所を選んでください。", "그곳은 게임 자체의 user-dropbox 폴더입니다. 다른 폴더를 선택하세요.";
+    help_drop_music: "Drop an .ogg, .wav or .mp3 onto this window to add it. New music switches on by default.", "将 .ogg、.wav 或 .mp3 拖到此窗口即可添加。新添加的音乐默认启用。", "將 .ogg、.wav 或 .mp3 拖到此視窗即可新增。新增的音樂預設啟用。", ".ogg、.wav、.mp3 をこのウィンドウにドロップすると追加されます。追加した音楽は既定で有効になります。", ".ogg, .wav 또는 .mp3를 이 창에 끌어다 놓으면 추가됩니다. 새 음악은 기본적으로 켜집니다.";
+    help_replace_music: "A tick takes effect at once, with the game closed. A file of the same name replaces the old one.", "勾选在游戏关闭时立即生效。同名文件会替换旧文件。", "勾選在遊戲關閉時立即生效。同名檔案會取代舊檔案。", "チェックはゲームを閉じていればすぐに反映されます。同じ名前のファイルは置き換えられます。", "게임이 닫혀 있으면 체크가 즉시 적용됩니다. 같은 이름의 파일은 기존 파일을 대체합니다.";
+    help_play_music: "Then press , in the game until it says MY MUSIC; . plays the next song.", "然后在游戏中按 , 直到显示 MY MUSIC；按 . 播放下一首。", "然後在遊戲中按 , 直到顯示 MY MUSIC；按 . 播放下一首。", "その後、ゲーム内で , を押して MY MUSIC に切り替えます。. で次の曲へ。", "그다음 게임에서 , 를 눌러 MY MUSIC이 나올 때까지 전환하세요. . 로 다음 곡을 재생합니다.";
+    dropbox_folder: "USER DROPBOX FOLDER", "User Dropbox 文件夹", "User Dropbox 資料夾", "User Dropbox フォルダー", "User Dropbox 폴더";
+    dropbox_folder_hover: "Choose the folder your translations and music are in", "选择存放翻译和音乐的文件夹", "選擇存放翻譯和音樂的資料夾", "翻訳と音楽があるフォルダーを選びます", "번역과 음악이 있는 폴더를 선택합니다";
+    default_dropbox_hover: "Use the user_dropbox folder beside the manager", "使用管理器旁边的 user_dropbox 文件夹", "使用管理器旁邊的 user_dropbox 資料夾", "マネージャーと同じ場所の user_dropbox フォルダーを使います", "매니저 옆의 user_dropbox 폴더를 사용합니다";
+    choose_dropbox_dialog: "Choose the folder your translations and music are in", "选择存放翻译和音乐的文件夹", "選擇存放翻譯和音樂的資料夾", "翻訳と音楽があるフォルダーを選択", "번역과 음악이 있는 폴더 선택";
+    close_before_user_files: "Close the game before switching translations or music.", "切换翻译或音乐前请先关闭游戏。", "切換翻譯或音樂前請先關閉遊戲。", "翻訳や音楽を切り替える前にゲームを閉じてください。", "번역이나 음악을 전환하기 전에 게임을 닫으세요.";
+    games_own_dropbox_folder: "That is the game's own user-dropbox folder. Choose another one.", "这是游戏自身的 user-dropbox 文件夹，请另选一个。", "這是遊戲本身的 user-dropbox 資料夾，請另選一個。", "そこはゲーム本体の user-dropbox フォルダーです。別の場所を選んでください。", "그곳은 게임 자체의 user-dropbox 폴더입니다. 다른 폴더를 선택하세요.";
 
     // Custom pilots.
     drop_pilot: "Drop a .glb onto this window to add a pilot.", "将 .glb 拖到此窗口即可添加驾驶员。", "將 .glb 拖到此視窗即可新增駕駛員。", ".glb をこのウィンドウにドロップするとパイロットを追加できます。", ".glb 파일을 이 창에 끌어다 놓으면 파일럿이 추가됩니다.";
@@ -476,17 +483,24 @@ fixed! {
 }
 
 filled! {
-    tab_localizations(on: usize, n: usize): "Localizations ({on}/{n})", "本地化 ({on}/{n})", "在地化 ({on}/{n})", "翻訳 ({on}/{n})", "번역 ({on}/{n})";
-    old_game_translations(v: &str, since: &str): "The game is {v}. Translations need {since} or newer.", "游戏版本为 {v}。翻译需要 {since} 或更新版本。", "遊戲版本為 {v}。翻譯需要 {since} 或更新版本。", "ゲームは {v} です。翻訳には {since} 以降が必要です。", "게임은 {v}입니다. 번역에는 {since} 이상이 필요합니다.";
+    tab_user_files(on: usize, n: usize): "User files ({on}/{n})", "用户文件 ({on}/{n})", "使用者檔案 ({on}/{n})", "ユーザーファイル ({on}/{n})", "사용자 파일 ({on}/{n})";
+    old_game_user_files(v: &str, since: &str): "The game is {v}. Translations and music need {since} or newer.", "游戏版本为 {v}。翻译和音乐需要 {since} 或更新版本。", "遊戲版本為 {v}。翻譯和音樂需要 {since} 或更新版本。", "ゲームは {v} です。翻訳と音楽には {since} 以降が必要です。", "게임은 {v}입니다. 번역과 음악에는 {since} 이상이 필요합니다.";
     delete_translations_q(n: usize): "Delete {n} translations?", "删除 {n} 个翻译文件？", "刪除 {n} 個翻譯檔？", "翻訳ファイルを {n} 件削除しますか？", "번역 {n}개를 삭제할까요?";
     delete_translations_menu(n: usize): "Delete {n} translations…", "删除 {n} 个翻译文件…", "刪除 {n} 個翻譯檔…", "翻訳ファイルを {n} 件削除…", "번역 {n}개 삭제…";
+    delete_music_q(n: usize): "Delete {n} songs?", "删除 {n} 首歌曲？", "刪除 {n} 首歌曲？", "曲を {n} 件削除しますか？", "노래 {n}곡을 삭제할까요?";
+    delete_music_menu(n: usize): "Delete {n} songs…", "删除 {n} 首歌曲…", "刪除 {n} 首歌曲…", "曲を {n} 件削除…", "노래 {n}곡 삭제…";
     translations_in(n: usize): "Translations added to the game: {n}.", "已加入游戏的翻译：{n} 个。", "已加入遊戲的翻譯：{n} 個。", "ゲームに入れた翻訳：{n} 件。", "게임에 추가한 번역: {n}개.";
     translations_out(n: usize): "Translations taken out of the game: {n}.", "已从游戏中移出的翻译：{n} 个。", "已從遊戲中移出的翻譯：{n} 個。", "ゲームから外した翻訳：{n} 件。", "게임에서 뺀 번역: {n}개.";
     deleted_translations(n: usize): "Translations deleted: {n}.", "已删除翻译：{n} 个。", "已刪除翻譯：{n} 個。", "削除した翻訳：{n} 件。", "삭제한 번역: {n}개.";
+    music_in(n: usize): "Songs added to the game: {n}.", "已加入游戏的歌曲：{n} 首。", "已加入遊戲的歌曲：{n} 首。", "ゲームに入れた曲：{n} 曲。", "게임에 추가한 노래: {n}곡.";
+    music_out(n: usize): "Songs taken out of the game: {n}.", "已从游戏中移出的歌曲：{n} 首。", "已從遊戲中移出的歌曲：{n} 首。", "ゲームから外した曲：{n} 曲。", "게임에서 뺀 노래: {n}곡.";
+    deleted_music(n: usize): "Songs deleted: {n}.", "已删除歌曲：{n} 首。", "已刪除歌曲：{n} 首。", "削除した曲：{n} 曲。", "삭제한 노래: {n}곡.";
     added_translation(name: &str): "Added {name}. Tick it to use it.", "已添加 {name}。勾选后即可使用。", "已新增 {name}。勾選後即可使用。", "{name} を追加しました。使うにはチェックを入れてください。", "{name}을(를) 추가했습니다. 사용하려면 체크하세요.";
-    updated_translation(name: &str): "Updated {name}.", "已更新 {name}。", "已更新 {name}。", "{name} を更新しました。", "{name}을(를) 업데이트했습니다.";
-    not_a_po(path: &dyn Display): "{path}: not a .po file", "{path}：不是 .po 文件", "{path}：不是 .po 檔案", "{path}：.po ファイルではありません", "{path}: .po 파일이 아닙니다";
-    translation_in_both(name: &str): "{name} in the game differs from the one in your translations folder; rename or remove one", "游戏中的 {name} 与翻译文件夹中的不同，请重命名或删除其中一个", "遊戲中的 {name} 與翻譯資料夾中的不同，請重新命名或刪除其中一個", "ゲーム内の {name} は翻訳フォルダーのものと内容が違います。どちらかの名前を変えるか削除してください", "게임의 {name}이(가) 번역 폴더의 것과 다릅니다. 이름을 바꾸거나 하나를 제거하세요";
+    added_music(name: &str): "Added {name} and switched it on.", "已添加 {name} 并启用。", "已新增 {name} 並啟用。", "{name} を追加して有効にしました。", "{name}을(를) 추가하고 켰습니다.";
+    added_music_waiting(name: &str): "Added {name}. It will switch on when the game closes.", "已添加 {name}。游戏关闭后会自动启用。", "已新增 {name}。遊戲關閉後會自動啟用。", "{name} を追加しました。ゲームを閉じると有効になります。", "{name}을(를) 추가했습니다. 게임을 닫으면 켜집니다.";
+    updated_file(name: &str): "Updated {name}.", "已更新 {name}。", "已更新 {name}。", "{name} を更新しました。", "{name}을(를) 업데이트했습니다.";
+    not_a_user_file(path: &dyn Display): "{path}: not a .po, .ogg, .wav or .mp3 file", "{path}：不是 .po、.ogg、.wav 或 .mp3 文件", "{path}：不是 .po、.ogg、.wav 或 .mp3 檔案", "{path}：.po、.ogg、.wav、.mp3 のいずれでもありません", "{path}: .po, .ogg, .wav 또는 .mp3 파일이 아닙니다";
+    file_in_both(name: &str): "{name} in the game differs from the one in your User Dropbox folder; rename or remove one", "游戏中的 {name} 与 User Dropbox 文件夹中的不同，请重命名或删除其中一个", "遊戲中的 {name} 與 User Dropbox 資料夾中的不同，請重新命名或刪除其中一個", "ゲーム内の {name} は User Dropbox フォルダーのものと内容が違います。どちらかの名前を変えるか削除してください", "게임의 {name}이(가) User Dropbox 폴더의 것과 다릅니다. 이름을 바꾸거나 하나를 제거하세요";
     version_hover(dir: &dyn Display, file: &str): "{dir}\nGame version read from {file}", "{dir}\n游戏版本读取自 {file}", "{dir}\n遊戲版本讀取自 {file}", "{dir}\nゲームバージョンは {file} から取得", "{dir}\n게임 버전을 {file}에서 읽음";
     tab_mods(n: usize): "Mods ({n})", "模组 ({n})", "模組 ({n})", "MOD ({n})", "모드 ({n})";
     tab_pilots(on: usize, n: usize): "Custom Pilots ({on}/{n})", "自定义驾驶员 ({on}/{n})", "自訂駕駛員 ({on}/{n})", "カスタムパイロット ({on}/{n})", "사용자 지정 파일럿 ({on}/{n})";

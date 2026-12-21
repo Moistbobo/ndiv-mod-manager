@@ -48,7 +48,7 @@ pub enum Error {
     #[error("{0}")]
     Pilot(String),
     #[error("{0}")]
-    Localization(String),
+    UserFile(String),
     #[error("{}", text::err_changed_on_disk(.path.display().to_string(), .file.to_string()))]
     ChangedOnDisk { path: PathBuf, file: String },
     #[error("{}", text::game_not_found())]
