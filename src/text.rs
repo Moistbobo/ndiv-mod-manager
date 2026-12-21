@@ -573,8 +573,15 @@ filled! {
     cant_play(why: &str): "it can't be played: {why}", "无法播放：{why}", "無法播放：{why}", "再生できません：{why}", "재생할 수 없습니다: {why}";
     damaged_with(why: &dyn Display): "it is damaged ({why})", "文件已损坏（{why}）", "檔案已損毀（{why}）", "壊れています（{why}）", "손상되었습니다({why})";
 
+    mod_json_too_big(max_mb: u64): "mod.json is larger than {max_mb} MB", "mod.json 大于 {max_mb} MB", "mod.json 大於 {max_mb} MB", "mod.json が {max_mb} MB を超えています", "mod.json이(가) {max_mb} MB보다 큽니다";
+    zip_too_many_entries(max: usize): "the zip has more than {max} entries", "zip 中的条目超过 {max} 个", "zip 中的項目超過 {max} 個", "zip のエントリが {max} 件を超えています", "zip 항목이 {max}개를 넘습니다";
+    zip_entry_too_big(entry: &str, max_mb: u64): "{entry} is larger than {max_mb} MB", "{entry} 大于 {max_mb} MB", "{entry} 大於 {max_mb} MB", "{entry} が {max_mb} MB を超えています", "{entry}이(가) {max_mb} MB보다 큽니다";
+    zip_not_a_file(entry: &str): "{entry} is not a regular file", "{entry} 不是普通文件", "{entry} 不是一般檔案", "{entry} は通常のファイルではありません", "{entry}은(는) 일반 파일이 아닙니다";
+
     // Errors. Their values arrive as text.
     err_json(path: String, why: String): "{path}: invalid JSON: {why}", "{path}：JSON 无效：{why}", "{path}：JSON 無效：{why}", "{path}：JSONが不正です：{why}", "{path}: 잘못된 JSON: {why}";
+    err_zip_limit(path: String, why: String): "{path}: {why}", "{path}：{why}", "{path}：{why}", "{path}：{why}", "{path}: {why}";
+    err_unsafe_path(path: String, name: String): "{path}: unsafe file name \"{name}\"", "{path}：不安全的文件名“{name}”", "{path}：不安全的名稱「{name}」", "{path}：安全でないファイル名 \"{name}\"", "{path}: 안전하지 않은 파일 이름 '{name}'";
     err_zip(path: String, why: String): "{path}: not a readable zip: {why}", "{path}：无法读取的 zip：{why}", "{path}：無法讀取的 zip：{why}", "{path}：読み込めないzipです：{why}", "{path}: 읽을 수 없는 zip: {why}";
     err_not_a_mod(path: String, why: String): "{path}: not a mod ({why})", "{path}：不是模组（{why}）", "{path}：不是模組（{why}）", "{path}：MODではありません（{why}）", "{path}: 모드가 아닙니다({why})";
     err_manifest(why: String): "invalid mod.json: {why}", "mod.json 无效：{why}", "mod.json 無效：{why}", "mod.json が不正です：{why}", "잘못된 mod.json: {why}";

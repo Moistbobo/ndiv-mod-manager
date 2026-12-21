@@ -23,6 +23,10 @@ pub enum Error {
     },
     #[error("{}", text::err_not_a_mod(.path.display().to_string(), .reason.to_string()))]
     NotAMod { path: PathBuf, reason: String },
+    #[error("{}", text::err_zip_limit(.path.display().to_string(), .reason.to_string()))]
+    ZipLimit { path: PathBuf, reason: String },
+    #[error("{}", text::err_unsafe_path(.path.display().to_string(), .name.to_string()))]
+    UnsafePath { path: PathBuf, name: String },
     #[error("{}", text::err_manifest(.0.to_string()))]
     Manifest(String),
     #[error("{}", text::err_future_version(

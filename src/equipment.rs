@@ -5,13 +5,14 @@
 use crate::text;
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
-use std::io::{Read, Write};
-use std::path::{Component, Path, PathBuf};
+use std::io::Write;
+use std::path::{Path, PathBuf};
 use std::rc::Rc;
 
 use serde::Serialize;
 use serde_json::{Map, Value};
 
+use crate::archive;
 use crate::error::{Error, Result};
 use crate::game;
 use crate::limits::Limits;
@@ -60,6 +61,7 @@ pub fn items(m: &StoreMod) -> Result<Vec<ItemRef>> {
     let mut found: Vec<ItemRef> = m
         .list_files()?
         .into_iter()
+        .filter(|rel| archive::is_safe_name(rel))
         .filter_map(|rel| {
             let kind = [Kind::Gun, Kind::Shield].into_iter().find(|k| {
                 rel.strip_prefix(k.folder())
@@ -404,6 +406,12 @@ fn number(value: f64, decimals: u8) -> Value {
 
 /// The item file's bytes as they are in the mod now.
 pub fn read(m: &StoreMod, rel: &str) -> Result<Vec<u8>> {
+    if !archive::is_safe_name(rel) {
+        return Err(Error::UnsafePath {
+            path: m.path.clone(),
+            name: rel.to_owned(),
+        });
+    }
     match m.kind {
         ModKind::Folder => {
             let path = m.path.join(rel);
@@ -414,11 +422,10 @@ pub fn read(m: &StoreMod, rel: &str) -> Result<Vec<u8>> {
                 path: m.path.clone(),
                 source,
             };
-            let mut zip = open_zip(&m.path)?;
+            let mut zip = archive::open(&m.path)?;
             let mut entry = zip.by_name(rel).map_err(zip_err)?;
-            let mut bytes = Vec::new();
-            entry.read_to_end(&mut bytes).map_err(Error::io(&m.path))?;
-            Ok(bytes)
+            archive::read_entry(&mut entry, archive::MAX_ENTRY_BYTES)
+                .map_err(|error| error.into_error(&m.path, rel))
         }
     }
 }
@@ -426,11 +433,8 @@ pub fn read(m: &StoreMod, rel: &str) -> Result<Vec<u8>> {
 /// The path a `res://` name stands for. The name comes from a mod, so one that would lead out of
 /// its folder is refused.
 fn mod_path(name: &str) -> Option<&str> {
-    name.strip_prefix("res://").filter(|rel| {
-        Path::new(rel)
-            .components()
-            .all(|c| matches!(c, Component::Normal(_)))
-    })
+    name.strip_prefix("res://")
+        .filter(|rel| archive::is_safe_name(rel))
 }
 
 /// The bytes of the sound file an item names: one picked and not yet saved, else the mod's, else
@@ -482,14 +486,6 @@ pub fn model_source(m: &StoreMod, model: &str, game_dir: Option<&Path>) -> Resul
         let games = game::modding_kit_files(game_dir?).join(rel);
         games.is_file().then_some(Source::File(games))
     }))
-}
-
-fn open_zip(path: &Path) -> Result<zip::ZipArchive<fs::File>> {
-    let file = fs::File::open(path).map_err(Error::io(path))?;
-    zip::ZipArchive::new(file).map_err(|source| Error::Zip {
-        path: path.to_path_buf(),
-        source,
-    })
 }
 
 /// Where the editor puts the sounds it adds. Everything under it is the editor's to remove.
@@ -605,6 +601,12 @@ fn apply(m: &StoreMod, changes: &Changes, item: &str) -> Result<()> {
             let mut puts: Vec<_> = changes.put.iter().collect();
             puts.sort_by_key(|(rel, _)| *rel == item);
             for (rel, bytes) in puts {
+                if !archive::is_safe_name(rel) {
+                    return Err(Error::UnsafePath {
+                        path: m.path.clone(),
+                        name: rel.clone(),
+                    });
+                }
                 let path = m.path.join(rel);
                 if let Some(dir) = path.parent() {
                     fs::create_dir_all(dir).map_err(Error::io(dir))?;
@@ -612,6 +614,12 @@ fn apply(m: &StoreMod, changes: &Changes, item: &str) -> Result<()> {
                 replace(&path, |tmp| fs::write(tmp, bytes).map_err(Error::io(tmp)))?;
             }
             for rel in &changes.remove {
+                if !archive::is_safe_name(rel) {
+                    return Err(Error::UnsafePath {
+                        path: m.path.clone(),
+                        name: rel.clone(),
+                    });
+                }
                 let path = m.path.join(rel);
                 fs::remove_file(&path).map_err(Error::io(path))?;
             }
@@ -626,7 +634,15 @@ fn write_zip(from: &Path, to: &Path, changes: &Changes) -> Result<()> {
         path: from.to_path_buf(),
         source,
     };
-    let mut old = open_zip(from)?;
+    for rel in changes.put.keys() {
+        if !archive::is_safe_name(rel) {
+            return Err(Error::UnsafePath {
+                path: from.to_path_buf(),
+                name: rel.clone(),
+            });
+        }
+    }
+    let mut old = archive::open(from)?;
     let mut new = zip::ZipWriter::new(fs::File::create(to).map_err(Error::io(to))?);
     let options = zip::write::SimpleFileOptions::default();
     let mut put: BTreeMap<&str, &Vec<u8>> = changes
@@ -636,7 +652,13 @@ fn write_zip(from: &Path, to: &Path, changes: &Changes) -> Result<()> {
         .collect();
     for i in 0..old.len() {
         let entry = old.by_index_raw(i).map_err(zip_err)?;
-        let name = entry.name().map_err(zip_err)?.into_owned();
+        let Ok(name) = entry.name() else {
+            continue;
+        };
+        let name = name.into_owned();
+        if !entry.is_file() || !archive::is_safe_name(&name) {
+            continue;
+        }
         if changes.remove.contains(&name) {
             continue;
         }
@@ -685,15 +707,29 @@ impl Backups {
         Self { root: root.into() }
     }
 
-    fn path(&self, item: &ItemRef, suffix: &str) -> PathBuf {
-        self.root
-            .join(&item.mod_id)
-            .join(format!("{}.{suffix}", item.rel))
+    fn path(&self, item: &ItemRef, suffix: &str) -> Option<PathBuf> {
+        archive::is_safe_name(&item.rel).then(|| {
+            self.root
+                .join(&item.mod_id)
+                .join(format!("{}.{suffix}", item.rel))
+        })
+    }
+
+    fn unsafe_item(&self, item: &ItemRef) -> Error {
+        Error::UnsafePath {
+            path: self.root.join(&item.mod_id),
+            name: item.rel.clone(),
+        }
     }
 
     pub fn state(&self, item: &ItemRef, current: &[u8]) -> Backup {
-        let original = fs::read(self.path(item, "orig"));
-        let saved = fs::read(self.path(item, "saved"));
+        let (Some(original_path), Some(saved_path)) =
+            (self.path(item, "orig"), self.path(item, "saved"))
+        else {
+            return Backup::Untouched;
+        };
+        let original = fs::read(original_path);
+        let saved = fs::read(saved_path);
         match (original, saved) {
             (Ok(original), Ok(saved)) if current == saved && current != original => {
                 Backup::Edited { original }
@@ -706,7 +742,10 @@ impl Backups {
     }
 
     fn keep(&self, item: &ItemRef, suffix: &str, bytes: &[u8]) -> Result<()> {
-        write_backup(&self.path(item, suffix), bytes)
+        let path = self
+            .path(item, suffix)
+            .ok_or_else(|| self.unsafe_item(item))?;
+        write_backup(&path, bytes)
     }
 
     /// Writes `new` into the mod, if the file is still what the caller `opened`. `sounds` are
@@ -719,6 +758,9 @@ impl Backups {
         new: &[u8],
         sounds: &PendingSounds,
     ) -> Result<()> {
+        if !archive::is_safe_name(&item.rel) {
+            return Err(self.unsafe_item(item));
+        }
         if read(m, &item.rel)? != opened {
             return Err(Error::ChangedOnDisk {
                 path: m.path.clone(),
@@ -730,7 +772,7 @@ impl Backups {
         }
         let originals: Vec<Vec<u8>> = items(m)?
             .iter()
-            .filter_map(|i| fs::read(self.path(i, "orig")).ok())
+            .filter_map(|i| self.path(i, "orig").and_then(|path| fs::read(path).ok()))
             .collect();
         apply(m, &changes(m, item, new, sounds, &originals)?, &item.rel)?;
         self.keep(item, "saved", new)
@@ -739,8 +781,13 @@ impl Backups {
     /// Makes the file as it is now the one a restore returns to, by dropping what was kept of
     /// the earlier one. The next save keeps it.
     pub fn make_default(&self, item: &ItemRef) -> Result<()> {
+        if !archive::is_safe_name(&item.rel) {
+            return Err(self.unsafe_item(item));
+        }
         for suffix in ["orig", "saved"] {
-            let path = self.path(item, suffix);
+            let path = self
+                .path(item, suffix)
+                .ok_or_else(|| self.unsafe_item(item))?;
             match fs::remove_file(&path) {
                 Err(e) if e.kind() != std::io::ErrorKind::NotFound => {
                     return Err(Error::io(path)(e));

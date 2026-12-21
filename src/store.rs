@@ -6,6 +6,7 @@ use std::cmp::Reverse;
 use std::fs;
 use std::path::{Path, PathBuf};
 
+use crate::archive;
 use crate::error::{Error, Result};
 use crate::game;
 use crate::link::{copy_dir, delete_path};
@@ -41,18 +42,20 @@ impl StoreMod {
     pub fn list_files(&self) -> Result<Vec<String>> {
         match self.kind {
             ModKind::Zip => {
-                let mut zip = open_zip(&self.path)?;
+                let mut zip = archive::open(&self.path)?;
                 let mut out = Vec::new();
                 for i in 0..zip.len() {
                     let entry = zip.by_index_raw(i).map_err(|source| Error::Zip {
                         path: self.path.clone(),
                         source,
                     })?;
-                    if !entry.is_dir() {
-                        let name = entry.name().map_err(|source| Error::Zip {
-                            path: self.path.clone(),
-                            source,
-                        })?;
+                    if !entry.is_file() {
+                        continue;
+                    }
+                    let Ok(name) = entry.name() else {
+                        continue;
+                    };
+                    if archive::is_safe_name(&name) {
                         out.push(name.into_owned());
                     }
                 }
@@ -81,14 +84,6 @@ fn walk(dir: &Path, prefix: &str, out: &mut Vec<String>) -> Result<()> {
     Ok(())
 }
 
-fn open_zip(path: &Path) -> Result<zip::ZipArchive<fs::File>> {
-    let file = fs::File::open(path).map_err(Error::io(path))?;
-    zip::ZipArchive::new(file).map_err(|source| Error::Zip {
-        path: path.to_path_buf(),
-        source,
-    })
-}
-
 /// Reads and validates mod.json from a folder or a zip.
 pub fn read_manifest(path: &Path) -> Result<(ModManifest, ModKind)> {
     let not_a_mod = |reason: &str| Error::NotAMod {
@@ -109,12 +104,22 @@ pub fn read_manifest(path: &Path) -> Result<(ModManifest, ModKind)> {
     if !path.is_file() || !is_zip {
         return Err(not_a_mod(text::expected_zip()));
     }
-    let mut zip = open_zip(path)?;
+    let mut zip = archive::open(path)?;
     let mut entry = zip
         .by_name(game::MANIFEST_FILE)
         .map_err(|_| not_a_mod(text::no_mod_json_zip()))?;
-    let mut bytes = Vec::new();
-    std::io::Read::read_to_end(&mut entry, &mut bytes).map_err(Error::io(path))?;
+    let bytes =
+        archive::read_entry(&mut entry, archive::MAX_MANIFEST_BYTES).map_err(
+            |error| match error {
+                archive::ReadError::TooBig { .. } => {
+                    let reason =
+                        text::mod_json_too_big(archive::megabytes(archive::MAX_MANIFEST_BYTES));
+                    not_a_mod(&reason)
+                }
+                archive::ReadError::NotAFile => not_a_mod(text::no_mod_json_zip()),
+                other => other.into_error(path, game::MANIFEST_FILE),
+            },
+        )?;
     Ok((ModManifest::parse(&bytes)?, ModKind::Zip))
 }
 
