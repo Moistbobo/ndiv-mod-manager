@@ -6,9 +6,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: write
-  id-token: write      # build provenance attestation
-  attestations: write
+  contents: read
 
 # One build at a time per branch, so an older commit can't be released after a newer one.
 concurrency:
@@ -18,17 +16,22 @@ concurrency:
 jobs:
   windows:
     runs-on: windows-latest
+    permissions:
+      contents: write
+      id-token: write      # build provenance attestation
+      attestations: write
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           # The release notes list the commits since the last release.
           fetch-depth: 0
 
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
         with:
+          toolchain: stable
           components: rustfmt, clippy
 
-      - uses: Swatinem/rust-cache@v2
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
 
       - name: Check (fmt, clippy, tests)
         shell: pwsh
@@ -38,7 +41,9 @@ jobs:
         run: cargo build --release --locked
 
       - name: Audit dependencies
-        uses: taiki-e/install-action@cargo-audit
+        uses: taiki-e/install-action@cb21635faa06ceaf680d847699fdb2eecaf38b39 # v2.91.6
+        with:
+          tool: cargo-audit
 
       - run: cargo audit
 
@@ -52,7 +57,7 @@ jobs:
 
       - name: Attest build provenance
         if: github.ref == 'refs/heads/release'
-        uses: actions/attest-build-provenance@v2
+        uses: actions/attest-build-provenance@e8998f949152b193b063cb0ec769d69d929409be # v2.4.0
         with:
           subject-path: target/release/ndiv_mod_manager.exe
 
@@ -63,7 +68,7 @@ jobs:
           $version = (cargo metadata --no-deps --format-version 1 | ConvertFrom-Json).packages[0].version
           "name=$version-$("${{ github.sha }}".Substring(0, 7))" >> $env:GITHUB_OUTPUT
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: ndiv_mod_manager-${{ steps.build.outputs.name }}
           path: target/release/ndiv_mod_manager.exe
