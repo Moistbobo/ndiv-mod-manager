@@ -1,0 +1,33 @@
+name: checks
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+# One check run per PR; a new push cancels the stale run.
+concurrency:
+  group: checks-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+
+      - uses: Swatinem/rust-cache@v2
+
+      - name: Check (fmt, clippy, tests)
+        shell: pwsh
+        run: ./check.ps1
+
+      - name: Audit dependencies
+        uses: taiki-e/install-action@cargo-audit
+
+      - run: cargo audit
