@@ -84,6 +84,7 @@ pub fn dialog(app: &App, root: &egui::Ui, actions: &mut Vec<Action>) {
             // The bar is in the text colour, or it would not show on the panel.
             ui.spacing_mut().scroll = egui::style::ScrollStyle {
                 foreground_color: true,
+                bar_inner_margin: 14.0,
                 ..egui::style::ScrollStyle::solid()
             };
             egui::ScrollArea::vertical()
