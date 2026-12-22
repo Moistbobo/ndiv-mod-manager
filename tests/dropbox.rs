@@ -3,7 +3,10 @@ use std::path::{Path, PathBuf};
 
 use ndiv_mod_manager::config;
 use ndiv_mod_manager::deploy::{EntryState, Journal, JournalEntry};
-use ndiv_mod_manager::dropbox::{AddOutcome, Dropbox, FileKind, FileState, carry_over_library};
+use ndiv_mod_manager::dropbox::{
+    AddOutcome, Dropbox, FileKind, FileState, carry_over_library, place_for_drop,
+};
+use ndiv_mod_manager::game::MusicPlace;
 use ndiv_mod_manager::link::{self, LinkKind};
 
 use FileKind::{Music, Translation};
@@ -544,4 +547,106 @@ fn move_to_library_refuses_a_link_in_the_game() {
     symlink_file(&outside, &f.game("el.po")).unwrap();
     assert!(f.db.set("el.po", false).is_err());
     assert_eq!(read(&outside), "outside");
+}
+
+impl Fixture {
+    fn at(&self, place: MusicPlace) -> Dropbox {
+        Dropbox::new(
+            self.tmp.path().join("library"),
+            &self.tmp.path().join("game"),
+            self.tmp.path().join("journal.json"),
+        )
+        .at(place)
+    }
+}
+
+#[test]
+fn a_song_follows_its_folder_in_the_library_and_the_game() {
+    let f = Fixture::new();
+    let menu = f.at(MusicPlace::Menu);
+    let combat = f.at(MusicPlace::Combat);
+    write_bytes(&f.library("on.wav"), &wav(10));
+    write_bytes(&f.library("off.wav"), &wav(20));
+    write(&f.library("ja.po"), "x");
+    f.db.set("on.wav", true).unwrap();
+    f.db.set("ja.po", true).unwrap();
+
+    f.db.move_song("on.wav", &menu).unwrap();
+    f.db.move_song("off.wav", &menu).unwrap();
+    assert!(f.library("menu/on.wav").is_file() && f.game("menu/on.wav").is_file());
+    assert!(!f.library("on.wav").exists() && !f.game("on.wav").exists());
+    assert!(f.library("menu/off.wav").is_file() && !f.game("menu/off.wav").exists());
+    // Linked, not copied, though the game's folder did not exist before.
+    let journal: Journal = config::load(&f.tmp.path().join("deployed_music_menu.json")).unwrap();
+    assert_eq!(journal.entries["on.wav"].kind, LinkKind::Hardlink);
+    // The translation's link is untouched, and the root list no longer has the songs.
+    assert_eq!(f.states(), [row("ja.po", Translation, Linked)]);
+    let listed = menu.list().unwrap();
+    let keys: Vec<_> = listed.iter().map(|s| (s.key(), s.state)).collect();
+    assert_eq!(
+        keys,
+        [("menu/off.wav".into(), Off), ("menu/on.wav".into(), Linked)]
+    );
+    // A new version of a song replaces it where it is; a new song plays anywhere.
+    assert_eq!(
+        place_for_drop(&listed, Path::new("C:/x/ON.wav")),
+        MusicPlace::Menu
+    );
+    assert_eq!(
+        place_for_drop(&listed, Path::new("C:/x/new.wav")),
+        MusicPlace::Anywhere
+    );
+
+    menu.move_song("on.wav", &combat).unwrap();
+    assert!(f.game("combat/on.wav").is_file() && !f.game("menu/on.wav").exists());
+    combat.set("on.wav", false).unwrap();
+    assert!(!f.game("combat/on.wav").exists() && f.library("combat/on.wav").is_file());
+    combat.set("on.wav", true).unwrap();
+    combat.delete("on.wav").unwrap();
+    assert!(!f.game("combat/on.wav").exists() && !f.library("combat/on.wav").exists());
+}
+
+#[test]
+fn a_song_put_in_a_music_folder_by_hand_is_listed_and_can_move() {
+    let f = Fixture::new();
+    let base = f.at(MusicPlace::Base);
+    write_bytes(&f.game("base/hand.wav"), &wav(10));
+    write(&f.game("base/ja.po"), "not music");
+    let listed = base.list().unwrap();
+    assert_eq!(listed.len(), 1);
+    assert_eq!(listed[0].state, InGame);
+    base.move_song("hand.wav", &f.db).unwrap();
+    assert!(!f.game("base/hand.wav").exists());
+    assert_eq!(f.states(), [row("hand.wav", Music, Linked)]);
+    assert!(f.game("base/ja.po").is_file());
+}
+
+#[test]
+fn moving_never_overwrites_a_song_of_the_same_name() {
+    let f = Fixture::new();
+    let menu = f.at(MusicPlace::Menu);
+    write_bytes(&f.library("a.wav"), &wav(10));
+    f.db.set("a.wav", true).unwrap();
+    for taken in [f.library("menu/a.wav"), f.game("menu/a.wav")] {
+        write_bytes(&taken, &wav(30));
+        assert!(f.db.move_song("a.wav", &menu).is_err());
+        assert_eq!(fs::read(&taken).unwrap(), wav(30));
+        assert_eq!(f.states(), [row("a.wav", Music, Linked)]);
+        fs::remove_file(&taken).unwrap();
+    }
+}
+
+#[cfg(windows)]
+#[test]
+fn a_music_folder_that_leads_elsewhere_is_refused() {
+    let f = Fixture::new();
+    let menu = f.at(MusicPlace::Menu);
+    write_bytes(&f.library("a.wav"), &wav(10));
+    let outside = f.tmp.path().join("outside");
+    fs::create_dir_all(&outside).unwrap();
+    fs::create_dir_all(f.game("")).unwrap();
+    link::create(LinkKind::Junction, &outside, &f.game("menu")).unwrap();
+    assert!(f.db.move_song("a.wav", &menu).is_err());
+    assert!(f.library("a.wav").is_file());
+    assert_eq!(fs::read_dir(&outside).unwrap().count(), 0);
 }

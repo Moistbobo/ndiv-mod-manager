@@ -5,14 +5,14 @@ use std::collections::BTreeMap;
 
 use eframe::egui::{self, Align, Align2, FontId, Layout, RichText, Sense, vec2};
 use ndiv_mod_manager::dropbox::{FileKind, FileState, UserFile};
-use ndiv_mod_manager::game;
+use ndiv_mod_manager::game::{self, MusicPlace};
 use ndiv_mod_manager::text;
 
 use super::theme::Palette;
-use super::widgets::{caps_label, paint_badge, paint_check};
+use super::widgets::{caps_label, paint_badge, paint_check, section_header};
 use super::{
     Action, MenuChoice, Selection, Shown, column_titles, help_lines, keyed_row, paint_added,
-    paint_selected, row_menu, selection_bar, shown_switch, tick_box,
+    paint_selected, place_name, row_menu, selection_bar, shown_switch, tick_box,
 };
 use crate::{App, Tab};
 
@@ -56,6 +56,8 @@ struct Panel<'a> {
     shown: &'a mut Shown,
     selection: &'a mut Selection,
     added: Option<&'a BTreeMap<String, u64>>,
+    /// The game has a folder for each `MusicPlace`; `None` for translations.
+    play_in: Option<bool>,
 }
 
 pub fn page(app: &mut App, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
@@ -77,6 +79,10 @@ pub fn page(app: &mut App, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
     }
 
     let running = app.running;
+    let has_folders = !app
+        .game_version
+        .as_deref()
+        .is_some_and(|v| game::is_older(v, game::MUSIC_FOLDERS_SINCE));
     let App {
         translation_list,
         translation_filter,
@@ -101,6 +107,7 @@ pub fn page(app: &mut App, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
         shown: translation_shown,
         selection: translation_selection,
         added: translation_dates,
+        play_in: None,
     };
     let mut music = Panel {
         kind: FileKind::Music,
@@ -110,6 +117,7 @@ pub fn page(app: &mut App, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
         shown: music_shown,
         selection: music_selection,
         added: music_dates,
+        play_in: Some(has_folders),
     };
 
     // Translations on the left, music on the right, split down the middle.
@@ -168,14 +176,10 @@ fn panel(ui: &mut egui::Ui, actions: &mut Vec<Action>, running: bool, p: &mut Pa
         .filter(|l| l.name.to_lowercase().contains(&filter))
         .filter(|l| p.shown.admits(l.state != FileState::Off))
         .collect();
-    let keys: Vec<String> = shown.iter().map(|l| l.name.to_lowercase()).collect();
+    let keys: Vec<String> = shown.iter().map(|l| l.key()).collect();
     if let Some(on) = selection_bar(ui, p.selection, &keys, !running) {
-        let names = shown
-            .iter()
-            .filter(|l| p.selection.contains(&l.name.to_lowercase()))
-            .map(|l| l.name.clone())
-            .collect();
-        actions.push(Action::SetFiles(p.kind, names, on));
+        let chosen = keys.iter().filter(|key| p.selection.contains(key));
+        actions.push(Action::SetFiles(p.kind, chosen.cloned().collect(), on));
     }
     column_titles(ui, |head| {
         let cols = Columns::new(head, p.kind);
@@ -221,7 +225,15 @@ fn panel(ui: &mut egui::Ui, actions: &mut Vec<Action>, running: bool, p: &mut Pa
                 FileKind::Translation => text::delete_translations_menu,
                 FileKind::Music => text::delete_music_menu,
             };
+            // Headings only once a song has a folder; until then every song plays anywhere.
+            let grouped = p.files.iter().any(|f| f.place != MusicPlace::Anywhere);
+            let mut heading = None;
             for (i, (file, key)) in shown.iter().zip(&keys).enumerate() {
+                if grouped && heading != Some(file.place) {
+                    heading = Some(file.place);
+                    let count = shown.iter().filter(|f| f.place == file.place).count();
+                    section_header(ui, place_name(file.place), &count.to_string());
+                }
                 let on = file.state != FileState::Off;
                 let (rect, resp) = keyed_row(ui, i, key);
                 let cols = Columns::new(rect, p.kind);
@@ -270,7 +282,7 @@ fn panel(ui: &mut egui::Ui, actions: &mut Vec<Action>, running: bool, p: &mut Pa
                 };
                 let tick = tick_box(ui, rect, cols.name, key).on_hover_text(hover);
                 if tick.clicked() {
-                    actions.push(Action::SetFiles(p.kind, vec![file.name.clone()], !on));
+                    actions.push(Action::SetFiles(p.kind, vec![key.clone()], !on));
                 }
                 if resp.clicked() {
                     let held = ui.input(|i| i.modifiers);
@@ -280,12 +292,15 @@ fn panel(ui: &mut egui::Ui, actions: &mut Vec<Action>, running: bool, p: &mut Pa
                 if resp.secondary_clicked() {
                     p.selection.context(key);
                 }
-                match row_menu(&resp, p.selection.len(), delete_many, None, None) {
+                match row_menu(&resp, p.selection.len(), delete_many, None, None, p.play_in) {
                     Some(MenuChoice::Open) => {
                         actions.push(Action::OpenLocation(file.path.clone()));
                     }
                     Some(MenuChoice::Delete) => {
                         actions.push(Action::AskDelete(Tab::UserFiles, p.selection.keys()));
+                    }
+                    Some(MenuChoice::PlayIn(place)) => {
+                        actions.push(Action::MoveMusic(p.selection.keys(), place));
                     }
                     // There is nothing to edit or render a sheet of here.
                     Some(MenuChoice::Edit) | Some(MenuChoice::ContactSheet) | None => {}
@@ -311,6 +326,7 @@ fn panel(ui: &mut egui::Ui, actions: &mut Vec<Action>, running: bool, p: &mut Pa
                         FileKind::Music => &[
                             text::help_drop_music(),
                             text::help_replace_music(),
+                            text::help_place_music(),
                             text::help_play_music(),
                         ],
                     };
@@ -333,6 +349,7 @@ mod tests {
         app.translation_list = vec![UserFile {
             name: "ja.po".into(),
             kind: FileKind::Translation,
+            place: MusicPlace::Anywhere,
             detail: "ja".into(),
             state: FileState::InGame,
             path: tmp.path().join("game/user-dropbox/ja.po"),
@@ -340,6 +357,7 @@ mod tests {
         app.music_list = vec![UserFile {
             name: "Hold the Line ver2 - Sunohara Otoha.wav".into(),
             kind: FileKind::Music,
+            place: MusicPlace::Menu,
             detail: "WAV · 37.9 MB".into(),
             state: FileState::Linked,
             path: tmp
@@ -385,6 +403,10 @@ mod tests {
         assert!(translations.x < 640.0, "{translations:?}");
         assert!(music.x > 640.0, "{music:?}");
         assert!((translations.y - music.y).abs() < 2.0);
+        // The song is under the heading of the folder it plays in.
+        let (heading, _) = at("Title screen");
+        let (song, _) = at("Hold the Line ver2 - Sunohara Otoha.wav");
+        assert!(heading.x > 640.0 && heading.y > music.y && heading.y < song.y);
 
         let (translation_row, _) = at("ja.po");
         assert!(translation_row.x < 640.0 && translation_row.y > translations.y);
@@ -401,5 +423,74 @@ mod tests {
             detail.x
         );
         assert!(detail.x + detail_size.x <= 1270.0, "{detail:?}");
+    }
+
+    #[test]
+    fn a_song_is_moved_from_the_right_click_menu() {
+        let tmp = tempfile::tempdir().unwrap();
+        let mut app = App::new(AppPaths::in_dir(tmp.path()), tmp.path());
+        app.music_list = vec![UserFile {
+            name: "Song.wav".into(),
+            kind: FileKind::Music,
+            place: MusicPlace::Anywhere,
+            detail: "WAV".into(),
+            state: FileState::Linked,
+            path: tmp.path().join("user_dropbox/Song.wav"),
+        }];
+        let ctx = egui::Context::default();
+        let mut time = 0.0;
+        let mut frame = |app: &mut App, events: Vec<egui::Event>| {
+            time += 0.5;
+            let input = egui::RawInput {
+                screen_rect: Some(egui::Rect::from_min_size(
+                    egui::Pos2::ZERO,
+                    vec2(1280.0, 800.0),
+                )),
+                time: Some(time),
+                events,
+                ..Default::default()
+            };
+            let mut actions = Vec::new();
+            let mut output = ctx.run_ui(input, |ui| {
+                egui::CentralPanel::default().show(ui, |ui| page(app, ui, &mut actions));
+            });
+            output.textures_delta.clear();
+            let texts: Vec<(String, egui::Pos2)> = output
+                .shapes
+                .iter()
+                .filter_map(|clipped| match &clipped.shape {
+                    egui::epaint::Shape::Text(t) => {
+                        Some((t.galley.text().to_owned(), t.pos + t.galley.size() / 2.0))
+                    }
+                    _ => None,
+                })
+                .collect();
+            (actions, texts)
+        };
+        let mut click = |app: &mut App, on: &str, button| {
+            frame(app, Vec::new());
+            let (_, texts) = frame(app, Vec::new());
+            let pos = texts
+                .iter()
+                .find(|(text, _)| text.starts_with(on))
+                .unwrap_or_else(|| panic!("no {on:?} in {texts:?}"))
+                .1;
+            let press = |pressed| egui::Event::PointerButton {
+                pos,
+                button,
+                pressed,
+                modifiers: egui::Modifiers::NONE,
+            };
+            frame(app, vec![egui::Event::PointerMoved(pos)]);
+            let (mut actions, _) = frame(app, vec![press(true)]);
+            actions.extend(frame(app, vec![press(false)]).0);
+            actions
+        };
+        click(&mut app, "Song.wav", egui::PointerButton::Secondary);
+        click(&mut app, "Play in", egui::PointerButton::Primary);
+        let actions = click(&mut app, "Title screen", egui::PointerButton::Primary);
+        assert!(
+            matches!(&actions[..], [Action::MoveMusic(keys, MusicPlace::Menu)] if keys == &["song.wav"])
+        );
     }
 }

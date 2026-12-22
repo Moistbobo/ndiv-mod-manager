@@ -1,6 +1,6 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use std::sync::mpsc::{Receiver, Sender, channel};
@@ -13,14 +13,17 @@ use ndiv_mod_manager::conflict::{self, Conflict};
 use ndiv_mod_manager::deploy::Deployment;
 use ndiv_mod_manager::dropbox::{self, AddOutcome, Dropbox, FileKind, FileState, UserFile};
 use ndiv_mod_manager::equipment::{self, Backup, Backups, ItemRef};
+use ndiv_mod_manager::game::MusicPlace;
 use ndiv_mod_manager::limits::Limits;
 use ndiv_mod_manager::link::LinkKind;
+use ndiv_mod_manager::manifest::ModManifest;
 use ndiv_mod_manager::model::Source;
 use ndiv_mod_manager::notice;
 use ndiv_mod_manager::pilots::{Pilot, PilotState, Pilots};
 use ndiv_mod_manager::profiles::Profiles;
+use ndiv_mod_manager::requires;
 use ndiv_mod_manager::sound;
-use ndiv_mod_manager::store::{Store, StoreMod};
+use ndiv_mod_manager::store::{self, Store, StoreMod};
 use ndiv_mod_manager::text;
 use ndiv_mod_manager::watch::{self, ReadyMod, WatchEvent, Watcher};
 use ndiv_mod_manager::{game, logger};
@@ -142,7 +145,9 @@ struct App {
     /// Entry names of finished builds not yet deployed because the game is running.
     waiting: BTreeSet<String>,
     /// Songs dropped while the game was running, to switch on once it has closed.
-    pending_music: BTreeSet<String>,
+    pending_music: BTreeSet<(MusicPlace, String)>,
+    /// The ticked mods the game will skip, with the mods they need that won't load.
+    unmet: BTreeMap<String, Vec<String>>,
     last_poll: Instant,
     /// Whether the game was running at the last poll.
     running: bool,
@@ -256,6 +261,7 @@ impl App {
             rx,
             waiting: BTreeSet::new(),
             pending_music: BTreeSet::new(),
+            unmet: BTreeMap::new(),
             last_poll: Instant::now(),
             running: false,
             filter: String::new(),
@@ -321,10 +327,19 @@ impl App {
         ))
     }
 
+    /// The User Dropbox's folder for `place`.
+    fn dropbox_at(&self, place: MusicPlace) -> Option<Dropbox> {
+        self.dropbox().map(|d| d.at(place))
+    }
+
     fn recover(&mut self) {
         let pilots = self.pilots().map(|p| p.deployment());
-        let dropbox = self.dropbox().map(|d| d.deployment());
-        for dep in [self.deployment(), pilots, dropbox].into_iter().flatten() {
+        let folders = MusicPlace::ALL.map(|p| self.dropbox_at(p).map(|d| d.deployment()));
+        for dep in [self.deployment(), pilots]
+            .into_iter()
+            .chain(folders)
+            .flatten()
+        {
             self.roll_back(&dep);
         }
     }
@@ -424,10 +439,44 @@ impl App {
             Err(e) => self.fail(e),
         }
         self.refresh_deployed();
+        self.refresh_unmet();
         self.refresh_pilots();
         self.refresh_user_files();
         self.check_external_install_notice();
         self.sync_editor();
+    }
+
+    fn refresh_unmet(&mut self) {
+        // Read here because the game folder may have just changed.
+        let installed = self
+            .config
+            .game_dir
+            .as_deref()
+            .and_then(game::installed_version);
+        if installed.is_some_and(|v| game::is_older(&v, game::REQUIRES_SINCE)) {
+            return self.unmet.clear();
+        }
+        let mods: Vec<&ModManifest> = self.mods.iter().map(|m| &m.manifest).collect();
+        self.unmet = requires::unmet(&mods, self.enabled(), &self.mods_put_in_game());
+    }
+
+    /// The ids of the mods in the game's folder that the manager did not put there.
+    fn mods_put_in_game(&self) -> BTreeSet<String> {
+        let Some(dir) = self.config.game_dir.as_deref().map(game::mods_dir) else {
+            return BTreeSet::new();
+        };
+        let Ok(entries) = std::fs::read_dir(dir) else {
+            return BTreeSet::new();
+        };
+        entries
+            .flatten()
+            .filter(|e| {
+                let name = e.file_name().to_string_lossy().into_owned();
+                !game::is_reserved_entry(&name) && !self.deployed.iter().any(|(n, _)| *n == name)
+            })
+            .filter_map(|e| store::read_manifest(&e.path()).ok())
+            .map(|(manifest, _)| manifest.id)
+            .collect()
     }
 
     /// Reads `override.cfg` beside the game, if there is one. Nothing is changed. A notice that
@@ -459,10 +508,10 @@ impl App {
             changed |= added::record(&mut added.pilots, &p.name.to_lowercase(), &p.path);
         }
         for l in &self.translation_list {
-            changed |= added::record(&mut added.localizations, &l.name.to_lowercase(), &l.path);
+            changed |= added::record(&mut added.localizations, &l.key(), &l.path);
         }
         for m in &self.music_list {
-            changed |= added::record(&mut added.music, &m.name.to_lowercase(), &m.path);
+            changed |= added::record(&mut added.music, &m.key(), &m.path);
         }
         if changed && let Err(e) = config::save(&self.paths.added, added) {
             self.fail(e);
@@ -536,20 +585,16 @@ impl App {
     }
 
     fn try_refresh_user_files(&mut self) -> ndiv_mod_manager::Result<()> {
-        let (translations, music) = match self.dropbox() {
-            Some(files) => {
-                let mut translations = Vec::new();
-                let mut music = Vec::new();
-                for file in files.list()? {
-                    match file.kind {
-                        FileKind::Translation => translations.push(file),
-                        FileKind::Music => music.push(file),
-                    }
+        let mut translations = Vec::new();
+        let mut music = Vec::new();
+        for files in MusicPlace::ALL.iter().filter_map(|p| self.dropbox_at(*p)) {
+            for file in files.list()? {
+                match file.kind {
+                    FileKind::Translation => translations.push(file),
+                    FileKind::Music => music.push(file),
                 }
-                (translations, music)
             }
-            None => (Vec::new(), Vec::new()),
-        };
+        }
         self.translation_list = translations;
         self.music_list = music;
         self.record_added();
@@ -557,25 +602,25 @@ impl App {
     }
 
     /// Ticks or unticks files in one panel of the User files page.
-    fn set_user_files(&mut self, kind: FileKind, names: &[String], on: bool) {
+    fn set_user_files(&mut self, kind: FileKind, keys: &[String], on: bool) {
         self.errors.clear();
         if self.game_running() {
             return self.fail(text::close_before_user_files());
         }
-        let Some(files) = self.dropbox() else {
-            return self.fail(ndiv_mod_manager::Error::GameNotFound);
-        };
         let list = match kind {
             FileKind::Translation => &self.translation_list,
             FileKind::Music => &self.music_list,
         };
-        let changing: Vec<String> = list
+        let changing: Vec<(MusicPlace, String)> = list
             .iter()
-            .filter(|l| (l.state != FileState::Off) != on && names.contains(&l.name))
-            .map(|l| l.name.clone())
+            .filter(|l| (l.state != FileState::Off) != on && keys.contains(&l.key()))
+            .map(|l| (l.place, l.name.clone()))
             .collect();
         let mut done = 0;
-        for name in changing {
+        for (place, name) in changing {
+            let Some(files) = self.dropbox_at(place) else {
+                return self.fail(ndiv_mod_manager::Error::GameNotFound);
+            };
             match files.set(&name, on) {
                 Ok(()) => done += 1,
                 Err(e) => self.fail(e),
@@ -592,13 +637,53 @@ impl App {
         self.refresh_user_files();
     }
 
+    /// Moves songs to the folder the game plays at `place`.
+    fn move_music(&mut self, keys: &[String], place: MusicPlace) {
+        self.errors.clear();
+        if self.game_running() {
+            return self.fail(text::close_before_user_files());
+        }
+        let moving: Vec<UserFile> = self
+            .music_list
+            .iter()
+            .filter(|l| l.place != place && keys.contains(&l.key()))
+            .cloned()
+            .collect();
+        let mut done = 0;
+        for mut song in moving {
+            let (Some(from), Some(to)) = (self.dropbox_at(song.place), self.dropbox_at(place))
+            else {
+                return self.fail(ndiv_mod_manager::Error::GameNotFound);
+            };
+            if let Err(e) = from.move_song(&song.name, &to) {
+                self.fail(e);
+                continue;
+            }
+            done += 1;
+            let old_key = song.key();
+            song.place = place;
+            if let Some(added) = &mut self.added
+                && let Some(date) = added.music.remove(&old_key)
+            {
+                added.music.insert(song.key(), date);
+            }
+        }
+        if done > 0 {
+            self.save_added();
+            self.note(text::songs_moved(done, ui::place_name(place)));
+        }
+        self.refresh_user_files();
+    }
+
     fn delete_user_files(&mut self, items: &[DeleteItem]) {
-        let Some(files) = self.dropbox() else {
-            return self.fail(ndiv_mod_manager::Error::GameNotFound);
-        };
         let (mut translations, mut music) = (0, 0);
         for item in items {
-            let is_music = self.music_list.iter().any(|f| f.name == item.name);
+            let song = self.music_list.iter().find(|f| f.key() == item.key);
+            let is_music = song.is_some();
+            let place = song.map_or(MusicPlace::Anywhere, |f| f.place);
+            let Some(files) = self.dropbox_at(place) else {
+                return self.fail(ndiv_mod_manager::Error::GameNotFound);
+            };
             if let Err(e) = files.delete(&item.name) {
                 self.fail(e);
                 continue;
@@ -630,7 +715,8 @@ impl App {
     /// Copies a dropped translation or song into the User Dropbox folder. A new song is switched
     /// on straight away, or queued for when the game closes.
     fn add_user_file(&mut self, path: &Path) {
-        let Some(files) = self.dropbox() else {
+        let place = dropbox::place_for_drop(&self.music_list, path);
+        let Some(files) = self.dropbox_at(place) else {
             return self.fail(ndiv_mod_manager::Error::GameNotFound);
         };
         match files.add_for_drop(path, self.game_running()) {
@@ -644,7 +730,7 @@ impl App {
                 self.note(text::added_music(&added.name));
             }
             Ok(AddOutcome::MusicAddedWaiting(added)) => {
-                self.pending_music.insert(added.name.clone());
+                self.pending_music.insert((place, added.name.clone()));
                 self.note(text::added_music_waiting(&added.name));
             }
             Ok(AddOutcome::MusicUpdatedRelinked(added))
@@ -652,7 +738,7 @@ impl App {
                 self.note(text::updated_file(&added.name));
             }
             Ok(AddOutcome::MusicUpdatedWaiting(added)) => {
-                self.pending_music.insert(added.name.clone());
+                self.pending_music.insert((place, added.name.clone()));
                 self.note(text::updated_file(&added.name));
             }
             Err(e) => self.fail(e),
@@ -667,11 +753,11 @@ impl App {
             return;
         }
         let pending = std::mem::take(&mut self.pending_music);
-        let Some(files) = self.dropbox() else {
-            return;
-        };
         let mut switched = 0;
-        for name in pending {
+        for (place, name) in pending {
+            let Some(files) = self.dropbox_at(place) else {
+                return;
+            };
             if !files.library().join(&name).is_file() {
                 continue;
             }
@@ -919,14 +1005,30 @@ impl App {
     }
 
     fn set_mods(&mut self, ids: Vec<String>, on: bool) {
+        let asked: BTreeSet<String> = ids.into_iter().collect();
+        let mods: Vec<&ModManifest> = self.mods.iter().map(|m| &m.manifest).collect();
+        let mut also = if on {
+            &requires::needs_of(&mods, &asked) - &self.mods_put_in_game()
+        } else {
+            requires::dependents_of(&mods, &asked)
+        };
+        also.retain(|id| self.enabled().contains(id) != on);
         let Some(profiles) = &mut self.profiles else {
             return;
         };
-        for id in ids {
-            profiles.set(&id, on);
+        for id in asked.iter().chain(&also) {
+            profiles.set(id, on);
         }
         self.save_profiles();
         self.refresh();
+        if !also.is_empty() {
+            let ids = also.into_iter().collect::<Vec<_>>().join(", ");
+            self.note(if on {
+                text::also_ticked(&ids)
+            } else {
+                text::also_unticked(&ids)
+            });
+        }
     }
 
     fn set_pilots(&mut self, names: &[String], on: bool) {
@@ -984,22 +1086,22 @@ impl App {
             }
             Tab::Editor => {}
             Tab::UserFiles => {
-                let Some(files) = self.dropbox() else {
-                    return self.fail(ndiv_mod_manager::Error::GameNotFound);
-                };
                 let listed: Vec<UserFile> = self
                     .translation_list
                     .iter()
                     .chain(&self.music_list)
-                    .filter(|l| keys.contains(&l.name.to_lowercase()))
+                    .filter(|l| keys.contains(&l.key()))
                     .cloned()
                     .collect();
                 for file in listed {
+                    let Some(files) = self.dropbox_at(file.place) else {
+                        return self.fail(ndiv_mod_manager::Error::GameNotFound);
+                    };
                     match files.files(&file.name) {
                         Ok(paths) => {
                             file_kind = Some(file.kind);
                             items.push(DeleteItem {
-                                key: file.name.to_lowercase(),
+                                key: file.key(),
                                 name: file.name,
                                 paths,
                             });
@@ -1469,7 +1571,8 @@ impl App {
                 }
             }
             Action::DefaultPilotsSource => self.set_pilots_source(None),
-            Action::SetFiles(kind, names, on) => self.set_user_files(kind, &names, on),
+            Action::SetFiles(kind, keys, on) => self.set_user_files(kind, &keys, on),
+            Action::MoveMusic(keys, place) => self.move_music(&keys, place),
             Action::PickDropboxSource => {
                 if let Some(dir) = rfd::FileDialog::new()
                     .set_title(text::choose_dropbox_dialog())
@@ -1710,5 +1813,70 @@ impl eframe::App for App {
         if self.player.update(named) {
             ui.request_repaint_after(Duration::from_millis(100));
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn write(path: &Path, bytes: &[u8]) {
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        std::fs::write(path, bytes).unwrap();
+    }
+
+    fn app_with_mods(dir: &Path, mods: &[(&str, &str)]) -> App {
+        write(&dir.join("game/NDIV.exe"), b"");
+        let paths = AppPaths::in_dir(dir);
+        for (id, requires) in mods {
+            let json =
+                format!(r#"{{"id":"{id}","name":"{id}","version":"1","requires":{requires}}}"#);
+            write(&paths.store.join(id).join("mod.json"), json.as_bytes());
+        }
+        let mut app = App::new(paths, dir);
+        app.config.game_dir = Some(dir.join("game"));
+        app.refresh();
+        app
+    }
+
+    fn on(app: &App) -> Vec<&str> {
+        app.enabled().iter().map(String::as_str).collect()
+    }
+
+    #[test]
+    fn ticking_brings_the_needs_and_unticking_takes_the_dependents() {
+        let tmp = tempfile::tempdir().unwrap();
+        let mut app = app_with_mods(
+            tmp.path(),
+            &[("core", "[]"), ("gun", r#"["core"]"#), ("other", "[]")],
+        );
+        app.set_mods(vec!["gun".into(), "other".into()], true);
+        assert_eq!(on(&app), ["core", "gun", "other"]);
+        assert!(app.unmet.is_empty());
+        app.set_mods(vec!["core".into()], false);
+        assert_eq!(on(&app), ["other"]);
+    }
+
+    #[test]
+    fn a_need_that_is_not_installed_is_reported_until_it_is_in_the_game() {
+        let tmp = tempfile::tempdir().unwrap();
+        let mut app = app_with_mods(tmp.path(), &[("gun", r#"["core"]"#)]);
+        app.set_mods(vec!["gun".into()], true);
+        assert_eq!(app.unmet["gun"], ["core"]);
+        // An older game doesn't read `requires`, so it skips nothing.
+        let changelog = tmp.path().join("game/CHANGELOG.txt");
+        write(&changelog, b"0.7.9\n");
+        app.refresh();
+        assert!(app.unmet.is_empty());
+        write(&changelog, b"0.7.10\n");
+        app.refresh();
+        assert_eq!(app.unmet["gun"], ["core"]);
+        // Put there by hand, under any name.
+        write(
+            &tmp.path().join("game/mods/by_hand/mod.json"),
+            br#"{"id":"core","name":"Core","version":"1"}"#,
+        );
+        app.refresh();
+        assert!(app.unmet.is_empty(), "{:?}", app.unmet);
     }
 }

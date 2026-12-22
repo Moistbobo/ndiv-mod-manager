@@ -170,6 +170,7 @@ fixed! {
     mods_header: "MODS", "模组", "模組", "MOD", "모드";
     no_mods: "No mods yet.", "还没有模组。", "還沒有模組。", "MODはまだありません。", "아직 모드가 없습니다.";
     drop_mod: "Drop a .zip or mod folder onto this window to add one.", "将 .zip 或模组文件夹拖到此窗口即可添加。", "將 .zip 或模組資料夾拖到此視窗即可新增。", ".zip かMODフォルダーをこのウィンドウにドロップすると追加できます。", ".zip 또는 모드 폴더를 이 창에 끌어다 놓으면 추가됩니다.";
+    badge_needs: "NEEDS A MOD", "缺少依赖", "缺少相依模組", "必要MODなし", "필요 모드 없음";
     badge_waiting: "WAITING", "等待中", "等待中", "待機中", "대기 중";
     badge_conflict: "CONFLICT", "冲突", "衝突", "競合", "충돌";
     no_description: "(no description)", "（无描述）", "（無說明）", "（説明なし）", "(설명 없음)";
@@ -215,6 +216,12 @@ fixed! {
     panel_music: "MUSIC", "音乐", "音樂", "音楽", "음악";
     drop_translation: "Drop a .po translation onto this window to add it.", "将 .po 翻译文件拖到此窗口即可添加。", "將 .po 翻譯檔拖到此視窗即可新增。", ".po 翻訳ファイルをこのウィンドウにドロップすると追加できます。", ".po 번역 파일을 이 창에 끌어다 놓으면 추가됩니다.";
     no_translation_match: "No translations match the filter.", "没有符合筛选条件的翻译。", "沒有符合篩選條件的翻譯。", "条件に合う翻訳はありません。", "필터와 일치하는 번역이 없습니다.";
+    play_in: "Play in", "播放场合", "播放場合", "再生する場所", "재생 위치";
+    play_in_old_game: "Needs game version 0.7.10 or newer.", "需要游戏版本 0.7.10 或更新版本。", "需要遊戲版本 0.7.10 或更新版本。", "ゲームバージョン 0.7.10 以降が必要です。", "게임 버전 0.7.10 이상이 필요합니다.";
+    place_anywhere: "Anywhere", "任何场合", "任何場合", "どこでも", "어디서나";
+    place_menu: "Title screen", "标题画面", "標題畫面", "タイトル画面", "타이틀 화면";
+    place_base: "Base", "基地", "基地", "基地", "기지";
+    place_combat: "Sorties", "出击", "出擊", "出撃中", "출격";
     drop_music: "Drop an .ogg, .wav or .mp3 song onto this window to add it.", "将 .ogg、.wav 或 .mp3 歌曲拖到此窗口即可添加。", "將 .ogg、.wav 或 .mp3 歌曲拖到此視窗即可新增。", ".ogg、.wav、.mp3 の曲をこのウィンドウにドロップすると追加できます。", ".ogg, .wav 또는 .mp3 노래를 이 창에 끌어다 놓으면 추가됩니다.";
     no_music_match: "No music matches the filter.", "没有符合筛选条件的音乐。", "沒有符合篩選條件的音樂。", "条件に合う音楽はありません。", "필터와 일치하는 음악이 없습니다.";
     col_language: "LANGUAGE", "语言", "語言", "言語", "언어";
@@ -226,6 +233,7 @@ fixed! {
     help_pick_language: "Then pick the language in the game, under SETTINGS > GAMEPLAY > LANGUAGE.", "然后在游戏的 SETTINGS > GAMEPLAY > LANGUAGE 中选择语言。", "然後在遊戲的 SETTINGS > GAMEPLAY > LANGUAGE 中選擇語言。", "その後、ゲームの SETTINGS > GAMEPLAY > LANGUAGE で言語を選びます。", "그다음 게임의 SETTINGS > GAMEPLAY > LANGUAGE에서 언어를 선택하세요.";
     help_drop_music: "Drop an .ogg, .wav or .mp3 onto this window to add it. New music switches on by default.", "将 .ogg、.wav 或 .mp3 拖到此窗口即可添加。新添加的音乐默认启用。", "將 .ogg、.wav 或 .mp3 拖到此視窗即可新增。新增的音樂預設啟用。", ".ogg、.wav、.mp3 をこのウィンドウにドロップすると追加されます。追加した音楽は既定で有効になります。", ".ogg, .wav 또는 .mp3를 이 창에 끌어다 놓으면 추가됩니다. 새 음악은 기본적으로 켜집니다.";
     help_replace_music: "A tick takes effect at once, with the game closed. A file of the same name replaces the old one.", "勾选在游戏关闭时立即生效。同名文件会替换旧文件。", "勾選在遊戲關閉時立即生效。同名檔案會取代舊檔案。", "チェックはゲームを閉じていればすぐに反映されます。同じ名前のファイルは置き換えられます。", "게임이 닫혀 있으면 체크가 즉시 적용됩니다. 같은 이름의 파일은 기존 파일을 대체합니다.";
+    help_place_music: "Right-click a song to have it play only on the title screen, at the base or in sorties.", "右键点击歌曲，可设为只在标题画面、基地或出击时播放。", "在歌曲上按右鍵，可設為只在標題畫面、基地或出擊時播放。", "曲を右クリックすると、タイトル画面、基地、出撃中のいずれかだけで再生するように設定できます。", "노래를 마우스 오른쪽 버튼으로 클릭하면 타이틀 화면, 기지 또는 출격 중에만 재생되도록 설정할 수 있습니다.";
     help_play_music: "Then press , in the game until it says MY MUSIC; . plays the next song.", "然后在游戏中按 , 直到显示 MY MUSIC；按 . 播放下一首。", "然後在遊戲中按 , 直到顯示 MY MUSIC；按 . 播放下一首。", "その後、ゲーム内で , を押して MY MUSIC に切り替えます。. で次の曲へ。", "그다음 게임에서 , 를 눌러 MY MUSIC이 나올 때까지 전환하세요. . 로 다음 곡을 재생합니다.";
     dropbox_folder: "USER DROPBOX FOLDER", "User Dropbox 文件夹", "User Dropbox 資料夾", "User Dropbox フォルダー", "User Dropbox 폴더";
     dropbox_folder_hover: "Choose the folder your translations and music are in", "选择存放翻译和音乐的文件夹", "選擇存放翻譯和音樂的資料夾", "翻訳と音楽があるフォルダーを選びます", "번역과 음악이 있는 폴더를 선택합니다";
@@ -502,6 +510,12 @@ filled! {
     added_music_waiting(name: &str): "Added {name}. It will switch on when the game closes.", "已添加 {name}。游戏关闭后会自动启用。", "已新增 {name}。遊戲關閉後會自動啟用。", "{name} を追加しました。ゲームを閉じると有効になります。", "{name}을(를) 추가했습니다. 게임을 닫으면 켜집니다.";
     updated_file(name: &str): "Updated {name}.", "已更新 {name}。", "已更新 {name}。", "{name} を更新しました。", "{name}을(를) 업데이트했습니다.";
     not_a_user_file(path: &dyn Display): "{path}: not a .po, .ogg, .wav or .mp3 file", "{path}：不是 .po、.ogg、.wav 或 .mp3 文件", "{path}：不是 .po、.ogg、.wav 或 .mp3 檔案", "{path}：.po、.ogg、.wav、.mp3 のいずれでもありません", "{path}: .po, .ogg, .wav 또는 .mp3 파일이 아닙니다";
+    songs_moved(n: usize, place: &str): "Songs moved to {place}: {n}.", "已移至“{place}”的歌曲：{n} 首。", "已移至「{place}」的歌曲：{n} 首。", "「{place}」に移した曲：{n} 曲。", "{place}(으)로 옮긴 노래: {n}곡.";
+    song_already_there(name: &str): "{name} is already in that music folder; rename or remove one", "该音乐文件夹中已有 {name}，请重命名或删除其中一个", "該音樂資料夾中已有 {name}，請重新命名或刪除其中一個", "{name} はその音楽フォルダーにすでにあります。どちらかの名前を変えるか削除してください", "{name}이(가) 해당 음악 폴더에 이미 있습니다. 이름을 바꾸거나 하나를 제거하세요";
+    also_ticked(ids: &str): "Also ticked, because they are needed: {ids}.", "因被依赖而一并勾选：{ids}。", "因被相依而一併勾選：{ids}。", "必要なため、次もチェックしました：{ids}。", "필요하므로 함께 체크됨: {ids}.";
+    also_unticked(ids: &str): "Also unticked, because they need it: {ids}.", "因依赖它而一并取消勾选：{ids}。", "因相依於它而一併取消勾選：{ids}。", "これを必要とするため、次のチェックも外しました：{ids}。", "이 모드가 필요하므로 함께 체크 해제됨: {ids}.";
+    mod_needs(ids: &str): "needs: {ids}", "依赖：{ids}", "相依：{ids}", "必要なMOD：{ids}", "필요한 모드: {ids}";
+    mod_unmet(ids: &str): "The game will skip this mod. Not installed, not ticked, or skipped too: {ids}", "游戏会跳过此模组。以下模组未安装、未勾选或同样会被跳过：{ids}", "遊戲會略過此模組。以下模組未安裝、未勾選或同樣會被略過：{ids}", "ゲームはこのMODを読み込みません。未導入、未チェック、または同じく読み込まれないMOD：{ids}", "게임이 이 모드를 건너뜁니다. 설치되지 않았거나, 체크되지 않았거나, 함께 건너뛰는 모드: {ids}";
     file_in_both(name: &str): "{name} in the game differs from the one in your User Dropbox folder; rename or remove one", "游戏中的 {name} 与 User Dropbox 文件夹中的不同，请重命名或删除其中一个", "遊戲中的 {name} 與 User Dropbox 資料夾中的不同，請重新命名或刪除其中一個", "ゲーム内の {name} は User Dropbox フォルダーのものと内容が違います。どちらかの名前を変えるか削除してください", "게임의 {name}이(가) User Dropbox 폴더의 것과 다릅니다. 이름을 바꾸거나 하나를 제거하세요";
     version_hover(dir: &dyn Display, file: &str): "{dir}\nGame version read from {file}", "{dir}\n游戏版本读取自 {file}", "{dir}\n遊戲版本讀取自 {file}", "{dir}\nゲームバージョンは {file} から取得", "{dir}\n게임 버전을 {file}에서 읽음";
     tab_mods(n: usize): "Mods ({n})", "模组 ({n})", "模組 ({n})", "MOD ({n})", "모드 ({n})";
