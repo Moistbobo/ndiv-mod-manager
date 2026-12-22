@@ -4,6 +4,7 @@
 use crate::text;
 use std::cmp::Reverse;
 use std::fs;
+use std::io::{Cursor, Read, Seek};
 use std::path::{Path, PathBuf};
 
 use crate::archive;
@@ -122,10 +123,19 @@ pub fn read_manifest(path: &Path) -> Result<(ModManifest, ModKind)> {
     if !path.is_file() || !is_zip {
         return Err(not_a_mod(text::expected_zip()));
     }
-    let mut zip = archive::open(path)?;
+    let file = fs::File::open(path).map_err(Error::io(path))?;
+    Ok((manifest_from_zip(file, path)?, ModKind::Zip))
+}
+
+fn manifest_from_zip<R: Read + Seek>(reader: R, path: &Path) -> Result<ModManifest> {
+    let max_bytes = MAX_MANIFEST_BYTES as u64;
+    let mut zip = archive::open_reader(reader, path)?;
     let mut entry = zip
         .by_name(game::MANIFEST_FILE)
-        .map_err(|_| not_a_mod(text::no_mod_json_zip()))?;
+        .map_err(|_| Error::NotAMod {
+            path: path.to_path_buf(),
+            reason: text::no_mod_json_zip().into(),
+        })?;
     let bytes = match archive::read_entry(&mut entry, max_bytes) {
         Ok(bytes) => bytes,
         Err(archive::ReadError::TooBig { .. }) => {
@@ -135,7 +145,10 @@ pub fn read_manifest(path: &Path) -> Result<(ModManifest, ModKind)> {
             });
         }
         Err(archive::ReadError::NotAFile) => {
-            return Err(not_a_mod(text::no_mod_json_zip()));
+            return Err(Error::NotAMod {
+                path: path.to_path_buf(),
+                reason: text::no_mod_json_zip().into(),
+            });
         }
         Err(archive::ReadError::Io(source)) => {
             return Err(Error::Io {
@@ -144,7 +157,12 @@ pub fn read_manifest(path: &Path) -> Result<(ModManifest, ModKind)> {
             });
         }
     };
-    Ok((ModManifest::parse(&bytes)?, ModKind::Zip))
+    ModManifest::parse(&bytes)
+}
+
+/// Reads and validates mod.json from zip bytes.
+pub fn parse_zip_manifest(bytes: &[u8]) -> Result<ModManifest> {
+    manifest_from_zip(Cursor::new(bytes), Path::new("<zip bytes>"))
 }
 
 /// `0.10.0` is newer than `0.9`, and `1` equals `1.0`. A part counts its leading digits.
@@ -291,6 +309,8 @@ pub(crate) mod testutil {
 
 #[cfg(test)]
 mod tests {
+    use std::io::Write;
+
     use super::testutil::make_zip;
     use super::*;
 
@@ -425,6 +445,36 @@ mod tests {
         assert!(scan.problems.is_empty());
         assert_eq!(scan.mods[0].path, root.join("right-0.5.0.zip"));
         assert_eq!(scan.mods[0].entry_name(), "right.zip");
+    }
+
+    #[test]
+    fn parse_zip_manifest_reads_manifest_bytes() {
+        let t = tempfile::tempdir().unwrap();
+        let path = t.path().join("m.zip");
+        make_zip(&path, "alpha", &["data/a.json"]);
+        let bytes = fs::read(&path).unwrap();
+        assert_eq!(parse_zip_manifest(&bytes).unwrap().id, "alpha");
+
+        assert!(matches!(
+            parse_zip_manifest(b"not a zip"),
+            Err(Error::Zip { .. })
+        ));
+        assert!(matches!(
+            parse_zip_manifest(&bytes[..bytes.len() / 2]),
+            Err(Error::Zip { .. })
+        ));
+        let mut empty = Cursor::new(Vec::new());
+        {
+            let mut z = zip::ZipWriter::new(&mut empty);
+            z.start_file("other.txt", zip::write::SimpleFileOptions::default())
+                .unwrap();
+            z.write_all(b"{}").unwrap();
+            z.finish().unwrap();
+        }
+        assert!(matches!(
+            parse_zip_manifest(empty.get_ref()),
+            Err(Error::NotAMod { .. })
+        ));
     }
 
     #[test]

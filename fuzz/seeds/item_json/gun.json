@@ -1,0 +1,18 @@
+{
+	"name": "Fuzz Gun",
+	"style": "rifle",
+	"plates": 1,
+	"calibre": 57,
+	"modes": ["AUTO", "SEMI"],
+	"scope": [1.0, 2.0],
+	"points": {
+		"muzzle": [0.0, 1.0, -4.0],
+		"two_hand": true
+	},
+	"stats": {
+		"rate": 10.0,
+		"dmg": 5.0,
+		"pellets": 1,
+		"mag": 30
+	}
+}

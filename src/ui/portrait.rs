@@ -1,8 +1,8 @@
 //! The selected pilot's `portrait.png`: read from its folder, decoded once, and drawn above the model.
 
+use ndiv_mod_manager::picture::{self, PictureError};
 use ndiv_mod_manager::text;
 use std::fs;
-use std::io::BufReader;
 use std::path::{Path, PathBuf};
 use std::time::SystemTime;
 
@@ -21,10 +21,7 @@ pub const SLOT_PAD: f32 = 8.0;
 /// Height of a frame that holds a message instead of an image.
 pub const MESSAGE_SLOT: f32 = 92.0;
 
-const MAX_SIDE: u32 = 2048;
-const MAX_ALLOC: u64 = 64 * 1024 * 1024;
 const MAX_FILE_BYTES: u64 = 16 * 1024 * 1024;
-
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum PortraitError {
     Unreadable,
@@ -148,18 +145,11 @@ fn read_portrait(path: &Path) -> Result<egui::ColorImage, PortraitError> {
     if meta.len() > MAX_FILE_BYTES {
         return Err(PortraitError::TooLarge);
     }
-    let file = fs::File::open(path).map_err(|_| PortraitError::Unreadable)?;
-    let mut reader = image::ImageReader::with_format(BufReader::new(file), image::ImageFormat::Png);
-    let mut limits = image::Limits::default();
-    limits.max_image_width = Some(MAX_SIDE);
-    limits.max_image_height = Some(MAX_SIDE);
-    limits.max_alloc = Some(MAX_ALLOC);
-    reader.limits(limits);
-    let image = reader.decode().map_err(|e| match e {
-        image::ImageError::Limits(_) => PortraitError::TooLarge,
-        _ => PortraitError::Invalid,
+    let bytes = fs::read(path).map_err(|_| PortraitError::Unreadable)?;
+    let rgba = picture::decode(&bytes, image::ImageFormat::Png).map_err(|e| match e {
+        PictureError::TooLarge => PortraitError::TooLarge,
+        PictureError::Invalid => PortraitError::Invalid,
     })?;
-    let rgba = image.to_rgba8();
     Ok(egui::ColorImage::from_rgba_unmultiplied(
         [rgba.width() as usize, rgba.height() as usize],
         rgba.as_raw(),
@@ -267,7 +257,7 @@ mod tests {
     fn an_oversized_png_is_rejected_before_it_is_drawn() {
         let tmp = tempfile::tempdir().unwrap();
         let path = tmp.path().join("wide.png");
-        png(&path, MAX_SIDE + 1, 1);
+        png(&path, picture::MAX_SIDE + 1, 1);
         assert_eq!(read_portrait(&path).unwrap_err(), PortraitError::TooLarge);
     }
 

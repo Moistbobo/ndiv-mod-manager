@@ -55,6 +55,69 @@ pub fn same_volume(a: &Path, b: &Path) -> bool {
     }
 }
 
+#[cfg(windows)]
+fn junction_create(src: &Path, dst: &Path) -> std::io::Result<()> {
+    junction::create(src, dst)
+}
+
+#[cfg(not(windows))]
+fn junction_create(_: &Path, _: &Path) -> std::io::Result<()> {
+    Err(std::io::Error::new(
+        std::io::ErrorKind::Unsupported,
+        "junctions are only supported on Windows",
+    ))
+}
+
+#[cfg(windows)]
+fn junction_target(path: &Path) -> std::io::Result<std::path::PathBuf> {
+    junction::get_target(path)
+}
+
+#[cfg(not(windows))]
+fn junction_target(_: &Path) -> std::io::Result<std::path::PathBuf> {
+    Err(std::io::Error::new(
+        std::io::ErrorKind::Unsupported,
+        "junctions are only supported on Windows",
+    ))
+}
+
+#[cfg(windows)]
+fn junction_delete(path: &Path) -> std::io::Result<()> {
+    junction::delete(path)
+}
+
+#[cfg(not(windows))]
+fn junction_delete(_: &Path) -> std::io::Result<()> {
+    Err(std::io::Error::new(
+        std::io::ErrorKind::Unsupported,
+        "junctions are only supported on Windows",
+    ))
+}
+
+#[cfg(windows)]
+pub(crate) fn junction_exists(path: &Path) -> bool {
+    junction::exists(path).unwrap_or(false)
+}
+
+#[cfg(not(windows))]
+pub(crate) fn junction_exists(_: &Path) -> bool {
+    false
+}
+
+#[cfg(windows)]
+fn hardlink_identity(file: &fs::File) -> std::io::Result<(u64, u64)> {
+    let info = winapi_util::file::information(file)?;
+    Ok((info.volume_serial_number(), info.file_index()))
+}
+
+#[cfg(not(windows))]
+fn hardlink_identity(_: &fs::File) -> std::io::Result<(u64, u64)> {
+    Err(std::io::Error::new(
+        std::io::ErrorKind::Unsupported,
+        "hardlink identity is only supported on Windows",
+    ))
+}
+
 pub(crate) fn unsafe_path(root: &Path, name: &str) -> Error {
     Error::UnsafePath {
         path: root.to_path_buf(),
@@ -234,7 +297,7 @@ pub fn create(kind: LinkKind, src: &Path, dst: &Path) -> Result<()> {
                     reason: text::link_source_not_folder().into(),
                 });
             }
-            junction::create(src, dst).map_err(Error::io(dst))
+            junction_create(src, dst).map_err(Error::io(dst))
         }
         LinkKind::Hardlink => {
             if !src.is_file() {
@@ -274,8 +337,8 @@ pub enum Identity {
 pub fn identity(kind: LinkKind, path: &Path) -> Result<Identity> {
     match kind {
         LinkKind::Junction => {
-            // Not `junction::exists`: it follows the link, so says no once the target is gone.
-            let target = match junction::get_target(path) {
+            // Not `junction_exists`: the helper follows the link, so says no once the target is gone.
+            let target = match junction_target(path) {
                 Ok(target) => target,
                 Err(_) if path.is_dir() && !is_reparse_or_symlink(path) => path.to_path_buf(),
                 Err(_) => return Err(not_found(path, text::link_not_junction())),
@@ -289,11 +352,8 @@ pub fn identity(kind: LinkKind, path: &Path) -> Result<Identity> {
                 return Err(not_found(path, text::link_not_plain_file()));
             }
             let file = fs::File::open(path).map_err(Error::io(path))?;
-            let info = winapi_util::file::information(&file).map_err(Error::io(path))?;
-            Ok(Identity::Hardlink {
-                volume: info.volume_serial_number(),
-                index: info.file_index(),
-            })
+            let (volume, index) = hardlink_identity(&file).map_err(Error::io(path))?;
+            Ok(Identity::Hardlink { volume, index })
         }
         LinkKind::Copy => {
             if is_reparse_or_symlink(path) {
@@ -340,7 +400,7 @@ pub fn remove(kind: LinkKind, recorded: &Identity, dst: &Path) -> Result<()> {
                 return Err(not_ours());
             }
             // Deletes the reparse point only; the empty directory it leaves is then removed.
-            junction::delete(dst).map_err(Error::io(dst))?;
+            junction_delete(dst).map_err(Error::io(dst))?;
             fs::remove_dir(dst).map_err(Error::io(dst))
         }
         LinkKind::Hardlink => {
@@ -367,8 +427,8 @@ pub fn remove(kind: LinkKind, recorded: &Identity, dst: &Path) -> Result<()> {
 /// inside: what it points to is never touched.
 pub(crate) fn delete_path(path: &Path) -> Result<()> {
     let meta = fs::symlink_metadata(path).map_err(Error::io(path))?;
-    if junction::exists(path).unwrap_or(false) {
-        junction::delete(path).map_err(Error::io(path))?;
+    if junction_exists(path) {
+        junction_delete(path).map_err(Error::io(path))?;
         return fs::remove_dir(path).map_err(Error::io(path));
     }
     if meta.is_dir() {
@@ -643,6 +703,7 @@ mod tests {
         assert_eq!(fs::read(&copied).unwrap(), b"src");
     }
 
+    #[cfg(windows)]
     #[test]
     fn copy_dir_skips_links_inside_the_source() {
         let t = tempfile::tempdir().unwrap();

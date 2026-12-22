@@ -193,7 +193,7 @@ fn format_of(dir: &Path) -> String {
 }
 
 fn is_junction(path: &Path) -> bool {
-    junction::exists(path).unwrap_or(false)
+    crate::link::junction_exists(path)
 }
 
 impl Pilots {

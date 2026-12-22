@@ -156,7 +156,16 @@ pub fn load(source: &Source) -> Result<Model, String> {
 pub fn load_asset(source: &Source) -> Result<Asset, String> {
     let bytes = source.read()?;
     // A damaged file can trip an assertion inside the parser.
-    std::panic::catch_unwind(|| parse(&bytes)).unwrap_or_else(|_| Err(text::model_damaged().into()))
+    std::panic::catch_unwind(|| parse_bytes(&bytes))
+        .unwrap_or_else(|_| Err(text::model_damaged().into()))
+}
+
+pub fn parse_bytes(bytes: &[u8]) -> Result<Asset, String> {
+    parse(bytes)
+}
+
+pub fn parse_library_bytes(bytes: &[u8]) -> Result<AnimationLibrary, String> {
+    parse_library(bytes)
 }
 
 /// A name and length for one embedded animation clip.
@@ -602,7 +611,7 @@ pub fn load_animation_library(path: &Path) -> Result<AnimationLibrary, String> {
             }
         })
         .and_then(|bytes| {
-            std::panic::catch_unwind(|| parse_library(&bytes))
+            std::panic::catch_unwind(|| parse_library_bytes(&bytes))
                 .unwrap_or_else(|_| Err(text::model_damaged().into()))
         });
     cache
@@ -612,13 +621,64 @@ pub fn load_animation_library(path: &Path) -> Result<AnimationLibrary, String> {
     result
 }
 
+/// Checks the GLB magic, declared length, and POSITION accessor references before the glTF
+/// crate's validation reads them.
+fn check_glb(bytes: &[u8]) -> Result<(), String> {
+    if !bytes.starts_with(b"glTF") {
+        return Err(text::not_glb().into());
+    }
+    let Some(header) = bytes.get(..12) else {
+        return Err(text::model_damaged().into());
+    };
+    let declared = u32::from_le_bytes([header[8], header[9], header[10], header[11]]) as usize;
+    if declared < 12 || declared > bytes.len() {
+        return Err(text::model_damaged().into());
+    }
+    let Some(chunk) = bytes.get(12..20) else {
+        return Ok(());
+    };
+    if &chunk[4..8] != b"JSON" {
+        return Ok(());
+    }
+    let json_len = u32::from_le_bytes([chunk[0], chunk[1], chunk[2], chunk[3]]) as usize;
+    let Some(json) = bytes.get(20..).and_then(|rest| rest.get(..json_len)) else {
+        return Ok(());
+    };
+    let Ok(value) = serde_json::from_slice::<serde_json::Value>(json) else {
+        return Ok(());
+    };
+    let accessors = value
+        .get("accessors")
+        .and_then(|a| a.as_array())
+        .map_or(0, Vec::len) as u64;
+    let primitives = value
+        .get("meshes")
+        .and_then(|m| m.as_array())
+        .into_iter()
+        .flatten()
+        .flat_map(|mesh| {
+            mesh.get("primitives")
+                .and_then(|p| p.as_array())
+                .into_iter()
+                .flatten()
+        });
+    for primitive in primitives {
+        let position = primitive
+            .get("attributes")
+            .and_then(|a| a.get("POSITION"))
+            .and_then(|i| i.as_u64());
+        if position.is_some_and(|index| index >= accessors) {
+            return Err(text::model_damaged().into());
+        }
+    }
+    Ok(())
+}
+
 fn parse_library(bytes: &[u8]) -> Result<AnimationLibrary, String> {
     if bytes.len() as u64 > MAX_MODEL_BYTES {
         return Err(text::model_too_large().into());
     }
-    if !bytes.starts_with(b"glTF") {
-        return Err(text::not_glb().into());
-    }
+    check_glb(bytes)?;
     let parsed = gltf::Gltf::from_slice(bytes).map_err(|e| e.to_string())?;
     let doc = &parsed.document;
     let blob = parsed.blob.as_deref().unwrap_or_default();
@@ -796,9 +856,7 @@ fn parse(bytes: &[u8]) -> Result<Asset, String> {
         return Err(text::model_too_large().into());
     }
     // Without this the parser reads anything else as JSON, and says so in those terms.
-    if !bytes.starts_with(b"glTF") {
-        return Err(text::not_glb().into());
-    }
+    check_glb(bytes)?;
     let (doc, buffers, images) = gltf::import_slice(bytes).map_err(|e| e.to_string())?;
 
     // Where every node of the shown scene ends up, parents before children.
@@ -1652,5 +1710,50 @@ mod tests {
         let bytes = glb_with_image(&huge_png());
         let err = load_bytes("huge.glb", &bytes).unwrap_err();
         assert!(err.to_lowercase().contains("limit"), "{err}");
+    }
+
+    #[test]
+    fn byte_entry_points_parse_and_reject_without_a_file() {
+        assert!(parse_bytes(&glb("", false)).is_ok());
+        assert!(parse_bytes(b"model").is_err());
+        let whole = glb("", false);
+        assert!(parse_bytes(&whole[..whole.len() - 40]).is_err());
+        assert!(parse_library_bytes(&library_with_idle()).is_ok());
+        assert!(parse_library_bytes(b"model").is_err());
+    }
+
+    #[test]
+    fn a_glb_with_a_bad_header_length_is_rejected() {
+        // Minimized fuzz crash: a header length under 12 made the glTF crate subtract overflow.
+        let bytes = b"glTFg\0\0\0\0\0\0\0";
+        assert!(parse_bytes(bytes).is_err());
+        assert!(parse_library_bytes(bytes).is_err());
+        let mut short = b"glTF".to_vec();
+        short.truncate(4);
+        assert!(parse_bytes(&short).is_err());
+        assert!(parse_library_bytes(&short).is_err());
+    }
+
+    fn glb_from_json(json: &str) -> Vec<u8> {
+        let mut json = json.as_bytes().to_vec();
+        json.resize(json.len().next_multiple_of(4), b' ');
+        let total = 12 + 8 + json.len();
+        let mut out = b"glTF".to_vec();
+        out.extend(2_u32.to_le_bytes());
+        out.extend((total as u32).to_le_bytes());
+        out.extend((json.len() as u32).to_le_bytes());
+        out.extend(b"JSON");
+        out.extend(json);
+        out
+    }
+
+    #[test]
+    fn a_glb_position_pointing_past_the_accessors_is_rejected() {
+        // Minimized fuzz crash: validation indexed accessors[0] with no accessors present.
+        let bytes = glb_from_json(
+            r#"{"asset":{"version":"2.0"},"meshes":[{"primitives":[{"attributes":{"POSITION":0}}]}]}"#,
+        );
+        assert!(parse_bytes(&bytes).is_err());
+        assert!(parse_library_bytes(&bytes).is_err());
     }
 }
