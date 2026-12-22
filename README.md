@@ -154,7 +154,8 @@ entry in their list's right-click menu):
 
 - **Generate Contact Sheet** makes a shareable JPG of the model with a fixed 3×3 grid of nine
   angles spaced around it (0° to 320°, a full 360° turn) and a band of statistics: triangles,
-  source vertices, materials, textures, dimensions, and file size. Every angle shows the model in
+  materials, draw calls, textures, and estimated VRAM usage (every image in the file as uncompressed RGBA with
+  mipmaps, plus the mesh data). Every angle shows the model in
   its resting T/A pose, with no animation applied, so models that do not work with the shared
   animation clips still produce a clean sheet. Morph targets stay in their default shape.
   - Choosing **Generate Contact Sheet** renders the sheet in the background and opens a preview.
