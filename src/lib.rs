@@ -1,4 +1,5 @@
 pub mod added;
+mod archive;
 pub mod config;
 pub mod conflict;
 pub mod deploy;

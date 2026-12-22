@@ -2,9 +2,9 @@
 //! contact sheets can also sample the clips embedded in the file. Morph targets and every
 //! texture but the base color are left out.
 
+use crate::archive;
 use crate::text;
 use std::collections::{BTreeSet, HashMap};
-use std::io::Read;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, OnceLock};
 use std::time::SystemTime;
@@ -104,10 +104,13 @@ impl Source {
         match self {
             Source::File(path) => std::fs::metadata(path).ok().map(|meta| meta.len()),
             Source::Zipped { zip, entry } => {
-                let file = std::fs::File::open(zip).ok()?;
-                let mut archive = zip::ZipArchive::new(file).ok()?;
-                let entry = archive.by_name(entry).ok()?;
-                Some(entry.size())
+                if !archive::is_safe_name(entry) {
+                    return None;
+                }
+                let mut archive_file = archive::open(zip).ok()?;
+                let entry = archive_file.by_name(entry).ok()?;
+                let size = entry.size();
+                (entry.is_file() && size <= archive::MAX_MODEL_BYTES).then_some(size)
             }
         }
     }
@@ -117,12 +120,17 @@ impl Source {
         match self {
             Source::File(path) => std::fs::read(path).map_err(|e| err(&e)),
             Source::Zipped { zip, entry } => {
-                let file = std::fs::File::open(zip).map_err(|e| err(&e))?;
-                let mut zip = zip::ZipArchive::new(file).map_err(|e| err(&e))?;
-                let mut entry = zip.by_name(entry).map_err(|e| err(&e))?;
-                let mut bytes = Vec::new();
-                entry.read_to_end(&mut bytes).map_err(|e| err(&e))?;
-                Ok(bytes)
+                if !archive::is_safe_name(entry) {
+                    return Err(crate::error::Error::UnsafePath {
+                        path: zip.clone(),
+                        name: entry.clone(),
+                    }
+                    .to_string());
+                }
+                let mut archive_file = archive::open(zip).map_err(|e| err(&e))?;
+                let mut file = archive_file.by_name(entry).map_err(|e| err(&e))?;
+                archive::read_entry(&mut file, archive::MAX_MODEL_BYTES)
+                    .map_err(|e| e.into_error(zip, entry).to_string())
             }
         }
     }

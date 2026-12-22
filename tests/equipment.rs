@@ -428,7 +428,14 @@ fn a_model_is_found_in_the_mod_then_in_the_modding_kit() {
         assert!(own.file().starts_with(&m.path), "{id}: {own:?}");
         let games = find("res://assets/base.glb").unwrap();
         assert_eq!(games, Source::File(kit.join("base.glb")));
-        for none in ["", "res://assets/missing.glb", "res://../base.glb"] {
+        for none in [
+            "",
+            "res://assets/missing.glb",
+            "res://../base.glb",
+            "res:///assets/base.glb",
+            "res://C:/base.glb",
+            "res://assets\\..\\base.glb",
+        ] {
             assert_eq!(find(none), None, "{id}: {none}");
         }
     }
@@ -452,7 +459,14 @@ fn a_sound_is_read_from_the_unsaved_picks_then_the_mod_then_the_kit() {
         assert_eq!(find(&own, &saved), Some(ORIGINAL.to_vec()));
         let games = find("res://audio/base.wav", &pending);
         assert_eq!(games, Some(b"kit".to_vec()));
-        for none in ["ac57", "res://audio/missing.wav", "res://../base.wav"] {
+        for none in [
+            "ac57",
+            "res://audio/missing.wav",
+            "res://../base.wav",
+            "res:///audio/base.wav",
+            "res://C:/audio/base.wav",
+            "res://audio\\..\\base.wav",
+        ] {
             assert_eq!(find(none, &pending), None, "{id}: {none}");
         }
     }
