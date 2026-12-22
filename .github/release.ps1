@@ -7,6 +7,8 @@ param(
     [string]$ScanUrl = "",
     # The saved VirusTotal verdicts, attached to the release when the file exists.
     [string]$Report = "target/release/virustotal-report.json",
+    # The CycloneDX SBOM of the build, attached to the release.
+    [string]$Sbom = "ndiv_mod_manager.cdx.json",
     [switch]$DryRun
 )
 $ErrorActionPreference = "Stop"
@@ -20,7 +22,9 @@ function Invoke-Checked {
     $out
 }
 
-$assets = @($Exe) + @($Report | Where-Object { $ScanUrl -and (Test-Path $_) })
+if (-not (Test-Path $Sbom)) { throw "SBOM not found: $Sbom" }
+
+$assets = @($Exe) + @($Sbom) + @($Report | Where-Object { $ScanUrl -and (Test-Path $_) })
 
 $version = (Invoke-Checked { cargo metadata --no-deps --format-version 1 } | ConvertFrom-Json).packages[0].version
 $tag = "v$version"
@@ -49,6 +53,7 @@ if (Test-Path $Exe) { $verify += "- SHA-256: ``$((Get-FileHash $Exe -Algorithm S
 if ($ScanUrl) {
     $verify += "- [VirusTotal report]($ScanUrl), also saved here as ``virustotal-report.json``"
 }
+$verify += "- CycloneDX SBOM: ``ndiv_mod_manager.cdx.json``"
 $verify += "- Built by GitHub Actions: ``gh attestation verify ndiv_mod_manager.exe --repo Moistbobo/ndiv-mod-manager``"
 $notes = @($title, "") + $commits + $verify
 $file = Join-Path ([IO.Path]::GetTempPath()) "release-notes-$version.md"

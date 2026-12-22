@@ -33,6 +33,8 @@ gh attestation verify ndiv_mod_manager.exe --repo Moistbobo/ndiv-mod-manager
 (Get-FileHash ndiv_mod_manager.exe).Hash   # compare with the SHA-256 in the release notes
 ```
 
+Each release also attaches `ndiv_mod_manager.cdx.json`, a CycloneDX SBOM listing every crate in the build.
+
 ## What's in it
 
 | Tab | What you do there |
