@@ -9,6 +9,7 @@
 //! time they are switched on. Which character a pilot replaces is set in the game, and this module
 //! never touches that record.
 
+use crate::bounded;
 use crate::text;
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
@@ -78,8 +79,23 @@ impl Pilot {
     }
 }
 
+/// The largest pilot record the manager reads.
+pub const MAX_RECORD_BYTES: u64 = 256 * 1024;
+
 fn read_record(path: &Path) -> Result<Map<String, Value>> {
-    let bytes = fs::read(path).map_err(Error::io(path))?;
+    let bytes = bounded::read_file(path, MAX_RECORD_BYTES).map_err(|source| {
+        if bounded::is_too_large(&source) {
+            Error::TooLarge {
+                path: path.to_path_buf(),
+                max_bytes: MAX_RECORD_BYTES,
+            }
+        } else {
+            Error::Io {
+                path: path.to_path_buf(),
+                source,
+            }
+        }
+    })?;
     serde_json::from_slice(&bytes).map_err(|source| Error::Json {
         path: path.to_path_buf(),
         source,

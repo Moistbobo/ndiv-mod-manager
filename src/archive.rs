@@ -8,8 +8,6 @@ use crate::error::{Error, Result};
 use crate::text;
 
 pub(crate) const MAX_ENTRIES: usize = 10_000;
-pub(crate) const MAX_MANIFEST_BYTES: u64 = 1024 * 1024;
-pub(crate) const MAX_ENTRY_BYTES: u64 = 16 * 1024 * 1024;
 pub(crate) const MAX_MODEL_BYTES: u64 = 128 * 1024 * 1024;
 
 /// A relative `/`-separated path that stays inside the mod's folder on every host.

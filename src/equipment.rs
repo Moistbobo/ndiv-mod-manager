@@ -13,6 +13,7 @@ use serde::Serialize;
 use serde_json::{Map, Value};
 
 use crate::archive;
+use crate::bounded;
 use crate::error::{Error, Result};
 use crate::game;
 use crate::limits::Limits;
@@ -173,12 +174,18 @@ pub const MUZZLE2: &str = "muzzle2";
 /// Where a newly enabled alternate fire point starts when the gun has no `muzzle` to copy.
 pub const MUZZLE2_FALLBACK: [f64; 3] = [0.0, 1.0, -4.0];
 
+/// The largest item file the editor reads.
+pub const MAX_ITEM_BYTES: u64 = 1024 * 1024;
+
 /// A parsed item file.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Document(Map<String, Value>);
 
 impl Document {
     pub fn parse(bytes: &[u8]) -> std::result::Result<Self, String> {
+        if bytes.len() as u64 > MAX_ITEM_BYTES {
+            return Err(text::file_too_large(MAX_ITEM_BYTES));
+        }
         let bytes = bytes.strip_prefix(b"\xef\xbb\xbf").unwrap_or(bytes);
         match serde_json::from_slice(bytes) {
             Ok(Value::Object(map)) => Ok(Self(map)),
@@ -412,10 +419,29 @@ pub fn read(m: &StoreMod, rel: &str) -> Result<Vec<u8>> {
             name: rel.to_owned(),
         });
     }
+    read_bounded(m, rel, MAX_ITEM_BYTES, |path| Error::TooLarge {
+        path: path.to_path_buf(),
+        max_bytes: MAX_ITEM_BYTES,
+    })
+}
+
+/// Reads `rel` from a folder or a zip, stopping at `max_bytes`. `too_large` names the error.
+fn read_bounded(
+    m: &StoreMod,
+    rel: &str,
+    max_bytes: u64,
+    too_large: impl Fn(&Path) -> Error,
+) -> Result<Vec<u8>> {
     match m.kind {
         ModKind::Folder => {
             let path = m.path.join(rel);
-            fs::read(&path).map_err(Error::io(path))
+            bounded::read_file(&path, max_bytes).map_err(|source| {
+                if bounded::is_too_large(&source) {
+                    too_large(&path)
+                } else {
+                    Error::Io { path, source }
+                }
+            })
         }
         ModKind::Zip => {
             let zip_err = |source| Error::Zip {
@@ -424,8 +450,17 @@ pub fn read(m: &StoreMod, rel: &str) -> Result<Vec<u8>> {
             };
             let mut zip = archive::open(&m.path)?;
             let mut entry = zip.by_name(rel).map_err(zip_err)?;
-            archive::read_entry(&mut entry, archive::MAX_ENTRY_BYTES)
-                .map_err(|error| error.into_error(&m.path, rel))
+            archive::read_entry(&mut entry, max_bytes).map_err(|error| match error {
+                archive::ReadError::TooBig { .. } => too_large(&m.path),
+                archive::ReadError::NotAFile => Error::ZipLimit {
+                    path: m.path.clone(),
+                    reason: text::zip_not_a_file(rel),
+                },
+                archive::ReadError::Io(source) => Error::Io {
+                    path: m.path.clone(),
+                    source,
+                },
+            })
         }
     }
 }
