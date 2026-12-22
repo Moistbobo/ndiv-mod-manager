@@ -212,11 +212,15 @@ pub fn launch(game_dir: &Path) -> Result<()> {
     if !exe.is_file() {
         return Err(Error::GameNotFound);
     }
-    std::process::Command::new(&exe)
-        .current_dir(game_dir)
-        .spawn()
-        .map_err(Error::io(exe))?;
+    launch_command(game_dir).spawn().map_err(Error::io(exe))?;
     Ok(())
+}
+
+/// The command that starts the game: `NDIV.exe` in its folder, with no arguments.
+pub fn launch_command(game_dir: &Path) -> std::process::Command {
+    let mut command = std::process::Command::new(game_dir.join(EXE_NAME));
+    command.current_dir(game_dir);
+    command
 }
 
 #[cfg(test)]
@@ -273,6 +277,32 @@ mod tests {
         assert!(is_conflict_ignored(".godot/uid_cache.bin"));
         assert!(!is_conflict_ignored("data/mod.json"));
         assert!(is_import_cache(".godot/imported/x.scn"));
+    }
+
+    #[test]
+    fn launch_command_runs_only_the_game_exe_with_no_arguments() {
+        let game = Path::new(r"D:\Games\NDIV");
+        let command = launch_command(game);
+        assert_eq!(command.get_program(), game.join(EXE_NAME).as_os_str());
+        assert_eq!(command.get_args().count(), 0);
+        assert_eq!(command.get_current_dir(), Some(game));
+    }
+
+    #[test]
+    fn launch_command_keeps_a_crafted_game_dir_out_of_the_arguments() {
+        let game = Path::new(r#"C:\Games\mod "x" & 100%\NDIV"#);
+        let command = launch_command(game);
+        assert_eq!(command.get_program(), game.join(EXE_NAME).as_os_str());
+        assert_eq!(command.get_args().count(), 0);
+        assert_eq!(command.get_current_dir(), Some(game));
+    }
+
+    #[test]
+    fn launch_refuses_a_missing_or_directory_exe() {
+        let t = tempfile::tempdir().unwrap();
+        assert!(matches!(launch(t.path()), Err(Error::GameNotFound)));
+        std::fs::create_dir(t.path().join(EXE_NAME)).unwrap();
+        assert!(matches!(launch(t.path()), Err(Error::GameNotFound)));
     }
 }
 

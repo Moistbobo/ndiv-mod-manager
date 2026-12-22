@@ -312,6 +312,7 @@ the last release as notes, if that version has no release yet.
 | Module | Role |
 |---|---|
 | `game.rs` | Game rules: file names, ids, ignored files, launching |
+| `reveal.rs` | Opening a folder in Explorer, with the item selected |
 | `store.rs`, `manifest.rs` | Reading mods and `mod.json` |
 | `deploy.rs`, `link.rs` | Planning and making junctions, hard links, and copies |
 | `pilots.rs` | Custom pilots |

@@ -14,6 +14,7 @@ pub mod model;
 pub mod notice;
 pub mod pilots;
 pub mod profiles;
+pub mod reveal;
 pub mod score;
 pub mod sound;
 pub mod store;

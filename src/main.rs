@@ -81,17 +81,6 @@ enum ProfileDialog {
     Delete,
 }
 
-/// Opens Explorer on the folder holding `path`, with it highlighted.
-fn reveal(path: &Path) -> std::io::Result<()> {
-    use std::os::windows::process::CommandExt;
-    // Explorer ignores a path with forward slashes, and reads its own command line.
-    let path: PathBuf = path.components().collect();
-    std::process::Command::new("explorer.exe")
-        .raw_arg(format!("/select,\"{}\"", path.display()))
-        .spawn()
-        .map(drop)
-}
-
 fn main() -> eframe::Result {
     let exe_dir = std::env::current_exe()
         .ok()
@@ -1381,7 +1370,7 @@ impl App {
                 self.errors.clear();
                 if !path.exists() {
                     self.fail(text::no_longer_there(&path.display().to_string()));
-                } else if let Err(e) = reveal(&path) {
+                } else if let Err(e) = ndiv_mod_manager::reveal::reveal(&path) {
                     self.fail(text::explorer_failed(&e.to_string()));
                 }
             }
