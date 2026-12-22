@@ -13,7 +13,7 @@ use crate::App;
 /// The room kept between the popup's contents and the sides of the window.
 const MARGIN: f32 = 40.0;
 /// The height of the popup without its list, and the room above and below it.
-const AROUND_LIST: f32 = 210.0;
+const AROUND_LIST: f32 = 170.0;
 
 /// Nothing while the ticked mods agree.
 pub fn warning(app: &App, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
@@ -80,7 +80,7 @@ pub fn dialog(app: &App, root: &egui::Ui, actions: &mut Vec<Action>) {
             };
             ui.label(RichText::new(note).color(pal.dim));
             ui.add_space(4.0);
-            // Only the list scrolls, so the title and the buttons stay in view.
+            // Only the list scrolls, so the title and the close button stay in view.
             // The bar is in the text colour, or it would not show on the panel.
             ui.spacing_mut().scroll = egui::style::ScrollStyle {
                 foreground_color: true,
@@ -99,13 +99,6 @@ pub fn dialog(app: &App, root: &egui::Ui, actions: &mut Vec<Action>) {
                         conflict(app, ui, c);
                     }
                 });
-            ui.add_space(6.0);
-            ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                let close = egui::Button::new(text::close()).min_size(vec2(0.0, 28.0));
-                if ui.add(close).clicked() {
-                    actions.push(Action::CloseConflicts);
-                }
-            });
         });
     if response.should_close() {
         actions.push(Action::CloseConflicts);
