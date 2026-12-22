@@ -17,6 +17,7 @@ pub mod notice;
 pub mod picture;
 pub mod pilots;
 pub mod profiles;
+pub mod requires;
 pub mod reveal;
 pub mod score;
 pub mod sound;

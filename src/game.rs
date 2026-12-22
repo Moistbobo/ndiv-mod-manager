@@ -81,6 +81,33 @@ pub const TRANSLATION_EXTENSION: &str = "po";
 pub const MUSIC_MAX_MEGABYTES: u64 = 100;
 /// 0.7.6 (CHANGELOG.txt): translations and your own music in `user-dropbox/`.
 pub const USER_FILES_SINCE: &str = "0.7.6";
+/// The version whose music folders are `MusicPlace`.
+pub const MUSIC_FOLDERS_SINCE: &str = "0.7.10";
+
+/// Where the game plays a song. 0.7.10 (CHANGELOG.txt): "put songs in user-dropbox/menu, base or
+/// combat to give the title screen, the base and sorties their own music. Loose songs still play
+/// anywhere."
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub enum MusicPlace {
+    Anywhere,
+    Menu,
+    Base,
+    Combat,
+}
+
+impl MusicPlace {
+    pub const ALL: [Self; 4] = [Self::Anywhere, Self::Menu, Self::Base, Self::Combat];
+
+    /// The folder in `user-dropbox/`. `None` is `user-dropbox/` itself.
+    pub fn folder(self) -> Option<&'static str> {
+        match self {
+            Self::Anywhere => None,
+            Self::Menu => Some("menu"),
+            Self::Base => Some("base"),
+            Self::Combat => Some("combat"),
+        }
+    }
+}
 
 pub fn translations_dir(game_dir: &Path) -> PathBuf {
     game_dir.join(TRANSLATIONS_DIR)
@@ -157,6 +184,9 @@ pub fn installed_version(game_dir: &Path) -> Option<String> {
 
 /// The first version whose guns read pellets, round speed, reload time, sounds and scope.
 pub const GUN_SETTINGS_SINCE: &str = "0.7.6";
+
+/// The first version that reads `requires` in mod.json. An older one loads the mod regardless.
+pub const REQUIRES_SINCE: &str = "0.7.10";
 
 /// From 0.7.8 a two-handed gun may leave out `two_support`, `two_palm` and `two_butt`: it is then
 /// held the way the Type 87 Support is.
@@ -315,6 +345,8 @@ mod version_tests {
         assert!(is_older("0.7.5", "0.7.6"));
         assert!(!is_older("0.7.6", "0.7.6"));
         assert!(!is_older("0.10", "0.7.6"));
+        assert!(is_older("0.7.9", MUSIC_FOLDERS_SINCE));
+        assert!(!is_older("0.7.10", MUSIC_FOLDERS_SINCE));
         assert!(is_older("0.7.7", TWO_HAND_HOLD_SINCE));
         assert!(!is_older("0.7.8", TWO_HAND_HOLD_SINCE));
     }

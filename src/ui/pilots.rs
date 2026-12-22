@@ -180,6 +180,7 @@ pub fn page(app: &mut App, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
                     text::delete_pilots_menu,
                     None,
                     Some(has_model),
+                    None,
                 ) {
                     Some(MenuChoice::ContactSheet) => {
                         actions.push(Action::ContactSheet(key.clone()));
@@ -191,7 +192,7 @@ pub fn page(app: &mut App, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
                         actions.push(Action::AskDelete(Tab::Pilots, app.pilot_selection.keys()));
                     }
                     // Pilots are not given an Edit entry.
-                    Some(MenuChoice::Edit) | None => {}
+                    Some(MenuChoice::Edit | MenuChoice::PlayIn(_)) | None => {}
                 }
             }
 

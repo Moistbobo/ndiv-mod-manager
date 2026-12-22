@@ -30,6 +30,7 @@ use ndiv_mod_manager::deploy;
 use ndiv_mod_manager::dropbox::{FileKind, FileState};
 use ndiv_mod_manager::equipment::ItemRef;
 use ndiv_mod_manager::game;
+use ndiv_mod_manager::game::MusicPlace;
 use ndiv_mod_manager::link::LinkKind;
 use ndiv_mod_manager::pilots::PilotState;
 use ndiv_mod_manager::text;
@@ -109,8 +110,10 @@ pub enum Action {
     CloseContactSheet,
     PickPilotsSource,
     DefaultPilotsSource,
-    /// A User files panel's file names, to switch on or off in the game.
+    /// A User files panel's files by key, to switch on or off in the game.
     SetFiles(FileKind, Vec<String>, bool),
+    /// Songs by key, to move to the folder the game plays there.
+    MoveMusic(Vec<String>, MusicPlace),
     PickDropboxSource,
     DefaultDropboxSource,
     Launch,
@@ -845,16 +848,28 @@ enum MenuChoice {
     Open,
     Delete,
     ContactSheet,
+    PlayIn(MusicPlace),
+}
+
+pub fn place_name(place: MusicPlace) -> &'static str {
+    match place {
+        MusicPlace::Anywhere => text::place_anywhere(),
+        MusicPlace::Menu => text::place_menu(),
+        MusicPlace::Base => text::place_base(),
+        MusicPlace::Combat => text::place_combat(),
+    }
 }
 
 /// The right-click menu of a row. `selected` is how many rows Delete would take. `edit` adds Edit,
 /// greyed out when `false`. `contact_sheet` adds Generate Contact Sheet, greyed out when `false`.
+/// `play_in` adds the choice of a song's folder, greyed out when `false`.
 fn row_menu(
     response: &egui::Response,
     selected: usize,
     delete_many: fn(usize) -> String,
     edit: Option<bool>,
     contact_sheet: Option<bool>,
+    play_in: Option<bool>,
 ) -> Option<MenuChoice> {
     let mut choice = None;
     response.context_menu(|ui| {
@@ -881,6 +896,20 @@ fn row_menu(
         {
             choice = Some(MenuChoice::ContactSheet);
             ui.close();
+        }
+        if let Some(can) = play_in {
+            ui.add_enabled_ui(can, |ui| {
+                ui.menu_button(text::play_in(), |ui| {
+                    for place in MusicPlace::ALL {
+                        if ui.button(place_name(place)).clicked() {
+                            choice = Some(MenuChoice::PlayIn(place));
+                            ui.close();
+                        }
+                    }
+                })
+                .response
+                .on_disabled_hover_text(text::play_in_old_game());
+            });
         }
         let delete = if selected > 1 {
             delete_many(selected)
@@ -1245,11 +1274,13 @@ fn mod_list(app: &mut App, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
                 let badge_at = egui::pos2(cols.badge_right, y);
                 if app.waiting.contains(&mf.id) {
                     paint_badge(ui, badge_at, text::badge_waiting(), pal.warn);
+                } else if app.unmet.contains_key(&mf.id) {
+                    paint_badge(ui, badge_at, text::badge_needs(), pal.danger);
                 } else if conflicted.contains(mf.id.as_str()) {
                     paint_badge(ui, badge_at, text::badge_conflict(), pal.danger);
                 }
 
-                let hover = text::mod_hover(
+                let mut hover = text::mod_hover(
                     if mf.description.is_empty() {
                         text::no_description()
                     } else {
@@ -1259,6 +1290,14 @@ fn mod_list(app: &mut App, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
                     &mf.version,
                     game_text,
                 );
+                if !mf.requires.is_empty() {
+                    hover.push('\n');
+                    hover.push_str(&text::mod_needs(&mf.requires.join(", ")));
+                }
+                if let Some(needs) = app.unmet.get(&mf.id) {
+                    hover.push_str("\n\n");
+                    hover.push_str(&text::mod_unmet(&needs.join(", ")));
+                }
                 let tick = tick_box(ui, rect, cols.name, key);
                 if tick.clicked() {
                     actions.push(Action::SetMods(vec![mf.id.clone()], !on));
@@ -1280,6 +1319,7 @@ fn mod_list(app: &mut App, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
                     text::delete_mods_menu,
                     Some(can_edit),
                     None,
+                    None,
                 ) {
                     Some(MenuChoice::Edit) => actions.push(Action::EditMod(mf.id.clone())),
                     Some(MenuChoice::Open) => {
@@ -1288,7 +1328,7 @@ fn mod_list(app: &mut App, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
                     Some(MenuChoice::Delete) => {
                         actions.push(Action::AskDelete(Tab::Mods, app.mod_selection.keys()));
                     }
-                    Some(MenuChoice::ContactSheet) | None => {}
+                    Some(MenuChoice::ContactSheet | MenuChoice::PlayIn(_)) | None => {}
                 }
             }
             if shown.is_empty() && !app.mods.is_empty() {
@@ -1507,6 +1547,7 @@ mod tests {
             author: author.into(),
             description: String::new(),
             game_version: game.into(),
+            requires: Vec::new(),
         }
     }
 

@@ -6,6 +6,9 @@
 //! is a hard link from `user-dropbox/` to the file in the library, or a copy when the game is on
 //! another drive, made and removed by `Deployment` like a zipped mod. Anything else in the game's
 //! folder, such as its own `README.txt`, is never touched.
+//!
+//! The library has the game's music folders (`game::MusicPlace`): `menu/` in the library is linked
+//! into `user-dropbox/menu/`. Each folder is a `Dropbox` of its own, with its own journal.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
@@ -15,7 +18,7 @@ use std::path::{Path, PathBuf};
 use crate::config;
 use crate::deploy::{Deployment, DesiredLink, Journal};
 use crate::error::{Error, Result};
-use crate::game;
+use crate::game::{self, MusicPlace};
 use crate::link::{self, LinkKind};
 use crate::sound;
 use crate::text;
@@ -41,11 +44,34 @@ pub struct UserFile {
     /// File name, which is how the game and the journal refer to it.
     pub name: String,
     pub kind: FileKind,
+    /// The folder it is in. A translation is always in `Anywhere`.
+    pub place: MusicPlace,
     /// The `Language` header for a translation; format and size for music, such as `WAV · 35.6 MB`.
     pub detail: String,
     pub state: FileState,
     /// The library file, or the game's own file when `InGame`.
     pub path: PathBuf,
+}
+
+impl UserFile {
+    /// What tells this file from every other: its lower case name, after its folder if it is in
+    /// one. A file name has no `/`, so the two can't be confused.
+    pub fn key(&self) -> String {
+        let name = self.name.to_lowercase();
+        match self.place.folder() {
+            Some(folder) => format!("{folder}/{name}"),
+            None => name,
+        }
+    }
+}
+
+/// Where a dropped file goes: over the library's file of that name, or else `Anywhere`.
+pub fn place_for_drop(listed: &[UserFile], file: &Path) -> MusicPlace {
+    let name = file_name(file).to_lowercase();
+    listed
+        .iter()
+        .find(|f| f.state != FileState::InGame && f.name.to_lowercase() == name)
+        .map_or(MusicPlace::Anywhere, |f| f.place)
 }
 
 /// A file copied into the library.
@@ -79,6 +105,7 @@ pub enum AddOutcome {
 }
 
 pub struct Dropbox {
+    place: MusicPlace,
     library: PathBuf,
     /// The game's `user-dropbox/`.
     in_game: PathBuf,
@@ -177,10 +204,49 @@ fn same_contents(a: &Path, b: &Path) -> Result<bool> {
 impl Dropbox {
     pub fn new(library: impl Into<PathBuf>, game_dir: &Path, journal: impl Into<PathBuf>) -> Self {
         Self {
+            place: MusicPlace::Anywhere,
             library: library.into(),
             in_game: game::translations_dir(game_dir),
             journal: journal.into(),
         }
+    }
+
+    /// This dropbox, which must be the `Anywhere` one, narrowed to the folder of `place`.
+    pub fn at(self, place: MusicPlace) -> Self {
+        let Some(folder) = place.folder() else {
+            return self;
+        };
+        Self {
+            place,
+            library: self.library.join(folder),
+            in_game: self.in_game.join(folder),
+            journal: self
+                .journal
+                .with_file_name(format!("deployed_music_{folder}.json")),
+        }
+    }
+
+    /// Refuses to change anything through a music folder that is a link to somewhere else.
+    fn check_folders(&self) -> Result<()> {
+        let Some(folder) = self.place.folder() else {
+            return Ok(());
+        };
+        match [&self.library, &self.in_game]
+            .into_iter()
+            .find(|dir| link::is_reparse_or_symlink(dir))
+        {
+            Some(dir) => Err(link::unsafe_path(dir.parent().unwrap_or(dir), folder)),
+            None => Ok(()),
+        }
+    }
+
+    /// The accepted files directly in `dir`. The music folders hold no translations.
+    fn accepted_in(&self, dir: &Path) -> Result<Vec<PathBuf>> {
+        let mut files = accepted_files(dir)?;
+        if self.place != MusicPlace::Anywhere {
+            files.retain(|f| kind_of(f) == Some(FileKind::Music));
+        }
+        Ok(files)
     }
 
     pub fn deployment(&self) -> Deployment {
@@ -218,13 +284,14 @@ impl Dropbox {
                     .or_insert_with(|| UserFile {
                         name,
                         kind,
+                        place: self.place,
                         detail,
                         state,
                         path,
                     });
             }
         };
-        for path in accepted_files(&self.in_game)? {
+        for path in self.accepted_in(&self.in_game)? {
             let name = file_name(&path);
             match journal.entries.get(&name) {
                 // Without the library file, the game's is the only one left.
@@ -234,7 +301,7 @@ impl Dropbox {
                 _ => add(name, FileState::InGame, path),
             }
         }
-        for path in accepted_files(&self.library)? {
+        for path in self.accepted_in(&self.library)? {
             add(file_name(&path), FileState::Off, path);
         }
         Ok(found.into_values().collect())
@@ -242,6 +309,7 @@ impl Dropbox {
 
     /// Switches a file on or off in the game. The game must not be running.
     pub fn set(&self, name: &str, on: bool) -> Result<()> {
+        self.check_folders()?;
         let library = link::child(&self.library, name)?;
         if on {
             if link::is_reparse_or_symlink(&library) {
@@ -263,6 +331,7 @@ impl Dropbox {
     /// Copies a file into the library. A file of the same name is replaced, which is how a newer
     /// translation or song is installed. Music is checked first, the way the game would take it.
     pub fn add(&self, file: &Path) -> Result<AddedFile> {
+        self.check_folders()?;
         if !file.is_file() {
             return Err(refuse(text::not_a_user_file(&file.display())));
         }
@@ -381,6 +450,7 @@ impl Dropbox {
 
     /// Takes a file out of the game and deletes it for good. The game must not be running.
     pub fn delete(&self, name: &str) -> Result<()> {
+        self.check_folders()?;
         let game = link::child(&self.in_game, name)?;
         let files = self.files(name)?;
         let dep = self.deployment();
@@ -393,12 +463,46 @@ impl Dropbox {
         files.iter().try_for_each(|p| link::delete_path(p))
     }
 
+    /// Moves a song to another folder, in the library and, if it is on, in the game. The game must
+    /// not be running.
+    pub fn move_song(&self, name: &str, to: &Self) -> Result<()> {
+        if self.place == to.place {
+            return Ok(());
+        }
+        self.check_folders()?;
+        to.check_folders()?;
+        let src = link::child(&self.library, name)?;
+        let dst = link::child(&to.library, name)?;
+        if link::is_reparse_or_symlink(&src) {
+            return Err(link::unsafe_path(&self.library, name));
+        }
+        let taken = |path: &Path| fs::symlink_metadata(path).is_ok();
+        if taken(&dst) || taken(&link::child(&to.in_game, name)?) {
+            return Err(refuse(text::song_already_there(name)));
+        }
+        let on = link::child(&self.in_game, name)?.is_file();
+        if on {
+            // Leaves a song that was only in the game in the library.
+            self.set(name, false)?;
+        }
+        let moved = fs::create_dir_all(&to.library).and_then(|()| fs::rename(&src, &dst));
+        if let Err(e) = moved {
+            if on {
+                self.set(name, true)?;
+            }
+            return Err(Error::io(&dst)(e));
+        }
+        if on { to.set(name, true) } else { Ok(()) }
+    }
+
     fn link(&self, name: &str, on: bool) -> Result<()> {
         self.apply(Some((name, on)))
     }
 
     /// Brings the game's folder to the files already linked, plus or minus `change`.
     fn apply(&self, change: Option<(&str, bool)>) -> Result<()> {
+        // First, because a folder that isn't there looks like one on another drive.
+        fs::create_dir_all(&self.in_game).map_err(Error::io(&self.in_game))?;
         let dep = self.deployment();
         let journal = dep.load_journal()?;
         let changed = change.map(|(name, _)| name);
@@ -430,7 +534,6 @@ impl Dropbox {
             .filter(|(n, e)| Some(n.as_str()) != changed && (!e.src.is_file() || !trusted(e)))
             .map(|(n, _)| game::entry_id(n).to_owned())
             .collect();
-        fs::create_dir_all(&self.in_game).map_err(Error::io(&self.in_game))?;
         let report = dep.sync(&desired, &orphaned)?;
         match report
             .apply

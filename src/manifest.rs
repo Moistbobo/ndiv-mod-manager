@@ -1,4 +1,5 @@
-use serde::{Deserialize, Serialize};
+use serde::{Deserialize, Deserializer, Serialize};
+use serde_json::Value;
 
 use crate::error::{Error, Result};
 use crate::game;
@@ -20,6 +21,25 @@ pub struct ModManifest {
     pub description: String,
     #[serde(default)]
     pub game_version: String,
+    /// The ids of the mods this one needs (0.7.10).
+    #[serde(default, deserialize_with = "ids")]
+    pub requires: Vec<String>,
+}
+
+/// A list of ids, or one id as a word, as the game takes it. Anything else is left out rather than
+/// refusing the mod.
+fn ids<'de, D: Deserializer<'de>>(de: D) -> std::result::Result<Vec<String>, D::Error> {
+    let listed = match Value::deserialize(de)? {
+        Value::Array(list) => list,
+        one => vec![one],
+    };
+    let mut ids: Vec<String> = Vec::new();
+    for id in listed.iter().filter_map(Value::as_str).map(str::trim) {
+        if !id.is_empty() && !ids.iter().any(|known| known == id) {
+            ids.push(id.to_owned());
+        }
+    }
+    Ok(ids)
 }
 
 impl ModManifest {
@@ -53,6 +73,24 @@ mod tests {
         .unwrap();
         assert_eq!(m.id, "a_b-1");
         assert_eq!(m.description, "");
+    }
+
+    #[test]
+    fn requires_is_a_list_or_one_word_and_never_refuses_a_mod() {
+        for (json, want) in [
+            (r#"["core","lib","core"]"#, &["core", "lib"][..]),
+            (r#""core""#, &["core"]),
+            (r#"[1,"core",null]"#, &["core"]),
+            ("{}", &[]),
+            ("null", &[]),
+        ] {
+            let text = format!(r#"{{"id":"a","name":"A","version":"1","requires":{json}}}"#);
+            assert_eq!(
+                ModManifest::parse(text.as_bytes()).unwrap().requires,
+                want,
+                "{json}"
+            );
+        }
     }
 
     #[test]

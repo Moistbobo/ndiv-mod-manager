@@ -59,6 +59,9 @@ change the **Mods folder**. Otherwise mods are kept in `store\` beside the exe.
 - **Right-click** a mod to edit it, show it in Explorer, or delete it.
 - **Filter** by name, version, game version, author, or all of them.
 - **Conflicts.** The manager warns you when two ticked mods replace the same game file.
+- **Mods that need other mods.** From game version 0.7.10 a mod can list the mods it needs
+  (`requires` in `mod.json`). Ticking it also ticks those, and unticking a mod also unticks the ones
+  that need it. **NEEDS A MOD** marks a ticked mod the game will skip; hover over it to see why.
 - **Mods using `override.cfg`.** If `override.cfg` beside the game loads a script from outside the
   game's `mods` folder, the Mods tab shows a caution that those mods aren't covered by the manager
   or the modding kit. Its button steps through **I understand**, **Really???**, **Truly???**, and
@@ -189,6 +192,9 @@ work the same way and need game version 0.7.6 or newer.
 - **Music:** drop an `.mp3`, `.ogg` (Vorbis only) or `.wav` file, up to 100 MB. A new song is copied
   in and switched on straight away. In the game, press `,` until it says MY MUSIC; `.` plays the next
   song.
+- **Where a song plays:** right-click a song and pick **Play in**: Anywhere, Title screen, Base or
+  Sorties. It moves to the `menu`, `base` or `combat` folder in your User Dropbox folder and the
+  game's. Needs game version 0.7.10 or newer.
 
 Each panel has its own filter, **All / Enabled / Disabled** switch, **Select All** / **Deselect All**,
 **Enable** / **Disable**, and right-click menu (show in Explorer, delete).
@@ -227,7 +233,7 @@ The manager doesn't change the game's own files. It adds and removes entries in 
 
 | Manager | Never Die in Vain |
 |---|---|
-| 0.4.1 | 0.7.9 and older. Adds alternate fire editing with a 3D point tool and firing-direction arrow, contact sheets, a Korean interface, and a caution for mods that use `override.cfg`. |
+| 0.4.1 | 0.7.10 and older. Adds alternate fire editing with a 3D point tool and firing-direction arrow, contact sheets, a Korean interface, and a caution for mods that use `override.cfg`. |
 | 0.3.1 | 0.7.8 and older. Saving a mod in the editor no longer changes its game version. |
 | 0.3.0 | 0.7.8 and older. Reads the 0.7.8 modding kit's higher limits, adds a Calibre card, and no longer warns that a two-handed gun lacks hand points on 0.7.8, where they are optional. |
 | 0.2.2 | 0.7.7 and older. Adds the balance score, model preview, playing a gun's sound files, overwriting defaults, setting a mod's game version on save, and zip mods under any file name. |
@@ -249,6 +255,7 @@ Everything sits beside the exe, so you can move the whole setup as one folder.
 | `custom_pilots\` | Pilots, unless you chose another folder |
 | `user_dropbox\` | Translations and music, unless you chose another folder |
 | `deployed.json`, `deployed_pilots.json`, `deployed_localizations.json` | The links the manager made (`deployed_localizations.json` covers both translations and music) |
+| `deployed_music_menu.json`, `deployed_music_base.json`, `deployed_music_combat.json` | The links to songs in the game's music folders |
 | `added.json` | When each item was first seen |
 | `edit_backups\` | The originals for **Restore original** |
 | `ndiv_mod_manager.log` | What the manager did |
@@ -323,6 +330,7 @@ the last release as notes, if that version has no release yet.
 | `equipment.rs` | Reading and saving gun and shield files |
 | `limits.rs` | Reading ranges and defaults from the modding kit |
 | `sound.rs` | Checking sound files |
+| `requires.rs` | Mods that need other mods |
 | `conflict.rs` | Files replaced by more than one mod |
 | `watch.rs` | Noticing new builds |
 | `config.rs`, `profiles.rs`, `added.rs` | Settings, profiles, and date added |
