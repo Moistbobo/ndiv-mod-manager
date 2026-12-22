@@ -486,7 +486,7 @@ fn size_in_mod(m: &StoreMod, rel: &str) -> Result<u64> {
                 path: m.path.clone(),
                 source,
             };
-            let mut zip = open_zip(&m.path)?;
+            let mut zip = archive::open(&m.path)?;
             let entry = zip.by_name(rel).map_err(zip_err)?;
             Ok(entry.size())
         }

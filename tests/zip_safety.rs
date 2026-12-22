@@ -164,7 +164,7 @@ fn hostile_paths_are_not_read() {
             "model: {bad}"
         );
         assert_eq!(
-            equipment::sound_bytes(&m, bad, &pending, None).unwrap(),
+            equipment::sound_bytes(&m, bad, &pending, None, None).unwrap(),
             None,
             "sound: {bad}"
         );

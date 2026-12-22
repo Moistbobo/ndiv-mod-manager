@@ -8,7 +8,6 @@ use crate::error::{Error, Result};
 use crate::text;
 
 pub(crate) const MAX_ENTRIES: usize = 10_000;
-pub(crate) const MAX_MODEL_BYTES: u64 = 128 * 1024 * 1024;
 
 /// A relative `/`-separated path that stays inside the mod's folder on every host.
 pub(crate) fn is_safe_name(name: &str) -> bool {
@@ -84,6 +83,7 @@ pub(crate) fn read_entry<R: Read>(
     })
 }
 
+#[cfg(test)]
 fn read_bounded<R: Read>(
     entry: &mut R,
     declared: u64,
