@@ -48,7 +48,8 @@ pub struct Texture {
 }
 
 /// Counts and sizes worth showing beside a model. Vertices are the source vertices, before
-/// primitives are expanded into the preview buffers.
+/// primitives are expanded into the preview buffers. Textures are every image in the file, not
+/// only the base colour ones the preview draws.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct ModelInfo {
     pub triangles: usize,
@@ -56,6 +57,10 @@ pub struct ModelInfo {
     pub primitives: usize,
     pub materials: usize,
     pub textures: usize,
+    /// GPU memory for every image as uncompressed RGBA with a full mip chain.
+    pub texture_bytes: u64,
+    /// The size of the vertex and index data, counting a shared buffer once.
+    pub geometry_bytes: u64,
     pub skins: usize,
     pub clips: usize,
 }
@@ -980,6 +985,8 @@ fn parse(bytes: &[u8]) -> Result<Asset, String> {
     let mut material_ids = BTreeSet::new();
     let mut skin_ids = BTreeSet::new();
     let mut source_vertices = 0_usize;
+    // Accessor index to its size, so instanced meshes are counted once.
+    let mut geometry = HashMap::new();
 
     let data = |b: buffer::Buffer| buffers.get(b.index()).map(|d| d.0.as_slice());
     let mut model = Model::default();
@@ -1038,6 +1045,12 @@ fn parse(bytes: &[u8]) -> Result<Asset, String> {
             let material = prim.material();
             material_ids.insert(material.index().unwrap_or(usize::MAX));
             source_vertices += count;
+            for accessor in prim.attributes().map(|(_, a)| a).chain(prim.indices()) {
+                geometry.insert(
+                    accessor.index(),
+                    (accessor.count() * accessor.size()) as u64,
+                );
+            }
             let pbr = material.pbr_metallic_roughness();
             let factor = Vec4::from(pbr.base_color_factor());
             let base = pbr.base_color_texture();
@@ -1144,7 +1157,12 @@ fn parse(bytes: &[u8]) -> Result<Asset, String> {
         vertices: source_vertices,
         primitives: model.parts.len(),
         materials: material_ids.len(),
-        textures: model.textures.len(),
+        textures: images.len(),
+        texture_bytes: images
+            .iter()
+            .map(|i| mip_chain_bytes(i.width, i.height))
+            .sum(),
+        geometry_bytes: geometry.values().sum(),
         skins: skin_ids.len(),
         clips: clips.len(),
     };
@@ -1153,6 +1171,18 @@ fn parse(bytes: &[u8]) -> Result<Asset, String> {
         primitives: rig_primitives,
     });
     Ok(Asset { model, rig })
+}
+
+fn mip_chain_bytes(mut width: u32, mut height: u32) -> u64 {
+    let mut total = 0;
+    loop {
+        total += u64::from(width) * u64::from(height) * 4;
+        if width <= 1 && height <= 1 {
+            return total;
+        }
+        width = (width / 2).max(1);
+        height = (height / 2).max(1);
+    }
 }
 
 fn read_clips<'a>(
@@ -1600,6 +1630,7 @@ mod tests {
         assert_eq!(m.info.triangles, 1);
         assert_eq!(m.info.vertices, 3);
         assert_eq!(m.info.materials, 1);
+        assert!(m.info.geometry_bytes > 0);
         assert_eq!(m.info.clips, 0);
     }
 

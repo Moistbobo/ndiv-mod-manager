@@ -180,7 +180,6 @@ pub fn generate(
     }
     let plan = plan_sheet(&asset);
     let model = &asset.model;
-    let file_len = request.source.byte_len().unwrap_or(request.fingerprint.len);
     let mut fit_half = Vec3::splat(1e-3);
     for pose in &plan.poses {
         let half = (Vec3::from(pose.max) - Vec3::from(pose.min)) / 2.0;
@@ -233,7 +232,6 @@ pub fn generate(
         &plan.tiles,
         &plan.subtitle,
         model,
-        file_len,
     );
     let rgba = canvas.rgba;
     let image = image::RgbaImage::from_raw(SHEET_W, SHEET_H, rgba)
@@ -260,7 +258,6 @@ fn draw_poster_text(
     tiles: &[TilePlan],
     subtitle: &str,
     model: &Model,
-    file_len: u64,
 ) {
     let content_w = (SHEET_W - MARGIN_X * 2) as f32;
     let file_name = request
@@ -344,49 +341,31 @@ fn draw_poster_text(
     canvas.stroke_rect(meta_x, META_TOP as i32, meta_w, META_H as i32, LINE);
     canvas.fill_rect(meta_x, META_TOP as i32, 3, META_H as i32, ACCENT);
 
-    let dims = (Vec3::from(model.max) - Vec3::from(model.min)).abs();
-    let dimension = format!("{:.2} x {:.2} x {:.2}", dims.x, dims.y, dims.z);
-    let columns: [(String, String, String, f32); 6] = [
+    let columns: [(String, String, String); 4] = [
         (
             text::sheet_triangles().to_uppercase(),
             commas(model.info.triangles),
             text::sheet_rendered().into(),
-            38.0,
-        ),
-        (
-            text::sheet_vertices().to_uppercase(),
-            commas(model.info.vertices),
-            text::sheet_source_vertices().into(),
-            38.0,
         ),
         (
             text::sheet_materials().to_uppercase(),
             commas(model.info.materials),
             text::sheet_primitives(model.info.primitives),
-            38.0,
         ),
         (
             text::sheet_textures().to_uppercase(),
             commas(model.info.textures),
-            text::sheet_images(model.info.textures),
-            38.0,
+            text::sheet_images().into(),
         ),
         (
-            text::sheet_dimensions().to_uppercase(),
-            dimension,
-            text::sheet_model_units().into(),
-            28.0,
-        ),
-        (
-            text::sheet_file().to_uppercase(),
-            bytes(file_len),
-            "GLB".into(),
-            36.0,
+            text::sheet_vram().to_uppercase(),
+            bytes(model.info.texture_bytes + model.info.geometry_bytes),
+            text::sheet_vram_note().into(),
         ),
     ];
-    let widths = [210.0_f32, 210.0, 210.0, 210.0, 444.0, 340.0];
+    let width = content_w / columns.len() as f32;
     let mut x = MARGIN_X as f32;
-    for (i, ((label, value, note, size), width)) in columns.iter().zip(widths).enumerate() {
+    for (i, (label, value, note)) in columns.iter().enumerate() {
         if i > 0 {
             canvas.fill_rect(
                 x.round() as i32,
@@ -413,7 +392,7 @@ fn draw_poster_text(
             value,
             cx,
             META_TOP as f32 + 76.0,
-            *size,
+            38.0,
             max_w,
             TEXT,
             false,
