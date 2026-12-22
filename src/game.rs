@@ -173,6 +173,27 @@ pub fn modding_kit_readme(game_dir: &Path) -> PathBuf {
 /// Reading it keeps the manager out of NDIV.exe and NDIV.pck.
 pub const CHANGELOG_FILE: &str = "CHANGELOG.txt";
 
+/// Where the game keeps its settings, among them the order of the MODS list. Only ever read.
+pub fn settings_file() -> Option<PathBuf> {
+    let appdata = std::env::var_os("APPDATA")?;
+    Some(Path::new(&appdata).join("Godot/app_userdata/NDIV/settings.cfg"))
+}
+
+/// The mod ids in the game's MODS list, top first, from the text of `settings.cfg`. Empty when it
+/// has none. MODDING.txt, "How overriding works": "Ticks and order are saved in
+/// `user://settings.cfg` under `[mods]`."
+pub fn mods_list_order(settings: &str) -> Vec<String> {
+    settings
+        .lines()
+        .map(str::trim)
+        .skip_while(|line| *line != "[mods]")
+        .skip(1)
+        .take_while(|line| !line.starts_with('['))
+        .find_map(|line| line.strip_prefix("order="))
+        .and_then(|list| serde_json::from_str(list).ok())
+        .unwrap_or_default()
+}
+
 /// The installed game version, such as `0.7.1`, from the changelog. `None` if it can't be read.
 pub fn installed_version(game_dir: &Path) -> Option<String> {
     let text = std::fs::read_to_string(game_dir.join(CHANGELOG_FILE)).ok()?;
@@ -256,6 +277,19 @@ pub fn launch_command(game_dir: &Path) -> std::process::Command {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_mods_list_order_is_read_from_its_own_section() {
+        let text = "[ai]\r\n\r\norder=[\"x\"]\r\n\r\n[mods]\r\n\r\nenabled=[\"b\"]\r\norder=[\"a\", \"b\"]\r\n";
+        assert_eq!(mods_list_order(text), ["a", "b"]);
+        for none in [
+            "",
+            "[mods]\nenabled=[]\n[menu]\norder=[\"x\"]",
+            "[mods]\norder=oops",
+        ] {
+            assert!(mods_list_order(none).is_empty(), "{none}");
+        }
+    }
 
     #[test]
     fn installed_version_is_the_first_changelog_heading() {

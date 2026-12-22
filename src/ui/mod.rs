@@ -1,6 +1,7 @@
 //! The window: top bar, mod list, side pane, status bar. Drawing only reads `App`; anything the
 //! user does comes back as an `Action` for `App::act` to carry out.
 
+mod conflicts;
 mod dropbox;
 mod editor;
 pub mod fonts;
@@ -25,7 +26,7 @@ use std::path::PathBuf;
 use eframe::egui::{self, Align, Align2, FontId, Layout, RichText, Sense, Stroke, vec2};
 use ndiv_mod_manager::added;
 use ndiv_mod_manager::config::{LanguageChoice, ThemeChoice};
-use ndiv_mod_manager::conflict::ConflictKind;
+use ndiv_mod_manager::conflict::{Conflict, ConflictKind};
 use ndiv_mod_manager::deploy;
 use ndiv_mod_manager::dropbox::{FileKind, FileState};
 use ndiv_mod_manager::equipment::ItemRef;
@@ -127,6 +128,9 @@ pub enum Action {
     ExternalInstallNext,
     OpenSettings,
     CloseSettings,
+    /// The popup that shows what each conflict overwrites.
+    OpenConflicts,
+    CloseConflicts,
 }
 
 const ROW_H: f32 = 26.0;
@@ -139,6 +143,9 @@ pub fn draw(app: &mut App, root: &mut egui::Ui) -> Vec<Action> {
     top_bar(app, root, &mut actions);
     if app.settings_open {
         settings(app, root, &mut actions);
+    }
+    if app.conflicts_open {
+        conflicts::dialog(app, root, &mut actions);
     }
     if app.pending_delete.is_some() {
         delete_dialog(app, root, &mut actions);
@@ -1074,6 +1081,7 @@ fn mod_list(app: &mut App, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
             .inner_margin(egui::Margin::symmetric(10, 8))
             .show(ui, |ui| external_install_notice(app, ui, actions));
     }
+    conflicts::warning(app, ui, actions);
 
     egui::Frame::new()
         .fill(pal.panel)
@@ -1463,7 +1471,8 @@ fn side_pane(app: &App, ui: &mut egui::Ui) {
                 ui.add_space(8.0);
             } else {
                 for (i, c) in conflicts.iter().enumerate() {
-                    let (rect, resp) = row(ui, i);
+                    // By name: the rows of the list above are keyed by number.
+                    let (rect, resp) = keyed_row(ui, i, (&c.path, c.keys.is_empty()));
                     let p = ui.painter();
                     let ids = c.mod_ids.join(", ");
                     let ids_g = p.layout_no_wrap(ids, FontId::proportional(11.5), pal.danger);
@@ -1480,11 +1489,11 @@ fn side_pane(app: &App, ui: &mut egui::Ui) {
                     .text(
                         rect.left_center() + vec2(10.0, 0.0),
                         Align2::LEFT_CENTER,
-                        &c.path,
+                        conflict_title(c),
                         FontId::monospace(11.5),
                         pal.text,
                     );
-                    resp.on_hover_text(text::lower_wins(&c.path));
+                    resp.on_hover_text(conflict_hover(c));
                 }
             }
 
@@ -1507,6 +1516,36 @@ fn side_pane(app: &App, ui: &mut egui::Ui) {
         });
 }
 
+/// The file, or for patches its name and what in it they both set. The hover has the whole path.
+fn conflict_title(c: &Conflict) -> String {
+    let name = c.path.rsplit('/').next().unwrap_or(&c.path);
+    match c.keys.as_slice() {
+        [] => c.path.clone(),
+        [only] => format!("{name} › {}", only.key),
+        [first, more @ ..] => format!("{name} › {} +{}", first.key, more.len()),
+    }
+}
+
+fn conflict_hover(c: &Conflict) -> String {
+    const MOST: usize = 12;
+    if c.keys.is_empty() {
+        return text::lower_wins(&c.path);
+    }
+    let mut keys: Vec<String> = c
+        .keys
+        .iter()
+        .take(MOST)
+        .map(|k| {
+            let ids: Vec<&str> = k.changes.iter().map(|(id, _)| id.as_str()).collect();
+            format!("{}: {}", k.key, ids.join(", "))
+        })
+        .collect();
+    if c.keys.len() > MOST {
+        keys.push(format!("+{}", c.keys.len() - MOST));
+    }
+    text::lower_patch_wins(&c.path, &keys.join("\n"))
+}
+
 fn help_lines(ui: &mut egui::Ui, lines: &[&str]) {
     let pal = Palette::of(ui);
     for line in lines {
@@ -1519,12 +1558,10 @@ fn help_lines(ui: &mut egui::Ui, lines: &[&str]) {
 }
 
 impl App {
-    pub(crate) fn game_conflicts(
-        &self,
-    ) -> impl Iterator<Item = &ndiv_mod_manager::conflict::Conflict> {
+    pub(crate) fn game_conflicts(&self) -> impl Iterator<Item = &Conflict> {
         self.conflicts
             .iter()
-            .filter(|c| c.kind == ConflictKind::GameFile)
+            .filter(|c| c.kind != ConflictKind::ImportCache)
     }
 
     fn conflicted_ids(&self) -> BTreeSet<String> {

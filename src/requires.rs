@@ -46,6 +46,24 @@ fn spread(start: &BTreeSet<String>, next: impl Fn(&str) -> Vec<String>) -> BTree
     &reached - start
 }
 
+/// The order the game loads mods in, from its MODS list: the list, with what each mod needs moved up
+/// to just above it.
+pub fn load_order(mods: &[&ModManifest], listed: &[String]) -> Vec<String> {
+    let mut order: Vec<String> = Vec::new();
+    for id in listed {
+        let needs = needs_of(mods, &BTreeSet::from([id.clone()]));
+        // Deepest first: what a need needs comes before it.
+        let mut above: Vec<&String> = listed.iter().filter(|l| needs.contains(*l)).collect();
+        above.sort_by_key(|need| needs_of(mods, &BTreeSet::from([(*need).clone()])).len());
+        for id in above.into_iter().chain([id]) {
+            if !order.contains(id) {
+                order.push(id.clone());
+            }
+        }
+    }
+    order
+}
+
 /// The switched-on mods the game will skip, each with the needs that won't load. `in_game` are the
 /// mods the player put in the game's folder by hand.
 pub fn unmet(
@@ -123,6 +141,25 @@ mod tests {
         assert!(unmet(&all, &set(&["core", "lib", "gun"]), &set(&[])).is_empty());
         // A mod that is off is no problem.
         assert!(unmet(&all, &set(&[]), &set(&[])).is_empty());
+    }
+
+    #[test]
+    fn needs_load_just_above_the_mod_that_needs_them() {
+        let all = [
+            m("core", "[]"),
+            m("lib", r#"["core"]"#),
+            m("gun", r#"["lib"]"#),
+        ];
+        let all: Vec<&ModManifest> = all.iter().collect();
+        let order = |listed: &[&str]| {
+            let listed: Vec<String> = listed.iter().map(|s| s.to_string()).collect();
+            load_order(&all, &listed)
+        };
+        assert_eq!(
+            order(&["x", "gun", "y", "lib", "core"]),
+            ["x", "core", "lib", "gun", "y"]
+        );
+        assert_eq!(order(&["core", "x", "gun"]), ["core", "x", "gun"]);
     }
 
     #[test]

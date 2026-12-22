@@ -133,6 +133,9 @@ struct App {
     store: Store,
     mods: Vec<StoreMod>,
     conflicts: Vec<Conflict>,
+    conflicts_open: bool,
+    /// Mod ids in the order the game loads them, as far as its MODS list has them.
+    load_order: Vec<String>,
     pilot_list: Vec<Pilot>,
     /// `None` when added.json could not be read, so that it is not overwritten.
     added: Option<Added>,
@@ -251,6 +254,8 @@ impl App {
             profile_dialog: None,
             mods: Vec::new(),
             conflicts: Vec::new(),
+            conflicts_open: false,
+            load_order: Vec::new(),
             pilot_list: Vec::new(),
             added,
             messages: Vec::new(),
@@ -438,12 +443,20 @@ impl App {
             Ok(c) => self.conflicts = c,
             Err(e) => self.fail(e),
         }
+        self.refresh_load_order();
         self.refresh_deployed();
         self.refresh_unmet();
         self.refresh_pilots();
         self.refresh_user_files();
         self.check_external_install_notice();
         self.sync_editor();
+    }
+
+    fn refresh_load_order(&mut self) {
+        let settings = game::settings_file().and_then(|path| std::fs::read_to_string(path).ok());
+        let listed = game::mods_list_order(&settings.unwrap_or_default());
+        let mods: Vec<&ModManifest> = self.mods.iter().map(|m| &m.manifest).collect();
+        self.load_order = requires::load_order(&mods, &listed);
     }
 
     fn refresh_unmet(&mut self) {
@@ -831,6 +844,7 @@ impl App {
             && !self.pending_launch
             && self.profile_dialog.is_none()
             && !self.settings_open
+            && !self.conflicts_open
     }
 
     fn undo_item(&mut self) {
@@ -1620,6 +1634,12 @@ impl App {
             }
             Action::OpenSettings => self.settings_open = true,
             Action::CloseSettings => self.settings_open = false,
+            Action::OpenConflicts => {
+                // The order may have been changed in the game since the last refresh.
+                self.refresh_load_order();
+                self.conflicts_open = true;
+            }
+            Action::CloseConflicts => self.conflicts_open = false,
         }
     }
 

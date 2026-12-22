@@ -172,6 +172,14 @@ fixed! {
     drop_mod: "Drop a .zip or mod folder onto this window to add one.", "将 .zip 或模组文件夹拖到此窗口即可添加。", "將 .zip 或模組資料夾拖到此視窗即可新增。", ".zip かMODフォルダーをこのウィンドウにドロップすると追加できます。", ".zip 또는 모드 폴더를 이 창에 끌어다 놓으면 추가됩니다.";
     badge_needs: "NEEDS A MOD", "缺少依赖", "缺少相依模組", "必要MODなし", "필요 모드 없음";
     badge_waiting: "WAITING", "等待中", "等待中", "待機中", "대기 중";
+    badge_used: "USED", "生效", "生效", "使用", "사용됨";
+    badge_overwritten: "OVERWRITTEN", "被覆盖", "被覆寫", "上書き", "덮어씀";
+    badge_partly_overwritten: "PARTLY OVERWRITTEN", "部分被覆盖", "部分被覆寫", "一部上書き", "일부 덮어씀";
+    conflicts_details: "Show details", "查看详情", "檢視詳細資訊", "詳細を表示", "자세히 보기";
+    conflicts_order_known: "Mods are in load order. To make a mod win, move it lower in the game's MODS menu, then restart the game.", "模组按加载顺序排列。要让某个模组生效，请在游戏的 MODS 菜单中将其下移，然后重启游戏。", "模組依載入順序排列。要讓某個模組生效，請在遊戲的 MODS 選單中將其下移，然後重新啟動遊戲。", "MODは読み込み順に並んでいます。優先したいMODは、ゲームの MODS メニューで下に移動してからゲームを再起動してください。", "모드는 로드 순서대로 표시됩니다. 우선할 모드를 게임의 MODS 메뉴에서 아래로 옮긴 다음 게임을 다시 시작하세요.";
+    conflicts_order_unknown: "Some of these mods are not in the game's MODS list yet, so which one wins is not known. It will be the lowest one.", "部分模组尚未出现在游戏的 MODS 列表中，因此还不知道哪个会生效。最靠下的模组会生效。", "部分模組尚未出現在遊戲的 MODS 清單中，因此還不知道哪個會生效。最下方的模組會生效。", "まだゲームの MODS 一覧にないMODがあるため、どれが優先されるかは不明です。一番下のMODが優先されます。", "아직 게임의 MODS 목록에 없는 모드가 있어 어느 모드가 우선할지 알 수 없습니다. 가장 아래에 있는 모드가 우선합니다.";
+    whole_file: "whole file", "整个文件", "整個檔案", "ファイル全体", "전체 파일";
+    patch_removed: "removed", "已移除", "已移除", "削除", "제거됨";
     badge_conflict: "CONFLICT", "冲突", "衝突", "競合", "충돌";
     no_description: "(no description)", "（无描述）", "（無說明）", "（説明なし）", "(설명 없음)";
     no_mod_match: "No mods match the filter.", "没有符合筛选条件的模组。", "沒有符合篩選條件的模組。", "条件に合うMODはありません。", "필터와 일치하는 모드가 없습니다.";
@@ -533,6 +541,8 @@ filled! {
     selected(n: usize): "{n} selected", "已选 {n} 项", "已選 {n} 項", "{n} 件選択中", "{n}개 선택됨";
     mod_hover(description: &str, id: &str, version: &str, game: &str): "{description}\n\nid: {id}   version: {version}   made for game version: {game}", "{description}\n\nid：{id}   版本：{version}   适用游戏版本：{game}", "{description}\n\nid：{id}   版本：{version}   適用遊戲版本：{game}", "{description}\n\nid：{id}   バージョン：{version}   対応ゲームバージョン：{game}", "{description}\n\nid: {id}   버전: {version}   대상 게임 버전: {game}";
     linked_count(n: usize): "{n} linked", "已链接 {n} 个", "已連結 {n} 個", "{n} 件リンク中", "{n}개 링크됨";
+    conflicts_warning(n: usize, s: &str): "⚠ {n} conflict{s} between ticked mods. Some of their changes will be overwritten.", "⚠ 已勾选的模组之间有 {n} 个冲突，部分更改会被覆盖。", "⚠ 已勾選的模組之間有 {n} 個衝突，部分變更會被覆寫。", "⚠ チェックしたMODの間に競合が {n} 件あります。一部の変更は上書きされます。", "⚠ 체크한 모드 사이에 충돌이 {n}개 있습니다. 일부 변경 사항이 덮어써집니다.";
+    lower_patch_wins(path: &str, keys: &str): "{path}\nMore than one mod's patch sets these. The mod lower in the game's MODS list wins:\n\n{keys}", "{path}\n多个模组的补丁设置了以下项目。以游戏 MODS 列表中靠下的模组为准：\n\n{keys}", "{path}\n多個模組的修補檔設定了以下項目。以遊戲 MODS 清單中較下方的模組為準：\n\n{keys}", "{path}\n複数のMODのパッチが次の項目を設定しています。ゲームの MODS 一覧で下にあるMODが優先されます：\n\n{keys}", "{path}\n여러 모드의 패치가 다음 항목을 설정합니다. 게임의 MODS 목록에서 아래에 있는 모드가 우선합니다:\n\n{keys}";
     lower_wins(path: &str): "{path}\nThe mod lower in the game's MODS list wins this file.", "{path}\n游戏 MODS 列表中靠下的模组决定此文件。", "{path}\n遊戲 MODS 清單中較下方的模組決定此檔案。", "{path}\nゲームの MODS 一覧で下にあるMODのファイルが使われます。", "{path}\n게임의 MODS 목록에서 아래에 있는 모드가 이 파일을 결정합니다.";
     rename_title(name: &str): "Rename {name}", "重命名 {name}", "重新命名 {name}", "{name} の名前を変更", "{name} 이름 바꾸기";
     delete_profile_q(name: &str): "Delete the profile {name}?", "删除配置档 {name}？", "刪除設定檔 {name}？", "プロファイル {name} を削除しますか？", "프로필 {name}을(를) 삭제할까요?";
