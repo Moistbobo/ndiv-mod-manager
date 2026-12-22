@@ -918,10 +918,11 @@ impl App {
         };
         let name = open.doc.sound(key).unwrap_or_default().to_owned();
         let game_dir = self.config.game_dir.as_deref();
-        let played = equipment::sound_bytes(m, &name, &open.sounds, game_dir)
+        let max_megabytes = self.limits.as_ref().map(|l| l.sound_megabytes);
+        let played = equipment::sound_bytes(m, &name, &open.sounds, game_dir, max_megabytes)
             .map_err(|e| e.to_string())
             .and_then(|bytes| bytes.ok_or_else(|| text::sound_missing().to_owned()))
-            .and_then(|bytes| sound::read(&name.to_ascii_lowercase(), &bytes))
+            .and_then(|bytes| sound::read(&name.to_ascii_lowercase(), &bytes, max_megabytes))
             .and_then(|pcm| self.player.play(item, key, name.clone(), pcm));
         if let Err(why) = played {
             self.fail(text::sound_refused(&name, &why));

@@ -7,10 +7,11 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use crate::archive;
+use crate::bounded;
 use crate::error::{Error, Result};
 use crate::game;
 use crate::link::{copy_dir, delete_path};
-use crate::manifest::ModManifest;
+use crate::manifest::{MAX_MANIFEST_BYTES, ModManifest};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ModKind {
@@ -90,12 +91,25 @@ pub fn read_manifest(path: &Path) -> Result<(ModManifest, ModKind)> {
         path: path.to_path_buf(),
         reason: reason.into(),
     };
+    let max_bytes = MAX_MANIFEST_BYTES as u64;
     if path.is_dir() {
         let file = path.join(game::MANIFEST_FILE);
         if !file.is_file() {
             return Err(not_a_mod(text::no_mod_json_folder()));
         }
-        let bytes = fs::read(&file).map_err(Error::io(&file))?;
+        let bytes = bounded::read_file(&file, max_bytes).map_err(|source| {
+            if bounded::is_too_large(&source) {
+                Error::TooLarge {
+                    path: file.clone(),
+                    max_bytes,
+                }
+            } else {
+                Error::Io {
+                    path: file.clone(),
+                    source,
+                }
+            }
+        })?;
         return Ok((ModManifest::parse(&bytes)?, ModKind::Folder));
     }
     let is_zip = path
@@ -108,18 +122,24 @@ pub fn read_manifest(path: &Path) -> Result<(ModManifest, ModKind)> {
     let mut entry = zip
         .by_name(game::MANIFEST_FILE)
         .map_err(|_| not_a_mod(text::no_mod_json_zip()))?;
-    let bytes =
-        archive::read_entry(&mut entry, archive::MAX_MANIFEST_BYTES).map_err(
-            |error| match error {
-                archive::ReadError::TooBig { .. } => {
-                    let reason =
-                        text::mod_json_too_big(archive::megabytes(archive::MAX_MANIFEST_BYTES));
-                    not_a_mod(&reason)
-                }
-                archive::ReadError::NotAFile => not_a_mod(text::no_mod_json_zip()),
-                other => other.into_error(path, game::MANIFEST_FILE),
-            },
-        )?;
+    let bytes = match archive::read_entry(&mut entry, max_bytes) {
+        Ok(bytes) => bytes,
+        Err(archive::ReadError::TooBig { .. }) => {
+            return Err(Error::TooLarge {
+                path: path.to_path_buf(),
+                max_bytes,
+            });
+        }
+        Err(archive::ReadError::NotAFile) => {
+            return Err(not_a_mod(text::no_mod_json_zip()));
+        }
+        Err(archive::ReadError::Io(source)) => {
+            return Err(Error::Io {
+                path: path.to_path_buf(),
+                source,
+            });
+        }
+    };
     Ok((ModManifest::parse(&bytes)?, ModKind::Zip))
 }
 
@@ -307,6 +327,45 @@ mod tests {
             scan.mods[1].list_files().unwrap(),
             vec!["data/b.json".to_string(), "mod.json".to_string()]
         );
+    }
+
+    #[test]
+    fn oversized_or_truncated_manifests_are_refused_without_panicking() {
+        let t = tempfile::tempdir().unwrap();
+        let big = vec![b' '; MAX_MANIFEST_BYTES + 1];
+
+        let folder = t.path().join("bigfolder");
+        fs::create_dir_all(&folder).unwrap();
+        fs::write(folder.join("mod.json"), &big).unwrap();
+        assert!(matches!(
+            read_manifest(&folder),
+            Err(Error::TooLarge { max_bytes, .. }) if max_bytes == MAX_MANIFEST_BYTES as u64
+        ));
+
+        let cut = t.path().join("cut");
+        fs::create_dir_all(&cut).unwrap();
+        fs::write(cut.join("mod.json"), br#"{"id":"a","name":"A""#).unwrap();
+        assert!(matches!(read_manifest(&cut), Err(Error::Manifest(_))));
+
+        let write_zip = |path: &Path, body: &[u8]| {
+            let mut z = zip::ZipWriter::new(fs::File::create(path).unwrap());
+            z.start_file("mod.json", zip::write::SimpleFileOptions::default())
+                .unwrap();
+            std::io::Write::write_all(&mut z, body).unwrap();
+            z.finish().unwrap();
+        };
+        let big_zip = t.path().join("big.zip");
+        write_zip(&big_zip, &big);
+        assert!(matches!(
+            read_manifest(&big_zip),
+            Err(Error::TooLarge { max_bytes, .. }) if max_bytes == MAX_MANIFEST_BYTES as u64
+        ));
+        let cut_zip = t.path().join("cut.zip");
+        write_zip(&cut_zip, br#"{"id":"#);
+
+        let scan = Store::new(t.path()).scan().unwrap();
+        assert!(scan.mods.is_empty());
+        assert_eq!(scan.problems.len(), 4);
     }
 
     #[test]

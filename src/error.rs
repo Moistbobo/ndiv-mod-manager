@@ -55,6 +55,8 @@ pub enum Error {
     UserFile(String),
     #[error("{}", text::err_changed_on_disk(.path.display().to_string(), .file.to_string()))]
     ChangedOnDisk { path: PathBuf, file: String },
+    #[error("{}", text::err_too_large(.path.display().to_string(), .max_bytes.to_string()))]
+    TooLarge { path: PathBuf, max_bytes: u64 },
     #[error("{}", text::game_not_found())]
     GameNotFound,
 }

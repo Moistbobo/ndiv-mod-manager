@@ -12,7 +12,8 @@ use ndiv_mod_manager::equipment::{
 use ndiv_mod_manager::limits::{Limits, StatLimit};
 use ndiv_mod_manager::model::Source;
 use ndiv_mod_manager::score::score;
-use ndiv_mod_manager::store::{Store, StoreMod};
+use ndiv_mod_manager::sound;
+use ndiv_mod_manager::store::{ModKind, Store, StoreMod};
 
 const GUN: &str = "data/equipment/guns/g.json";
 const ORIGINAL: &[u8] = br#"{"name":"G","points":{"muzzle":[0,1.5,-18.98]},"future":{"x":1},"stats":{"rate":20,"dmg":8.0}}"#;
@@ -75,6 +76,55 @@ fn with_rate(bytes: &[u8], rate: f64) -> Vec<u8> {
     let mut doc = Document::parse(bytes).unwrap();
     doc.set_stat(&STATS[0], Some(rate));
     doc.to_bytes()
+}
+
+#[test]
+fn truncated_and_oversized_item_files_are_refused_without_panicking() {
+    for bad in [
+        &br#"{"name":"G","stats":{"rate":"#[..],
+        &b"[]"[..],
+        &br#"{"name":"G""#[..],
+    ] {
+        assert!(
+            Document::parse(bad).is_err(),
+            "{}",
+            String::from_utf8_lossy(bad)
+        );
+    }
+    let deep = format!(r#"{{"x":{}{}}}"#, "[".repeat(1000), "]".repeat(1000));
+    assert!(Document::parse(deep.as_bytes()).is_err());
+
+    let big = vec![b' '; equipment::MAX_ITEM_BYTES as usize + 1];
+    assert!(Document::parse(&big).is_err());
+
+    let f = fixture();
+    let (folder, _) = f.get("foldermod");
+    fs::write(folder.path.join(GUN), &big).unwrap();
+    assert!(matches!(
+        equipment::read(&folder, GUN),
+        Err(Error::TooLarge { max_bytes, .. }) if max_bytes == equipment::MAX_ITEM_BYTES
+    ));
+
+    let (base, _) = f.get("zipmod");
+    let path = f.tmp.path().join("bigitem.zip");
+    let mut z = zip::ZipWriter::new(fs::File::create(&path).unwrap());
+    let opts = zip::write::SimpleFileOptions::default();
+    let manifest = manifest("bigitem");
+    for (name, bytes) in [("mod.json", manifest.as_bytes()), (GUN, &big[..])] {
+        z.start_file(name, opts).unwrap();
+        z.write_all(bytes).unwrap();
+    }
+    z.finish().unwrap();
+    let m = StoreMod {
+        manifest: base.manifest,
+        kind: ModKind::Zip,
+        path,
+    };
+    assert!(matches!(
+        equipment::read(&m, GUN),
+        Err(Error::TooLarge { max_bytes, .. }) if max_bytes == equipment::MAX_ITEM_BYTES
+    ));
+    assert_eq!(equipment::items(&m).unwrap().len(), 1);
 }
 
 #[test]
@@ -451,8 +501,9 @@ fn a_sound_is_read_from_the_unsaved_picks_then_the_mod_then_the_kit() {
     for id in ["zipmod", "foldermod"] {
         let (m, item) = f.get(id);
         let pending = PendingSounds::from([(item.rel.clone(), Rc::new(b"picked".to_vec()))]);
-        let find =
-            |sound: &str, pending| equipment::sound_bytes(&m, sound, pending, Some(&game)).unwrap();
+        let find = |sound: &str, pending| {
+            equipment::sound_bytes(&m, sound, pending, Some(&game), None).unwrap()
+        };
         let own = format!("res://{}", item.rel);
         let saved = PendingSounds::new();
         assert_eq!(find(&own, &pending), Some(b"picked".to_vec()));
@@ -469,6 +520,28 @@ fn a_sound_is_read_from_the_unsaved_picks_then_the_mod_then_the_kit() {
         ] {
             assert_eq!(find(none, &pending), None, "{id}: {none}");
         }
+    }
+}
+
+#[test]
+fn an_oversized_sound_in_the_mod_or_picks_is_refused_before_it_is_read() {
+    let f = fixture();
+    for id in ["zipmod", "foldermod"] {
+        let (m, _) = f.get(id);
+        let rel = format!("res://{GUN}");
+        let pending = PendingSounds::from([(GUN.to_owned(), Rc::new(b"one".to_vec()))]);
+        assert!(matches!(
+            equipment::sound_bytes(&m, &rel, &pending, None, Some(0)),
+            Err(Error::UserFile(why)) if why == sound::too_big_message(3, Some(0))
+        ));
+        assert!(matches!(
+            equipment::sound_bytes(&m, &rel, &none(), None, Some(0)),
+            Err(Error::UserFile(_))
+        ));
+        assert_eq!(
+            equipment::sound_bytes(&m, &rel, &pending, None, None).unwrap(),
+            Some(b"one".to_vec())
+        );
     }
 }
 

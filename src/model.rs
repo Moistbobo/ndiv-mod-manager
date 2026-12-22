@@ -3,6 +3,7 @@
 //! texture but the base color are left out.
 
 use crate::archive;
+use crate::bounded;
 use crate::text;
 use std::collections::{BTreeSet, HashMap};
 use std::path::{Path, PathBuf};
@@ -13,6 +14,9 @@ use glam::{Mat3, Mat4, Quat, Vec3, Vec4};
 use gltf::animation::util::ReadOutputs;
 use gltf::animation::{Interpolation, Property};
 use gltf::{buffer, image, material::AlphaMode, mesh::Mode};
+
+/// The largest `.glb` the preview and contact sheets read.
+pub const MAX_MODEL_BYTES: u64 = 64 * 1024 * 1024;
 
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Vertex {
@@ -110,15 +114,21 @@ impl Source {
                 let mut archive_file = archive::open(zip).ok()?;
                 let entry = archive_file.by_name(entry).ok()?;
                 let size = entry.size();
-                (entry.is_file() && size <= archive::MAX_MODEL_BYTES).then_some(size)
+                (entry.is_file() && size <= MAX_MODEL_BYTES).then_some(size)
             }
         }
     }
 
     fn read(&self) -> Result<Vec<u8>, String> {
-        let err = |e: &dyn std::fmt::Display| e.to_string();
+        let too_large = |e: std::io::Error| {
+            if bounded::is_too_large(&e) {
+                text::model_too_large().to_owned()
+            } else {
+                e.to_string()
+            }
+        };
         match self {
-            Source::File(path) => std::fs::read(path).map_err(|e| err(&e)),
+            Source::File(path) => bounded::read_file(path, MAX_MODEL_BYTES).map_err(too_large),
             Source::Zipped { zip, entry } => {
                 if !archive::is_safe_name(entry) {
                     return Err(crate::error::Error::UnsafePath {
@@ -127,10 +137,13 @@ impl Source {
                     }
                     .to_string());
                 }
+                let err = |e: &dyn std::fmt::Display| e.to_string();
                 let mut archive_file = archive::open(zip).map_err(|e| err(&e))?;
                 let mut file = archive_file.by_name(entry).map_err(|e| err(&e))?;
-                archive::read_entry(&mut file, archive::MAX_MODEL_BYTES)
-                    .map_err(|e| e.into_error(zip, entry).to_string())
+                archive::read_entry(&mut file, MAX_MODEL_BYTES).map_err(|error| match error {
+                    archive::ReadError::TooBig { .. } => text::model_too_large().to_owned(),
+                    other => other.into_error(zip, entry).to_string(),
+                })
             }
         }
     }
@@ -580,8 +593,14 @@ pub fn load_animation_library(path: &Path) -> Result<AnimationLibrary, String> {
     {
         return hit.clone();
     }
-    let result = std::fs::read(path)
-        .map_err(|e| e.to_string())
+    let result = bounded::read_file(path, MAX_MODEL_BYTES)
+        .map_err(|e| {
+            if bounded::is_too_large(&e) {
+                text::model_too_large().to_owned()
+            } else {
+                e.to_string()
+            }
+        })
         .and_then(|bytes| {
             std::panic::catch_unwind(|| parse_library(&bytes))
                 .unwrap_or_else(|_| Err(text::model_damaged().into()))
@@ -594,6 +613,9 @@ pub fn load_animation_library(path: &Path) -> Result<AnimationLibrary, String> {
 }
 
 fn parse_library(bytes: &[u8]) -> Result<AnimationLibrary, String> {
+    if bytes.len() as u64 > MAX_MODEL_BYTES {
+        return Err(text::model_too_large().into());
+    }
     if !bytes.starts_with(b"glTF") {
         return Err(text::not_glb().into());
     }
@@ -770,6 +792,9 @@ fn lerp(a: [f32; 4], b: [f32; 4], t: f32) -> [f32; 4] {
 }
 
 fn parse(bytes: &[u8]) -> Result<Asset, String> {
+    if bytes.len() as u64 > MAX_MODEL_BYTES {
+        return Err(text::model_too_large().into());
+    }
     // Without this the parser reads anything else as JSON, and says so in those terms.
     if !bytes.starts_with(b"glTF") {
         return Err(text::not_glb().into());
@@ -1108,7 +1133,7 @@ fn rgba(data: &image::Data) -> Option<Texture> {
 
 #[cfg(test)]
 mod tests {
-    use std::io::Write;
+    use std::io::{Read, Write};
 
     use super::*;
 
@@ -1518,5 +1543,114 @@ mod tests {
         assert!(load_bytes("a.glb", b"model").is_err());
         let whole = glb("", false);
         assert!(load_bytes("a.glb", &whole[..whole.len() - 40]).is_err());
+    }
+
+    #[test]
+    fn truncated_and_corrupted_models_are_clean_errors() {
+        let whole = glb("", false);
+        for cut in (0..whole.len()).step_by(5) {
+            assert!(
+                load_bytes("cut.glb", &whole[..cut]).is_err(),
+                "cut at {cut}"
+            );
+        }
+        let mut bad_version = whole.clone();
+        bad_version[4] = 1;
+        let mut bad_chunk = whole.clone();
+        bad_chunk[16..20].copy_from_slice(b"JUNK");
+        let mut bad_json_len = whole.clone();
+        bad_json_len[12..16].copy_from_slice(&u32::MAX.to_le_bytes());
+        for (name, bytes) in [
+            ("version.glb", bad_version),
+            ("chunk.glb", bad_chunk),
+            ("len.glb", bad_json_len),
+        ] {
+            assert!(load_bytes(name, &bytes).is_err(), "{name}");
+        }
+    }
+
+    #[test]
+    fn oversized_models_and_libraries_are_refused_before_parsing() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("big.glb");
+        let file = std::fs::File::create(&path).unwrap();
+        file.set_len(MAX_MODEL_BYTES + 1).unwrap();
+        drop(file);
+        assert_eq!(
+            load(&Source::File(path.clone())).unwrap_err(),
+            text::model_too_large()
+        );
+        assert_eq!(
+            load_animation_library(&path).unwrap_err(),
+            text::model_too_large()
+        );
+
+        let zip_path = dir.path().join("big.zip");
+        let mut z = zip::ZipWriter::new(std::fs::File::create(&zip_path).unwrap());
+        z.start_file("model.glb", zip::write::SimpleFileOptions::default())
+            .unwrap();
+        let mut zeros = std::io::repeat(0_u8).take(MAX_MODEL_BYTES + 1);
+        std::io::copy(&mut zeros, &mut z).unwrap();
+        z.finish().unwrap();
+        let source = Source::Zipped {
+            zip: zip_path,
+            entry: "model.glb".into(),
+        };
+        assert_eq!(load(&source).unwrap_err(), text::model_too_large());
+    }
+
+    fn crc32(bytes: &[u8]) -> u32 {
+        let mut crc = 0xffff_ffff_u32;
+        for &byte in bytes {
+            crc ^= u32::from(byte);
+            for _ in 0..8 {
+                let mask = (crc & 1).wrapping_neg();
+                crc = (crc >> 1) ^ (0xedb8_8320 & mask);
+            }
+        }
+        !crc
+    }
+
+    fn chunk(kind: &[u8; 4], data: &[u8]) -> Vec<u8> {
+        let mut out = (data.len() as u32).to_be_bytes().to_vec();
+        out.extend(kind);
+        out.extend(data);
+        out.extend(crc32(&out[4..]).to_be_bytes());
+        out
+    }
+
+    fn huge_png() -> Vec<u8> {
+        let mut ihdr = 0xffff_u32.to_be_bytes().to_vec();
+        ihdr.extend(0xffff_u32.to_be_bytes());
+        ihdr.extend([8, 6, 0, 0, 0]);
+        let mut png = b"\x89PNG\r\n\x1a\n".to_vec();
+        png.extend(chunk(b"IHDR", &ihdr));
+        png.extend(chunk(b"IDAT", &[]));
+        png.extend(chunk(b"IEND", &[]));
+        png
+    }
+
+    fn glb_with_image(png: &[u8]) -> Vec<u8> {
+        let mut bin = Bin::new();
+        let positions = bin.floats(&[0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0, 0.0], 3, "VEC3");
+        bin.accessors[positions] =
+            bin.accessors[positions].replace("}", r#","min":[0,0,0],"max":[1,1,0]}"#);
+        let image = bin.view(png);
+        let body = format!(
+            r#""scenes":[{{"nodes":[0]}}],
+            "nodes":[{{"mesh":0}}],
+            "materials":[{{"pbrMetallicRoughness":{{"baseColorTexture":{{"index":0}}}}}}],
+            "textures":[{{"source":0}}],
+            "images":[{{"bufferView":{image},"mimeType":"image/png"}}],
+            "meshes":[{{"primitives":[{{"attributes":{{"POSITION":{positions}}},"material":0}}]}}]"#
+        );
+        bin.wrap(&body)
+    }
+
+    #[test]
+    fn an_embedded_image_with_huge_dimensions_is_refused() {
+        let bytes = glb_with_image(&huge_png());
+        let err = load_bytes("huge.glb", &bytes).unwrap_err();
+        assert!(err.to_lowercase().contains("limit"), "{err}");
     }
 }

@@ -439,6 +439,7 @@ fixed! {
     not_json_object: "the file is not a JSON object", "文件不是 JSON 对象", "檔案不是 JSON 物件", "ファイルがJSONオブジェクトではありません", "파일이 JSON 객체가 아닙니다";
     not_sound_type: "it is not an .ogg, .wav or .mp3 file", "它不是 .ogg、.wav 或 .mp3 文件", "它不是 .ogg、.wav 或 .mp3 檔案", ".ogg、.wav、.mp3 のいずれでもありません", ".ogg, .wav 또는 .mp3 파일이 아닙니다";
     damaged_audio: "it is damaged, or not audio at all", "文件已损坏或根本不是音频", "檔案已損毀或根本不是音訊", "壊れているか、音声ファイルではありません", "손상되었거나 오디오가 아닙니다";
+    sound_too_long: "the sound is too long to decode", "音频过长，无法解码", "音訊過長，無法解碼", "音声が長すぎてデコードできません", "오디오가 너무 길어 디코딩할 수 없습니다";
     no_audio: "no audio in it", "其中没有音频", "其中沒有音訊", "音声が入っていません", "오디오가 들어 있지 않습니다";
     bad_codec: "the game can't play its codec (an .ogg must be Vorbis, not Opus)", "游戏无法播放其编码（.ogg 必须是 Vorbis，不能是 Opus）", "遊戲無法播放其編碼（.ogg 必須是 Vorbis，不能是 Opus）", "ゲームが再生できないコーデックです（.ogg は Opus ではなく Vorbis にしてください）", "게임이 이 코덱을 재생할 수 없습니다(.ogg는 Opus가 아닌 Vorbis여야 함)";
     game_not_found: "NDIV game folder not found", "未找到 NDIV 游戏文件夹", "找不到 NDIV 遊戲資料夾", "NDIV のゲームフォルダーが見つかりません", "NDIV 게임 폴더를 찾을 수 없습니다";
@@ -572,6 +573,7 @@ filled! {
     wrong_contents(extension: &str): "its contents are not {extension} audio", "文件内容不是 {extension} 音频", "檔案內容不是 {extension} 音訊", "中身が {extension} 音声ではありません", "내용이 {extension} 오디오가 아닙니다";
     cant_play(why: &str): "it can't be played: {why}", "无法播放：{why}", "無法播放：{why}", "再生できません：{why}", "재생할 수 없습니다: {why}";
     damaged_with(why: &dyn Display): "it is damaged ({why})", "文件已损坏（{why}）", "檔案已損毀（{why}）", "壊れています（{why}）", "손상되었습니다({why})";
+    file_too_large(max: u64): "it is larger than {max} bytes", "文件超过 {max} 字节", "檔案超過 {max} 位元組", "{max} バイトを超えています", "{max}바이트를 초과합니다";
 
     mod_json_too_big(max_mb: u64): "mod.json is larger than {max_mb} MB", "mod.json 大于 {max_mb} MB", "mod.json 大於 {max_mb} MB", "mod.json が {max_mb} MB を超えています", "mod.json이(가) {max_mb} MB보다 큽니다";
     zip_too_many_entries(max: usize): "the zip has more than {max} entries", "zip 中的条目超过 {max} 个", "zip 中的項目超過 {max} 個", "zip のエントリが {max} 件を超えています", "zip 항목이 {max}개를 넘습니다";
@@ -592,6 +594,7 @@ filled! {
     err_link(kind: String, why: String): "link {kind} is not valid for this mod: {why}", "此模组无法使用 {kind} 链接：{why}", "此模組無法使用 {kind} 連結：{why}", "このMODには {kind} リンクを使えません：{why}", "이 모드에는 {kind} 링크를 사용할 수 없습니다: {why}";
     err_watch(path: String, why: String): "{path}: cannot watch for changes: {why}", "{path}：无法监视变更：{why}", "{path}：無法監看變更：{why}", "{path}：変更を監視できません：{why}", "{path}: 변경 사항을 감시할 수 없습니다: {why}";
     err_changed_on_disk(path: String, file: String): "{path}: {file} changed since it was opened, so it was not saved", "{path}：{file} 在打开后已被更改，因此未保存", "{path}：{file} 在開啟後已被變更，因此未儲存", "{path}：{file} は開いた後に変更されたため、保存していません", "{path}: {file}이(가) 열린 뒤 변경되어 저장하지 않았습니다";
+    err_too_large(path: String, max: String): "{path}: larger than {max} bytes", "{path}：超过 {max} 字节", "{path}：超過 {max} 位元組", "{path}：{max} バイトを超えています", "{path}: {max}바이트를 초과합니다";
 
     // Contact sheets.
     sheet_primitives(n: usize): "triangle primitives: {n}", "三角形图元：{n}", "三角形圖元：{n}", "三角形プリミティブ：{n}", "삼각형 기본 요소: {n}";

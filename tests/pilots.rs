@@ -1,7 +1,8 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use ndiv_mod_manager::pilots::{PilotState, Pilots};
+use ndiv_mod_manager::Error;
+use ndiv_mod_manager::pilots::{MAX_RECORD_BYTES, PilotState, Pilots};
 
 struct Fixture {
     tmp: tempfile::TempDir,
@@ -152,6 +153,23 @@ fn added_models_are_copied_and_never_clobber() {
     write(&vrm, "d");
     assert!(f.pilots.add(&vrm).is_err());
     assert!(f.pilots.add(&f.tmp.path().join("x.zip")).is_err());
+}
+
+#[test]
+fn a_truncated_or_oversized_record_is_an_error() {
+    let f = Fixture::new();
+    write(&f.library("a/a.glb"), "a");
+    write(&f.library("a/pilot.json"), "{\"background\": \"cut");
+    let pilot = f.pilots.list().unwrap().remove(0);
+    assert!(matches!(pilot.background(), Err(Error::Json { .. })));
+
+    let big = "x".repeat(MAX_RECORD_BYTES as usize + 1);
+    write(&f.library("a/pilot.json"), &big);
+    let pilot = f.pilots.list().unwrap().remove(0);
+    assert!(matches!(
+        pilot.background(),
+        Err(Error::TooLarge { max_bytes, .. }) if max_bytes == MAX_RECORD_BYTES
+    ));
 }
 
 #[test]

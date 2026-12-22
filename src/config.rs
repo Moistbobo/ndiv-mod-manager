@@ -9,8 +9,12 @@ use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
+use crate::bounded;
 use crate::error::{Error, Result};
 use crate::text::Lang;
+
+/// The largest config-family JSON file the manager reads.
+pub const MAX_CONFIG_BYTES: u64 = 16 * 1024 * 1024;
 
 /// A JSON file with a `"version"` field. Bump `VERSION` and extend `migrate` to change a format.
 pub trait Versioned: Serialize + DeserializeOwned + Default {
@@ -25,13 +29,19 @@ pub trait Versioned: Serialize + DeserializeOwned + Default {
 
 /// A missing file gives the default; an unknown future version is an error, never a guess.
 pub fn load<T: Versioned>(path: &Path) -> Result<T> {
-    let bytes = match fs::read(path) {
+    let bytes = match bounded::read_file(path, MAX_CONFIG_BYTES) {
         Ok(b) => b,
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(T::default()),
-        Err(e) => {
+        Err(e) if bounded::is_too_large(&e) => {
+            return Err(Error::TooLarge {
+                path: path.to_path_buf(),
+                max_bytes: MAX_CONFIG_BYTES,
+            });
+        }
+        Err(source) => {
             return Err(Error::Io {
                 path: path.to_path_buf(),
-                source: e,
+                source,
             });
         }
     };
@@ -351,6 +361,31 @@ mod tests {
                 supported: 2,
                 ..
             })
+        ));
+    }
+
+    #[test]
+    fn truncated_oversized_and_deeply_nested_configs_are_refused() {
+        let t = tempfile::tempdir().unwrap();
+        let p = t.path().join("config.json");
+
+        fs::write(&p, r#"{"version":1,"enabled":["#).unwrap();
+        assert!(matches!(load::<Config>(&p), Err(Error::Json { .. })));
+
+        let deep = format!(
+            r#"{{"version":1,"x":{}{}}}"#,
+            "[".repeat(1000),
+            "]".repeat(1000)
+        );
+        fs::write(&p, deep).unwrap();
+        assert!(matches!(load::<Config>(&p), Err(Error::Json { .. })));
+
+        let big = fs::File::create(&p).unwrap();
+        big.set_len(MAX_CONFIG_BYTES + 1).unwrap();
+        drop(big);
+        assert!(matches!(
+            load::<Config>(&p),
+            Err(Error::TooLarge { max_bytes, .. }) if max_bytes == MAX_CONFIG_BYTES
         ));
     }
 
