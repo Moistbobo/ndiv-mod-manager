@@ -60,7 +60,8 @@ change the **Mods folder**. Otherwise mods are kept in `store\` beside the exe.
 - **Filter** by name, version, game version, author, or all of them.
 - **Conflicts.** The manager warns you when two ticked mods replace the same game file, or when their
   patch files (game version 0.7.10) set the same key to different values. Click the yellow warning to
-  see each mod's value, and which one is used or overwritten. The load order comes from the game's own
+  see each mod's value, and which one is used or overwritten. Point at a mod marked **CONFLICT** to
+  highlight the mods it conflicts with. The load order comes from the game's own
   settings, which the manager only reads. A mod never conflicts with one it needs, because the game
   always loads that one first.
 - **Mods that need other mods.** From game version 0.7.10 a mod can list the mods it needs
@@ -336,6 +337,7 @@ the last release as notes, if that version has no release yet.
 | `sound.rs` | Checking sound files |
 | `requires.rs` | Mods that need other mods |
 | `conflict.rs`, `patch.rs` | Files replaced, and keys patched, by more than one mod |
+| `item_name.rs` | What a game file is called in the game |
 | `watch.rs` | Noticing new builds |
 | `config.rs`, `profiles.rs`, `added.rs` | Settings, profiles, and date added |
 | `model.rs` | Reading `.glb` files, model statistics, and embedded animation clips |

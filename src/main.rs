@@ -440,7 +440,10 @@ impl App {
             .filter(|m| self.enabled().contains(&m.manifest.id))
             .collect();
         match conflict::analyze(&on) {
-            Ok(c) => self.conflicts = c,
+            Ok(mut c) => {
+                conflict::name_items(&mut c, &on, self.config.game_dir.as_deref());
+                self.conflicts = c;
+            }
             Err(e) => self.fail(e),
         }
         self.refresh_load_order();

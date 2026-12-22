@@ -169,6 +169,13 @@ pub fn modding_kit_readme(game_dir: &Path) -> PathBuf {
     mods_dir(game_dir).join("MODDING_KIT").join("README.txt")
 }
 
+/// The modding kit's list of every file a mod can change (0.7.10).
+pub fn modding_kit_reference(game_dir: &Path) -> PathBuf {
+    mods_dir(game_dir)
+        .join("MODDING_KIT")
+        .join("mod_reference.json")
+}
+
 /// The game ships this beside NDIV.exe; its first version heading is the installed version.
 /// Reading it keeps the manager out of NDIV.exe and NDIV.pck.
 pub const CHANGELOG_FILE: &str = "CHANGELOG.txt";

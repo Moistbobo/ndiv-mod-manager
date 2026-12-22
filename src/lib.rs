@@ -8,6 +8,7 @@ pub mod dropbox;
 pub mod equipment;
 pub mod error;
 pub mod game;
+pub mod item_name;
 pub mod limits;
 pub mod link;
 pub mod logger;

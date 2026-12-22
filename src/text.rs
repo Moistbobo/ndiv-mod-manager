@@ -522,6 +522,7 @@ filled! {
     song_already_there(name: &str): "{name} is already in that music folder; rename or remove one", "该音乐文件夹中已有 {name}，请重命名或删除其中一个", "該音樂資料夾中已有 {name}，請重新命名或刪除其中一個", "{name} はその音楽フォルダーにすでにあります。どちらかの名前を変えるか削除してください", "{name}이(가) 해당 음악 폴더에 이미 있습니다. 이름을 바꾸거나 하나를 제거하세요";
     also_ticked(ids: &str): "Also ticked, because they are needed: {ids}.", "因被依赖而一并勾选：{ids}。", "因被相依而一併勾選：{ids}。", "必要なため、次もチェックしました：{ids}。", "필요하므로 함께 체크됨: {ids}.";
     also_unticked(ids: &str): "Also unticked, because they need it: {ids}.", "因依赖它而一并取消勾选：{ids}。", "因相依於它而一併取消勾選：{ids}。", "これを必要とするため、次のチェックも外しました：{ids}。", "이 모드가 필요하므로 함께 체크 해제됨: {ids}.";
+    mod_rivals(names: &str): "Conflicts with: {names}", "与以下模组冲突：{names}", "與以下模組衝突：{names}", "競合しているMOD：{names}", "충돌하는 모드: {names}";
     mod_needs(ids: &str): "needs: {ids}", "依赖：{ids}", "相依：{ids}", "必要なMOD：{ids}", "필요한 모드: {ids}";
     mod_unmet(ids: &str): "The game will skip this mod. Not installed, not ticked, or skipped too: {ids}", "游戏会跳过此模组。以下模组未安装、未勾选或同样会被跳过：{ids}", "遊戲會略過此模組。以下模組未安裝、未勾選或同樣會被略過：{ids}", "ゲームはこのMODを読み込みません。未導入、未チェック、または同じく読み込まれないMOD：{ids}", "게임이 이 모드를 건너뜁니다. 설치되지 않았거나, 체크되지 않았거나, 함께 건너뛰는 모드: {ids}";
     file_in_both(name: &str): "{name} in the game differs from the one in your User Dropbox folder; rename or remove one", "游戏中的 {name} 与 User Dropbox 文件夹中的不同，请重命名或删除其中一个", "遊戲中的 {name} 與 User Dropbox 資料夾中的不同，請重新命名或刪除其中一個", "ゲーム内の {name} は User Dropbox フォルダーのものと内容が違います。どちらかの名前を変えるか削除してください", "게임의 {name}이(가) User Dropbox 폴더의 것과 다릅니다. 이름을 바꾸거나 하나를 제거하세요";

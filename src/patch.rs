@@ -73,6 +73,14 @@ impl Patch {
         found
     }
 
+    /// The name this patch gives the record that `key` is in, or `None`.
+    pub fn record_name(&self, key: &[String]) -> Option<&str> {
+        let record = key.iter().rposition(|k| k.starts_with('['))?;
+        let mut name = key[..=record].to_vec();
+        name.push("name".into());
+        self.0.get(&name)?.as_str()
+    }
+
     /// What this patch does at `key`; `None` when it leaves it alone.
     pub fn change_at(&self, key: &[String]) -> Option<Change> {
         let text = |value: &Value| match value {

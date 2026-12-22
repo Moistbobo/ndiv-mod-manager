@@ -20,13 +20,13 @@ mod sheet_queue;
 pub mod theme;
 mod widgets;
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeMap;
 use std::path::PathBuf;
 
 use eframe::egui::{self, Align, Align2, FontId, Layout, RichText, Sense, Stroke, vec2};
 use ndiv_mod_manager::added;
 use ndiv_mod_manager::config::{LanguageChoice, ThemeChoice};
-use ndiv_mod_manager::conflict::{Conflict, ConflictKind};
+use ndiv_mod_manager::conflict::{self, Conflict, ConflictKind};
 use ndiv_mod_manager::deploy;
 use ndiv_mod_manager::dropbox::{FileKind, FileState};
 use ndiv_mod_manager::equipment::ItemRef;
@@ -844,6 +844,18 @@ fn paint_selected(ui: &egui::Ui, rect: egui::Rect) {
         .rect_filled(rect, 0.0, pal.accent.gamma_multiply(0.18));
 }
 
+/// The highlight of a row whose mod conflicts with the one under the mouse.
+fn rival_tint(rect: egui::Rect, pal: Palette) -> egui::Shape {
+    egui::epaint::RectShape::new(
+        rect,
+        0.0,
+        pal.warn.gamma_multiply(0.18),
+        Stroke::new(1.0, pal.warn.gamma_multiply(0.7)),
+        egui::StrokeKind::Inside,
+    )
+    .into()
+}
+
 /// The checkbox's part of a row. Add it after the row, so a click on the box does not also select.
 fn tick_box(ui: &mut egui::Ui, row: egui::Rect, name_x: f32, key: &str) -> egui::Response {
     let area = egui::Rect::from_min_max(row.min, egui::pos2(name_x - 4.0, row.max.y));
@@ -1153,7 +1165,7 @@ fn mod_list(app: &mut App, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
         ]
     });
 
-    let conflicted = app.conflicted_ids();
+    let rivals = conflict::rivals(app.game_conflicts());
     // A copy, because the rows below also change the selection.
     let enabled = app.enabled().clone();
     let mut missing = deploy::missing_for(&app.mods, &enabled);
@@ -1197,12 +1209,20 @@ fn mod_list(app: &mut App, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
                     ui.label(RichText::new(text::drop_mod()).color(pal.dim));
                 });
             }
+            // The row under the mouse may come after a row to highlight, so each conflicting mod's
+            // row keeps a place for the tint, filled in once every row is drawn.
+            let mut tints = Vec::new();
+            let mut hovered_rivals = None;
             for (i, ((n, m), key)) in shown.iter().zip(&keys).enumerate() {
                 let mf = &m.manifest;
                 let on = enabled.contains(&mf.id);
                 let (rect, resp) = keyed_row(ui, i, key);
                 if app.mod_selection.contains(key) {
                     paint_selected(ui, rect);
+                }
+                let clashes_with = rivals.get(&mf.id);
+                if clashes_with.is_some() {
+                    tints.push((&mf.id, rect, ui.painter().add(egui::Shape::Noop)));
                 }
                 let cols = Columns::new(rect);
                 let y = rect.center().y;
@@ -1284,7 +1304,7 @@ fn mod_list(app: &mut App, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
                     paint_badge(ui, badge_at, text::badge_waiting(), pal.warn);
                 } else if app.unmet.contains_key(&mf.id) {
                     paint_badge(ui, badge_at, text::badge_needs(), pal.danger);
-                } else if conflicted.contains(mf.id.as_str()) {
+                } else if clashes_with.is_some() {
                     paint_badge(ui, badge_at, text::badge_conflict(), pal.danger);
                 }
 
@@ -1306,7 +1326,20 @@ fn mod_list(app: &mut App, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
                     hover.push_str("\n\n");
                     hover.push_str(&text::mod_unmet(&needs.join(", ")));
                 }
+                if let Some(ids) = clashes_with {
+                    let names: Vec<&str> = app
+                        .mods
+                        .iter()
+                        .filter(|other| ids.contains(&other.manifest.id))
+                        .map(|other| other.manifest.name.as_str())
+                        .collect();
+                    hover.push_str("\n\n");
+                    hover.push_str(&text::mod_rivals(&names.join(", ")));
+                }
                 let tick = tick_box(ui, rect, cols.name, key);
+                if resp.hovered() || tick.hovered() {
+                    hovered_rivals = clashes_with;
+                }
                 if tick.clicked() {
                     actions.push(Action::SetMods(vec![mf.id.clone()], !on));
                 }
@@ -1337,6 +1370,13 @@ fn mod_list(app: &mut App, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
                         actions.push(Action::AskDelete(Tab::Mods, app.mod_selection.keys()));
                     }
                     Some(MenuChoice::ContactSheet | MenuChoice::PlayIn(_)) | None => {}
+                }
+            }
+            if let Some(ids) = hovered_rivals {
+                for (id, rect, place) in tints {
+                    if ids.contains(id) {
+                        ui.painter().set(place, rival_tint(rect, pal));
+                    }
                 }
             }
             if shown.is_empty() && !app.mods.is_empty() {
@@ -1474,8 +1514,14 @@ fn side_pane(app: &App, ui: &mut egui::Ui) {
                     // By name: the rows of the list above are keyed by number.
                     let (rect, resp) = keyed_row(ui, i, (&c.path, c.keys.is_empty()));
                     let p = ui.painter();
-                    let ids = c.mod_ids.join(", ");
-                    let ids_g = p.layout_no_wrap(ids, FontId::proportional(11.5), pal.danger);
+                    let mods: Vec<&str> = c.mod_ids.iter().map(|id| app.mod_name(id)).collect();
+                    let mut job = egui::text::LayoutJob::simple_singleline(
+                        mods.join(", "),
+                        FontId::proportional(11.5),
+                        pal.danger,
+                    );
+                    job.wrap = egui::text::TextWrapping::truncate_at_width(rect.width() * 0.5);
+                    let ids_g = p.layout_job(job);
                     let ids_w = ids_g.size().x;
                     p.galley(
                         rect.right_center() - vec2(10.0 + ids_w, ids_g.size().y / 2.0),
@@ -1493,7 +1539,7 @@ fn side_pane(app: &App, ui: &mut egui::Ui) {
                         FontId::monospace(11.5),
                         pal.text,
                     );
-                    resp.on_hover_text(conflict_hover(c));
+                    resp.on_hover_text(conflict_hover(app, c));
                 }
             }
 
@@ -1518,15 +1564,16 @@ fn side_pane(app: &App, ui: &mut egui::Ui) {
 
 /// The file, or for patches its name and what in it they both set. The hover has the whole path.
 fn conflict_title(c: &Conflict) -> String {
-    let name = c.path.rsplit('/').next().unwrap_or(&c.path);
+    let file = c.path.rsplit('/').next().unwrap_or(&c.path);
+    let name = c.name.as_deref().unwrap_or(file);
     match c.keys.as_slice() {
-        [] => c.path.clone(),
+        [] => c.name.clone().unwrap_or_else(|| c.path.clone()),
         [only] => format!("{name} › {}", only.key),
         [first, more @ ..] => format!("{name} › {} +{}", first.key, more.len()),
     }
 }
 
-fn conflict_hover(c: &Conflict) -> String {
+fn conflict_hover(app: &App, c: &Conflict) -> String {
     const MOST: usize = 12;
     if c.keys.is_empty() {
         return text::lower_wins(&c.path);
@@ -1536,7 +1583,7 @@ fn conflict_hover(c: &Conflict) -> String {
         .iter()
         .take(MOST)
         .map(|k| {
-            let ids: Vec<&str> = k.changes.iter().map(|(id, _)| id.as_str()).collect();
+            let ids: Vec<&str> = k.changes.iter().map(|(id, _)| app.mod_name(id)).collect();
             format!("{}: {}", k.key, ids.join(", "))
         })
         .collect();
@@ -1558,22 +1605,26 @@ fn help_lines(ui: &mut egui::Ui, lines: &[&str]) {
 }
 
 impl App {
+    /// The mod's name, or its id when it is not in the mods folder.
+    pub(crate) fn mod_name<'a>(&'a self, id: &'a str) -> &'a str {
+        self.mods
+            .iter()
+            .find(|m| m.manifest.id == id)
+            .map_or(id, |m| &m.manifest.name)
+    }
+
     pub(crate) fn game_conflicts(&self) -> impl Iterator<Item = &Conflict> {
         self.conflicts
             .iter()
             .filter(|c| c.kind != ConflictKind::ImportCache)
     }
-
-    fn conflicted_ids(&self) -> BTreeSet<String> {
-        self.game_conflicts()
-            .flat_map(|c| c.mod_ids.iter().cloned())
-            .collect()
-    }
 }
 
 #[cfg(test)]
 mod tests {
-    use super::FilterField;
+    use super::{App, FilterField, Palette, mod_list, rival_tint};
+    use eframe::egui::{self, Event, Pos2, RawInput, Rect, epaint::Shape, vec2};
+    use ndiv_mod_manager::config::AppPaths;
     use ndiv_mod_manager::manifest::ModManifest;
 
     fn m(name: &str, version: &str, game: &str, author: &str) -> ModManifest {
@@ -1586,6 +1637,84 @@ mod tests {
             game_version: game.into(),
             requires: Vec::new(),
         }
+    }
+
+    #[test]
+    fn pointing_at_a_mod_highlights_only_the_mods_it_conflicts_with() {
+        let tmp = tempfile::tempdir().unwrap();
+        // b clashes with a and with c. d clashes with none.
+        for (id, files) in [
+            ("a", &["x"][..]),
+            ("b", &["x", "y"]),
+            ("c", &["y"]),
+            ("d", &["z"]),
+        ] {
+            let dir = tmp.path().join("store").join(id);
+            std::fs::create_dir_all(dir.join("data")).unwrap();
+            let manifest = format!(r#"{{"id":"{id}","name":"Mod {id}","version":"1"}}"#);
+            std::fs::write(dir.join("mod.json"), manifest).unwrap();
+            for file in files {
+                std::fs::write(dir.join(format!("data/{file}.json")), "{}").unwrap();
+            }
+        }
+        let mut app = App::new(AppPaths::in_dir(tmp.path()), tmp.path());
+        let ids: Vec<String> = ["a", "b", "c", "d"].map(String::from).into();
+        for id in &ids {
+            app.profiles.as_mut().unwrap().set(id, true);
+        }
+        app.refresh();
+
+        let ctx = egui::Context::default();
+        let mut frame = |events: Vec<Event>| {
+            let input = RawInput {
+                screen_rect: Some(Rect::from_min_size(Pos2::ZERO, vec2(1200.0, 800.0))),
+                events,
+                ..Default::default()
+            };
+            let mut tint = None;
+            let mut output = ctx.run_ui(input, |ui| {
+                tint = Some(rival_tint(Rect::NOTHING, Palette::of(ui)));
+                mod_list(&mut app, ui, &mut Vec::new());
+            });
+            output.textures_delta.clear();
+            let Some(Shape::Rect(tint)) = tint else {
+                panic!("the highlight is a rectangle")
+            };
+            let mut names = Vec::new();
+            let mut tinted = Vec::new();
+            for clipped in output.shapes {
+                match clipped.shape {
+                    Shape::Text(t) if t.galley.text().starts_with("Mod ") => {
+                        let at = t.pos + t.galley.size() / 2.0;
+                        names.push((t.galley.text().to_owned(), at));
+                    }
+                    Shape::Rect(r) if r.fill == tint.fill && r.stroke == tint.stroke => {
+                        tinted.push(r.rect);
+                    }
+                    _ => {}
+                }
+            }
+            let lit: Vec<String> = names
+                .iter()
+                .filter(|(_, at)| tinted.iter().any(|r| r.contains(*at)))
+                .map(|(name, _)| name.clone())
+                .collect();
+            (names, lit)
+        };
+        let (names, lit) = frame(Vec::new());
+        assert!(lit.is_empty());
+        for (name, want) in [
+            ("Mod a", &["Mod b"][..]),
+            ("Mod b", &["Mod a", "Mod c"]),
+            ("Mod c", &["Mod b"]),
+            ("Mod d", &[]),
+        ] {
+            let at = names.iter().find(|(n, _)| n == name).unwrap().1;
+            frame(vec![Event::PointerMoved(at)]);
+            assert_eq!(frame(Vec::new()).1, want, "over {name}");
+        }
+        frame(vec![Event::PointerGone]);
+        assert!(frame(Vec::new()).1.is_empty(), "the mouse has left");
     }
 
     #[test]

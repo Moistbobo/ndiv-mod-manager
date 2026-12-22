@@ -10,6 +10,11 @@ use super::Action;
 use super::theme::Palette;
 use crate::App;
 
+/// The room kept between the popup's contents and the sides of the window.
+const MARGIN: f32 = 40.0;
+/// The height of the popup without its list, and the room above and below it.
+const AROUND_LIST: f32 = 210.0;
+
 /// Nothing while the ticked mods agree.
 pub fn warning(app: &App, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
     let count = app.game_conflicts().count();
@@ -57,9 +62,17 @@ pub fn dialog(app: &App, root: &egui::Ui, actions: &mut Vec<Action>) {
     let response = egui::Modal::new(egui::Id::unique("conflicts"))
         .frame(frame)
         .show(root.ctx(), |ui| {
-            ui.set_width(640.0);
+            let window = ui.ctx().content_rect().size();
+            ui.set_width((window.x - 2.0 * MARGIN).min(640.0));
             ui.spacing_mut().item_spacing.y = 6.0;
-            ui.label(RichText::new(text::conflicts_header()).size(17.0).strong());
+            ui.horizontal(|ui| {
+                ui.label(RichText::new(text::conflicts_header()).size(17.0).strong());
+                ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                    if ui.button("✕").on_hover_text(text::close()).clicked() {
+                        actions.push(Action::CloseConflicts);
+                    }
+                });
+            });
             let note = if ordered {
                 text::conflicts_order_known()
             } else {
@@ -67,8 +80,15 @@ pub fn dialog(app: &App, root: &egui::Ui, actions: &mut Vec<Action>) {
             };
             ui.label(RichText::new(note).color(pal.dim));
             ui.add_space(4.0);
+            // Only the list scrolls, so the title and the buttons stay in view.
+            // The bar is in the text colour, or it would not show on the panel.
+            ui.spacing_mut().scroll = egui::style::ScrollStyle {
+                foreground_color: true,
+                ..egui::style::ScrollStyle::solid()
+            };
             egui::ScrollArea::vertical()
-                .max_height(420.0)
+                .max_height((window.y - AROUND_LIST).max(60.0))
+                .min_scrolled_height(60.0)
                 .show(ui, |ui| {
                     ui.set_width(ui.available_width());
                     if conflicts.is_empty() {
@@ -93,13 +113,21 @@ pub fn dialog(app: &App, root: &egui::Ui, actions: &mut Vec<Action>) {
 
 fn conflict(app: &App, ui: &mut egui::Ui, c: &Conflict) {
     let pal = Palette::of(ui);
+    if let Some(name) = &c.name {
+        ui.add(egui::Label::new(RichText::new(name).size(14.5).strong()).wrap());
+    }
     let path = RichText::new(&c.path).monospace().size(11.5).color(pal.dim);
     ui.add(egui::Label::new(path).wrap());
     if c.keys.is_empty() {
         sides(app, ui, c.mod_ids.iter().map(|id| (id.as_str(), None)));
     }
     for clash in &c.keys {
-        ui.label(RichText::new(&clash.key).monospace().strong());
+        ui.horizontal(|ui| {
+            if let Some(entry) = &clash.entry {
+                ui.label(RichText::new(entry).strong());
+            }
+            ui.add(egui::Label::new(RichText::new(&clash.key).monospace()).truncate());
+        });
         let changes = clash.changes.iter();
         sides(
             app,
@@ -118,11 +146,7 @@ fn sides<'a>(
 ) {
     let pal = Palette::of(ui);
     for (id, change, outcome) in outcomes(changes, &app.load_order) {
-        let name = app
-            .mods
-            .iter()
-            .find(|m| m.manifest.id == id)
-            .map_or(id, |m| &m.manifest.name);
+        let name = app.mod_name(id);
         let value = match change {
             None => text::whole_file(),
             Some(Change::Remove) => text::patch_removed(),
@@ -204,10 +228,13 @@ mod tests {
 
         app.conflicts = vec![Conflict {
             path: "data/x.json".into(),
+            name: Some("AMWS-21".into()),
             kind: ConflictKind::Patch,
             mod_ids: vec!["a".into(), "b".into()],
+            pairs: [("a".into(), "b".into())].into(),
             keys: vec![KeyClash {
                 key: "stats.dmg".into(),
+                entry: None,
                 changes: vec![
                     ("a".into(), Change::Set("1.8".into())),
                     ("b".into(), Change::Set("3".into())),
