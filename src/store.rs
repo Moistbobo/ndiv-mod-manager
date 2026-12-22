@@ -10,7 +10,7 @@ use crate::archive;
 use crate::bounded;
 use crate::error::{Error, Result};
 use crate::game;
-use crate::link::{copy_dir, delete_path};
+use crate::link::{self, LinkKind};
 use crate::manifest::{MAX_MANIFEST_BYTES, ModManifest};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -74,10 +74,14 @@ impl StoreMod {
 fn walk(dir: &Path, prefix: &str, out: &mut Vec<String>) -> Result<()> {
     for entry in fs::read_dir(dir).map_err(Error::io(dir))? {
         let entry = entry.map_err(Error::io(dir))?;
-        let ty = entry.file_type().map_err(Error::io(entry.path()))?;
+        let path = entry.path();
+        if link::is_reparse_or_symlink(&path) {
+            continue;
+        }
+        let ty = entry.file_type().map_err(Error::io(&path))?;
         let rel = format!("{prefix}{}", entry.file_name().to_string_lossy());
         if ty.is_dir() {
-            walk(&entry.path(), &format!("{rel}/"), out)?;
+            walk(&path, &format!("{rel}/"), out)?;
         } else if ty.is_file() {
             out.push(rel);
         }
@@ -222,13 +226,14 @@ impl Store {
 
     /// Deletes the mod's own file or folder from the store, for good.
     pub fn delete(&self, m: &StoreMod) -> Result<()> {
-        if m.path.parent() != Some(self.root.as_path()) {
+        let name = m.path.file_name().and_then(|n| n.to_str());
+        if m.path.parent() != Some(self.root.as_path()) || !name.is_some_and(link::is_plain_name) {
             return Err(Error::NotAMod {
                 path: m.path.clone(),
                 reason: text::not_in_the_mods_folder().into(),
             });
         }
-        delete_path(&m.path)
+        link::delete_path(&m.path)
     }
 
     /// Validates `src` (a .zip or a folder with mod.json) and copies it into the store under its
@@ -237,25 +242,23 @@ impl Store {
         let (manifest, kind) = read_manifest(src)?;
         // A source such as `..` has no name of its own.
         let name = src.file_name().map_or_else(
-            || game::entry_name(&manifest.id, kind == ModKind::Zip).into(),
-            ToOwned::to_owned,
+            || game::entry_name(&manifest.id, kind == ModKind::Zip),
+            |n| n.to_string_lossy().into_owned(),
         );
+        let path = link::child(&self.root, &name)?;
         let m = StoreMod {
-            path: self.root.join(name),
+            path,
             manifest,
             kind,
         };
         let listed = self.scan()?.mods;
-        if m.path.exists() || listed.iter().any(|x| x.manifest.id == m.manifest.id) {
+        if fs::symlink_metadata(&m.path).is_ok()
+            || listed.iter().any(|x| x.manifest.id == m.manifest.id)
+        {
             return Err(Error::AlreadyInStore(m.manifest.id));
         }
         fs::create_dir_all(&self.root).map_err(Error::io(&self.root))?;
-        match kind {
-            ModKind::Zip => fs::copy(src, &m.path)
-                .map(|_| ())
-                .map_err(Error::io(&m.path))?,
-            ModKind::Folder => copy_dir(src, &m.path)?,
-        }
+        link::create(LinkKind::Copy, src, &m.path)?;
         Ok(m)
     }
 }

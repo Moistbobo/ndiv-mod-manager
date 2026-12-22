@@ -192,12 +192,16 @@ impl Dropbox {
         &self.library
     }
 
-    /// Whether the game's `name` is the link or copy the journal says we made.
+    /// Whether the game's `name` is the link or copy the journal says we made, from the library.
     fn is_ours(&self, journal: &Journal, name: &str) -> bool {
+        let Ok(dst) = link::child(&self.in_game, name) else {
+            return false;
+        };
         journal.entries.get(name).is_some_and(|e| {
-            e.identity
-                .as_ref()
-                .is_some_and(|id| link::verify(e.kind, id, &self.in_game.join(name)))
+            link::is_under(&self.library, &e.src)
+                && e.identity
+                    .as_ref()
+                    .is_some_and(|id| link::verify(e.kind, id, &dst))
         })
     }
 
@@ -238,15 +242,19 @@ impl Dropbox {
 
     /// Switches a file on or off in the game. The game must not be running.
     pub fn set(&self, name: &str, on: bool) -> Result<()> {
+        let library = link::child(&self.library, name)?;
         if on {
-            if !self.library.join(name).is_file() {
+            if link::is_reparse_or_symlink(&library) {
+                return Err(link::unsafe_path(&self.library, name));
+            }
+            if !library.is_file() {
                 // Already in the game, and not from here.
                 return Ok(());
             }
             return self.link(name, true);
         }
         let journal = self.deployment().load_journal()?;
-        if self.library.join(name).is_file() && self.is_ours(&journal, name) {
+        if library.is_file() && self.is_ours(&journal, name) {
             return self.link(name, false);
         }
         self.move_to_library(name)
@@ -267,7 +275,10 @@ impl Dropbox {
         {
             return Err(refuse(text::sound_refused(&name, &why)));
         }
-        let dst = self.library.join(&name);
+        let dst = link::child(&self.library, &name)?;
+        if link::is_reparse_or_symlink(&dst) {
+            return Err(link::unsafe_path(&self.library, &name));
+        }
         let existed = dst.is_file();
         let was_on = existed && self.is_linked(&name)?;
         if existed && same_contents(file, &dst)? {
@@ -280,9 +291,19 @@ impl Dropbox {
         }
         fs::create_dir_all(&self.library).map_err(Error::io(&self.library))?;
         // Through a rename, so the game's hard link keeps the old file until it is relinked.
-        let tmp = dst.with_file_name(format!("{name}.tmp"));
-        fs::copy(file, &tmp).map_err(Error::io(&tmp))?;
-        fs::rename(&tmp, &dst).map_err(Error::io(&dst))?;
+        let mut tmp_os = dst.as_os_str().to_os_string();
+        tmp_os.push(".tmp");
+        let tmp = PathBuf::from(tmp_os);
+        link::clear_tmp(&tmp)?;
+        link::create(LinkKind::Copy, file, &tmp)?;
+        if link::is_reparse_or_symlink(&dst) {
+            let _ = fs::remove_file(&tmp);
+            return Err(link::unsafe_path(&self.library, &name));
+        }
+        if let Err(e) = fs::rename(&tmp, &dst) {
+            let _ = fs::remove_file(&tmp);
+            return Err(Error::io(&dst)(e));
+        }
         Ok(AddedFile {
             name,
             kind,
@@ -331,12 +352,10 @@ impl Dropbox {
 
     /// Whether the journal says the game's `name` is our current link to the library file.
     fn is_linked(&self, name: &str) -> Result<bool> {
+        let library = link::child(&self.library, name)?;
         let journal = self.deployment().load_journal()?;
         let linked = self.is_ours(&journal, name)
-            && journal
-                .entries
-                .get(name)
-                .is_some_and(|e| e.src == self.library.join(name));
+            && journal.entries.get(name).is_some_and(|e| e.src == library);
         Ok(linked)
     }
 
@@ -347,9 +366,9 @@ impl Dropbox {
 
     /// What `delete` removes: the library file, and the game's file when it isn't our link to it.
     pub fn files(&self, name: &str) -> Result<Vec<PathBuf>> {
+        let library = link::child(&self.library, name)?;
+        let game = link::child(&self.in_game, name)?;
         let journal = self.deployment().load_journal()?;
-        let library = self.library.join(name);
-        let game = self.in_game.join(name);
         let linked = library.is_file() && self.is_ours(&journal, name);
         Ok([
             (library.is_file(), library),
@@ -362,9 +381,10 @@ impl Dropbox {
 
     /// Takes a file out of the game and deletes it for good. The game must not be running.
     pub fn delete(&self, name: &str) -> Result<()> {
+        let game = link::child(&self.in_game, name)?;
         let files = self.files(name)?;
         let dep = self.deployment();
-        if self.is_ours(&dep.load_journal()?, name) && !files.contains(&self.in_game.join(name)) {
+        if self.is_ours(&dep.load_journal()?, name) && !files.contains(&game) {
             let report = dep.unlink(&BTreeSet::from([name.to_owned()]))?;
             if let Some((n, why)) = report.refused.iter().chain(&report.failed).next() {
                 return Err(refuse(format!("{n}: {why}")));
@@ -382,6 +402,9 @@ impl Dropbox {
         let dep = self.deployment();
         let journal = dep.load_journal()?;
         let changed = change.map(|(name, _)| name);
+        let trusted = |e: &crate::deploy::JournalEntry| {
+            link::is_under(&self.library, &e.src) && !link::is_reparse_or_symlink(&e.src)
+        };
         let desired_link = |name: &str, src: PathBuf| DesiredLink {
             name: name.to_owned(),
             kind: LinkKind::choose(false, link::same_volume(&src, &self.in_game)),
@@ -390,18 +413,21 @@ impl Dropbox {
         let mut desired: Vec<DesiredLink> = journal
             .entries
             .iter()
-            .filter(|(n, e)| Some(n.as_str()) != changed && e.src.is_file())
+            .filter(|(n, e)| Some(n.as_str()) != changed && e.src.is_file() && trusted(e))
             .filter(|(n, _)| self.is_ours(&journal, n))
             .map(|(n, e)| desired_link(n, e.src.clone()))
             .collect();
         if let Some((name, true)) = change {
-            desired.push(desired_link(name, self.library.join(name)));
+            let src = link::child(&self.library, name)?;
+            let _ = link::child(&self.in_game, name)?;
+            desired.push(desired_link(name, src));
         }
-        // A link whose library file is gone is the last copy of it: leave it where it is.
+        // A link whose library file is gone, or whose journal source is outside the library, is
+        // left where it is.
         let orphaned: BTreeSet<String> = journal
             .entries
             .iter()
-            .filter(|(n, e)| Some(n.as_str()) != changed && !e.src.is_file())
+            .filter(|(n, e)| Some(n.as_str()) != changed && (!e.src.is_file() || !trusted(e)))
             .map(|(n, _)| game::entry_id(n).to_owned())
             .collect();
         fs::create_dir_all(&self.in_game).map_err(Error::io(&self.in_game))?;
@@ -420,18 +446,24 @@ impl Dropbox {
 
     /// Switching off a file we did not put in the game: it is moved to the library, never deleted.
     fn move_to_library(&self, name: &str) -> Result<()> {
-        let src = self.in_game.join(name);
+        let src = link::child(&self.in_game, name)?;
+        if link::is_reparse_or_symlink(&src) {
+            return Err(link::unsafe_path(&self.in_game, name));
+        }
         if !src.is_file() {
             return Ok(());
         }
-        let dst = self.library.join(name);
+        let dst = link::child(&self.library, name)?;
+        if link::is_reparse_or_symlink(&dst) {
+            return Err(link::unsafe_path(&self.library, name));
+        }
         if dst.is_file() {
             if !same_contents(&src, &dst)? {
                 return Err(refuse(text::file_in_both(name)));
             }
         } else {
             fs::create_dir_all(&self.library).map_err(Error::io(&self.library))?;
-            fs::copy(&src, &dst).map_err(Error::io(&dst))?;
+            link::create(LinkKind::Copy, &src, &dst)?;
         }
         fs::remove_file(&src).map_err(Error::io(&src))
     }

@@ -4,8 +4,8 @@ use std::io::Write;
 use std::path::Path;
 
 use ndiv_mod_manager::deploy::{
-    Action, Deployment, EntryState, Journal, JournalEntry, SyncReport, desired_for, missing_for,
-    plan,
+    Action, Deployment, DesiredLink, EntryState, Journal, JournalEntry, SyncReport, desired_for,
+    missing_for, plan,
 };
 use ndiv_mod_manager::link::{self, LinkKind};
 use ndiv_mod_manager::store::{Store, StoreMod};
@@ -405,4 +405,184 @@ fn a_folder_mod_is_linked_under_its_id_and_follows_a_rename() {
     );
     assert!(report.apply.failed.is_empty(), "{:?}", report.apply.failed);
     assert!(link.join("new.json").is_file());
+}
+
+#[test]
+fn journal_names_that_escape_the_mods_folder_are_dropped_and_never_touched() {
+    let f = fixture();
+    let root = f.deployment.journal_path.parent().unwrap().to_path_buf();
+    let outside_file = root.join("outside.bin");
+    fs::write(&outside_file, "outside sentinel").unwrap();
+    let outside_dir = root.join("outside_dir");
+    fs::create_dir(&outside_dir).unwrap();
+    fs::write(outside_dir.join("keep.txt"), "keep").unwrap();
+
+    let copy_id = link::identity(LinkKind::Copy, &outside_file).unwrap();
+    let mut journal = Journal::default();
+    for name in ["../outside_dir", "..\\outside_dir", "../outside.bin"] {
+        journal.entries.insert(
+            name.into(),
+            JournalEntry {
+                kind: LinkKind::Copy,
+                src: outside_file.clone(),
+                state: EntryState::Pending,
+                identity: Some(copy_id.clone()),
+            },
+        );
+    }
+    ndiv_mod_manager::config::save(&f.deployment.journal_path, &journal).unwrap();
+
+    let loaded = f.deployment.load_journal().unwrap();
+    assert!(loaded.entries.is_empty());
+    let r = sync(&f, &[]);
+    assert!(r.rolled_back.is_empty());
+    assert_eq!(
+        fs::read_to_string(&outside_file).unwrap(),
+        "outside sentinel"
+    );
+    assert_eq!(
+        fs::read_to_string(outside_dir.join("keep.txt")).unwrap(),
+        "keep"
+    );
+
+    let mut direct = journal.clone();
+    f.deployment.recover(&mut direct).unwrap();
+    assert!(direct.entries.is_empty());
+    assert_eq!(
+        fs::read_to_string(&outside_file).unwrap(),
+        "outside sentinel"
+    );
+    assert_eq!(
+        fs::read_to_string(outside_dir.join("keep.txt")).unwrap(),
+        "keep"
+    );
+}
+
+#[test]
+fn unlink_rejects_an_entry_name_that_escapes() {
+    let f = fixture();
+    let root = f.deployment.journal_path.parent().unwrap().to_path_buf();
+    let victim = root.join("victim.txt");
+    fs::write(&victim, "victim").unwrap();
+    let err = f
+        .deployment
+        .unlink(&BTreeSet::from(["../victim.txt".to_string()]))
+        .unwrap_err();
+    assert!(
+        matches!(err, ndiv_mod_manager::Error::UnsafePath { .. }),
+        "{err}"
+    );
+    assert_eq!(fs::read_to_string(&victim).unwrap(), "victim");
+}
+
+#[test]
+fn apply_refuses_a_desired_name_that_escapes_the_mods_folder() {
+    let f = fixture();
+    let root = f.deployment.journal_path.parent().unwrap().to_path_buf();
+    let src = f
+        .mods
+        .iter()
+        .find(|m| m.manifest.id == "foldermod")
+        .unwrap()
+        .path
+        .clone();
+    let escaped = root.join("escaped");
+
+    let mut journal = Journal::default();
+    let report = f
+        .deployment
+        .apply(
+            &mut journal,
+            &[Action::Create(DesiredLink {
+                name: "../escaped".into(),
+                src: src.clone(),
+                kind: LinkKind::Junction,
+            })],
+        )
+        .unwrap();
+    assert_eq!(report.failed.len(), 1);
+    assert!(report.refused.is_empty());
+    assert!(!escaped.exists());
+    assert!(journal.entries.is_empty());
+
+    let r = f
+        .deployment
+        .sync(
+            &[DesiredLink {
+                name: "../escaped".into(),
+                src,
+                kind: LinkKind::Junction,
+            }],
+            &BTreeSet::new(),
+        )
+        .unwrap();
+    assert!(!escaped.exists());
+    assert!(
+        r.apply.refused.iter().any(|(n, _)| n == "../escaped"),
+        "{:?}",
+        r.apply
+    );
+}
+
+#[test]
+fn a_junction_destination_to_outside_is_refused_for_create_remove_and_overwrite() {
+    let f = fixture();
+    let root = f.deployment.journal_path.parent().unwrap().to_path_buf();
+    let outside = root.join("outside_target");
+    fs::create_dir_all(&outside).unwrap();
+    fs::write(outside.join("marker.txt"), "outside marker").unwrap();
+    let dst = f.mods_dir.join("foldermod");
+    junction::create(&outside, &dst).unwrap();
+
+    let r = sync(&f, &["foldermod"]);
+    assert!(!r.apply.refused.is_empty(), "{:?}", r.planned);
+    assert_eq!(
+        fs::read_to_string(outside.join("marker.txt")).unwrap(),
+        "outside marker"
+    );
+    assert!(f.deployment.load_journal().unwrap().entries.is_empty());
+
+    junction::delete(&dst).unwrap();
+    fs::remove_dir(&dst).unwrap();
+    sync(&f, &["foldermod"]);
+    assert!(dst.join("mod.json").is_file());
+
+    junction::delete(&dst).unwrap();
+    fs::remove_dir(&dst).unwrap();
+    junction::create(&outside, &dst).unwrap();
+    let report = f
+        .deployment
+        .unlink(&BTreeSet::from(["foldermod".to_string()]))
+        .unwrap();
+    assert!(!report.refused.is_empty(), "{report:?}");
+    assert_eq!(
+        fs::read_to_string(outside.join("marker.txt")).unwrap(),
+        "outside marker"
+    );
+
+    let r = sync(&f, &["foldermod"]);
+    assert!(!r.apply.refused.is_empty(), "{:?}", r.planned);
+    assert_eq!(
+        fs::read_to_string(outside.join("marker.txt")).unwrap(),
+        "outside marker"
+    );
+    assert!(dst.join("marker.txt").is_file());
+}
+
+#[test]
+fn store_delete_rejects_a_path_that_leaves_the_store_root() {
+    let f = fixture();
+    let root = f.store.root().parent().unwrap().to_path_buf();
+    let victim = root.join("victim.txt");
+    fs::write(&victim, "victim").unwrap();
+
+    let mut traversal = f.mods[0].clone();
+    traversal.path = f.store.root().join("..").join("victim.txt");
+    assert!(f.store.delete(&traversal).is_err());
+    assert_eq!(fs::read_to_string(&victim).unwrap(), "victim");
+
+    let mut dotdot = f.mods[0].clone();
+    dotdot.path = f.store.root().join("..");
+    assert!(f.store.delete(&dotdot).is_err());
+    assert!(root.exists());
 }

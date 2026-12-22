@@ -128,6 +128,14 @@ pub fn plan(
             name: owned(name),
             reason: reason.to_string(),
         };
+        if !link::is_plain_name(name) {
+            if want.contains_key(name) {
+                actions.push(refuse(text::refuse_unsafe_name()));
+            } else if journal.entries.contains_key(name) {
+                actions.push(Action::Forget { name: owned(name) });
+            }
+            continue;
+        }
         match (want.get(name), entry, disk) {
             (Some(_), _, _) if game::is_reserved_entry(name) => {
                 actions.push(refuse(text::refuse_reserved()));
@@ -237,13 +245,26 @@ impl Deployment {
     /// match keeps no identity, so it is not ours and is left alone.
     pub fn load_journal(&self) -> Result<Journal> {
         let mut journal: Journal = config::load(&self.journal_path)?;
+        let invalid: Vec<String> = journal
+            .entries
+            .keys()
+            .filter(|name| !link::is_plain_name(name))
+            .cloned()
+            .collect();
+        let dropped = !invalid.is_empty();
+        for name in invalid {
+            log::warn!("journal: dropped entry with unsafe name {name}");
+            journal.entries.remove(&name);
+        }
         let mut adopted = false;
         for (name, e) in journal
             .entries
             .iter_mut()
             .filter(|(_, e)| e.identity.is_none())
         {
-            let dst = self.mods_dir.join(name);
+            let Ok(dst) = link::child(&self.mods_dir, name) else {
+                continue;
+            };
             let now = link::identity(e.kind, &dst);
             let source = link::identity(e.kind, &e.src);
             match (now, source) {
@@ -257,7 +278,7 @@ impl Deployment {
                 ),
             }
         }
-        if adopted {
+        if adopted || dropped {
             self.save(&journal)?;
         }
         Ok(journal)
@@ -276,8 +297,13 @@ impl Deployment {
             .map(|(n, _)| n.clone())
             .collect();
         for name in &pending {
+            let Ok(dst) = link::child(&self.mods_dir, name) else {
+                log::warn!("recover: dropped entry with unsafe name {name}");
+                journal.entries.remove(name);
+                self.save(journal)?;
+                continue;
+            };
             let e = &journal.entries[name];
-            let dst = self.mods_dir.join(name);
             if dst.exists() || fs::symlink_metadata(&dst).is_ok() {
                 let removed = match &e.identity {
                     Some(id) => link::remove(e.kind, id, &dst),
@@ -356,7 +382,12 @@ impl Deployment {
         let Some(e) = journal.entries.get(name).cloned() else {
             return Ok(());
         };
-        let dst = self.mods_dir.join(name);
+        let Ok(dst) = link::child(&self.mods_dir, name) else {
+            let err = link::unsafe_path(&self.mods_dir, name);
+            log::warn!("remove {name}: {err}");
+            report.refused.push((name.to_string(), err.to_string()));
+            return Ok(());
+        };
         let removed = match &e.identity {
             Some(id) => link::remove(e.kind, id, &dst),
             None => Err(Error::NotOurs { path: dst }),
@@ -384,7 +415,14 @@ impl Deployment {
         d: &DesiredLink,
         report: &mut ApplyReport,
     ) -> Result<()> {
-        let dst = self.mods_dir.join(&d.name);
+        let dst = match link::child(&self.mods_dir, &d.name) {
+            Ok(dst) => dst,
+            Err(err) => {
+                log::error!("link {}: {err}", d.name);
+                report.failed.push((d.name.clone(), err.to_string()));
+                return Ok(());
+            }
+        };
         if fs::symlink_metadata(&dst).is_ok() {
             report
                 .refused
@@ -433,20 +471,23 @@ impl Deployment {
     /// Takes these entries out of mods/ and changes nothing else. A name the journal does not
     /// have is not ours, and stays.
     pub fn unlink(&self, names: &BTreeSet<String>) -> Result<ApplyReport> {
+        if let Some(name) = names.iter().find(|n| !link::is_plain_name(n)) {
+            return Err(link::unsafe_path(&self.mods_dir, name));
+        }
         let mut journal = self.load_journal()?;
         self.recover(&mut journal)?;
-        let actions: Vec<Action> = names
-            .iter()
-            .filter(|n| journal.entries.contains_key(*n))
-            .map(|n| {
-                let name = n.clone();
-                if fs::symlink_metadata(self.mods_dir.join(n)).is_ok() {
-                    Action::Remove { name }
-                } else {
-                    Action::Forget { name }
-                }
-            })
-            .collect();
+        let mut actions: Vec<Action> = Vec::new();
+        for name in names {
+            if !journal.entries.contains_key(name) {
+                continue;
+            }
+            let dst = link::child(&self.mods_dir, name)?;
+            if fs::symlink_metadata(&dst).is_ok() {
+                actions.push(Action::Remove { name: name.clone() });
+            } else {
+                actions.push(Action::Forget { name: name.clone() });
+            }
+        }
         self.apply(&mut journal, &actions)
     }
 

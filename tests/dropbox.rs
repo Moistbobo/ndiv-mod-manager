@@ -1,7 +1,10 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
+use ndiv_mod_manager::config;
+use ndiv_mod_manager::deploy::{EntryState, Journal, JournalEntry};
 use ndiv_mod_manager::dropbox::{AddOutcome, Dropbox, FileKind, FileState, carry_over_library};
+use ndiv_mod_manager::link::{self, LinkKind};
 
 use FileKind::{Music, Translation};
 use FileState::{InGame, Linked, Off};
@@ -430,4 +433,115 @@ fn a_dropped_translation_still_waits_unticked() {
         AddOutcome::TranslationUpdated { relinked: true, .. }
     ));
     assert_eq!(read(&f.game("de.po")), "two");
+}
+
+#[cfg(unix)]
+fn symlink_file(src: &Path, dst: &Path) -> std::io::Result<()> {
+    std::os::unix::fs::symlink(src, dst)
+}
+
+#[cfg(windows)]
+fn symlink_file(src: &Path, dst: &Path) -> std::io::Result<()> {
+    std::os::windows::fs::symlink_file(src, dst)
+}
+
+#[test]
+fn unsafe_names_are_refused_without_touching_outside_files() {
+    let f = Fixture::new();
+    let outside = f.tmp.path().join("victim.ogg");
+    write(&outside, "sentinel");
+    for name in ["../victim.ogg", "sub/victim.ogg", "C:\\victim.ogg"] {
+        assert!(f.db.files(name).is_err(), "{name}");
+        assert!(f.db.delete(name).is_err(), "{name}");
+        assert!(f.db.set(name, true).is_err(), "{name}");
+        assert!(f.db.set(name, false).is_err(), "{name}");
+        assert_eq!(read(&outside), "sentinel", "{name}");
+    }
+    assert!(f.db.list().unwrap().is_empty());
+}
+
+#[test]
+fn a_journal_name_that_escapes_is_dropped_and_outside_stays() {
+    let f = Fixture::new();
+    let outside = f.tmp.path().join("victim.po");
+    write(&outside, "sentinel");
+    write(&f.library("a.po"), "library");
+    let id = link::identity(LinkKind::Copy, &outside).unwrap();
+    let mut journal = Journal::default();
+    for name in ["../victim.po", "..\\victim.po"] {
+        journal.entries.insert(
+            name.into(),
+            JournalEntry {
+                kind: LinkKind::Copy,
+                src: outside.clone(),
+                state: EntryState::Pending,
+                identity: Some(id.clone()),
+            },
+        );
+    }
+    config::save(&f.tmp.path().join("journal.json"), &journal).unwrap();
+    f.db.sync().unwrap();
+    assert_eq!(read(&outside), "sentinel");
+    assert!(f.db.deployment().load_journal().unwrap().entries.is_empty());
+    f.db.set("a.po", true).unwrap();
+    assert_eq!(read(&outside), "sentinel");
+}
+
+#[test]
+fn a_journal_source_outside_the_library_is_not_trusted() {
+    let f = Fixture::new();
+    write(&f.library("a.po"), "library");
+    f.db.set("a.po", true).unwrap();
+    let outside = f.tmp.path().join("victim.po");
+    write(&outside, "outside");
+    let journal_path = f.tmp.path().join("journal.json");
+    let mut journal: Journal = config::load(&journal_path).unwrap();
+    journal.entries.get_mut("a.po").unwrap().src = outside.clone();
+    config::save(&journal_path, &journal).unwrap();
+
+    let listed = f.db.list().unwrap();
+    let a = listed.iter().find(|f| f.name == "a.po").unwrap();
+    assert_eq!(a.state, InGame);
+    assert_ne!(a.state, Linked);
+
+    f.db.sync().unwrap();
+    assert_eq!(read(&outside), "outside");
+    assert!(f.game("a.po").exists());
+    let after = f.db.list().unwrap();
+    assert_eq!(
+        after.iter().find(|f| f.name == "a.po").unwrap().state,
+        InGame
+    );
+}
+
+#[test]
+fn a_link_at_the_tmp_or_destination_is_refused() {
+    let f = Fixture::new();
+    let incoming = f.tmp.path().join("downloads/de.po");
+    write(&incoming, "new translation");
+    let outside = f.tmp.path().join("outside.txt");
+    write(&outside, "outside sentinel");
+
+    fs::create_dir_all(f.tmp.path().join("library")).unwrap();
+    let tmp = f.library("de.po.tmp");
+    symlink_file(&outside, &tmp).unwrap();
+    assert!(f.db.add(&incoming).is_err());
+    assert_eq!(read(&outside), "outside sentinel");
+    assert!(!f.library("de.po").exists());
+    fs::remove_file(&tmp).unwrap();
+
+    symlink_file(&outside, &f.library("de.po")).unwrap();
+    assert!(f.db.add(&incoming).is_err());
+    assert_eq!(read(&outside), "outside sentinel");
+}
+
+#[test]
+fn move_to_library_refuses_a_link_in_the_game() {
+    let f = Fixture::new();
+    let outside = f.tmp.path().join("outside.po");
+    write(&outside, "outside");
+    fs::create_dir_all(f.tmp.path().join("game/user-dropbox")).unwrap();
+    symlink_file(&outside, &f.game("el.po")).unwrap();
+    assert!(f.db.set("el.po", false).is_err());
+    assert_eq!(read(&outside), "outside");
 }
