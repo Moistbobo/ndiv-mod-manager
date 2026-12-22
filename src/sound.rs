@@ -205,7 +205,6 @@ fn wav_fmt_overflows(bytes: &[u8]) -> bool {
                 if matches!(bits, 8 | 16 | 24 | 32) && channels.checked_mul(bits / 8).is_none() {
                     return true;
                 }
-                break;
             }
             match after_size.get(size.saturating_add(size & 1)..) {
                 Some(next) => rest = next,
@@ -393,6 +392,14 @@ mod tests {
         let mut prefixed = vec![0xff, 0xff];
         prefixed.extend_from_slice(&bytes);
         assert!(check("fuzz.mp3", &prefixed, None).is_err());
+
+        // Minimized second crash: a valid first fmt chunk followed by an overflowing one.
+        let two_fmt: [u8; 67] = [
+            82, 73, 70, 70, 100, 6, 0, 0, 87, 65, 86, 69, 102, 109, 116, 32, 16, 0, 0, 0, 1, 0, 1,
+            0, 64, 31, 0, 0, 128, 62, 0, 0, 2, 0, 16, 0, 102, 109, 116, 32, 16, 0, 0, 0, 1, 0, 0,
+            255, 255, 83, 0, 0, 0, 0, 0, 0, 2, 126, 16, 0, 100, 97, 116, 97, 64, 0, 69,
+        ];
+        assert!(check("fuzz.wav", &two_fmt, None).is_err());
     }
 
     #[test]

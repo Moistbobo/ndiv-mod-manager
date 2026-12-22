@@ -43,6 +43,10 @@ in `.github/workflows/checks.yml` runs this bounded pass on every pull request.
 
 ## Handling a crash
 
+`model::parse_bytes` and `model::parse_library_bytes` are intentionally unguarded for the fuzzer:
+malformed input must return `Err`, not rely on `catch_unwind`. Accessor-shape crashes are fixed by
+validating declared accessor shapes and layouts in the parser, with minimized regression tests.
+
 1. Minimize the artifact:
 
    ```sh

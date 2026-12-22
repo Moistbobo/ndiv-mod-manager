@@ -475,6 +475,31 @@ mod tests {
             parse_zip_manifest(empty.get_ref()),
             Err(Error::NotAMod { .. })
         ));
+
+        let mut not_file = Cursor::new(Vec::new());
+        {
+            let mut z = zip::ZipWriter::new(&mut not_file);
+            z.add_directory("mod.json", zip::write::SimpleFileOptions::default())
+                .unwrap();
+            z.finish().unwrap();
+        }
+        assert!(matches!(
+            parse_zip_manifest(not_file.get_ref()),
+            Err(Error::NotAMod { .. })
+        ));
+
+        let mut oversized = Cursor::new(Vec::new());
+        {
+            let mut z = zip::ZipWriter::new(&mut oversized);
+            z.start_file("mod.json", zip::write::SimpleFileOptions::default())
+                .unwrap();
+            z.write_all(&vec![b' '; MAX_MANIFEST_BYTES + 1]).unwrap();
+            z.finish().unwrap();
+        }
+        assert!(matches!(
+            parse_zip_manifest(oversized.get_ref()),
+            Err(Error::TooLarge { max_bytes, .. }) if max_bytes == MAX_MANIFEST_BYTES as u64
+        ));
     }
 
     #[test]

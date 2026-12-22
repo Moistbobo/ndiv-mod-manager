@@ -26,10 +26,7 @@ pub(crate) fn open(path: &Path) -> Result<zip::ZipArchive<fs::File>> {
     open_reader(file, path)
 }
 
-pub(crate) fn open_reader<R: Read + Seek>(
-    reader: R,
-    path: &Path,
-) -> Result<zip::ZipArchive<R>> {
+pub(crate) fn open_reader<R: Read + Seek>(reader: R, path: &Path) -> Result<zip::ZipArchive<R>> {
     let zip = zip::ZipArchive::new(reader).map_err(|source| Error::Zip {
         path: path.to_path_buf(),
         source,

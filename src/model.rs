@@ -11,9 +11,10 @@ use std::sync::{Arc, Mutex, OnceLock};
 use std::time::SystemTime;
 
 use glam::{Mat3, Mat4, Quat, Vec3, Vec4};
+use gltf::accessor::{DataType, Dimensions};
 use gltf::animation::util::ReadOutputs;
 use gltf::animation::{Interpolation, Property};
-use gltf::{buffer, image, material::AlphaMode, mesh::Mode};
+use gltf::{Semantic, buffer, image, material::AlphaMode, mesh::Mode};
 
 /// The largest `.glb` the preview and contact sheets read.
 pub const MAX_MODEL_BYTES: u64 = 64 * 1024 * 1024;
@@ -621,6 +622,92 @@ pub fn load_animation_library(path: &Path) -> Result<AnimationLibrary, String> {
     result
 }
 
+/// Rejects an accessor whose declared shape or layout does not match the Rust type the parser
+/// reads it as, or that is sparse (the readers assume dense storage).
+fn check_accessor(
+    accessor: &gltf::Accessor,
+    dimensions: Dimensions,
+    data_types: &[DataType],
+) -> Result<(), String> {
+    let damaged = || text::model_damaged().to_owned();
+    if accessor.sparse().is_some()
+        || accessor.count() == 0
+        || accessor.dimensions() != dimensions
+        || !data_types.contains(&accessor.data_type())
+    {
+        return Err(damaged());
+    }
+    let element = accessor.size();
+    let stride = accessor
+        .view()
+        .and_then(|view| view.stride())
+        .unwrap_or(element);
+    if stride < element {
+        return Err(damaged());
+    }
+    stride
+        .checked_mul(accessor.count() - 1)
+        .and_then(|n| n.checked_add(accessor.offset()))
+        .and_then(|n| n.checked_add(element))
+        .ok_or_else(damaged)?;
+    Ok(())
+}
+
+/// Checks every accessor the model and animation readers can touch against the shape they read
+/// it as, before the glTF crate's unchecked `Iter::new` asserts on the declared shape.
+fn validate_accessors(doc: &gltf::Document) -> Result<(), String> {
+    use DataType::{F32, I8, I16, U8, U16, U32};
+    use Dimensions::{Mat4, Scalar, Vec2, Vec3, Vec4};
+    for mesh in doc.meshes() {
+        for primitive in mesh.primitives() {
+            for (semantic, accessor) in primitive.attributes() {
+                match semantic {
+                    Semantic::Positions => check_accessor(&accessor, Vec3, &[F32])?,
+                    Semantic::Normals => check_accessor(&accessor, Vec3, &[F32])?,
+                    Semantic::Tangents => check_accessor(&accessor, Vec4, &[F32])?,
+                    Semantic::TexCoords(_) => check_accessor(&accessor, Vec2, &[U8, U16, F32])?,
+                    Semantic::Colors(_) => match accessor.dimensions() {
+                        Vec3 | Vec4 => {
+                            check_accessor(&accessor, accessor.dimensions(), &[U8, U16, F32])?
+                        }
+                        _ => return Err(text::model_damaged().into()),
+                    },
+                    Semantic::Joints(_) => check_accessor(&accessor, Vec4, &[U8, U16])?,
+                    Semantic::Weights(_) => check_accessor(&accessor, Vec4, &[U8, U16, F32])?,
+                }
+            }
+            if let Some(indices) = primitive.indices() {
+                check_accessor(&indices, Scalar, &[U8, U16, U32])?;
+            }
+        }
+    }
+    for skin in doc.skins() {
+        if let Some(accessor) = skin.inverse_bind_matrices() {
+            check_accessor(&accessor, Mat4, &[F32])?;
+        }
+    }
+    for animation in doc.animations() {
+        for channel in animation.channels() {
+            let property = channel.target().property();
+            if property == Property::MorphTargetWeights {
+                continue;
+            }
+            let sampler = channel.sampler();
+            check_accessor(&sampler.input(), Scalar, &[F32])?;
+            match property {
+                Property::Translation | Property::Scale => {
+                    check_accessor(&sampler.output(), Vec3, &[F32])?;
+                }
+                Property::Rotation => {
+                    check_accessor(&sampler.output(), Vec4, &[I8, U8, I16, U16, F32])?;
+                }
+                Property::MorphTargetWeights => {}
+            }
+        }
+    }
+    Ok(())
+}
+
 /// Checks the GLB magic, declared length, and POSITION accessor references before the glTF
 /// crate's validation reads them.
 fn check_glb(bytes: &[u8]) -> Result<(), String> {
@@ -645,7 +732,7 @@ fn check_glb(bytes: &[u8]) -> Result<(), String> {
         return Ok(());
     };
     let Ok(value) = serde_json::from_slice::<serde_json::Value>(json) else {
-        return Ok(());
+        return Err(text::model_damaged().into());
     };
     let accessors = value
         .get("accessors")
@@ -681,6 +768,7 @@ fn parse_library(bytes: &[u8]) -> Result<AnimationLibrary, String> {
     check_glb(bytes)?;
     let parsed = gltf::Gltf::from_slice(bytes).map_err(|e| e.to_string())?;
     let doc = &parsed.document;
+    validate_accessors(doc)?;
     let blob = parsed.blob.as_deref().unwrap_or_default();
     let data = |buffer: buffer::Buffer| match buffer.source() {
         buffer::Source::Bin => Some(blob),
@@ -858,6 +946,7 @@ fn parse(bytes: &[u8]) -> Result<Asset, String> {
     // Without this the parser reads anything else as JSON, and says so in those terms.
     check_glb(bytes)?;
     let (doc, buffers, images) = gltf::import_slice(bytes).map_err(|e| e.to_string())?;
+    validate_accessors(&doc)?;
 
     // Where every node of the shown scene ends up, parents before children.
     let mut globals = vec![None; doc.nodes().len()];
@@ -1316,7 +1405,7 @@ mod tests {
     /// Small GLB builder for the retargeting fixtures.
     struct Bin {
         bytes: Vec<u8>,
-        views: Vec<(usize, usize, Option<&'static str>)>,
+        views: Vec<(usize, usize, Option<&'static str>, Option<usize>)>,
         accessors: Vec<String>,
     }
 
@@ -1330,12 +1419,16 @@ mod tests {
         }
 
         fn view(&mut self, data: &[u8]) -> usize {
+            self.view_with_stride(data, None)
+        }
+
+        fn view_with_stride(&mut self, data: &[u8], stride: Option<usize>) -> usize {
             while !self.bytes.len().is_multiple_of(4) {
                 self.bytes.push(0);
             }
             let offset = self.bytes.len();
             self.bytes.extend_from_slice(data);
-            self.views.push((offset, data.len(), None));
+            self.views.push((offset, data.len(), None, stride));
             self.views.len() - 1
         }
 
@@ -1366,9 +1459,12 @@ mod tests {
             let views: Vec<String> = self
                 .views
                 .iter()
-                .map(|&(offset, len, target)| {
+                .map(|&(offset, len, target, stride)| {
                     let target = target.map_or(String::new(), |t| format!(r#","target":"{t}""#));
-                    format!(r#"{{"buffer":0,"byteOffset":{offset},"byteLength":{len}{target}}}"#)
+                    let stride = stride.map_or(String::new(), |s| format!(r#","byteStride":{s}"#));
+                    format!(
+                        r#"{{"buffer":0,"byteOffset":{offset},"byteLength":{len}{target}{stride}}}"#
+                    )
                 })
                 .collect();
             let json = format!(
@@ -1755,5 +1851,88 @@ mod tests {
         );
         assert!(parse_bytes(&bytes).is_err());
         assert!(parse_library_bytes(&bytes).is_err());
+    }
+
+    #[test]
+    fn an_accessor_with_the_wrong_shape_is_rejected() {
+        // Minimized form of the fuzz crash: POSITION declared VEC2 instead of VEC3.
+        let mut bin = Bin::new();
+        let positions = bin.floats(&[0.0; 6], 3, "VEC2");
+        let bytes = bin.wrap(&format!(
+            r#""scenes":[{{"nodes":[0]}}],"nodes":[{{"mesh":0}}],
+            "meshes":[{{"primitives":[{{"attributes":{{"POSITION":{positions}}}}}]}}]"#
+        ));
+        assert!(parse_bytes(&bytes).is_err());
+        assert!(parse_library_bytes(&bytes).is_err());
+
+        let mut bin = Bin::new();
+        let positions = bin.floats(&[0.0; 9], 3, "VEC3");
+        let normal = bin.floats(&[0.0; 6], 3, "VEC2");
+        let bytes = bin.wrap(&format!(
+            r#""scenes":[{{"nodes":[0]}}],"nodes":[{{"mesh":0}}],
+            "meshes":[{{"primitives":[{{"attributes":{{"POSITION":{positions},"NORMAL":{normal}}}}}]}}]"#
+        ));
+        assert!(parse_bytes(&bytes).is_err());
+    }
+
+    #[test]
+    fn unsupported_index_and_color_component_types_are_rejected() {
+        let mut bin = Bin::new();
+        let positions = bin.floats(&[0.0; 9], 3, "VEC3");
+        let view = bin.view(&[0u8; 12]);
+        let indices = bin.accessor(view, 5126, 3, "SCALAR", None);
+        let bytes = bin.wrap(&format!(
+            r#""scenes":[{{"nodes":[0]}}],"nodes":[{{"mesh":0}}],
+            "meshes":[{{"primitives":[{{"attributes":{{"POSITION":{positions}}},"indices":{indices}}}]}}]"#
+        ));
+        assert!(parse_bytes(&bytes).is_err());
+
+        let mut bin = Bin::new();
+        let positions = bin.floats(&[0.0; 9], 3, "VEC3");
+        let view = bin.view(&[0u8; 18]);
+        let colors = bin.accessor(view, 5122, 3, "VEC3", None);
+        let bytes = bin.wrap(&format!(
+            r#""scenes":[{{"nodes":[0]}}],"nodes":[{{"mesh":0}}],
+            "meshes":[{{"primitives":[{{"attributes":{{"POSITION":{positions},"COLOR_0":{colors}}}}}]}}]"#
+        ));
+        assert!(parse_bytes(&bytes).is_err());
+    }
+
+    #[test]
+    fn a_bad_animation_accessor_shape_is_rejected() {
+        let mut bin = Bin::new();
+        let times = bin.floats(&[0.0, 1.0], 2, "SCALAR");
+        let values = bin.floats(&[0.0; 4], 2, "VEC2");
+        let bytes = bin.wrap(&format!(
+            r#""nodes":[{{"name":"n"}}],
+            "animations":[{{"samplers":[{{"input":{times},"output":{values}}}],
+            "channels":[{{"sampler":0,"target":{{"node":0,"path":"translation"}}}}]}}]"#
+        ));
+        assert!(parse_library_bytes(&bytes).is_err());
+        assert!(parse_bytes(&bytes).is_err());
+    }
+
+    #[test]
+    fn a_glb_with_invalid_json_is_rejected() {
+        // Fuzz crash: a mangled JSON byte skipped the raw checks and glTF validation indexed
+        // an empty accessors list for POSITION.
+        let json = r#"{"asset":{"version":"2.0"},"accessors":[],"meshes":[{"primitives":[{"attributes":{"POSITION":0}}]}]}"#;
+        let mut bytes = glb_from_json(json);
+        let at = 20 + json.find("accessors").unwrap() + 5;
+        bytes[at] = 0xf6;
+        assert!(parse_bytes(&bytes).is_err());
+        assert!(parse_library_bytes(&bytes).is_err());
+    }
+
+    #[test]
+    fn a_too_small_byte_stride_is_rejected() {
+        let mut bin = Bin::new();
+        let view = bin.view_with_stride(&[0u8; 36], Some(8));
+        let positions = bin.accessor(view, 5126, 3, "VEC3", None);
+        let bytes = bin.wrap(&format!(
+            r#""scenes":[{{"nodes":[0]}}],"nodes":[{{"mesh":0}}],
+            "meshes":[{{"primitives":[{{"attributes":{{"POSITION":{positions}}}}}]}}]"#
+        ));
+        assert!(parse_bytes(&bytes).is_err());
     }
 }
