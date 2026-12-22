@@ -6,6 +6,9 @@ mod icon;
 fn main() {
     println!("cargo:rerun-if-changed=build.rs");
     println!("cargo:rerun-if-changed=src/ui/icon.rs");
+    if std::env::var("CARGO_CFG_TARGET_OS").as_deref() != Ok("windows") {
+        return;
+    }
 
     let mut dir = ico::IconDir::new(ico::ResourceType::Icon);
     // Each size is drawn on its own, so the small ones stay sharp.

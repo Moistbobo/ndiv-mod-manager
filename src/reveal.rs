@@ -43,12 +43,22 @@ pub fn explorer_exe_in(system_root: Option<&OsStr>) -> PathBuf {
 }
 
 /// Opens Explorer on the folder holding `path`, with it highlighted.
+#[cfg(windows)]
 pub fn reveal(path: &Path) -> io::Result<()> {
     use std::os::windows::process::CommandExt;
     std::process::Command::new(explorer_exe_in(std::env::var_os("SystemRoot").as_deref()))
         .raw_arg(select_arg(path)?)
         .spawn()
         .map(drop)
+}
+
+/// Opens Explorer on the folder holding `path`, with it highlighted.
+#[cfg(not(windows))]
+pub fn reveal(_: &Path) -> io::Result<()> {
+    Err(io::Error::new(
+        io::ErrorKind::Unsupported,
+        "reveal is only supported on Windows",
+    ))
 }
 
 #[cfg(test)]

@@ -1,7 +1,7 @@
 //! Limits and path checks for the zip archives the manager reads.
 
 use std::fs;
-use std::io::Read;
+use std::io::{Read, Seek};
 use std::path::{Component, Path};
 
 use crate::error::{Error, Result};
@@ -23,7 +23,11 @@ pub(crate) fn is_safe_name(name: &str) -> bool {
 
 pub(crate) fn open(path: &Path) -> Result<zip::ZipArchive<fs::File>> {
     let file = fs::File::open(path).map_err(Error::io(path))?;
-    let zip = zip::ZipArchive::new(file).map_err(|source| Error::Zip {
+    open_reader(file, path)
+}
+
+pub(crate) fn open_reader<R: Read + Seek>(reader: R, path: &Path) -> Result<zip::ZipArchive<R>> {
+    let zip = zip::ZipArchive::new(reader).map_err(|source| Error::Zip {
         path: path.to_path_buf(),
         source,
     })?;

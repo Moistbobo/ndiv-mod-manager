@@ -177,6 +177,48 @@ pub fn check_music(path: &Path, max_megabytes: u64) -> Result<(), String> {
 }
 
 fn decode(extension: &str, bytes: &[u8], max_pcm_bytes: u64) -> Result<Pcm, String> {
+    // A damaged file can trip an assertion inside the decoder.
+    std::panic::catch_unwind(|| decode_bytes(extension, bytes, max_pcm_bytes))
+        .unwrap_or_else(|_| Err(text::damaged_audio().into()))
+}
+
+/// Whether any WAV `fmt ` chunk in the bytes has a channel count whose block alignment overflows
+/// the 16-bit field the decoder computes it in. The probe scans for RIFF anchors anywhere in the
+/// input, so this checks every anchor, not only the start of the file.
+fn wav_fmt_overflows(bytes: &[u8]) -> bool {
+    for start in 0..bytes.len().saturating_sub(12) {
+        let head = &bytes[start..start + 12];
+        if &head[..4] != b"RIFF" || &head[8..] != b"WAVE" {
+            continue;
+        }
+        let mut rest = &bytes[start + 12..];
+        while let Some((id, after_id)) = rest.split_at_checked(4)
+            && let Some((size, after_size)) = after_id.split_at_checked(4)
+        {
+            let size = u32::from_le_bytes([size[0], size[1], size[2], size[3]]) as usize;
+            if id == b"fmt " {
+                let Some(data) = after_size.get(..16) else {
+                    break;
+                };
+                let channels = u16::from_le_bytes([data[2], data[3]]);
+                let bits = u16::from_le_bytes([data[14], data[15]]);
+                if matches!(bits, 8 | 16 | 24 | 32) && channels.checked_mul(bits / 8).is_none() {
+                    return true;
+                }
+            }
+            match after_size.get(size.saturating_add(size & 1)..) {
+                Some(next) => rest = next,
+                None => break,
+            }
+        }
+    }
+    false
+}
+
+fn decode_bytes(extension: &str, bytes: &[u8], max_pcm_bytes: u64) -> Result<Pcm, String> {
+    if wav_fmt_overflows(bytes) {
+        return Err(text::damaged_audio().into());
+    }
     let text = |e: symphonia::core::errors::Error| text::damaged_with(&e);
     let max_samples = usize::try_from(max_pcm_bytes / 4).unwrap_or(usize::MAX);
     let stream = MediaSourceStream::new(Box::new(Cursor::new(bytes.to_vec())), Default::default());
@@ -333,6 +375,31 @@ mod tests {
             Err(text::sound_too_long().to_owned())
         );
         assert!(decode("wav", &wav(4000), MAX_PCM_BYTES).is_ok());
+    }
+
+    #[test]
+    fn a_wav_with_an_overflowing_channel_count_is_refused() {
+        // Minimized fuzz crash: 32777 channels with 16-bit samples overflowed the u16 block align.
+        let bytes: [u8; 39] = [
+            0x52, 0x49, 0x46, 0x46, 0x64, 0x06, 0x00, 0x00, 0x57, 0x41, 0x56, 0x45, 0x66, 0x6d,
+            0x74, 0x20, 0x10, 0x00, 0x00, 0x00, 0x01, 0x00, 0x09, 0x80, 0x40, 0x00, 0x10, 0x00,
+            0x64, 0x61, 0x74, 0x00, 0x00, 0x00, 0x10, 0x00, 0x64, 0x61, 0x00,
+        ];
+        assert!(check("fuzz.wav", &bytes, None).is_err());
+
+        // The probe scans for RIFF anchors anywhere, so an mp3-labelled input with this WAV
+        // inside it reached the same decoder path.
+        let mut prefixed = vec![0xff, 0xff];
+        prefixed.extend_from_slice(&bytes);
+        assert!(check("fuzz.mp3", &prefixed, None).is_err());
+
+        // Minimized second crash: a valid first fmt chunk followed by an overflowing one.
+        let two_fmt: [u8; 67] = [
+            82, 73, 70, 70, 100, 6, 0, 0, 87, 65, 86, 69, 102, 109, 116, 32, 16, 0, 0, 0, 1, 0, 1,
+            0, 64, 31, 0, 0, 128, 62, 0, 0, 2, 0, 16, 0, 102, 109, 116, 32, 16, 0, 0, 0, 1, 0, 0,
+            255, 255, 83, 0, 0, 0, 0, 0, 0, 2, 126, 16, 0, 100, 97, 116, 97, 64, 0, 69,
+        ];
+        assert!(check("fuzz.wav", &two_fmt, None).is_err());
     }
 
     #[test]

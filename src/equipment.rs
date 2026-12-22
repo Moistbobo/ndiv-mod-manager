@@ -896,7 +896,7 @@ impl Backups {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, windows))]
 mod tests {
     use super::*;
     use crate::store::Store;
