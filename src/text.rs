@@ -476,6 +476,8 @@ fixed! {
     sheet_materials: "Materials", "材质", "材質", "マテリアル", "재질";
     sheet_textures: "Textures", "贴图", "貼圖", "テクスチャ", "텍스처";
     sheet_rendered: "rendered", "渲染面数", "渲染面數", "描画ポリゴン", "렌더링됨";
+    sheet_draw_calls: "Draw calls", "绘制调用", "繪製呼叫", "ドローコール", "드로우 콜";
+    sheet_draw_calls_note: "one per mesh part, before batching", "每个网格部件一次，未合批", "每個網格部件一次，未合批", "メッシュパーツごとに1回（バッチ処理前）", "메시 파트당 1회, 배칭 전";
     sheet_vram: "Estimated VRAM usage", "预计显存占用", "預估顯示記憶體用量", "推定VRAM使用量", "예상 VRAM 사용량";
     sheet_vram_note: "uncompressed; in-game use may differ", "按未压缩计算，游戏内实际占用可能不同", "以未壓縮計算，遊戲內實際用量可能不同", "非圧縮での試算。ゲーム内では異なる場合あり", "비압축 기준, 게임 내 실제 사용량은 다를 수 있음";
     sheet_images: "images in the file", "文件内的图像", "檔案內的影像", "ファイル内の画像", "파일에 포함된 이미지";
@@ -596,7 +598,6 @@ filled! {
     err_too_large(path: String, max: String): "{path}: larger than {max} bytes", "{path}：超过 {max} 字节", "{path}：超過 {max} 位元組", "{path}：{max} バイトを超えています", "{path}: {max}바이트를 초과합니다";
 
     // Contact sheets.
-    sheet_primitives(n: usize): "triangle primitives: {n}", "三角形图元：{n}", "三角形圖元：{n}", "三角形プリミティブ：{n}", "삼각형 기본 요소: {n}";
     sheet_views_subtitle(n: usize): "{n} views around the model (360°)", "{n} 个环绕模型的视角（360°）", "{n} 個環繞模型的視角（360°）", "モデルを一周する {n} 視点（360°）", "모델 주위 {n}개 시점(360°)";
     sheet_status_rendering(done: usize, total: usize): "Rendering view {done}/{total}", "正在渲染视图 {done}/{total}", "正在渲染檢視 {done}/{total}", "ビューを描画中 {done}/{total}", "시점 {done}/{total} 렌더링 중";
     sheet_exported(path: &dyn Display): "Contact sheet saved to {path}.", "联系表已保存到 {path}。", "聯絡表已儲存到 {path}。", "コンタクトシートを {path} に保存しました。", "콘택트 시트를 {path}에 저장했습니다.";

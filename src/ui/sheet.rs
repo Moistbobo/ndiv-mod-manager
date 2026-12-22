@@ -341,7 +341,7 @@ fn draw_poster_text(
     canvas.stroke_rect(meta_x, META_TOP as i32, meta_w, META_H as i32, LINE);
     canvas.fill_rect(meta_x, META_TOP as i32, 3, META_H as i32, ACCENT);
 
-    let columns: [(String, String, String); 4] = [
+    let columns: [(String, String, String); 5] = [
         (
             text::sheet_triangles().to_uppercase(),
             commas(model.info.triangles),
@@ -350,7 +350,12 @@ fn draw_poster_text(
         (
             text::sheet_materials().to_uppercase(),
             commas(model.info.materials),
-            text::sheet_primitives(model.info.primitives),
+            String::new(),
+        ),
+        (
+            text::sheet_draw_calls().to_uppercase(),
+            commas(model.info.primitives),
+            text::sheet_draw_calls_note().into(),
         ),
         (
             text::sheet_textures().to_uppercase(),
