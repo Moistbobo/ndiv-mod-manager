@@ -75,7 +75,13 @@ pub(crate) fn read_entry<R: Read>(
         return Err(ReadError::NotAFile);
     }
     let declared = entry.size();
-    read_bounded(entry, declared, max)
+    crate::bounded::read_entry(entry, declared, max).map_err(|source| {
+        if crate::bounded::is_too_large(&source) {
+            ReadError::TooBig { max }
+        } else {
+            ReadError::Io(source)
+        }
+    })
 }
 
 fn read_bounded<R: Read>(
@@ -83,19 +89,13 @@ fn read_bounded<R: Read>(
     declared: u64,
     max: u64,
 ) -> std::result::Result<Vec<u8>, ReadError> {
-    if declared > max {
-        return Err(ReadError::TooBig { max });
-    }
-    let mut bytes = Vec::new();
-    entry
-        .by_ref()
-        .take(max.saturating_add(1))
-        .read_to_end(&mut bytes)
-        .map_err(ReadError::Io)?;
-    if bytes.len() as u64 > max {
-        return Err(ReadError::TooBig { max });
-    }
-    Ok(bytes)
+    crate::bounded::read_entry(entry, declared, max).map_err(|source| {
+        if crate::bounded::is_too_large(&source) {
+            ReadError::TooBig { max }
+        } else {
+            ReadError::Io(source)
+        }
+    })
 }
 
 #[cfg(test)]

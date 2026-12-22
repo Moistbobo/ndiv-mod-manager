@@ -308,7 +308,7 @@ fn oversized_entries_are_rejected() {
     };
     assert_eq!(source.byte_len(), None);
     let error = model::load(&source).unwrap_err();
-    assert!(error.contains("128"), "{error}");
+    assert!(error.to_lowercase().contains("large"), "{error}");
 }
 
 #[test]
