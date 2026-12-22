@@ -2,6 +2,7 @@
 //! it is" (`mods/MODDING_KIT/README.txt` section 4d). The whole file is decoded, so a renamed or
 //! broken one is refused here and not silently in the game.
 
+use crate::bounded;
 use crate::text;
 use std::fs;
 use std::io::{Cursor, Read};
@@ -15,6 +16,24 @@ use symphonia::core::meta::MetadataOptions;
 
 pub const EXTENSIONS: [&str; 3] = ["ogg", "wav", "mp3"];
 
+/// The kit's documented sound size when its README has not been read yet (section 4d).
+pub const DEFAULT_SOUND_MEGABYTES: u64 = 4;
+/// The most decoded audio a sound may hold before it is refused.
+pub const MAX_PCM_BYTES: u64 = 128 * 1024 * 1024;
+
+/// The most bytes a sound may take, from the kit's limit or the documented default.
+pub fn max_bytes(max_megabytes: Option<u64>) -> u64 {
+    max_megabytes
+        .unwrap_or(DEFAULT_SOUND_MEGABYTES)
+        .saturating_mul(1024 * 1024)
+}
+
+/// The clean message for a sound larger than its cap.
+pub fn too_big_message(size: u64, max_megabytes: Option<u64>) -> String {
+    let max = max_megabytes.unwrap_or(DEFAULT_SOUND_MEGABYTES);
+    text::sound_too_big(size as f64 / (1024.0 * 1024.0), max)
+}
+
 /// A file that passed the check.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Sound {
@@ -25,16 +44,21 @@ pub struct Sound {
 /// Reads and checks a file the user picked. The error says what is wrong with it.
 pub fn load(path: &Path, max_megabytes: Option<u64>) -> Result<Sound, String> {
     let size = fs::metadata(path).map_err(|e| e.to_string())?.len();
-    if let Some(max) = max_megabytes
-        && size > max * 1024 * 1024
-    {
-        return Err(text::sound_too_big(size as f64 / (1024.0 * 1024.0), max));
+    let limit = max_bytes(max_megabytes);
+    if size > limit {
+        return Err(too_big_message(size, max_megabytes));
     }
-    let bytes = fs::read(path).map_err(|e| e.to_string())?;
+    let bytes = bounded::read_file(path, limit).map_err(|e| {
+        if bounded::is_too_large(&e) {
+            too_big_message(limit.saturating_add(1), max_megabytes)
+        } else {
+            e.to_string()
+        }
+    })?;
     let name = path.file_name().map_or_else(Default::default, |n| {
         n.to_string_lossy().to_ascii_lowercase()
     });
-    let seconds = check(&name, &bytes)?;
+    let seconds = check(&name, &bytes, max_megabytes)?;
     Ok(Sound { bytes, seconds })
 }
 
@@ -54,8 +78,8 @@ impl Pcm {
 }
 
 /// How long the sound in `bytes` plays, if it is what its `name` says it is.
-pub fn check(name: &str, bytes: &[u8]) -> Result<f64, String> {
-    read(name, bytes).map(|pcm| pcm.seconds())
+pub fn check(name: &str, bytes: &[u8], max_megabytes: Option<u64>) -> Result<f64, String> {
+    read(name, bytes, max_megabytes).map(|pcm| pcm.seconds())
 }
 
 /// The first bytes that tell whether `bytes` start like `extension` audio, or `None` when the
@@ -73,7 +97,11 @@ fn signature_ok(extension: &str, bytes: &[u8]) -> Option<bool> {
 }
 
 /// The samples of the sound in `bytes`, if it is what its `name` says it is.
-pub fn read(name: &str, bytes: &[u8]) -> Result<Pcm, String> {
+pub fn read(name: &str, bytes: &[u8], max_megabytes: Option<u64>) -> Result<Pcm, String> {
+    let size = bytes.len() as u64;
+    if size > max_bytes(max_megabytes) {
+        return Err(too_big_message(size, max_megabytes));
+    }
     let extension = name.rsplit_once('.').map_or("", |(_, e)| e);
     // The game picks its loader by the extension, so the contents must agree with it.
     let Some(matches) = signature_ok(extension, bytes) else {
@@ -82,7 +110,7 @@ pub fn read(name: &str, bytes: &[u8]) -> Result<Pcm, String> {
     if !matches {
         return Err(text::wrong_contents(extension));
     }
-    decode(extension, bytes).map_err(|e| text::cant_play(&e))
+    decode(extension, bytes, MAX_PCM_BYTES).map_err(|e| text::cant_play(&e))
 }
 
 /// Checks a music file for the game's `user-dropbox` folder without decoding the whole song. The
@@ -148,8 +176,9 @@ pub fn check_music(path: &Path, max_megabytes: u64) -> Result<(), String> {
     Err(text::no_audio().into())
 }
 
-fn decode(extension: &str, bytes: &[u8]) -> Result<Pcm, String> {
+fn decode(extension: &str, bytes: &[u8], max_pcm_bytes: u64) -> Result<Pcm, String> {
     let text = |e: symphonia::core::errors::Error| text::damaged_with(&e);
+    let max_samples = usize::try_from(max_pcm_bytes / 4).unwrap_or(usize::MAX);
     let stream = MediaSourceStream::new(Box::new(Cursor::new(bytes.to_vec())), Default::default());
     let mut hint = Hint::new();
     hint.with_extension(extension);
@@ -186,6 +215,9 @@ fn decode(extension: &str, bytes: &[u8]) -> Result<Pcm, String> {
             .unwrap_or(1)
             .max(1);
         audio.copy_to_vec_interleaved(&mut packet_samples);
+        if packet_samples.len() > max_samples.saturating_sub(samples.len()) {
+            return Err(text::sound_too_long().to_owned());
+        }
         samples.extend_from_slice(&packet_samples);
     }
     if !samples.is_empty() {
@@ -245,8 +277,8 @@ mod tests {
 
     #[test]
     fn a_real_wav_passes_and_gives_its_length() {
-        assert_eq!(check("a.wav", &wav(4000)), Ok(0.5));
-        let pcm = read("a.wav", &wav(4000)).unwrap();
+        assert_eq!(check("a.wav", &wav(4000), None), Ok(0.5));
+        let pcm = read("a.wav", &wav(4000), None).unwrap();
         assert_eq!((pcm.channels, pcm.rate, pcm.samples.len()), (1, 8000, 4000));
     }
 
@@ -256,6 +288,7 @@ mod tests {
         for (name, bytes) in [
             ("a.wav", &b"not audio at all"[..]),
             ("a.wav", &real[..20]),
+            ("a.wav", &real[..real.len() - 3]),
             ("a.wav", &wav(0)),
             ("a.ogg", &real),
             ("a.mp3", &real),
@@ -263,8 +296,43 @@ mod tests {
             ("a.ogg", b"OggS but nothing after it"),
             ("a.mp3", b"ID3 but nothing after it"),
         ] {
-            assert!(check(name, bytes).is_err(), "{name}, {} bytes", bytes.len());
+            assert!(
+                check(name, bytes, None).is_err(),
+                "{name}, {} bytes",
+                bytes.len()
+            );
         }
+    }
+
+    #[test]
+    fn a_sound_over_its_cap_is_refused_before_decoding() {
+        let real = wav(4000);
+        let size = real.len() as u64;
+        assert_eq!(
+            read("a.wav", &real, Some(0)).unwrap_err(),
+            too_big_message(size, Some(0))
+        );
+        assert_eq!(
+            check("a.wav", &real, Some(0)).unwrap_err(),
+            too_big_message(size, Some(0))
+        );
+
+        let t = tempfile::tempdir().unwrap();
+        let big = t.path().join("big.wav");
+        let file = fs::File::create(&big).unwrap();
+        let over = DEFAULT_SOUND_MEGABYTES * 1024 * 1024 + 1;
+        file.set_len(over).unwrap();
+        drop(file);
+        assert_eq!(load(&big, None).unwrap_err(), too_big_message(over, None));
+    }
+
+    #[test]
+    fn an_over_long_decode_stops_with_sound_too_long() {
+        assert_eq!(
+            decode("wav", &wav(4000), 1024),
+            Err(text::sound_too_long().to_owned())
+        );
+        assert!(decode("wav", &wav(4000), MAX_PCM_BYTES).is_ok());
     }
 
     #[test]

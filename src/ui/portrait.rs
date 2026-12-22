@@ -23,6 +23,7 @@ pub const MESSAGE_SLOT: f32 = 92.0;
 
 const MAX_SIDE: u32 = 2048;
 const MAX_ALLOC: u64 = 64 * 1024 * 1024;
+const MAX_FILE_BYTES: u64 = 16 * 1024 * 1024;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum PortraitError {
@@ -143,6 +144,10 @@ impl PortraitPreview {
 }
 
 fn read_portrait(path: &Path) -> Result<egui::ColorImage, PortraitError> {
+    let meta = fs::metadata(path).map_err(|_| PortraitError::Unreadable)?;
+    if meta.len() > MAX_FILE_BYTES {
+        return Err(PortraitError::TooLarge);
+    }
     let file = fs::File::open(path).map_err(|_| PortraitError::Unreadable)?;
     let mut reader = image::ImageReader::with_format(BufReader::new(file), image::ImageFormat::Png);
     let mut limits = image::Limits::default();
@@ -264,6 +269,24 @@ mod tests {
         let path = tmp.path().join("wide.png");
         png(&path, MAX_SIDE + 1, 1);
         assert_eq!(read_portrait(&path).unwrap_err(), PortraitError::TooLarge);
+    }
+
+    #[test]
+    fn a_file_over_the_size_cap_is_refused_before_decoding() {
+        let tmp = tempfile::tempdir().unwrap();
+        let path = tmp.path().join("big.png");
+        let file = fs::File::create(&path).unwrap();
+        file.set_len(MAX_FILE_BYTES + 1).unwrap();
+        drop(file);
+        assert_eq!(read_portrait(&path).unwrap_err(), PortraitError::TooLarge);
+
+        let good = tmp.path().join("good.png");
+        png(&good, 3, 2);
+        let mut bytes = fs::read(&good).unwrap();
+        bytes.truncate(bytes.len() / 2);
+        let cut = tmp.path().join("cut.png");
+        fs::write(&cut, bytes).unwrap();
+        assert_eq!(read_portrait(&cut).unwrap_err(), PortraitError::Invalid);
     }
 
     #[test]

@@ -12,6 +12,7 @@ use ndiv_mod_manager::equipment::{
 use ndiv_mod_manager::limits::{Limits, StatLimit};
 use ndiv_mod_manager::model::Source;
 use ndiv_mod_manager::score::score;
+use ndiv_mod_manager::sound;
 use ndiv_mod_manager::store::{ModKind, Store, StoreMod};
 
 const GUN: &str = "data/equipment/guns/g.json";
@@ -500,8 +501,9 @@ fn a_sound_is_read_from_the_unsaved_picks_then_the_mod_then_the_kit() {
     for id in ["zipmod", "foldermod"] {
         let (m, item) = f.get(id);
         let pending = PendingSounds::from([(item.rel.clone(), Rc::new(b"picked".to_vec()))]);
-        let find =
-            |sound: &str, pending| equipment::sound_bytes(&m, sound, pending, Some(&game)).unwrap();
+        let find = |sound: &str, pending| {
+            equipment::sound_bytes(&m, sound, pending, Some(&game), None).unwrap()
+        };
         let own = format!("res://{}", item.rel);
         let saved = PendingSounds::new();
         assert_eq!(find(&own, &pending), Some(b"picked".to_vec()));
@@ -518,6 +520,28 @@ fn a_sound_is_read_from_the_unsaved_picks_then_the_mod_then_the_kit() {
         ] {
             assert_eq!(find(none, &pending), None, "{id}: {none}");
         }
+    }
+}
+
+#[test]
+fn an_oversized_sound_in_the_mod_or_picks_is_refused_before_it_is_read() {
+    let f = fixture();
+    for id in ["zipmod", "foldermod"] {
+        let (m, _) = f.get(id);
+        let rel = format!("res://{GUN}");
+        let pending = PendingSounds::from([(GUN.to_owned(), Rc::new(b"one".to_vec()))]);
+        assert!(matches!(
+            equipment::sound_bytes(&m, &rel, &pending, None, Some(0)),
+            Err(Error::UserFile(why)) if why == sound::too_big_message(3, Some(0))
+        ));
+        assert!(matches!(
+            equipment::sound_bytes(&m, &rel, &none(), None, Some(0)),
+            Err(Error::UserFile(_))
+        ));
+        assert_eq!(
+            equipment::sound_bytes(&m, &rel, &pending, None, None).unwrap(),
+            Some(b"one".to_vec())
+        );
     }
 }
 

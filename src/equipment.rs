@@ -472,6 +472,27 @@ fn mod_path(name: &str) -> Option<&str> {
         .filter(|rel| archive::is_safe_name(rel))
 }
 
+/// How many bytes `rel` takes in the mod, from the folder metadata or the zip header.
+fn size_in_mod(m: &StoreMod, rel: &str) -> Result<u64> {
+    match m.kind {
+        ModKind::Folder => {
+            let path = m.path.join(rel);
+            fs::metadata(&path)
+                .map(|meta| meta.len())
+                .map_err(Error::io(path))
+        }
+        ModKind::Zip => {
+            let zip_err = |source| Error::Zip {
+                path: m.path.clone(),
+                source,
+            };
+            let mut zip = open_zip(&m.path)?;
+            let entry = zip.by_name(rel).map_err(zip_err)?;
+            Ok(entry.size())
+        }
+    }
+}
+
 /// The bytes of the sound file an item names: one picked and not yet saved, else the mod's, else
 /// one in the modding kit. `None` for the game's own sounds, which only the game can read.
 pub fn sound_bytes(
@@ -479,15 +500,33 @@ pub fn sound_bytes(
     sound: &str,
     pending: &PendingSounds,
     game_dir: Option<&Path>,
+    max_megabytes: Option<u64>,
 ) -> Result<Option<Vec<u8>>> {
     let Some(rel) = mod_path(sound) else {
         return Ok(None);
     };
+    let limit = sound::max_bytes(max_megabytes);
     if let Some(bytes) = pending.get(rel) {
+        if bytes.len() as u64 > limit {
+            return Err(Error::UserFile(sound::too_big_message(
+                bytes.len() as u64,
+                max_megabytes,
+            )));
+        }
         return Ok(Some(bytes.as_ref().clone()));
     }
     if m.list_files()?.iter().any(|f| f == rel) {
-        return read(m, rel).map(Some);
+        let size = size_in_mod(m, rel)?;
+        if size > limit {
+            return Err(Error::UserFile(sound::too_big_message(size, max_megabytes)));
+        }
+        return read_bounded(m, rel, limit, |_| {
+            Error::UserFile(sound::too_big_message(
+                limit.saturating_add(1),
+                max_megabytes,
+            ))
+        })
+        .map(Some);
     }
     let Some(games) = game_dir.map(|d| game::modding_kit_files(d).join(rel)) else {
         return Ok(None);
