@@ -47,6 +47,16 @@ jobs:
 
       - run: cargo audit
 
+      - name: Install cargo-cyclonedx
+        uses: taiki-e/install-action@cargo-cyclonedx
+
+      - name: Generate SBOM
+        run: cargo cyclonedx --format json --target all
+
+      - name: Check SBOM covers Cargo.lock
+        shell: pwsh
+        run: ./.github/check-sbom.ps1
+
       - name: Scan on VirusTotal
         id: virustotal
         if: github.ref == 'refs/heads/release'
@@ -71,7 +81,9 @@ jobs:
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: ndiv_mod_manager-${{ steps.build.outputs.name }}
-          path: target/release/ndiv_mod_manager.exe
+          path: |
+            target/release/ndiv_mod_manager.exe
+            ndiv_mod_manager.cdx.json
           if-no-files-found: error
           retention-days: 30
 
