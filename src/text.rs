@@ -96,6 +96,8 @@ fixed! {
     game_folder_not_found: "Game folder not found", "未找到游戏文件夹", "找不到遊戲資料夾", "ゲームフォルダーが見つかりません", "게임 폴더를 찾을 수 없음";
     choose: "Choose…", "选择…", "選擇…", "選択…", "선택…";
     tab_editor: "Mod Editor", "模组编辑器", "模組編輯器", "MODエディター", "모드 편집기";
+    enable_mod_editor_q: "Enable Mod Editor?", "启用模组编辑器？", "啟用模組編輯器？", "MODエディターを有効にしますか？", "모드 편집기를 활성화할까요?";
+    enable_mod_editor_warning: "Game balance is your responsibility. Do not expect support from a mod's original author for a mod you have edited.", "游戏平衡由您自行负责。请不要指望模组原作者为您编辑过的模组提供支持。", "遊戲平衡由您自行負責。請不要期待模組原作者為您編輯過的模組提供支援。", "ゲームバランスは自己責任です。編集したMODについて、元の作者のサポートは期待しないでください。", "게임 밸런스는 사용자 책임입니다. 편집한 모드에 대해 원작자의 지원을 기대하지 마세요.";
     settings_hover: "Settings: game folder, mods and pilots folders, theme, language", "设置：游戏文件夹、模组和驾驶员文件夹、主题、语言", "設定：遊戲資料夾、模組與駕駛員資料夾、主題、語言", "設定：ゲームフォルダー、MODとパイロットのフォルダー、テーマ、言語", "설정: 게임 폴더, 모드 및 파일럿 폴더, 테마, 언어";
     refresh: "Refresh", "刷新", "重新整理", "更新", "새로고침";
     refresh_hover: "Read the game, mods and custom pilots folders again", "重新读取游戏、模组和自定义驾驶员文件夹", "重新讀取遊戲、模組與自訂駕駛員資料夾", "ゲーム、MOD、カスタムパイロットのフォルダーを読み直します", "게임, 모드, 사용자 지정 파일럿 폴더를 다시 읽습니다";
@@ -555,6 +557,7 @@ filled! {
     stat_help(help: &str, min: f64, max: f64, default: f64): "{help}\n{min} to {max}. The game's own: {default}.", "{help}\n范围 {min} 到 {max}。游戏默认：{default}。", "{help}\n範圍 {min} 到 {max}。遊戲預設：{default}。", "{help}\n範囲 {min}～{max}。ゲーム標準：{default}。", "{help}\n{min}에서 {max}까지. 게임 기본값: {default}.";
     uses(value: &str): "uses {value}", "实际 {value}", "實際 {value}", "実際 {value}", "실제 {value}";
     old_game(version: &str, since: &str): "The game is {version}. Pellets, round speed, reload, sounds, scope and the handling numbers need {since} or newer.", "当前游戏为 {version}。弹丸数、弹速、装填、音效、瞄准镜和操控数值需要 {since} 或更新版本。", "目前遊戲為 {version}。彈丸數、彈速、裝填、音效、瞄準鏡和操控數值需要 {since} 或更新版本。", "ゲームは {version} です。ペレット数、弾速、リロード、サウンド、スコープ、操作性の値には {since} 以降が必要です。", "게임은 {version}입니다. 탄환 수, 탄속, 재장전, 사운드, 조준경 및 조작성 수치에는 {since} 이상이 필요합니다.";
+    presses_left(left: u8, s: &str): "Press {left} more time{s} to enable Mod Editor", "再按 {left} 次即可启用模组编辑器", "再按 {left} 次即可啟用模組編輯器", "あと {left} 回押すとMODエディターが有効になります", "{left}번 더 누르면 모드 편집기가 활성화됩니다";
     rolled_back(names: &str): "Rolled back an unfinished change: {names}", "已回滚未完成的更改：{names}", "已回復未完成的變更：{names}", "未完了の変更を取り消しました：{names}", "완료되지 않은 변경 사항을 되돌렸습니다: {names}";
     profile_applied(name: &str, on: usize, s: &str): "Profile {name}: {on} mod{s} ticked. Launch applies it.", "配置档 {name}：已勾选 {on} 个模组。启动时应用。", "設定檔 {name}：已勾選 {on} 個模組。啟動時套用。", "プロファイル {name}：MOD {on} 件にチェック。起動時に適用されます。", "프로필 {name}: 모드 {on}개 체크됨. 실행 시 적용됩니다.";
     refreshed(mods: usize, linked: usize, pilots: usize): "Refreshed: {mods} mods, {linked} linked, {pilots} pilots.", "已刷新：{mods} 个模组，{linked} 个已链接，{pilots} 名驾驶员。", "已重新整理：{mods} 個模組，{linked} 個已連結，{pilots} 名駕駛員。", "更新しました：MOD {mods} 件、リンク {linked} 件、パイロット {pilots} 人。", "새로고침됨: 모드 {mods}개, 링크됨 {linked}개, 파일럿 {pilots}명.";
