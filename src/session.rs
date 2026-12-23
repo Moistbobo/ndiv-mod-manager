@@ -2,7 +2,7 @@
 //! and each change to the mods, profiles, pilots, user files and the game folder, with its rules.
 //! Methods return what happened; the caller words it.
 
-use std::collections::{BTreeSet, HashSet};
+use std::collections::{BTreeMap, BTreeSet, HashSet};
 use std::fs::{File, OpenOptions};
 use std::ops::{Deref, DerefMut};
 use std::path::{Path, PathBuf};
@@ -345,6 +345,33 @@ impl Session {
             .filter(|(n, _)| std::fs::symlink_metadata(dep.mods_dir.join(n)).is_ok())
             .map(|(n, e)| (n, e.kind))
             .collect())
+    }
+
+    /// Mod ids in the order the game loads them, as far as its MODS list has them.
+    pub fn load_order(&self, mods: &[StoreMod]) -> Vec<String> {
+        let settings = game::settings_file().and_then(|path| std::fs::read_to_string(path).ok());
+        let listed = game::mods_list_order(&settings.unwrap_or_default());
+        let manifests: Vec<&ModManifest> = mods.iter().map(|m| &m.manifest).collect();
+        requires::load_order(&manifests, &listed)
+    }
+
+    /// The ticked mods the game will skip, with the mods they need that won't load.
+    pub fn unmet(
+        &self,
+        mods: &[StoreMod],
+        deployed: &[(String, LinkKind)],
+    ) -> BTreeMap<String, Vec<String>> {
+        // Read here because the game folder may have just changed.
+        let installed = self
+            .config
+            .game_dir
+            .as_deref()
+            .and_then(game::installed_version);
+        if installed.is_some_and(|v| game::is_older(&v, game::REQUIRES_SINCE)) {
+            return BTreeMap::new();
+        }
+        let manifests: Vec<&ModManifest> = mods.iter().map(|m| &m.manifest).collect();
+        requires::unmet(&manifests, self.enabled(), &self.mods_put_in_game(deployed))
     }
 
     /// The ids of the mods in the game's folder that the manager did not put there.

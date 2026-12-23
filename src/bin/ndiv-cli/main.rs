@@ -1,0 +1,202 @@
+//! The manager from the command line, for scripts and coding agents. Every command prints one
+//! JSON object. A command that failed, in whole or in part, exits non-zero.
+
+use std::path::PathBuf;
+use std::process::ExitCode;
+
+use clap::{Parser, Subcommand};
+use ndiv_mod_manager::config::AppPaths;
+use ndiv_mod_manager::session::{Locked, Restore, Session};
+use ndiv_mod_manager::text::{self, Lang};
+use ndiv_mod_manager::{game, logger};
+use serde_json::{Value, json};
+
+mod mods;
+
+/// Manage Never Die in Vain mods, pilots and user files.
+///
+/// Prints JSON. Uses the same settings and game folder as the window in --app-dir, and both can
+/// be used at once.
+#[derive(Parser)]
+#[command(name = "ndiv-cli", version)]
+struct Cli {
+    /// The folder of ndiv_mod_manager.exe, where its settings are [default: this exe's folder]
+    #[arg(long, global = true, env = "NDIV_APP_DIR")]
+    app_dir: Option<PathBuf>,
+    #[command(subcommand)]
+    command: Command,
+}
+
+#[derive(Subcommand)]
+enum Command {
+    /// The folders in use, the game's version, and what is on
+    Status,
+    /// List, add, tick, untick and delete mods
+    #[command(subcommand)]
+    Mods(mods::Mods),
+    /// List, switch, create, rename and delete profiles
+    #[command(subcommand)]
+    Profiles(mods::Profile),
+    /// Link the ticked mods into the game and unlink the rest
+    Sync,
+    /// Sync, then start the game
+    Launch,
+}
+
+/// What a command prints.
+pub type Output = Result<Value, Failure>;
+
+/// Why a command did nothing, with whatever helps put it right.
+pub struct Failure(Value);
+
+impl Failure {
+    pub fn new(message: impl std::fmt::Display) -> Self {
+        Self(json!({ "error": message.to_string() }))
+    }
+
+    pub fn with(message: impl std::fmt::Display, key: &str, detail: Value) -> Self {
+        let mut failure = Self::new(message);
+        failure.0[key] = detail;
+        failure
+    }
+}
+
+impl From<ndiv_mod_manager::Error> for Failure {
+    fn from(e: ndiv_mod_manager::Error) -> Self {
+        Self::new(e)
+    }
+}
+
+/// The session, locked for a change, after finishing what an earlier run left: the same as the
+/// window does when it starts.
+pub fn prepare<'a>(
+    session: &'a mut Session,
+    warnings: &mut Vec<String>,
+) -> Result<Locked<'a>, Failure> {
+    let running = session.game_running();
+    let mut locked = session.lock()?;
+    for rolled in locked.recover() {
+        match rolled {
+            Ok(names) if !names.is_empty() => {
+                warnings.push(text::rolled_back(&names.join(", ")));
+            }
+            Ok(_) => {}
+            Err(e) => warnings.push(e.to_string()),
+        }
+    }
+    match locked.restore_links(running) {
+        Restore::Settled => {}
+        Restore::Waiting { pilots, files } => {
+            if pilots + files > 0 {
+                warnings.push(text::restore_waiting(pilots, files));
+            }
+        }
+        Restore::Unreachable { pilots, files } => {
+            warnings.push(text::restore_unreachable(pilots, files));
+        }
+        Restore::Ran(report) => {
+            warnings.extend(report.refused.iter().map(|n| text::not_restored(n)));
+            warnings.extend(report.failed.iter().map(|(n, why)| format!("{n}: {why}")));
+            warnings.extend(report.errors.iter().map(ToString::to_string));
+            if let Some((pilots, files)) = report.away {
+                warnings.push(text::restore_unreachable(pilots, files));
+            }
+        }
+    }
+    Ok(locked)
+}
+
+fn status(session: &Session) -> Output {
+    let game_dir = session.config.game_dir.as_deref();
+    Ok(json!({
+        "game_dir": game_dir,
+        "game_version": game_dir.and_then(game::installed_version),
+        "game_running": session.game_running(),
+        "mods_dir": session.store.root(),
+        "pilots_dir": session.config.pilots_dir(&session.paths),
+        "user_files_dir": session.config.user_dropbox_dir(&session.paths),
+        "profile": session.profiles.as_ref().map(|p| p.active()),
+        "ticked": session.enabled(),
+        "linked": session.deployed()?.into_iter().map(|(name, _)| name).collect::<Vec<_>>(),
+    }))
+}
+
+fn run(cli: Cli, warnings: &mut Vec<String>) -> Output {
+    let app_dir = match cli.app_dir {
+        Some(dir) => dir,
+        None => std::env::current_exe()
+            .ok()
+            .and_then(|p| p.parent().map(PathBuf::from))
+            .ok_or_else(|| Failure::new("the folder of this exe is not known; pass --app-dir"))?,
+    };
+    if !app_dir.is_dir() {
+        return Err(Failure::new(format!(
+            "{} is not a folder",
+            app_dir.display()
+        )));
+    }
+    let app_dir = std::path::absolute(&app_dir).map_err(Failure::new)?;
+    let paths = AppPaths::in_dir(&app_dir);
+    if !paths.config.exists() {
+        warnings.push(format!(
+            "no settings in {} yet; if the window has been used, pass --app-dir its folder",
+            app_dir.display()
+        ));
+    }
+    logger::init(&paths.log);
+    let (mut session, errors) = Session::open(paths, &app_dir);
+    // The window's language is the player's; what a script reads should not vary.
+    text::set_lang(Lang::En);
+    warnings.extend(errors);
+    // Without this the first profile would exist in memory and never be written.
+    if session.config_read && !session.paths.config.exists() {
+        session.lock()?.save_config()?;
+    }
+    match cli.command {
+        Command::Status => status(&session),
+        Command::Mods(command) => mods::run(&mut session, command, warnings),
+        Command::Profiles(command) => mods::profiles(&mut session, command, warnings),
+        Command::Sync => mods::sync(&mut session, warnings),
+        Command::Launch => mods::launch(&mut session, warnings),
+    }
+}
+
+fn print(value: &Value, warnings: Vec<String>, to_stderr: bool) {
+    let mut value = value.clone();
+    if !warnings.is_empty() {
+        value["warnings"] = json!(warnings);
+    }
+    let text = serde_json::to_string_pretty(&value).unwrap_or_default();
+    if to_stderr {
+        eprintln!("{text}");
+    } else {
+        println!("{text}");
+    }
+}
+
+fn main() -> ExitCode {
+    let cli = match Cli::try_parse() {
+        Ok(cli) => cli,
+        // --help and --version are for reading.
+        Err(e) if !e.use_stderr() => {
+            let _ = e.print();
+            return ExitCode::SUCCESS;
+        }
+        Err(e) => {
+            print(&json!({ "error": e.to_string() }), Vec::new(), true);
+            return ExitCode::from(2);
+        }
+    };
+    let mut warnings = Vec::new();
+    match run(cli, &mut warnings) {
+        Ok(value) => {
+            let failed = value["errors"].as_array().is_some_and(|e| !e.is_empty());
+            print(&value, warnings, false);
+            ExitCode::from(u8::from(failed))
+        }
+        Err(Failure(value)) => {
+            print(&value, warnings, true);
+            ExitCode::FAILURE
+        }
+    }
+}

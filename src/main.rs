@@ -15,12 +15,10 @@ use ndiv_mod_manager::equipment::{self, Backup, ItemRef};
 use ndiv_mod_manager::game::MusicPlace;
 use ndiv_mod_manager::limits::Limits;
 use ndiv_mod_manager::link::LinkKind;
-use ndiv_mod_manager::manifest::ModManifest;
 use ndiv_mod_manager::model::Source;
 use ndiv_mod_manager::notice;
 use ndiv_mod_manager::pilots::Pilot;
 use ndiv_mod_manager::profiles::Profiles;
-use ndiv_mod_manager::requires;
 use ndiv_mod_manager::session::{Restore, Session};
 use ndiv_mod_manager::sound;
 use ndiv_mod_manager::store::{Store, StoreMod};
@@ -445,29 +443,11 @@ impl App {
     }
 
     fn refresh_load_order(&mut self) {
-        let settings = game::settings_file().and_then(|path| std::fs::read_to_string(path).ok());
-        let listed = game::mods_list_order(&settings.unwrap_or_default());
-        let mods: Vec<&ModManifest> = self.mods.iter().map(|m| &m.manifest).collect();
-        self.load_order = requires::load_order(&mods, &listed);
+        self.load_order = self.session.load_order(&self.mods);
     }
 
     fn refresh_unmet(&mut self) {
-        // Read here because the game folder may have just changed.
-        let installed = self
-            .session
-            .config
-            .game_dir
-            .as_deref()
-            .and_then(game::installed_version);
-        if installed.is_some_and(|v| game::is_older(&v, game::REQUIRES_SINCE)) {
-            return self.unmet.clear();
-        }
-        let mods: Vec<&ModManifest> = self.mods.iter().map(|m| &m.manifest).collect();
-        self.unmet = requires::unmet(
-            &mods,
-            self.session.enabled(),
-            &self.session.mods_put_in_game(&self.deployed),
-        );
+        self.unmet = self.session.unmet(&self.mods, &self.deployed);
     }
 
     /// Reads `override.cfg` beside the game, if there is one. Nothing is changed. A notice that
