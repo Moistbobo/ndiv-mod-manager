@@ -92,10 +92,12 @@ fn shield(doc: &Document, limits: Option<&Limits>) -> f64 {
     if doc.text("style") == "edged" {
         return STOCK;
     }
-    let plates = doc.integer("plates").unwrap_or(0);
+    let plates = doc.integer("plates");
     let plates = match limits {
-        Some(l) => plates.clamp(*l.plates.start(), *l.plates.end()),
-        None => plates.max(0),
+        Some(l) => plates
+            .unwrap_or(l.plates_default)
+            .clamp(*l.plates.start(), *l.plates.end()),
+        None => plates.unwrap_or(0).max(0),
     };
     STOCK + PLATE_DOUBLING * (plates as f64 / STOCK_PLATES).log2()
 }

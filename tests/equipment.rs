@@ -9,8 +9,10 @@ use ndiv_mod_manager::deploy::Deployment;
 use ndiv_mod_manager::equipment::{
     self, Backup, Backups, Document, ItemRef, Kind, PendingSounds, STATS,
 };
+use ndiv_mod_manager::game;
 use ndiv_mod_manager::limits::{Limits, StatLimit};
 use ndiv_mod_manager::model::Source;
+use ndiv_mod_manager::reference::MAX_REFERENCE_BYTES;
 use ndiv_mod_manager::score::score;
 use ndiv_mod_manager::sound;
 use ndiv_mod_manager::store::{ModKind, Store, StoreMod};
@@ -274,13 +276,116 @@ fn defaults_depend_on_the_hands_and_the_kits_limits_apply() {
     assert_eq!(one.effective("dmg", None), None);
 }
 
+/// A game folder whose kit has `readme()` and, if given, this `mod_reference.json`.
+fn kit(reference: Option<&str>) -> tempfile::TempDir {
+    let game_dir = tempfile::tempdir().unwrap();
+    let path = game::modding_kit_readme(game_dir.path());
+    fs::create_dir_all(path.parent().unwrap()).unwrap();
+    fs::write(path, readme()).unwrap();
+    if let Some(reference) = reference {
+        fs::write(game::modding_kit_reference(game_dir.path()), reference).unwrap();
+    }
+    game_dir
+}
+
+fn reference(gun_keys: &str, shield_keys: &str) -> String {
+    format!(
+        r#"{{"format":1,"files":[
+            {{"path":"data/equipment/guns/<id>.json","title":"Hand guns","keys":[{gun_keys}]}},
+            {{"path":"data/equipment/shields/<id>.json","title":"Shields","keys":[{shield_keys}]}}
+        ]}}"#
+    )
+}
+
+#[test]
+fn the_references_values_replace_the_readmes() {
+    let json = reference(
+        r#"{"key":"stats.dmg","default":2,"min":1,"max":40},
+           {"key":"stats.mag","default":8,"min":null,"max":200},
+           {"key":"scope","min":2,"max":30},
+           {"key":"points.muzzle2","min":-20,"max":20},
+           {"key":"modes","default":["SEMI"],"enum":["SEMI","PUMP"]}"#,
+        r#"{"key":"plates","default":7,"min":0,"max":20},
+           {"key":"block_lift","min":-3,"max":3},
+           {"key":"style","enum":["plates","edged","spiked"]}"#,
+    );
+    let dir = kit(Some(&json));
+    let limits = Limits::for_game(dir.path()).unwrap();
+    assert_eq!(
+        limits.stat("dmg"),
+        StatLimit {
+            min: 1.0,
+            max: 40.0,
+            one_hand: 2.0,
+            two_hand: 4.5
+        }
+    );
+    assert_eq!(
+        limits.stat("mag"),
+        StatLimit {
+            min: 0.0,
+            max: 200.0,
+            one_hand: 8.0,
+            two_hand: 8.0
+        }
+    );
+    assert_eq!((limits.plates.clone(), limits.plates_default), (0..=20, 7));
+    assert_eq!(limits.scope, 2.0..=30.0);
+    assert_eq!(limits.point, Some(-20.0..=20.0));
+    assert_eq!(limits.block_lift, Some(-3.0..=3.0));
+    assert_eq!(limits.styles, ["plates", "edged", "spiked"]);
+    assert_eq!(limits.modes, ["SEMI", "PUMP"]);
+    let one = Document::parse(b"{}").unwrap();
+    let two = Document::parse(br#"{"points":{"two_hand":true}}"#).unwrap();
+    assert_eq!(one.default_modes(Some(&limits)), ["SEMI"]);
+    assert_eq!(two.default_modes(Some(&limits)), ["AUTO", "SEMI"]);
+    let shield = |limits: &Limits| score(&one, Kind::Shield, Some(limits));
+    assert_eq!(shield(&limits), Some(5.0));
+}
+
+#[test]
+fn without_a_usable_reference_the_readmes_values_stand() {
+    let readme_only = Limits::parse(&readme(), None).unwrap();
+    for json in [None, Some(r#"{"format":1,"files":["#), Some("{}")] {
+        let dir = kit(json);
+        assert_eq!(Limits::for_game(dir.path()).as_ref(), Some(&readme_only));
+    }
+    let too_large = reference(r#"{"key":"stats.dmg","max":40}"#, "")
+        + &" ".repeat(MAX_REFERENCE_BYTES as usize);
+    let dir = kit(Some(&too_large));
+    assert_eq!(Limits::for_game(dir.path()), Some(readme_only));
+    let no_kit = tempfile::tempdir().unwrap();
+    assert_eq!(Limits::for_game(no_kit.path()), None);
+}
+
+#[test]
+fn a_range_that_is_missing_crossed_or_wrongly_typed_keeps_the_readmes() {
+    let json = reference(
+        r#"{"key":"stats.dmg","default":"lots","min":100,"max":null},
+           {"key":"stats.rate","min":null,"max":"fast"},
+           {"key":"modes","default":[],"enum":[1,2]}"#,
+        r#"{"key":"plates","default":null,"min":30,"max":2},
+           {"key":"block_lift","min":3,"max":-3}"#,
+    );
+    let dir = kit(Some(&json));
+    assert_eq!(Limits::for_game(dir.path()), Limits::parse(&readme(), None));
+}
+
+#[test]
+fn an_unknown_mode_and_style_survive_a_save() {
+    let mut doc = Document::parse(br#"{"style":"spiked","modes":["PUMP"]}"#).unwrap();
+    doc.set_integer("plates", 3);
+    let saved = Document::parse(&doc.to_bytes()).unwrap();
+    assert_eq!(saved.text("style"), "spiked");
+    assert_eq!(saved.modes(), Some(vec!["PUMP".to_owned()]));
+}
+
 /// Set `NDIV_GAME_DIR` to check that the installed kit is still understood.
 #[test]
 #[ignore]
 fn the_installed_kit_is_understood() {
     let dir = std::env::var("NDIV_GAME_DIR").unwrap();
-    let readme = ndiv_mod_manager::game::modding_kit_readme(Path::new(&dir));
-    let limits = Limits::load(&readme).expect("the kit's wording has changed");
+    let limits = Limits::for_game(Path::new(&dir)).expect("the kit's wording has changed");
     for spec in STATS {
         let limit = limits.stat(spec.key);
         println!("{} {limit:?}", spec.key);

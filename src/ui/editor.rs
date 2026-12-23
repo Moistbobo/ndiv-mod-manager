@@ -8,7 +8,7 @@ use std::rc::Rc;
 use eframe::egui::{self, Align, Align2, FontId, Layout, RichText, Stroke, vec2};
 use ndiv_mod_manager::equipment::{
     self, Backup, Backups, CALIBRE_CHARS, Document, Group, HOLD_POINTS, ItemRef, Kind, MODES,
-    POINT_DECIMALS, PendingSounds, STATS, StatSpec,
+    POINT_DECIMALS, PendingSounds, STATS, STYLES, StatSpec,
 };
 use ndiv_mod_manager::game;
 use ndiv_mod_manager::model::Source;
@@ -1415,21 +1415,17 @@ fn fire_control(
     ui.horizontal(|ui| {
         row_label(ui, text::fire_selector(), text::fire_selector_help());
         let set = doc.modes();
-        let mut on: Vec<String> = set.clone().unwrap_or_else(|| {
-            doc.default_modes()
-                .iter()
-                .map(|m| (*m).to_owned())
-                .collect()
-        });
-        for mode in MODES {
-            let had = on.iter().any(|m| m == mode);
+        let mut on = set.clone().unwrap_or_else(|| doc.default_modes(limits));
+        let known = limits.map_or_else(|| MODES.map(str::to_owned).to_vec(), |l| l.modes.clone());
+        for mode in &known {
+            let had = on.contains(mode);
             if ui.selectable_label(had, mode).clicked() {
                 if !had {
-                    on.push(mode.to_owned());
+                    on.push(mode.clone());
                 } else if on.len() > 1 {
                     on.retain(|m| m != mode);
                 }
-                on.sort_by_key(|m| MODES.iter().position(|k| *k == m.as_str()));
+                on.sort_by_key(|m| known.iter().position(|k| k == m));
                 doc.set_modes(Some(on.clone()));
             }
         }
@@ -1475,13 +1471,14 @@ fn fire_control(
             }
         });
     }
-    alternate_fire(ui, doc, has_model, actions);
+    alternate_fire(ui, doc, limits, has_model, actions);
 }
 
 /// Alternate fire on G. The game gives it to a gun only when `points.muzzle2` exists.
 fn alternate_fire(
     ui: &mut egui::Ui,
     doc: &mut Document,
+    limits: Option<&Limits>,
     has_model: bool,
     actions: &mut Vec<Action>,
 ) {
@@ -1516,9 +1513,10 @@ fn alternate_fire(
         let mut point = set;
         let mut changed = false;
         let height = ui.spacing().interact_size.y;
+        let range = limits.and_then(|l| l.point.clone()).unwrap_or(-50.0..=50.0);
         for (i, axis) in point.iter_mut().enumerate() {
             let drag = egui::DragValue::new(axis)
-                .range(-50.0..=50.0)
+                .range(range.clone())
                 .clamp_existing_to_range(false)
                 .max_decimals(usize::from(POINT_DECIMALS))
                 .speed(0.02)
@@ -1632,11 +1630,15 @@ fn shield(ui: &mut egui::Ui, doc: &mut Document, limits: Option<&Limits>) {
     let style = doc.text("style").to_owned();
     ui.horizontal(|ui| {
         row_label(ui, text::style(), text::style_help());
-        for (choice, label) in [
-            ("plates", text::style_plates()),
-            ("edged", text::style_edged()),
-        ] {
-            if ui.selectable_label(style == choice, label).clicked() {
+        let choices =
+            limits.map_or_else(|| STYLES.map(str::to_owned).to_vec(), |l| l.styles.clone());
+        for choice in &choices {
+            let label = match choice.as_str() {
+                "plates" => text::style_plates(),
+                "edged" => text::style_edged(),
+                other => other,
+            };
+            if ui.selectable_label(&style == choice, label).clicked() {
                 doc.set_text("style", choice);
             }
         }
@@ -1647,7 +1649,8 @@ fn shield(ui: &mut egui::Ui, doc: &mut Document, limits: Option<&Limits>) {
                 text::plates_range(*l.plates.start(), *l.plates.end())
             });
             row_label(ui, text::plates(), &help);
-            let mut plates = doc.integer("plates").unwrap_or(0);
+            let default = limits.map_or(0, |l| l.plates_default);
+            let mut plates = doc.integer("plates").unwrap_or(default);
             let drag = egui::DragValue::new(&mut plates)
                 .range(limits.map_or(0..=i64::MAX, |l| l.plates.clone()))
                 .clamp_existing_to_range(false)
@@ -1660,7 +1663,12 @@ fn shield(ui: &mut egui::Ui, doc: &mut Document, limits: Option<&Limits>) {
     ui.horizontal(|ui| {
         row_label(ui, text::block_lift(), text::block_lift_help());
         let mut lift = doc.float("block_lift").unwrap_or(0.0);
+        let range = limits
+            .and_then(|l| l.block_lift.clone())
+            .unwrap_or(f64::MIN..=f64::MAX);
         let drag = egui::DragValue::new(&mut lift)
+            .range(range)
+            .clamp_existing_to_range(false)
             .max_decimals(2)
             .speed(0.02)
             .suffix(" m");

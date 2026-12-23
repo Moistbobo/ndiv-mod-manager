@@ -1,5 +1,6 @@
-//! The ranges and defaults of a mod's guns and shields, read from the modding kit's README in
-//! the game folder (section 4d), so that the kit is the only place they are written down.
+//! The ranges and defaults of a mod's guns and shields, read from the modding kit in the game
+//! folder, so that the kit is the only place they are written down. The README (section 4d) gives
+//! all of them; from 0.7.10, what `mod_reference.json` states replaces the README's.
 //!
 //! Up to 0.7.6 the README names the game's sounds itself. From 0.7.7 they are listed in
 //! `reference/gun_sounds.txt` beside it, and section 4f says how large a sound may be.
@@ -9,7 +10,14 @@ use std::fs;
 use std::ops::RangeInclusive;
 use std::path::Path;
 
-use crate::equipment::STATS;
+use serde_json::Value;
+
+use crate::equipment::{MODES, MUZZLE2, STATS, STYLES};
+use crate::game;
+use crate::reference::{KeyRef, Reference};
+
+const GUN_FILE: &str = "data/equipment/guns/<id>.json";
+const SHIELD_FILE: &str = "data/equipment/shields/<id>.json";
 
 /// One row of the kit's table of a gun's numbers.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -38,6 +46,16 @@ pub struct Limits {
     /// Pellets times rate.
     pub projectiles_per_second: f64,
     pub plates: RangeInclusive<i64>,
+    /// The charges of a shield whose file has no `plates`.
+    pub plates_default: i64,
+    pub block_lift: Option<RangeInclusive<f64>>,
+    /// Where a point of a gun may be, on each axis.
+    pub point: Option<RangeInclusive<f64>>,
+    /// The fire selector's positions.
+    pub modes: Vec<String>,
+    /// The game's own positions for a one-handed gun.
+    pub default_modes: Vec<String>,
+    pub styles: Vec<String>,
     pub name_chars: usize,
     pub scope_levels: usize,
     pub scope: RangeInclusive<f64>,
@@ -47,6 +65,64 @@ pub struct Limits {
 }
 
 impl Limits {
+    /// The limits of the kit in `game_dir`; `None` when its README gives none.
+    pub fn for_game(game_dir: &Path) -> Option<Self> {
+        let mut limits = Self::load(&game::modding_kit_readme(game_dir))?;
+        if let Some(reference) = Reference::load(&game::modding_kit_reference(game_dir)) {
+            limits.apply(&reference);
+        }
+        Some(limits)
+    }
+
+    /// Replaces each value that `reference` states; the rest stay.
+    pub fn apply(&mut self, reference: &Reference) {
+        for (key, stat) in &mut self.stats {
+            let Some(said) = reference.key(GUN_FILE, &format!("stats.{key}")) else {
+                continue;
+            };
+            let range = replaced(said, &(stat.min..=stat.max));
+            (stat.min, stat.max) = range.into_inner();
+            if let Some(default) = said.default.as_ref().and_then(Value::as_f64) {
+                if stat.one_hand == stat.two_hand {
+                    stat.two_hand = default;
+                }
+                stat.one_hand = default;
+            }
+        }
+        if let Some(said) = reference.key(SHIELD_FILE, "plates") {
+            let readme = *self.plates.start() as f64..=*self.plates.end() as f64;
+            let (min, max) = replaced(said, &readme).into_inner();
+            self.plates = min as i64..=max as i64;
+            if let Some(default) = said.default.as_ref().and_then(Value::as_i64) {
+                self.plates_default = default;
+            }
+        }
+        if let Some(said) = reference.key(GUN_FILE, "scope") {
+            self.scope = replaced(said, &self.scope);
+        }
+        if let Some(said) = reference.key(SHIELD_FILE, "block_lift") {
+            self.block_lift = stated(said).or(self.block_lift.take());
+        }
+        if let Some(said) = reference.key(GUN_FILE, &format!("points.{MUZZLE2}")) {
+            self.point = stated(said).or(self.point.take());
+        }
+        if let Some(said) = reference.key(GUN_FILE, "modes") {
+            if let Some(modes) = words(&said.choices) {
+                self.modes = modes;
+            }
+            let default = said.default.as_ref().and_then(Value::as_array);
+            if let Some(modes) = default.and_then(|list| words(list)) {
+                self.default_modes = modes;
+            }
+        }
+        if let Some(styles) = reference
+            .key(SHIELD_FILE, "style")
+            .and_then(|said| words(&said.choices))
+        {
+            self.styles = styles;
+        }
+    }
+
     /// `None` when the file isn't there or doesn't say all of it in the words known here.
     pub fn load(readme: &Path) -> Option<Self> {
         let read = |path: &Path| Some(String::from_utf8_lossy(&fs::read(path).ok()?).into_owned());
@@ -76,6 +152,12 @@ impl Limits {
             stats,
             projectiles_per_second: number(after(readme, "Pellets x rate can't be more than ")?)?,
             plates: number(low)?..=number(high)?,
+            plates_default: 0,
+            block_lift: None,
+            point: None,
+            modes: MODES.map(str::to_owned).to_vec(),
+            default_modes: MODES.map(str::to_owned).to_vec(),
+            styles: STYLES.map(str::to_owned).to_vec(),
             name_chars: number(before(readme, " characters at most")?)?,
             scope_levels: number(levels.rsplit(" to ").next()?)?,
             scope: number(from)?..=number(to)?,
@@ -88,6 +170,34 @@ impl Limits {
     pub fn stat(&self, key: &str) -> StatLimit {
         self.stats[key]
     }
+}
+
+/// `current` with the ends that `said` states, or as it was if those would cross: clamping to a
+/// crossed range panics.
+fn replaced(said: &KeyRef, current: &RangeInclusive<f64>) -> RangeInclusive<f64> {
+    let min = said.min.unwrap_or(*current.start());
+    let max = said.max.unwrap_or(*current.end());
+    if min <= max {
+        min..=max
+    } else {
+        current.clone()
+    }
+}
+
+/// The range `said` states by itself; an end it leaves out is open.
+fn stated(said: &KeyRef) -> Option<RangeInclusive<f64>> {
+    if said.min.is_none() && said.max.is_none() {
+        return None;
+    }
+    let min = said.min.unwrap_or(f64::MIN);
+    let max = said.max.unwrap_or(f64::MAX);
+    (min <= max).then_some(min..=max)
+}
+
+/// `None` unless `list` is one or more words.
+fn words(list: &[Value]) -> Option<Vec<String>> {
+    let words: Option<Vec<String>> = list.iter().map(|v| v.as_str().map(str::to_owned)).collect();
+    words.filter(|w| !w.is_empty())
 }
 
 /// `key  min - max  one hand  two hands`, the first such line.
