@@ -570,24 +570,43 @@ fn settings(app: &App, root: &egui::Ui, actions: &mut Vec<Action>) {
                     ui.add_space(10.0);
 
                     caps_label(ui, text::language());
-                    ui.horizontal(|ui| {
-                        for (choice, label) in [
-                            (LanguageChoice::System, text::language_system()),
-                            (LanguageChoice::En, "English"),
-                            (LanguageChoice::ZhHans, "简体中文"),
-                            (LanguageChoice::ZhHant, "繁體中文"),
-                            (LanguageChoice::Ja, "日本語"),
-                            (LanguageChoice::Ko, "한국어"),
-                        ] {
-                            if ui
-                                .selectable_label(app.config.language == choice, label)
-                                .clicked()
-                                && app.config.language != choice
-                            {
-                                actions.push(Action::SetLanguage(choice));
+                    let languages = [
+                        (LanguageChoice::System, text::language_system()),
+                        (LanguageChoice::En, "English"),
+                        (LanguageChoice::ZhHans, "简体中文"),
+                        (LanguageChoice::ZhHant, "繁體中文"),
+                        (LanguageChoice::Ja, "日本語"),
+                        (LanguageChoice::Ko, "한국어"),
+                        (LanguageChoice::Es, "Español"),
+                        (LanguageChoice::Ru, "Русский"),
+                        (LanguageChoice::PtBr, "Português (Brasil)"),
+                        (LanguageChoice::El, "Ελληνικά"),
+                        (LanguageChoice::De, "Deutsch"),
+                        (LanguageChoice::Fr, "Français"),
+                        (LanguageChoice::FrCa, "Français (Canada)"),
+                        (LanguageChoice::Pl, "Polski"),
+                        (LanguageChoice::Uk, "Українська"),
+                    ];
+                    let current = languages
+                        .iter()
+                        .find(|(choice, _)| *choice == app.config.language)
+                        .map_or("", |(_, label)| label);
+                    egui::ComboBox::from_id_salt("language")
+                        .selected_text(current)
+                        .width(180.0)
+                        // All of them at once, without a scroll bar.
+                        .height(440.0)
+                        .show_ui(ui, |ui| {
+                            for (choice, label) in languages {
+                                if ui
+                                    .selectable_label(app.config.language == choice, label)
+                                    .clicked()
+                                    && app.config.language != choice
+                                {
+                                    actions.push(Action::SetLanguage(choice));
+                                }
                             }
-                        }
-                    });
+                        });
                     ui.add_space(10.0);
                     let version = RichText::new(text::manager_version(env!("CARGO_PKG_VERSION")))
                         .color(pal.dim)

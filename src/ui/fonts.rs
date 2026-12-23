@@ -17,7 +17,17 @@ const KO: &[&str] = &["malgun.ttf", "gulim.ttc", "batang.ttc"];
 /// language's own comes first.
 pub fn install(ctx: &egui::Context, lang: Lang) {
     let order = match lang {
-        Lang::En | Lang::ZhHans => [HANS, HANT, JA, KO],
+        Lang::En
+        | Lang::ZhHans
+        | Lang::Es
+        | Lang::Ru
+        | Lang::PtBr
+        | Lang::El
+        | Lang::De
+        | Lang::Fr
+        | Lang::FrCa
+        | Lang::Pl
+        | Lang::Uk => [HANS, HANT, JA, KO],
         Lang::ZhHant => [HANT, HANS, JA, KO],
         Lang::Ja => [JA, HANS, HANT, KO],
         Lang::Ko => [KO, HANS, HANT, JA],

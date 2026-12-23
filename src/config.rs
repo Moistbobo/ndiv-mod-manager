@@ -134,6 +134,15 @@ pub enum LanguageChoice {
     ZhHant,
     Ja,
     Ko,
+    Es,
+    Ru,
+    PtBr,
+    El,
+    De,
+    Fr,
+    FrCa,
+    Pl,
+    Uk,
 }
 
 impl LanguageChoice {
@@ -145,6 +154,15 @@ impl LanguageChoice {
             Self::ZhHant => Lang::ZhHant,
             Self::Ja => Lang::Ja,
             Self::Ko => Lang::Ko,
+            Self::Es => Lang::Es,
+            Self::Ru => Lang::Ru,
+            Self::PtBr => Lang::PtBr,
+            Self::El => Lang::El,
+            Self::De => Lang::De,
+            Self::Fr => Lang::Fr,
+            Self::FrCa => Lang::FrCa,
+            Self::Pl => Lang::Pl,
+            Self::Uk => Lang::Uk,
         }
     }
 }
