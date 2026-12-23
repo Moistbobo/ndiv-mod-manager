@@ -18,7 +18,7 @@ use std::path::{Path, PathBuf};
 use serde::Serialize;
 use serde_json::{Map, Value};
 
-use crate::deploy::{Deployment, DesiredLink, Journal, JournalEntry};
+use crate::deploy::{Deployment, DesiredLink, Journal, JournalEntry, SyncReport};
 use crate::error::{Error, Result};
 use crate::game;
 use crate::link::{self, LinkKind};
@@ -463,30 +463,56 @@ impl Pilots {
         write_record(&path, &record)
     }
 
-    /// Adds or removes one junction, keeping the others this manager made.
-    fn link(&self, name: &str, on: bool) -> Result<()> {
-        let _ = link::child(&self.library, name)?;
-        let dep = self.deployment();
-        let journal: Journal = dep.load_journal()?;
+    /// The junctions the journal records, but for `except`, and the ids of the entries whose
+    /// source is not to be trusted.
+    fn recorded(
+        &self,
+        journal: &Journal,
+        except: Option<&str>,
+    ) -> (Vec<DesiredLink>, BTreeSet<String>) {
         let trusted = |e: &JournalEntry| {
             link::is_under(&self.library, &e.src) && !link::is_reparse_or_symlink(&e.src)
         };
-        let mut desired: Vec<DesiredLink> = journal
-            .entries
-            .iter()
-            .filter(|(n, e)| n.as_str() != name && e.src.is_dir() && trusted(e))
+        let others = || {
+            journal
+                .entries
+                .iter()
+                .filter(|(n, _)| Some(n.as_str()) != except)
+        };
+        let desired = others()
+            .filter(|(_, e)| e.src.is_dir() && trusted(e))
             .map(|(n, e)| DesiredLink {
                 name: n.clone(),
                 src: e.src.clone(),
                 kind: LinkKind::Junction,
             })
             .collect();
-        let mut missing = BTreeSet::new();
-        for (n, e) in &journal.entries {
-            if n.as_str() != name && !trusted(e) {
-                missing.insert(game::entry_id(n).to_owned());
-            }
+        let missing = others()
+            .filter(|(_, e)| !trusted(e))
+            .map(|(n, _)| game::entry_id(n).to_owned())
+            .collect();
+        (desired, missing)
+    }
+
+    /// Makes every junction the journal records that this game folder lacks. A pilot of the same
+    /// name already there is kept, reported as refused and dropped from the journal. The game
+    /// must not be running.
+    pub fn restore(&self) -> Result<SyncReport> {
+        let dep = self.deployment();
+        let journal = dep.load_journal()?;
+        if journal.entries.is_empty() {
+            return Ok(SyncReport::default());
         }
+        let (desired, missing) = self.recorded(&journal, None);
+        dep.sync_keeping_unreachable(&desired, &missing)
+    }
+
+    /// Adds or removes one junction, keeping the others this manager made.
+    fn link(&self, name: &str, on: bool) -> Result<()> {
+        let _ = link::child(&self.library, name)?;
+        let dep = self.deployment();
+        let journal: Journal = dep.load_journal()?;
+        let (mut desired, missing) = self.recorded(&journal, Some(name));
         if on {
             desired.push(DesiredLink {
                 name: name.into(),
@@ -494,7 +520,7 @@ impl Pilots {
                 kind: LinkKind::Junction,
             });
         }
-        let report = dep.sync(&desired, &missing)?;
+        let report = dep.sync_keeping_unreachable(&desired, &missing)?;
         match report
             .apply
             .refused

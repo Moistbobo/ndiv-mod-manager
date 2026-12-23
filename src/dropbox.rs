@@ -16,7 +16,7 @@ use std::io::Read;
 use std::path::{Path, PathBuf};
 
 use crate::config;
-use crate::deploy::{Deployment, DesiredLink, Journal};
+use crate::deploy::{Deployment, DesiredLink, Journal, JournalEntry, SyncReport};
 use crate::error::{Error, Result};
 use crate::game::{self, MusicPlace};
 use crate::link::{self, LinkKind};
@@ -499,6 +499,45 @@ impl Dropbox {
         self.apply(Some((name, on)))
     }
 
+    fn trusted(&self, e: &JournalEntry) -> bool {
+        link::is_under(&self.library, &e.src) && !link::is_reparse_or_symlink(&e.src)
+    }
+
+    fn desired(&self, name: &str, src: PathBuf) -> DesiredLink {
+        DesiredLink {
+            name: name.to_owned(),
+            kind: LinkKind::choose(false, link::same_volume(&src, &self.in_game)),
+            src,
+        }
+    }
+
+    /// Makes every link or copy the journal records that this game folder lacks. A file of the
+    /// same name already there is kept, reported as refused and dropped from the journal. The
+    /// game must not be running.
+    pub fn restore(&self) -> Result<SyncReport> {
+        self.check_folders()?;
+        let dep = self.deployment();
+        let journal = dep.load_journal()?;
+        if journal.entries.is_empty() {
+            return Ok(SyncReport::default());
+        }
+        // First, because a folder that isn't there looks like one on another drive.
+        fs::create_dir_all(&self.in_game).map_err(Error::io(&self.in_game))?;
+        let desired: Vec<DesiredLink> = journal
+            .entries
+            .iter()
+            .filter(|(_, e)| e.src.is_file() && self.trusted(e))
+            .map(|(n, e)| self.desired(n, e.src.clone()))
+            .collect();
+        let missing = journal
+            .entries
+            .iter()
+            .filter(|(_, e)| !e.src.is_file() || !self.trusted(e))
+            .map(|(n, _)| game::entry_id(n).to_owned())
+            .collect();
+        dep.sync_keeping_unreachable(&desired, &missing)
+    }
+
     /// Brings the game's folder to the files already linked, plus or minus `change`.
     fn apply(&self, change: Option<(&str, bool)>) -> Result<()> {
         // First, because a folder that isn't there looks like one on another drive.
@@ -506,35 +545,27 @@ impl Dropbox {
         let dep = self.deployment();
         let journal = dep.load_journal()?;
         let changed = change.map(|(name, _)| name);
-        let trusted = |e: &crate::deploy::JournalEntry| {
-            link::is_under(&self.library, &e.src) && !link::is_reparse_or_symlink(&e.src)
-        };
-        let desired_link = |name: &str, src: PathBuf| DesiredLink {
-            name: name.to_owned(),
-            kind: LinkKind::choose(false, link::same_volume(&src, &self.in_game)),
-            src,
-        };
         let mut desired: Vec<DesiredLink> = journal
             .entries
             .iter()
-            .filter(|(n, e)| Some(n.as_str()) != changed && e.src.is_file() && trusted(e))
+            .filter(|(n, e)| Some(n.as_str()) != changed && e.src.is_file() && self.trusted(e))
             .filter(|(n, _)| self.is_ours(&journal, n))
-            .map(|(n, e)| desired_link(n, e.src.clone()))
+            .map(|(n, e)| self.desired(n, e.src.clone()))
             .collect();
         if let Some((name, true)) = change {
             let src = link::child(&self.library, name)?;
             let _ = link::child(&self.in_game, name)?;
-            desired.push(desired_link(name, src));
+            desired.push(self.desired(name, src));
         }
         // A link whose library file is gone, or whose journal source is outside the library, is
         // left where it is.
         let orphaned: BTreeSet<String> = journal
             .entries
             .iter()
-            .filter(|(n, e)| Some(n.as_str()) != changed && (!e.src.is_file() || !trusted(e)))
+            .filter(|(n, e)| Some(n.as_str()) != changed && (!e.src.is_file() || !self.trusted(e)))
             .map(|(n, _)| game::entry_id(n).to_owned())
             .collect();
-        let report = dep.sync(&desired, &orphaned)?;
+        let report = dep.sync_keeping_unreachable(&desired, &orphaned)?;
         match report
             .apply
             .refused

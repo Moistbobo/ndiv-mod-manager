@@ -493,11 +493,54 @@ impl Deployment {
 
     /// recover -> plan -> apply. Running it again straight away plans nothing.
     pub fn sync(&self, desired: &[DesiredLink], missing: &BTreeSet<String>) -> Result<SyncReport> {
+        self.sync_with(desired, missing, false)
+    }
+
+    /// `sync`, but an entry with nothing in the folder and a source that cannot be reached stays
+    /// in the journal, so it can be made once the source is back.
+    pub fn sync_keeping_unreachable(
+        &self,
+        desired: &[DesiredLink],
+        missing: &BTreeSet<String>,
+    ) -> Result<SyncReport> {
+        self.sync_with(desired, missing, true)
+    }
+
+    /// How many journal entries have nothing in the folder: those whose source is there, and
+    /// those whose source cannot be reached.
+    pub fn lacking(&self) -> Result<(usize, usize)> {
+        let journal = self.load_journal()?;
+        let (there, away): (Vec<_>, Vec<_>) = journal
+            .entries
+            .iter()
+            .filter(|(name, _)| !self.holds(name))
+            .partition(|(_, e)| e.src.exists());
+        Ok((there.len(), away.len()))
+    }
+
+    fn holds(&self, name: &str) -> bool {
+        fs::symlink_metadata(self.mods_dir.join(name)).is_ok()
+    }
+
+    fn sync_with(
+        &self,
+        desired: &[DesiredLink],
+        missing: &BTreeSet<String>,
+        keep_unreachable: bool,
+    ) -> Result<SyncReport> {
         fs::create_dir_all(&self.mods_dir).map_err(Error::io(&self.mods_dir))?;
         let mut journal = self.load_journal()?;
         let rolled_back = self.recover(&mut journal)?;
         let on_disk = self.scan_disk(&journal)?;
-        let planned = plan(desired, missing, &journal, &on_disk);
+        let mut planned = plan(desired, missing, &journal, &on_disk);
+        if keep_unreachable {
+            planned.retain(|a| match a {
+                Action::Forget { name } => {
+                    self.holds(name) || journal.entries.get(name).is_none_or(|e| e.src.exists())
+                }
+                _ => true,
+            });
+        }
         let apply = self.apply(&mut journal, &planned)?;
         Ok(SyncReport {
             rolled_back,
