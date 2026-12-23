@@ -15,6 +15,7 @@ mod files;
 mod items;
 mod mods;
 mod pilots;
+mod sheet;
 
 /// Manage Never Die in Vain mods, pilots and user files.
 ///
@@ -53,6 +54,9 @@ enum Command {
     Conflicts,
     /// Look for mistakes in a mod: needs, ranges, sounds
     Check { id: String },
+    /// Save a contact sheet of a pilot's or an item's model
+    #[command(subcommand)]
+    Sheet(sheet::Command),
     /// Link the ticked mods into the game and unlink the rest
     Sync,
     /// Sync, then start the game
@@ -177,6 +181,7 @@ fn run(cli: Cli, warnings: &mut Vec<String>) -> Output {
         Command::Items(command) => items::run(&mut session, command, warnings),
         Command::Conflicts => items::conflicts(&session, warnings),
         Command::Check { id } => items::check(&session, &id, warnings),
+        Command::Sheet(command) => sheet::run(&session, command, warnings),
         Command::Sync => mods::sync(&mut session, warnings),
         Command::Launch => mods::launch(&mut session, warnings),
     }

@@ -225,3 +225,20 @@ fn conflicts_list_the_file_two_ticked_mods_replace() {
     let conflicts = ok(dir, &["conflicts"]);
     assert_eq!(conflicts["conflicts"][0]["path"], "data/x.txt");
 }
+
+#[test]
+fn a_contact_sheet_of_a_pilot_is_written_as_a_jpg() {
+    if ndiv_mod_manager::render::headless_gpu().is_none() {
+        eprintln!("skipped: no graphics adapter");
+        return;
+    }
+    let tmp = setup(&[]);
+    let dir = tmp.path();
+    let glb = ndiv_mod_manager::render::test_models::triangle_glb();
+    write(&dir.join("app/custom_pilots/Aiko.glb"), &glb);
+    let out = dir.join("aiko").display().to_string();
+    let made = ok(dir, &["sheet", "pilot", "Aiko", "--out", &out]);
+    let path = dir.join("aiko.jpg");
+    assert_eq!(made["sheet"], json!(path));
+    assert!(std::fs::read(path).unwrap().starts_with(&[0xff, 0xd8]));
+}

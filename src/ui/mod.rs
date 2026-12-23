@@ -14,8 +14,6 @@ mod portrait;
 mod preview;
 mod profiles;
 mod selection;
-mod sheet;
-mod sheet_canvas;
 mod sheet_queue;
 pub mod theme;
 mod widgets;
@@ -46,7 +44,7 @@ pub use sheet_queue::SheetQueue;
 use theme::Palette;
 use widgets::{caps_label, paint_badge, paint_check, section_header, status_dot};
 
-pub use sheet::SheetKey;
+pub use ndiv_mod_manager::render::SheetKey;
 
 pub enum Action {
     /// Mod ids to tick or untick.

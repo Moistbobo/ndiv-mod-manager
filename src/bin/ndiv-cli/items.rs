@@ -58,12 +58,16 @@ fn kind(kind: Kind) -> &'static str {
     }
 }
 
-fn the_mod(session: &Session, id: &str, warnings: &mut Vec<String>) -> Result<StoreMod, Failure> {
+pub fn the_mod(
+    session: &Session,
+    id: &str,
+    warnings: &mut Vec<String>,
+) -> Result<StoreMod, Failure> {
     let mods = scan(session, warnings)?;
     Ok(find(&mods, &[id.to_owned()])?[0].clone())
 }
 
-fn the_item(m: &StoreMod, name: &str) -> Result<ItemRef, Failure> {
+pub fn the_item(m: &StoreMod, name: &str) -> Result<ItemRef, Failure> {
     let items = equipment::items(m)?;
     let matching: Vec<&ItemRef> = items
         .iter()
