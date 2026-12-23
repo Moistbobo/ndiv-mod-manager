@@ -19,6 +19,7 @@ pub mod patch;
 pub mod picture;
 pub mod pilots;
 pub mod profiles;
+pub mod reference;
 pub mod requires;
 pub mod reveal;
 pub mod score;

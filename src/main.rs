@@ -1394,11 +1394,7 @@ impl App {
             .game_dir
             .as_deref()
             .and_then(game::installed_version);
-        self.limits = self
-            .config
-            .game_dir
-            .as_deref()
-            .and_then(|dir| Limits::load(&game::modding_kit_readme(dir)));
+        self.limits = self.config.game_dir.as_deref().and_then(Limits::for_game);
     }
 
     fn refresh_deployed(&mut self) {
