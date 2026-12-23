@@ -50,7 +50,9 @@ Each release also attaches `ndiv_mod_manager.cdx.json`, a CycloneDX SBOM listing
 | **Mod Editor** | Change the stats of a mod's guns and shields, preview their models, and check their balance score. Hidden until you [enable it](#mod-editor) |
 
 The gear button holds the settings: folders, theme, and language. The manager is available in
-English, 简体中文, 繁體中文, 日本語, and 한국어. It follows the Windows language unless you pick one.
+English, 简体中文, 繁體中文, 日本語, 한국어, Español, Русский, Português (Brasil), Ελληνικά, Deutsch,
+Français, Français (Canada), Polski, and Українська. It follows the Windows language unless you
+pick one.
 
 ## Mods
 

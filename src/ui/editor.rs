@@ -818,7 +818,7 @@ fn bar(
         .resizable(false)
         .frame(frame)
         .show(ui, |ui| {
-            ui.horizontal(|ui| {
+            let fits = ui.horizontal(|ui| {
                 if widgets::primary_button(ui, text::save(), dirty)
                     .on_hover_text(text::save_item_hover())
                     .clicked()
@@ -838,31 +838,65 @@ fn bar(
                 {
                     actions.push(Action::ShowModel(!model_shown));
                 }
-                ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                    let edited = matches!(open.backup, Backup::Edited { .. });
-                    if ui
-                        .add_enabled(
-                            edited || open.dirty(),
-                            egui::Button::new(text::overwrite_defaults()),
-                        )
-                        .on_hover_text(text::overwrite_hover())
-                        .clicked()
-                    {
-                        actions.push(Action::AskOverwrite);
-                    }
-                    if ui
-                        .add_enabled(edited, egui::Button::new(text::restore()))
-                        .on_hover_text(text::restore_hover())
-                        .clicked()
-                    {
-                        actions.push(Action::AskRestore);
-                    }
-                    if edited {
-                        ui.label(RichText::new(text::edited_by_you()).color(pal.dim));
-                    }
-                });
+                let fits = ui.available_width() >= restore_buttons_width(ui, open);
+                if fits {
+                    restore_buttons(ui, open, actions);
+                }
+                fits
             });
+            // Long languages need a second row.
+            if !fits.inner {
+                ui.horizontal(|ui| restore_buttons(ui, open, actions));
+            }
         });
+}
+
+/// The width `restore_buttons` takes.
+fn restore_buttons_width(ui: &egui::Ui, open: &Open) -> f32 {
+    let font = egui::TextStyle::Button.resolve(ui.style());
+    let width = |label: &str| {
+        let galley =
+            ui.painter()
+                .layout_no_wrap(label.to_owned(), font.clone(), egui::Color32::WHITE);
+        galley.size().x
+    };
+    let spacing = ui.spacing();
+    let padding = spacing.button_padding.x * 2.0;
+    let buttons = width(text::overwrite_defaults()) + width(text::restore()) + padding * 2.0;
+    let note = if matches!(open.backup, Backup::Edited { .. }) {
+        width(text::edited_by_you()) + spacing.item_spacing.x
+    } else {
+        0.0
+    };
+    buttons + spacing.item_spacing.x + note
+}
+
+/// Restore original and Overwrite defaults, against the right edge.
+fn restore_buttons(ui: &mut egui::Ui, open: &Open, actions: &mut Vec<Action>) {
+    let pal = Palette::of(ui);
+    ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+        let edited = matches!(open.backup, Backup::Edited { .. });
+        if ui
+            .add_enabled(
+                edited || open.dirty(),
+                egui::Button::new(text::overwrite_defaults()),
+            )
+            .on_hover_text(text::overwrite_hover())
+            .clicked()
+        {
+            actions.push(Action::AskOverwrite);
+        }
+        if ui
+            .add_enabled(edited, egui::Button::new(text::restore()))
+            .on_hover_text(text::restore_hover())
+            .clicked()
+        {
+            actions.push(Action::AskRestore);
+        }
+        if edited {
+            ui.label(RichText::new(text::edited_by_you()).color(pal.dim));
+        }
+    });
 }
 
 /// The "are you sure" dialog for Restore original and Overwrite defaults; Escape or a click
@@ -947,7 +981,8 @@ fn card(ui: &mut egui::Ui, title: &str, contents: impl FnOnce(&mut egui::Ui)) {
             let fill = ui.visuals().panel_fill;
             ui.visuals_mut().text_edit_bg_color = Some(fill);
             ui.visuals_mut().widgets.inactive.bg_fill = pal.line;
-            caps_label(ui, title);
+            // The cards sit in justified columns, which would space out a title that wraps.
+            ui.vertical(|ui| caps_label(ui, title));
             contents(ui);
         });
 }
@@ -1064,15 +1099,29 @@ fn score_card(ui: &mut egui::Ui, doc: &Document, kind: Kind, limits: Option<&Lim
 
 fn row_label(ui: &mut egui::Ui, text: &str, help: &str) {
     let pal = Palette::of(ui);
-    let (rect, resp) = ui.allocate_exact_size(vec2(ROW_LABEL_W, 20.0), egui::Sense::hover());
-    ui.painter().text(
-        rect.left_center(),
-        Align2::LEFT_CENTER,
-        text,
-        FontId::proportional(13.0),
-        pal.text,
+    column_label(ui, text, 13.0, pal.text, 0.0).on_hover_text(help);
+}
+
+/// Text in the label column of the stat rows. A long one takes a second line.
+fn column_label(
+    ui: &mut egui::Ui,
+    text: &str,
+    size: f32,
+    color: egui::Color32,
+    indent: f32,
+) -> egui::Response {
+    let galley = ui.painter().layout(
+        text.to_owned(),
+        FontId::proportional(size),
+        color,
+        ROW_LABEL_W - indent,
     );
-    resp.on_hover_text(help);
+    let height = galley.size().y.max(20.0);
+    let (rect, resp) = ui.allocate_exact_size(vec2(ROW_LABEL_W, height), egui::Sense::hover());
+    let top = rect.center().y - galley.size().y / 2.0;
+    ui.painter()
+        .galley(egui::pos2(rect.left() + indent, top), galley, color);
+    resp
 }
 
 /// The end of a row: a Reset button when the file sets the value, else "default".
@@ -1279,15 +1328,7 @@ fn unit_switch(ui: &mut egui::Ui, rpm: bool, actions: &mut Vec<Action>) {
     let pal = Palette::of(ui);
     let help = text::input_unit_hover();
     ui.horizontal(|ui| {
-        let (rect, resp) = ui.allocate_exact_size(vec2(ROW_LABEL_W, 20.0), egui::Sense::hover());
-        ui.painter().text(
-            rect.left_center() + vec2(12.0, 0.0),
-            Align2::LEFT_CENTER,
-            text::input_unit(),
-            FontId::proportional(12.0),
-            pal.dim,
-        );
-        resp.on_hover_text(help);
+        column_label(ui, text::input_unit(), 12.0, pal.dim, 12.0).on_hover_text(help);
         if let Some(choice) = either_or(ui, rpm, [text::per_second(), "RPM"]) {
             actions.push(Action::SetRpm(choice));
         }

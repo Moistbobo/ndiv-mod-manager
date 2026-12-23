@@ -15,9 +15,42 @@ pub enum Lang {
     Ja,
     /// Korean.
     Ko,
+    /// Spanish.
+    Es,
+    Ru,
+    /// Brazilian Portuguese.
+    PtBr,
+    /// Greek.
+    El,
+    /// German.
+    De,
+    Fr,
+    /// Canadian French.
+    FrCa,
+    Pl,
+    /// Ukrainian.
+    Uk,
 }
 
 impl Lang {
+    /// Every language, in declaration order.
+    const ALL: [Self; 14] = [
+        Self::En,
+        Self::ZhHans,
+        Self::ZhHant,
+        Self::Ja,
+        Self::Ko,
+        Self::Es,
+        Self::Ru,
+        Self::PtBr,
+        Self::El,
+        Self::De,
+        Self::Fr,
+        Self::FrCa,
+        Self::Pl,
+        Self::Uk,
+    ];
+
     /// The language of a locale tag such as `zh-TW` or `ja-JP`.
     pub fn from_locale(tag: &str) -> Self {
         let tag = tag.to_ascii_lowercase().replace('_', "-");
@@ -25,6 +58,16 @@ impl Lang {
         match tag.split('-').next() {
             Some("ja") => Self::Ja,
             Some("ko") => Self::Ko,
+            Some("es") => Self::Es,
+            Some("ru") => Self::Ru,
+            // The one Portuguese there is, so it serves every region.
+            Some("pt") => Self::PtBr,
+            Some("el") => Self::El,
+            Some("de") => Self::De,
+            Some("fr") if has("ca") => Self::FrCa,
+            Some("fr") => Self::Fr,
+            Some("pl") => Self::Pl,
+            Some("uk") => Self::Uk,
             // A script beats a region: zh-Hans-HK is Simplified.
             Some("zh") if has("hans") => Self::ZhHans,
             Some("zh") if has("hant") || has("tw") || has("hk") || has("mo") => Self::ZhHant,
@@ -42,18 +85,14 @@ pub fn set_lang(lang: Lang) {
 }
 
 pub fn lang() -> Lang {
-    match LANG.load(Ordering::Relaxed) {
-        1 => Lang::ZhHans,
-        2 => Lang::ZhHant,
-        3 => Lang::Ja,
-        4 => Lang::Ko,
-        _ => Lang::En,
-    }
+    Lang::ALL[usize::from(LANG.load(Ordering::Relaxed))]
 }
 
 /// Fixed text.
 macro_rules! fixed {
-    ($($name:ident: $en:literal, $hans:literal, $hant:literal, $ja:literal, $ko:literal;)*) => {
+    ($($name:ident: $en:literal, $hans:literal, $hant:literal, $ja:literal, $ko:literal,
+        $es:literal, $ru:literal, $pt:literal, $el:literal,
+        $de:literal, $fr:literal, $fr_ca:literal, $pl:literal, $uk:literal;)*) => {
         $(pub fn $name() -> &'static str {
             match lang() {
                 Lang::En => $en,
@@ -61,16 +100,29 @@ macro_rules! fixed {
                 Lang::ZhHant => $hant,
                 Lang::Ja => $ja,
                 Lang::Ko => $ko,
+                Lang::Es => $es,
+                Lang::Ru => $ru,
+                Lang::PtBr => $pt,
+                Lang::El => $el,
+                Lang::De => $de,
+                Lang::Fr => $fr,
+                Lang::FrCa => $fr_ca,
+                Lang::Pl => $pl,
+                Lang::Uk => $uk,
             }
         })*
         #[cfg(test)]
-        const FIXED: &[[&str; 5]] = &[$([$en, $hans, $hant, $ja, $ko]),*];
+        const FIXED: &[[&str; 14]] =
+            &[$([$en, $hans, $hant, $ja, $ko, $es, $ru, $pt, $el,
+                $de, $fr, $fr_ca, $pl, $uk]),*];
     };
 }
 
 /// Text with values in it. `{s}` is an English plural ending, which the others leave out.
 macro_rules! filled {
-    ($($name:ident($($arg:ident: $ty:ty),+): $en:literal, $hans:literal, $hant:literal, $ja:literal, $ko:literal;)*) => {
+    ($($name:ident($($arg:ident: $ty:ty),+): $en:literal, $hans:literal, $hant:literal, $ja:literal, $ko:literal,
+        $es:literal, $ru:literal, $pt:literal, $el:literal,
+        $de:literal, $fr:literal, $fr_ca:literal, $pl:literal, $uk:literal;)*) => {
         $(pub fn $name($($arg: $ty),+) -> String {
             match lang() {
                 Lang::En => format!($en),
@@ -78,564 +130,1619 @@ macro_rules! filled {
                 Lang::ZhHant => format!($hant),
                 Lang::Ja => format!($ja),
                 Lang::Ko => format!($ko),
+                Lang::Es => format!($es),
+                Lang::Ru => format!($ru),
+                Lang::PtBr => format!($pt),
+                Lang::El => format!($el),
+                Lang::De => format!($de),
+                Lang::Fr => format!($fr),
+                Lang::FrCa => format!($fr_ca),
+                Lang::Pl => format!($pl),
+                Lang::Uk => format!($uk),
             }
         })*
         #[cfg(test)]
-        const FILLED: &[[&str; 5]] = &[$([$en, $hans, $hant, $ja, $ko]),*];
+        const FILLED: &[[&str; 14]] =
+            &[$([$en, $hans, $hant, $ja, $ko, $es, $ru, $pt, $el,
+                $de, $fr, $fr_ca, $pl, $uk]),*];
     };
 }
 
 fixed! {
     // The switch above each list.
-    show_all: "All", "全部", "全部", "すべて", "전체";
-    show_enabled: "Enabled", "已启用", "已啟用", "有効", "활성화됨";
-    show_disabled: "Disabled", "已停用", "已停用", "無効", "비활성화됨";
+    show_all: "All", "全部", "全部", "すべて", "전체",
+        "Todos", "Все", "Todos", "Όλα",
+        "Alle", "Tous", "Tous", "Wszystkie", "Усі";
+    show_enabled: "Enabled", "已启用", "已啟用", "有効", "활성화됨",
+        "Activados", "Включённые", "Ativados", "Ενεργά",
+        "Aktiviert", "Activés", "Activés", "Włączone", "Увімкнені";
+    show_disabled: "Disabled", "已停用", "已停用", "無効", "비활성화됨",
+        "Desactivados", "Отключённые", "Desativados", "Ανενεργά",
+        "Deaktiviert", "Désactivés", "Désactivés", "Wyłączone", "Вимкнені";
     // The top bar, the settings and the status bar.
-    version_unknown: "version unknown", "版本未知", "版本未知", "バージョン不明", "버전 알 수 없음";
-    unknown: "unknown", "未知", "未知", "不明", "알 수 없음";
-    game_folder_not_found: "Game folder not found", "未找到游戏文件夹", "找不到遊戲資料夾", "ゲームフォルダーが見つかりません", "게임 폴더를 찾을 수 없음";
-    choose: "Choose…", "选择…", "選擇…", "選択…", "선택…";
-    tab_editor: "Mod Editor", "模组编辑器", "模組編輯器", "MODエディター", "모드 편집기";
-    enable_mod_editor_q: "Enable Mod Editor?", "启用模组编辑器？", "啟用模組編輯器？", "MODエディターを有効にしますか？", "모드 편집기를 활성화할까요?";
-    enable_mod_editor_warning: "Game balance is your responsibility. Do not expect support from a mod's original author for a mod you have edited.", "游戏平衡由您自行负责。请不要指望模组原作者为您编辑过的模组提供支持。", "遊戲平衡由您自行負責。請不要期待模組原作者為您編輯過的模組提供支援。", "ゲームバランスは自己責任です。編集したMODについて、元の作者のサポートは期待しないでください。", "게임 밸런스는 사용자 책임입니다. 편집한 모드에 대해 원작자의 지원을 기대하지 마세요.";
-    settings_hover: "Settings: game folder, mods and pilots folders, theme, language", "设置：游戏文件夹、模组和驾驶员文件夹、主题、语言", "設定：遊戲資料夾、模組與駕駛員資料夾、主題、語言", "設定：ゲームフォルダー、MODとパイロットのフォルダー、テーマ、言語", "설정: 게임 폴더, 모드 및 파일럿 폴더, 테마, 언어";
-    refresh: "Refresh", "刷新", "重新整理", "更新", "새로고침";
-    refresh_hover: "Read the game, mods and custom pilots folders again", "重新读取游戏、模组和自定义驾驶员文件夹", "重新讀取遊戲、模組與自訂駕駛員資料夾", "ゲーム、MOD、カスタムパイロットのフォルダーを読み直します", "게임, 모드, 사용자 지정 파일럿 폴더를 다시 읽습니다";
-    launch: "Launch", "启动游戏", "啟動遊戲", "ゲーム起動", "게임 실행";
-    launch_hover: "Deploy the ticked mods, then start the game", "部署勾选的模组，然后启动游戏", "部署勾選的模組，然後啟動遊戲", "チェックしたMODを配置してからゲームを起動します", "체크한 모드를 배포한 다음 게임을 시작합니다";
-    unsaved_launch_q: "Launch the game with unsaved changes?", "有未保存的修改，仍要启动游戏吗？", "有未儲存的修改，仍要啟動遊戲嗎？", "未保存の変更があります。ゲームを起動しますか？", "저장하지 않은 변경 사항이 있습니다. 그래도 게임을 실행할까요?";
-    unsaved_launch_warning: "Unsaved changes in the Mod Editor or a pilot's background are not included in this run. Save or discard them first to use them.", "未保存的模组编辑或驾驶员背景修改不会包含在本次游戏中。如果要让它们生效，请先保存或放弃修改。", "未儲存的模組編輯或駕駛員背景修改不會包含在本次遊戲中。如果要讓它們生效，請先儲存或捨棄修改。", "MODエディターやパイロットの背景の未保存の変更は、今回の起動には反映されません。反映するには、先に保存するか変更を破棄してください。", "모드 편집기 또는 파일럿 배경의 저장하지 않은 변경 사항은 이번 실행에 포함되지 않습니다. 적용하려면 먼저 저장하거나 변경 사항을 버리세요.";
-    launch_anyway: "Launch anyway", "仍然启动", "仍然啟動", "このまま起動", "그대로 실행";
-    dismiss: "Dismiss", "关闭", "關閉", "閉じる", "닫기";
-    settings: "Settings", "设置", "設定", "設定", "설정";
-    close: "Close", "关闭", "關閉", "閉じる", "닫기";
-    game_folder: "GAME FOLDER", "游戏文件夹", "遊戲資料夾", "ゲームフォルダー", "게임 폴더";
-    not_found_yet: "Not found yet", "尚未找到", "尚未找到", "まだ見つかりません", "아직 찾지 못함";
-    change: "Change…", "更改…", "變更…", "変更…", "변경…";
-    game_folder_hover: "Choose the folder that contains NDIV.exe", "选择包含 NDIV.exe 的文件夹", "選擇包含 NDIV.exe 的資料夾", "NDIV.exe があるフォルダーを選びます", "NDIV.exe가 있는 폴더를 선택합니다";
-    mods_folder: "MODS FOLDER", "模组文件夹", "模組資料夾", "MODフォルダー", "모드 폴더";
-    mods_folder_hover: "Choose the folder your mods are built into", "选择模组构建输出的文件夹", "選擇模組建置輸出的資料夾", "MODのビルド先フォルダーを選びます", "모드를 빌드해 출력하는 폴더를 선택합니다";
-    use_default: "Use default", "使用默认", "使用預設", "既定に戻す", "기본값 사용";
-    default_mods_hover: "Use the store folder beside the manager", "使用管理器旁边的 store 文件夹", "使用管理器旁邊的 store 資料夾", "マネージャーと同じ場所の store フォルダーを使います", "매니저 옆의 store 폴더를 사용합니다";
-    pilots_folder: "CUSTOM PILOTS FOLDER", "自定义驾驶员文件夹", "自訂駕駛員資料夾", "カスタムパイロットのフォルダー", "사용자 지정 파일럿 폴더";
-    pilots_folder_hover: "Choose the folder your .glb models are in", "选择存放 .glb 模型的文件夹", "選擇存放 .glb 模型的資料夾", ".glb モデルがあるフォルダーを選びます", ".glb 모델이 있는 폴더를 선택합니다";
-    default_pilots_hover: "Use the custom_pilots folder beside the manager", "使用管理器旁边的 custom_pilots 文件夹", "使用管理器旁邊的 custom_pilots 資料夾", "マネージャーと同じ場所の custom_pilots フォルダーを使います", "매니저 옆의 custom_pilots 폴더를 사용합니다";
-    theme: "THEME", "主题", "主題", "テーマ", "테마";
-    theme_system: "System", "跟随系统", "跟隨系統", "システム", "시스템 설정";
-    theme_light: "Light", "浅色", "淺色", "ライト", "라이트";
-    theme_dark: "Dark", "深色", "深色", "ダーク", "다크";
-    language: "LANGUAGE", "语言", "語言", "言語", "언어";
-    language_system: "System", "跟随系统", "跟隨系統", "システム", "시스템 설정";
-    done: "Done", "完成", "完成", "完了", "완료";
-    delete_permanent: "This cannot be undone. The files are permanently deleted, not moved to the Recycle Bin.", "此操作无法撤销。文件会被永久删除，不会移到回收站。", "此操作無法復原。檔案會被永久刪除，不會移到資源回收筒。", "この操作は元に戻せません。ファイルはごみ箱に移されず、完全に削除されます。", "이 작업은 되돌릴 수 없습니다. 파일은 휴지통으로 이동하지 않고 영구적으로 삭제됩니다.";
-    delete: "Delete", "删除", "刪除", "削除", "삭제";
-    cancel: "Cancel", "取消", "取消", "キャンセル", "취소";
-    watching: "watching for new builds", "正在监视新构建", "正在監看新建置", "新しいビルドを監視中", "새 빌드 감시 중";
-    not_watching: "not watching", "未在监视", "未在監看", "監視していません", "감시하지 않음";
-    game_running: "game running", "游戏运行中", "遊戲執行中", "ゲーム実行中", "게임 실행 중";
+    version_unknown: "version unknown", "版本未知", "版本未知", "バージョン不明", "버전 알 수 없음",
+        "versión desconocida", "версия неизвестна", "versão desconhecida", "άγνωστη έκδοση",
+        "Version unbekannt", "version inconnue", "version inconnue", "nieznana wersja", "версія невідома";
+    unknown: "unknown", "未知", "未知", "不明", "알 수 없음",
+        "desconocido", "неизвестно", "desconhecido", "άγνωστο",
+        "unbekannt", "inconnu", "inconnu", "nieznane", "невідомо";
+    game_folder_not_found: "Game folder not found", "未找到游戏文件夹", "找不到遊戲資料夾", "ゲームフォルダーが見つかりません", "게임 폴더를 찾을 수 없음",
+        "No se encontró la carpeta del juego", "Папка игры не найдена", "Pasta do jogo não encontrada", "Ο φάκελος του παιχνιδιού δεν βρέθηκε",
+        "Spielordner nicht gefunden", "Dossier du jeu introuvable", "Dossier du jeu introuvable", "Nie znaleziono folderu gry", "Теку гри не знайдено";
+    choose: "Choose…", "选择…", "選擇…", "選択…", "선택…",
+        "Elegir…", "Выбрать…", "Escolher…", "Επιλογή…",
+        "Wählen…", "Choisir…", "Choisir…", "Wybierz…", "Вибрати…";
+    tab_editor: "Mod Editor", "模组编辑器", "模組編輯器", "MODエディター", "모드 편집기",
+        "Editor de mods", "Редактор модов", "Editor de mods", "Επεξεργαστής mod",
+        "Mod-Editor", "Éditeur de mods", "Éditeur de mods", "Edytor modów", "Редактор модів";
+    enable_mod_editor_q: "Enable Mod Editor?", "启用模组编辑器？", "啟用模組編輯器？", "MODエディターを有効にしますか？", "모드 편집기를 활성화할까요?",
+        "¿Activar el Editor de mods?", "Включить редактор модов?", "Ativar o Editor de mods?", "Ενεργοποίηση του Επεξεργαστή mod;",
+        "Mod-Editor aktivieren?", "Activer l'éditeur de mods ?", "Activer l'éditeur de mods?", "Włączyć Edytor modów?", "Увімкнути редактор модів?";
+    enable_mod_editor_warning: "Game balance is your responsibility. Do not expect support from a mod's original author for a mod you have edited.", "游戏平衡由您自行负责。请不要指望模组原作者为您编辑过的模组提供支持。", "遊戲平衡由您自行負責。請不要期待模組原作者為您編輯過的模組提供支援。", "ゲームバランスは自己責任です。編集したMODについて、元の作者のサポートは期待しないでください。", "게임 밸런스는 사용자 책임입니다. 편집한 모드에 대해 원작자의 지원을 기대하지 마세요.",
+        "El equilibrio del juego es responsabilidad tuya. No esperes que el autor original de un mod te dé soporte para un mod que hayas editado.", "Ответственность за игровой баланс лежит на вас. Не рассчитывайте на поддержку автора мода, если вы его изменили.", "O equilíbrio do jogo é responsabilidade sua. Não espere suporte do autor original de um mod que você editou.", "Η ισορροπία του παιχνιδιού είναι δική σας ευθύνη. Μην περιμένετε υποστήριξη από τον αρχικό δημιουργό ενός mod που έχετε επεξεργαστεί.",
+        "Für die Spielbalance bist du selbst verantwortlich. Erwarte keinen Support vom ursprünglichen Autor eines Mods, den du bearbeitet hast.", "L'équilibre du jeu relève de votre responsabilité. N'attendez aucune assistance de l'auteur original d'un mod que vous avez modifié.", "L'équilibre du jeu est votre responsabilité. N'attendez aucun soutien de l'auteur original d'un mod que vous avez modifié.", "Za balans gry odpowiadasz samodzielnie. Nie oczekuj pomocy od autora moda, który został przez ciebie zmieniony.", "Відповідальність за баланс гри лежить на вас. Не очікуйте підтримки від автора мода, який ви змінили.";
+    settings_hover: "Settings: game folder, mods and pilots folders, theme, language", "设置：游戏文件夹、模组和驾驶员文件夹、主题、语言", "設定：遊戲資料夾、模組與駕駛員資料夾、主題、語言", "設定：ゲームフォルダー、MODとパイロットのフォルダー、テーマ、言語", "설정: 게임 폴더, 모드 및 파일럿 폴더, 테마, 언어",
+        "Ajustes: carpeta del juego, carpetas de mods y pilotos, tema, idioma", "Настройки: папка игры, папки модов и пилотов, тема, язык", "Configurações: pasta do jogo, pastas de mods e pilotos, tema, idioma", "Ρυθμίσεις: φάκελος παιχνιδιού, φάκελοι mod και πιλότων, θέμα, γλώσσα",
+        "Einstellungen: Spielordner, Mod- und Pilotenordner, Design, Sprache", "Paramètres : dossier du jeu, dossiers des mods et des pilotes, thème, langue", "Paramètres : dossier du jeu, dossiers des mods et des pilotes, thème, langue", "Ustawienia: folder gry, foldery modów i pilotów, motyw, język", "Налаштування: тека гри, теки модів і пілотів, тема, мова";
+    refresh: "Refresh", "刷新", "重新整理", "更新", "새로고침",
+        "Actualizar", "Обновить", "Atualizar", "Ανανέωση",
+        "Aktualisieren", "Actualiser", "Actualiser", "Odśwież", "Оновити";
+    refresh_hover: "Read the game, mods and custom pilots folders again", "重新读取游戏、模组和自定义驾驶员文件夹", "重新讀取遊戲、模組與自訂駕駛員資料夾", "ゲーム、MOD、カスタムパイロットのフォルダーを読み直します", "게임, 모드, 사용자 지정 파일럿 폴더를 다시 읽습니다",
+        "Volver a leer las carpetas del juego, de mods y de pilotos personalizados", "Заново прочитать папки игры, модов и пользовательских пилотов", "Reler as pastas do jogo, de mods e de pilotos personalizados", "Νέα ανάγνωση των φακέλων του παιχνιδιού, των mod και των προσαρμοσμένων πιλότων",
+        "Spiel-, Mod- und eigenen Pilotenordner neu einlesen", "Relire les dossiers du jeu, des mods et des pilotes personnalisés", "Relire les dossiers du jeu, des mods et des pilotes personnalisés", "Wczytaj ponownie foldery gry, modów i własnych pilotów", "Перечитати теки гри, модів і власних пілотів";
+    launch: "Launch", "启动游戏", "啟動遊戲", "ゲーム起動", "게임 실행",
+        "Iniciar", "Запустить", "Iniciar", "Εκκίνηση",
+        "Starten", "Lancer", "Démarrer", "Uruchom", "Запустити";
+    launch_hover: "Deploy the ticked mods, then start the game", "部署勾选的模组，然后启动游戏", "部署勾選的模組，然後啟動遊戲", "チェックしたMODを配置してからゲームを起動します", "체크한 모드를 배포한 다음 게임을 시작합니다",
+        "Instalar los mods marcados y abrir el juego", "Установить отмеченные моды и запустить игру", "Instalar os mods marcados e abrir o jogo", "Εγκατάσταση των επιλεγμένων mod και εκκίνηση του παιχνιδιού",
+        "Angehakte Mods bereitstellen und das Spiel starten", "Installer les mods cochés, puis lancer le jeu", "Installer les mods cochés, puis lancer le jeu", "Zainstaluj zaznaczone mody i uruchom grę", "Встановити позначені моди й запустити гру";
+    unsaved_launch_q: "Launch the game with unsaved changes?", "有未保存的修改，仍要启动游戏吗？", "有未儲存的修改，仍要啟動遊戲嗎？", "未保存の変更があります。ゲームを起動しますか？", "저장하지 않은 변경 사항이 있습니다. 그래도 게임을 실행할까요?",
+        "¿Iniciar el juego con cambios sin guardar?", "Запустить игру с несохранёнными изменениями?", "Iniciar o jogo com alterações não salvas?", "Εκκίνηση του παιχνιδιού με μη αποθηκευμένες αλλαγές;",
+        "Spiel mit ungespeicherten Änderungen starten?", "Lancer le jeu avec des modifications non enregistrées ?", "Lancer le jeu avec des modifications non enregistrées?", "Uruchomić grę z niezapisanymi zmianami?", "Запустити гру з незбереженими змінами?";
+    unsaved_launch_warning: "Unsaved changes in the Mod Editor or a pilot's background are not included in this run. Save or discard them first to use them.", "未保存的模组编辑或驾驶员背景修改不会包含在本次游戏中。如果要让它们生效，请先保存或放弃修改。", "未儲存的模組編輯或駕駛員背景修改不會包含在本次遊戲中。如果要讓它們生效，請先儲存或捨棄修改。", "MODエディターやパイロットの背景の未保存の変更は、今回の起動には反映されません。反映するには、先に保存するか変更を破棄してください。", "모드 편집기 또는 파일럿 배경의 저장하지 않은 변경 사항은 이번 실행에 포함되지 않습니다. 적용하려면 먼저 저장하거나 변경 사항을 버리세요.",
+        "Los cambios sin guardar en el Editor de mods o en la historia de un piloto no se incluyen en esta partida. Guárdalos o descártalos primero para usarlos.", "Несохранённые изменения в редакторе модов или в биографии пилота не попадут в этот запуск. Чтобы они применились, сначала сохраните или отмените их.", "Alterações não salvas no Editor de mods ou no histórico de um piloto não entram nesta execução. Salve-as ou descarte-as antes para usá-las.", "Οι μη αποθηκευμένες αλλαγές στον Επεξεργαστή mod ή στο ιστορικό ενός πιλότου δεν περιλαμβάνονται σε αυτή την εκτέλεση. Αποθηκεύστε ή απορρίψτε τις πρώτα.",
+        "Ungespeicherte Änderungen im Mod-Editor oder am Hintergrund eines Piloten sind in diesem Lauf nicht enthalten. Speichere oder verwirf sie zuerst.", "Les modifications non enregistrées dans l'éditeur de mods ou l'histoire d'un pilote ne sont pas prises en compte. Enregistrez-les ou annulez-les d'abord.", "Les modifications non enregistrées dans l'éditeur de mods ou l'histoire d'un pilote ne sont pas prises en compte. Enregistrez-les ou annulez-les d'abord.", "Niezapisane zmiany w edytorze modów lub w tle postaci pilota nie zostaną użyte. Najpierw je zapisz lub odrzuć.", "Незбережені зміни в редакторі модів або в передісторії пілота не потраплять у цей запуск. Спершу збережіть або відкиньте їх.";
+    launch_anyway: "Launch anyway", "仍然启动", "仍然啟動", "このまま起動", "그대로 실행",
+        "Iniciar igualmente", "Всё равно запустить", "Iniciar mesmo assim", "Εκκίνηση παρ' όλα αυτά",
+        "Trotzdem starten", "Lancer quand même", "Démarrer quand même", "Uruchom mimo to", "Усе одно запустити";
+    dismiss: "Dismiss", "关闭", "關閉", "閉じる", "닫기",
+        "Cerrar", "Закрыть", "Dispensar", "Απόρριψη",
+        "Schließen", "Fermer", "Fermer", "Zamknij", "Закрити";
+    settings: "Settings", "设置", "設定", "設定", "설정",
+        "Ajustes", "Настройки", "Configurações", "Ρυθμίσεις",
+        "Einstellungen", "Paramètres", "Paramètres", "Ustawienia", "Налаштування";
+    close: "Close", "关闭", "關閉", "閉じる", "닫기",
+        "Cerrar", "Закрыть", "Fechar", "Κλείσιμο",
+        "Schließen", "Fermer", "Fermer", "Zamknij", "Закрити";
+    game_folder: "GAME FOLDER", "游戏文件夹", "遊戲資料夾", "ゲームフォルダー", "게임 폴더",
+        "CARPETA DEL JUEGO", "ПАПКА ИГРЫ", "PASTA DO JOGO", "ΦΑΚΕΛΟΣ ΠΑΙΧΝΙΔΙΟΥ",
+        "SPIELORDNER", "DOSSIER DU JEU", "DOSSIER DU JEU", "FOLDER GRY", "ТЕКА ГРИ";
+    not_found_yet: "Not found yet", "尚未找到", "尚未找到", "まだ見つかりません", "아직 찾지 못함",
+        "Aún no encontrada", "Пока не найдена", "Ainda não encontrada", "Δεν βρέθηκε ακόμη",
+        "Noch nicht gefunden", "Pas encore trouvé", "Pas encore trouvé", "Jeszcze nie znaleziono", "Ще не знайдено";
+    change: "Change…", "更改…", "變更…", "変更…", "변경…",
+        "Cambiar…", "Изменить…", "Alterar…", "Αλλαγή…",
+        "Ändern…", "Modifier…", "Modifier…", "Zmień…", "Змінити…";
+    game_folder_hover: "Choose the folder that contains NDIV.exe", "选择包含 NDIV.exe 的文件夹", "選擇包含 NDIV.exe 的資料夾", "NDIV.exe があるフォルダーを選びます", "NDIV.exe가 있는 폴더를 선택합니다",
+        "Elige la carpeta que contiene NDIV.exe", "Выберите папку, в которой находится NDIV.exe", "Escolha a pasta que contém NDIV.exe", "Επιλέξτε τον φάκελο που περιέχει το NDIV.exe",
+        "Wähle den Ordner, der NDIV.exe enthält", "Choisissez le dossier qui contient NDIV.exe", "Choisissez le dossier qui contient NDIV.exe", "Wybierz folder zawierający NDIV.exe", "Виберіть теку, що містить NDIV.exe";
+    mods_folder: "MODS FOLDER", "模组文件夹", "模組資料夾", "MODフォルダー", "모드 폴더",
+        "CARPETA DE MODS", "ПАПКА МОДОВ", "PASTA DE MODS", "ΦΑΚΕΛΟΣ MOD",
+        "MOD-ORDNER", "DOSSIER DES MODS", "DOSSIER DES MODS", "FOLDER MODÓW", "ТЕКА МОДІВ";
+    mods_folder_hover: "Choose the folder your mods are built into", "选择模组构建输出的文件夹", "選擇模組建置輸出的資料夾", "MODのビルド先フォルダーを選びます", "모드를 빌드해 출력하는 폴더를 선택합니다",
+        "Elige la carpeta donde se compilan tus mods", "Выберите папку, в которую собираются ваши моды", "Escolha a pasta onde seus mods são compilados", "Επιλέξτε τον φάκελο στον οποίο δημιουργούνται τα mod σας",
+        "Wähle den Ordner, in den deine Mods gebaut werden", "Choisissez le dossier où vos mods sont générés", "Choisissez le dossier où vos mods sont générés", "Wybierz folder, do którego budowane są twoje mody", "Виберіть теку, куди збираються ваші моди";
+    use_default: "Use default", "使用默认", "使用預設", "既定に戻す", "기본값 사용",
+        "Predeterminada", "По умолчанию", "Usar padrão", "Προεπιλογή",
+        "Standard", "Par défaut", "Par défaut", "Domyślny", "Типова";
+    default_mods_hover: "Use the store folder beside the manager", "使用管理器旁边的 store 文件夹", "使用管理器旁邊的 store 資料夾", "マネージャーと同じ場所の store フォルダーを使います", "매니저 옆의 store 폴더를 사용합니다",
+        "Usar la carpeta store junto al gestor", "Использовать папку store рядом с менеджером", "Usar a pasta store ao lado do gerenciador", "Χρήση του φακέλου store δίπλα στον διαχειριστή",
+        "Den Ordner store neben dem Manager verwenden", "Utiliser le dossier store à côté du gestionnaire", "Utiliser le dossier store à côté du gestionnaire", "Użyj folderu store obok menedżera", "Використовувати теку store поруч із менеджером";
+    pilots_folder: "CUSTOM PILOTS FOLDER", "自定义驾驶员文件夹", "自訂駕駛員資料夾", "カスタムパイロットのフォルダー", "사용자 지정 파일럿 폴더",
+        "CARPETA DE PILOTOS PERSONALIZADOS", "ПАПКА ПОЛЬЗОВАТЕЛЬСКИХ ПИЛОТОВ", "PASTA DE PILOTOS PERSONALIZADOS", "ΦΑΚΕΛΟΣ ΠΡΟΣΑΡΜΟΣΜΕΝΩΝ ΠΙΛΟΤΩΝ",
+        "ORDNER FÜR EIGENE PILOTEN", "DOSSIER DES PILOTES PERSONNALISÉS", "DOSSIER DES PILOTES PERSONNALISÉS", "FOLDER WŁASNYCH PILOTÓW", "ТЕКА ВЛАСНИХ ПІЛОТІВ";
+    pilots_folder_hover: "Choose the folder your .glb models are in", "选择存放 .glb 模型的文件夹", "選擇存放 .glb 模型的資料夾", ".glb モデルがあるフォルダーを選びます", ".glb 모델이 있는 폴더를 선택합니다",
+        "Elige la carpeta donde están tus modelos .glb", "Выберите папку с вашими моделями .glb", "Escolha a pasta onde estão seus modelos .glb", "Επιλέξτε τον φάκελο με τα μοντέλα .glb",
+        "Wähle den Ordner mit deinen .glb-Modellen", "Choisissez le dossier contenant vos modèles .glb", "Choisissez le dossier contenant vos modèles .glb", "Wybierz folder z twoimi modelami .glb", "Виберіть теку з вашими моделями .glb";
+    default_pilots_hover: "Use the custom_pilots folder beside the manager", "使用管理器旁边的 custom_pilots 文件夹", "使用管理器旁邊的 custom_pilots 資料夾", "マネージャーと同じ場所の custom_pilots フォルダーを使います", "매니저 옆의 custom_pilots 폴더를 사용합니다",
+        "Usar la carpeta custom_pilots junto al gestor", "Использовать папку custom_pilots рядом с менеджером", "Usar a pasta custom_pilots ao lado do gerenciador", "Χρήση του φακέλου custom_pilots δίπλα στον διαχειριστή",
+        "Den Ordner custom_pilots neben dem Manager verwenden", "Utiliser le dossier custom_pilots à côté du gestionnaire", "Utiliser le dossier custom_pilots à côté du gestionnaire", "Użyj folderu custom_pilots obok menedżera", "Використовувати теку custom_pilots поруч із менеджером";
+    theme: "THEME", "主题", "主題", "テーマ", "테마",
+        "TEMA", "ТЕМА", "TEMA", "ΘΕΜΑ",
+        "DESIGN", "THÈME", "THÈME", "MOTYW", "ТЕМА";
+    theme_system: "System", "跟随系统", "跟隨系統", "システム", "시스템 설정",
+        "Sistema", "Системная", "Sistema", "Συστήματος",
+        "System", "Système", "Système", "Systemowy", "Системна";
+    theme_light: "Light", "浅色", "淺色", "ライト", "라이트",
+        "Claro", "Светлая", "Claro", "Φωτεινό",
+        "Hell", "Clair", "Clair", "Jasny", "Світла";
+    theme_dark: "Dark", "深色", "深色", "ダーク", "다크",
+        "Oscuro", "Тёмная", "Escuro", "Σκοτεινό",
+        "Dunkel", "Sombre", "Sombre", "Ciemny", "Темна";
+    language: "LANGUAGE", "语言", "語言", "言語", "언어",
+        "IDIOMA", "ЯЗЫК", "IDIOMA", "ΓΛΩΣΣΑ",
+        "SPRACHE", "LANGUE", "LANGUE", "JĘZYK", "МОВА";
+    language_system: "System", "跟随系统", "跟隨系統", "システム", "시스템 설정",
+        "Sistema", "Системный", "Sistema", "Συστήματος",
+        "System", "Système", "Système", "Systemowy", "Системна";
+    done: "Done", "完成", "完成", "完了", "완료",
+        "Listo", "Готово", "Concluído", "Τέλος",
+        "Fertig", "Terminé", "Terminé", "Gotowe", "Готово";
+    delete_permanent: "This cannot be undone. The files are permanently deleted, not moved to the Recycle Bin.", "此操作无法撤销。文件会被永久删除，不会移到回收站。", "此操作無法復原。檔案會被永久刪除，不會移到資源回收筒。", "この操作は元に戻せません。ファイルはごみ箱に移されず、完全に削除されます。", "이 작업은 되돌릴 수 없습니다. 파일은 휴지통으로 이동하지 않고 영구적으로 삭제됩니다.",
+        "No se puede deshacer. Los archivos se eliminan de forma permanente, no van a la Papelera de reciclaje.", "Это действие нельзя отменить. Файлы удаляются безвозвратно, а не перемещаются в корзину.", "Não é possível desfazer. Os arquivos são excluídos permanentemente, sem ir para a Lixeira.", "Η ενέργεια δεν αναιρείται. Τα αρχεία διαγράφονται οριστικά και δεν μεταφέρονται στον Κάδο ανακύκλωσης.",
+        "Das kann nicht rückgängig gemacht werden. Die Dateien werden endgültig gelöscht und nicht in den Papierkorb verschoben.", "Cette action est irréversible. Les fichiers sont supprimés définitivement, sans passer par la corbeille.", "Cette action est irréversible. Les fichiers sont supprimés définitivement, sans passer par la corbeille.", "Tej operacji nie można cofnąć. Pliki są usuwane trwale, bez przenoszenia do Kosza.", "Цю дію не можна скасувати. Файли видаляються назавжди, а не переміщуються до кошика.";
+    delete: "Delete", "删除", "刪除", "削除", "삭제",
+        "Eliminar", "Удалить", "Excluir", "Διαγραφή",
+        "Löschen", "Supprimer", "Supprimer", "Usuń", "Видалити";
+    cancel: "Cancel", "取消", "取消", "キャンセル", "취소",
+        "Cancelar", "Отмена", "Cancelar", "Άκυρο",
+        "Abbrechen", "Annuler", "Annuler", "Anuluj", "Скасувати";
+    watching: "watching for new builds", "正在监视新构建", "正在監看新建置", "新しいビルドを監視中", "새 빌드 감시 중",
+        "vigilando nuevas compilaciones", "отслеживаются новые сборки", "monitorando novas compilações", "παρακολούθηση νέων εκδόσεων",
+        "wartet auf neue Builds", "surveillance des nouvelles versions", "surveillance des nouvelles versions", "oczekiwanie na nowe kompilacje", "відстеження нових збірок";
+    not_watching: "not watching", "未在监视", "未在監看", "監視していません", "감시하지 않음",
+        "sin vigilar", "не отслеживается", "sem monitoramento", "χωρίς παρακολούθηση",
+        "keine Überwachung", "aucune surveillance", "aucune surveillance", "brak nadzoru", "не відстежується";
+    game_running: "game running", "游戏运行中", "遊戲執行中", "ゲーム実行中", "게임 실행 중",
+        "juego en ejecución", "игра запущена", "jogo em execução", "το παιχνίδι εκτελείται",
+        "Spiel läuft", "jeu en cours", "jeu en cours", "gra uruchomiona", "гру запущено";
 
     // The mod list and the pane beside it.
-    all_fields: "All fields", "所有字段", "所有欄位", "すべての項目", "모든 필드";
-    field_name: "Name", "名称", "名稱", "名前", "이름";
-    field_version: "Version", "版本", "版本", "バージョン", "버전";
-    field_game_version: "Game version", "游戏版本", "遊戲版本", "ゲームバージョン", "게임 버전";
-    field_author: "Author", "作者", "作者", "作者", "제작자";
-    hint_all: "Filter mods: name, version, game version, author…", "筛选模组：名称、版本、游戏版本、作者…", "篩選模組：名稱、版本、遊戲版本、作者…", "MODを絞り込み：名前、バージョン、ゲームバージョン、作者…", "모드 필터: 이름, 버전, 게임 버전, 제작자…";
-    hint_name: "Filter by name…", "按名称筛选…", "依名稱篩選…", "名前で絞り込み…", "이름으로 필터…";
-    hint_version: "Filter by mod version…", "按模组版本筛选…", "依模組版本篩選…", "MODのバージョンで絞り込み…", "모드 버전으로 필터…";
-    hint_game_version: "Filter by game version, such as 0.7…", "按游戏版本筛选，例如 0.7…", "依遊戲版本篩選，例如 0.7…", "ゲームバージョンで絞り込み（例：0.7）…", "게임 버전으로 필터(예: 0.7)…";
-    hint_author: "Filter by author…", "按作者筛选…", "依作者篩選…", "作者で絞り込み…", "제작자로 필터…";
-    edit: "Edit", "编辑", "編輯", "編集", "편집";
-    edit_hover: "Open in Mod Editor", "在模组编辑器中打开", "在模組編輯器中開啟", "MODエディターで開きます", "모드 편집기에서 열기";
-    edit_disabled_hover: "This mod has no gun or shield to edit", "此模组没有可编辑的枪械或盾牌", "此模組沒有可編輯的槍械或盾牌", "このMODには編集できる銃やシールドがありません", "이 모드에는 편집할 총기나 방패가 없습니다";
-    open_location: "Open file location", "打开文件所在位置", "開啟檔案位置", "ファイルの場所を開く", "파일 위치 열기";
-    select_all: "Select All", "全选", "全選", "すべて選択", "모두 선택";
-    deselect_all: "Deselect All", "取消全选", "取消全選", "選択をすべて解除", "모두 선택 해제";
-    disable: "Disable", "停用", "停用", "無効にする", "비활성화";
-    enable: "Enable", "启用", "啟用", "有効にする", "활성화";
-    installed: "INSTALLED", "已安装", "已安裝", "インストール済み", "설치됨";
-    filter_field_hover: "What the filter box searches", "筛选框搜索的内容", "篩選框搜尋的內容", "絞り込み欄の検索対象", "필터 상자에서 검색할 항목";
-    col_name: "NAME", "名称", "名稱", "名前", "이름";
-    col_version: "VERSION", "版本", "版本", "版", "버전";
-    col_game: "GAME", "游戏版本", "遊戲版本", "対応版", "게임";
-    col_author: "AUTHOR", "作者", "作者", "作者", "제작자";
-    col_added: "ADDED", "添加日期", "新增日期", "追加日", "추가일";
-    col_format: "FORMAT", "格式", "格式", "形式", "형식";
-    not_in_mods_folder: "NOT IN MODS FOLDER", "不在模组文件夹中", "不在模組資料夾中", "MODフォルダーにありません", "모드 폴더에 없음";
-    external_install_notice: "Mods using override.cfg aren’t supported by the mod manager or the modding kit.", "使用 override.cfg 的模组不受模组管理器或模组制作工具包的支持。", "使用 override.cfg 的模組不受模組管理員或模組製作工具包支援。", "override.cfg を使う MOD は、MOD マネージャーや MOD 制作キットのサポート対象外です。", "override.cfg를 사용하는 모드는 모드 관리자나 모딩 키트의 지원 대상이 아닙니다.";
-    external_install_understood: "I understand", "我明白了", "我明白了", "わかりました", "이해했어요";
-    external_install_really: "Really???", "真的吗？？？", "真的嗎？？？", "本当に？？？", "정말요???";
-    external_install_truly: "Truly???", "确实？？？", "確實？？？", "マジで？？？", "진짜요???";
-    external_install_ok: "OK!!!!", "好吧！！！！", "好吧！！！！", "わかりました！！！！", "알겠습니다!!!!";
-    badge_missing: "MISSING", "缺失", "缺少", "不足", "누락";
-    missing_hover: "Ticked, but not in the mods folder right now. Click to untick it.", "已勾选，但目前不在模组文件夹中。点击可取消勾选。", "已勾選，但目前不在模組資料夾中。點一下可取消勾選。", "チェックされていますが、現在MODフォルダーにありません。クリックするとチェックを外します。", "체크되어 있지만 지금 모드 폴더에 없습니다. 클릭하면 체크가 해제됩니다.";
-    mods_header: "MODS", "模组", "模組", "MOD", "모드";
-    no_mods: "No mods yet.", "还没有模组。", "還沒有模組。", "MODはまだありません。", "아직 모드가 없습니다.";
-    drop_mod: "Drop a .zip or mod folder onto this window to add one.", "将 .zip 或模组文件夹拖到此窗口即可添加。", "將 .zip 或模組資料夾拖到此視窗即可新增。", ".zip かMODフォルダーをこのウィンドウにドロップすると追加できます。", ".zip 또는 모드 폴더를 이 창에 끌어다 놓으면 추가됩니다.";
-    badge_needs: "NEEDS A MOD", "缺少依赖", "缺少相依模組", "必要MODなし", "필요 모드 없음";
-    badge_waiting: "WAITING", "等待中", "等待中", "待機中", "대기 중";
-    badge_used: "USED", "生效", "生效", "使用", "사용됨";
-    badge_overwritten: "OVERWRITTEN", "被覆盖", "被覆寫", "上書き", "덮어씀";
-    badge_partly_overwritten: "PARTLY OVERWRITTEN", "部分被覆盖", "部分被覆寫", "一部上書き", "일부 덮어씀";
-    conflicts_details: "Show details", "查看详情", "檢視詳細資訊", "詳細を表示", "자세히 보기";
-    conflicts_order_known: "Mods are in load order. To make a mod win, move it lower in the game's MODS menu, then restart the game.", "模组按加载顺序排列。要让某个模组生效，请在游戏的 MODS 菜单中将其下移，然后重启游戏。", "模組依載入順序排列。要讓某個模組生效，請在遊戲的 MODS 選單中將其下移，然後重新啟動遊戲。", "MODは読み込み順に並んでいます。優先したいMODは、ゲームの MODS メニューで下に移動してからゲームを再起動してください。", "모드는 로드 순서대로 표시됩니다. 우선할 모드를 게임의 MODS 메뉴에서 아래로 옮긴 다음 게임을 다시 시작하세요.";
-    conflicts_order_unknown: "Some of these mods are not in the game's MODS list yet, so which one wins is not known. It will be the lowest one.", "部分模组尚未出现在游戏的 MODS 列表中，因此还不知道哪个会生效。最靠下的模组会生效。", "部分模組尚未出現在遊戲的 MODS 清單中，因此還不知道哪個會生效。最下方的模組會生效。", "まだゲームの MODS 一覧にないMODがあるため、どれが優先されるかは不明です。一番下のMODが優先されます。", "아직 게임의 MODS 목록에 없는 모드가 있어 어느 모드가 우선할지 알 수 없습니다. 가장 아래에 있는 모드가 우선합니다.";
-    whole_file: "whole file", "整个文件", "整個檔案", "ファイル全体", "전체 파일";
-    patch_removed: "removed", "已移除", "已移除", "削除", "제거됨";
-    badge_conflict: "CONFLICT", "冲突", "衝突", "競合", "충돌";
-    no_description: "(no description)", "（无描述）", "（無說明）", "（説明なし）", "(설명 없음)";
-    no_mod_match: "No mods match the filter.", "没有符合筛选条件的模组。", "沒有符合篩選條件的模組。", "条件に合うMODはありません。", "필터와 일치하는 모드가 없습니다.";
-    badge_junction: "JUNCTION", "目录联接", "目錄連接", "ジャンクション", "정션";
-    badge_hardlink: "HARDLINK", "硬链接", "硬連結", "ハードリンク", "하드 링크";
-    badge_copy: "COPY", "副本", "副本", "コピー", "복사본";
-    in_game_folder: "IN GAME MODS FOLDER", "游戏模组文件夹中", "遊戲模組資料夾中", "ゲームのMODフォルダー内", "게임 모드 폴더에 있음";
-    nothing_linked: "   Nothing linked yet. Tick mods and press Launch.", "   尚未链接任何内容。勾选模组后按“启动游戏”。", "   尚未連結任何內容。勾選模組後按「啟動遊戲」。", "   まだ何もリンクされていません。MODにチェックを入れて「ゲーム起動」を押してください。", "   아직 링크된 항목이 없습니다. 모드를 체크하고 '게임 실행'을 누르세요.";
-    ticked_off_hover: "Ticked off: removed from the game's mods folder on Launch.", "已取消勾选：启动时会从游戏的模组文件夹中移除。", "已取消勾選：啟動時會從遊戲的模組資料夾中移除。", "チェックを外したため、起動時にゲームのMODフォルダーから削除されます。", "체크 해제됨: 게임 실행 시 게임의 모드 폴더에서 제거됩니다.";
-    badge_on_launch: "ON LAUNCH", "启动时", "啟動時", "起動時", "실행 시";
-    on_launch_hover: "Linked when you press Launch. The first time, tick it in the game's MODS menu and restart.", "按“启动游戏”时链接。首次使用时，请在游戏的 MODS 菜单中勾选并重启游戏。", "按「啟動遊戲」時連結。首次使用時，請在遊戲的 MODS 選單中勾選並重新啟動遊戲。", "「ゲーム起動」を押すとリンクされます。初回はゲームの MODS メニューでチェックして再起動してください。", "'게임 실행'을 누르면 링크됩니다. 처음에는 게임의 MODS 메뉴에서 체크한 뒤 재시작하세요.";
-    conflicts_header: "CONFLICTS", "冲突", "衝突", "競合", "충돌";
-    no_conflicts: "   No conflicts between the mods that are on.", "   已启用的模组之间没有冲突。", "   已啟用的模組之間沒有衝突。", "   有効なMODの間に競合はありません。", "   활성화된 모드 간에 충돌이 없습니다.";
-    how_it_works: "HOW IT WORKS", "使用说明", "使用說明", "使い方", "사용 방법";
-    help_drop_mod: "Drop a .zip or mod folder onto this window to add it to the mods folder.", "将 .zip 或模组文件夹拖到此窗口，即可添加到模组文件夹。", "將 .zip 或模組資料夾拖到此視窗，即可加入模組資料夾。", ".zip かMODフォルダーをこのウィンドウにドロップすると、MODフォルダーに追加されます。", ".zip 또는 모드 폴더를 이 창에 끌어다 놓으면 모드 폴더에 추가됩니다.";
-    help_tick: "Tick a mod and press Launch to link it into the game.", "勾选模组并按“启动游戏”，即可链接到游戏中。", "勾選模組並按「啟動遊戲」，即可連結到遊戲中。", "MODにチェックを入れて「ゲーム起動」を押すと、ゲームにリンクされます。", "모드를 체크하고 '게임 실행'을 누르면 게임에 링크됩니다.";
-    help_select: "Click a row to select it, with Shift or Ctrl for more. Right-click to edit, find or delete it.", "点击一行即可选中，按住 Shift 或 Ctrl 可多选。右键可编辑、查找或删除。", "點一下列即可選取，按住 Shift 或 Ctrl 可多選。按右鍵可編輯、尋找或刪除。", "行をクリックで選択、Shift や Ctrl で複数選択できます。右クリックで編集、場所の表示、削除ができます。", "행을 클릭해 선택하고 Shift 또는 Ctrl로 여러 개를 선택하세요. 오른쪽 클릭으로 편집, 위치 열기, 삭제를 할 수 있습니다.";
-    help_first_tick: "A mod linked for the first time must be ticked once in the game's MODS menu, then restart the game.", "首次链接的模组必须在游戏的 MODS 菜单中勾选一次，然后重启游戏。", "首次連結的模組必須在遊戲的 MODS 選單中勾選一次，然後重新啟動遊戲。", "初めてリンクしたMODは、ゲームの MODS メニューで一度チェックしてから、ゲームを再起動してください。", "처음 링크한 모드는 게임의 MODS 메뉴에서 한 번 체크한 다음 게임을 재시작해야 합니다.";
-    help_load_order: "Load order is set in the game's MODS menu: the mod lower in that list wins a conflict.", "加载顺序在游戏的 MODS 菜单中设置：冲突时以列表中靠下的模组为准。", "載入順序在遊戲的 MODS 選單中設定：衝突時以清單中較下方的模組為準。", "読み込み順はゲームの MODS メニューで設定します。競合した場合は一覧で下にあるMODが優先されます。", "로드 순서는 게임의 MODS 메뉴에서 설정합니다. 충돌 시 목록에서 아래에 있는 모드가 우선합니다.";
+    all_fields: "All fields", "所有字段", "所有欄位", "すべての項目", "모든 필드",
+        "Todos los campos", "Все поля", "Todos os campos", "Όλα τα πεδία",
+        "Alle Felder", "Tous les champs", "Tous les champs", "Wszystkie pola", "Усі поля";
+    field_name: "Name", "名称", "名稱", "名前", "이름",
+        "Nombre", "Название", "Nome", "Όνομα",
+        "Name", "Nom", "Nom", "Nazwa", "Назва";
+    field_version: "Version", "版本", "版本", "バージョン", "버전",
+        "Versión", "Версия", "Versão", "Έκδοση",
+        "Version", "Version", "Version", "Wersja", "Версія";
+    field_game_version: "Game version", "游戏版本", "遊戲版本", "ゲームバージョン", "게임 버전",
+        "Versión del juego", "Версия игры", "Versão do jogo", "Έκδοση παιχνιδιού",
+        "Spielversion", "Version du jeu", "Version du jeu", "Wersja gry", "Версія гри";
+    field_author: "Author", "作者", "作者", "作者", "제작자",
+        "Autor", "Автор", "Autor", "Δημιουργός",
+        "Autor", "Auteur", "Auteur", "Autor", "Автор";
+    hint_all: "Filter mods: name, version, game version, author…", "筛选模组：名称、版本、游戏版本、作者…", "篩選模組：名稱、版本、遊戲版本、作者…", "MODを絞り込み：名前、バージョン、ゲームバージョン、作者…", "모드 필터: 이름, 버전, 게임 버전, 제작자…",
+        "Filtrar mods: nombre, versión, versión del juego, autor…", "Фильтр модов: название, версия, версия игры, автор…", "Filtrar mods: nome, versão, versão do jogo, autor…", "Φίλτρο mod: όνομα, έκδοση, έκδοση παιχνιδιού, δημιουργός…",
+        "Mods filtern: Name, Version, Spielversion, Autor…", "Filtrer les mods : nom, version, version du jeu, auteur…", "Filtrer les mods : nom, version, version du jeu, auteur…", "Filtruj mody: nazwa, wersja, wersja gry, autor…", "Фільтр модів: назва, версія, версія гри, автор…";
+    hint_name: "Filter by name…", "按名称筛选…", "依名稱篩選…", "名前で絞り込み…", "이름으로 필터…",
+        "Filtrar por nombre…", "Фильтр по названию…", "Filtrar por nome…", "Φίλτρο κατά όνομα…",
+        "Nach Name filtern…", "Filtrer par nom…", "Filtrer par nom…", "Filtruj po nazwie…", "Фільтр за назвою…";
+    hint_version: "Filter by mod version…", "按模组版本筛选…", "依模組版本篩選…", "MODのバージョンで絞り込み…", "모드 버전으로 필터…",
+        "Filtrar por versión del mod…", "Фильтр по версии мода…", "Filtrar por versão do mod…", "Φίλτρο κατά έκδοση mod…",
+        "Nach Mod-Version filtern…", "Filtrer par version du mod…", "Filtrer par version du mod…", "Filtruj po wersji moda…", "Фільтр за версією мода…";
+    hint_game_version: "Filter by game version, such as 0.7…", "按游戏版本筛选，例如 0.7…", "依遊戲版本篩選，例如 0.7…", "ゲームバージョンで絞り込み（例：0.7）…", "게임 버전으로 필터(예: 0.7)…",
+        "Filtrar por versión del juego, p. ej. 0.7…", "Фильтр по версии игры, например 0.7…", "Filtrar por versão do jogo, como 0.7…", "Φίλτρο κατά έκδοση παιχνιδιού, π.χ. 0.7…",
+        "Nach Spielversion filtern, z. B. 0.7…", "Filtrer par version du jeu, par exemple 0.7…", "Filtrer par version du jeu, par exemple 0.7…", "Filtruj po wersji gry, np. 0.7…", "Фільтр за версією гри, наприклад 0.7…";
+    hint_author: "Filter by author…", "按作者筛选…", "依作者篩選…", "作者で絞り込み…", "제작자로 필터…",
+        "Filtrar por autor…", "Фильтр по автору…", "Filtrar por autor…", "Φίλτρο κατά δημιουργό…",
+        "Nach Autor filtern…", "Filtrer par auteur…", "Filtrer par auteur…", "Filtruj po autorze…", "Фільтр за автором…";
+    edit: "Edit", "编辑", "編輯", "編集", "편집",
+        "Editar", "Изменить", "Editar", "Επεξεργασία",
+        "Bearbeiten", "Modifier", "Modifier", "Edytuj", "Редагувати";
+    edit_hover: "Open in Mod Editor", "在模组编辑器中打开", "在模組編輯器中開啟", "MODエディターで開きます", "모드 편집기에서 열기",
+        "Abrir en el Editor de mods", "Открыть в редакторе модов", "Abrir no Editor de mods", "Άνοιγμα στον Επεξεργαστή mod",
+        "Im Mod-Editor öffnen", "Ouvrir dans l'éditeur de mods", "Ouvrir dans l'éditeur de mods", "Otwórz w edytorze modów", "Відкрити в редакторі модів";
+    edit_disabled_hover: "This mod has no gun or shield to edit", "此模组没有可编辑的枪械或盾牌", "此模組沒有可編輯的槍械或盾牌", "このMODには編集できる銃やシールドがありません", "이 모드에는 편집할 총기나 방패가 없습니다",
+        "Este mod no tiene ningún arma ni escudo que editar", "В этом моде нет оружия или щита для редактирования", "Este mod não tem arma nem escudo para editar", "Αυτό το mod δεν έχει όπλο ή ασπίδα για επεξεργασία",
+        "Dieser Mod hat keine Waffe und keinen Schild zum Bearbeiten", "Ce mod n'a ni arme ni bouclier à modifier", "Ce mod n'a ni arme ni bouclier à modifier", "Ten mod nie ma broni ani tarczy do edycji", "У цьому моді немає зброї чи щита для редагування";
+    open_location: "Open file location", "打开文件所在位置", "開啟檔案位置", "ファイルの場所を開く", "파일 위치 열기",
+        "Abrir ubicación del archivo", "Открыть расположение файла", "Abrir local do arquivo", "Άνοιγμα θέσης αρχείου",
+        "Dateispeicherort öffnen", "Ouvrir l'emplacement du fichier", "Ouvrir l'emplacement du fichier", "Otwórz lokalizację pliku", "Відкрити розташування файлу";
+    select_all: "Select All", "全选", "全選", "すべて選択", "모두 선택",
+        "Seleccionar todo", "Выбрать все", "Selecionar tudo", "Επιλογή όλων",
+        "Alle auswählen", "Tout sélectionner", "Tout sélectionner", "Zaznacz wszystko", "Вибрати все";
+    deselect_all: "Deselect All", "取消全选", "取消全選", "選択をすべて解除", "모두 선택 해제",
+        "Deseleccionar todo", "Снять выделение", "Desmarcar tudo", "Αποεπιλογή όλων",
+        "Auswahl aufheben", "Tout désélectionner", "Tout désélectionner", "Odznacz wszystko", "Зняти виділення";
+    disable: "Disable", "停用", "停用", "無効にする", "비활성화",
+        "Desactivar", "Отключить", "Desativar", "Απενεργοποίηση",
+        "Deaktivieren", "Désactiver", "Désactiver", "Wyłącz", "Вимкнути";
+    enable: "Enable", "启用", "啟用", "有効にする", "활성화",
+        "Activar", "Включить", "Ativar", "Ενεργοποίηση",
+        "Aktivieren", "Activer", "Activer", "Włącz", "Увімкнути";
+    installed: "INSTALLED", "已安装", "已安裝", "インストール済み", "설치됨",
+        "INSTALADOS", "УСТАНОВЛЕННЫЕ", "INSTALADOS", "ΕΓΚΑΤΕΣΤΗΜΕΝΑ",
+        "INSTALLIERT", "INSTALLÉS", "INSTALLÉS", "ZAINSTALOWANE", "ВСТАНОВЛЕНІ";
+    filter_field_hover: "What the filter box searches", "筛选框搜索的内容", "篩選框搜尋的內容", "絞り込み欄の検索対象", "필터 상자에서 검색할 항목",
+        "En qué busca el cuadro de filtro", "По каким полям ищет фильтр", "O que a caixa de filtro pesquisa", "Τι αναζητά το πεδίο φίλτρου",
+        "Was das Filterfeld durchsucht", "Ce que le filtre recherche", "Ce que le filtre recherche", "Co przeszukuje pole filtra", "Що шукає поле фільтра";
+    col_name: "NAME", "名称", "名稱", "名前", "이름",
+        "NOMBRE", "НАЗВАНИЕ", "NOME", "ΟΝΟΜΑ",
+        "NAME", "NOM", "NOM", "NAZWA", "НАЗВА";
+    col_version: "VERSION", "版本", "版本", "版", "버전",
+        "VERSIÓN", "ВЕРСИЯ", "VERSÃO", "ΕΚΔΟΣΗ",
+        "VERSION", "VERSION", "VERSION", "WERSJA", "ВЕРСІЯ";
+    col_game: "GAME", "游戏版本", "遊戲版本", "対応版", "게임",
+        "JUEGO", "ИГРА", "JOGO", "ΠΑΙΧΝΙΔΙ",
+        "SPIEL", "JEU", "JEU", "GRA", "ГРА";
+    col_author: "AUTHOR", "作者", "作者", "作者", "제작자",
+        "AUTOR", "АВТОР", "AUTOR", "ΔΗΜΙΟΥΡΓΟΣ",
+        "AUTOR", "AUTEUR", "AUTEUR", "AUTOR", "АВТОР";
+    col_added: "ADDED", "添加日期", "新增日期", "追加日", "추가일",
+        "AÑADIDO", "ДОБАВЛЕН", "ADICIONADO", "ΠΡΟΣΘΗΚΗ",
+        "HINZUGEFÜGT", "AJOUTÉ", "AJOUTÉ", "DODANO", "ДОДАНО";
+    col_format: "FORMAT", "格式", "格式", "形式", "형식",
+        "FORMATO", "ФОРМАТ", "FORMATO", "ΜΟΡΦΗ",
+        "FORMAT", "FORMAT", "FORMAT", "FORMAT", "ФОРМАТ";
+    not_in_mods_folder: "NOT IN MODS FOLDER", "不在模组文件夹中", "不在模組資料夾中", "MODフォルダーにありません", "모드 폴더에 없음",
+        "NO ESTÁ EN LA CARPETA DE MODS", "НЕТ В ПАПКЕ МОДОВ", "FORA DA PASTA DE MODS", "ΕΚΤΟΣ ΦΑΚΕΛΟΥ MOD",
+        "NICHT IM MOD-ORDNER", "ABSENT DU DOSSIER DES MODS", "ABSENT DU DOSSIER DES MODS", "BRAK W FOLDERZE MODÓW", "НЕМАЄ В ТЕЦІ МОДІВ";
+    external_install_notice: "Mods using override.cfg aren’t supported by the mod manager or the modding kit.", "使用 override.cfg 的模组不受模组管理器或模组制作工具包的支持。", "使用 override.cfg 的模組不受模組管理員或模組製作工具包支援。", "override.cfg を使う MOD は、MOD マネージャーや MOD 制作キットのサポート対象外です。", "override.cfg를 사용하는 모드는 모드 관리자나 모딩 키트의 지원 대상이 아닙니다.",
+        "Ni el gestor de mods ni el kit de modding admiten los mods que usan override.cfg.", "Моды, использующие override.cfg, не поддерживаются ни менеджером модов, ни набором для моддинга.", "Mods que usam override.cfg não são compatíveis com o gerenciador de mods nem com o kit de modding.", "Τα mod που χρησιμοποιούν override.cfg δεν υποστηρίζονται από τον διαχειριστή mod ή το κιτ modding.",
+        "Mods mit override.cfg werden weder vom Mod-Manager noch vom Modding-Kit unterstützt.", "Les mods utilisant override.cfg ne sont pris en charge ni par le gestionnaire de mods ni par le kit de modding.", "Les mods utilisant override.cfg ne sont pris en charge ni par le gestionnaire de mods ni par le kit de modding.", "Mody korzystające z override.cfg nie są obsługiwane przez menedżera modów ani zestaw moddingowy.", "Моди з override.cfg не підтримуються ні менеджером модів, ні набором для модингу.";
+    external_install_understood: "I understand", "我明白了", "我明白了", "わかりました", "이해했어요",
+        "Entiendo", "Понятно", "Entendi", "Καταλαβαίνω",
+        "Verstanden", "J'ai compris", "J'ai compris", "Rozumiem", "Зрозуміло";
+    external_install_really: "Really???", "真的吗？？？", "真的嗎？？？", "本当に？？？", "정말요???",
+        "¿¿¿En serio???", "Правда???", "Sério???", "Αλήθεια;;;",
+        "Wirklich???", "Vraiment ???", "Vraiment???", "Naprawdę???", "Справді???";
+    external_install_truly: "Truly???", "确实？？？", "確實？？？", "マジで？？？", "진짜요???",
+        "¿¿¿De verdad???", "Точно???", "Mesmo???", "Στ' αλήθεια;;;",
+        "Ganz sicher???", "Pour de vrai ???", "Sérieusement ???", "Na pewno???", "Точно???";
+    external_install_ok: "OK!!!!", "好吧！！！！", "好吧！！！！", "わかりました！！！！", "알겠습니다!!!!",
+        "¡¡¡¡Vale!!!!", "Ладно!!!!", "OK!!!!", "Εντάξει!!!!",
+        "OK!!!!", "OK !!!!", "D’accord !!!!", "OK!!!!", "Гаразд!!!!";
+    badge_missing: "MISSING", "缺失", "缺少", "不足", "누락",
+        "FALTA", "НЕТ ФАЙЛА", "AUSENTE", "ΛΕΙΠΕΙ",
+        "FEHLT", "MANQUANT", "MANQUANT", "BRAK", "ВІДСУТНІЙ";
+    missing_hover: "Ticked, but not in the mods folder right now. Click to untick it.", "已勾选，但目前不在模组文件夹中。点击可取消勾选。", "已勾選，但目前不在模組資料夾中。點一下可取消勾選。", "チェックされていますが、現在MODフォルダーにありません。クリックするとチェックを外します。", "체크되어 있지만 지금 모드 폴더에 없습니다. 클릭하면 체크가 해제됩니다.",
+        "Marcado, pero ahora mismo no está en la carpeta de mods. Haz clic para desmarcarlo.", "Отмечен, но сейчас отсутствует в папке модов. Нажмите, чтобы снять отметку.", "Marcado, mas não está na pasta de mods agora. Clique para desmarcar.", "Επιλεγμένο, αλλά δεν βρίσκεται τώρα στον φάκελο mod. Κάντε κλικ για αποεπιλογή.",
+        "Angehakt, aber gerade nicht im Mod-Ordner. Klicke, um den Haken zu entfernen.", "Coché, mais absent du dossier des mods pour le moment. Cliquez pour le décocher.", "Coché, mais absent du dossier des mods pour le moment. Cliquez pour le décocher.", "Zaznaczony, ale teraz nie ma go w folderze modów. Kliknij, aby odznaczyć.", "Позначений, але зараз його немає в теці модів. Натисніть, щоб зняти позначку.";
+    mods_header: "MODS", "模组", "模組", "MOD", "모드",
+        "MODS", "МОДЫ", "MODS", "MODS",
+        "MODS", "MODS", "MODS", "MODY", "МОДИ";
+    no_mods: "No mods yet.", "还没有模组。", "還沒有模組。", "MODはまだありません。", "아직 모드가 없습니다.",
+        "Todavía no hay mods.", "Модов пока нет.", "Ainda não há mods.", "Δεν υπάρχουν mod ακόμη.",
+        "Noch keine Mods.", "Aucun mod pour l'instant.", "Aucun mod pour l'instant.", "Nie ma jeszcze modów.", "Модів ще немає.";
+    drop_mod: "Drop a .zip or mod folder onto this window to add one.", "将 .zip 或模组文件夹拖到此窗口即可添加。", "將 .zip 或模組資料夾拖到此視窗即可新增。", ".zip かMODフォルダーをこのウィンドウにドロップすると追加できます。", ".zip 또는 모드 폴더를 이 창에 끌어다 놓으면 추가됩니다.",
+        "Arrastra un .zip o una carpeta de mod a esta ventana para añadirlo.", "Перетащите в это окно .zip или папку мода, чтобы добавить его.", "Arraste um .zip ou uma pasta de mod para esta janela para adicioná-lo.", "Σύρετε ένα .zip ή έναν φάκελο mod σε αυτό το παράθυρο για προσθήκη.",
+        "Ziehe eine .zip oder einen Mod-Ordner auf dieses Fenster, um ihn hinzuzufügen.", "Glissez un .zip ou un dossier de mod sur cette fenêtre pour l'ajouter.", "Glissez un .zip ou un dossier de mod sur cette fenêtre pour l'ajouter.", "Upuść plik .zip lub folder moda na to okno, aby go dodać.", "Перетягніть .zip або теку мода в це вікно, щоб додати його.";
+    badge_needs: "NEEDS A MOD", "缺少依赖", "缺少相依模組", "必要MODなし", "필요 모드 없음",
+        "NECESITA UN MOD", "НУЖЕН МОД", "PRECISA DE UM MOD", "ΧΡΕΙΑΖΕΤΑΙ MOD",
+        "BRAUCHT EINEN MOD", "MOD REQUIS", "MOD REQUIS", "WYMAGA MODA", "ПОТРІБЕН МОД";
+    badge_waiting: "WAITING", "等待中", "等待中", "待機中", "대기 중",
+        "EN ESPERA", "ОЖИДАНИЕ", "AGUARDANDO", "ΣΕ ΑΝΑΜΟΝΗ",
+        "WARTET", "EN ATTENTE", "EN ATTENTE", "CZEKA", "ОЧІКУЄ";
+    badge_used: "USED", "生效", "生效", "使用", "사용됨",
+        "EN USO", "ДЕЙСТВУЕТ", "EM USO", "ΣΕ ΧΡΗΣΗ",
+        "AKTIV", "UTILISÉ", "UTILISÉ", "UŻYWANY", "ДІЄ";
+    badge_overwritten: "OVERWRITTEN", "被覆盖", "被覆寫", "上書き", "덮어씀",
+        "SOBRESCRITO", "ПЕРЕЗАПИСАН", "SOBRESCRITO", "ΑΝΤΙΚΑΤΑΣΤΑΘΗΚΕ",
+        "ÜBERSCHRIEBEN", "REMPLACÉ", "REMPLACÉ", "NADPISANY", "ПЕРЕЗАПИСАНО";
+    badge_partly_overwritten: "PARTLY OVERWRITTEN", "部分被覆盖", "部分被覆寫", "一部上書き", "일부 덮어씀",
+        "SOBRESCRITO EN PARTE", "ЧАСТИЧНО ПЕРЕЗАПИСАН", "SOBRESCRITO EM PARTE", "ΜΕΡΙΚΩΣ ΑΝΤΙΚΑΤΑΣΤΑΘΗΚΕ",
+        "TEILWEISE ÜBERSCHRIEBEN", "PARTIELLEMENT REMPLACÉ", "PARTIELLEMENT REMPLACÉ", "CZĘŚCIOWO NADPISANY", "ЧАСТКОВО ПЕРЕЗАПИСАНО";
+    conflicts_details: "Show details", "查看详情", "檢視詳細資訊", "詳細を表示", "자세히 보기",
+        "Ver detalles", "Подробнее", "Ver detalhes", "Λεπτομέρειες",
+        "Details anzeigen", "Afficher les détails", "Afficher les détails", "Pokaż szczegóły", "Показати подробиці";
+    conflicts_order_known: "Mods are in load order. To make a mod win, move it lower in the game's MODS menu, then restart the game.", "模组按加载顺序排列。要让某个模组生效，请在游戏的 MODS 菜单中将其下移，然后重启游戏。", "模組依載入順序排列。要讓某個模組生效，請在遊戲的 MODS 選單中將其下移，然後重新啟動遊戲。", "MODは読み込み順に並んでいます。優先したいMODは、ゲームの MODS メニューで下に移動してからゲームを再起動してください。", "모드는 로드 순서대로 표시됩니다. 우선할 모드를 게임의 MODS 메뉴에서 아래로 옮긴 다음 게임을 다시 시작하세요.",
+        "Los mods están en orden de carga. Para que un mod gane, bájalo en el menú MODS del juego y reinicia el juego.", "Моды показаны в порядке загрузки. Чтобы мод взял верх, переместите его ниже в меню MODS игры и перезапустите игру.", "Os mods estão na ordem de carregamento. Para um mod prevalecer, mova-o para baixo no menu MODS do jogo e reinicie o jogo.", "Τα mod εμφανίζονται με τη σειρά φόρτωσης. Για να υπερισχύσει ένα mod, μετακινήστε το πιο κάτω στο μενού MODS του παιχνιδιού και κάντε επανεκκίνηση.",
+        "Die Mods stehen in Ladereihenfolge. Damit ein Mod gewinnt, verschiebe ihn im MODS-Menü des Spiels nach unten und starte das Spiel neu.", "Les mods sont dans l'ordre de chargement. Pour qu'un mod l'emporte, descendez-le dans le menu MODS du jeu, puis redémarrez le jeu.", "Les mods sont dans l'ordre de chargement. Pour qu'un mod l'emporte, descendez-le dans le menu MODS du jeu, puis redémarrez le jeu.", "Mody są w kolejności wczytywania. Aby mod wygrał, przesuń go niżej w menu MODS gry, a potem uruchom grę ponownie.", "Моди подано в порядку завантаження. Щоб мод переміг, перемістіть його нижче в меню MODS гри та перезапустіть гру.";
+    conflicts_order_unknown: "Some of these mods are not in the game's MODS list yet, so which one wins is not known. It will be the lowest one.", "部分模组尚未出现在游戏的 MODS 列表中，因此还不知道哪个会生效。最靠下的模组会生效。", "部分模組尚未出現在遊戲的 MODS 清單中，因此還不知道哪個會生效。最下方的模組會生效。", "まだゲームの MODS 一覧にないMODがあるため、どれが優先されるかは不明です。一番下のMODが優先されます。", "아직 게임의 MODS 목록에 없는 모드가 있어 어느 모드가 우선할지 알 수 없습니다. 가장 아래에 있는 모드가 우선합니다.",
+        "Algunos de estos mods aún no están en la lista MODS del juego, así que no se sabe cuál gana. Ganará el que quede más abajo.", "Некоторых из этих модов ещё нет в списке MODS игры, поэтому неизвестно, какой возьмёт верх. Победит самый нижний.", "Alguns destes mods ainda não estão na lista MODS do jogo, então não se sabe qual prevalece. Será o que ficar mais abaixo.", "Μερικά από αυτά τα mod δεν βρίσκονται ακόμη στη λίστα MODS του παιχνιδιού, οπότε δεν είναι γνωστό ποιο υπερισχύει. Θα υπερισχύσει το χαμηλότερο.",
+        "Einige dieser Mods stehen noch nicht in der MODS-Liste des Spiels, daher ist unbekannt, welcher gewinnt. Es wird der unterste sein.", "Certains de ces mods ne figurent pas encore dans la liste MODS du jeu : on ignore lequel l'emportera. Ce sera le plus bas.", "Certains de ces mods ne figurent pas encore dans la liste MODS du jeu : on ignore lequel l'emportera. Ce sera le plus bas.", "Niektórych z tych modów nie ma jeszcze na liście MODS gry, więc nie wiadomo, który wygra. Będzie to ten najniższy.", "Деяких із цих модів ще немає в списку MODS гри, тому невідомо, який переможе. Переможе найнижчий.";
+    whole_file: "whole file", "整个文件", "整個檔案", "ファイル全体", "전체 파일",
+        "archivo completo", "весь файл", "arquivo inteiro", "ολόκληρο το αρχείο",
+        "ganze Datei", "fichier entier", "fichier entier", "cały plik", "увесь файл";
+    patch_removed: "removed", "已移除", "已移除", "削除", "제거됨",
+        "eliminado", "удалено", "removido", "αφαιρέθηκε",
+        "entfernt", "supprimé", "supprimé", "usunięto", "вилучено";
+    badge_conflict: "CONFLICT", "冲突", "衝突", "競合", "충돌",
+        "CONFLICTO", "КОНФЛИКТ", "CONFLITO", "ΣΥΓΚΡΟΥΣΗ",
+        "KONFLIKT", "CONFLIT", "CONFLIT", "KONFLIKT", "КОНФЛІКТ";
+    no_description: "(no description)", "（无描述）", "（無說明）", "（説明なし）", "(설명 없음)",
+        "(sin descripción)", "(нет описания)", "(sem descrição)", "(χωρίς περιγραφή)",
+        "(keine Beschreibung)", "(aucune description)", "(aucune description)", "(brak opisu)", "(без опису)";
+    no_mod_match: "No mods match the filter.", "没有符合筛选条件的模组。", "沒有符合篩選條件的模組。", "条件に合うMODはありません。", "필터와 일치하는 모드가 없습니다.",
+        "Ningún mod coincide con el filtro.", "Нет модов, подходящих под фильтр.", "Nenhum mod corresponde ao filtro.", "Κανένα mod δεν ταιριάζει με το φίλτρο.",
+        "Keine Mods passen zum Filter.", "Aucun mod ne correspond au filtre.", "Aucun mod ne correspond au filtre.", "Żaden mod nie pasuje do filtra.", "Жоден мод не відповідає фільтру.";
+    badge_junction: "JUNCTION", "目录联接", "目錄連接", "ジャンクション", "정션",
+        "UNIÓN", "СОЕДИНЕНИЕ", "JUNÇÃO", "JUNCTION",
+        "JUNCTION", "JONCTION", "JONCTION", "ZŁĄCZE", "З'ЄДНАННЯ";
+    badge_hardlink: "HARDLINK", "硬链接", "硬連結", "ハードリンク", "하드 링크",
+        "ENLACE FÍSICO", "ЖЁСТКАЯ ССЫЛКА", "LINK FÍSICO", "HARDLINK",
+        "HARDLINK", "LIEN PHYSIQUE", "LIEN PHYSIQUE", "DOWIĄZANIE", "ЖОРСТКЕ ПОСИЛАННЯ";
+    badge_copy: "COPY", "副本", "副本", "コピー", "복사본",
+        "COPIA", "КОПИЯ", "CÓPIA", "ΑΝΤΙΓΡΑΦΟ",
+        "KOPIE", "COPIE", "COPIE", "KOPIA", "КОПІЯ";
+    in_game_folder: "IN GAME MODS FOLDER", "游戏模组文件夹中", "遊戲模組資料夾中", "ゲームのMODフォルダー内", "게임 모드 폴더에 있음",
+        "EN LA CARPETA DE MODS DEL JUEGO", "В ПАПКЕ МОДОВ ИГРЫ", "NA PASTA DE MODS DO JOGO", "ΣΤΟΝ ΦΑΚΕΛΟ MOD ΤΟΥ ΠΑΙΧΝΙΔΙΟΥ",
+        "IM MOD-ORDNER DES SPIELS", "DANS LE DOSSIER MODS DU JEU", "DANS LE DOSSIER MODS DU JEU", "W FOLDERZE MODÓW GRY", "У ТЕЦІ МОДІВ ГРИ";
+    nothing_linked: "   Nothing linked yet. Tick mods and press Launch.", "   尚未链接任何内容。勾选模组后按“启动游戏”。", "   尚未連結任何內容。勾選模組後按「啟動遊戲」。", "   まだ何もリンクされていません。MODにチェックを入れて「ゲーム起動」を押してください。", "   아직 링크된 항목이 없습니다. 모드를 체크하고 '게임 실행'을 누르세요.",
+        "   Aún no hay nada enlazado. Marca mods y pulsa Iniciar.", "   Пока ничего не подключено. Отметьте моды и нажмите «Запустить».", "   Nada vinculado ainda. Marque mods e clique em Iniciar.", "   Δεν έχει συνδεθεί τίποτα ακόμη. Επιλέξτε mod και πατήστε Εκκίνηση.",
+        "   Noch nichts verknüpft. Hake Mods an und klicke auf Starten.", "   Rien n'est encore lié. Cochez des mods et cliquez sur Lancer.", "   Rien n'est encore lié. Cochez des mods et cliquez sur Démarrer.", "   Nic jeszcze nie podłączono. Zaznacz mody i naciśnij Uruchom.", "   Ще нічого не підключено. Позначте моди й натисніть «Запустити».";
+    ticked_off_hover: "Ticked off: removed from the game's mods folder on Launch.", "已取消勾选：启动时会从游戏的模组文件夹中移除。", "已取消勾選：啟動時會從遊戲的模組資料夾中移除。", "チェックを外したため、起動時にゲームのMODフォルダーから削除されます。", "체크 해제됨: 게임 실행 시 게임의 모드 폴더에서 제거됩니다.",
+        "Desmarcado: se quitará de la carpeta de mods del juego al Iniciar.", "Отметка снята: при запуске будет удалён из папки модов игры.", "Desmarcado: será removido da pasta de mods do jogo ao Iniciar.", "Αποεπιλεγμένο: θα αφαιρεθεί από τον φάκελο mod του παιχνιδιού κατά την Εκκίνηση.",
+        "Haken entfernt: wird beim Starten aus dem Mod-Ordner des Spiels entfernt.", "Décoché : sera retiré du dossier mods du jeu au lancement.", "Décoché : sera retiré du dossier mods du jeu au lancement.", "Odznaczony: po uruchomieniu zostanie usunięty z folderu modów gry.", "Позначку знято: під час запуску буде прибрано з теки модів гри.";
+    badge_on_launch: "ON LAUNCH", "启动时", "啟動時", "起動時", "실행 시",
+        "AL INICIAR", "ПРИ ЗАПУСКЕ", "AO INICIAR", "ΣΤΗΝ ΕΚΚΙΝΗΣΗ",
+        "BEIM START", "AU LANCEMENT", "AU LANCEMENT", "PRZY STARCIE", "ПІД ЧАС ЗАПУСКУ";
+    on_launch_hover: "Linked when you press Launch. The first time, tick it in the game's MODS menu and restart.", "按“启动游戏”时链接。首次使用时，请在游戏的 MODS 菜单中勾选并重启游戏。", "按「啟動遊戲」時連結。首次使用時，請在遊戲的 MODS 選單中勾選並重新啟動遊戲。", "「ゲーム起動」を押すとリンクされます。初回はゲームの MODS メニューでチェックして再起動してください。", "'게임 실행'을 누르면 링크됩니다. 처음에는 게임의 MODS 메뉴에서 체크한 뒤 재시작하세요.",
+        "Se enlaza al pulsar Iniciar. La primera vez, márcalo en el menú MODS del juego y reinicia.", "Подключается при нажатии «Запустить». В первый раз отметьте его в меню MODS игры и перезапустите её.", "Vinculado quando você clica em Iniciar. Na primeira vez, marque-o no menu MODS do jogo e reinicie.", "Συνδέεται όταν πατήσετε Εκκίνηση. Την πρώτη φορά, επιλέξτε το στο μενού MODS του παιχνιδιού και κάντε επανεκκίνηση.",
+        "Wird beim Klick auf Starten verknüpft. Beim ersten Mal im MODS-Menü des Spiels anhaken und neu starten.", "Lié quand vous cliquez sur Lancer. La première fois, cochez-le dans le menu MODS du jeu et redémarrez.", "Lié quand vous cliquez sur Démarrer. La première fois, cochez-le dans le menu MODS du jeu et redémarrez.", "Podłączany po naciśnięciu Uruchom. Za pierwszym razem zaznacz go w menu MODS gry i uruchom grę ponownie.", "Підключається, коли ви натискаєте «Запустити». Першого разу позначте його в меню MODS гри та перезапустіть її.";
+    conflicts_header: "CONFLICTS", "冲突", "衝突", "競合", "충돌",
+        "CONFLICTOS", "КОНФЛИКТЫ", "CONFLITOS", "ΣΥΓΚΡΟΥΣΕΙΣ",
+        "KONFLIKTE", "CONFLITS", "CONFLITS", "KONFLIKTY", "КОНФЛІКТИ";
+    no_conflicts: "   No conflicts between the mods that are on.", "   已启用的模组之间没有冲突。", "   已啟用的模組之間沒有衝突。", "   有効なMODの間に競合はありません。", "   활성화된 모드 간에 충돌이 없습니다.",
+        "   No hay conflictos entre los mods activados.", "   Между включёнными модами конфликтов нет.", "   Não há conflitos entre os mods ativados.", "   Δεν υπάρχουν συγκρούσεις μεταξύ των ενεργών mod.",
+        "   Keine Konflikte zwischen den aktivierten Mods.", "   Aucun conflit entre les mods activés.", "   Aucun conflit entre les mods activés.", "   Brak konfliktów między włączonymi modami.", "   Між увімкненими модами конфліктів немає.";
+    how_it_works: "HOW IT WORKS", "使用说明", "使用說明", "使い方", "사용 방법",
+        "CÓMO FUNCIONA", "КАК ЭТО РАБОТАЕТ", "COMO FUNCIONA", "ΠΩΣ ΛΕΙΤΟΥΡΓΕΙ",
+        "SO FUNKTIONIERT ES", "FONCTIONNEMENT", "FONCTIONNEMENT", "JAK TO DZIAŁA", "ЯК ЦЕ ПРАЦЮЄ";
+    help_drop_mod: "Drop a .zip or mod folder onto this window to add it to the mods folder.", "将 .zip 或模组文件夹拖到此窗口，即可添加到模组文件夹。", "將 .zip 或模組資料夾拖到此視窗，即可加入模組資料夾。", ".zip かMODフォルダーをこのウィンドウにドロップすると、MODフォルダーに追加されます。", ".zip 또는 모드 폴더를 이 창에 끌어다 놓으면 모드 폴더에 추가됩니다.",
+        "Arrastra un .zip o una carpeta de mod a esta ventana para añadirlo a la carpeta de mods.", "Перетащите в это окно .zip или папку мода, чтобы добавить его в папку модов.", "Arraste um .zip ou uma pasta de mod para esta janela para adicioná-lo à pasta de mods.", "Σύρετε ένα .zip ή φάκελο mod σε αυτό το παράθυρο για να προστεθεί στον φάκελο mod.",
+        "Ziehe eine .zip oder einen Mod-Ordner auf dieses Fenster, um ihn zum Mod-Ordner hinzuzufügen.", "Glissez un .zip ou un dossier de mod sur cette fenêtre pour l'ajouter au dossier des mods.", "Glissez un .zip ou un dossier de mod sur cette fenêtre pour l'ajouter au dossier des mods.", "Upuść .zip lub folder moda na to okno, aby dodać go do folderu modów.", "Перетягніть .zip або теку мода в це вікно, щоб додати його до теки модів.";
+    help_tick: "Tick a mod and press Launch to link it into the game.", "勾选模组并按“启动游戏”，即可链接到游戏中。", "勾選模組並按「啟動遊戲」，即可連結到遊戲中。", "MODにチェックを入れて「ゲーム起動」を押すと、ゲームにリンクされます。", "모드를 체크하고 '게임 실행'을 누르면 게임에 링크됩니다.",
+        "Marca un mod y pulsa Iniciar para enlazarlo al juego.", "Отметьте мод и нажмите «Запустить», чтобы подключить его к игре.", "Marque um mod e clique em Iniciar para vinculá-lo ao jogo.", "Επιλέξτε ένα mod και πατήστε Εκκίνηση για να συνδεθεί στο παιχνίδι.",
+        "Hake einen Mod an und klicke auf Starten, um ihn ins Spiel zu verknüpfen.", "Cochez un mod et cliquez sur Lancer pour le lier au jeu.", "Cochez un mod et cliquez sur Démarrer pour le lier au jeu.", "Zaznacz mod i naciśnij Uruchom, aby podłączyć go do gry.", "Позначте мод і натисніть «Запустити», щоб підключити його до гри.";
+    help_select: "Click a row to select it, with Shift or Ctrl for more. Right-click to edit, find or delete it.", "点击一行即可选中，按住 Shift 或 Ctrl 可多选。右键可编辑、查找或删除。", "點一下列即可選取，按住 Shift 或 Ctrl 可多選。按右鍵可編輯、尋找或刪除。", "行をクリックで選択、Shift や Ctrl で複数選択できます。右クリックで編集、場所の表示、削除ができます。", "행을 클릭해 선택하고 Shift 또는 Ctrl로 여러 개를 선택하세요. 오른쪽 클릭으로 편집, 위치 열기, 삭제를 할 수 있습니다.",
+        "Haz clic en una fila para seleccionarla, con Mayús o Ctrl para varias. Clic derecho para editar, localizar o eliminar.", "Щёлкните строку, чтобы выбрать её; Shift или Ctrl — для нескольких. Правый щелчок — изменить, найти или удалить.", "Clique em uma linha para selecioná-la, com Shift ou Ctrl para várias. Clique com o botão direito para editar, localizar ou excluir.", "Κάντε κλικ σε μια γραμμή για επιλογή, με Shift ή Ctrl για περισσότερες. Δεξί κλικ για επεξεργασία, εύρεση ή διαγραφή.",
+        "Klicke eine Zeile an, um sie auszuwählen, mit Umschalt oder Strg für mehrere. Rechtsklick zum Bearbeiten, Suchen oder Löschen.", "Cliquez sur une ligne pour la sélectionner, avec Maj ou Ctrl pour plusieurs. Clic droit pour modifier, localiser ou supprimer.", "Cliquez sur une ligne pour la sélectionner, avec Maj ou Ctrl pour plusieurs. Clic droit pour modifier, localiser ou supprimer.", "Kliknij wiersz, aby go zaznaczyć; z Shift lub Ctrl – więcej. Prawy przycisk: edycja, lokalizacja lub usunięcie.", "Клацніть рядок, щоб вибрати його; з Shift або Ctrl — кілька. Правою кнопкою — редагувати, знайти чи видалити.";
+    help_first_tick: "A mod linked for the first time must be ticked once in the game's MODS menu, then restart the game.", "首次链接的模组必须在游戏的 MODS 菜单中勾选一次，然后重启游戏。", "首次連結的模組必須在遊戲的 MODS 選單中勾選一次，然後重新啟動遊戲。", "初めてリンクしたMODは、ゲームの MODS メニューで一度チェックしてから、ゲームを再起動してください。", "처음 링크한 모드는 게임의 MODS 메뉴에서 한 번 체크한 다음 게임을 재시작해야 합니다.",
+        "Un mod enlazado por primera vez debe marcarse una vez en el menú MODS del juego; después, reinicia el juego.", "Мод, подключённый впервые, нужно один раз отметить в меню MODS игры, а затем перезапустить игру.", "Um mod vinculado pela primeira vez precisa ser marcado uma vez no menu MODS do jogo; depois, reinicie o jogo.", "Ένα mod που συνδέεται πρώτη φορά πρέπει να επιλεγεί μία φορά στο μενού MODS του παιχνιδιού και μετά να γίνει επανεκκίνηση.",
+        "Ein erstmals verknüpfter Mod muss einmal im MODS-Menü des Spiels angehakt werden, danach das Spiel neu starten.", "Un mod lié pour la première fois doit être coché une fois dans le menu MODS du jeu, puis le jeu redémarré.", "Un mod lié pour la première fois doit être coché une fois dans le menu MODS du jeu, puis le jeu redémarré.", "Mod podłączony po raz pierwszy trzeba raz zaznaczyć w menu MODS gry, a potem uruchomić grę ponownie.", "Мод, підключений уперше, треба один раз позначити в меню MODS гри, а потім перезапустити гру.";
+    help_load_order: "Load order is set in the game's MODS menu: the mod lower in that list wins a conflict.", "加载顺序在游戏的 MODS 菜单中设置：冲突时以列表中靠下的模组为准。", "載入順序在遊戲的 MODS 選單中設定：衝突時以清單中較下方的模組為準。", "読み込み順はゲームの MODS メニューで設定します。競合した場合は一覧で下にあるMODが優先されます。", "로드 순서는 게임의 MODS 메뉴에서 설정합니다. 충돌 시 목록에서 아래에 있는 모드가 우선합니다.",
+        "El orden de carga se define en el menú MODS del juego: en un conflicto gana el mod que esté más abajo.", "Порядок загрузки задаётся в меню MODS игры: при конфликте побеждает мод, стоящий ниже.", "A ordem de carregamento é definida no menu MODS do jogo: em um conflito, prevalece o mod mais abaixo na lista.", "Η σειρά φόρτωσης ορίζεται στο μενού MODS του παιχνιδιού: σε σύγκρουση υπερισχύει το mod που είναι πιο κάτω.",
+        "Die Ladereihenfolge wird im MODS-Menü des Spiels festgelegt: Bei Konflikten gewinnt der weiter unten stehende Mod.", "L'ordre de chargement se règle dans le menu MODS du jeu : en cas de conflit, le mod le plus bas l'emporte.", "L'ordre de chargement se règle dans le menu MODS du jeu : en cas de conflit, le mod le plus bas l'emporte.", "Kolejność wczytywania ustawia się w menu MODS gry: przy konflikcie wygrywa mod stojący niżej.", "Порядок завантаження задається в меню MODS гри: у разі конфлікту перемагає мод, що нижче.";
 
     // Profiles.
-    profile: "PROFILE", "配置档", "設定檔", "プロファイル", "프로필";
-    profiles_unreadable: "profiles.json could not be read", "无法读取 profiles.json", "無法讀取 profiles.json", "profiles.json を読み込めませんでした", "profiles.json을 읽을 수 없습니다";
-    profile_hover: "Each profile keeps its own ticks. Launch applies the one shown.", "每个配置档保存各自的勾选状态。启动时应用当前显示的配置档。", "每個設定檔各自保存勾選狀態。啟動時套用目前顯示的設定檔。", "プロファイルごとにチェック状態を保存します。起動時は表示中のものが適用されます。", "각 프로필은 자체 체크 상태를 저장합니다. 실행 시 표시된 프로필이 적용됩니다.";
-    new: "New…", "新建…", "新增…", "新規…", "새로 만들기…";
-    new_hover: "A new profile with the same ticks as this one", "新建一个与当前勾选状态相同的配置档", "新增一個與目前勾選狀態相同的設定檔", "現在と同じチェック状態の新しいプロファイルを作ります", "현재와 같은 체크 상태의 새 프로필";
-    rename_more: "Rename…", "重命名…", "重新命名…", "名前を変更…", "이름 바꾸기…";
-    delete_more: "Delete…", "删除…", "刪除…", "削除…", "삭제…";
-    delete_profile_hover: "Delete this profile. The mods are kept.", "删除此配置档。模组会保留。", "刪除此設定檔。模組會保留。", "このプロファイルを削除します。MODは残ります。", "이 프로필을 삭제합니다. 모드는 유지됩니다.";
-    only_profile: "The only profile can't be deleted", "唯一的配置档无法删除", "唯一的設定檔無法刪除", "最後のプロファイルは削除できません", "유일한 프로필은 삭제할 수 없습니다";
-    new_profile: "New profile", "新建配置档", "新增設定檔", "新しいプロファイル", "새 프로필";
-    create: "Create", "创建", "建立", "作成", "만들기";
-    rename: "Rename", "重命名", "重新命名", "名前を変更", "이름 바꾸기";
-    ticks_lost: "Its ticks are lost. The mods are kept.", "它的勾选状态会丢失。模组会保留。", "它的勾選狀態會遺失。模組會保留。", "チェック状態は失われます。MODは残ります。", "체크 상태가 사라집니다. 모드는 유지됩니다.";
-    profile_name: "Profile name", "配置档名称", "設定檔名稱", "プロファイル名", "프로필 이름";
-    type_a_name: "Type a name.", "请输入名称。", "請輸入名稱。", "名前を入力してください。", "이름을 입력하세요.";
-    name_too_long: "That name is too long.", "名称太长。", "名稱太長。", "名前が長すぎます。", "이름이 너무 깁니다.";
-    name_taken: "There is already a profile with that name.", "已存在同名的配置档。", "已有同名的設定檔。", "同じ名前のプロファイルがあります。", "같은 이름의 프로필이 이미 있습니다.";
+    profile: "PROFILE", "配置档", "設定檔", "プロファイル", "프로필",
+        "PERFIL", "ПРОФИЛЬ", "PERFIL", "ΠΡΟΦΙΛ",
+        "PROFIL", "PROFIL", "PROFIL", "PROFIL", "ПРОФІЛЬ";
+    profiles_unreadable: "profiles.json could not be read", "无法读取 profiles.json", "無法讀取 profiles.json", "profiles.json を読み込めませんでした", "profiles.json을 읽을 수 없습니다",
+        "No se pudo leer profiles.json", "Не удалось прочитать profiles.json", "Não foi possível ler profiles.json", "Δεν ήταν δυνατή η ανάγνωση του profiles.json",
+        "profiles.json konnte nicht gelesen werden", "Impossible de lire profiles.json", "Impossible de lire profiles.json", "Nie udało się odczytać profiles.json", "Не вдалося прочитати profiles.json";
+    profile_hover: "Each profile keeps its own ticks. Launch applies the one shown.", "每个配置档保存各自的勾选状态。启动时应用当前显示的配置档。", "每個設定檔各自保存勾選狀態。啟動時套用目前顯示的設定檔。", "プロファイルごとにチェック状態を保存します。起動時は表示中のものが適用されます。", "각 프로필은 자체 체크 상태를 저장합니다. 실행 시 표시된 프로필이 적용됩니다.",
+        "Cada perfil guarda sus propias marcas. Al Iniciar se aplica el que se muestra.", "В каждом профиле свои отметки. При запуске применяется показанный.", "Cada perfil guarda suas próprias marcações. Iniciar aplica o que está sendo exibido.", "Κάθε προφίλ κρατά τις δικές του επιλογές. Η Εκκίνηση εφαρμόζει το εμφανιζόμενο.",
+        "Jedes Profil speichert eigene Haken. Beim Starten gilt das angezeigte.", "Chaque profil garde ses propres coches. Lancer applique celui qui est affiché.", "Chaque profil garde ses propres coches. Démarrer applique celui qui est affiché.", "Każdy profil ma własne zaznaczenia. Uruchom stosuje wyświetlany.", "Кожен профіль має власні позначки. Під час запуску застосовується показаний.";
+    new: "New…", "新建…", "新增…", "新規…", "새로 만들기…",
+        "Nuevo…", "Новый…", "Novo…", "Νέο…",
+        "Neu…", "Nouveau…", "Nouveau…", "Nowy…", "Новий…";
+    new_hover: "A new profile with the same ticks as this one", "新建一个与当前勾选状态相同的配置档", "新增一個與目前勾選狀態相同的設定檔", "現在と同じチェック状態の新しいプロファイルを作ります", "현재와 같은 체크 상태의 새 프로필",
+        "Un perfil nuevo con las mismas marcas que este", "Новый профиль с теми же отметками, что и в этом", "Um novo perfil com as mesmas marcações deste", "Νέο προφίλ με τις ίδιες επιλογές με αυτό",
+        "Ein neues Profil mit denselben Haken wie dieses", "Un nouveau profil avec les mêmes coches que celui-ci", "Un nouveau profil avec les mêmes coches que celui-ci", "Nowy profil z takimi samymi zaznaczeniami jak ten", "Новий профіль із такими самими позначками";
+    rename_more: "Rename…", "重命名…", "重新命名…", "名前を変更…", "이름 바꾸기…",
+        "Renombrar…", "Переименовать…", "Renomear…", "Μετονομασία…",
+        "Umbenennen…", "Renommer…", "Renommer…", "Zmień nazwę…", "Перейменувати…";
+    delete_more: "Delete…", "删除…", "刪除…", "削除…", "삭제…",
+        "Eliminar…", "Удалить…", "Excluir…", "Διαγραφή…",
+        "Löschen…", "Supprimer…", "Supprimer…", "Usuń…", "Видалити…";
+    delete_profile_hover: "Delete this profile. The mods are kept.", "删除此配置档。模组会保留。", "刪除此設定檔。模組會保留。", "このプロファイルを削除します。MODは残ります。", "이 프로필을 삭제합니다. 모드는 유지됩니다.",
+        "Eliminar este perfil. Los mods se conservan.", "Удалить этот профиль. Моды останутся.", "Excluir este perfil. Os mods são mantidos.", "Διαγραφή αυτού του προφίλ. Τα mod διατηρούνται.",
+        "Dieses Profil löschen. Die Mods bleiben erhalten.", "Supprimer ce profil. Les mods sont conservés.", "Supprimer ce profil. Les mods sont conservés.", "Usuń ten profil. Mody zostaną.", "Видалити цей профіль. Моди залишаться.";
+    only_profile: "The only profile can't be deleted", "唯一的配置档无法删除", "唯一的設定檔無法刪除", "最後のプロファイルは削除できません", "유일한 프로필은 삭제할 수 없습니다",
+        "No se puede eliminar el único perfil", "Единственный профиль нельзя удалить", "O único perfil não pode ser excluído", "Το μοναδικό προφίλ δεν μπορεί να διαγραφεί",
+        "Das einzige Profil kann nicht gelöscht werden", "Le seul profil ne peut pas être supprimé", "Le seul profil ne peut pas être supprimé", "Nie można usunąć jedynego profilu", "Єдиний профіль не можна видалити";
+    new_profile: "New profile", "新建配置档", "新增設定檔", "新しいプロファイル", "새 프로필",
+        "Perfil nuevo", "Новый профиль", "Novo perfil", "Νέο προφίλ",
+        "Neues Profil", "Nouveau profil", "Nouveau profil", "Nowy profil", "Новий профіль";
+    create: "Create", "创建", "建立", "作成", "만들기",
+        "Crear", "Создать", "Criar", "Δημιουργία",
+        "Erstellen", "Créer", "Créer", "Utwórz", "Створити";
+    rename: "Rename", "重命名", "重新命名", "名前を変更", "이름 바꾸기",
+        "Renombrar", "Переименовать", "Renomear", "Μετονομασία",
+        "Umbenennen", "Renommer", "Renommer", "Zmień nazwę", "Перейменувати";
+    ticks_lost: "Its ticks are lost. The mods are kept.", "它的勾选状态会丢失。模组会保留。", "它的勾選狀態會遺失。模組會保留。", "チェック状態は失われます。MODは残ります。", "체크 상태가 사라집니다. 모드는 유지됩니다.",
+        "Sus marcas se pierden. Los mods se conservan.", "Его отметки будут потеряны. Моды останутся.", "As marcações serão perdidas. Os mods são mantidos.", "Οι επιλογές του χάνονται. Τα mod διατηρούνται.",
+        "Seine Haken gehen verloren. Die Mods bleiben erhalten.", "Ses coches seront perdues. Les mods sont conservés.", "Ses coches seront perdues. Les mods sont conservés.", "Jego zaznaczenia przepadną. Mody zostaną.", "Його позначки буде втрачено. Моди залишаться.";
+    profile_name: "Profile name", "配置档名称", "設定檔名稱", "プロファイル名", "프로필 이름",
+        "Nombre del perfil", "Имя профиля", "Nome do perfil", "Όνομα προφίλ",
+        "Profilname", "Nom du profil", "Nom du profil", "Nazwa profilu", "Назва профілю";
+    type_a_name: "Type a name.", "请输入名称。", "請輸入名稱。", "名前を入力してください。", "이름을 입력하세요.",
+        "Escribe un nombre.", "Введите имя.", "Digite um nome.", "Πληκτρολογήστε ένα όνομα.",
+        "Gib einen Namen ein.", "Saisissez un nom.", "Saisissez un nom.", "Wpisz nazwę.", "Введіть назву.";
+    name_too_long: "That name is too long.", "名称太长。", "名稱太長。", "名前が長すぎます。", "이름이 너무 깁니다.",
+        "Ese nombre es demasiado largo.", "Слишком длинное имя.", "Esse nome é longo demais.", "Το όνομα είναι πολύ μεγάλο.",
+        "Dieser Name ist zu lang.", "Ce nom est trop long.", "Ce nom est trop long.", "Ta nazwa jest za długa.", "Назва задовга.";
+    name_taken: "There is already a profile with that name.", "已存在同名的配置档。", "已有同名的設定檔。", "同じ名前のプロファイルがあります。", "같은 이름의 프로필이 이미 있습니다.",
+        "Ya existe un perfil con ese nombre.", "Профиль с таким именем уже есть.", "Já existe um perfil com esse nome.", "Υπάρχει ήδη προφίλ με αυτό το όνομα.",
+        "Es gibt bereits ein Profil mit diesem Namen.", "Un profil porte déjà ce nom.", "Un profil porte déjà ce nom.", "Profil o tej nazwie już istnieje.", "Профіль із такою назвою вже є.";
 
     // User files: translations (.po) and music (.mp3, .ogg, .wav).
-    panel_translations: "TRANSLATIONS", "翻译", "翻譯", "翻訳", "번역";
-    panel_music: "MUSIC", "音乐", "音樂", "音楽", "음악";
-    drop_translation: "Drop a .po translation onto this window to add it.", "将 .po 翻译文件拖到此窗口即可添加。", "將 .po 翻譯檔拖到此視窗即可新增。", ".po 翻訳ファイルをこのウィンドウにドロップすると追加できます。", ".po 번역 파일을 이 창에 끌어다 놓으면 추가됩니다.";
-    no_translation_match: "No translations match the filter.", "没有符合筛选条件的翻译。", "沒有符合篩選條件的翻譯。", "条件に合う翻訳はありません。", "필터와 일치하는 번역이 없습니다.";
-    play_in: "Play in", "播放场合", "播放場合", "再生する場所", "재생 위치";
-    play_in_old_game: "Needs game version 0.7.10 or newer.", "需要游戏版本 0.7.10 或更新版本。", "需要遊戲版本 0.7.10 或更新版本。", "ゲームバージョン 0.7.10 以降が必要です。", "게임 버전 0.7.10 이상이 필요합니다.";
-    place_anywhere: "Anywhere", "任何场合", "任何場合", "どこでも", "어디서나";
-    place_menu: "Title screen", "标题画面", "標題畫面", "タイトル画面", "타이틀 화면";
-    place_base: "Base", "基地", "基地", "基地", "기지";
-    place_combat: "Sorties", "出击", "出擊", "出撃中", "출격";
-    drop_music: "Drop an .ogg, .wav or .mp3 song onto this window to add it.", "将 .ogg、.wav 或 .mp3 歌曲拖到此窗口即可添加。", "將 .ogg、.wav 或 .mp3 歌曲拖到此視窗即可新增。", ".ogg、.wav、.mp3 の曲をこのウィンドウにドロップすると追加できます。", ".ogg, .wav 또는 .mp3 노래를 이 창에 끌어다 놓으면 추가됩니다.";
-    no_music_match: "No music matches the filter.", "没有符合筛选条件的音乐。", "沒有符合篩選條件的音樂。", "条件に合う音楽はありません。", "필터와 일치하는 음악이 없습니다.";
-    col_language: "LANGUAGE", "语言", "語言", "言語", "언어";
-    file_off: "Not in the game. Tick the box to add it.", "不在游戏中。勾选即可添加。", "不在遊戲中。勾選即可新增。", "ゲームに入っていません。チェックすると追加します。", "게임에 없습니다. 체크하면 추가됩니다.";
-    file_linked: "In the game. Untick the box to take it out.", "已在游戏中。取消勾选即可移出。", "已在遊戲中。取消勾選即可移出。", "ゲームに入っています。チェックを外すと取り除きます。", "게임에 있습니다. 체크를 해제하면 제거됩니다.";
-    file_in_game: "Put in the game's user-dropbox folder by hand. Unticking moves it into your User Dropbox folder.", "手动放入游戏 user-dropbox 文件夹的文件。取消勾选会将其移到你的 User Dropbox 文件夹。", "手動放入遊戲 user-dropbox 資料夾的檔案。取消勾選會將其移到你的 User Dropbox 資料夾。", "ゲームの user-dropbox フォルダーに手動で入れたファイルです。チェックを外すと User Dropbox フォルダーに移します。", "게임의 user-dropbox 폴더에 직접 넣은 파일입니다. 체크를 해제하면 User Dropbox 폴더로 이동합니다.";
-    help_drop_translation: "Drop a .po onto this window to add it. A file of the same name replaces the old one.", "将 .po 拖到此窗口即可添加。同名文件会替换旧文件。", "將 .po 拖到此視窗即可新增。同名檔案會取代舊檔案。", ".po をこのウィンドウにドロップすると追加されます。同じ名前のファイルは置き換えられます。", ".po 파일을 이 창에 끌어다 놓으면 추가됩니다. 같은 이름의 파일은 기존 파일을 대체합니다.";
-    help_tick_translation: "A tick takes effect at once, with the game closed.", "勾选在游戏关闭时立即生效。", "勾選在遊戲關閉時立即生效。", "チェックはゲームを閉じていればすぐに反映されます。", "게임이 닫혀 있으면 체크가 즉시 적용됩니다.";
-    help_pick_language: "Then pick the language in the game, under SETTINGS > GAMEPLAY > LANGUAGE.", "然后在游戏的 SETTINGS > GAMEPLAY > LANGUAGE 中选择语言。", "然後在遊戲的 SETTINGS > GAMEPLAY > LANGUAGE 中選擇語言。", "その後、ゲームの SETTINGS > GAMEPLAY > LANGUAGE で言語を選びます。", "그다음 게임의 SETTINGS > GAMEPLAY > LANGUAGE에서 언어를 선택하세요.";
-    help_drop_music: "Drop an .ogg, .wav or .mp3 onto this window to add it. New music switches on by default.", "将 .ogg、.wav 或 .mp3 拖到此窗口即可添加。新添加的音乐默认启用。", "將 .ogg、.wav 或 .mp3 拖到此視窗即可新增。新增的音樂預設啟用。", ".ogg、.wav、.mp3 をこのウィンドウにドロップすると追加されます。追加した音楽は既定で有効になります。", ".ogg, .wav 또는 .mp3를 이 창에 끌어다 놓으면 추가됩니다. 새 음악은 기본적으로 켜집니다.";
-    help_replace_music: "A tick takes effect at once, with the game closed. A file of the same name replaces the old one.", "勾选在游戏关闭时立即生效。同名文件会替换旧文件。", "勾選在遊戲關閉時立即生效。同名檔案會取代舊檔案。", "チェックはゲームを閉じていればすぐに反映されます。同じ名前のファイルは置き換えられます。", "게임이 닫혀 있으면 체크가 즉시 적용됩니다. 같은 이름의 파일은 기존 파일을 대체합니다.";
-    help_place_music: "Right-click a song to have it play only on the title screen, at the base or in sorties.", "右键点击歌曲，可设为只在标题画面、基地或出击时播放。", "在歌曲上按右鍵，可設為只在標題畫面、基地或出擊時播放。", "曲を右クリックすると、タイトル画面、基地、出撃中のいずれかだけで再生するように設定できます。", "노래를 마우스 오른쪽 버튼으로 클릭하면 타이틀 화면, 기지 또는 출격 중에만 재생되도록 설정할 수 있습니다.";
-    help_play_music: "Then press , in the game until it says MY MUSIC; . plays the next song.", "然后在游戏中按 , 直到显示 MY MUSIC；按 . 播放下一首。", "然後在遊戲中按 , 直到顯示 MY MUSIC；按 . 播放下一首。", "その後、ゲーム内で , を押して MY MUSIC に切り替えます。. で次の曲へ。", "그다음 게임에서 , 를 눌러 MY MUSIC이 나올 때까지 전환하세요. . 로 다음 곡을 재생합니다.";
-    dropbox_folder: "USER DROPBOX FOLDER", "User Dropbox 文件夹", "User Dropbox 資料夾", "User Dropbox フォルダー", "User Dropbox 폴더";
-    dropbox_folder_hover: "Choose the folder your translations and music are in", "选择存放翻译和音乐的文件夹", "選擇存放翻譯和音樂的資料夾", "翻訳と音楽があるフォルダーを選びます", "번역과 음악이 있는 폴더를 선택합니다";
-    default_dropbox_hover: "Use the user_dropbox folder beside the manager", "使用管理器旁边的 user_dropbox 文件夹", "使用管理器旁邊的 user_dropbox 資料夾", "マネージャーと同じ場所の user_dropbox フォルダーを使います", "매니저 옆의 user_dropbox 폴더를 사용합니다";
-    choose_dropbox_dialog: "Choose the folder your translations and music are in", "选择存放翻译和音乐的文件夹", "選擇存放翻譯和音樂的資料夾", "翻訳と音楽があるフォルダーを選択", "번역과 음악이 있는 폴더 선택";
-    close_before_user_files: "Close the game before switching translations or music.", "切换翻译或音乐前请先关闭游戏。", "切換翻譯或音樂前請先關閉遊戲。", "翻訳や音楽を切り替える前にゲームを閉じてください。", "번역이나 음악을 전환하기 전에 게임을 닫으세요.";
-    games_own_dropbox_folder: "That is the game's own user-dropbox folder. Choose another one.", "这是游戏自身的 user-dropbox 文件夹，请另选一个。", "這是遊戲本身的 user-dropbox 資料夾，請另選一個。", "そこはゲーム本体の user-dropbox フォルダーです。別の場所を選んでください。", "그곳은 게임 자체의 user-dropbox 폴더입니다. 다른 폴더를 선택하세요.";
+    panel_translations: "TRANSLATIONS", "翻译", "翻譯", "翻訳", "번역",
+        "TRADUCCIONES", "ПЕРЕВОДЫ", "TRADUÇÕES", "ΜΕΤΑΦΡΑΣΕΙΣ",
+        "ÜBERSETZUNGEN", "TRADUCTIONS", "TRADUCTIONS", "TŁUMACZENIA", "ПЕРЕКЛАДИ";
+    panel_music: "MUSIC", "音乐", "音樂", "音楽", "음악",
+        "MÚSICA", "МУЗЫКА", "MÚSICA", "ΜΟΥΣΙΚΗ",
+        "MUSIK", "MUSIQUE", "MUSIQUE", "MUZYKA", "МУЗИКА";
+    drop_translation: "Drop a .po translation onto this window to add it.", "将 .po 翻译文件拖到此窗口即可添加。", "將 .po 翻譯檔拖到此視窗即可新增。", ".po 翻訳ファイルをこのウィンドウにドロップすると追加できます。", ".po 번역 파일을 이 창에 끌어다 놓으면 추가됩니다.",
+        "Arrastra una traducción .po a esta ventana para añadirla.", "Перетащите в это окно перевод .po, чтобы добавить его.", "Arraste uma tradução .po para esta janela para adicioná-la.", "Σύρετε μια μετάφραση .po σε αυτό το παράθυρο για προσθήκη.",
+        "Ziehe eine .po-Übersetzung auf dieses Fenster, um sie hinzuzufügen.", "Glissez une traduction .po sur cette fenêtre pour l'ajouter.", "Glissez une traduction .po sur cette fenêtre pour l'ajouter.", "Upuść tłumaczenie .po na to okno, aby je dodać.", "Перетягніть переклад .po в це вікно, щоб додати його.";
+    no_translation_match: "No translations match the filter.", "没有符合筛选条件的翻译。", "沒有符合篩選條件的翻譯。", "条件に合う翻訳はありません。", "필터와 일치하는 번역이 없습니다.",
+        "Ninguna traducción coincide con el filtro.", "Нет переводов, подходящих под фильтр.", "Nenhuma tradução corresponde ao filtro.", "Καμία μετάφραση δεν ταιριάζει με το φίλτρο.",
+        "Keine Übersetzungen passen zum Filter.", "Aucune traduction ne correspond au filtre.", "Aucune traduction ne correspond au filtre.", "Żadne tłumaczenie nie pasuje do filtra.", "Жоден переклад не відповідає фільтру.";
+    play_in: "Play in", "播放场合", "播放場合", "再生する場所", "재생 위치",
+        "Sonar en", "Где играть", "Tocar em", "Αναπαραγωγή σε",
+        "Abspielen in", "Jouer dans", "Jouer dans", "Odtwarzaj w", "Грати в";
+    play_in_old_game: "Needs game version 0.7.10 or newer.", "需要游戏版本 0.7.10 或更新版本。", "需要遊戲版本 0.7.10 或更新版本。", "ゲームバージョン 0.7.10 以降が必要です。", "게임 버전 0.7.10 이상이 필요합니다.",
+        "Requiere la versión 0.7.10 del juego o posterior.", "Требуется версия игры 0.7.10 или новее.", "Requer a versão 0.7.10 do jogo ou mais recente.", "Απαιτεί έκδοση παιχνιδιού 0.7.10 ή νεότερη.",
+        "Benötigt Spielversion 0.7.10 oder neuer.", "Nécessite la version 0.7.10 du jeu ou plus récente.", "Nécessite la version 0.7.10 du jeu ou plus récente.", "Wymaga gry w wersji 0.7.10 lub nowszej.", "Потрібна версія гри 0.7.10 або новіша.";
+    place_anywhere: "Anywhere", "任何场合", "任何場合", "どこでも", "어디서나",
+        "En cualquier parte", "Везде", "Em qualquer lugar", "Παντού",
+        "Überall", "Partout", "Partout", "Wszędzie", "Скрізь";
+    place_menu: "Title screen", "标题画面", "標題畫面", "タイトル画面", "타이틀 화면",
+        "Pantalla de título", "Главный экран", "Tela de título", "Οθόνη τίτλου",
+        "Titelbildschirm", "Écran titre", "Écran titre", "Ekran tytułowy", "Головний екран";
+    place_base: "Base", "基地", "基地", "基地", "기지",
+        "Base", "База", "Base", "Βάση",
+        "Basis", "Base", "Base", "Baza", "База";
+    place_combat: "Sorties", "出击", "出擊", "出撃中", "출격",
+        "Salidas", "Вылеты", "Missões", "Αποστολές",
+        "Einsätze", "Sorties", "Sorties", "Wyloty", "Вильоти";
+    drop_music: "Drop an .ogg, .wav or .mp3 song onto this window to add it.", "将 .ogg、.wav 或 .mp3 歌曲拖到此窗口即可添加。", "將 .ogg、.wav 或 .mp3 歌曲拖到此視窗即可新增。", ".ogg、.wav、.mp3 の曲をこのウィンドウにドロップすると追加できます。", ".ogg, .wav 또는 .mp3 노래를 이 창에 끌어다 놓으면 추가됩니다.",
+        "Arrastra una canción .ogg, .wav o .mp3 a esta ventana para añadirla.", "Перетащите в это окно песню .ogg, .wav или .mp3, чтобы добавить её.", "Arraste uma música .ogg, .wav ou .mp3 para esta janela para adicioná-la.", "Σύρετε ένα τραγούδι .ogg, .wav ή .mp3 σε αυτό το παράθυρο για προσθήκη.",
+        "Ziehe einen .ogg-, .wav- oder .mp3-Song auf dieses Fenster, um ihn hinzuzufügen.", "Glissez un morceau .ogg, .wav ou .mp3 sur cette fenêtre pour l'ajouter.", "Glissez un morceau .ogg, .wav ou .mp3 sur cette fenêtre pour l'ajouter.", "Upuść utwór .ogg, .wav lub .mp3 na to okno, aby go dodać.", "Перетягніть пісню .ogg, .wav або .mp3 у це вікно, щоб додати її.";
+    no_music_match: "No music matches the filter.", "没有符合筛选条件的音乐。", "沒有符合篩選條件的音樂。", "条件に合う音楽はありません。", "필터와 일치하는 음악이 없습니다.",
+        "Ninguna canción coincide con el filtro.", "Нет музыки, подходящей под фильтр.", "Nenhuma música corresponde ao filtro.", "Καμία μουσική δεν ταιριάζει με το φίλτρο.",
+        "Keine Musik passt zum Filter.", "Aucune musique ne correspond au filtre.", "Aucune musique ne correspond au filtre.", "Żadna muzyka nie pasuje do filtra.", "Жодна музика не відповідає фільтру.";
+    col_language: "LANGUAGE", "语言", "語言", "言語", "언어",
+        "IDIOMA", "ЯЗЫК", "IDIOMA", "ΓΛΩΣΣΑ",
+        "SPRACHE", "LANGUE", "LANGUE", "JĘZYK", "МОВА";
+    file_off: "Not in the game. Tick the box to add it.", "不在游戏中。勾选即可添加。", "不在遊戲中。勾選即可新增。", "ゲームに入っていません。チェックすると追加します。", "게임에 없습니다. 체크하면 추가됩니다.",
+        "No está en el juego. Marca la casilla para añadirlo.", "Не в игре. Поставьте галочку, чтобы добавить.", "Não está no jogo. Marque a caixa para adicionar.", "Δεν είναι στο παιχνίδι. Επιλέξτε το πλαίσιο για προσθήκη.",
+        "Nicht im Spiel. Kästchen anhaken, um es hinzuzufügen.", "Pas dans le jeu. Cochez la case pour l'ajouter.", "Pas dans le jeu. Cochez la case pour l'ajouter.", "Nie ma w grze. Zaznacz pole, aby dodać.", "Немає в грі. Позначте, щоб додати.";
+    file_linked: "In the game. Untick the box to take it out.", "已在游戏中。取消勾选即可移出。", "已在遊戲中。取消勾選即可移出。", "ゲームに入っています。チェックを外すと取り除きます。", "게임에 있습니다. 체크를 해제하면 제거됩니다.",
+        "Está en el juego. Desmarca la casilla para quitarlo.", "В игре. Снимите галочку, чтобы убрать.", "Está no jogo. Desmarque a caixa para retirar.", "Είναι στο παιχνίδι. Αποεπιλέξτε το πλαίσιο για αφαίρεση.",
+        "Im Spiel. Haken entfernen, um es herauszunehmen.", "Dans le jeu. Décochez la case pour le retirer.", "Dans le jeu. Décochez la case pour le retirer.", "Jest w grze. Odznacz pole, aby usunąć.", "Є в грі. Зніміть позначку, щоб прибрати.";
+    file_in_game: "Put in the game's user-dropbox folder by hand. Unticking moves it into your User Dropbox folder.", "手动放入游戏 user-dropbox 文件夹的文件。取消勾选会将其移到你的 User Dropbox 文件夹。", "手動放入遊戲 user-dropbox 資料夾的檔案。取消勾選會將其移到你的 User Dropbox 資料夾。", "ゲームの user-dropbox フォルダーに手動で入れたファイルです。チェックを外すと User Dropbox フォルダーに移します。", "게임의 user-dropbox 폴더에 직접 넣은 파일입니다. 체크를 해제하면 User Dropbox 폴더로 이동합니다.",
+        "Puesto a mano en la carpeta user-dropbox del juego. Al desmarcarlo pasa a tu carpeta User Dropbox.", "Положен вручную в папку user-dropbox игры. При снятии отметки переместится в вашу папку User Dropbox.", "Colocado manualmente na pasta user-dropbox do jogo. Ao desmarcar, vai para a sua pasta User Dropbox.", "Τοποθετήθηκε χειροκίνητα στον φάκελο user-dropbox του παιχνιδιού. Η αποεπιλογή το μεταφέρει στον φάκελο User Dropbox σας.",
+        "Von Hand in den Ordner user-dropbox des Spiels gelegt. Ohne Haken wandert es in deinen User-Dropbox-Ordner.", "Placé à la main dans le dossier user-dropbox du jeu. Le décocher le déplace dans votre dossier User Dropbox.", "Placé à la main dans le dossier user-dropbox du jeu. Le décocher le déplace dans votre dossier User Dropbox.", "Włożony ręcznie do folderu user-dropbox gry. Odznaczenie przenosi go do twojego folderu User Dropbox.", "Покладено вручну в теку user-dropbox гри. Зняття позначки переносить його у вашу теку User Dropbox.";
+    help_drop_translation: "Drop a .po onto this window to add it. A file of the same name replaces the old one.", "将 .po 拖到此窗口即可添加。同名文件会替换旧文件。", "將 .po 拖到此視窗即可新增。同名檔案會取代舊檔案。", ".po をこのウィンドウにドロップすると追加されます。同じ名前のファイルは置き換えられます。", ".po 파일을 이 창에 끌어다 놓으면 추가됩니다. 같은 이름의 파일은 기존 파일을 대체합니다.",
+        "Arrastra un .po a esta ventana para añadirlo. Un archivo con el mismo nombre sustituye al anterior.", "Перетащите в это окно .po, чтобы добавить его. Файл с тем же именем заменит старый.", "Arraste um .po para esta janela para adicioná-lo. Um arquivo com o mesmo nome substitui o antigo.", "Σύρετε ένα .po σε αυτό το παράθυρο για προσθήκη. Αρχείο με το ίδιο όνομα αντικαθιστά το παλιό.",
+        "Ziehe eine .po auf dieses Fenster, um sie hinzuzufügen. Eine gleichnamige Datei ersetzt die alte.", "Glissez un .po sur cette fenêtre pour l'ajouter. Un fichier du même nom remplace l'ancien.", "Glissez un .po sur cette fenêtre pour l'ajouter. Un fichier du même nom remplace l'ancien.", "Upuść .po na to okno, aby dodać. Plik o tej samej nazwie zastępuje stary.", "Перетягніть .po в це вікно, щоб додати. Файл із такою самою назвою замінить старий.";
+    help_tick_translation: "A tick takes effect at once, with the game closed.", "勾选在游戏关闭时立即生效。", "勾選在遊戲關閉時立即生效。", "チェックはゲームを閉じていればすぐに反映されます。", "게임이 닫혀 있으면 체크가 즉시 적용됩니다.",
+        "Una marca surte efecto al momento, con el juego cerrado.", "Отметка действует сразу, если игра закрыта.", "A marcação vale na hora, com o jogo fechado.", "Η επιλογή ισχύει αμέσως, με το παιχνίδι κλειστό.",
+        "Ein Haken wirkt sofort, wenn das Spiel geschlossen ist.", "Une coche prend effet immédiatement, jeu fermé.", "Une coche prend effet immédiatement, jeu fermé.", "Zaznaczenie działa od razu, gdy gra jest zamknięta.", "Позначка діє одразу, якщо гру закрито.";
+    help_pick_language: "Then pick the language in the game, under SETTINGS > GAMEPLAY > LANGUAGE.", "然后在游戏的 SETTINGS > GAMEPLAY > LANGUAGE 中选择语言。", "然後在遊戲的 SETTINGS > GAMEPLAY > LANGUAGE 中選擇語言。", "その後、ゲームの SETTINGS > GAMEPLAY > LANGUAGE で言語を選びます。", "그다음 게임의 SETTINGS > GAMEPLAY > LANGUAGE에서 언어를 선택하세요.",
+        "Después elige el idioma en el juego, en SETTINGS > GAMEPLAY > LANGUAGE.", "Затем выберите язык в игре: SETTINGS > GAMEPLAY > LANGUAGE.", "Depois escolha o idioma no jogo, em SETTINGS > GAMEPLAY > LANGUAGE.", "Έπειτα επιλέξτε τη γλώσσα στο παιχνίδι, στο SETTINGS > GAMEPLAY > LANGUAGE.",
+        "Wähle dann die Sprache im Spiel unter SETTINGS > GAMEPLAY > LANGUAGE.", "Choisissez ensuite la langue dans le jeu, sous SETTINGS > GAMEPLAY > LANGUAGE.", "Choisissez ensuite la langue dans le jeu, sous SETTINGS > GAMEPLAY > LANGUAGE.", "Potem wybierz język w grze: SETTINGS > GAMEPLAY > LANGUAGE.", "Потім виберіть мову в грі: SETTINGS > GAMEPLAY > LANGUAGE.";
+    help_drop_music: "Drop an .ogg, .wav or .mp3 onto this window to add it. New music switches on by default.", "将 .ogg、.wav 或 .mp3 拖到此窗口即可添加。新添加的音乐默认启用。", "將 .ogg、.wav 或 .mp3 拖到此視窗即可新增。新增的音樂預設啟用。", ".ogg、.wav、.mp3 をこのウィンドウにドロップすると追加されます。追加した音楽は既定で有効になります。", ".ogg, .wav 또는 .mp3를 이 창에 끌어다 놓으면 추가됩니다. 새 음악은 기본적으로 켜집니다.",
+        "Arrastra un .ogg, .wav o .mp3 a esta ventana para añadirlo. La música nueva se activa por defecto.", "Перетащите в это окно .ogg, .wav или .mp3, чтобы добавить. Новая музыка включается сразу.", "Arraste um .ogg, .wav ou .mp3 para esta janela para adicioná-lo. Músicas novas já vêm ativadas.", "Σύρετε ένα .ogg, .wav ή .mp3 σε αυτό το παράθυρο για προσθήκη. Η νέα μουσική ενεργοποιείται από προεπιλογή.",
+        "Ziehe eine .ogg, .wav oder .mp3 auf dieses Fenster. Neue Musik ist standardmäßig aktiv.", "Glissez un .ogg, .wav ou .mp3 sur cette fenêtre pour l'ajouter. La nouvelle musique est activée par défaut.", "Glissez un .ogg, .wav ou .mp3 sur cette fenêtre pour l'ajouter. La nouvelle musique est activée par défaut.", "Upuść .ogg, .wav lub .mp3 na to okno, aby dodać. Nowa muzyka jest domyślnie włączona.", "Перетягніть .ogg, .wav або .mp3 у це вікно, щоб додати. Нова музика вмикається автоматично.";
+    help_replace_music: "A tick takes effect at once, with the game closed. A file of the same name replaces the old one.", "勾选在游戏关闭时立即生效。同名文件会替换旧文件。", "勾選在遊戲關閉時立即生效。同名檔案會取代舊檔案。", "チェックはゲームを閉じていればすぐに反映されます。同じ名前のファイルは置き換えられます。", "게임이 닫혀 있으면 체크가 즉시 적용됩니다. 같은 이름의 파일은 기존 파일을 대체합니다.",
+        "Una marca surte efecto al momento, con el juego cerrado. Un archivo con el mismo nombre sustituye al anterior.", "Отметка действует сразу, если игра закрыта. Файл с тем же именем заменит старый.", "A marcação vale na hora, com o jogo fechado. Um arquivo com o mesmo nome substitui o antigo.", "Η επιλογή ισχύει αμέσως, με το παιχνίδι κλειστό. Αρχείο με το ίδιο όνομα αντικαθιστά το παλιό.",
+        "Ein Haken wirkt sofort, wenn das Spiel geschlossen ist. Eine gleichnamige Datei ersetzt die alte.", "Une coche prend effet immédiatement, jeu fermé. Un fichier du même nom remplace l'ancien.", "Une coche prend effet immédiatement, jeu fermé. Un fichier du même nom remplace l'ancien.", "Zaznaczenie działa od razu, gdy gra jest zamknięta. Plik o tej samej nazwie zastępuje stary.", "Позначка діє одразу, якщо гру закрито. Файл із такою самою назвою замінить старий.";
+    help_place_music: "Right-click a song to have it play only on the title screen, at the base or in sorties.", "右键点击歌曲，可设为只在标题画面、基地或出击时播放。", "在歌曲上按右鍵，可設為只在標題畫面、基地或出擊時播放。", "曲を右クリックすると、タイトル画面、基地、出撃中のいずれかだけで再生するように設定できます。", "노래를 마우스 오른쪽 버튼으로 클릭하면 타이틀 화면, 기지 또는 출격 중에만 재생되도록 설정할 수 있습니다.",
+        "Haz clic derecho en una canción para que suene solo en la pantalla de título, en la base o en las salidas.", "Щёлкните песню правой кнопкой, чтобы она играла только на главном экране, на базе или в вылетах.", "Clique com o botão direito em uma música para tocá-la só na tela de título, na base ou nas missões.", "Κάντε δεξί κλικ σε ένα τραγούδι για να παίζει μόνο στην οθόνη τίτλου, στη βάση ή στις αποστολές.",
+        "Klicke einen Song mit rechts an, damit er nur auf dem Titelbildschirm, in der Basis oder im Einsatz läuft.", "Faites un clic droit sur un morceau pour le jouer seulement à l'écran titre, à la base ou en sortie.", "Faites un clic droit sur un morceau pour le jouer seulement à l'écran titre, à la base ou en sortie.", "Kliknij utwór prawym przyciskiem, by grał tylko na ekranie tytułowym, w bazie lub podczas wylotów.", "Клацніть пісню правою кнопкою, щоб вона грала лише на головному екрані, на базі або у вильотах.";
+    help_play_music: "Then press , in the game until it says MY MUSIC; . plays the next song.", "然后在游戏中按 , 直到显示 MY MUSIC；按 . 播放下一首。", "然後在遊戲中按 , 直到顯示 MY MUSIC；按 . 播放下一首。", "その後、ゲーム内で , を押して MY MUSIC に切り替えます。. で次の曲へ。", "그다음 게임에서 , 를 눌러 MY MUSIC이 나올 때까지 전환하세요. . 로 다음 곡을 재생합니다.",
+        "Luego pulsa , en el juego hasta que diga MY MUSIC; . pasa a la siguiente canción.", "Затем в игре нажимайте , пока не появится MY MUSIC; . — следующая песня.", "Depois pressione , no jogo até aparecer MY MUSIC; . toca a próxima música.", "Έπειτα πατήστε , στο παιχνίδι μέχρι να γράψει MY MUSIC· το . παίζει το επόμενο τραγούδι.",
+        "Drücke dann im Spiel , bis MY MUSIC erscheint; . spielt den nächsten Song.", "Appuyez ensuite sur , dans le jeu jusqu'à voir MY MUSIC ; . passe au morceau suivant.", "Appuyez ensuite sur , dans le jeu jusqu'à voir MY MUSIC; . passe au morceau suivant.", "Potem naciskaj , w grze, aż pojawi się MY MUSIC; . odtwarza następny utwór.", "Потім у грі натискайте , доки не з'явиться MY MUSIC; . — наступна пісня.";
+    dropbox_folder: "USER DROPBOX FOLDER", "User Dropbox 文件夹", "User Dropbox 資料夾", "User Dropbox フォルダー", "User Dropbox 폴더",
+        "CARPETA USER DROPBOX", "ПАПКА USER DROPBOX", "PASTA USER DROPBOX", "ΦΑΚΕΛΟΣ USER DROPBOX",
+        "USER-DROPBOX-ORDNER", "DOSSIER USER DROPBOX", "DOSSIER USER DROPBOX", "FOLDER USER DROPBOX", "ТЕКА USER DROPBOX";
+    dropbox_folder_hover: "Choose the folder your translations and music are in", "选择存放翻译和音乐的文件夹", "選擇存放翻譯和音樂的資料夾", "翻訳と音楽があるフォルダーを選びます", "번역과 음악이 있는 폴더를 선택합니다",
+        "Elige la carpeta donde están tus traducciones y música", "Выберите папку с вашими переводами и музыкой", "Escolha a pasta onde estão suas traduções e músicas", "Επιλέξτε τον φάκελο με τις μεταφράσεις και τη μουσική σας",
+        "Wähle den Ordner mit deinen Übersetzungen und deiner Musik", "Choisissez le dossier contenant vos traductions et votre musique", "Choisissez le dossier contenant vos traductions et votre musique", "Wybierz folder z twoimi tłumaczeniami i muzyką", "Виберіть теку з вашими перекладами й музикою";
+    default_dropbox_hover: "Use the user_dropbox folder beside the manager", "使用管理器旁边的 user_dropbox 文件夹", "使用管理器旁邊的 user_dropbox 資料夾", "マネージャーと同じ場所の user_dropbox フォルダーを使います", "매니저 옆의 user_dropbox 폴더를 사용합니다",
+        "Usar la carpeta user_dropbox junto al gestor", "Использовать папку user_dropbox рядом с менеджером", "Usar a pasta user_dropbox ao lado do gerenciador", "Χρήση του φακέλου user_dropbox δίπλα στον διαχειριστή",
+        "Den Ordner user_dropbox neben dem Manager verwenden", "Utiliser le dossier user_dropbox à côté du gestionnaire", "Utiliser le dossier user_dropbox à côté du gestionnaire", "Użyj folderu user_dropbox obok menedżera", "Використовувати теку user_dropbox поруч із менеджером";
+    choose_dropbox_dialog: "Choose the folder your translations and music are in", "选择存放翻译和音乐的文件夹", "選擇存放翻譯和音樂的資料夾", "翻訳と音楽があるフォルダーを選択", "번역과 음악이 있는 폴더 선택",
+        "Elige la carpeta donde están tus traducciones y música", "Выберите папку с вашими переводами и музыкой", "Escolha a pasta onde estão suas traduções e músicas", "Επιλέξτε τον φάκελο με τις μεταφράσεις και τη μουσική σας",
+        "Wähle den Ordner mit deinen Übersetzungen und deiner Musik", "Choisissez le dossier contenant vos traductions et votre musique", "Choisissez le dossier contenant vos traductions et votre musique", "Wybierz folder z twoimi tłumaczeniami i muzyką", "Виберіть теку з вашими перекладами й музикою";
+    close_before_user_files: "Close the game before switching translations or music.", "切换翻译或音乐前请先关闭游戏。", "切換翻譯或音樂前請先關閉遊戲。", "翻訳や音楽を切り替える前にゲームを閉じてください。", "번역이나 음악을 전환하기 전에 게임을 닫으세요.",
+        "Cierra el juego antes de cambiar traducciones o música.", "Закройте игру, прежде чем переключать переводы или музыку.", "Feche o jogo antes de alternar traduções ou músicas.", "Κλείστε το παιχνίδι πριν αλλάξετε μεταφράσεις ή μουσική.",
+        "Schließe das Spiel, bevor du Übersetzungen oder Musik umschaltest.", "Fermez le jeu avant de changer de traduction ou de musique.", "Fermez le jeu avant de changer de traduction ou de musique.", "Zamknij grę przed przełączaniem tłumaczeń lub muzyki.", "Закрийте гру, перш ніж перемикати переклади чи музику.";
+    games_own_dropbox_folder: "That is the game's own user-dropbox folder. Choose another one.", "这是游戏自身的 user-dropbox 文件夹，请另选一个。", "這是遊戲本身的 user-dropbox 資料夾，請另選一個。", "そこはゲーム本体の user-dropbox フォルダーです。別の場所を選んでください。", "그곳은 게임 자체의 user-dropbox 폴더입니다. 다른 폴더를 선택하세요.",
+        "Esa es la carpeta user-dropbox del propio juego. Elige otra.", "Это собственная папка user-dropbox игры. Выберите другую.", "Essa é a pasta user-dropbox do próprio jogo. Escolha outra.", "Αυτός είναι ο φάκελος user-dropbox του ίδιου του παιχνιδιού. Επιλέξτε άλλον.",
+        "Das ist der eigene user-dropbox-Ordner des Spiels. Wähle einen anderen.", "C'est le dossier user-dropbox du jeu lui-même. Choisissez-en un autre.", "C'est le dossier user-dropbox du jeu lui-même. Choisissez-en un autre.", "To własny folder user-dropbox gry. Wybierz inny.", "Це власна тека user-dropbox гри. Виберіть іншу.";
 
     // Custom pilots.
-    drop_pilot: "Drop a .glb onto this window to add a pilot.", "将 .glb 拖到此窗口即可添加驾驶员。", "將 .glb 拖到此視窗即可新增駕駛員。", ".glb をこのウィンドウにドロップするとパイロットを追加できます。", ".glb 파일을 이 창에 끌어다 놓으면 파일럿이 추가됩니다.";
-    no_pilot_match: "No pilots match the filter.", "没有符合筛选条件的驾驶员。", "沒有符合篩選條件的駕駛員。", "条件に合うパイロットはいません。", "필터와 일치하는 파일럿이 없습니다.";
-    badge_unsaved: "UNSAVED", "未保存", "未儲存", "未保存", "저장 안 됨";
-    badge_added_in_game: "ADDED IN GAME", "游戏内添加", "遊戲內新增", "ゲーム内で追加", "게임에서 추가됨";
-    pilot_off: "Not in the game. Tick the box to add it.", "不在游戏中。勾选即可添加。", "不在遊戲中。勾選即可新增。", "ゲームに入っていません。チェックすると追加します。", "게임에 없습니다. 체크하면 추가됩니다.";
-    pilot_linked: "Linked into the game. Untick the box to take it out.", "已链接到游戏中。取消勾选即可移出。", "已連結到遊戲中。取消勾選即可移出。", "ゲームにリンク中です。チェックを外すと取り除きます。", "게임에 링크되어 있습니다. 체크를 해제하면 제거됩니다.";
-    pilot_in_game: "Added from the game's menu. Unticking moves it into your pilots folder.", "由游戏菜单添加。取消勾选会将其移到你的驾驶员文件夹。", "由遊戲選單新增。取消勾選會將其移到你的駕駛員資料夾。", "ゲームのメニューから追加されました。チェックを外すとパイロットフォルダーに移します。", "게임 메뉴에서 추가되었습니다. 체크를 해제하면 파일럿 폴더로 이동합니다.";
-    help_drop_pilot: "Drop a .glb onto this window to add it.", "将 .glb 拖到此窗口即可添加。", "將 .glb 拖到此視窗即可新增。", ".glb をこのウィンドウにドロップすると追加されます。", ".glb 파일을 이 창에 끌어다 놓으면 추가됩니다.";
-    help_preview_pilot: "Click a row to preview it, with Shift or Ctrl to select more. Right-click to find or delete it.", "点击一行即可预览，按住 Shift 或 Ctrl 可多选。右键可查找或删除。", "點一下列即可預覽，按住 Shift 或 Ctrl 可多選。按右鍵可尋找或刪除。", "行をクリックでプレビュー、Shift や Ctrl で複数選択できます。右クリックで場所の表示や削除ができます。", "행을 클릭하면 미리 보기하고 Shift 또는 Ctrl로 여러 개를 선택할 수 있습니다. 오른쪽 클릭으로 위치 열기나 삭제를 할 수 있습니다.";
-    help_tick_pilot: "A tick takes effect at once, with the game closed.", "勾选在游戏关闭时立即生效。", "勾選在遊戲關閉時立即生效。", "チェックはゲームを閉じていればすぐに反映されます。", "게임이 닫혀 있으면 체크가 즉시 적용됩니다.";
-    help_pick_character: "Pick which character the pilot replaces in the game, under MODS > CUSTOM PILOTS.", "在游戏的 MODS > CUSTOM PILOTS 中选择驾驶员要替换的角色。", "在遊戲的 MODS > CUSTOM PILOTS 中選擇駕駛員要取代的角色。", "どのキャラクターと差し替えるかは、ゲームの MODS > CUSTOM PILOTS で選びます。", "파일럿이 대체할 캐릭터는 게임의 MODS > CUSTOM PILOTS에서 선택합니다.";
-    click_pilot: "Click a pilot to preview it.", "点击驾驶员即可预览。", "點一下駕駛員即可預覽。", "パイロットをクリックするとプレビューします。", "파일럿을 클릭하면 미리 볼 수 있습니다.";
-    profile_image: "PROFILE IMAGE", "头像", "頭像", "プロフィール画像", "프로필 이미지";
-    preview_controls: "  Drag to rotate · scroll to zoom · right-drag to move · double-click to reset", "  拖动旋转 · 滚轮缩放 · 右键拖动平移 · 双击重置", "  拖曳旋轉 · 滾輪縮放 · 右鍵拖曳平移 · 按兩下重設", "  ドラッグで回転 · スクロールで拡大縮小 · 右ドラッグで移動 · ダブルクリックでリセット", "  끌어서 회전 · 스크롤로 확대/축소 · 오른쪽 끌기로 이동 · 두 번 클릭으로 초기화";
-    background: "BACKGROUND", "背景设定", "背景設定", "背景設定", "배경 설정";
-    fix_by_hand: "Fix the file by hand. The manager won't write over it.", "请手动修复该文件。管理器不会覆盖它。", "請手動修復該檔案。管理器不會覆寫它。", "ファイルを手動で直してください。マネージャーは上書きしません。", "파일을 직접 수정하세요. 매니저는 이 파일을 덮어쓰지 않습니다.";
-    background_hint: "Who this pilot is and how they talk, for the game's AI chat.", "这位驾驶员是谁、说话方式如何，供游戏的 AI 聊天使用。", "這位駕駛員是誰、說話方式如何，供遊戲的 AI 聊天使用。", "このパイロットの人物像や話し方。ゲームのAIチャットで使われます。", "이 파일럿의 인물상과 말투로, 게임의 AI 채팅에 사용됩니다.";
-    save: "Save", "保存", "儲存", "保存", "저장";
-    save_background_hover: "Write this text into the pilot's pilot.json", "将此文本写入驾驶员的 pilot.json", "將此文字寫入駕駛員的 pilot.json", "この文章をパイロットの pilot.json に書き込みます", "이 텍스트를 파일럿의 pilot.json에 씁니다";
-    revert: "Revert", "还原", "還原", "元に戻す", "되돌리기";
-    revert_hover: "Go back to the saved text", "恢复为已保存的文本", "回復為已儲存的文字", "保存済みの文章に戻します", "저장된 텍스트로 되돌립니다";
-    close_game_to_save: "Close the game to save.", "关闭游戏后才能保存。", "關閉遊戲後才能儲存。", "保存するにはゲームを閉じてください。", "저장하려면 게임을 닫으세요.";
-    not_saved_yet: "Not saved yet.", "尚未保存。", "尚未儲存。", "まだ保存していません。", "아직 저장하지 않았습니다.";
+    drop_pilot: "Drop a .glb onto this window to add a pilot.", "将 .glb 拖到此窗口即可添加驾驶员。", "將 .glb 拖到此視窗即可新增駕駛員。", ".glb をこのウィンドウにドロップするとパイロットを追加できます。", ".glb 파일을 이 창에 끌어다 놓으면 파일럿이 추가됩니다.",
+        "Arrastra un .glb a esta ventana para añadir un piloto.", "Перетащите в это окно .glb, чтобы добавить пилота.", "Arraste um .glb para esta janela para adicionar um piloto.", "Σύρετε ένα .glb σε αυτό το παράθυρο για να προσθέσετε πιλότο.",
+        "Ziehe eine .glb auf dieses Fenster, um einen Piloten hinzuzufügen.", "Glissez un .glb sur cette fenêtre pour ajouter un pilote.", "Glissez un .glb sur cette fenêtre pour ajouter un pilote.", "Upuść .glb na to okno, aby dodać pilota.", "Перетягніть .glb у це вікно, щоб додати пілота.";
+    no_pilot_match: "No pilots match the filter.", "没有符合筛选条件的驾驶员。", "沒有符合篩選條件的駕駛員。", "条件に合うパイロットはいません。", "필터와 일치하는 파일럿이 없습니다.",
+        "Ningún piloto coincide con el filtro.", "Нет пилотов, подходящих под фильтр.", "Nenhum piloto corresponde ao filtro.", "Κανένας πιλότος δεν ταιριάζει με το φίλτρο.",
+        "Keine Piloten passen zum Filter.", "Aucun pilote ne correspond au filtre.", "Aucun pilote ne correspond au filtre.", "Żaden pilot nie pasuje do filtra.", "Жоден пілот не відповідає фільтру.";
+    badge_unsaved: "UNSAVED", "未保存", "未儲存", "未保存", "저장 안 됨",
+        "SIN GUARDAR", "НЕ СОХРАНЕНО", "NÃO SALVO", "ΜΗ ΑΠΟΘΗΚΕΥΜΕΝΟ",
+        "UNGESPEICHERT", "NON ENREGISTRÉ", "NON ENREGISTRÉ", "NIEZAPISANE", "НЕ ЗБЕРЕЖЕНО";
+    badge_added_in_game: "ADDED IN GAME", "游戏内添加", "遊戲內新增", "ゲーム内で追加", "게임에서 추가됨",
+        "AÑADIDO EN EL JUEGO", "ДОБАВЛЕН В ИГРЕ", "ADICIONADO NO JOGO", "ΠΡΟΣΤΕΘΗΚΕ ΣΤΟ ΠΑΙΧΝΙΔΙ",
+        "IM SPIEL HINZUGEFÜGT", "AJOUTÉ EN JEU", "AJOUTÉ EN JEU", "DODANY W GRZE", "ДОДАНО В ГРІ";
+    pilot_off: "Not in the game. Tick the box to add it.", "不在游戏中。勾选即可添加。", "不在遊戲中。勾選即可新增。", "ゲームに入っていません。チェックすると追加します。", "게임에 없습니다. 체크하면 추가됩니다.",
+        "No está en el juego. Marca la casilla para añadirlo.", "Не в игре. Поставьте галочку, чтобы добавить.", "Não está no jogo. Marque a caixa para adicionar.", "Δεν είναι στο παιχνίδι. Επιλέξτε το πλαίσιο για προσθήκη.",
+        "Nicht im Spiel. Kästchen anhaken, um ihn hinzuzufügen.", "Pas dans le jeu. Cochez la case pour l'ajouter.", "Pas dans le jeu. Cochez la case pour l'ajouter.", "Nie ma w grze. Zaznacz pole, aby dodać.", "Немає в грі. Позначте, щоб додати.";
+    pilot_linked: "Linked into the game. Untick the box to take it out.", "已链接到游戏中。取消勾选即可移出。", "已連結到遊戲中。取消勾選即可移出。", "ゲームにリンク中です。チェックを外すと取り除きます。", "게임에 링크되어 있습니다. 체크를 해제하면 제거됩니다.",
+        "Enlazado al juego. Desmarca la casilla para quitarlo.", "Подключён к игре. Снимите галочку, чтобы убрать.", "Vinculado ao jogo. Desmarque a caixa para retirar.", "Συνδεδεμένος στο παιχνίδι. Αποεπιλέξτε το πλαίσιο για αφαίρεση.",
+        "Ins Spiel verknüpft. Haken entfernen, um ihn herauszunehmen.", "Lié au jeu. Décochez la case pour le retirer.", "Lié au jeu. Décochez la case pour le retirer.", "Podłączony do gry. Odznacz pole, aby usunąć.", "Підключений до гри. Зніміть позначку, щоб прибрати.";
+    pilot_in_game: "Added from the game's menu. Unticking moves it into your pilots folder.", "由游戏菜单添加。取消勾选会将其移到你的驾驶员文件夹。", "由遊戲選單新增。取消勾選會將其移到你的駕駛員資料夾。", "ゲームのメニューから追加されました。チェックを外すとパイロットフォルダーに移します。", "게임 메뉴에서 추가되었습니다. 체크를 해제하면 파일럿 폴더로 이동합니다.",
+        "Añadido desde el menú del juego. Al desmarcarlo pasa a tu carpeta de pilotos.", "Добавлен из меню игры. При снятии отметки переместится в вашу папку пилотов.", "Adicionado pelo menu do jogo. Ao desmarcar, vai para a sua pasta de pilotos.", "Προστέθηκε από το μενού του παιχνιδιού. Η αποεπιλογή τον μεταφέρει στον φάκελο πιλότων σας.",
+        "Über das Menü des Spiels hinzugefügt. Ohne Haken wandert er in deinen Pilotenordner.", "Ajouté depuis le menu du jeu. Le décocher le déplace dans votre dossier des pilotes.", "Ajouté depuis le menu du jeu. Le décocher le déplace dans votre dossier des pilotes.", "Dodany z menu gry. Odznaczenie przenosi go do twojego folderu pilotów.", "Доданий з меню гри. Зняття позначки переносить його у вашу теку пілотів.";
+    help_drop_pilot: "Drop a .glb onto this window to add it.", "将 .glb 拖到此窗口即可添加。", "將 .glb 拖到此視窗即可新增。", ".glb をこのウィンドウにドロップすると追加されます。", ".glb 파일을 이 창에 끌어다 놓으면 추가됩니다.",
+        "Arrastra un .glb a esta ventana para añadirlo.", "Перетащите в это окно .glb, чтобы добавить его.", "Arraste um .glb para esta janela para adicioná-lo.", "Σύρετε ένα .glb σε αυτό το παράθυρο για προσθήκη.",
+        "Ziehe eine .glb auf dieses Fenster, um sie hinzuzufügen.", "Glissez un .glb sur cette fenêtre pour l'ajouter.", "Glissez un .glb sur cette fenêtre pour l'ajouter.", "Upuść .glb na to okno, aby dodać.", "Перетягніть .glb у це вікно, щоб додати.";
+    help_preview_pilot: "Click a row to preview it, with Shift or Ctrl to select more. Right-click to find or delete it.", "点击一行即可预览，按住 Shift 或 Ctrl 可多选。右键可查找或删除。", "點一下列即可預覽，按住 Shift 或 Ctrl 可多選。按右鍵可尋找或刪除。", "行をクリックでプレビュー、Shift や Ctrl で複数選択できます。右クリックで場所の表示や削除ができます。", "행을 클릭하면 미리 보기하고 Shift 또는 Ctrl로 여러 개를 선택할 수 있습니다. 오른쪽 클릭으로 위치 열기나 삭제를 할 수 있습니다.",
+        "Haz clic en una fila para previsualizarlo, con Mayús o Ctrl para varios. Clic derecho para localizar o eliminar.", "Щёлкните строку для просмотра; Shift или Ctrl — для нескольких. Правый щелчок — найти или удалить.", "Clique em uma linha para pré-visualizar, com Shift ou Ctrl para várias. Clique com o botão direito para localizar ou excluir.", "Κάντε κλικ σε μια γραμμή για προεπισκόπηση, με Shift ή Ctrl για περισσότερες. Δεξί κλικ για εύρεση ή διαγραφή.",
+        "Klicke eine Zeile an für die Vorschau, mit Umschalt oder Strg für mehrere. Rechtsklick zum Suchen oder Löschen.", "Cliquez sur une ligne pour l'aperçu, avec Maj ou Ctrl pour plusieurs. Clic droit pour localiser ou supprimer.", "Cliquez sur une ligne pour l'aperçu, avec Maj ou Ctrl pour plusieurs. Clic droit pour localiser ou supprimer.", "Kliknij wiersz, by zobaczyć podgląd; z Shift lub Ctrl – więcej. Prawy przycisk: lokalizacja lub usunięcie.", "Клацніть рядок для перегляду; з Shift або Ctrl — кілька. Правою кнопкою — знайти чи видалити.";
+    help_tick_pilot: "A tick takes effect at once, with the game closed.", "勾选在游戏关闭时立即生效。", "勾選在遊戲關閉時立即生效。", "チェックはゲームを閉じていればすぐに反映されます。", "게임이 닫혀 있으면 체크가 즉시 적용됩니다.",
+        "Una marca surte efecto al momento, con el juego cerrado.", "Отметка действует сразу, если игра закрыта.", "A marcação vale na hora, com o jogo fechado.", "Η επιλογή ισχύει αμέσως, με το παιχνίδι κλειστό.",
+        "Ein Haken wirkt sofort, wenn das Spiel geschlossen ist.", "Une coche prend effet immédiatement, jeu fermé.", "Une coche prend effet immédiatement, jeu fermé.", "Zaznaczenie działa od razu, gdy gra jest zamknięta.", "Позначка діє одразу, якщо гру закрито.";
+    help_pick_character: "Pick which character the pilot replaces in the game, under MODS > CUSTOM PILOTS.", "在游戏的 MODS > CUSTOM PILOTS 中选择驾驶员要替换的角色。", "在遊戲的 MODS > CUSTOM PILOTS 中選擇駕駛員要取代的角色。", "どのキャラクターと差し替えるかは、ゲームの MODS > CUSTOM PILOTS で選びます。", "파일럿이 대체할 캐릭터는 게임의 MODS > CUSTOM PILOTS에서 선택합니다.",
+        "Elige en el juego a qué personaje sustituye el piloto, en MODS > CUSTOM PILOTS.", "Какого персонажа заменяет пилот, выбирается в игре: MODS > CUSTOM PILOTS.", "Escolha no jogo qual personagem o piloto substitui, em MODS > CUSTOM PILOTS.", "Επιλέξτε στο παιχνίδι ποιον χαρακτήρα αντικαθιστά ο πιλότος, στο MODS > CUSTOM PILOTS.",
+        "Welche Figur der Pilot ersetzt, wählst du im Spiel unter MODS > CUSTOM PILOTS.", "Choisissez le personnage remplacé par le pilote dans le jeu, sous MODS > CUSTOM PILOTS.", "Choisissez le personnage remplacé par le pilote dans le jeu, sous MODS > CUSTOM PILOTS.", "Postać, którą zastępuje pilot, wybierzesz w grze: MODS > CUSTOM PILOTS.", "Якого персонажа замінює пілот, вибирається в грі: MODS > CUSTOM PILOTS.";
+    click_pilot: "Click a pilot to preview it.", "点击驾驶员即可预览。", "點一下駕駛員即可預覽。", "パイロットをクリックするとプレビューします。", "파일럿을 클릭하면 미리 볼 수 있습니다.",
+        "Haz clic en un piloto para previsualizarlo.", "Щёлкните пилота, чтобы посмотреть его.", "Clique em um piloto para pré-visualizar.", "Κάντε κλικ σε έναν πιλότο για προεπισκόπηση.",
+        "Klicke einen Piloten an für die Vorschau.", "Cliquez sur un pilote pour l'afficher.", "Cliquez sur un pilote pour l'afficher.", "Kliknij pilota, aby zobaczyć podgląd.", "Клацніть пілота, щоб переглянути.";
+    profile_image: "PROFILE IMAGE", "头像", "頭像", "プロフィール画像", "프로필 이미지",
+        "IMAGEN DE PERFIL", "ИЗОБРАЖЕНИЕ ПРОФИЛЯ", "IMAGEM DE PERFIL", "ΕΙΚΟΝΑ ΠΡΟΦΙΛ",
+        "PROFILBILD", "PHOTO DE PROFIL", "PHOTO DE PROFIL", "ZDJĘCIE PROFILOWE", "ЗОБРАЖЕННЯ ПРОФІЛЮ";
+    preview_controls: "  Drag to rotate · scroll to zoom · right-drag to move · double-click to reset", "  拖动旋转 · 滚轮缩放 · 右键拖动平移 · 双击重置", "  拖曳旋轉 · 滾輪縮放 · 右鍵拖曳平移 · 按兩下重設", "  ドラッグで回転 · スクロールで拡大縮小 · 右ドラッグで移動 · ダブルクリックでリセット", "  끌어서 회전 · 스크롤로 확대/축소 · 오른쪽 끌기로 이동 · 두 번 클릭으로 초기화",
+        "  Arrastra para girar · rueda para zoom · arrastre derecho para mover · doble clic para restablecer", "  Тяните — вращение · колесо — масштаб · правой кнопкой — перемещение · двойной щелчок — сброс", "  Arraste para girar · role para zoom · arraste com o botão direito para mover · clique duplo para redefinir", "  Σύρετε για περιστροφή · κύλιση για ζουμ · δεξί σύρσιμο για μετακίνηση · διπλό κλικ για επαναφορά",
+        "  Ziehen: drehen · Scrollen: zoomen · Rechts ziehen: verschieben · Doppelklick: zurücksetzen", "  Glisser : pivoter · molette : zoom · glisser droit : déplacer · double-clic : réinitialiser", "  Glisser : pivoter · molette : zoom · glisser droit : déplacer · double-clic : réinitialiser", "  Przeciągnij: obrót · kółko: zoom · prawym: przesuwanie · dwuklik: reset", "  Тягніть — обертання · колесо — масштаб · правою кнопкою — переміщення · подвійний клік — скидання";
+    background: "BACKGROUND", "背景设定", "背景設定", "背景設定", "배경 설정",
+        "HISTORIA", "БИОГРАФИЯ", "HISTÓRICO", "ΙΣΤΟΡΙΚΟ",
+        "HINTERGRUND", "HISTOIRE", "HISTOIRE", "TŁO POSTACI", "ПЕРЕДІСТОРІЯ";
+    fix_by_hand: "Fix the file by hand. The manager won't write over it.", "请手动修复该文件。管理器不会覆盖它。", "請手動修復該檔案。管理器不會覆寫它。", "ファイルを手動で直してください。マネージャーは上書きしません。", "파일을 직접 수정하세요. 매니저는 이 파일을 덮어쓰지 않습니다.",
+        "Corrige el archivo a mano. El gestor no lo sobrescribirá.", "Исправьте файл вручную. Менеджер не будет его перезаписывать.", "Corrija o arquivo manualmente. O gerenciador não vai sobrescrevê-lo.", "Διορθώστε το αρχείο χειροκίνητα. Ο διαχειριστής δεν θα το αντικαταστήσει.",
+        "Korrigiere die Datei von Hand. Der Manager überschreibt sie nicht.", "Corrigez le fichier à la main. Le gestionnaire ne l'écrasera pas.", "Corrigez le fichier à la main. Le gestionnaire ne l'écrasera pas.", "Popraw plik ręcznie. Menedżer go nie nadpisze.", "Виправте файл вручну. Менеджер його не перезапише.";
+    background_hint: "Who this pilot is and how they talk, for the game's AI chat.", "这位驾驶员是谁、说话方式如何，供游戏的 AI 聊天使用。", "這位駕駛員是誰、說話方式如何，供遊戲的 AI 聊天使用。", "このパイロットの人物像や話し方。ゲームのAIチャットで使われます。", "이 파일럿의 인물상과 말투로, 게임의 AI 채팅에 사용됩니다.",
+        "Quién es este piloto y cómo habla, para el chat con IA del juego.", "Кто этот пилот и как он говорит — для ИИ-чата игры.", "Quem é este piloto e como fala, para o chat com IA do jogo.", "Ποιος είναι αυτός ο πιλότος και πώς μιλά, για τη συνομιλία AI του παιχνιδιού.",
+        "Wer dieser Pilot ist und wie er spricht, für den KI-Chat des Spiels.", "Qui est ce pilote et comment il parle, pour le chat IA du jeu.", "Qui est ce pilote et comment il parle, pour le chat IA du jeu.", "Kim jest ten pilot i jak mówi – dla czatu SI w grze.", "Хто цей пілот і як він говорить — для ШІ-чату гри.";
+    save: "Save", "保存", "儲存", "保存", "저장",
+        "Guardar", "Сохранить", "Salvar", "Αποθήκευση",
+        "Speichern", "Enregistrer", "Enregistrer", "Zapisz", "Зберегти";
+    save_background_hover: "Write this text into the pilot's pilot.json", "将此文本写入驾驶员的 pilot.json", "將此文字寫入駕駛員的 pilot.json", "この文章をパイロットの pilot.json に書き込みます", "이 텍스트를 파일럿의 pilot.json에 씁니다",
+        "Escribir este texto en el pilot.json del piloto", "Записать этот текст в pilot.json пилота", "Gravar este texto no pilot.json do piloto", "Εγγραφή του κειμένου στο pilot.json του πιλότου",
+        "Diesen Text in die pilot.json des Piloten schreiben", "Écrire ce texte dans le pilot.json du pilote", "Écrire ce texte dans le pilot.json du pilote", "Zapisz ten tekst w pilot.json pilota", "Записати цей текст у pilot.json пілота";
+    revert: "Revert", "还原", "還原", "元に戻す", "되돌리기",
+        "Revertir", "Вернуть", "Reverter", "Αναίρεση",
+        "Zurücknehmen", "Rétablir", "Rétablir", "Przywróć", "Повернути";
+    revert_hover: "Go back to the saved text", "恢复为已保存的文本", "回復為已儲存的文字", "保存済みの文章に戻します", "저장된 텍스트로 되돌립니다",
+        "Volver al texto guardado", "Вернуться к сохранённому тексту", "Voltar ao texto salvo", "Επιστροφή στο αποθηκευμένο κείμενο",
+        "Zum gespeicherten Text zurückkehren", "Revenir au texte enregistré", "Revenir au texte enregistré", "Wróć do zapisanego tekstu", "Повернутися до збереженого тексту";
+    close_game_to_save: "Close the game to save.", "关闭游戏后才能保存。", "關閉遊戲後才能儲存。", "保存するにはゲームを閉じてください。", "저장하려면 게임을 닫으세요.",
+        "Cierra el juego para guardar.", "Закройте игру, чтобы сохранить.", "Feche o jogo para salvar.", "Κλείστε το παιχνίδι για αποθήκευση.",
+        "Schließe das Spiel, um zu speichern.", "Fermez le jeu pour enregistrer.", "Fermez le jeu pour enregistrer.", "Zamknij grę, aby zapisać.", "Закрийте гру, щоб зберегти.";
+    not_saved_yet: "Not saved yet.", "尚未保存。", "尚未儲存。", "まだ保存していません。", "아직 저장하지 않았습니다.",
+        "Aún sin guardar.", "Ещё не сохранено.", "Ainda não salvo.", "Δεν έχει αποθηκευτεί ακόμη.",
+        "Noch nicht gespeichert.", "Pas encore enregistré.", "Pas encore enregistré.", "Jeszcze niezapisane.", "Ще не збережено.";
 
     // Portraits and the model preview.
-    portrait_no_folder: "No folder yet. Tick this pilot once, then add portrait.png to it.", "还没有文件夹。先勾选一次此驾驶员，再把 portrait.png 放进去。", "還沒有資料夾。先勾選一次此駕駛員，再把 portrait.png 放進去。", "フォルダーがまだありません。一度チェックしてから portrait.png を入れてください。", "아직 폴더가 없습니다. 이 파일럿을 한 번 체크한 다음 portrait.png를 넣으세요.";
-    portrait_missing: "No portrait.png in this pilot's folder.", "此驾驶员的文件夹中没有 portrait.png。", "此駕駛員的資料夾中沒有 portrait.png。", "このパイロットのフォルダーに portrait.png がありません。", "이 파일럿의 폴더에 portrait.png가 없습니다.";
-    portrait_unreadable: "Can't open portrait.png. Check that the file can be read.", "无法打开 portrait.png。请检查文件是否可读。", "無法開啟 portrait.png。請檢查檔案是否可讀取。", "portrait.png を開けません。ファイルが読めるか確認してください。", "portrait.png를 열 수 없습니다. 파일을 읽을 수 있는지 확인하세요.";
-    portrait_too_large: "portrait.png is too large. Use a PNG up to 2048 × 2048 pixels.", "portrait.png 过大。请使用不超过 2048 × 2048 像素的 PNG。", "portrait.png 過大。請使用不超過 2048 × 2048 像素的 PNG。", "portrait.png が大きすぎます。2048 × 2048 ピクセル以下のPNGを使ってください。", "portrait.png가 너무 큽니다. 최대 2048 × 2048 픽셀의 PNG를 사용하세요.";
-    portrait_invalid: "Can't read portrait.png. Replace it with a valid PNG.", "无法读取 portrait.png。请换成有效的 PNG。", "無法讀取 portrait.png。請換成有效的 PNG。", "portrait.png を読み込めません。正しいPNGに差し替えてください。", "portrait.png를 읽을 수 없습니다. 올바른 PNG로 교체하세요.";
-    model_unreadable: "the model could not be read", "无法读取模型", "無法讀取模型", "モデルを読み込めませんでした", "모델을 읽을 수 없습니다";
-    no_model_file: "No model file.", "没有模型文件。", "沒有模型檔案。", "モデルファイルがありません。", "모델 파일이 없습니다.";
-    loading: "Loading…", "加载中…", "載入中…", "読み込み中…", "불러오는 중…";
-    model_too_large: "the model is too large for the preview", "模型过大，无法预览", "模型過大，無法預覽", "モデルが大きすぎてプレビューできません", "모델이 너무 커서 미리 볼 수 없습니다";
-    model_damaged: "the model file is damaged", "模型文件已损坏", "模型檔案已損毀", "モデルファイルが壊れています", "모델 파일이 손상되었습니다";
-    not_glb: "this is not a binary glTF file", "这不是二进制 glTF 文件", "這不是二進位 glTF 檔案", "バイナリ glTF ファイルではありません", "바이너리 glTF 파일이 아닙니다";
-    model_no_scene: "the model has no scene", "模型中没有场景", "模型中沒有場景", "モデルにシーンがありません", "모델에 장면이 없습니다";
-    model_bad_triangle: "the model has a triangle that points outside it", "模型中有三角形引用了超出范围的顶点", "模型中有三角形參照了超出範圍的頂點", "モデルに範囲外を参照する三角形があります", "모델에 범위를 벗어난 정점을 참조하는 삼각형이 있습니다";
-    model_no_triangles: "the model has no triangles", "模型中没有三角形", "模型中沒有三角形", "モデルに三角形がありません", "모델에 삼각형이 없습니다";
+    portrait_no_folder: "No folder yet. Tick this pilot once, then add portrait.png to it.", "还没有文件夹。先勾选一次此驾驶员，再把 portrait.png 放进去。", "還沒有資料夾。先勾選一次此駕駛員，再把 portrait.png 放進去。", "フォルダーがまだありません。一度チェックしてから portrait.png を入れてください。", "아직 폴더가 없습니다. 이 파일럿을 한 번 체크한 다음 portrait.png를 넣으세요.",
+        "Aún no hay carpeta. Marca este piloto una vez y después añade portrait.png.", "Папки пока нет. Отметьте этого пилота один раз, затем добавьте в неё portrait.png.", "Ainda não há pasta. Marque este piloto uma vez e depois adicione portrait.png.", "Δεν υπάρχει φάκελος ακόμη. Επιλέξτε τον πιλότο μία φορά και προσθέστε το portrait.png.",
+        "Noch kein Ordner. Hake diesen Piloten einmal an und lege dann portrait.png hinein.", "Pas encore de dossier. Cochez ce pilote une fois, puis ajoutez-y portrait.png.", "Pas encore de dossier. Cochez ce pilote une fois, puis ajoutez-y portrait.png.", "Nie ma jeszcze folderu. Zaznacz raz tego pilota, a potem dodaj do niego portrait.png.", "Теки ще немає. Позначте пілота один раз, а потім додайте в неї portrait.png.";
+    portrait_missing: "No portrait.png in this pilot's folder.", "此驾驶员的文件夹中没有 portrait.png。", "此駕駛員的資料夾中沒有 portrait.png。", "このパイロットのフォルダーに portrait.png がありません。", "이 파일럿의 폴더에 portrait.png가 없습니다.",
+        "No hay portrait.png en la carpeta de este piloto.", "В папке этого пилота нет portrait.png.", "Não há portrait.png na pasta deste piloto.", "Δεν υπάρχει portrait.png στον φάκελο αυτού του πιλότου.",
+        "Keine portrait.png im Ordner dieses Piloten.", "Aucun portrait.png dans le dossier de ce pilote.", "Aucun portrait.png dans le dossier de ce pilote.", "W folderze tego pilota nie ma portrait.png.", "У теці цього пілота немає portrait.png.";
+    portrait_unreadable: "Can't open portrait.png. Check that the file can be read.", "无法打开 portrait.png。请检查文件是否可读。", "無法開啟 portrait.png。請檢查檔案是否可讀取。", "portrait.png を開けません。ファイルが読めるか確認してください。", "portrait.png를 열 수 없습니다. 파일을 읽을 수 있는지 확인하세요.",
+        "No se puede abrir portrait.png. Comprueba que el archivo se pueda leer.", "Не удаётся открыть portrait.png. Проверьте, что файл доступен для чтения.", "Não foi possível abrir portrait.png. Verifique se o arquivo pode ser lido.", "Δεν ανοίγει το portrait.png. Ελέγξτε ότι το αρχείο είναι αναγνώσιμο.",
+        "portrait.png lässt sich nicht öffnen. Prüfe, ob die Datei lesbar ist.", "Impossible d'ouvrir portrait.png. Vérifiez que le fichier est lisible.", "Impossible d'ouvrir portrait.png. Vérifiez que le fichier est lisible.", "Nie można otworzyć portrait.png. Sprawdź, czy plik da się odczytać.", "Не вдається відкрити portrait.png. Перевірте, чи файл читається.";
+    portrait_too_large: "portrait.png is too large. Use a PNG up to 2048 × 2048 pixels.", "portrait.png 过大。请使用不超过 2048 × 2048 像素的 PNG。", "portrait.png 過大。請使用不超過 2048 × 2048 像素的 PNG。", "portrait.png が大きすぎます。2048 × 2048 ピクセル以下のPNGを使ってください。", "portrait.png가 너무 큽니다. 최대 2048 × 2048 픽셀의 PNG를 사용하세요.",
+        "portrait.png es demasiado grande. Usa un PNG de hasta 2048 × 2048 píxeles.", "portrait.png слишком большой. Используйте PNG не больше 2048 × 2048 пикселей.", "portrait.png é grande demais. Use um PNG de até 2048 × 2048 pixels.", "Το portrait.png είναι πολύ μεγάλο. Χρησιμοποιήστε PNG έως 2048 × 2048 εικονοστοιχεία.",
+        "portrait.png ist zu groß. Verwende ein PNG bis 2048 × 2048 Pixel.", "portrait.png est trop grand. Utilisez un PNG de 2048 × 2048 pixels maximum.", "portrait.png est trop grand. Utilisez un PNG de 2048 × 2048 pixels maximum.", "portrait.png jest za duży. Użyj PNG do 2048 × 2048 pikseli.", "portrait.png завеликий. Використайте PNG до 2048 × 2048 пікселів.";
+    portrait_invalid: "Can't read portrait.png. Replace it with a valid PNG.", "无法读取 portrait.png。请换成有效的 PNG。", "無法讀取 portrait.png。請換成有效的 PNG。", "portrait.png を読み込めません。正しいPNGに差し替えてください。", "portrait.png를 읽을 수 없습니다. 올바른 PNG로 교체하세요.",
+        "No se puede leer portrait.png. Sustitúyelo por un PNG válido.", "Не удаётся прочитать portrait.png. Замените его корректным PNG.", "Não foi possível ler portrait.png. Substitua-o por um PNG válido.", "Δεν διαβάζεται το portrait.png. Αντικαταστήστε το με έγκυρο PNG.",
+        "portrait.png lässt sich nicht lesen. Ersetze sie durch ein gültiges PNG.", "Impossible de lire portrait.png. Remplacez-le par un PNG valide.", "Impossible de lire portrait.png. Remplacez-le par un PNG valide.", "Nie można odczytać portrait.png. Zastąp go poprawnym PNG.", "Не вдається прочитати portrait.png. Замініть його коректним PNG.";
+    model_unreadable: "the model could not be read", "无法读取模型", "無法讀取模型", "モデルを読み込めませんでした", "모델을 읽을 수 없습니다",
+        "no se pudo leer el modelo", "не удалось прочитать модель", "não foi possível ler o modelo", "το μοντέλο δεν διαβάστηκε",
+        "das Modell konnte nicht gelesen werden", "impossible de lire le modèle", "impossible de lire le modèle", "nie udało się odczytać modelu", "не вдалося прочитати модель";
+    no_model_file: "No model file.", "没有模型文件。", "沒有模型檔案。", "モデルファイルがありません。", "모델 파일이 없습니다.",
+        "No hay archivo de modelo.", "Нет файла модели.", "Não há arquivo de modelo.", "Δεν υπάρχει αρχείο μοντέλου.",
+        "Keine Modelldatei.", "Aucun fichier de modèle.", "Aucun fichier de modèle.", "Brak pliku modelu.", "Немає файлу моделі.";
+    loading: "Loading…", "加载中…", "載入中…", "読み込み中…", "불러오는 중…",
+        "Cargando…", "Загрузка…", "Carregando…", "Φόρτωση…",
+        "Lädt…", "Chargement…", "Chargement…", "Wczytywanie…", "Завантаження…";
+    model_too_large: "the model is too large for the preview", "模型过大，无法预览", "模型過大，無法預覽", "モデルが大きすぎてプレビューできません", "모델이 너무 커서 미리 볼 수 없습니다",
+        "el modelo es demasiado grande para la vista previa", "модель слишком велика для просмотра", "o modelo é grande demais para a pré-visualização", "το μοντέλο είναι πολύ μεγάλο για προεπισκόπηση",
+        "das Modell ist zu groß für die Vorschau", "le modèle est trop grand pour l'aperçu", "le modèle est trop grand pour l'aperçu", "model jest za duży do podglądu", "модель завелика для перегляду";
+    model_damaged: "the model file is damaged", "模型文件已损坏", "模型檔案已損毀", "モデルファイルが壊れています", "모델 파일이 손상되었습니다",
+        "el archivo del modelo está dañado", "файл модели повреждён", "o arquivo do modelo está danificado", "το αρχείο του μοντέλου είναι κατεστραμμένο",
+        "die Modelldatei ist beschädigt", "le fichier du modèle est endommagé", "le fichier du modèle est endommagé", "plik modelu jest uszkodzony", "файл моделі пошкоджено";
+    not_glb: "this is not a binary glTF file", "这不是二进制 glTF 文件", "這不是二進位 glTF 檔案", "バイナリ glTF ファイルではありません", "바이너리 glTF 파일이 아닙니다",
+        "no es un archivo glTF binario", "это не двоичный файл glTF", "este não é um arquivo glTF binário", "δεν είναι δυαδικό αρχείο glTF",
+        "das ist keine binäre glTF-Datei", "ce n'est pas un fichier glTF binaire", "ce n'est pas un fichier glTF binaire", "to nie jest binarny plik glTF", "це не двійковий файл glTF";
+    model_no_scene: "the model has no scene", "模型中没有场景", "模型中沒有場景", "モデルにシーンがありません", "모델에 장면이 없습니다",
+        "el modelo no tiene escena", "в модели нет сцены", "o modelo não tem cena", "το μοντέλο δεν έχει σκηνή",
+        "das Modell hat keine Szene", "le modèle n'a pas de scène", "le modèle n'a pas de scène", "model nie ma sceny", "у моделі немає сцени";
+    model_bad_triangle: "the model has a triangle that points outside it", "模型中有三角形引用了超出范围的顶点", "模型中有三角形參照了超出範圍的頂點", "モデルに範囲外を参照する三角形があります", "모델에 범위를 벗어난 정점을 참조하는 삼각형이 있습니다",
+        "el modelo tiene un triángulo que apunta fuera de él", "в модели есть треугольник, ссылающийся за её пределы", "o modelo tem um triângulo que aponta para fora dele", "το μοντέλο έχει τρίγωνο που δείχνει εκτός του",
+        "das Modell hat ein Dreieck, das nach außen verweist", "le modèle a un triangle qui pointe en dehors de lui", "le modèle a un triangle qui pointe en dehors de lui", "model ma trójkąt wskazujący poza siebie", "у моделі є трикутник, що посилається за її межі";
+    model_no_triangles: "the model has no triangles", "模型中没有三角形", "模型中沒有三角形", "モデルに三角形がありません", "모델에 삼각형이 없습니다",
+        "el modelo no tiene triángulos", "в модели нет треугольников", "o modelo não tem triângulos", "το μοντέλο δεν έχει τρίγωνα",
+        "das Modell hat keine Dreiecke", "le modèle n'a pas de triangles", "le modèle n'a pas de triangles", "model nie ma trójkątów", "у моделі немає трикутників";
 
     // The mod editor.
-    preview_model: "Preview model", "预览模型", "預覽模型", "モデルをプレビュー", "모델 미리 보기";
-    adjust_in_3d: "Adjust in 3D", "在 3D 中调整", "在 3D 中調整", "3D で調整", "3D로 조정";
-    adjust_in_3d_help: "Open the model preview and drag the colored arrows to place the alternate fire point.", "打开模型预览，拖动彩色箭头放置副武器发射点。", "開啟模型預覽，拖曳彩色箭頭放置副武器發射點。", "モデルプレビューを開き、色付きの矢印をドラッグして副兵装の発射点を置きます。", "모델 미리 보기를 열고 색깔 있는 화살표를 끌어 보조 사격 지점을 배치합니다.";
-    point_tool_controls: "  Drag a colored arrow to move the point · drag elsewhere to rotate · right-drag to pan · scroll to zoom", "  拖动彩色箭头移动发射点 · 拖动其他位置旋转 · 右键拖动平移 · 滚轮缩放", "  拖曳彩色箭頭移動發射點 · 拖曳其他位置旋轉 · 右鍵拖曳平移 · 滾輪縮放", "  色付きの矢印をドラッグして点を移動 · 他をドラッグで回転 · 右ドラッグで移動 · スクロールで拡大縮小", "  색깔 있는 화살표를 끌어 지점 이동 · 다른 곳을 끌어 회전 · 오른쪽 끌기로 이동 · 스크롤로 확대/축소";
-    no_weapon_model: "No .glb to show. The mod may ship only Godot's imported model.", "没有可显示的 .glb。此模组可能只包含 Godot 导入后的模型。", "沒有可顯示的 .glb。此模組可能只包含 Godot 匯入後的模型。", "表示できる .glb がありません。このMODには Godot でインポート済みのモデルしかない可能性があります。", "표시할 .glb가 없습니다. 이 모드는 Godot로 가져온 모델만 포함할 수 있습니다.";
-    play: "Play", "播放", "播放", "再生", "재생";
-    stop: "Stop", "停止", "停止", "停止", "정지";
-    cant_play_games_own: "The game's sounds are packed inside the game, so only your own files can be played.", "游戏自带的声音封装在游戏内部，只能播放你自己的文件。", "遊戲自帶的聲音封裝在遊戲內部，只能播放你自己的檔案。", "ゲームの効果音はゲーム内にまとめられているため、自分で追加したファイルのみ再生できます。", "게임 자체의 소리는 게임 안에 묶여 있어 사용자 파일만 재생할 수 있습니다.";
-    sound_missing: "That sound file isn't in the mod.", "模组中没有该声音文件。", "模組中沒有該聲音檔案。", "その音声ファイルはMODにありません。", "그 소리 파일이 모드에 없습니다.";
-    no_audio_output: "Can't open an audio output device.", "无法打开音频输出设备。", "無法開啟音訊輸出裝置。", "音声出力デバイスを開けません。", "오디오 출력 장치를 열 수 없습니다.";
-    editor_filter: "Filter by mod or weapon…", "按模组或武器筛选…", "依模組或武器篩選…", "MOD名や武器名で絞り込み…", "모드 또는 무기로 필터…";
-    badge_gun: "GUN", "枪械", "槍械", "銃", "총기";
-    badge_shield: "SHIELD", "盾牌", "盾牌", "シールド", "방패";
-    no_items: "No installed mod has a gun or a shield.", "已安装的模组中没有枪械或盾牌。", "已安裝的模組中沒有槍械或盾牌。", "インストール済みのMODに銃やシールドはありません。", "설치된 모드에 총기나 방패가 없습니다.";
-    nothing_matches: "Nothing matches the filter.", "没有符合筛选条件的项目。", "沒有符合篩選條件的項目。", "条件に合うものはありません。", "필터와 일치하는 항목이 없습니다.";
-    pick_item: "Pick a gun or a shield on the left.", "在左侧选择枪械或盾牌。", "在左側選擇槍械或盾牌。", "左の一覧から銃かシールドを選んでください。", "왼쪽에서 총기나 방패를 선택하세요.";
-    overwritten: "The mod was rebuilt or updated after your last save, so your changes are gone. Saving again keeps the new file as the original.", "上次保存后该模组被重新构建或更新，你的修改已丢失。再次保存时会把新文件当作原始文件。", "上次儲存後該模組被重新建置或更新，你的修改已遺失。再次儲存時會把新檔案當作原始檔案。", "前回の保存後にMODが再ビルドまたは更新されたため、変更は失われました。もう一度保存すると、新しいファイルが元のファイルになります。", "마지막 저장 후 모드가 다시 빌드되거나 업데이트되어 변경 사항이 사라졌습니다. 다시 저장하면 새 파일을 원본으로 유지합니다.";
-    multiplayer: "In multiplayer everyone needs the same files, so share your edited mod with the people you play with.", "多人游戏要求所有人的文件一致，请把修改后的模组分享给一起玩的人。", "多人遊戲要求所有人的檔案一致，請把修改後的模組分享給一起玩的人。", "マルチプレイでは全員が同じファイルを必要とします。編集したMODは一緒に遊ぶ人と共有してください。", "멀티플레이에서는 모두 같은 파일이 필요하므로 편집한 모드를 함께 플레이하는 사람들과 공유하세요.";
-    shield_card: "SHIELD", "盾牌", "盾牌", "シールド", "방패";
-    firepower: "FIREPOWER", "火力", "火力", "火力", "화력";
-    ammo: "AMMO", "弹药", "彈藥", "弾薬", "탄약";
-    handling: "HANDLING", "操控", "操控", "操作性", "조작성";
-    fire_control_card: "FIRE CONTROL", "射击控制", "射擊控制", "射撃管制", "사격 제어";
-    calibre: "Calibre", "口径", "口徑", "口径表示", "구경";
-    calibre_help: "What the LORE HUD shows for this gun: 57 shows 57mm, or type up to 8 characters such as .50 CAL. Game version 0.7.8 or newer; without it the HUD shows 36mm.", "LORE 平视显示器上显示的口径：输入 57 显示 57mm，或输入最多 8 个字符，如 .50 CAL。需要游戏版本 0.7.8 或更新；留空则显示 36mm。", "LORE 抬頭顯示器上顯示的口徑：輸入 57 顯示 57mm，或輸入最多 8 個字元，如 .50 CAL。需要遊戲版本 0.7.8 或更新；留空則顯示 36mm。", "LORE HUD に表示される口径。57 なら 57mm、または .50 CAL のように最大8文字。ゲームバージョン 0.7.8 以降が必要。空欄なら 36mm と表示されます。", "LORE HUD에 표시되는 구경입니다. 57을 입력하면 57mm로 표시되며, .50 CAL처럼 최대 8자의 문자를 입력할 수 있습니다. 게임 버전 0.7.8 이상이 필요하며, 없으면 HUD에 36mm로 표시됩니다.";
-    positioning_card: "POSITIONING", "持握位置", "持握位置", "構え位置", "파지 위치";
-    positioning_note: "Where the hands and the butt go on a two-handed gun, in the model's units. Leave a point at default and the game holds the gun the way the Type 87 Support is held. Needs game version 0.7.8 for two_palm and the butt to take effect.", "双手枪械上双手与枪托的位置，单位与模型一致。保持默认时，游戏按 87 式支援炮的持握方式持枪。two_palm 和枪托需要游戏版本 0.7.8。", "雙手槍械上雙手與槍托的位置，單位與模型一致。保持預設時，遊戲依 87 式支援炮的持握方式持槍。two_palm 和槍托需要遊戲版本 0.7.8。", "両手持ちの銃で、手と銃床が来る位置（モデルの単位）。既定のままなら、87式支援砲と同じ持ち方になります。two_palm と銃床にはゲームバージョン 0.7.8 が必要です。", "양손 총기에서 손과 개머리판이 놓이는 위치(모델 단위)입니다. 기본값으로 두면 게임은 87식 지원포처럼 총을 듭니다. two_palm과 개머리판이 적용되려면 게임 버전 0.7.8이 필요합니다.";
-    point_two_palm: "Left palm", "左掌", "左掌", "左手のひら", "왼손바닥";
-    point_two_palm_help: "two_palm: where the left palm meets the gun's underside. Used before the support point.", "two_palm：左掌接触枪身下侧的位置，优先于支撑点使用。", "two_palm：左掌接觸槍身下側的位置，優先於支撐點使用。", "two_palm：左手のひらが銃の下面に触れる位置。支持点より先に使われます。", "two_palm: 왼손바닥이 총기 아래쪽에 닿는 위치입니다. 지지점보다 먼저 사용됩니다.";
-    point_two_support: "Left hand", "左手", "左手", "左手", "왼손";
-    point_two_support_help: "two_support: the left hand's place under the gun.", "two_support：左手在枪身下方的位置。", "two_support：左手在槍身下方的位置。", "two_support：銃の下での左手の位置。", "two_support: 총기 아래에서 왼손이 놓이는 위치입니다.";
-    point_two_butt: "Butt", "枪托", "槍托", "銃床", "개머리판";
-    point_two_butt_help: "two_butt: the middle of the butt. It moves the whole hold: a higher butt holds the gun lower, a butt further back holds it further forward.", "two_butt：枪托中心。它会移动整个持握：枪托越高，枪越低；枪托越靠后，枪越靠前。", "two_butt：槍托中心。它會移動整個持握：槍托越高，槍越低；槍托越靠後，槍越靠前。", "two_butt：銃床の中心。持ち方全体が動きます。高くすると銃は低く、後ろにすると前に出ます。", "two_butt: 개머리판의 중앙입니다. 파지 전체가 움직입니다. 개머리판이 높을수록 총이 낮아지고, 뒤로 갈수록 총이 앞으로 나옵니다.";
-    sounds_card: "SOUNDS", "音效", "音效", "サウンド", "사운드";
-    save_item_hover: "Write the changes into the mod", "将修改写入模组", "將修改寫入模組", "変更をMODに書き込みます", "변경 사항을 모드에 씁니다";
-    discard: "Discard changes", "放弃修改", "捨棄修改", "変更を破棄", "변경 사항 버리기";
-    restore: "Restore original", "恢复原始文件", "復原原始檔案", "オリジナルに戻す", "원본 복원";
-    restore_hover: "Put the file back as it was before your first save, or at your new default", "将文件恢复到首次保存之前的状态，或你设定的新默认值", "將檔案復原到首次儲存之前的狀態，或你設定的新預設值", "最初に保存する前の状態、または新しいデフォルトにファイルを戻します", "처음 저장하기 전 상태 또는 새 기본값으로 파일을 되돌립니다";
-    overwrite_defaults: "Overwrite defaults", "覆盖默认值", "覆蓋預設值", "デフォルトを上書き", "기본값 덮어쓰기";
-    overwrite_hover: "Save your modified values as the new default for Restore original", "将修改后的数值保存为新的默认值，供“恢复原始文件”使用", "將修改後的數值儲存為新的預設值，供「復原原始檔案」使用", "変更した値を「オリジナルに戻す」で使う新しいデフォルトとして保存します", "수정한 값을 '원본 복원'의 새 기본값으로 저장합니다";
-    overwrite_warning: "This saves your modified values as the new default. From now on, Restore original brings back these values instead of the ones from before your edits. Settings marked “default” still use the game's own values.", "这会将你修改后的数值保存为新的默认值。今后“恢复原始文件”会恢复到这些数值，而不是修改前的数值。标记为“默认”的设置仍使用游戏自带的数值。", "這會將你修改後的數值儲存為新的預設值。今後「復原原始檔案」會復原到這些數值，而不是修改前的數值。標記為「預設」的設定仍使用遊戲內建的數值。", "変更した値を新しいデフォルトとして保存します。今後「オリジナルに戻す」では、編集前の値ではなくこの値に戻ります。「デフォルト」と表示される設定は、引き続きゲーム本来の値を使います。", "수정한 값을 새 기본값으로 저장합니다. 이제부터 '원본 복원'은 수정 전 값이 아닌 이 값으로 되돌립니다. '기본'으로 표시된 설정은 계속 게임 자체 값을 사용합니다.";
-    restore_warning: "Your changes to this item are discarded, saved or not, and so are the sounds you added to it.", "你对此项目所做的修改（无论是否已保存）以及为它添加的音效都将被丢弃。", "你對此項目所做的修改（無論是否已儲存）以及為它加入的音效都將被捨棄。", "このアイテムへの変更は、保存済みかどうかに関係なく破棄され、追加したサウンドも削除されます。", "이 항목에 대한 변경 사항(저장 여부와 관계없이)과 추가한 사운드가 모두 버려집니다.";
-    cannot_be_undone: "This can't be undone.", "此操作无法撤销。", "此操作無法復原。", "この操作は元に戻せません。", "이 작업은 되돌릴 수 없습니다.";
-    edited_by_you: "edited by you", "已由你修改", "已由你修改", "編集済み", "직접 편집함";
-    name_hint: "Name shown in the hangar", "机库中显示的名称", "機庫中顯示的名稱", "格納庫に表示される名前", "격납고에 표시되는 이름";
-    about_hint: "One line for the hangar", "机库中显示的一行说明", "機庫中顯示的一行說明", "格納庫に表示される一行の説明", "격납고에 표시되는 한 줄 설명";
-    author: "Author", "作者", "作者", "作者", "제작자";
-    author_hint: "Who made the mod", "模组作者", "模組作者", "このMODの作者", "모드를 만든 사람";
-    author_hover: "For the whole mod. Saved into its mod.json.", "适用于整个模组，保存在其 mod.json 中。", "適用於整個模組，儲存在其 mod.json 中。", "MOD全体の設定です。mod.json に保存されます。", "모드 전체에 적용됩니다. mod.json에 저장됩니다.";
-    rounds_a_minute: "ROUNDS A MINUTE", "每分钟射速", "每分鐘射速", "毎分発射数", "분당 발사 수";
-    damage_per_shot: "DAMAGE PER SHOT", "单发伤害", "單發傷害", "1発のダメージ", "발당 피해량";
-    damage_per_second: "DAMAGE PER SECOND", "每秒伤害", "每秒傷害", "毎秒ダメージ", "초당 피해량";
-    balance_score: "BALANCE SCORE", "平衡评分", "平衡評分", "バランス評価", "밸런스 점수";
-    band_weak: "Weak", "偏弱", "偏弱", "弱い", "약함";
-    band_stock: "Stock-like", "接近原版", "接近原版", "標準並み", "기본에 가까움";
-    band_strong: "Strong", "偏强", "偏強", "強い", "강함";
-    band_very_strong: "Very strong", "很强", "很強", "とても強い", "매우 강함";
-    band_overpowered: "Overpowered", "过强", "過強", "強すぎる", "지나치게 강함";
-    score_help: "0 to 10. The game's own gun or shield of the same kind is 5. This is the manager's estimate, not a game number.", "0 到 10 分。游戏自带的同类枪或盾为 5 分。这是管理器的估算，并非游戏数值。", "0 到 10 分。遊戲內建的同類槍或盾為 5 分。這是管理器的估算，並非遊戲數值。", "0〜10。ゲーム標準の同じ種類の銃や盾が5です。マネージャーによる目安で、ゲームの数値ではありません。", "0에서 10까지. 같은 종류의 게임 기본 총기나 방패는 5입니다. 이는 매니저의 추정치이며 게임 수치가 아닙니다.";
-    reset: "Reset", "重置", "重設", "リセット", "초기화";
-    reset_hover: "Leave this to the game", "交给游戏决定", "交給遊戲決定", "ゲームの既定値に任せます", "게임에 맡깁니다";
-    default_value: "default", "默认", "預設", "既定", "기본";
-    outside_range: "Outside the allowed range", "超出允许范围", "超出允許範圍", "許可された範囲外です", "허용 범위를 벗어났습니다";
-    rounds_a_minute_help: "Rounds a minute.", "每分钟发射的弹数。", "每分鐘發射的彈數。", "1分あたりの発射数。", "분당 발사 수.";
-    input_unit: "Input unit", "输入单位", "輸入單位", "入力単位", "입력 단위";
-    input_unit_hover: "The unit you type the fire rate in. The file always holds rounds a second.", "输入射速时使用的单位。文件中始终以每秒发数保存。", "輸入射速時使用的單位。檔案中一律以每秒發數儲存。", "発射速度を入力する単位です。ファイルには常に毎秒の値が保存されます。", "발사 속도를 입력할 단위입니다. 파일에는 항상 초당 발사 수로 저장됩니다.";
-    per_second: "per second", "每秒", "每秒", "毎秒", "초당";
-    held_with: "Held with", "持握方式", "持握方式", "持ち方", "파지 방식";
-    one_hand: "One hand", "单手", "單手", "片手", "한 손";
-    two_hands: "Two hands", "双手", "雙手", "両手", "양손";
-    two_hand_note: "Scope on the right mouse button. Numbers you haven't set take the two-handed defaults.", "右键开镜。未设置的数值采用双手武器默认值。", "右鍵開鏡。未設定的數值採用雙手武器預設值。", "右クリックでスコープ。未設定の値は両手持ちの既定値になります。", "오른쪽 마우스 버튼으로 조준경을 봅니다. 설정하지 않은 값은 양손 기본값을 사용합니다.";
-    one_hand_note: "Numbers you haven't set take the one-handed defaults.", "未设置的数值采用单手武器默认值。", "未設定的數值採用單手武器預設值。", "未設定の値は片手持ちの既定値になります。", "설정하지 않은 값은 한 손 기본값을 사용합니다.";
-    no_second_hand: "This mod doesn't say where the left hand and the shoulder butt go. Check how it looks in the game.", "此模组未指定左手和枪托抵肩的位置。请在游戏中检查外观。", "此模組未指定左手和槍托抵肩的位置。請在遊戲中檢查外觀。", "このMODは左手と銃床の位置を指定していません。ゲーム内で見た目を確認してください。", "이 모드는 왼손과 개머리판이 닿는 위치를 지정하지 않았습니다. 게임에서 어떻게 보이는지 확인하세요.";
-    fire_selector: "Fire selector", "射击模式", "射擊模式", "射撃モード", "사격 선택기";
-    fire_selector_help: "The positions the gun's fire selector has.", "枪械快慢机可用的档位。", "槍械快慢機可用的檔位。", "銃のセレクターで選べるモード。", "총기 사격 선택기의 위치들입니다.";
-    alternate_fire: "Alternate fire", "副武器开火", "副武器開火", "副兵装射撃", "보조 사격";
-    alternate_fire_help: "Alternate fire on G. The game gives it to a gun only while points.muzzle2 is in its file. It fires from that point.", "按 G 发射的副武器。只有文件中存在 points.muzzle2 时游戏才会赋予它。炮弹从该点射出。", "按 G 發射的副武器。只有檔案中存在 points.muzzle2 時遊戲才會賦予它。砲彈從該點射出。", "G キーで切り替える副兵装。ファイルに points.muzzle2 があるときだけゲームが付与します。弾はその点から発射されます。", "G 키의 보조 사격입니다. 게임은 파일에 points.muzzle2가 있을 때만 총기에 이를 부여하며, 그 지점에서 발사됩니다.";
-    alternate_fire_point: "Alternate fire point", "副武器发射点", "副武器發射點", "副兵装の発射点", "보조 사격 지점";
-    alternate_fire_point_help: "Where alternate fire shoots from, in the gun's own frame. It starts at the main muzzle.", "副武器的射出位置，使用枪械自身坐标系。初始位于主炮口。", "副武器的射出位置，使用槍械自身座標系。初始位於主砲口。", "副兵装が発射される位置（銃自身の座標）。最初は主砲口にあります。", "보조 사격이 발사되는 위치로, 총기 자체 좌표계를 사용합니다. 주 총구에서 시작합니다.";
-    scope_zoom: "Scope zoom", "瞄准镜倍率", "瞄準鏡倍率", "スコープ倍率", "조준경 배율";
-    scope_help: "1 to 4 zoom levels, 2 to 30. Z steps through them.", "1 到 4 档倍率，每档 2 到 30。按 Z 切换。", "1 到 4 段倍率，每段 2 到 30。按 Z 切換。", "倍率は1～4段階、各2～30。Zキーで切り替えます。", "1~4단계 배율, 각 2~30. Z 키로 전환합니다.";
-    remove: "Remove", "移除", "移除", "削除", "제거";
-    add_level: "Add level", "添加档位", "新增段位", "段階を追加", "단계 추가";
-    sound_fire: "Fire", "开火", "開火", "射撃", "발사";
-    sound_fire_help: "Heard once a shot.", "每次射击播放一次。", "每次射擊播放一次。", "1発ごとに1回鳴ります。", "한 발 쏠 때마다 한 번 재생됩니다.";
-    sound_reload: "Reload", "装填", "裝填", "リロード", "재장전";
-    sound_reload_help: "Heard as the magazine change starts.", "开始更换弹匣时播放。", "開始更換彈匣時播放。", "マガジン交換の開始時に鳴ります。", "탄창 교체가 시작될 때 재생됩니다.";
-    games_own: "Game's own", "游戏默认", "遊戲預設", "ゲーム標準", "게임 기본";
-    copied_on_save: "\nCopied into the mod when you save.", "\n保存时复制到模组中。", "\n儲存時複製到模組中。", "\n保存時にMODへコピーされます。", "\n저장할 때 모드로 복사됩니다.";
-    choose_file: "Choose file…", "选择文件…", "選擇檔案…", "ファイル選択…", "파일 선택…";
-    choose_file_hover: "An .ogg, .wav or .mp3 of your own", "你自己的 .ogg、.wav 或 .mp3 文件", "你自己的 .ogg、.wav 或 .mp3 檔案", "手持ちの .ogg、.wav、.mp3", "직접 가진 .ogg, .wav 또는 .mp3 파일";
-    sounds_note_own: "A file you choose is checked, then copied into the mod when you save.", "你选择的文件会先经过检查，保存时复制到模组中。", "你選擇的檔案會先經過檢查，儲存時複製到模組中。", "選んだファイルは確認後、保存時にMODへコピーされます。", "선택한 파일은 검사를 거친 뒤 저장할 때 모드로 복사됩니다.";
-    sounds_note: "The menu has the game's sounds that the modding kit names. A file you choose is checked, then copied into the mod when you save.", "菜单中列出的是模组工具包里提到的游戏音效。你选择的文件会先经过检查，保存时复制到模组中。", "選單中列出的是模組工具包裡提到的遊戲音效。你選擇的檔案會先經過檢查，儲存時複製到模組中。", "メニューにはモッディングキットに記載されたゲーム内の音があります。選んだファイルは確認後、保存時にMODへコピーされます。", "메뉴에는 모딩 키트에 나온 게임 사운드가 있습니다. 선택한 파일은 검사를 거친 뒤 저장할 때 모드로 복사됩니다.";
-    style: "Style", "类型", "類型", "タイプ", "유형";
-    style_help: "plates: reactive plates fire when a block would break.\nedged: the bash cuts.", "反应装甲：格挡即将被击破时触发反应装甲板。\n刃缘：盾击带有切割效果。", "反應裝甲：格擋即將被擊破時觸發反應裝甲板。\n刃緣：盾擊帶有切割效果。", "リアクティブ装甲：ガードが破られそうになると装甲板が作動します。\n刃付き：シールドバッシュが斬撃になります。", "반응 장갑: 방어가 깨질 상황이 되면 반응 장갑판이 발동합니다.\n날카로운 날: 방패 강타에 절단 효과가 붙습니다.";
-    style_plates: "plates", "反应装甲", "反應裝甲", "リアクティブ装甲", "반응 장갑";
-    style_edged: "edged", "刃缘", "刃緣", "刃付き", "날카로운 날";
-    plates: "Plates", "装甲板数", "裝甲板數", "装甲板の数", "장갑판";
-    plates_help: "Charges. Only for the plates style.", "可用次数。仅用于反应装甲类型。", "可用次數。僅用於反應裝甲類型。", "使用回数。リアクティブ装甲タイプのみ。", "충전 횟수. 반응 장갑 유형에만 해당합니다.";
-    block_lift: "Block lift", "格挡抬高", "格擋抬高", "ガード時の持ち上げ", "방어 높이";
-    block_lift_help: "Metres the block pose lifts the shield. The Jian's is 1.4.", "格挡姿势将盾牌抬高的米数。Jian 的值为 1.4。", "格擋姿勢將盾牌抬高的公尺數。Jian 的值為 1.4。", "ガード姿勢でシールドを持ち上げる高さ（メートル）。Jian は 1.4。", "방어 자세에서 방패를 들어 올리는 높이(미터). Jian은 1.4입니다.";
+    preview_model: "Preview model", "预览模型", "預覽模型", "モデルをプレビュー", "모델 미리 보기",
+        "Ver modelo", "Просмотр модели", "Ver modelo", "Προεπισκόπηση μοντέλου",
+        "Modellvorschau", "Aperçu du modèle", "Aperçu du modèle", "Podgląd modelu", "Перегляд моделі";
+    adjust_in_3d: "Adjust in 3D", "在 3D 中调整", "在 3D 中調整", "3D で調整", "3D로 조정",
+        "Ajustar en 3D", "Настроить в 3D", "Ajustar em 3D", "Ρύθμιση σε 3D",
+        "In 3D anpassen", "Ajuster en 3D", "Ajuster en 3D", "Dostosuj w 3D", "Налаштувати в 3D";
+    adjust_in_3d_help: "Open the model preview and drag the colored arrows to place the alternate fire point.", "打开模型预览，拖动彩色箭头放置副武器发射点。", "開啟模型預覽，拖曳彩色箭頭放置副武器發射點。", "モデルプレビューを開き、色付きの矢印をドラッグして副兵装の発射点を置きます。", "모델 미리 보기를 열고 색깔 있는 화살표를 끌어 보조 사격 지점을 배치합니다.",
+        "Abre la vista previa y arrastra las flechas de colores para colocar el punto de disparo alternativo.", "Откройте просмотр модели и перетащите цветные стрелки, чтобы задать точку альтернативного огня.", "Abra a pré-visualização e arraste as setas coloridas para posicionar o ponto de disparo alternativo.", "Ανοίξτε την προεπισκόπηση και σύρετε τα χρωματιστά βέλη για να ορίσετε το σημείο εναλλακτικής βολής.",
+        "Öffne die Modellvorschau und ziehe die farbigen Pfeile, um den Punkt für das Alternativfeuer zu setzen.", "Ouvrez l'aperçu et faites glisser les flèches colorées pour placer le point de tir alternatif.", "Ouvrez l'aperçu et faites glisser les flèches colorées pour placer le point de tir alternatif.", "Otwórz podgląd modelu i przeciągnij kolorowe strzałki, by ustawić punkt ognia alternatywnego.", "Відкрийте перегляд моделі й перетягніть кольорові стрілки, щоб задати точку альтернативного вогню.";
+    point_tool_controls: "  Drag a colored arrow to move the point · drag elsewhere to rotate · right-drag to pan · scroll to zoom", "  拖动彩色箭头移动发射点 · 拖动其他位置旋转 · 右键拖动平移 · 滚轮缩放", "  拖曳彩色箭頭移動發射點 · 拖曳其他位置旋轉 · 右鍵拖曳平移 · 滾輪縮放", "  色付きの矢印をドラッグして点を移動 · 他をドラッグで回転 · 右ドラッグで移動 · スクロールで拡大縮小", "  색깔 있는 화살표를 끌어 지점 이동 · 다른 곳을 끌어 회전 · 오른쪽 끌기로 이동 · 스크롤로 확대/축소",
+        "  Arrastra una flecha de color para mover el punto · arrastra fuera para girar · arrastre derecho para desplazar · rueda para zoom", "  Тяните цветную стрелку — перемещение точки · в другом месте — вращение · правой кнопкой — сдвиг · колесо — масштаб", "  Arraste uma seta colorida para mover o ponto · arraste fora para girar · botão direito para deslocar · role para zoom", "  Σύρετε ένα χρωματιστό βέλος για μετακίνηση του σημείου · αλλού για περιστροφή · δεξί σύρσιμο για μετατόπιση · κύλιση για ζουμ",
+        "  Farbigen Pfeil ziehen: Punkt bewegen · sonst ziehen: drehen · rechts ziehen: schwenken · scrollen: zoomen", "  Glisser une flèche : déplacer le point · ailleurs : pivoter · glisser droit : translater · molette : zoom", "  Glisser une flèche : déplacer le point · ailleurs : pivoter · glisser droit : translater · molette : zoom", "  Przeciągnij strzałkę: ruch punktu · gdzie indziej: obrót · prawym: przesuwanie · kółko: zoom", "  Тягніть стрілку — рух точки · деінде — обертання · правою кнопкою — зсув · колесо — масштаб";
+    no_weapon_model: "No .glb to show. The mod may ship only Godot's imported model.", "没有可显示的 .glb。此模组可能只包含 Godot 导入后的模型。", "沒有可顯示的 .glb。此模組可能只包含 Godot 匯入後的模型。", "表示できる .glb がありません。このMODには Godot でインポート済みのモデルしかない可能性があります。", "표시할 .glb가 없습니다. 이 모드는 Godot로 가져온 모델만 포함할 수 있습니다.",
+        "No hay ningún .glb que mostrar. Puede que el mod solo incluya el modelo importado de Godot.", "Нет .glb для показа. Возможно, в моде есть только модель, импортированная Godot.", "Não há .glb para exibir. O mod pode trazer apenas o modelo importado do Godot.", "Δεν υπάρχει .glb για εμφάνιση. Ίσως το mod περιέχει μόνο το εισαγμένο μοντέλο του Godot.",
+        "Keine .glb zum Anzeigen. Der Mod enthält vielleicht nur das von Godot importierte Modell.", "Aucun .glb à afficher. Le mod ne contient peut-être que le modèle importé par Godot.", "Aucun .glb à afficher. Le mod ne contient peut-être que le modèle importé par Godot.", "Brak .glb do pokazania. Mod może zawierać tylko model zaimportowany przez Godota.", "Немає .glb для показу. Можливо, мод містить лише імпортовану Godot модель.";
+    play: "Play", "播放", "播放", "再生", "재생",
+        "Reproducir", "Играть", "Tocar", "Αναπαραγωγή",
+        "Abspielen", "Lire", "Lire", "Odtwórz", "Грати";
+    stop: "Stop", "停止", "停止", "停止", "정지",
+        "Detener", "Стоп", "Parar", "Διακοπή",
+        "Stopp", "Arrêter", "Arrêter", "Zatrzymaj", "Стоп";
+    cant_play_games_own: "The game's sounds are packed inside the game, so only your own files can be played.", "游戏自带的声音封装在游戏内部，只能播放你自己的文件。", "遊戲自帶的聲音封裝在遊戲內部，只能播放你自己的檔案。", "ゲームの効果音はゲーム内にまとめられているため、自分で追加したファイルのみ再生できます。", "게임 자체의 소리는 게임 안에 묶여 있어 사용자 파일만 재생할 수 있습니다.",
+        "Los sonidos del juego van empaquetados dentro del juego, así que solo se pueden reproducir tus propios archivos.", "Звуки игры упакованы внутри самой игры, поэтому прослушать можно только свои файлы.", "Os sons do jogo ficam empacotados dentro dele, então só é possível tocar os seus próprios arquivos.", "Οι ήχοι του παιχνιδιού είναι πακεταρισμένοι μέσα του, οπότε αναπαράγονται μόνο τα δικά σας αρχεία.",
+        "Die Sounds des Spiels sind im Spiel verpackt, daher lassen sich nur eigene Dateien abspielen.", "Les sons du jeu sont empaquetés dans le jeu : seuls vos propres fichiers peuvent être lus.", "Les sons du jeu sont empaquetés dans le jeu : seuls vos propres fichiers peuvent être lus.", "Dźwięki gry są spakowane w grze, więc można odtwarzać tylko własne pliki.", "Звуки гри запаковані в саму гру, тому відтворити можна лише власні файли.";
+    sound_missing: "That sound file isn't in the mod.", "模组中没有该声音文件。", "模組中沒有該聲音檔案。", "その音声ファイルはMODにありません。", "그 소리 파일이 모드에 없습니다.",
+        "Ese archivo de sonido no está en el mod.", "Этого звукового файла нет в моде.", "Esse arquivo de som não está no mod.", "Αυτό το αρχείο ήχου δεν υπάρχει στο mod.",
+        "Diese Sounddatei ist nicht im Mod.", "Ce fichier son n'est pas dans le mod.", "Ce fichier son n'est pas dans le mod.", "Tego pliku dźwiękowego nie ma w modzie.", "Цього звукового файлу немає в моді.";
+    no_audio_output: "Can't open an audio output device.", "无法打开音频输出设备。", "無法開啟音訊輸出裝置。", "音声出力デバイスを開けません。", "오디오 출력 장치를 열 수 없습니다.",
+        "No se puede abrir un dispositivo de salida de audio.", "Не удаётся открыть устройство вывода звука.", "Não foi possível abrir um dispositivo de saída de áudio.", "Δεν ανοίγει συσκευή εξόδου ήχου.",
+        "Kein Audioausgabegerät verfügbar.", "Impossible d'ouvrir une sortie audio.", "Impossible d'ouvrir une sortie audio.", "Nie można otworzyć urządzenia wyjścia dźwięku.", "Не вдається відкрити пристрій виведення звуку.";
+    editor_filter: "Filter by mod or weapon…", "按模组或武器筛选…", "依模組或武器篩選…", "MOD名や武器名で絞り込み…", "모드 또는 무기로 필터…",
+        "Filtrar por mod o arma…", "Фильтр по моду или оружию…", "Filtrar por mod ou arma…", "Φίλτρο κατά mod ή όπλο…",
+        "Nach Mod oder Waffe filtern…", "Filtrer par mod ou arme…", "Filtrer par mod ou arme…", "Filtruj po modzie lub broni…", "Фільтр за модом або зброєю…";
+    badge_gun: "GUN", "枪械", "槍械", "銃", "총기",
+        "ARMA", "ОРУЖИЕ", "ARMA", "ΟΠΛΟ",
+        "WAFFE", "ARME", "ARME", "BROŃ", "ЗБРОЯ";
+    badge_shield: "SHIELD", "盾牌", "盾牌", "シールド", "방패",
+        "ESCUDO", "ЩИТ", "ESCUDO", "ΑΣΠΙΔΑ",
+        "SCHILD", "BOUCLIER", "BOUCLIER", "TARCZA", "ЩИТ";
+    no_items: "No installed mod has a gun or a shield.", "已安装的模组中没有枪械或盾牌。", "已安裝的模組中沒有槍械或盾牌。", "インストール済みのMODに銃やシールドはありません。", "설치된 모드에 총기나 방패가 없습니다.",
+        "Ningún mod instalado tiene armas o escudos.", "Ни в одном установленном моде нет оружия или щита.", "Nenhum mod instalado tem arma ou escudo.", "Κανένα εγκατεστημένο mod δεν έχει όπλο ή ασπίδα.",
+        "Kein installierter Mod hat eine Waffe oder einen Schild.", "Aucun mod installé n'a d'arme ou de bouclier.", "Aucun mod installé n'a d'arme ou de bouclier.", "Żaden zainstalowany mod nie ma broni ani tarczy.", "Жоден встановлений мод не має зброї чи щита.";
+    nothing_matches: "Nothing matches the filter.", "没有符合筛选条件的项目。", "沒有符合篩選條件的項目。", "条件に合うものはありません。", "필터와 일치하는 항목이 없습니다.",
+        "Nada coincide con el filtro.", "Ничего не подходит под фильтр.", "Nada corresponde ao filtro.", "Τίποτα δεν ταιριάζει με το φίλτρο.",
+        "Nichts passt zum Filter.", "Rien ne correspond au filtre.", "Rien ne correspond au filtre.", "Nic nie pasuje do filtra.", "Нічого не відповідає фільтру.";
+    pick_item: "Pick a gun or a shield on the left.", "在左侧选择枪械或盾牌。", "在左側選擇槍械或盾牌。", "左の一覧から銃かシールドを選んでください。", "왼쪽에서 총기나 방패를 선택하세요.",
+        "Elige un arma o un escudo a la izquierda.", "Выберите оружие или щит слева.", "Escolha uma arma ou um escudo à esquerda.", "Επιλέξτε ένα όπλο ή μια ασπίδα αριστερά.",
+        "Wähle links eine Waffe oder einen Schild.", "Choisissez une arme ou un bouclier à gauche.", "Choisissez une arme ou un bouclier à gauche.", "Wybierz po lewej broń lub tarczę.", "Виберіть зброю або щит ліворуч.";
+    overwritten: "The mod was rebuilt or updated after your last save, so your changes are gone. Saving again keeps the new file as the original.", "上次保存后该模组被重新构建或更新，你的修改已丢失。再次保存时会把新文件当作原始文件。", "上次儲存後該模組被重新建置或更新，你的修改已遺失。再次儲存時會把新檔案當作原始檔案。", "前回の保存後にMODが再ビルドまたは更新されたため、変更は失われました。もう一度保存すると、新しいファイルが元のファイルになります。", "마지막 저장 후 모드가 다시 빌드되거나 업데이트되어 변경 사항이 사라졌습니다. 다시 저장하면 새 파일을 원본으로 유지합니다.",
+        "El mod se recompiló o actualizó después de tu último guardado, así que tus cambios se han perdido. Al guardar de nuevo, el archivo nuevo queda como original.", "После вашего последнего сохранения мод пересобрали или обновили, поэтому ваши изменения пропали. При новом сохранении новый файл станет оригиналом.", "O mod foi recompilado ou atualizado depois do seu último salvamento, então suas alterações se perderam. Salvar de novo mantém o arquivo novo como original.", "Το mod δημιουργήθηκε ξανά ή ενημερώθηκε μετά την τελευταία αποθήκευση, οπότε οι αλλαγές σας χάθηκαν. Με νέα αποθήκευση, το νέο αρχείο γίνεται το πρωτότυπο.",
+        "Der Mod wurde nach deinem letzten Speichern neu gebaut oder aktualisiert, deine Änderungen sind weg. Erneutes Speichern behält die neue Datei als Original.", "Le mod a été regénéré ou mis à jour après votre dernier enregistrement : vos modifications sont perdues. Enregistrer à nouveau garde le nouveau fichier comme original.", "Le mod a été regénéré ou mis à jour après votre dernier enregistrement : vos modifications sont perdues. Enregistrer à nouveau garde le nouveau fichier comme original.", "Mod przebudowano lub zaktualizowano po ostatnim zapisie, więc twoje zmiany przepadły. Ponowny zapis uzna nowy plik za oryginał.", "Після вашого останнього збереження мод перезібрали або оновили, тож ваші зміни зникли. Повторне збереження зробить новий файл оригіналом.";
+    multiplayer: "In multiplayer everyone needs the same files, so share your edited mod with the people you play with.", "多人游戏要求所有人的文件一致，请把修改后的模组分享给一起玩的人。", "多人遊戲要求所有人的檔案一致，請把修改後的模組分享給一起玩的人。", "マルチプレイでは全員が同じファイルを必要とします。編集したMODは一緒に遊ぶ人と共有してください。", "멀티플레이에서는 모두 같은 파일이 필요하므로 편집한 모드를 함께 플레이하는 사람들과 공유하세요.",
+        "En multijugador todos necesitan los mismos archivos, así que comparte tu mod editado con quienes juegues.", "В сетевой игре у всех должны быть одинаковые файлы, поэтому поделитесь изменённым модом с теми, с кем играете.", "No multijogador todos precisam dos mesmos arquivos, então compartilhe o mod editado com quem joga com você.", "Στο multiplayer όλοι χρειάζονται τα ίδια αρχεία, γι' αυτό μοιραστείτε το τροποποιημένο mod με τους συμπαίκτες σας.",
+        "Im Mehrspielermodus braucht jeder dieselben Dateien, teile deinen bearbeiteten Mod also mit deinen Mitspielern.", "En multijoueur, tout le monde doit avoir les mêmes fichiers : partagez votre mod modifié avec vos coéquipiers.", "En multijoueur, tout le monde doit avoir les mêmes fichiers : partagez votre mod modifié avec vos coéquipiers.", "W grze wieloosobowej wszyscy muszą mieć te same pliki, więc udostępnij zmieniony mod współgraczom.", "У мережевій грі всім потрібні однакові файли, тож поділіться зміненим модом із тими, з ким граєте.";
+    shield_card: "SHIELD", "盾牌", "盾牌", "シールド", "방패",
+        "ESCUDO", "ЩИТ", "ESCUDO", "ΑΣΠΙΔΑ",
+        "SCHILD", "BOUCLIER", "BOUCLIER", "TARCZA", "ЩИТ";
+    firepower: "FIREPOWER", "火力", "火力", "火力", "화력",
+        "POTENCIA DE FUEGO", "ОГНЕВАЯ МОЩЬ", "PODER DE FOGO", "ΙΣΧΥΣ ΠΥΡΟΣ",
+        "FEUERKRAFT", "PUISSANCE DE FEU", "PUISSANCE DE FEU", "SIŁA OGNIA", "ВОГНЕВА МІЦЬ";
+    ammo: "AMMO", "弹药", "彈藥", "弾薬", "탄약",
+        "MUNICIÓN", "БОЕПРИПАСЫ", "MUNIÇÃO", "ΠΥΡΟΜΑΧΙΚΑ",
+        "MUNITION", "MUNITIONS", "MUNITIONS", "AMUNICJA", "БОЄПРИПАСИ";
+    handling: "HANDLING", "操控", "操控", "操作性", "조작성",
+        "MANEJO", "УПРАВЛЯЕМОСТЬ", "MANUSEIO", "ΧΕΙΡΙΣΜΟΣ",
+        "HANDHABUNG", "MANIABILITÉ", "MANIABILITÉ", "OBSŁUGA", "КЕРОВАНІСТЬ";
+    fire_control_card: "FIRE CONTROL", "射击控制", "射擊控制", "射撃管制", "사격 제어",
+        "CONTROL DE TIRO", "УПРАВЛЕНИЕ ОГНЁМ", "CONTROLE DE TIRO", "ΕΛΕΓΧΟΣ ΒΟΛΗΣ",
+        "FEUERLEITUNG", "CONDUITE DE TIR", "CONDUITE DE TIR", "KONTROLA OGNIA", "КЕРУВАННЯ ВОГНЕМ";
+    calibre: "Calibre", "口径", "口徑", "口径表示", "구경",
+        "Calibre", "Калибр", "Calibre", "Διαμέτρημα",
+        "Kaliber", "Calibre", "Calibre", "Kaliber", "Калібр";
+    calibre_help: "What the LORE HUD shows for this gun: 57 shows 57mm, or type up to 8 characters such as .50 CAL. Game version 0.7.8 or newer; without it the HUD shows 36mm.", "LORE 平视显示器上显示的口径：输入 57 显示 57mm，或输入最多 8 个字符，如 .50 CAL。需要游戏版本 0.7.8 或更新；留空则显示 36mm。", "LORE 抬頭顯示器上顯示的口徑：輸入 57 顯示 57mm，或輸入最多 8 個字元，如 .50 CAL。需要遊戲版本 0.7.8 或更新；留空則顯示 36mm。", "LORE HUD に表示される口径。57 なら 57mm、または .50 CAL のように最大8文字。ゲームバージョン 0.7.8 以降が必要。空欄なら 36mm と表示されます。", "LORE HUD에 표시되는 구경입니다. 57을 입력하면 57mm로 표시되며, .50 CAL처럼 최대 8자의 문자를 입력할 수 있습니다. 게임 버전 0.7.8 이상이 필요하며, 없으면 HUD에 36mm로 표시됩니다.",
+        "Lo que muestra el HUD LORE para esta arma: 57 muestra 57mm, o escribe hasta 8 caracteres como .50 CAL. Versión 0.7.8 del juego o posterior; sin él el HUD muestra 36mm.", "Что показывает HUD LORE для этого оружия: 57 даёт 57mm, или введите до 8 символов, например .50 CAL. Нужна версия игры 0.7.8 или новее; без значения HUD показывает 36mm.", "O que o HUD LORE mostra para esta arma: 57 exibe 57mm, ou digite até 8 caracteres, como .50 CAL. Versão 0.7.8 do jogo ou mais recente; sem isso o HUD mostra 36mm.", "Τι δείχνει το LORE HUD για αυτό το όπλο: το 57 δείχνει 57mm, ή γράψτε έως 8 χαρακτήρες, π.χ. .50 CAL. Έκδοση παιχνιδιού 0.7.8 ή νεότερη· χωρίς τιμή το HUD δείχνει 36mm.",
+        "Was das LORE-HUD für diese Waffe zeigt: 57 zeigt 57mm, oder gib bis zu 8 Zeichen ein, etwa .50 CAL. Ab Spielversion 0.7.8; ohne Angabe zeigt das HUD 36mm.", "Ce que le HUD LORE affiche pour cette arme : 57 affiche 57mm, ou saisissez jusqu'à 8 caractères comme .50 CAL. Version 0.7.8 ou plus récente ; sans valeur, le HUD affiche 36mm.", "Ce que le HUD LORE affiche pour cette arme : 57 affiche 57mm, ou saisissez jusqu'à 8 caractères comme .50 CAL. Version 0.7.8 ou plus récente; sans valeur, le HUD affiche 36mm.", "Co pokazuje HUD LORE dla tej broni: 57 daje 57mm, albo wpisz do 8 znaków, np. .50 CAL. Gra 0.7.8 lub nowsza; bez wartości HUD pokazuje 36mm.", "Що показує HUD LORE для цієї зброї: 57 дає 57mm, або введіть до 8 символів, наприклад .50 CAL. Потрібна версія гри 0.7.8 або новіша; без значення HUD показує 36mm.";
+    positioning_card: "POSITIONING", "持握位置", "持握位置", "構え位置", "파지 위치",
+        "POSICIÓN", "ПОЛОЖЕНИЕ", "POSICIONAMENTO", "ΤΟΠΟΘΕΤΗΣΗ",
+        "HALTUNG", "PRISE EN MAIN", "PRISE EN MAIN", "POZYCJONOWANIE", "РОЗТАШУВАННЯ";
+    positioning_note: "Where the hands and the butt go on a two-handed gun, in the model's units. Leave a point at default and the game holds the gun the way the Type 87 Support is held. Needs game version 0.7.8 for two_palm and the butt to take effect.", "双手枪械上双手与枪托的位置，单位与模型一致。保持默认时，游戏按 87 式支援炮的持握方式持枪。two_palm 和枪托需要游戏版本 0.7.8。", "雙手槍械上雙手與槍托的位置，單位與模型一致。保持預設時，遊戲依 87 式支援炮的持握方式持槍。two_palm 和槍托需要遊戲版本 0.7.8。", "両手持ちの銃で、手と銃床が来る位置（モデルの単位）。既定のままなら、87式支援砲と同じ持ち方になります。two_palm と銃床にはゲームバージョン 0.7.8 が必要です。", "양손 총기에서 손과 개머리판이 놓이는 위치(모델 단위)입니다. 기본값으로 두면 게임은 87식 지원포처럼 총을 듭니다. two_palm과 개머리판이 적용되려면 게임 버전 0.7.8이 필요합니다.",
+        "Dónde van las manos y la culata en un arma a dos manos, en unidades del modelo. Si dejas un punto por defecto, el juego sostiene el arma como el Type 87 Support. two_palm y la culata requieren la versión 0.7.8 del juego.", "Где находятся руки и приклад на двуручном оружии, в единицах модели. Если оставить точку по умолчанию, игра держит оружие так же, как Type 87 Support. Для two_palm и приклада нужна версия игры 0.7.8.", "Onde ficam as mãos e a coronha em uma arma de duas mãos, nas unidades do modelo. Deixando um ponto no padrão, o jogo segura a arma como o Type 87 Support. two_palm e a coronha exigem a versão 0.7.8 do jogo.", "Πού μπαίνουν τα χέρια και ο υποκόπανος σε όπλο δύο χεριών, στις μονάδες του μοντέλου. Με την προεπιλογή, το παιχνίδι κρατά το όπλο όπως το Type 87 Support. Το two_palm και ο υποκόπανος απαιτούν έκδοση 0.7.8.",
+        "Wo Hände und Kolben bei einer zweihändigen Waffe liegen, in Modelleinheiten. Mit Standardwert hält das Spiel die Waffe wie den Type 87 Support. two_palm und Kolben benötigen Spielversion 0.7.8.", "Position des mains et de la crosse sur une arme à deux mains, en unités du modèle. Par défaut, le jeu tient l'arme comme le Type 87 Support. two_palm et la crosse nécessitent la version 0.7.8.", "Position des mains et de la crosse sur une arme à deux mains, en unités du modèle. Par défaut, le jeu tient l'arme comme le Type 87 Support. two_palm et la crosse nécessitent la version 0.7.8.", "Gdzie na broni dwuręcznej trafiają dłonie i kolba, w jednostkach modelu. Przy wartości domyślnej gra trzyma broń jak Type 87 Support. two_palm i kolba wymagają gry 0.7.8.", "Де на дворучній зброї розташовані руки й приклад, в одиницях моделі. Якщо лишити типову точку, гра тримає зброю як Type 87 Support. Для two_palm і приклада потрібна версія 0.7.8.";
+    point_two_palm: "Left palm", "左掌", "左掌", "左手のひら", "왼손바닥",
+        "Palma izquierda", "Левая ладонь", "Palma esquerda", "Αριστερή παλάμη",
+        "Linke Handfläche", "Paume gauche", "Paume gauche", "Lewa dłoń (spód)", "Ліва долоня";
+    point_two_palm_help: "two_palm: where the left palm meets the gun's underside. Used before the support point.", "two_palm：左掌接触枪身下侧的位置，优先于支撑点使用。", "two_palm：左掌接觸槍身下側的位置，優先於支撐點使用。", "two_palm：左手のひらが銃の下面に触れる位置。支持点より先に使われます。", "two_palm: 왼손바닥이 총기 아래쪽에 닿는 위치입니다. 지지점보다 먼저 사용됩니다.",
+        "two_palm: donde la palma izquierda toca la parte inferior del arma. Se usa antes que el punto de apoyo.", "two_palm: где левая ладонь касается нижней части оружия. Имеет приоритет над точкой опоры.", "two_palm: onde a palma esquerda encontra a parte de baixo da arma. Tem prioridade sobre o ponto de apoio.", "two_palm: όπου η αριστερή παλάμη ακουμπά το κάτω μέρος του όπλου. Χρησιμοποιείται πριν από το σημείο στήριξης.",
+        "two_palm: wo die linke Handfläche die Unterseite der Waffe berührt. Hat Vorrang vor dem Stützpunkt.", "two_palm : là où la paume gauche touche le dessous de l'arme. Prioritaire sur le point d'appui.", "two_palm : là où la paume gauche touche le dessous de l'arme. Prioritaire sur le point d'appui.", "two_palm: miejsce, gdzie lewa dłoń dotyka spodu broni. Używane przed punktem podparcia.", "two_palm: де ліва долоня торкається низу зброї. Має пріоритет над точкою опори.";
+    point_two_support: "Left hand", "左手", "左手", "左手", "왼손",
+        "Mano izquierda", "Левая рука", "Mão esquerda", "Αριστερό χέρι",
+        "Linke Hand", "Main gauche", "Main gauche", "Lewa ręka", "Ліва рука";
+    point_two_support_help: "two_support: the left hand's place under the gun.", "two_support：左手在枪身下方的位置。", "two_support：左手在槍身下方的位置。", "two_support：銃の下での左手の位置。", "two_support: 총기 아래에서 왼손이 놓이는 위치입니다.",
+        "two_support: el lugar de la mano izquierda bajo el arma.", "two_support: место левой руки под оружием.", "two_support: o lugar da mão esquerda sob a arma.", "two_support: η θέση του αριστερού χεριού κάτω από το όπλο.",
+        "two_support: Platz der linken Hand unter der Waffe.", "two_support : la place de la main gauche sous l'arme.", "two_support : la place de la main gauche sous l'arme.", "two_support: miejsce lewej ręki pod bronią.", "two_support: місце лівої руки під зброєю.";
+    point_two_butt: "Butt", "枪托", "槍托", "銃床", "개머리판",
+        "Culata", "Приклад", "Coronha", "Υποκόπανος",
+        "Kolben", "Crosse", "Crosse", "Kolba", "Приклад";
+    point_two_butt_help: "two_butt: the middle of the butt. It moves the whole hold: a higher butt holds the gun lower, a butt further back holds it further forward.", "two_butt：枪托中心。它会移动整个持握：枪托越高，枪越低；枪托越靠后，枪越靠前。", "two_butt：槍托中心。它會移動整個持握：槍托越高，槍越低；槍托越靠後，槍越靠前。", "two_butt：銃床の中心。持ち方全体が動きます。高くすると銃は低く、後ろにすると前に出ます。", "two_butt: 개머리판의 중앙입니다. 파지 전체가 움직입니다. 개머리판이 높을수록 총이 낮아지고, 뒤로 갈수록 총이 앞으로 나옵니다.",
+        "two_butt: el centro de la culata. Mueve todo el agarre: una culata más alta baja el arma; una más atrás la adelanta.", "two_butt: середина приклада. Сдвигает всю стойку: чем выше приклад, тем ниже оружие; чем дальше назад, тем дальше вперёд оружие.", "two_butt: o meio da coronha. Move toda a empunhadura: coronha mais alta abaixa a arma; mais para trás leva a arma à frente.", "two_butt: το μέσο του υποκόπανου. Μετακινεί όλο το κράτημα: ψηλότερος υποκόπανος κατεβάζει το όπλο, πιο πίσω το φέρνει πιο μπροστά.",
+        "two_butt: die Mitte des Kolbens. Verschiebt die ganze Haltung: höherer Kolben senkt die Waffe, weiter hinten hält sie weiter vorn.", "two_butt : le milieu de la crosse. Déplace toute la prise : plus la crosse est haute, plus l'arme est basse ; plus elle est reculée, plus l'arme est avancée.", "two_butt : le milieu de la crosse. Déplace toute la prise : plus la crosse est haute, plus l'arme est basse; plus elle est reculée, plus l'arme est avancée.", "two_butt: środek kolby. Przesuwa cały chwyt: wyższa kolba obniża broń, bardziej cofnięta wysuwa ją do przodu.", "two_butt: середина приклада. Зміщує весь хват: вищий приклад опускає зброю, відсунутий назад — виносить її вперед.";
+    sounds_card: "SOUNDS", "音效", "音效", "サウンド", "사운드",
+        "SONIDOS", "ЗВУКИ", "SONS", "ΗΧΟΙ",
+        "SOUNDS", "SONS", "SONS", "DŹWIĘKI", "ЗВУКИ";
+    save_item_hover: "Write the changes into the mod", "将修改写入模组", "將修改寫入模組", "変更をMODに書き込みます", "변경 사항을 모드에 씁니다",
+        "Escribir los cambios en el mod", "Записать изменения в мод", "Gravar as alterações no mod", "Εγγραφή των αλλαγών στο mod",
+        "Änderungen in den Mod schreiben", "Écrire les modifications dans le mod", "Écrire les modifications dans le mod", "Zapisz zmiany w modzie", "Записати зміни в мод";
+    discard: "Discard changes", "放弃修改", "捨棄修改", "変更を破棄", "변경 사항 버리기",
+        "Descartar cambios", "Отменить изменения", "Descartar alterações", "Απόρριψη αλλαγών",
+        "Änderungen verwerfen", "Annuler les modifications", "Annuler les modifications", "Odrzuć zmiany", "Відкинути зміни";
+    restore: "Restore original", "恢复原始文件", "復原原始檔案", "オリジナルに戻す", "원본 복원",
+        "Restaurar original", "Восстановить оригинал", "Restaurar original", "Επαναφορά πρωτοτύπου",
+        "Original wiederherstellen", "Restaurer l'original", "Restaurer l'original", "Przywróć oryginał", "Відновити оригінал";
+    restore_hover: "Put the file back as it was before your first save, or at your new default", "将文件恢复到首次保存之前的状态，或你设定的新默认值", "將檔案復原到首次儲存之前的狀態，或你設定的新預設值", "最初に保存する前の状態、または新しいデフォルトにファイルを戻します", "처음 저장하기 전 상태 또는 새 기본값으로 파일을 되돌립니다",
+        "Dejar el archivo como estaba antes del primer guardado, o en tu nuevo valor por defecto", "Вернуть файл к состоянию до первого сохранения или к вашему новому значению по умолчанию", "Deixar o arquivo como antes do primeiro salvamento, ou no seu novo padrão", "Επαναφορά του αρχείου όπως ήταν πριν την πρώτη αποθήκευση ή στη νέα σας προεπιλογή",
+        "Die Datei auf den Stand vor dem ersten Speichern oder auf deinen neuen Standard zurücksetzen", "Remettre le fichier tel qu'avant votre premier enregistrement, ou à votre nouvelle valeur par défaut", "Remettre le fichier tel qu'avant votre premier enregistrement, ou à votre nouvelle valeur par défaut", "Przywróć plik do stanu sprzed pierwszego zapisu lub do nowej wartości domyślnej", "Повернути файл до стану перед першим збереженням або до нового типового значення";
+    overwrite_defaults: "Overwrite defaults", "覆盖默认值", "覆蓋預設值", "デフォルトを上書き", "기본값 덮어쓰기",
+        "Sobrescribir predeterminados", "Перезаписать значения по умолчанию", "Sobrescrever padrões", "Αντικατάσταση προεπιλογών",
+        "Standardwerte überschreiben", "Remplacer les valeurs par défaut", "Remplacer les valeurs par défaut", "Nadpisz domyślne", "Перезаписати типові";
+    overwrite_hover: "Save your modified values as the new default for Restore original", "将修改后的数值保存为新的默认值，供“恢复原始文件”使用", "將修改後的數值儲存為新的預設值，供「復原原始檔案」使用", "変更した値を「オリジナルに戻す」で使う新しいデフォルトとして保存します", "수정한 값을 '원본 복원'의 새 기본값으로 저장합니다",
+        "Guardar tus valores como el nuevo predeterminado de Restaurar original", "Сохранить ваши значения как новые значения по умолчанию для «Восстановить оригинал»", "Salvar seus valores como o novo padrão de Restaurar original", "Αποθήκευση των τιμών σας ως νέας προεπιλογής για την Επαναφορά πρωτοτύπου",
+        "Deine Werte als neuen Standard für „Original wiederherstellen“ speichern", "Enregistrer vos valeurs comme nouvelle référence pour Restaurer l'original", "Enregistrer vos valeurs comme nouvelle référence pour Restaurer l'original", "Zapisz twoje wartości jako nowe domyślne dla „Przywróć oryginał”", "Зберегти ваші значення як нові типові для «Відновити оригінал»";
+    overwrite_warning: "This saves your modified values as the new default. From now on, Restore original brings back these values instead of the ones from before your edits. Settings marked “default” still use the game's own values.", "这会将你修改后的数值保存为新的默认值。今后“恢复原始文件”会恢复到这些数值，而不是修改前的数值。标记为“默认”的设置仍使用游戏自带的数值。", "這會將你修改後的數值儲存為新的預設值。今後「復原原始檔案」會復原到這些數值，而不是修改前的數值。標記為「預設」的設定仍使用遊戲內建的數值。", "変更した値を新しいデフォルトとして保存します。今後「オリジナルに戻す」では、編集前の値ではなくこの値に戻ります。「デフォルト」と表示される設定は、引き続きゲーム本来の値を使います。", "수정한 값을 새 기본값으로 저장합니다. 이제부터 '원본 복원'은 수정 전 값이 아닌 이 값으로 되돌립니다. '기본'으로 표시된 설정은 계속 게임 자체 값을 사용합니다.",
+        "Esto guarda tus valores como los nuevos predeterminados. A partir de ahora, Restaurar original recupera estos valores en lugar de los anteriores a tus ediciones. Los ajustes marcados como «por defecto» siguen usando los valores del juego.", "Ваши значения будут сохранены как новые значения по умолчанию. Теперь «Восстановить оригинал» будет возвращать их, а не значения до ваших правок. Параметры с пометкой «по умолчанию» по-прежнему используют значения игры.", "Isto salva seus valores como o novo padrão. A partir de agora, Restaurar original recupera estes valores em vez dos anteriores às suas edições. Ajustes marcados como “padrão” continuam usando os valores do jogo.", "Οι τιμές σας αποθηκεύονται ως νέα προεπιλογή. Από εδώ και πέρα η Επαναφορά πρωτοτύπου φέρνει αυτές και όχι τις τιμές πριν από τις αλλαγές σας. Όσες ρυθμίσεις λένε «προεπιλογή» χρησιμοποιούν ακόμη τις τιμές του παιχνιδιού.",
+        "Deine Werte werden als neuer Standard gespeichert. Ab jetzt stellt „Original wiederherstellen“ diese Werte her statt derjenigen vor deinen Änderungen. Mit „Standard“ markierte Einstellungen nutzen weiter die Spielwerte.", "Vos valeurs deviennent la nouvelle référence. Désormais, Restaurer l'original rétablit ces valeurs et non celles d'avant vos modifications. Les réglages marqués « par défaut » utilisent toujours les valeurs du jeu.", "Vos valeurs deviennent la nouvelle référence. Désormais, Restaurer l'original rétablit ces valeurs et non celles d'avant vos modifications. Les réglages marqués « par défaut » utilisent toujours les valeurs du jeu.", "Twoje wartości staną się nowymi domyślnymi. Od teraz „Przywróć oryginał” przywraca je zamiast wartości sprzed edycji. Ustawienia oznaczone jako „domyślne” nadal używają wartości gry.", "Ваші значення стануть новими типовими. Відтепер «Відновити оригінал» повертає їх, а не значення до ваших правок. Параметри з позначкою «типово» й далі використовують значення гри.";
+    restore_warning: "Your changes to this item are discarded, saved or not, and so are the sounds you added to it.", "你对此项目所做的修改（无论是否已保存）以及为它添加的音效都将被丢弃。", "你對此項目所做的修改（無論是否已儲存）以及為它加入的音效都將被捨棄。", "このアイテムへの変更は、保存済みかどうかに関係なく破棄され、追加したサウンドも削除されます。", "이 항목에 대한 변경 사항(저장 여부와 관계없이)과 추가한 사운드가 모두 버려집니다.",
+        "Se descartan tus cambios en este elemento, guardados o no, y también los sonidos que le añadiste.", "Ваши изменения этого предмета будут отменены, сохранённые или нет, как и добавленные вами звуки.", "Suas alterações neste item são descartadas, salvas ou não, assim como os sons que você adicionou.", "Οι αλλαγές σας σε αυτό το στοιχείο απορρίπτονται, αποθηκευμένες ή μη, όπως και οι ήχοι που προσθέσατε.",
+        "Deine Änderungen an diesem Gegenstand werden verworfen, gespeichert oder nicht, ebenso die hinzugefügten Sounds.", "Vos modifications de cet objet sont annulées, enregistrées ou non, ainsi que les sons ajoutés.", "Vos modifications de cet objet sont annulées, enregistrées ou non, ainsi que les sons ajoutés.", "Twoje zmiany tego przedmiotu zostaną odrzucone, zapisane i niezapisane, podobnie jak dodane dźwięki.", "Ваші зміни цього предмета буде відкинуто, збережені чи ні, як і додані вами звуки.";
+    cannot_be_undone: "This can't be undone.", "此操作无法撤销。", "此操作無法復原。", "この操作は元に戻せません。", "이 작업은 되돌릴 수 없습니다.",
+        "Esto no se puede deshacer.", "Это действие нельзя отменить.", "Isso não pode ser desfeito.", "Η ενέργεια δεν αναιρείται.",
+        "Das kann nicht rückgängig gemacht werden.", "Cette action est irréversible.", "Cette action est irréversible.", "Tej operacji nie można cofnąć.", "Цю дію не можна скасувати.";
+    edited_by_you: "edited by you", "已由你修改", "已由你修改", "編集済み", "직접 편집함",
+        "editado por ti", "изменено вами", "editado por você", "το επεξεργαστήκατε",
+        "von dir bearbeitet", "modifié par vous", "modifié par vous", "zmienione przez ciebie", "змінено вами";
+    name_hint: "Name shown in the hangar", "机库中显示的名称", "機庫中顯示的名稱", "格納庫に表示される名前", "격납고에 표시되는 이름",
+        "Nombre que se muestra en el hangar", "Название, показываемое в ангаре", "Nome exibido no hangar", "Όνομα που εμφανίζεται στο υπόστεγο",
+        "Name, der im Hangar angezeigt wird", "Nom affiché dans le hangar", "Nom affiché dans le hangar", "Nazwa pokazywana w hangarze", "Назва, що показується в ангарі";
+    about_hint: "One line for the hangar", "机库中显示的一行说明", "機庫中顯示的一行說明", "格納庫に表示される一行の説明", "격납고에 표시되는 한 줄 설명",
+        "Una línea para el hangar", "Одна строка для ангара", "Uma linha para o hangar", "Μία γραμμή για το υπόστεγο",
+        "Eine Zeile für den Hangar", "Une ligne pour le hangar", "Une ligne pour le hangar", "Jedna linijka do hangaru", "Один рядок для ангара";
+    author: "Author", "作者", "作者", "作者", "제작자",
+        "Autor", "Автор", "Autor", "Δημιουργός",
+        "Autor", "Auteur", "Auteur", "Autor", "Автор";
+    author_hint: "Who made the mod", "模组作者", "模組作者", "このMODの作者", "모드를 만든 사람",
+        "Quién hizo el mod", "Кто сделал мод", "Quem fez o mod", "Ποιος έφτιαξε το mod",
+        "Wer den Mod gemacht hat", "Qui a créé le mod", "Qui a créé le mod", "Kto zrobił moda", "Хто зробив мод";
+    author_hover: "For the whole mod. Saved into its mod.json.", "适用于整个模组，保存在其 mod.json 中。", "適用於整個模組，儲存在其 mod.json 中。", "MOD全体の設定です。mod.json に保存されます。", "모드 전체에 적용됩니다. mod.json에 저장됩니다.",
+        "Para todo el mod. Se guarda en su mod.json.", "Для всего мода. Сохраняется в его mod.json.", "Para o mod inteiro. Salvo no mod.json dele.", "Για όλο το mod. Αποθηκεύεται στο mod.json του.",
+        "Für den ganzen Mod. Wird in seiner mod.json gespeichert.", "Pour tout le mod. Enregistré dans son mod.json.", "Pour tout le mod. Enregistré dans son mod.json.", "Dla całego moda. Zapisywane w jego mod.json.", "Для всього мода. Зберігається в його mod.json.";
+    rounds_a_minute: "ROUNDS A MINUTE", "每分钟射速", "每分鐘射速", "毎分発射数", "분당 발사 수",
+        "DISPAROS POR MINUTO", "ВЫСТРЕЛОВ В МИНУТУ", "TIROS POR MINUTO", "ΒΟΛΕΣ ΑΝΑ ΛΕΠΤΟ",
+        "SCHUSS PRO MINUTE", "COUPS PAR MINUTE", "COUPS PAR MINUTE", "STRZAŁY NA MINUTĘ", "ПОСТРІЛІВ ЗА ХВИЛИНУ";
+    damage_per_shot: "DAMAGE PER SHOT", "单发伤害", "單發傷害", "1発のダメージ", "발당 피해량",
+        "DAÑO POR DISPARO", "УРОН ЗА ВЫСТРЕЛ", "DANO POR TIRO", "ΖΗΜΙΑ ΑΝΑ ΒΟΛΗ",
+        "SCHADEN PRO SCHUSS", "DÉGÂTS PAR TIR", "DÉGÂTS PAR TIR", "OBRAŻENIA / STRZAŁ", "ШКОДА ЗА ПОСТРІЛ";
+    damage_per_second: "DAMAGE PER SECOND", "每秒伤害", "每秒傷害", "毎秒ダメージ", "초당 피해량",
+        "DAÑO POR SEGUNDO", "УРОН В СЕКУНДУ", "DANO POR SEGUNDO", "ΖΗΜΙΑ ΑΝΑ ΔΕΥΤ.",
+        "SCHADEN PRO SEKUNDE", "DÉGÂTS PAR SECONDE", "DÉGÂTS PAR SECONDE", "OBRAŻENIA / SEK.", "ШКОДА ЗА СЕКУНДУ";
+    balance_score: "BALANCE SCORE", "平衡评分", "平衡評分", "バランス評価", "밸런스 점수",
+        "EQUILIBRIO", "ОЦЕНКА БАЛАНСА", "EQUILÍBRIO", "ΒΑΘΜΟΣ ΙΣΟΡΡΟΠΙΑΣ",
+        "BALANCEWERTUNG", "ÉQUILIBRAGE", "ÉQUILIBRAGE", "OCENA BALANSU", "ОЦІНКА БАЛАНСУ";
+    band_weak: "Weak", "偏弱", "偏弱", "弱い", "약함",
+        "Débil", "Слабое", "Fraco", "Αδύναμο",
+        "Schwach", "Faible", "Faible", "Słaba", "Слабка";
+    band_stock: "Stock-like", "接近原版", "接近原版", "標準並み", "기본에 가까움",
+        "Como el original", "Как в игре", "Como o original", "Όπως του παιχνιδιού",
+        "Wie im Spiel", "Comme l'origine", "Comme l'origine", "Jak w grze", "Як у грі";
+    band_strong: "Strong", "偏强", "偏強", "強い", "강함",
+        "Fuerte", "Сильное", "Forte", "Ισχυρό",
+        "Stark", "Fort", "Fort", "Silna", "Сильна";
+    band_very_strong: "Very strong", "很强", "很強", "とても強い", "매우 강함",
+        "Muy fuerte", "Очень сильное", "Muito forte", "Πολύ ισχυρό",
+        "Sehr stark", "Très fort", "Très fort", "Bardzo silna", "Дуже сильна";
+    band_overpowered: "Overpowered", "过强", "過強", "強すぎる", "지나치게 강함",
+        "Excesivo", "Чрезмерно сильное", "Apelão", "Υπερβολικά ισχυρό",
+        "Übermächtig", "Surpuissant", "Surpuissant", "Przesadzona", "Надмірно сильна";
+    score_help: "0 to 10. The game's own gun or shield of the same kind is 5. This is the manager's estimate, not a game number.", "0 到 10 分。游戏自带的同类枪或盾为 5 分。这是管理器的估算，并非游戏数值。", "0 到 10 分。遊戲內建的同類槍或盾為 5 分。這是管理器的估算，並非遊戲數值。", "0〜10。ゲーム標準の同じ種類の銃や盾が5です。マネージャーによる目安で、ゲームの数値ではありません。", "0에서 10까지. 같은 종류의 게임 기본 총기나 방패는 5입니다. 이는 매니저의 추정치이며 게임 수치가 아닙니다.",
+        "De 0 a 10. El arma o escudo propio del juego del mismo tipo es un 5. Es una estimación del gestor, no un número del juego.", "От 0 до 10. Стандартное оружие или щит игры того же типа — это 5. Это оценка менеджера, а не число из игры.", "De 0 a 10. A arma ou o escudo do próprio jogo do mesmo tipo vale 5. É uma estimativa do gerenciador, não um número do jogo.", "Από 0 έως 10. Το όπλο ή η ασπίδα του ίδιου τύπου από το παιχνίδι είναι 5. Είναι εκτίμηση του διαχειριστή, όχι τιμή του παιχνιδιού.",
+        "0 bis 10. Die spieleigene Waffe oder der Schild derselben Art ist eine 5. Das ist die Schätzung des Managers, keine Zahl des Spiels.", "De 0 à 10. L'arme ou le bouclier du jeu de même type vaut 5. C'est une estimation du gestionnaire, pas une valeur du jeu.", "De 0 à 10. L'arme ou le bouclier du jeu de même type vaut 5. C'est une estimation du gestionnaire, pas une valeur du jeu.", "Od 0 do 10. Broń lub tarcza z gry tego samego rodzaju to 5. To ocena menedżera, nie liczba z gry.", "Від 0 до 10. Зброя чи щит гри того самого типу — це 5. Це оцінка менеджера, а не число з гри.";
+    reset: "Reset", "重置", "重設", "リセット", "초기화",
+        "Restablecer", "Сбросить", "Redefinir", "Επαναφορά",
+        "Zurücksetzen", "Réinitialiser", "Réinitialiser", "Resetuj", "Скинути";
+    reset_hover: "Leave this to the game", "交给游戏决定", "交給遊戲決定", "ゲームの既定値に任せます", "게임에 맡깁니다",
+        "Dejar que decida el juego", "Оставить на усмотрение игры", "Deixar por conta do jogo", "Να το αποφασίζει το παιχνίδι",
+        "Dem Spiel überlassen", "Laisser le jeu décider", "Laisser le jeu décider", "Zostaw to grze", "Залишити на розсуд гри";
+    default_value: "default", "默认", "預設", "既定", "기본",
+        "por defecto", "по умолчанию", "padrão", "προεπιλογή",
+        "Standard", "par défaut", "par défaut", "domyślne", "типово";
+    outside_range: "Outside the allowed range", "超出允许范围", "超出允許範圍", "許可された範囲外です", "허용 범위를 벗어났습니다",
+        "Fuera del rango permitido", "Вне допустимого диапазона", "Fora do intervalo permitido", "Εκτός επιτρεπτού εύρους",
+        "Außerhalb des erlaubten Bereichs", "Hors de la plage autorisée", "Hors de la plage autorisée", "Poza dozwolonym zakresem", "Поза допустимим діапазоном";
+    rounds_a_minute_help: "Rounds a minute.", "每分钟发射的弹数。", "每分鐘發射的彈數。", "1分あたりの発射数。", "분당 발사 수.",
+        "Disparos por minuto.", "Выстрелов в минуту.", "Tiros por minuto.", "Βολές ανά λεπτό.",
+        "Schuss pro Minute.", "Coups par minute.", "Coups par minute.", "Strzały na minutę.", "Пострілів за хвилину.";
+    input_unit: "Input unit", "输入单位", "輸入單位", "入力単位", "입력 단위",
+        "Unidad de entrada", "Единица ввода", "Unidade de entrada", "Μονάδα εισαγωγής",
+        "Eingabeeinheit", "Unité de saisie", "Unité de saisie", "Jednostka", "Одиниця введення";
+    input_unit_hover: "The unit you type the fire rate in. The file always holds rounds a second.", "输入射速时使用的单位。文件中始终以每秒发数保存。", "輸入射速時使用的單位。檔案中一律以每秒發數儲存。", "発射速度を入力する単位です。ファイルには常に毎秒の値が保存されます。", "발사 속도를 입력할 단위입니다. 파일에는 항상 초당 발사 수로 저장됩니다.",
+        "La unidad en la que escribes la cadencia. El archivo siempre guarda disparos por segundo.", "Единица, в которой вы вводите скорострельность. В файле всегда хранятся выстрелы в секунду.", "A unidade em que você digita a cadência. O arquivo sempre guarda tiros por segundo.", "Η μονάδα στην οποία πληκτρολογείτε τον ρυθμό βολής. Το αρχείο κρατά πάντα βολές ανά δευτερόλεπτο.",
+        "Die Einheit, in der du die Feuerrate eingibst. Die Datei speichert immer Schuss pro Sekunde.", "L'unité de saisie de la cadence. Le fichier contient toujours des coups par seconde.", "L'unité de saisie de la cadence. Le fichier contient toujours des coups par seconde.", "Jednostka, w której wpisujesz szybkostrzelność. Plik zawsze przechowuje strzały na sekundę.", "Одиниця, в якій ви вводите скорострільність. У файлі завжди постріли за секунду.";
+    per_second: "per second", "每秒", "每秒", "毎秒", "초당",
+        "por segundo", "в секунду", "por segundo", "ανά δευτερόλεπτο",
+        "pro Sekunde", "par seconde", "par seconde", "na sekundę", "за секунду";
+    held_with: "Held with", "持握方式", "持握方式", "持ち方", "파지 방식",
+        "Se sostiene con", "Хват", "Empunhada com", "Κράτημα με",
+        "Haltung", "Tenue", "Tenue", "Chwyt", "Хват";
+    one_hand: "One hand", "单手", "單手", "片手", "한 손",
+        "Una mano", "Одна рука", "Uma mão", "Ένα χέρι",
+        "Eine Hand", "Une main", "Une main", "Jedna ręka", "Одна рука";
+    two_hands: "Two hands", "双手", "雙手", "両手", "양손",
+        "Dos manos", "Две руки", "Duas mãos", "Δύο χέρια",
+        "Zwei Hände", "Deux mains", "Deux mains", "Dwie ręce", "Дві руки";
+    two_hand_note: "Scope on the right mouse button. Numbers you haven't set take the two-handed defaults.", "右键开镜。未设置的数值采用双手武器默认值。", "右鍵開鏡。未設定的數值採用雙手武器預設值。", "右クリックでスコープ。未設定の値は両手持ちの既定値になります。", "오른쪽 마우스 버튼으로 조준경을 봅니다. 설정하지 않은 값은 양손 기본값을 사용합니다.",
+        "Mira con el botón derecho. Los números que no definas toman los valores de dos manos.", "Прицел на правой кнопке мыши. Незаданные значения берутся по умолчанию для двуручного.", "Luneta no botão direito. Os números que você não definir usam os padrões de duas mãos.", "Διόπτρα με το δεξί κουμπί. Όσοι αριθμοί δεν οριστούν παίρνουν τις προεπιλογές δύο χεριών.",
+        "Zielfernrohr auf der rechten Maustaste. Nicht gesetzte Werte nehmen die Zweihand-Standards.", "Visée au clic droit. Les valeurs non définies prennent celles à deux mains.", "Visée au clic droit. Les valeurs non définies prennent celles à deux mains.", "Celownik pod prawym przyciskiem myszy. Nieustawione wartości przyjmują domyślne dla broni dwuręcznej.", "Приціл на правій кнопці миші. Незадані значення беруться як для дворучної.";
+    one_hand_note: "Numbers you haven't set take the one-handed defaults.", "未设置的数值采用单手武器默认值。", "未設定的數值採用單手武器預設值。", "未設定の値は片手持ちの既定値になります。", "설정하지 않은 값은 한 손 기본값을 사용합니다.",
+        "Los números que no definas toman los valores de una mano.", "Незаданные значения берутся по умолчанию для одноручного.", "Os números que você não definir usam os padrões de uma mão.", "Όσοι αριθμοί δεν οριστούν παίρνουν τις προεπιλογές ενός χεριού.",
+        "Nicht gesetzte Werte nehmen die Einhand-Standards.", "Les valeurs non définies prennent celles à une main.", "Les valeurs non définies prennent celles à une main.", "Nieustawione wartości przyjmują domyślne dla broni jednoręcznej.", "Незадані значення беруться як для одноручної.";
+    no_second_hand: "This mod doesn't say where the left hand and the shoulder butt go. Check how it looks in the game.", "此模组未指定左手和枪托抵肩的位置。请在游戏中检查外观。", "此模組未指定左手和槍托抵肩的位置。請在遊戲中檢查外觀。", "このMODは左手と銃床の位置を指定していません。ゲーム内で見た目を確認してください。", "이 모드는 왼손과 개머리판이 닿는 위치를 지정하지 않았습니다. 게임에서 어떻게 보이는지 확인하세요.",
+        "Este mod no indica dónde van la mano izquierda y la culata. Comprueba cómo se ve en el juego.", "В этом моде не указано, где левая рука и приклад. Проверьте, как это выглядит в игре.", "Este mod não informa onde ficam a mão esquerda e a coronha. Confira a aparência no jogo.", "Αυτό το mod δεν ορίζει πού μπαίνουν το αριστερό χέρι και ο υποκόπανος. Ελέγξτε πώς φαίνεται στο παιχνίδι.",
+        "Dieser Mod gibt nicht an, wo linke Hand und Schulterstütze liegen. Prüfe das Aussehen im Spiel.", "Ce mod n'indique pas la position de la main gauche et de la crosse. Vérifiez le rendu en jeu.", "Ce mod n'indique pas la position de la main gauche et de la crosse. Vérifiez le rendu en jeu.", "Ten mod nie określa miejsca lewej ręki i kolby. Sprawdź, jak to wygląda w grze.", "Мод не задає положення лівої руки й приклада. Перевірте, як це виглядає в грі.";
+    fire_selector: "Fire selector", "射击模式", "射擊模式", "射撃モード", "사격 선택기",
+        "Selector de tiro", "Переводчик огня", "Seletor de tiro", "Επιλογέας βολής",
+        "Feuerwahlhebel", "Sélecteur de tir", "Sélecteur de tir", "Przełącznik ognia", "Перемикач вогню";
+    fire_selector_help: "The positions the gun's fire selector has.", "枪械快慢机可用的档位。", "槍械快慢機可用的檔位。", "銃のセレクターで選べるモード。", "총기 사격 선택기의 위치들입니다.",
+        "Las posiciones del selector de tiro del arma.", "Положения переводчика огня оружия.", "As posições do seletor de tiro da arma.", "Οι θέσεις του επιλογέα βολής του όπλου.",
+        "Die Stellungen des Feuerwahlhebels der Waffe.", "Les positions du sélecteur de tir de l'arme.", "Les positions du sélecteur de tir de l'arme.", "Pozycje przełącznika ognia broni.", "Положення перемикача вогню зброї.";
+    alternate_fire: "Alternate fire", "副武器开火", "副武器開火", "副兵装射撃", "보조 사격",
+        "Disparo alternativo", "Альтернативный огонь", "Disparo alternativo", "Εναλλακτική βολή",
+        "Alternativfeuer", "Tir alternatif", "Tir alternatif", "Ogień alternatywny", "Альтернативний вогонь";
+    alternate_fire_help: "Alternate fire on G. The game gives it to a gun only while points.muzzle2 is in its file. It fires from that point.", "按 G 发射的副武器。只有文件中存在 points.muzzle2 时游戏才会赋予它。炮弹从该点射出。", "按 G 發射的副武器。只有檔案中存在 points.muzzle2 時遊戲才會賦予它。砲彈從該點射出。", "G キーで切り替える副兵装。ファイルに points.muzzle2 があるときだけゲームが付与します。弾はその点から発射されます。", "G 키의 보조 사격입니다. 게임은 파일에 points.muzzle2가 있을 때만 총기에 이를 부여하며, 그 지점에서 발사됩니다.",
+        "Disparo alternativo con G. El juego lo da a un arma solo mientras points.muzzle2 esté en su archivo. Dispara desde ese punto.", "Альтернативный огонь на G. Игра даёт его оружию, только пока в файле есть points.muzzle2. Стрельба идёт из этой точки.", "Disparo alternativo na tecla G. O jogo só o concede à arma enquanto points.muzzle2 estiver no arquivo dela. Dispara desse ponto.", "Εναλλακτική βολή με G. Το παιχνίδι τη δίνει σε όπλο μόνο όσο υπάρχει points.muzzle2 στο αρχείο του. Βάλλει από αυτό το σημείο.",
+        "Alternativfeuer auf G. Das Spiel gibt es einer Waffe nur, solange points.muzzle2 in ihrer Datei steht. Es feuert von diesem Punkt.", "Tir alternatif sur G. Le jeu ne l'accorde à une arme que si points.muzzle2 est dans son fichier. Il part de ce point.", "Tir alternatif sur G. Le jeu ne l'accorde à une arme que si points.muzzle2 est dans son fichier. Il part de ce point.", "Ogień alternatywny pod G. Gra daje go broni tylko, gdy w jej pliku jest points.muzzle2. Strzela z tego punktu.", "Альтернативний вогонь на G. Гра дає його зброї, лише поки в її файлі є points.muzzle2. Стріляє з цієї точки.";
+    alternate_fire_point: "Alternate fire point", "副武器发射点", "副武器發射點", "副兵装の発射点", "보조 사격 지점",
+        "Punto de disparo alternativo", "Точка альтернативного огня", "Ponto do disparo alternativo", "Σημείο εναλλακτικής βολής",
+        "Punkt für Alternativfeuer", "Point de tir alternatif", "Point de tir alternatif", "Punkt ognia alternatywnego", "Точка альтернативного вогню";
+    alternate_fire_point_help: "Where alternate fire shoots from, in the gun's own frame. It starts at the main muzzle.", "副武器的射出位置，使用枪械自身坐标系。初始位于主炮口。", "副武器的射出位置，使用槍械自身座標系。初始位於主砲口。", "副兵装が発射される位置（銃自身の座標）。最初は主砲口にあります。", "보조 사격이 발사되는 위치로, 총기 자체 좌표계를 사용합니다. 주 총구에서 시작합니다.",
+        "Desde dónde dispara el modo alternativo, en el sistema del arma. Empieza en la boca principal.", "Откуда стреляет альтернативный огонь, в координатах самого оружия. Изначально — у основного дула.", "De onde sai o disparo alternativo, no referencial da própria arma. Começa na boca principal.", "Από πού βάλλει η εναλλακτική βολή, στο σύστημα του όπλου. Ξεκινά από το κύριο στόμιο.",
+        "Von wo das Alternativfeuer schießt, im Koordinatensystem der Waffe. Beginnt an der Hauptmündung.", "D'où part le tir alternatif, dans le repère de l'arme. Il commence à la bouche principale.", "D'où part le tir alternatif, dans le repère de l'arme. Il commence à la bouche principale.", "Skąd strzela ogień alternatywny, w układzie broni. Zaczyna się przy głównym wylocie lufy.", "Звідки б'є альтернативний вогонь, у координатах зброї. Спочатку — біля головного дула.";
+    scope_zoom: "Scope zoom", "瞄准镜倍率", "瞄準鏡倍率", "スコープ倍率", "조준경 배율",
+        "Aumento de mira", "Кратность прицела", "Zoom da luneta", "Ζουμ διόπτρας",
+        "Zoomstufen", "Zoom de la lunette", "Zoom de la lunette", "Przybliżenie celownika", "Кратність прицілу";
+    scope_help: "1 to 4 zoom levels, 2 to 30. Z steps through them.", "1 到 4 档倍率，每档 2 到 30。按 Z 切换。", "1 到 4 段倍率，每段 2 到 30。按 Z 切換。", "倍率は1～4段階、各2～30。Zキーで切り替えます。", "1~4단계 배율, 각 2~30. Z 키로 전환합니다.",
+        "De 1 a 4 niveles de aumento, de 2 a 30. Z los recorre.", "От 1 до 4 уровней кратности, от 2 до 30. Z переключает их.", "De 1 a 4 níveis de zoom, de 2 a 30. Z alterna entre eles.", "1 έως 4 επίπεδα ζουμ, από 2 έως 30. Το Z τα εναλλάσσει.",
+        "1 bis 4 Zoomstufen, 2 bis 30. Z schaltet sie durch.", "1 à 4 niveaux de zoom, de 2 à 30. Z les fait défiler.", "1 à 4 niveaux de zoom, de 2 à 30. Z les fait défiler.", "Od 1 do 4 poziomów, od 2 do 30. Z je przełącza.", "Від 1 до 4 рівнів кратності, від 2 до 30. Z перемикає їх.";
+    remove: "Remove", "移除", "移除", "削除", "제거",
+        "Quitar", "Убрать", "Remover", "Αφαίρεση",
+        "Entfernen", "Retirer", "Retirer", "Usuń", "Прибрати";
+    add_level: "Add level", "添加档位", "新增段位", "段階を追加", "단계 추가",
+        "Añadir nivel", "Добавить уровень", "Adicionar nível", "Προσθήκη επιπέδου",
+        "Stufe hinzufügen", "Ajouter un niveau", "Ajouter un niveau", "Dodaj poziom", "Додати рівень";
+    sound_fire: "Fire", "开火", "開火", "射撃", "발사",
+        "Disparo", "Выстрел", "Disparo", "Βολή",
+        "Schuss", "Tir", "Tir", "Strzał", "Постріл";
+    sound_fire_help: "Heard once a shot.", "每次射击播放一次。", "每次射擊播放一次。", "1発ごとに1回鳴ります。", "한 발 쏠 때마다 한 번 재생됩니다.",
+        "Suena una vez por disparo.", "Звучит при каждом выстреле.", "Toca uma vez a cada tiro.", "Ακούγεται μία φορά ανά βολή.",
+        "Einmal pro Schuss zu hören.", "Joué à chaque tir.", "Joué à chaque tir.", "Słychać raz na strzał.", "Лунає раз на постріл.";
+    sound_reload: "Reload", "装填", "裝填", "リロード", "재장전",
+        "Recarga", "Перезарядка", "Recarga", "Επαναγέμιση",
+        "Nachladen", "Rechargement", "Rechargement", "Przeładowanie", "Перезаряджання";
+    sound_reload_help: "Heard as the magazine change starts.", "开始更换弹匣时播放。", "開始更換彈匣時播放。", "マガジン交換の開始時に鳴ります。", "탄창 교체가 시작될 때 재생됩니다.",
+        "Suena al empezar el cambio de cargador.", "Звучит в начале смены магазина.", "Toca quando começa a troca do carregador.", "Ακούγεται όταν αρχίζει η αλλαγή γεμιστήρα.",
+        "Zu hören, wenn der Magazinwechsel beginnt.", "Joué au début du changement de chargeur.", "Joué au début du changement de chargeur.", "Słychać na początku zmiany magazynka.", "Лунає на початку заміни магазина.";
+    games_own: "Game's own", "游戏默认", "遊戲預設", "ゲーム標準", "게임 기본",
+        "Del juego", "Из игры", "Do jogo", "Του παιχνιδιού",
+        "Spielstandard", "Celui du jeu", "Celui du jeu", "Z gry", "З гри";
+    copied_on_save: "\nCopied into the mod when you save.", "\n保存时复制到模组中。", "\n儲存時複製到模組中。", "\n保存時にMODへコピーされます。", "\n저장할 때 모드로 복사됩니다.",
+        "\nSe copia al mod al guardar.", "\nСкопируется в мод при сохранении.", "\nCopiado para o mod ao salvar.", "\nΑντιγράφεται στο mod κατά την αποθήκευση.",
+        "\nWird beim Speichern in den Mod kopiert.", "\nCopié dans le mod à l'enregistrement.", "\nCopié dans le mod à l'enregistrement.", "\nZostanie skopiowany do moda przy zapisie.", "\nСкопіюється в мод під час збереження.";
+    choose_file: "Choose file…", "选择文件…", "選擇檔案…", "ファイル選択…", "파일 선택…",
+        "Elegir archivo…", "Выбрать файл…", "Escolher arquivo…", "Επιλογή αρχείου…",
+        "Datei wählen…", "Choisir un fichier…", "Choisir un fichier…", "Wybierz plik…", "Вибрати файл…";
+    choose_file_hover: "An .ogg, .wav or .mp3 of your own", "你自己的 .ogg、.wav 或 .mp3 文件", "你自己的 .ogg、.wav 或 .mp3 檔案", "手持ちの .ogg、.wav、.mp3", "직접 가진 .ogg, .wav 또는 .mp3 파일",
+        "Un .ogg, .wav o .mp3 tuyo", "Свой файл .ogg, .wav или .mp3", "Um .ogg, .wav ou .mp3 seu", "Δικό σας .ogg, .wav ή .mp3",
+        "Eine eigene .ogg, .wav oder .mp3", "Un de vos .ogg, .wav ou .mp3", "Un de vos .ogg, .wav ou .mp3", "Własny .ogg, .wav lub .mp3", "Власний .ogg, .wav або .mp3";
+    sounds_note_own: "A file you choose is checked, then copied into the mod when you save.", "你选择的文件会先经过检查，保存时复制到模组中。", "你選擇的檔案會先經過檢查，儲存時複製到模組中。", "選んだファイルは確認後、保存時にMODへコピーされます。", "선택한 파일은 검사를 거친 뒤 저장할 때 모드로 복사됩니다.",
+        "El archivo que elijas se comprueba y se copia al mod al guardar.", "Выбранный файл проверяется и при сохранении копируется в мод.", "O arquivo escolhido é verificado e copiado para o mod ao salvar.", "Το αρχείο που επιλέγετε ελέγχεται και αντιγράφεται στο mod κατά την αποθήκευση.",
+        "Eine gewählte Datei wird geprüft und beim Speichern in den Mod kopiert.", "Le fichier choisi est vérifié, puis copié dans le mod à l'enregistrement.", "Le fichier choisi est vérifié, puis copié dans le mod à l'enregistrement.", "Wybrany plik jest sprawdzany i kopiowany do moda przy zapisie.", "Вибраний файл перевіряється й копіюється в мод під час збереження.";
+    sounds_note: "The menu has the game's sounds that the modding kit names. A file you choose is checked, then copied into the mod when you save.", "菜单中列出的是模组工具包里提到的游戏音效。你选择的文件会先经过检查，保存时复制到模组中。", "選單中列出的是模組工具包裡提到的遊戲音效。你選擇的檔案會先經過檢查，儲存時複製到模組中。", "メニューにはモッディングキットに記載されたゲーム内の音があります。選んだファイルは確認後、保存時にMODへコピーされます。", "메뉴에는 모딩 키트에 나온 게임 사운드가 있습니다. 선택한 파일은 검사를 거친 뒤 저장할 때 모드로 복사됩니다.",
+        "El menú incluye los sonidos del juego que nombra el kit de modding. El archivo que elijas se comprueba y se copia al mod al guardar.", "В меню есть звуки игры, перечисленные в наборе для моддинга. Выбранный файл проверяется и при сохранении копируется в мод.", "O menu traz os sons do jogo citados pelo kit de modding. O arquivo escolhido é verificado e copiado para o mod ao salvar.", "Το μενού έχει τους ήχους του παιχνιδιού που αναφέρει το κιτ modding. Το αρχείο που επιλέγετε ελέγχεται και αντιγράφεται στο mod κατά την αποθήκευση.",
+        "Das Menü enthält die vom Modding-Kit genannten Spielsounds. Eine gewählte Datei wird geprüft und beim Speichern in den Mod kopiert.", "Le menu propose les sons du jeu cités par le kit de modding. Le fichier choisi est vérifié, puis copié dans le mod à l'enregistrement.", "Le menu propose les sons du jeu cités par le kit de modding. Le fichier choisi est vérifié, puis copié dans le mod à l'enregistrement.", "Menu zawiera dźwięki gry wymienione w zestawie moddingowym. Wybrany plik jest sprawdzany i kopiowany do moda przy zapisie.", "У меню є звуки гри, названі в наборі для модингу. Вибраний файл перевіряється й копіюється в мод під час збереження.";
+    style: "Style", "类型", "類型", "タイプ", "유형",
+        "Estilo", "Тип", "Estilo", "Τύπος",
+        "Typ", "Style", "Style", "Styl", "Тип";
+    style_help: "plates: reactive plates fire when a block would break.\nedged: the bash cuts.", "反应装甲：格挡即将被击破时触发反应装甲板。\n刃缘：盾击带有切割效果。", "反應裝甲：格擋即將被擊破時觸發反應裝甲板。\n刃緣：盾擊帶有切割效果。", "リアクティブ装甲：ガードが破られそうになると装甲板が作動します。\n刃付き：シールドバッシュが斬撃になります。", "반응 장갑: 방어가 깨질 상황이 되면 반응 장갑판이 발동합니다.\n날카로운 날: 방패 강타에 절단 효과가 붙습니다.",
+        "plates: las placas reactivas saltan cuando un bloqueo está a punto de romperse.\nedged: el golpe corta.", "реактивная броня: реактивные пластины срабатывают, когда блок вот-вот пробьют.\nс кромкой: удар щитом режет.", "plates: placas reativas disparam quando um bloqueio está para ser rompido.\nedged: o golpe corta.", "plates: οι αντιδραστικές πλάκες ενεργοποιούνται όταν η άμυνα πάει να σπάσει.\nedged: το χτύπημα κόβει.",
+        "plates: Reaktivplatten lösen aus, wenn ein Block zu brechen droht.\nedged: der Schlag schneidet.", "plates : les plaques réactives se déclenchent quand un blocage va céder.\nedged : le coup tranche.", "plates : les plaques réactives se déclenchent quand un blocage va céder.\nedged : le coup tranche.", "plates: płyty reaktywne odpalają, gdy blok ma zostać przełamany.\nedged: uderzenie tnie.", "реактивна броня: реактивні пластини спрацьовують, коли блок от-от проб'ють.\nіз лезом: удар щитом ріже.";
+    style_plates: "plates", "反应装甲", "反應裝甲", "リアクティブ装甲", "반응 장갑",
+        "plates", "реактивная броня", "plates", "plates",
+        "plates", "plates", "plates", "plates", "реактивна броня";
+    style_edged: "edged", "刃缘", "刃緣", "刃付き", "날카로운 날",
+        "edged", "с кромкой", "edged", "edged",
+        "edged", "edged", "edged", "edged", "із лезом";
+    plates: "Plates", "装甲板数", "裝甲板數", "装甲板の数", "장갑판",
+        "Placas", "Пластины", "Placas", "Πλάκες",
+        "Platten", "Plaques", "Plaques", "Płyty", "Пластини";
+    plates_help: "Charges. Only for the plates style.", "可用次数。仅用于反应装甲类型。", "可用次數。僅用於反應裝甲類型。", "使用回数。リアクティブ装甲タイプのみ。", "충전 횟수. 반응 장갑 유형에만 해당합니다.",
+        "Cargas. Solo para el estilo plates.", "Заряды. Только для реактивной брони.", "Cargas. Somente para o estilo plates.", "Γομώσεις. Μόνο για τον τύπο plates.",
+        "Ladungen. Nur für den Typ plates.", "Charges. Uniquement pour le style plates.", "Charges. Uniquement pour le style plates.", "Ładunki. Tylko dla stylu plates.", "Заряди. Лише для реактивної броні.";
+    block_lift: "Block lift", "格挡抬高", "格擋抬高", "ガード時の持ち上げ", "방어 높이",
+        "Elevación al bloquear", "Подъём при блоке", "Elevação no bloqueio", "Ύψωση άμυνας",
+        "Blockhöhe", "Levée de blocage", "Levée de blocage", "Uniesienie bloku", "Підняття в блоці";
+    block_lift_help: "Metres the block pose lifts the shield. The Jian's is 1.4.", "格挡姿势将盾牌抬高的米数。Jian 的值为 1.4。", "格擋姿勢將盾牌抬高的公尺數。Jian 的值為 1.4。", "ガード姿勢でシールドを持ち上げる高さ（メートル）。Jian は 1.4。", "방어 자세에서 방패를 들어 올리는 높이(미터). Jian은 1.4입니다.",
+        "Metros que la pose de bloqueo sube el escudo. La del Jian es 1.4.", "На сколько метров стойка блока поднимает щит. У Jian — 1.4.", "Metros que a pose de bloqueio levanta o escudo. O do Jian é 1.4.", "Πόσα μέτρα σηκώνει την ασπίδα η στάση άμυνας. Του Jian είναι 1.4.",
+        "Meter, um die die Blockhaltung den Schild anhebt. Beim Jian sind es 1.4.", "Mètres dont la garde relève le bouclier. Celui du Jian est de 1.4.", "Mètres dont la garde relève le bouclier. Celui du Jian est de 1.4.", "O ile metrów postawa bloku unosi tarczę. U Jian to 1.4.", "На скільки метрів стійка блоку піднімає щит. У Jian — 1.4.";
 
     // The gun's numbers.
-    stat_rate: "Fire rate", "射速", "射速", "発射速度", "발사 속도";
-    stat_rate_help: "Rounds a second.", "每秒发射的弹数。", "每秒發射的彈數。", "1秒あたりの発射数。", "초당 발사 수.";
-    stat_damage: "Damage", "伤害", "傷害", "ダメージ", "피해량";
-    stat_damage_help: "Damage of each projectile.", "每个弹丸的伤害。", "每個彈丸的傷害。", "弾1発ごとのダメージ。", "발사체 하나당 피해량.";
-    stat_pellets: "Pellets", "弹丸数", "彈丸數", "ペレット数", "탄환 수";
-    stat_pellets_help: "Projectiles in each shot, for a shotgun. A shot uses one round.", "每次射击的弹丸数，用于霰弹枪。每次射击消耗一发弹药。", "每次射擊的彈丸數，用於霰彈槍。每次射擊消耗一發彈藥。", "1射ごとの弾数（ショットガン用）。1射で弾薬を1発使います。", "산탄총의 한 발당 발사체 수. 한 번 발사에 탄약 한 발을 사용합니다.";
-    stat_spread: "Spread", "散布", "散佈", "集弾の広がり", "확산";
-    stat_spread_help: "The cone of a single round, in radians. Two hands: the cone on AUTO.", "单发弹的散布锥角（弧度）。双手武器：AUTO 时的锥角。", "單發彈的散佈錐角（弧度）。雙手武器：AUTO 時的錐角。", "単発時の拡散角（ラジアン）。両手持ちでは AUTO 時の角度。", "한 발의 확산 원뿔(라디안). 양손 무기: AUTO일 때의 원뿔.";
-    stat_speed: "Round speed", "弹速", "彈速", "弾速", "탄속";
-    stat_speed_help: "Metres a second. A round lasts 2.2 seconds, so a slow one doesn't go far.", "米/秒。子弹存在 2.2 秒，慢速弹飞不远。", "公尺/秒。子彈存在 2.2 秒，慢速彈飛不遠。", "メートル毎秒。弾は2.2秒で消えるため、遅いと遠くまで届きません。", "초당 미터. 탄환은 2.2초 동안 존재하므로 느린 탄은 멀리 가지 않습니다.";
-    stat_penetration: "Penetration", "穿透", "穿透", "貫通", "관통";
-    stat_penetration_help: "Above 0 the round goes through what it hits and on to the next, until it's spent.", "大于 0 时子弹会穿过命中物并继续击中下一个目标，直到耗尽。", "大於 0 時子彈會穿過命中物並繼續擊中下一個目標，直到耗盡。", "0より大きいと弾は命中した物を貫き、力尽きるまで次の目標に向かいます。", "0보다 크면 탄환이 맞은 물체를 뚫고 다음 대상으로 계속 나아가며, 힘이 다하면 멈춥니다.";
-    stat_magazine: "Magazine", "弹匣容量", "彈匣容量", "装弾数", "탄창";
-    stat_magazine_help: "Rounds in a magazine.", "每个弹匣的弹数。", "每個彈匣的彈數。", "マガジン1本の弾数。", "탄창 하나의 탄 수.";
-    stat_reload: "Reload time", "装填时间", "裝填時間", "リロード時間", "재장전 시간";
-    stat_reload_help: "Seconds to change a magazine.", "更换弹匣所需秒数。", "更換彈匣所需秒數。", "マガジン交換にかかる秒数。", "탄창을 교체하는 데 걸리는 초.";
-    stat_spares: "Spare magazines", "备用弹匣", "備用彈匣", "予備マガジン", "예비 탄창";
-    stat_spares_help: "Spare magazines on each hip. One gun in hand uses both hips'.", "每侧腰部的备用弹匣数。单持一把枪时两侧都可使用。", "每側腰部的備用彈匣數。單持一把槍時兩側都可使用。", "左右の腰それぞれの予備数。銃を1丁だけ持つ場合は両側を使います。", "양쪽 허리 각각의 예비 탄창 수. 총을 한 자루 들면 양쪽 허리의 것을 모두 사용합니다.";
-    stat_sway: "Sway", "晃动", "晃動", "照準の揺れ", "흔들림";
-    stat_sway_help: "Degrees the aim wanders.", "瞄准漂移的角度。", "瞄準飄移的角度。", "照準がふらつく角度（度）。", "조준이 흔들리는 각도.";
-    stat_kick: "Kick", "后坐力", "後座力", "反動", "반동";
-    stat_kick_help: "How hard it kicks the view and the arm. It doesn't move your aim.", "对视角和手臂的后坐力度，不会移动瞄准点。", "對視角和手臂的後座力道，不會移動瞄準點。", "視点と腕に伝わる反動の強さ。照準は動きません。", "시점과 팔을 밀어내는 반동의 세기. 조준점은 움직이지 않습니다.";
-    stat_bloom_rounds: "Bloom rounds", "扩散发数", "擴散發數", "最大拡散までの弾数", "확산 도달 발수";
-    stat_bloom_rounds_help: "Rounds of held fire until the cone is at its widest.", "持续射击多少发后散布达到最大。", "持續射擊多少發後散佈達到最大。", "撃ち続けて拡散が最大になるまでの弾数。", "계속 발사했을 때 확산이 최대가 되는 발수.";
-    stat_bloom: "Bloom", "扩散倍率", "擴散倍率", "最大拡散の倍率", "확산 배율";
-    stat_bloom_help: "How wide that is: this many times the spread.", "最大散布为基础散布的多少倍。", "最大散佈為基礎散佈的多少倍。", "最大時の広がりを、基本の拡散の何倍にするか。", "최대 확산이 기본 확산의 몇 배인지.";
+    stat_rate: "Fire rate", "射速", "射速", "発射速度", "발사 속도",
+        "Cadencia", "Скорострельность", "Cadência", "Ρυθμός βολής",
+        "Feuerrate", "Cadence", "Cadence", "Szybkostrzelność", "Скорострільність";
+    stat_rate_help: "Rounds a second.", "每秒发射的弹数。", "每秒發射的彈數。", "1秒あたりの発射数。", "초당 발사 수.",
+        "Disparos por segundo.", "Выстрелов в секунду.", "Tiros por segundo.", "Βολές ανά δευτερόλεπτο.",
+        "Schuss pro Sekunde.", "Coups par seconde.", "Coups par seconde.", "Strzały na sekundę.", "Пострілів за секунду.";
+    stat_damage: "Damage", "伤害", "傷害", "ダメージ", "피해량",
+        "Daño", "Урон", "Dano", "Ζημιά",
+        "Schaden", "Dégâts", "Dégâts", "Obrażenia", "Шкода";
+    stat_damage_help: "Damage of each projectile.", "每个弹丸的伤害。", "每個彈丸的傷害。", "弾1発ごとのダメージ。", "발사체 하나당 피해량.",
+        "Daño de cada proyectil.", "Урон каждого снаряда.", "Dano de cada projétil.", "Ζημιά κάθε βλήματος.",
+        "Schaden je Projektil.", "Dégâts de chaque projectile.", "Dégâts de chaque projectile.", "Obrażenia każdego pocisku.", "Шкода кожного снаряда.";
+    stat_pellets: "Pellets", "弹丸数", "彈丸數", "ペレット数", "탄환 수",
+        "Perdigones", "Дробины", "Projéteis", "Σκάγια",
+        "Schrotkugeln", "Plombs", "Plombs", "Śruciny", "Дробини";
+    stat_pellets_help: "Projectiles in each shot, for a shotgun. A shot uses one round.", "每次射击的弹丸数，用于霰弹枪。每次射击消耗一发弹药。", "每次射擊的彈丸數，用於霰彈槍。每次射擊消耗一發彈藥。", "1射ごとの弾数（ショットガン用）。1射で弾薬を1発使います。", "산탄총의 한 발당 발사체 수. 한 번 발사에 탄약 한 발을 사용합니다.",
+        "Proyectiles por disparo, para una escopeta. Cada disparo gasta una munición.", "Снарядов в одном выстреле, для дробовика. Выстрел тратит один патрон.", "Projéteis por tiro, para uma espingarda. Cada tiro gasta uma munição.", "Βλήματα ανά βολή, για καραμπίνα. Κάθε βολή ξοδεύει ένα φυσίγγι.",
+        "Projektile je Schuss, für Schrotflinten. Ein Schuss verbraucht eine Patrone.", "Projectiles par tir, pour un fusil à pompe. Un tir consomme une cartouche.", "Projectiles par tir, pour un fusil à pompe. Un tir consomme une cartouche.", "Pociski w jednym strzale, dla strzelby. Strzał zużywa jeden nabój.", "Снарядів за постріл, для дробовика. Постріл витрачає один набій.";
+    stat_spread: "Spread", "散布", "散佈", "集弾の広がり", "확산",
+        "Dispersión", "Разброс", "Dispersão", "Διασπορά",
+        "Streuung", "Dispersion", "Dispersion", "Rozrzut", "Розкид";
+    stat_spread_help: "The cone of a single round, in radians. Two hands: the cone on AUTO.", "单发弹的散布锥角（弧度）。双手武器：AUTO 时的锥角。", "單發彈的散佈錐角（弧度）。雙手武器：AUTO 時的錐角。", "単発時の拡散角（ラジアン）。両手持ちでは AUTO 時の角度。", "한 발의 확산 원뿔(라디안). 양손 무기: AUTO일 때의 원뿔.",
+        "El cono de un solo disparo, en radianes. A dos manos: el cono en AUTO.", "Конус одиночного выстрела в радианах. Двумя руками: конус в режиме AUTO.", "O cone de um único tiro, em radianos. Duas mãos: o cone em AUTO.", "Ο κώνος μίας βολής, σε ακτίνια. Με δύο χέρια: ο κώνος στο AUTO.",
+        "Streukegel eines Einzelschusses in Radiant. Zweihändig: der Kegel auf AUTO.", "Cône d'un tir isolé, en radians. À deux mains : le cône en AUTO.", "Cône d'un tir isolé, en radians. À deux mains : le cône en AUTO.", "Stożek pojedynczego strzału w radianach. Dwie ręce: stożek w trybie AUTO.", "Конус одного пострілу в радіанах. Дворучна: конус у режимі AUTO.";
+    stat_speed: "Round speed", "弹速", "彈速", "弾速", "탄속",
+        "Velocidad del proyectil", "Скорость снаряда", "Velocidade do projétil", "Ταχύτητα βλήματος",
+        "Geschosstempo", "Vitesse du projectile", "Vitesse du projectile", "Prędkość pocisku", "Швидкість снаряда";
+    stat_speed_help: "Metres a second. A round lasts 2.2 seconds, so a slow one doesn't go far.", "米/秒。子弹存在 2.2 秒，慢速弹飞不远。", "公尺/秒。子彈存在 2.2 秒，慢速彈飛不遠。", "メートル毎秒。弾は2.2秒で消えるため、遅いと遠くまで届きません。", "초당 미터. 탄환은 2.2초 동안 존재하므로 느린 탄은 멀리 가지 않습니다.",
+        "Metros por segundo. Un proyectil dura 2.2 segundos, así que uno lento no llega lejos.", "Метров в секунду. Снаряд живёт 2.2 секунды, поэтому медленный далеко не улетит.", "Metros por segundo. Um projétil dura 2.2 segundos, então um lento não vai longe.", "Μέτρα ανά δευτερόλεπτο. Το βλήμα ζει 2.2 δευτερόλεπτα, οπότε ένα αργό δεν πάει μακριά.",
+        "Meter pro Sekunde. Ein Geschoss lebt 2.2 Sekunden, ein langsames kommt also nicht weit.", "Mètres par seconde. Un projectile dure 2.2 secondes : lent, il ne va pas loin.", "Mètres par seconde. Un projectile dure 2.2 secondes : lent, il ne va pas loin.", "Metry na sekundę. Pocisk istnieje 2.2 sekundy, więc wolny nie leci daleko.", "Метрів за секунду. Снаряд живе 2.2 секунди, тож повільний далеко не летить.";
+    stat_penetration: "Penetration", "穿透", "穿透", "貫通", "관통",
+        "Penetración", "Пробитие", "Penetração", "Διάτρηση",
+        "Durchschlag", "Pénétration", "Pénétration", "Penetracja", "Пробиття";
+    stat_penetration_help: "Above 0 the round goes through what it hits and on to the next, until it's spent.", "大于 0 时子弹会穿过命中物并继续击中下一个目标，直到耗尽。", "大於 0 時子彈會穿過命中物並繼續擊中下一個目標，直到耗盡。", "0より大きいと弾は命中した物を貫き、力尽きるまで次の目標に向かいます。", "0보다 크면 탄환이 맞은 물체를 뚫고 다음 대상으로 계속 나아가며, 힘이 다하면 멈춥니다.",
+        "Por encima de 0 el proyectil atraviesa lo que golpea y sigue al siguiente, hasta agotarse.", "При значении выше 0 снаряд пробивает цель и летит дальше к следующей, пока не иссякнет.", "Acima de 0, o projétil atravessa o que atinge e segue para o próximo, até se esgotar.", "Πάνω από 0 το βλήμα διαπερνά ό,τι χτυπά και συνεχίζει στο επόμενο, ώσπου να εξαντληθεί.",
+        "Über 0 durchschlägt das Geschoss Ziele und fliegt zum nächsten, bis es verbraucht ist.", "Au-dessus de 0, le projectile traverse ce qu'il touche et continue jusqu'à épuisement.", "Au-dessus de 0, le projectile traverse ce qu'il touche et continue jusqu'à épuisement.", "Powyżej 0 pocisk przebija cel i leci dalej, aż się wyczerpie.", "Понад 0 снаряд пробиває ціль і летить далі, доки не вичерпається.";
+    stat_magazine: "Magazine", "弹匣容量", "彈匣容量", "装弾数", "탄창",
+        "Cargador", "Магазин", "Carregador", "Γεμιστήρας",
+        "Magazin", "Chargeur", "Chargeur", "Magazynek", "Магазин";
+    stat_magazine_help: "Rounds in a magazine.", "每个弹匣的弹数。", "每個彈匣的彈數。", "マガジン1本の弾数。", "탄창 하나의 탄 수.",
+        "Munición por cargador.", "Патронов в магазине.", "Munição por carregador.", "Φυσίγγια ανά γεμιστήρα.",
+        "Patronen pro Magazin.", "Cartouches par chargeur.", "Cartouches par chargeur.", "Naboje w magazynku.", "Набоїв у магазині.";
+    stat_reload: "Reload time", "装填时间", "裝填時間", "リロード時間", "재장전 시간",
+        "Tiempo de recarga", "Время перезарядки", "Tempo de recarga", "Χρόνος επαναγέμισης",
+        "Nachladezeit", "Temps de rechargement", "Temps de rechargement", "Czas przeładowania", "Час перезаряджання";
+    stat_reload_help: "Seconds to change a magazine.", "更换弹匣所需秒数。", "更換彈匣所需秒數。", "マガジン交換にかかる秒数。", "탄창을 교체하는 데 걸리는 초.",
+        "Segundos para cambiar un cargador.", "Секунд на смену магазина.", "Segundos para trocar um carregador.", "Δευτερόλεπτα για την αλλαγή γεμιστήρα.",
+        "Sekunden für den Magazinwechsel.", "Secondes pour changer de chargeur.", "Secondes pour changer de chargeur.", "Sekundy na zmianę magazynka.", "Секунд на заміну магазина.";
+    stat_spares: "Spare magazines", "备用弹匣", "備用彈匣", "予備マガジン", "예비 탄창",
+        "Cargadores de repuesto", "Запасные магазины", "Carregadores reserva", "Εφεδρικοί γεμιστήρες",
+        "Ersatzmagazine", "Chargeurs de réserve", "Chargeurs de réserve", "Zapasowe magazynki", "Запасні магазини";
+    stat_spares_help: "Spare magazines on each hip. One gun in hand uses both hips'.", "每侧腰部的备用弹匣数。单持一把枪时两侧都可使用。", "每側腰部的備用彈匣數。單持一把槍時兩側都可使用。", "左右の腰それぞれの予備数。銃を1丁だけ持つ場合は両側を使います。", "양쪽 허리 각각의 예비 탄창 수. 총을 한 자루 들면 양쪽 허리의 것을 모두 사용합니다.",
+        "Cargadores de repuesto en cada cadera. Con una sola arma en mano se usan los de ambas.", "Запасные магазины на каждом бедре. С одним оружием в руках используются оба.", "Carregadores reserva em cada lado do quadril. Com uma só arma na mão, usam-se os dois lados.", "Εφεδρικοί γεμιστήρες σε κάθε γοφό. Με ένα όπλο στο χέρι χρησιμοποιούνται και των δύο.",
+        "Ersatzmagazine an jeder Hüfte. Mit nur einer Waffe werden beide genutzt.", "Chargeurs de réserve sur chaque hanche. Avec une seule arme, les deux servent.", "Chargeurs de réserve sur chaque hanche. Avec une seule arme, les deux servent.", "Zapasowe magazynki na każdym biodrze. Przy jednej broni używane są oba.", "Запасні магазини на кожному стегні. З однією зброєю використовуються обидва.";
+    stat_sway: "Sway", "晃动", "晃動", "照準の揺れ", "흔들림",
+        "Balanceo", "Покачивание", "Oscilação", "Ταλάντευση",
+        "Schwanken", "Flottement", "Flottement", "Kołysanie", "Похитування";
+    stat_sway_help: "Degrees the aim wanders.", "瞄准漂移的角度。", "瞄準飄移的角度。", "照準がふらつく角度（度）。", "조준이 흔들리는 각도.",
+        "Grados que se desvía la puntería.", "На сколько градусов гуляет прицел.", "Graus que a mira oscila.", "Μοίρες που περιπλανιέται η σκόπευση.",
+        "Um wie viel Grad das Zielen wandert.", "Degrés dont la visée dérive.", "Degrés dont la visée dérive.", "O ile stopni błądzi celowanie.", "На скільки градусів блукає приціл.";
+    stat_kick: "Kick", "后坐力", "後座力", "反動", "반동",
+        "Retroceso", "Отдача", "Coice", "Ανάκρουση",
+        "Rückstoß", "Recul", "Recul", "Odrzut", "Віддача";
+    stat_kick_help: "How hard it kicks the view and the arm. It doesn't move your aim.", "对视角和手臂的后坐力度，不会移动瞄准点。", "對視角和手臂的後座力道，不會移動瞄準點。", "視点と腕に伝わる反動の強さ。照準は動きません。", "시점과 팔을 밀어내는 반동의 세기. 조준점은 움직이지 않습니다.",
+        "Con qué fuerza sacude la vista y el brazo. No mueve tu puntería.", "Насколько сильно отдача бьёт по камере и руке. Прицел не сбивается.", "A força com que sacode a visão e o braço. Não move a sua mira.", "Πόσο δυνατά τινάζει την οθόνη και το χέρι. Δεν μετακινεί τη σκόπευση.",
+        "Wie stark Sicht und Arm erschüttert werden. Verstellt nicht das Zielen.", "Force du recul sur la vue et le bras. La visée ne bouge pas.", "Force du recul sur la vue et le bras. La visée ne bouge pas.", "Jak mocno szarpie widok i rękę. Nie przesuwa celowania.", "Наскільки сильно смикає огляд і руку. Приціл не збивається.";
+    stat_bloom_rounds: "Bloom rounds", "扩散发数", "擴散發數", "最大拡散までの弾数", "확산 도달 발수",
+        "Disparos hasta máx. dispersión", "Выстрелов до макс. разброса", "Tiros até dispersão máxima", "Βολές έως μέγιστη διασπορά",
+        "Schuss bis max. Streuung", "Tirs avant dispersion max", "Tirs avant dispersion max", "Strzały do maks. rozrzutu", "Пострілів до макс. розкиду";
+    stat_bloom_rounds_help: "Rounds of held fire until the cone is at its widest.", "持续射击多少发后散布达到最大。", "持續射擊多少發後散佈達到最大。", "撃ち続けて拡散が最大になるまでの弾数。", "계속 발사했을 때 확산이 최대가 되는 발수.",
+        "Disparos de fuego sostenido hasta que el cono alcanza su máximo.", "Выстрелов непрерывной стрельбы, пока конус не станет самым широким.", "Tiros de fogo contínuo até o cone atingir a largura máxima.", "Βολές συνεχούς πυρός μέχρι ο κώνος να γίνει μέγιστος.",
+        "Schüsse bei Dauerfeuer, bis der Kegel am größten ist.", "Tirs en rafale continue avant que le cône soit maximal.", "Tirs en rafale continue avant que le cône soit maximal.", "Strzały ciągłego ognia, aż stożek będzie najszerszy.", "Пострілів безперервного вогню, доки конус не стане найширшим.";
+    stat_bloom: "Bloom", "扩散倍率", "擴散倍率", "最大拡散の倍率", "확산 배율",
+        "Multiplicador de dispersión", "Множитель разброса", "Multiplicador de dispersão", "Πολλαπλασιαστής διασποράς",
+        "Streufaktor", "Facteur de dispersion", "Facteur de dispersion", "Mnożnik rozrzutu", "Множник розкиду";
+    stat_bloom_help: "How wide that is: this many times the spread.", "最大散布为基础散布的多少倍。", "最大散佈為基礎散佈的多少倍。", "最大時の広がりを、基本の拡散の何倍にするか。", "최대 확산이 기본 확산의 몇 배인지.",
+        "Cuánto es ese máximo: tantas veces la dispersión.", "Насколько широк этот максимум: во столько раз больше разброса.", "A largura desse máximo: tantas vezes a dispersão.", "Πόσο πλατύς είναι: τόσες φορές η διασπορά.",
+        "Wie breit das ist: so oft die Streuung.", "Largeur maximale : autant de fois la dispersion.", "Largeur maximale : autant de fois la dispersion.", "Jak szeroki: tyle razy rozrzut.", "Наскільки широкий: у стільки разів більше за розкид.";
 
     // Dialogs, messages and errors.
-    choose_sound: "Choose a sound", "选择音效", "選擇音效", "音声ファイルを選択", "사운드 선택";
-    sound_filter: "Sound (.ogg, .wav, .mp3)", "音频 (.ogg, .wav, .mp3)", "音訊 (.ogg, .wav, .mp3)", "音声 (.ogg, .wav, .mp3)", "사운드 (.ogg, .wav, .mp3)";
-    choose_pilots_dialog: "Choose the folder your pilot models are in", "选择存放驾驶员模型的文件夹", "選擇存放駕駛員模型的資料夾", "パイロットのモデルがあるフォルダーを選択", "파일럿 모델이 있는 폴더 선택";
-    choose_game_dialog: "Choose the Never Die in Vain folder", "选择 Never Die in Vain 文件夹", "選擇 Never Die in Vain 資料夾", "Never Die in Vain のフォルダーを選択", "Never Die in Vain 폴더 선택";
-    close_before_background: "Close the game before saving a pilot's background.", "保存驾驶员背景设定前请先关闭游戏。", "儲存駕駛員背景設定前請先關閉遊戲。", "背景設定を保存する前にゲームを閉じてください。", "파일럿 배경 설정을 저장하기 전에 게임을 닫으세요.";
-    close_before_mod: "Close the game before changing a mod.", "修改模组前请先关闭游戏。", "修改模組前請先關閉遊戲。", "MODを変更する前にゲームを閉じてください。", "모드를 변경하기 전에 게임을 닫으세요.";
-    close_before_pilots: "Close the game before switching custom pilots.", "切换自定义驾驶员前请先关闭游戏。", "切換自訂駕駛員前請先關閉遊戲。", "カスタムパイロットを切り替える前にゲームを閉じてください。", "사용자 지정 파일럿을 전환하기 전에 게임을 닫으세요.";
-    close_before_delete: "Close the game before deleting.", "删除前请先关闭游戏。", "刪除前請先關閉遊戲。", "削除する前にゲームを閉じてください。", "삭제하기 전에 게임을 닫으세요.";
-    read_again: "It has been read again.", "已重新读取。", "已重新讀取。", "読み直しました。", "다시 읽었습니다.";
-    games_own_folder: "That is the game's own folder. Keep your models somewhere else.", "那是游戏自己的文件夹。请把模型放在别处。", "那是遊戲自己的資料夾。請把模型放在別處。", "それはゲーム自身のフォルダーです。モデルは別の場所に置いてください。", "그곳은 게임 자체의 폴더입니다. 모델은 다른 곳에 두세요.";
-    profiles_not_read: "The mod profiles could not be read, so the mods folder was not changed.", "无法读取模组配置档，因此未改动模组文件夹。", "無法讀取模組設定檔，因此未變更模組資料夾。", "MODプロファイルを読み込めなかったため、MODフォルダーは変更していません。", "모드 프로필을 읽을 수 없어 모드 폴더를 변경하지 않았습니다.";
-    running_no_launch: "The game is running, so the mods folder was not changed and nothing was launched. Close the game first; waiting updates are deployed when it exits.", "游戏正在运行，因此未改动模组文件夹，也未启动任何程序。请先关闭游戏；等待中的更新会在游戏退出后部署。", "遊戲執行中，因此未變更模組資料夾，也未啟動任何程式。請先關閉遊戲；等待中的更新會在遊戲結束後部署。", "ゲームが実行中のため、MODフォルダーは変更せず、何も起動していません。先にゲームを閉じてください。待機中の更新はゲーム終了後に配置されます。", "게임이 실행 중이라 모드 폴더를 변경하지 않았고 아무것도 실행하지 않았습니다. 먼저 게임을 닫으세요. 대기 중인 업데이트는 게임이 종료되면 배포됩니다.";
-    game_started: "Game started.", "游戏已启动。", "遊戲已啟動。", "ゲームを起動しました。", "게임을 시작했습니다.";
-    update_waiting: "update waiting: the game is running", "有更新等待中：游戏正在运行", "有更新等待中：遊戲執行中", "更新待機中：ゲームが実行中です", "업데이트 대기 중: 게임 실행 중";
-    link_source_not_folder: "source is not a folder", "源不是文件夹", "來源不是資料夾", "元がフォルダーではありません", "원본이 폴더가 아닙니다";
-    link_source_not_file: "source is not a file", "源不是文件", "來源不是檔案", "元がファイルではありません", "원본이 파일이 아닙니다";
-    link_not_junction: "not a folder or junction", "不是文件夹或目录联接", "不是資料夾或目錄連接", "フォルダーでもジャンクションでもありません", "폴더나 정션이 아닙니다";
-    link_not_plain_file: "not a plain file", "不是普通文件", "不是一般檔案", "通常のファイルではありません", "일반 파일이 아닙니다";
-    link_not_copy: "is a link, not a copy", "是链接，而不是副本", "是連結，而不是副本", "コピーではなくリンクです", "복사본이 아니라 링크입니다";
-    no_longer_ours: "no longer ours, left in place", "已不归本管理器管理，保留原处", "已不屬本管理器管理，保留原處", "管理対象ではなくなったため、そのままにしました", "더 이상 매니저 소유가 아니어서 그대로 두었습니다";
-    refuse_reserved: "reserved by the game", "该名称由游戏保留", "該名稱由遊戲保留", "ゲームが予約している名前です", "게임이 예약한 이름입니다";
-    refuse_name_taken: "a different entry with this name already exists in mods/", "mods/ 中已有同名的其他项目", "mods/ 中已有同名的其他項目", "mods/ に同じ名前の別の項目があります", "mods/에 같은 이름의 다른 항목이 이미 있습니다";
-    refuse_replaced: "the entry in mods/ was replaced by something else", "mods/ 中的项目已被其他内容替换", "mods/ 中的項目已被其他內容取代", "mods/ 内の項目が別のものに置き換えられています", "mods/의 항목이 다른 내용으로 바뀌었습니다";
-    refuse_appeared: "something appeared at this name in mods/", "mods/ 中该名称处出现了其他内容", "mods/ 中該名稱處出現了其他內容", "mods/ にこの名前のものが現れました", "mods/의 이 이름 위치에 다른 항목이 나타났습니다";
-    refuse_unsafe_name: "this name would leave its folder", "此名称会超出其文件夹范围", "此名稱會超出其資料夾範圍", "この名前はフォルダーの外を指します", "이 이름은 해당 폴더를 벗어납니다";
-    no_mod_json_folder: "no mod.json in the folder", "文件夹中没有 mod.json", "資料夾中沒有 mod.json", "フォルダーに mod.json がありません", "폴더에 mod.json이 없습니다";
-    expected_zip: "expected a .zip or a folder", "需要 .zip 或文件夹", "需要 .zip 或資料夾", ".zip かフォルダーが必要です", ".zip 또는 폴더가 필요합니다";
-    no_mod_json_zip: "no mod.json at the zip's root", "zip 根目录中没有 mod.json", "zip 根目錄中沒有 mod.json", "zipの直下に mod.json がありません", "zip 루트에 mod.json이 없습니다";
-    not_in_the_mods_folder: "not in the mods folder", "不在模组文件夹中", "不在模組資料夾中", "MODフォルダー内にありません", "모드 폴더에 없습니다";
-    mod_name_empty: "name is empty", "名称为空", "名稱為空", "名前が空です", "이름이 비어 있습니다";
-    not_json_object: "the file is not a JSON object", "文件不是 JSON 对象", "檔案不是 JSON 物件", "ファイルがJSONオブジェクトではありません", "파일이 JSON 객체가 아닙니다";
-    not_sound_type: "it is not an .ogg, .wav or .mp3 file", "它不是 .ogg、.wav 或 .mp3 文件", "它不是 .ogg、.wav 或 .mp3 檔案", ".ogg、.wav、.mp3 のいずれでもありません", ".ogg, .wav 또는 .mp3 파일이 아닙니다";
-    damaged_audio: "it is damaged, or not audio at all", "文件已损坏或根本不是音频", "檔案已損毀或根本不是音訊", "壊れているか、音声ファイルではありません", "손상되었거나 오디오가 아닙니다";
-    sound_too_long: "the sound is too long to decode", "音频过长，无法解码", "音訊過長，無法解碼", "音声が長すぎてデコードできません", "오디오가 너무 길어 디코딩할 수 없습니다";
-    no_audio: "no audio in it", "其中没有音频", "其中沒有音訊", "音声が入っていません", "오디오가 들어 있지 않습니다";
-    bad_codec: "the game can't play its codec (an .ogg must be Vorbis, not Opus)", "游戏无法播放其编码（.ogg 必须是 Vorbis，不能是 Opus）", "遊戲無法播放其編碼（.ogg 必須是 Vorbis，不能是 Opus）", "ゲームが再生できないコーデックです（.ogg は Opus ではなく Vorbis にしてください）", "게임이 이 코덱을 재생할 수 없습니다(.ogg는 Opus가 아닌 Vorbis여야 함)";
-    game_not_found: "NDIV game folder not found", "未找到 NDIV 游戏文件夹", "找不到 NDIV 遊戲資料夾", "NDIV のゲームフォルダーが見つかりません", "NDIV 게임 폴더를 찾을 수 없습니다";
+    choose_sound: "Choose a sound", "选择音效", "選擇音效", "音声ファイルを選択", "사운드 선택",
+        "Elegir un sonido", "Выбор звука", "Escolher um som", "Επιλογή ήχου",
+        "Sound wählen", "Choisir un son", "Choisir un son", "Wybierz dźwięk", "Вибір звуку";
+    sound_filter: "Sound (.ogg, .wav, .mp3)", "音频 (.ogg, .wav, .mp3)", "音訊 (.ogg, .wav, .mp3)", "音声 (.ogg, .wav, .mp3)", "사운드 (.ogg, .wav, .mp3)",
+        "Sonido (.ogg, .wav, .mp3)", "Звук (.ogg, .wav, .mp3)", "Som (.ogg, .wav, .mp3)", "Ήχος (.ogg, .wav, .mp3)",
+        "Sound (.ogg, .wav, .mp3)", "Son (.ogg, .wav, .mp3)", "Son (.ogg, .wav, .mp3)", "Dźwięk (.ogg, .wav, .mp3)", "Звук (.ogg, .wav, .mp3)";
+    choose_pilots_dialog: "Choose the folder your pilot models are in", "选择存放驾驶员模型的文件夹", "選擇存放駕駛員模型的資料夾", "パイロットのモデルがあるフォルダーを選択", "파일럿 모델이 있는 폴더 선택",
+        "Elige la carpeta donde están tus modelos de piloto", "Выберите папку с моделями пилотов", "Escolha a pasta onde estão os modelos de piloto", "Επιλέξτε τον φάκελο με τα μοντέλα πιλότων",
+        "Wähle den Ordner mit deinen Pilotenmodellen", "Choisissez le dossier de vos modèles de pilotes", "Choisissez le dossier de vos modèles de pilotes", "Wybierz folder z modelami pilotów", "Виберіть теку з моделями пілотів";
+    choose_game_dialog: "Choose the Never Die in Vain folder", "选择 Never Die in Vain 文件夹", "選擇 Never Die in Vain 資料夾", "Never Die in Vain のフォルダーを選択", "Never Die in Vain 폴더 선택",
+        "Elige la carpeta de Never Die in Vain", "Выберите папку Never Die in Vain", "Escolha a pasta do Never Die in Vain", "Επιλέξτε τον φάκελο του Never Die in Vain",
+        "Wähle den Ordner von Never Die in Vain", "Choisissez le dossier de Never Die in Vain", "Choisissez le dossier de Never Die in Vain", "Wybierz folder Never Die in Vain", "Виберіть теку Never Die in Vain";
+    close_before_background: "Close the game before saving a pilot's background.", "保存驾驶员背景设定前请先关闭游戏。", "儲存駕駛員背景設定前請先關閉遊戲。", "背景設定を保存する前にゲームを閉じてください。", "파일럿 배경 설정을 저장하기 전에 게임을 닫으세요.",
+        "Cierra el juego antes de guardar la historia de un piloto.", "Закройте игру, прежде чем сохранять биографию пилота.", "Feche o jogo antes de salvar o histórico de um piloto.", "Κλείστε το παιχνίδι πριν αποθηκεύσετε το ιστορικό πιλότου.",
+        "Schließe das Spiel, bevor du den Hintergrund eines Piloten speicherst.", "Fermez le jeu avant d'enregistrer l'histoire d'un pilote.", "Fermez le jeu avant d'enregistrer l'histoire d'un pilote.", "Zamknij grę przed zapisaniem tła postaci pilota.", "Закрийте гру, перш ніж зберігати передісторію пілота.";
+    close_before_mod: "Close the game before changing a mod.", "修改模组前请先关闭游戏。", "修改模組前請先關閉遊戲。", "MODを変更する前にゲームを閉じてください。", "모드를 변경하기 전에 게임을 닫으세요.",
+        "Cierra el juego antes de cambiar un mod.", "Закройте игру, прежде чем изменять мод.", "Feche o jogo antes de alterar um mod.", "Κλείστε το παιχνίδι πριν αλλάξετε ένα mod.",
+        "Schließe das Spiel, bevor du einen Mod änderst.", "Fermez le jeu avant de modifier un mod.", "Fermez le jeu avant de modifier un mod.", "Zamknij grę przed zmianą moda.", "Закрийте гру, перш ніж змінювати мод.";
+    close_before_pilots: "Close the game before switching custom pilots.", "切换自定义驾驶员前请先关闭游戏。", "切換自訂駕駛員前請先關閉遊戲。", "カスタムパイロットを切り替える前にゲームを閉じてください。", "사용자 지정 파일럿을 전환하기 전에 게임을 닫으세요.",
+        "Cierra el juego antes de cambiar pilotos personalizados.", "Закройте игру, прежде чем переключать пользовательских пилотов.", "Feche o jogo antes de alternar pilotos personalizados.", "Κλείστε το παιχνίδι πριν αλλάξετε προσαρμοσμένους πιλότους.",
+        "Schließe das Spiel, bevor du eigene Piloten umschaltest.", "Fermez le jeu avant de changer les pilotes personnalisés.", "Fermez le jeu avant de changer les pilotes personnalisés.", "Zamknij grę przed przełączaniem własnych pilotów.", "Закрийте гру, перш ніж перемикати власних пілотів.";
+    close_before_delete: "Close the game before deleting.", "删除前请先关闭游戏。", "刪除前請先關閉遊戲。", "削除する前にゲームを閉じてください。", "삭제하기 전에 게임을 닫으세요.",
+        "Cierra el juego antes de eliminar.", "Закройте игру перед удалением.", "Feche o jogo antes de excluir.", "Κλείστε το παιχνίδι πριν από τη διαγραφή.",
+        "Schließe das Spiel vor dem Löschen.", "Fermez le jeu avant de supprimer.", "Fermez le jeu avant de supprimer.", "Zamknij grę przed usuwaniem.", "Закрийте гру перед видаленням.";
+    read_again: "It has been read again.", "已重新读取。", "已重新讀取。", "読み直しました。", "다시 읽었습니다.",
+        "Se ha vuelto a leer.", "Прочитано заново.", "Foi lido novamente.", "Διαβάστηκε ξανά.",
+        "Neu eingelesen.", "Relu.", "Relu.", "Wczytano ponownie.", "Прочитано знову.";
+    games_own_folder: "That is the game's own folder. Keep your models somewhere else.", "那是游戏自己的文件夹。请把模型放在别处。", "那是遊戲自己的資料夾。請把模型放在別處。", "それはゲーム自身のフォルダーです。モデルは別の場所に置いてください。", "그곳은 게임 자체의 폴더입니다. 모델은 다른 곳에 두세요.",
+        "Esa es la carpeta del propio juego. Guarda tus modelos en otro sitio.", "Это папка самой игры. Храните модели в другом месте.", "Essa é a pasta do próprio jogo. Guarde seus modelos em outro lugar.", "Αυτός είναι ο φάκελος του ίδιου του παιχνιδιού. Κρατήστε τα μοντέλα αλλού.",
+        "Das ist der eigene Ordner des Spiels. Bewahre deine Modelle anderswo auf.", "C'est le dossier du jeu lui-même. Rangez vos modèles ailleurs.", "C'est le dossier du jeu lui-même. Rangez vos modèles ailleurs.", "To własny folder gry. Trzymaj modele gdzie indziej.", "Це власна тека гри. Тримайте моделі в іншому місці.";
+    profiles_not_read: "The mod profiles could not be read, so the mods folder was not changed.", "无法读取模组配置档，因此未改动模组文件夹。", "無法讀取模組設定檔，因此未變更模組資料夾。", "MODプロファイルを読み込めなかったため、MODフォルダーは変更していません。", "모드 프로필을 읽을 수 없어 모드 폴더를 변경하지 않았습니다.",
+        "No se pudieron leer los perfiles de mods, así que la carpeta de mods no se modificó.", "Не удалось прочитать профили модов, поэтому папка модов не изменялась.", "Não foi possível ler os perfis de mods, então a pasta de mods não foi alterada.", "Δεν διαβάστηκαν τα προφίλ mod, οπότε ο φάκελος mod δεν άλλαξε.",
+        "Die Mod-Profile konnten nicht gelesen werden, der Mod-Ordner blieb unverändert.", "Impossible de lire les profils de mods : le dossier des mods n'a pas été modifié.", "Impossible de lire les profils de mods : le dossier des mods n'a pas été modifié.", "Nie udało się odczytać profili modów, więc folderu modów nie zmieniono.", "Не вдалося прочитати профілі модів, тому теку модів не змінено.";
+    running_no_launch: "The game is running, so the mods folder was not changed and nothing was launched. Close the game first; waiting updates are deployed when it exits.", "游戏正在运行，因此未改动模组文件夹，也未启动任何程序。请先关闭游戏；等待中的更新会在游戏退出后部署。", "遊戲執行中，因此未變更模組資料夾，也未啟動任何程式。請先關閉遊戲；等待中的更新會在遊戲結束後部署。", "ゲームが実行中のため、MODフォルダーは変更せず、何も起動していません。先にゲームを閉じてください。待機中の更新はゲーム終了後に配置されます。", "게임이 실행 중이라 모드 폴더를 변경하지 않았고 아무것도 실행하지 않았습니다. 먼저 게임을 닫으세요. 대기 중인 업데이트는 게임이 종료되면 배포됩니다.",
+        "El juego está en ejecución, así que no se cambió la carpeta de mods ni se inició nada. Cierra el juego primero; las actualizaciones pendientes se instalan al salir.", "Игра запущена, поэтому папка модов не изменялась и ничего не запускалось. Сначала закройте игру; ожидающие обновления установятся после выхода.", "O jogo está em execução, então a pasta de mods não foi alterada e nada foi iniciado. Feche o jogo primeiro; atualizações pendentes são instaladas quando ele fechar.", "Το παιχνίδι εκτελείται, οπότε ο φάκελος mod δεν άλλαξε και δεν ξεκίνησε τίποτα. Κλείστε πρώτα το παιχνίδι· οι ενημερώσεις σε αναμονή εγκαθίστανται όταν κλείσει.",
+        "Das Spiel läuft, daher blieb der Mod-Ordner unverändert und nichts wurde gestartet. Schließe zuerst das Spiel; wartende Updates werden beim Beenden bereitgestellt.", "Le jeu est en cours : le dossier des mods n'a pas été modifié et rien n'a été lancé. Fermez d'abord le jeu ; les mises à jour en attente seront installées à sa fermeture.", "Le jeu est en cours : le dossier des mods n'a pas été modifié et rien n'a été lancé. Fermez d'abord le jeu; les mises à jour en attente seront installées à sa fermeture.", "Gra jest uruchomiona, więc folderu modów nie zmieniono i nic nie uruchomiono. Najpierw zamknij grę; oczekujące aktualizacje zostaną zainstalowane po jej zamknięciu.", "Гру запущено, тому теку модів не змінено й нічого не запускалося. Спершу закрийте гру; оновлення в черзі встановляться після виходу.";
+    game_started: "Game started.", "游戏已启动。", "遊戲已啟動。", "ゲームを起動しました。", "게임을 시작했습니다.",
+        "Juego iniciado.", "Игра запущена.", "Jogo iniciado.", "Το παιχνίδι ξεκίνησε.",
+        "Spiel gestartet.", "Jeu lancé.", "Jeu lancé.", "Uruchomiono grę.", "Гру запущено.";
+    update_waiting: "update waiting: the game is running", "有更新等待中：游戏正在运行", "有更新等待中：遊戲執行中", "更新待機中：ゲームが実行中です", "업데이트 대기 중: 게임 실행 중",
+        "actualización pendiente: el juego está en ejecución", "обновление ожидает: игра запущена", "atualização pendente: o jogo está em execução", "ενημέρωση σε αναμονή: το παιχνίδι εκτελείται",
+        "Update wartet: das Spiel läuft", "mise à jour en attente : le jeu est en cours", "mise à jour en attente : le jeu est en cours", "aktualizacja czeka: gra jest uruchomiona", "оновлення очікує: гру запущено";
+    link_source_not_folder: "source is not a folder", "源不是文件夹", "來源不是資料夾", "元がフォルダーではありません", "원본이 폴더가 아닙니다",
+        "el origen no es una carpeta", "источник не является папкой", "a origem não é uma pasta", "η πηγή δεν είναι φάκελος",
+        "Quelle ist kein Ordner", "la source n'est pas un dossier", "la source n'est pas un dossier", "źródło nie jest folderem", "джерело не є текою";
+    link_source_not_file: "source is not a file", "源不是文件", "來源不是檔案", "元がファイルではありません", "원본이 파일이 아닙니다",
+        "el origen no es un archivo", "источник не является файлом", "a origem não é um arquivo", "η πηγή δεν είναι αρχείο",
+        "Quelle ist keine Datei", "la source n'est pas un fichier", "la source n'est pas un fichier", "źródło nie jest plikiem", "джерело не є файлом";
+    link_not_junction: "not a folder or junction", "不是文件夹或目录联接", "不是資料夾或目錄連接", "フォルダーでもジャンクションでもありません", "폴더나 정션이 아닙니다",
+        "no es una carpeta ni una unión", "не папка и не соединение", "não é uma pasta nem uma junção", "δεν είναι φάκελος ή junction",
+        "kein Ordner und keine Junction", "ni un dossier ni une jonction", "ni un dossier ni une jonction", "to nie folder ani złącze", "не тека й не з'єднання";
+    link_not_plain_file: "not a plain file", "不是普通文件", "不是一般檔案", "通常のファイルではありません", "일반 파일이 아닙니다",
+        "no es un archivo normal", "не обычный файл", "não é um arquivo comum", "δεν είναι απλό αρχείο",
+        "keine normale Datei", "pas un fichier ordinaire", "pas un fichier ordinaire", "to nie zwykły plik", "не звичайний файл";
+    link_not_copy: "is a link, not a copy", "是链接，而不是副本", "是連結，而不是副本", "コピーではなくリンクです", "복사본이 아니라 링크입니다",
+        "es un enlace, no una copia", "это ссылка, а не копия", "é um link, não uma cópia", "είναι σύνδεσμος, όχι αντίγραφο",
+        "ist ein Link, keine Kopie", "est un lien, pas une copie", "est un lien, pas une copie", "to dowiązanie, nie kopia", "це посилання, а не копія";
+    no_longer_ours: "no longer ours, left in place", "已不归本管理器管理，保留原处", "已不屬本管理器管理，保留原處", "管理対象ではなくなったため、そのままにしました", "더 이상 매니저 소유가 아니어서 그대로 두었습니다",
+        "ya no es nuestro, se deja en su sitio", "больше не наш, оставлен на месте", "não é mais nosso, mantido no lugar", "δεν είναι πια δικό μας, έμεινε στη θέση του",
+        "gehört nicht mehr uns, bleibt liegen", "ne nous appartient plus, laissé en place", "ne nous appartient plus, laissé en place", "nie należy już do nas, zostawiono", "більше не наш, залишено на місці";
+    refuse_reserved: "reserved by the game", "该名称由游戏保留", "該名稱由遊戲保留", "ゲームが予約している名前です", "게임이 예약한 이름입니다",
+        "reservado por el juego", "зарезервировано игрой", "reservado pelo jogo", "δεσμευμένο από το παιχνίδι",
+        "vom Spiel reserviert", "réservé par le jeu", "réservé par le jeu", "zarezerwowane przez grę", "зарезервовано грою";
+    refuse_name_taken: "a different entry with this name already exists in mods/", "mods/ 中已有同名的其他项目", "mods/ 中已有同名的其他項目", "mods/ に同じ名前の別の項目があります", "mods/에 같은 이름의 다른 항목이 이미 있습니다",
+        "ya existe en mods/ otra entrada con este nombre", "в mods/ уже есть другой элемент с таким именем", "já existe em mods/ outra entrada com este nome", "υπάρχει ήδη άλλη καταχώριση με αυτό το όνομα στο mods/",
+        "in mods/ gibt es schon einen anderen Eintrag mit diesem Namen", "une autre entrée de ce nom existe déjà dans mods/", "une autre entrée de ce nom existe déjà dans mods/", "w mods/ jest już inny element o tej nazwie", "у mods/ вже є інший елемент із такою назвою";
+    refuse_replaced: "the entry in mods/ was replaced by something else", "mods/ 中的项目已被其他内容替换", "mods/ 中的項目已被其他內容取代", "mods/ 内の項目が別のものに置き換えられています", "mods/의 항목이 다른 내용으로 바뀌었습니다",
+        "la entrada de mods/ fue sustituida por otra cosa", "элемент в mods/ заменён чем-то другим", "a entrada em mods/ foi substituída por outra coisa", "η καταχώριση στο mods/ αντικαταστάθηκε από κάτι άλλο",
+        "der Eintrag in mods/ wurde durch etwas anderes ersetzt", "l'entrée dans mods/ a été remplacée par autre chose", "l'entrée dans mods/ a été remplacée par autre chose", "element w mods/ zastąpiono czymś innym", "елемент у mods/ замінено чимось іншим";
+    refuse_appeared: "something appeared at this name in mods/", "mods/ 中该名称处出现了其他内容", "mods/ 中該名稱處出現了其他內容", "mods/ にこの名前のものが現れました", "mods/의 이 이름 위치에 다른 항목이 나타났습니다",
+        "apareció algo con este nombre en mods/", "в mods/ появилось что-то с этим именем", "surgiu algo com este nome em mods/", "εμφανίστηκε κάτι με αυτό το όνομα στο mods/",
+        "unter diesem Namen ist in mods/ etwas aufgetaucht", "quelque chose est apparu sous ce nom dans mods/", "quelque chose est apparu sous ce nom dans mods/", "w mods/ pod tą nazwą coś się pojawiło", "у mods/ під цією назвою щось з'явилося";
+    refuse_unsafe_name: "this name would leave its folder", "此名称会超出其文件夹范围", "此名稱會超出其資料夾範圍", "この名前はフォルダーの外を指します", "이 이름은 해당 폴더를 벗어납니다",
+        "este nombre se saldría de su carpeta", "это имя вывело бы за пределы папки", "este nome sairia da pasta", "αυτό το όνομα θα έβγαινε από τον φάκελό του",
+        "dieser Name würde seinen Ordner verlassen", "ce nom sortirait de son dossier", "ce nom sortirait de son dossier", "ta nazwa wyszłaby poza folder", "ця назва вивела б за межі теки";
+    no_mod_json_folder: "no mod.json in the folder", "文件夹中没有 mod.json", "資料夾中沒有 mod.json", "フォルダーに mod.json がありません", "폴더에 mod.json이 없습니다",
+        "no hay mod.json en la carpeta", "в папке нет mod.json", "não há mod.json na pasta", "δεν υπάρχει mod.json στον φάκελο",
+        "keine mod.json im Ordner", "aucun mod.json dans le dossier", "aucun mod.json dans le dossier", "brak mod.json w folderze", "у теці немає mod.json";
+    expected_zip: "expected a .zip or a folder", "需要 .zip 或文件夹", "需要 .zip 或資料夾", ".zip かフォルダーが必要です", ".zip 또는 폴더가 필요합니다",
+        "se esperaba un .zip o una carpeta", "ожидался .zip или папка", "era esperado um .zip ou uma pasta", "αναμενόταν .zip ή φάκελος",
+        "eine .zip oder ein Ordner erwartet", "un .zip ou un dossier est attendu", "un .zip ou un dossier est attendu", "oczekiwano .zip lub folderu", "очікувався .zip або тека";
+    no_mod_json_zip: "no mod.json at the zip's root", "zip 根目录中没有 mod.json", "zip 根目錄中沒有 mod.json", "zipの直下に mod.json がありません", "zip 루트에 mod.json이 없습니다",
+        "no hay mod.json en la raíz del zip", "в корне zip нет mod.json", "não há mod.json na raiz do zip", "δεν υπάρχει mod.json στη ρίζα του zip",
+        "keine mod.json im Wurzelverzeichnis der zip", "aucun mod.json à la racine du zip", "aucun mod.json à la racine du zip", "brak mod.json w katalogu głównym zipa", "у корені zip немає mod.json";
+    not_in_the_mods_folder: "not in the mods folder", "不在模组文件夹中", "不在模組資料夾中", "MODフォルダー内にありません", "모드 폴더에 없습니다",
+        "no está en la carpeta de mods", "нет в папке модов", "não está na pasta de mods", "δεν είναι στον φάκελο mod",
+        "nicht im Mod-Ordner", "absent du dossier des mods", "absent du dossier des mods", "nie ma w folderze modów", "немає в теці модів";
+    mod_name_empty: "name is empty", "名称为空", "名稱為空", "名前が空です", "이름이 비어 있습니다",
+        "el nombre está vacío", "имя пустое", "o nome está vazio", "το όνομα είναι κενό",
+        "Name ist leer", "le nom est vide", "le nom est vide", "nazwa jest pusta", "назва порожня";
+    not_json_object: "the file is not a JSON object", "文件不是 JSON 对象", "檔案不是 JSON 物件", "ファイルがJSONオブジェクトではありません", "파일이 JSON 객체가 아닙니다",
+        "el archivo no es un objeto JSON", "файл не является объектом JSON", "o arquivo não é um objeto JSON", "το αρχείο δεν είναι αντικείμενο JSON",
+        "die Datei ist kein JSON-Objekt", "le fichier n'est pas un objet JSON", "le fichier n'est pas un objet JSON", "plik nie jest obiektem JSON", "файл не є об'єктом JSON";
+    not_sound_type: "it is not an .ogg, .wav or .mp3 file", "它不是 .ogg、.wav 或 .mp3 文件", "它不是 .ogg、.wav 或 .mp3 檔案", ".ogg、.wav、.mp3 のいずれでもありません", ".ogg, .wav 또는 .mp3 파일이 아닙니다",
+        "no es un archivo .ogg, .wav ni .mp3", "это не файл .ogg, .wav или .mp3", "não é um arquivo .ogg, .wav ou .mp3", "δεν είναι αρχείο .ogg, .wav ή .mp3",
+        "keine .ogg-, .wav- oder .mp3-Datei", "ce n'est pas un fichier .ogg, .wav ou .mp3", "ce n'est pas un fichier .ogg, .wav ou .mp3", "to nie plik .ogg, .wav ani .mp3", "це не файл .ogg, .wav чи .mp3";
+    damaged_audio: "it is damaged, or not audio at all", "文件已损坏或根本不是音频", "檔案已損毀或根本不是音訊", "壊れているか、音声ファイルではありません", "손상되었거나 오디오가 아닙니다",
+        "está dañado o no es audio", "файл повреждён или это вообще не аудио", "está danificado ou nem é áudio", "είναι κατεστραμμένο ή δεν είναι ήχος",
+        "beschädigt oder gar kein Audio", "endommagé, ou pas du tout de l'audio", "endommagé, ou pas du tout de l'audio", "uszkodzony albo to w ogóle nie dźwięk", "пошкоджений або взагалі не аудіо";
+    sound_too_long: "the sound is too long to decode", "音频过长，无法解码", "音訊過長，無法解碼", "音声が長すぎてデコードできません", "오디오가 너무 길어 디코딩할 수 없습니다",
+        "el sonido es demasiado largo para decodificarlo", "звук слишком длинный для декодирования", "o som é longo demais para decodificar", "ο ήχος είναι πολύ μεγάλος για αποκωδικοποίηση",
+        "der Sound ist zu lang zum Dekodieren", "le son est trop long à décoder", "le son est trop long à décoder", "dźwięk jest za długi do zdekodowania", "звук задовгий для декодування";
+    no_audio: "no audio in it", "其中没有音频", "其中沒有音訊", "音声が入っていません", "오디오가 들어 있지 않습니다",
+        "no contiene audio", "в нём нет звука", "não há áudio nele", "δεν περιέχει ήχο",
+        "enthält kein Audio", "aucun son dedans", "aucun son dedans", "brak dźwięku", "у ньому немає звуку";
+    bad_codec: "the game can't play its codec (an .ogg must be Vorbis, not Opus)", "游戏无法播放其编码（.ogg 必须是 Vorbis，不能是 Opus）", "遊戲無法播放其編碼（.ogg 必須是 Vorbis，不能是 Opus）", "ゲームが再生できないコーデックです（.ogg は Opus ではなく Vorbis にしてください）", "게임이 이 코덱을 재생할 수 없습니다(.ogg는 Opus가 아닌 Vorbis여야 함)",
+        "el juego no puede reproducir su códec (un .ogg debe ser Vorbis, no Opus)", "игра не воспроизводит этот кодек (.ogg должен быть Vorbis, а не Opus)", "o jogo não toca esse codec (um .ogg precisa ser Vorbis, não Opus)", "το παιχνίδι δεν παίζει αυτόν τον κωδικοποιητή (το .ogg πρέπει να είναι Vorbis, όχι Opus)",
+        "das Spiel kann den Codec nicht abspielen (.ogg muss Vorbis sein, nicht Opus)", "le jeu ne peut pas lire son codec (un .ogg doit être en Vorbis, pas en Opus)", "le jeu ne peut pas lire son codec (un .ogg doit être en Vorbis, pas en Opus)", "gra nie odtworzy tego kodeka (.ogg musi być Vorbis, nie Opus)", "гра не відтворює цей кодек (.ogg має бути Vorbis, а не Opus)";
+    game_not_found: "NDIV game folder not found", "未找到 NDIV 游戏文件夹", "找不到 NDIV 遊戲資料夾", "NDIV のゲームフォルダーが見つかりません", "NDIV 게임 폴더를 찾을 수 없습니다",
+        "No se encontró la carpeta del juego NDIV", "Папка игры NDIV не найдена", "Pasta do jogo NDIV não encontrada", "Ο φάκελος του παιχνιδιού NDIV δεν βρέθηκε",
+        "NDIV-Spielordner nicht gefunden", "Dossier du jeu NDIV introuvable", "Dossier du jeu NDIV introuvable", "Nie znaleziono folderu gry NDIV", "Теку гри NDIV не знайдено";
 
     // Contact sheets: window, queue and poster.
-    contact_sheet: "Contact sheet", "联系表", "聯絡表", "コンタクトシート", "콘택트 시트";
-    generate_contact_sheet: "Generate Contact Sheet", "生成联系表", "產生聯絡表", "コンタクトシートを生成", "콘택트 시트 생성";
-    generate_contact_sheet_hover: "Generate a 360° contact sheet of the model in its rest pose, then preview it before saving", "生成模型静止姿势的 360° 联系表，并在保存前预览", "產生模型靜止姿勢的 360° 聯絡表，並在儲存前預覽", "モデルをレストポーズのまま 360° コンタクトシートにし、保存前にプレビューします", "모델의 정지 자세를 360° 콘택트 시트로 생성하고 저장 전에 미리 봅니다";
-    sheet_save_jpg: "Save JPG…", "保存 JPG…", "儲存 JPG…", "JPG を保存…", "JPG 저장…";
-    sheet_queue: "QUEUE", "队列", "佇列", "キュー", "대기열";
-    sheet_no_sheet: "No contact sheet yet.", "还没有联系表。", "還沒有聯絡表。", "コンタクトシートはまだありません。", "아직 콘택트 시트가 없습니다.";
-    sheet_no_sheet_hint: "Right-click a pilot or a Mod Editor item, then choose Generate Contact Sheet to preview it.", "右键点击驾驶员或模组编辑器中的物品，然后选择“生成联系表”进行预览。", "右鍵點擊駕駛員或模組編輯器中的物品，然後選擇「產生聯絡表」進行預覽。", "パイロットまたはMODエディターのアイテムを右クリックして「コンタクトシートを生成」を選ぶとプレビューできます。", "파일럿이나 모드 편집기 항목을 오른쪽 클릭한 다음 '콘택트 시트 생성'을 선택해 미리 보세요.";
-    sheet_queue_empty: "Nothing is queued.", "队列中没有项目。", "佇列中沒有項目。", "キューは空です。", "대기열이 비어 있습니다.";
-    sheet_clear_finished: "Clear finished", "清除已完成", "清除已完成", "完了分を消去", "완료된 항목 지우기";
-    sheet_remove: "Remove", "移除", "移除", "削除", "제거";
-    sheet_retry: "Retry", "重试", "重試", "再試行", "다시 시도";
-    sheet_cancel: "Cancel", "取消", "取消", "キャンセル", "취소";
-    sheet_cancelled: "Cancelled", "已取消", "已取消", "キャンセル済み", "취소됨";
-    sheet_finished: "Ready", "已完成", "已完成", "完了", "완료됨";
-    sheet_queued: "Queued", "排队中", "排隊中", "待機中", "대기 중";
-    sheet_loading_model: "Loading the model…", "正在加载模型…", "正在載入模型…", "モデルを読み込み中…", "모델을 불러오는 중…";
-    sheet_compositing: "Laying out the sheet…", "正在排版…", "正在排版…", "シートをレイアウト中…", "시트를 배치하는 중…";
-    sheet_cancelling: "Cancelling…", "正在取消…", "正在取消…", "キャンセル中…", "취소하는 중…";
-    sheet_library_empty: "the animation library has no clips", "动画库中没有片段", "動畫庫中沒有片段", "アニメーションライブラリにクリップがありません", "애니메이션 라이브러리에 클립이 없습니다";
-    sheet_incompatible: "this pilot is not skinned to the shared pilot skeleton, so in-game clips cannot be applied", "此驾驶员未绑定到共用的驾驶员骨架，因此无法应用游戏内片段", "此駕駛員未綁定到共用的駕駛員骨架，因此無法套用遊戲內片段", "このパイロットは共通のパイロットスケルトンに割り当てられていないため、ゲーム内クリップを適用できません", "이 파일럿은 공용 파일럿 스켈레톤에 스키닝되지 않아 게임 내 클립을 적용할 수 없습니다";
-    sheet_missing_clip: "this model no longer has that animation clip", "此模型已没有该动画片段", "此模型已沒有該動畫片段", "このモデルにはそのアニメーションクリップがありません", "이 모델에 더 이상 그 애니메이션 클립이 없습니다";
-    sheet_export_title: "Save contact sheet as JPG", "保存联系表为 JPG", "儲存聯絡表為 JPG", "コンタクトシートを JPG として保存", "콘택트 시트를 JPG로 저장";
-    sheet_no_gpu: "The graphics device is unavailable, so contact sheets cannot be generated right now.", "图形设备不可用，目前无法生成联系表。", "圖形裝置無法使用，目前無法產生聯絡表。", "グラフィックデバイスを利用できないため、現在はコンタクトシートを作成できません。", "그래픽 장치를 사용할 수 없어 지금은 콘택트 시트를 생성할 수 없습니다.";
-    sheet_worker_stopped: "The contact sheet worker stopped unexpectedly.", "联系表生成线程意外停止。", "聯絡表產生執行緒意外停止。", "コンタクトシートの処理が予期せず停止しました。", "콘택트 시트 작업이 예기치 않게 중지되었습니다.";
-    sheet_stale: "The model changed since this sheet was made. Generate it again, then save it to update the file.", "生成此联系表后模型已更改。请重新生成并保存以更新文件。", "產生此聯絡表後模型已變更。請重新產生並儲存以更新檔案。", "このシートを作成した後にモデルが変更されました。もう一度作成して保存すると更新されます。", "이 시트를 만든 뒤 모델이 변경되었습니다. 다시 생성한 다음 저장해 파일을 업데이트하세요.";
-    sheet_kicker: "CONTACT SHEET", "模型联系表", "模型聯絡表", "コンタクトシート", "콘택트 시트";
-    sheet_triangles: "Triangles", "三角形", "三角形", "三角形", "삼각형";
-    sheet_materials: "Materials", "材质", "材質", "マテリアル", "재질";
-    sheet_textures: "Textures", "贴图", "貼圖", "テクスチャ", "텍스처";
-    sheet_rendered: "rendered", "渲染面数", "渲染面數", "描画ポリゴン", "렌더링됨";
-    sheet_draw_calls: "Draw calls", "绘制调用", "繪製呼叫", "ドローコール", "드로우 콜";
-    sheet_draw_calls_note: "one per mesh part, before batching", "每个网格部件一次，未合批", "每個網格部件一次，未合批", "メッシュパーツごとに1回（バッチ処理前）", "메시 파트당 1회, 배칭 전";
-    sheet_vram: "Estimated VRAM usage", "预计显存占用", "預估顯示記憶體用量", "推定VRAM使用量", "예상 VRAM 사용량";
-    sheet_vram_note: "uncompressed; in-game use may differ", "按未压缩计算，游戏内实际占用可能不同", "以未壓縮計算，遊戲內實際用量可能不同", "非圧縮での試算。ゲーム内では異なる場合あり", "비압축 기준, 게임 내 실제 사용량은 다를 수 있음";
-    sheet_images: "images in the file", "文件内的图像", "檔案內的影像", "ファイル内の画像", "파일에 포함된 이미지";
-    sheet_generated_by: "Generated by NDIV Mod Manager", "由 NDIV Mod Manager 生成", "由 NDIV Mod Manager 產生", "NDIV Mod Manager で作成", "NDIV Mod Manager로 생성";
+    contact_sheet: "Contact sheet", "联系表", "聯絡表", "コンタクトシート", "콘택트 시트",
+        "Hoja de contactos", "Контактный лист", "Folha de contato", "Φύλλο επαφών",
+        "Kontaktbogen", "Planche-contact", "Planche-contact", "Arkusz poglądowy", "Контактний аркуш";
+    generate_contact_sheet: "Generate Contact Sheet", "生成联系表", "產生聯絡表", "コンタクトシートを生成", "콘택트 시트 생성",
+        "Generar hoja de contactos", "Создать контактный лист", "Gerar folha de contato", "Δημιουργία φύλλου επαφών",
+        "Kontaktbogen erstellen", "Créer une planche-contact", "Créer une planche-contact", "Utwórz arkusz poglądowy", "Створити контактний аркуш";
+    generate_contact_sheet_hover: "Generate a 360° contact sheet of the model in its rest pose, then preview it before saving", "生成模型静止姿势的 360° 联系表，并在保存前预览", "產生模型靜止姿勢的 360° 聯絡表，並在儲存前預覽", "モデルをレストポーズのまま 360° コンタクトシートにし、保存前にプレビューします", "모델의 정지 자세를 360° 콘택트 시트로 생성하고 저장 전에 미리 봅니다",
+        "Generar una hoja de contactos de 360° del modelo en reposo y previsualizarla antes de guardar", "Создать контактный лист 360° модели в исходной позе и посмотреть его перед сохранением", "Gerar uma folha de contato 360° do modelo na pose de repouso e pré-visualizar antes de salvar", "Δημιουργία φύλλου επαφών 360° του μοντέλου στη στάση ηρεμίας, με προεπισκόπηση πριν την αποθήκευση",
+        "Einen 360°-Kontaktbogen des Modells in Ruhepose erzeugen und vor dem Speichern ansehen", "Créer une planche-contact à 360° du modèle au repos et la prévisualiser avant de l'enregistrer", "Créer une planche-contact à 360° du modèle au repos et la prévisualiser avant de l'enregistrer", "Utwórz arkusz 360° modelu w pozie spoczynkowej i obejrzyj go przed zapisaniem", "Створити аркуш 360° моделі в позі спокою й переглянути перед збереженням";
+    sheet_save_jpg: "Save JPG…", "保存 JPG…", "儲存 JPG…", "JPG を保存…", "JPG 저장…",
+        "Guardar JPG…", "Сохранить JPG…", "Salvar JPG…", "Αποθήκευση JPG…",
+        "JPG speichern…", "Enregistrer en JPG…", "Enregistrer en JPG…", "Zapisz JPG…", "Зберегти JPG…";
+    sheet_queue: "QUEUE", "队列", "佇列", "キュー", "대기열",
+        "COLA", "ОЧЕРЕДЬ", "FILA", "ΟΥΡΑ",
+        "WARTESCHLANGE", "FILE D'ATTENTE", "FILE D'ATTENTE", "KOLEJKA", "ЧЕРГА";
+    sheet_no_sheet: "No contact sheet yet.", "还没有联系表。", "還沒有聯絡表。", "コンタクトシートはまだありません。", "아직 콘택트 시트가 없습니다.",
+        "Todavía no hay hoja de contactos.", "Контактного листа пока нет.", "Ainda não há folha de contato.", "Δεν υπάρχει φύλλο επαφών ακόμη.",
+        "Noch kein Kontaktbogen.", "Aucune planche-contact pour l'instant.", "Aucune planche-contact pour l'instant.", "Nie ma jeszcze arkusza.", "Контактного аркуша ще немає.";
+    sheet_no_sheet_hint: "Right-click a pilot or a Mod Editor item, then choose Generate Contact Sheet to preview it.", "右键点击驾驶员或模组编辑器中的物品，然后选择“生成联系表”进行预览。", "右鍵點擊駕駛員或模組編輯器中的物品，然後選擇「產生聯絡表」進行預覽。", "パイロットまたはMODエディターのアイテムを右クリックして「コンタクトシートを生成」を選ぶとプレビューできます。", "파일럿이나 모드 편집기 항목을 오른쪽 클릭한 다음 '콘택트 시트 생성'을 선택해 미리 보세요.",
+        "Haz clic derecho en un piloto o en un elemento del Editor de mods y elige Generar hoja de contactos.", "Щёлкните правой кнопкой пилота или предмет в редакторе модов и выберите «Создать контактный лист».", "Clique com o botão direito em um piloto ou item do Editor de mods e escolha Gerar folha de contato.", "Κάντε δεξί κλικ σε πιλότο ή στοιχείο του Επεξεργαστή mod και επιλέξτε Δημιουργία φύλλου επαφών.",
+        "Klicke einen Piloten oder einen Eintrag im Mod-Editor mit rechts an und wähle „Kontaktbogen erstellen“.", "Faites un clic droit sur un pilote ou un objet de l'éditeur, puis choisissez Créer une planche-contact.", "Faites un clic droit sur un pilote ou un objet de l'éditeur, puis choisissez Créer une planche-contact.", "Kliknij prawym pilota lub przedmiot w edytorze modów i wybierz „Utwórz arkusz poglądowy”.", "Клацніть правою кнопкою пілота або предмет у редакторі й виберіть «Створити контактний аркуш».";
+    sheet_queue_empty: "Nothing is queued.", "队列中没有项目。", "佇列中沒有項目。", "キューは空です。", "대기열이 비어 있습니다.",
+        "No hay nada en la cola.", "Очередь пуста.", "Nada na fila.", "Η ουρά είναι άδεια.",
+        "Nichts in der Warteschlange.", "La file est vide.", "La file est vide.", "Kolejka jest pusta.", "Черга порожня.";
+    sheet_clear_finished: "Clear finished", "清除已完成", "清除已完成", "完了分を消去", "완료된 항목 지우기",
+        "Limpiar terminados", "Убрать готовые", "Limpar concluídos", "Εκκαθάριση ολοκληρωμένων",
+        "Fertige entfernen", "Effacer les terminés", "Effacer les terminés", "Usuń ukończone", "Прибрати готові";
+    sheet_remove: "Remove", "移除", "移除", "削除", "제거",
+        "Quitar", "Убрать", "Remover", "Αφαίρεση",
+        "Entfernen", "Retirer", "Retirer", "Usuń", "Прибрати";
+    sheet_retry: "Retry", "重试", "重試", "再試行", "다시 시도",
+        "Reintentar", "Повторить", "Tentar de novo", "Επανάληψη",
+        "Erneut versuchen", "Réessayer", "Réessayer", "Ponów", "Повторити";
+    sheet_cancel: "Cancel", "取消", "取消", "キャンセル", "취소",
+        "Cancelar", "Отмена", "Cancelar", "Άκυρο",
+        "Abbrechen", "Annuler", "Annuler", "Anuluj", "Скасувати";
+    sheet_cancelled: "Cancelled", "已取消", "已取消", "キャンセル済み", "취소됨",
+        "Cancelado", "Отменено", "Cancelado", "Ακυρώθηκε",
+        "Abgebrochen", "Annulé", "Annulé", "Anulowano", "Скасовано";
+    sheet_finished: "Ready", "已完成", "已完成", "完了", "완료됨",
+        "Lista", "Готово", "Pronta", "Έτοιμο",
+        "Fertig", "Prête", "Prête", "Gotowy", "Готово";
+    sheet_queued: "Queued", "排队中", "排隊中", "待機中", "대기 중",
+        "En cola", "В очереди", "Na fila", "Στην ουρά",
+        "Eingereiht", "En file", "En file", "W kolejce", "У черзі";
+    sheet_loading_model: "Loading the model…", "正在加载模型…", "正在載入模型…", "モデルを読み込み中…", "모델을 불러오는 중…",
+        "Cargando el modelo…", "Загрузка модели…", "Carregando o modelo…", "Φόρτωση μοντέλου…",
+        "Modell wird geladen…", "Chargement du modèle…", "Chargement du modèle…", "Wczytywanie modelu…", "Завантаження моделі…";
+    sheet_compositing: "Laying out the sheet…", "正在排版…", "正在排版…", "シートをレイアウト中…", "시트를 배치하는 중…",
+        "Maquetando la hoja…", "Компоновка листа…", "Montando a folha…", "Σύνθεση φύλλου…",
+        "Bogen wird gesetzt…", "Mise en page de la planche…", "Mise en page de la planche…", "Składanie arkusza…", "Компонування аркуша…";
+    sheet_cancelling: "Cancelling…", "正在取消…", "正在取消…", "キャンセル中…", "취소하는 중…",
+        "Cancelando…", "Отмена…", "Cancelando…", "Ακύρωση…",
+        "Wird abgebrochen…", "Annulation…", "Annulation…", "Anulowanie…", "Скасування…";
+    sheet_library_empty: "the animation library has no clips", "动画库中没有片段", "動畫庫中沒有片段", "アニメーションライブラリにクリップがありません", "애니메이션 라이브러리에 클립이 없습니다",
+        "la biblioteca de animaciones no tiene clips", "в библиотеке анимаций нет клипов", "a biblioteca de animações não tem clipes", "η βιβλιοθήκη κινήσεων δεν έχει κλιπ",
+        "die Animationsbibliothek hat keine Clips", "la bibliothèque d'animations est vide", "la bibliothèque d'animations est vide", "biblioteka animacji nie ma klipów", "у бібліотеці анімацій немає кліпів";
+    sheet_incompatible: "this pilot is not skinned to the shared pilot skeleton, so in-game clips cannot be applied", "此驾驶员未绑定到共用的驾驶员骨架，因此无法应用游戏内片段", "此駕駛員未綁定到共用的駕駛員骨架，因此無法套用遊戲內片段", "このパイロットは共通のパイロットスケルトンに割り当てられていないため、ゲーム内クリップを適用できません", "이 파일럿은 공용 파일럿 스켈레톤에 스키닝되지 않아 게임 내 클립을 적용할 수 없습니다",
+        "este piloto no está vinculado al esqueleto compartido de pilotos, así que no se pueden aplicar los clips del juego", "этот пилот не привязан к общему скелету пилотов, поэтому игровые клипы применить нельзя", "este piloto não está ligado ao esqueleto compartilhado de pilotos, então os clipes do jogo não podem ser aplicados", "αυτός ο πιλότος δεν είναι δεμένος στον κοινό σκελετό πιλότων, οπότε τα κλιπ του παιχνιδιού δεν εφαρμόζονται",
+        "dieser Pilot ist nicht an das gemeinsame Pilotenskelett gebunden, Spielclips sind daher nicht anwendbar", "ce pilote n'est pas lié au squelette commun des pilotes : les animations du jeu ne peuvent pas être appliquées", "ce pilote n'est pas lié au squelette commun des pilotes : les animations du jeu ne peuvent pas être appliquées", "ten pilot nie jest podpięty do wspólnego szkieletu, więc nie można użyć klipów z gry", "цей пілот не прив'язаний до спільного скелета, тому ігрові кліпи застосувати не можна";
+    sheet_missing_clip: "this model no longer has that animation clip", "此模型已没有该动画片段", "此模型已沒有該動畫片段", "このモデルにはそのアニメーションクリップがありません", "이 모델에 더 이상 그 애니메이션 클립이 없습니다",
+        "este modelo ya no tiene ese clip de animación", "в этой модели больше нет этого клипа анимации", "este modelo não tem mais esse clipe de animação", "αυτό το μοντέλο δεν έχει πια αυτό το κλιπ κίνησης",
+        "dieses Modell hat den Animationsclip nicht mehr", "ce modèle n'a plus ce clip d'animation", "ce modèle n'a plus ce clip d'animation", "ten model nie ma już tego klipu animacji", "у моделі більше немає цього кліпу анімації";
+    sheet_export_title: "Save contact sheet as JPG", "保存联系表为 JPG", "儲存聯絡表為 JPG", "コンタクトシートを JPG として保存", "콘택트 시트를 JPG로 저장",
+        "Guardar hoja de contactos como JPG", "Сохранить контактный лист как JPG", "Salvar folha de contato como JPG", "Αποθήκευση φύλλου επαφών ως JPG",
+        "Kontaktbogen als JPG speichern", "Enregistrer la planche-contact en JPG", "Enregistrer la planche-contact en JPG", "Zapisz arkusz jako JPG", "Зберегти контактний аркуш як JPG";
+    sheet_no_gpu: "The graphics device is unavailable, so contact sheets cannot be generated right now.", "图形设备不可用，目前无法生成联系表。", "圖形裝置無法使用，目前無法產生聯絡表。", "グラフィックデバイスを利用できないため、現在はコンタクトシートを作成できません。", "그래픽 장치를 사용할 수 없어 지금은 콘택트 시트를 생성할 수 없습니다.",
+        "El dispositivo gráfico no está disponible, así que ahora no se pueden generar hojas de contactos.", "Графическое устройство недоступно, поэтому сейчас нельзя создавать контактные листы.", "O dispositivo gráfico está indisponível, então não é possível gerar folhas de contato agora.", "Η συσκευή γραφικών δεν είναι διαθέσιμη, οπότε δεν μπορούν να δημιουργηθούν φύλλα επαφών τώρα.",
+        "Das Grafikgerät ist nicht verfügbar, derzeit können keine Kontaktbögen erstellt werden.", "Le périphérique graphique est indisponible : impossible de créer des planches-contacts.", "Le périphérique graphique est indisponible : impossible de créer des planches-contacts.", "Urządzenie graficzne jest niedostępne, więc nie można teraz tworzyć arkuszy.", "Графічний пристрій недоступний, тому зараз не можна створювати контактні аркуші.";
+    sheet_worker_stopped: "The contact sheet worker stopped unexpectedly.", "联系表生成线程意外停止。", "聯絡表產生執行緒意外停止。", "コンタクトシートの処理が予期せず停止しました。", "콘택트 시트 작업이 예기치 않게 중지되었습니다.",
+        "El proceso de la hoja de contactos se detuvo inesperadamente.", "Процесс создания контактных листов неожиданно остановился.", "O processo da folha de contato parou inesperadamente.", "Η διεργασία φύλλου επαφών σταμάτησε απροσδόκητα.",
+        "Die Kontaktbogen-Erstellung wurde unerwartet beendet.", "La création de planches-contacts s'est arrêtée de façon inattendue.", "La création de planches-contacts s'est arrêtée de façon inattendue.", "Proces tworzenia arkuszy zatrzymał się niespodziewanie.", "Процес створення аркушів несподівано зупинився.";
+    sheet_stale: "The model changed since this sheet was made. Generate it again, then save it to update the file.", "生成此联系表后模型已更改。请重新生成并保存以更新文件。", "產生此聯絡表後模型已變更。請重新產生並儲存以更新檔案。", "このシートを作成した後にモデルが変更されました。もう一度作成して保存すると更新されます。", "이 시트를 만든 뒤 모델이 변경되었습니다. 다시 생성한 다음 저장해 파일을 업데이트하세요.",
+        "El modelo cambió desde que se hizo esta hoja. Genérala de nuevo y guárdala para actualizar el archivo.", "Модель изменилась после создания листа. Создайте его заново и сохраните, чтобы обновить файл.", "O modelo mudou desde que a folha foi feita. Gere-a novamente e salve para atualizar o arquivo.", "Το μοντέλο άλλαξε από τότε που φτιάχτηκε το φύλλο. Δημιουργήστε το ξανά και αποθηκεύστε για ενημέρωση του αρχείου.",
+        "Das Modell wurde seit diesem Bogen geändert. Erstelle ihn neu und speichere, um die Datei zu aktualisieren.", "Le modèle a changé depuis la création de cette planche. Recréez-la, puis enregistrez pour mettre le fichier à jour.", "Le modèle a changé depuis la création de cette planche. Recréez-la, puis enregistrez pour mettre le fichier à jour.", "Model zmienił się od utworzenia arkusza. Utwórz go ponownie i zapisz, aby zaktualizować plik.", "Модель змінилася після створення аркуша. Створіть його знову та збережіть, щоб оновити файл.";
+    sheet_kicker: "CONTACT SHEET", "模型联系表", "模型聯絡表", "コンタクトシート", "콘택트 시트",
+        "HOJA DE CONTACTOS", "КОНТАКТНЫЙ ЛИСТ", "FOLHA DE CONTATO", "ΦΥΛΛΟ ΕΠΑΦΩΝ",
+        "KONTAKTBOGEN", "PLANCHE-CONTACT", "PLANCHE-CONTACT", "ARKUSZ POGLĄDOWY", "КОНТАКТНИЙ АРКУШ";
+    sheet_triangles: "Triangles", "三角形", "三角形", "三角形", "삼각형",
+        "Triángulos", "Треугольники", "Triângulos", "Τρίγωνα",
+        "Dreiecke", "Triangles", "Triangles", "Trójkąty", "Трикутники";
+    sheet_materials: "Materials", "材质", "材質", "マテリアル", "재질",
+        "Materiales", "Материалы", "Materiais", "Υλικά",
+        "Materialien", "Matériaux", "Matériaux", "Materiały", "Матеріали";
+    sheet_textures: "Textures", "贴图", "貼圖", "テクスチャ", "텍스처",
+        "Texturas", "Текстуры", "Texturas", "Υφές",
+        "Texturen", "Textures", "Textures", "Tekstury", "Текстури";
+    sheet_rendered: "rendered", "渲染面数", "渲染面數", "描画ポリゴン", "렌더링됨",
+        "renderizados", "отрисовано", "renderizados", "αποδοθέντα",
+        "gerendert", "affichés", "affichés", "renderowane", "відмальовано";
+    sheet_draw_calls: "Draw calls", "绘制调用", "繪製呼叫", "ドローコール", "드로우 콜",
+        "Llamadas de dibujo", "Вызовы отрисовки", "Chamadas de desenho", "Κλήσεις σχεδίασης",
+        "Draw Calls", "Appels de rendu", "Appels de rendu", "Wywołania rysowania", "Виклики малювання";
+    sheet_draw_calls_note: "one per mesh part, before batching", "每个网格部件一次，未合批", "每個網格部件一次，未合批", "メッシュパーツごとに1回（バッチ処理前）", "메시 파트당 1회, 배칭 전",
+        "una por parte de malla, antes del batching", "по одному на часть меша, до батчинга", "uma por parte da malha, antes do batching", "μία ανά τμήμα πλέγματος, πριν το batching",
+        "eins pro Meshteil, vor dem Batching", "un par partie de maillage, avant regroupement", "un par partie de maillage, avant regroupement", "po jednym na część siatki, przed batchingiem", "по одному на частину меша, до батчингу";
+    sheet_vram: "Estimated VRAM usage", "预计显存占用", "預估顯示記憶體用量", "推定VRAM使用量", "예상 VRAM 사용량",
+        "Uso estimado de VRAM", "Расчётный расход VRAM", "Uso estimado de VRAM", "Εκτιμώμενη χρήση VRAM",
+        "Geschätzter VRAM-Bedarf", "Mémoire vidéo estimée", "Mémoire vidéo estimée", "Szacowane zużycie VRAM", "Орієнтовне використання VRAM";
+    sheet_vram_note: "uncompressed; in-game use may differ", "按未压缩计算，游戏内实际占用可能不同", "以未壓縮計算，遊戲內實際用量可能不同", "非圧縮での試算。ゲーム内では異なる場合あり", "비압축 기준, 게임 내 실제 사용량은 다를 수 있음",
+        "sin comprimir; en el juego puede variar", "без сжатия; в игре может отличаться", "sem compressão; no jogo pode variar", "χωρίς συμπίεση· στο παιχνίδι μπορεί να διαφέρει",
+        "unkomprimiert; im Spiel evtl. anders", "non compressé ; peut différer en jeu", "non compressé; peut différer en jeu", "bez kompresji; w grze może być inaczej", "без стиснення; у грі може відрізнятися";
+    sheet_images: "images in the file", "文件内的图像", "檔案內的影像", "ファイル内の画像", "파일에 포함된 이미지",
+        "imágenes en el archivo", "изображения в файле", "imagens no arquivo", "εικόνες στο αρχείο",
+        "Bilder in der Datei", "images dans le fichier", "images dans le fichier", "obrazy w pliku", "зображення у файлі";
+    sheet_generated_by: "Generated by NDIV Mod Manager", "由 NDIV Mod Manager 生成", "由 NDIV Mod Manager 產生", "NDIV Mod Manager で作成", "NDIV Mod Manager로 생성",
+        "Generado con NDIV Mod Manager", "Создано в NDIV Mod Manager", "Gerado pelo NDIV Mod Manager", "Δημιουργήθηκε με το NDIV Mod Manager",
+        "Erstellt mit NDIV Mod Manager", "Créé par NDIV Mod Manager", "Créé par NDIV Mod Manager", "Utworzono w NDIV Mod Manager", "Створено в NDIV Mod Manager";
 }
 
 filled! {
-    tab_user_files(on: usize, n: usize): "User files ({on}/{n})", "用户文件 ({on}/{n})", "使用者檔案 ({on}/{n})", "ユーザーファイル ({on}/{n})", "사용자 파일 ({on}/{n})";
-    old_game_user_files(v: &str, since: &str): "The game is {v}. Translations and music need {since} or newer.", "游戏版本为 {v}。翻译和音乐需要 {since} 或更新版本。", "遊戲版本為 {v}。翻譯和音樂需要 {since} 或更新版本。", "ゲームは {v} です。翻訳と音楽には {since} 以降が必要です。", "게임은 {v}입니다. 번역과 음악에는 {since} 이상이 필요합니다.";
-    delete_translations_q(n: usize): "Delete {n} translations?", "删除 {n} 个翻译文件？", "刪除 {n} 個翻譯檔？", "翻訳ファイルを {n} 件削除しますか？", "번역 {n}개를 삭제할까요?";
-    delete_translations_menu(n: usize): "Delete {n} translations…", "删除 {n} 个翻译文件…", "刪除 {n} 個翻譯檔…", "翻訳ファイルを {n} 件削除…", "번역 {n}개 삭제…";
-    delete_music_q(n: usize): "Delete {n} songs?", "删除 {n} 首歌曲？", "刪除 {n} 首歌曲？", "曲を {n} 件削除しますか？", "노래 {n}곡을 삭제할까요?";
-    delete_music_menu(n: usize): "Delete {n} songs…", "删除 {n} 首歌曲…", "刪除 {n} 首歌曲…", "曲を {n} 件削除…", "노래 {n}곡 삭제…";
-    translations_in(n: usize): "Translations added to the game: {n}.", "已加入游戏的翻译：{n} 个。", "已加入遊戲的翻譯：{n} 個。", "ゲームに入れた翻訳：{n} 件。", "게임에 추가한 번역: {n}개.";
-    translations_out(n: usize): "Translations taken out of the game: {n}.", "已从游戏中移出的翻译：{n} 个。", "已從遊戲中移出的翻譯：{n} 個。", "ゲームから外した翻訳：{n} 件。", "게임에서 뺀 번역: {n}개.";
-    deleted_translations(n: usize): "Translations deleted: {n}.", "已删除翻译：{n} 个。", "已刪除翻譯：{n} 個。", "削除した翻訳：{n} 件。", "삭제한 번역: {n}개.";
-    music_in(n: usize): "Songs added to the game: {n}.", "已加入游戏的歌曲：{n} 首。", "已加入遊戲的歌曲：{n} 首。", "ゲームに入れた曲：{n} 曲。", "게임에 추가한 노래: {n}곡.";
-    music_out(n: usize): "Songs taken out of the game: {n}.", "已从游戏中移出的歌曲：{n} 首。", "已從遊戲中移出的歌曲：{n} 首。", "ゲームから外した曲：{n} 曲。", "게임에서 뺀 노래: {n}곡.";
-    deleted_music(n: usize): "Songs deleted: {n}.", "已删除歌曲：{n} 首。", "已刪除歌曲：{n} 首。", "削除した曲：{n} 曲。", "삭제한 노래: {n}곡.";
-    added_translation(name: &str): "Added {name}. Tick it to use it.", "已添加 {name}。勾选后即可使用。", "已新增 {name}。勾選後即可使用。", "{name} を追加しました。使うにはチェックを入れてください。", "{name}을(를) 추가했습니다. 사용하려면 체크하세요.";
-    added_music(name: &str): "Added {name} and switched it on.", "已添加 {name} 并启用。", "已新增 {name} 並啟用。", "{name} を追加して有効にしました。", "{name}을(를) 추가하고 켰습니다.";
-    added_music_waiting(name: &str): "Added {name}. It will switch on when the game closes.", "已添加 {name}。游戏关闭后会自动启用。", "已新增 {name}。遊戲關閉後會自動啟用。", "{name} を追加しました。ゲームを閉じると有効になります。", "{name}을(를) 추가했습니다. 게임을 닫으면 켜집니다.";
-    updated_file(name: &str): "Updated {name}.", "已更新 {name}。", "已更新 {name}。", "{name} を更新しました。", "{name}을(를) 업데이트했습니다.";
-    not_a_user_file(path: &dyn Display): "{path}: not a .po, .ogg, .wav or .mp3 file", "{path}：不是 .po、.ogg、.wav 或 .mp3 文件", "{path}：不是 .po、.ogg、.wav 或 .mp3 檔案", "{path}：.po、.ogg、.wav、.mp3 のいずれでもありません", "{path}: .po, .ogg, .wav 또는 .mp3 파일이 아닙니다";
-    songs_moved(n: usize, place: &str): "Songs moved to {place}: {n}.", "已移至“{place}”的歌曲：{n} 首。", "已移至「{place}」的歌曲：{n} 首。", "「{place}」に移した曲：{n} 曲。", "{place}(으)로 옮긴 노래: {n}곡.";
-    song_already_there(name: &str): "{name} is already in that music folder; rename or remove one", "该音乐文件夹中已有 {name}，请重命名或删除其中一个", "該音樂資料夾中已有 {name}，請重新命名或刪除其中一個", "{name} はその音楽フォルダーにすでにあります。どちらかの名前を変えるか削除してください", "{name}이(가) 해당 음악 폴더에 이미 있습니다. 이름을 바꾸거나 하나를 제거하세요";
-    also_ticked(ids: &str): "Also ticked, because they are needed: {ids}.", "因被依赖而一并勾选：{ids}。", "因被相依而一併勾選：{ids}。", "必要なため、次もチェックしました：{ids}。", "필요하므로 함께 체크됨: {ids}.";
-    also_unticked(ids: &str): "Also unticked, because they need it: {ids}.", "因依赖它而一并取消勾选：{ids}。", "因相依於它而一併取消勾選：{ids}。", "これを必要とするため、次のチェックも外しました：{ids}。", "이 모드가 필요하므로 함께 체크 해제됨: {ids}.";
-    mod_rivals(names: &str): "Conflicts with: {names}", "与以下模组冲突：{names}", "與以下模組衝突：{names}", "競合しているMOD：{names}", "충돌하는 모드: {names}";
-    mod_needs(ids: &str): "needs: {ids}", "依赖：{ids}", "相依：{ids}", "必要なMOD：{ids}", "필요한 모드: {ids}";
-    mod_unmet(ids: &str): "The game will skip this mod. Not installed, not ticked, or skipped too: {ids}", "游戏会跳过此模组。以下模组未安装、未勾选或同样会被跳过：{ids}", "遊戲會略過此模組。以下模組未安裝、未勾選或同樣會被略過：{ids}", "ゲームはこのMODを読み込みません。未導入、未チェック、または同じく読み込まれないMOD：{ids}", "게임이 이 모드를 건너뜁니다. 설치되지 않았거나, 체크되지 않았거나, 함께 건너뛰는 모드: {ids}";
-    file_in_both(name: &str): "{name} in the game differs from the one in your User Dropbox folder; rename or remove one", "游戏中的 {name} 与 User Dropbox 文件夹中的不同，请重命名或删除其中一个", "遊戲中的 {name} 與 User Dropbox 資料夾中的不同，請重新命名或刪除其中一個", "ゲーム内の {name} は User Dropbox フォルダーのものと内容が違います。どちらかの名前を変えるか削除してください", "게임의 {name}이(가) User Dropbox 폴더의 것과 다릅니다. 이름을 바꾸거나 하나를 제거하세요";
-    version_hover(dir: &dyn Display, file: &str): "{dir}\nGame version read from {file}", "{dir}\n游戏版本读取自 {file}", "{dir}\n遊戲版本讀取自 {file}", "{dir}\nゲームバージョンは {file} から取得", "{dir}\n게임 버전을 {file}에서 읽음";
-    tab_mods(n: usize): "Mods ({n})", "模组 ({n})", "模組 ({n})", "MOD ({n})", "모드 ({n})";
-    tab_pilots(on: usize, n: usize): "Custom Pilots ({on}/{n})", "自定义驾驶员 ({on}/{n})", "自訂駕駛員 ({on}/{n})", "カスタムパイロット ({on}/{n})", "사용자 지정 파일럿 ({on}/{n})";
-    game_version_is(version: &str): "Game version {version}", "游戏版本 {version}", "遊戲版本 {version}", "ゲームバージョン {version}", "게임 버전 {version}";
-    manager_version(version: &str): "Mod manager {version}", "模组管理器 {version}", "模組管理器 {version}", "MODマネージャー {version}", "모드 매니저 {version}";
-    delete_one(name: &str): "Delete {name}?", "删除 {name}？", "刪除 {name}？", "{name} を削除しますか？", "{name}을(를) 삭제할까요?";
-    delete_mods_q(n: usize): "Delete {n} mods?", "删除 {n} 个模组？", "刪除 {n} 個模組？", "{n} 個のMODを削除しますか？", "모드 {n}개를 삭제할까요?";
-    delete_pilots_q(n: usize): "Delete {n} pilots?", "删除 {n} 名驾驶员？", "刪除 {n} 名駕駛員？", "{n} 人のパイロットを削除しますか？", "파일럿 {n}명을 삭제할까요?";
-    delete_mods_menu(n: usize): "Delete {n} mods…", "删除 {n} 个模组…", "刪除 {n} 個模組…", "{n} 個のMODを削除…", "모드 {n}개 삭제…";
-    delete_pilots_menu(n: usize): "Delete {n} pilots…", "删除 {n} 名驾驶员…", "刪除 {n} 名駕駛員…", "{n} 人のパイロットを削除…", "파일럿 {n}명 삭제…";
-    file_conflicts(n: usize, s: &str): "⚠ {n} file conflict{s}", "⚠ {n} 个文件冲突", "⚠ {n} 個檔案衝突", "⚠ ファイル競合 {n} 件", "⚠ 파일 충돌 {n}개";
-    in_mods_folder(n: usize): "{n} in the game's mods folder", "游戏模组文件夹中有 {n} 个", "遊戲模組資料夾中有 {n} 個", "ゲームのMODフォルダーに {n} 件", "게임 모드 폴더에 {n}개";
-    updates_waiting(n: usize): "{n} update(s) waiting", "{n} 个更新等待中", "{n} 個更新等待中", "更新待ち {n} 件", "업데이트 대기 중 {n}개";
-    selected(n: usize): "{n} selected", "已选 {n} 项", "已選 {n} 項", "{n} 件選択中", "{n}개 선택됨";
-    mod_hover(description: &str, id: &str, version: &str, game: &str): "{description}\n\nid: {id}   version: {version}   made for game version: {game}", "{description}\n\nid：{id}   版本：{version}   适用游戏版本：{game}", "{description}\n\nid：{id}   版本：{version}   適用遊戲版本：{game}", "{description}\n\nid：{id}   バージョン：{version}   対応ゲームバージョン：{game}", "{description}\n\nid: {id}   버전: {version}   대상 게임 버전: {game}";
-    linked_count(n: usize): "{n} linked", "已链接 {n} 个", "已連結 {n} 個", "{n} 件リンク中", "{n}개 링크됨";
-    conflicts_warning(n: usize, s: &str): "⚠ {n} conflict{s} between ticked mods. Some of their changes will be overwritten.", "⚠ 已勾选的模组之间有 {n} 个冲突，部分更改会被覆盖。", "⚠ 已勾選的模組之間有 {n} 個衝突，部分變更會被覆寫。", "⚠ チェックしたMODの間に競合が {n} 件あります。一部の変更は上書きされます。", "⚠ 체크한 모드 사이에 충돌이 {n}개 있습니다. 일부 변경 사항이 덮어써집니다.";
-    lower_patch_wins(path: &str, keys: &str): "{path}\nMore than one mod's patch sets these. The mod lower in the game's MODS list wins:\n\n{keys}", "{path}\n多个模组的补丁设置了以下项目。以游戏 MODS 列表中靠下的模组为准：\n\n{keys}", "{path}\n多個模組的修補檔設定了以下項目。以遊戲 MODS 清單中較下方的模組為準：\n\n{keys}", "{path}\n複数のMODのパッチが次の項目を設定しています。ゲームの MODS 一覧で下にあるMODが優先されます：\n\n{keys}", "{path}\n여러 모드의 패치가 다음 항목을 설정합니다. 게임의 MODS 목록에서 아래에 있는 모드가 우선합니다:\n\n{keys}";
-    lower_wins(path: &str): "{path}\nThe mod lower in the game's MODS list wins this file.", "{path}\n游戏 MODS 列表中靠下的模组决定此文件。", "{path}\n遊戲 MODS 清單中較下方的模組決定此檔案。", "{path}\nゲームの MODS 一覧で下にあるMODのファイルが使われます。", "{path}\n게임의 MODS 목록에서 아래에 있는 모드가 이 파일을 결정합니다.";
-    rename_title(name: &str): "Rename {name}", "重命名 {name}", "重新命名 {name}", "{name} の名前を変更", "{name} 이름 바꾸기";
-    delete_profile_q(name: &str): "Delete the profile {name}?", "删除配置档 {name}？", "刪除設定檔 {name}？", "プロファイル {name} を削除しますか？", "프로필 {name}을(를) 삭제할까요?";
-    cant_show_model(why: &str): "Can't show this model: {why}", "无法显示此模型：{why}", "無法顯示此模型：{why}", "このモデルを表示できません：{why}", "이 모델을 표시할 수 없습니다: {why}";
-    limit_rate(min: f64, max: f64, all: f64): "The game's limit: the range is {min} to {max}, and pellets times rate can't pass {all}.", "游戏限制：范围为 {min} 到 {max}，且弹丸数 × 射速不能超过 {all}。", "遊戲限制：範圍為 {min} 到 {max}，且彈丸數 × 射速不能超過 {all}。", "ゲームの制限：範囲は {min}～{max} で、ペレット数×発射速度は {all} を超えられません。", "게임 제한: 범위는 {min}에서 {max}까지이며, 탄환 수 × 발사 속도는 {all}을(를) 넘을 수 없습니다.";
-    limit_rpm(min: f64, max: f64, all: f64): "The game's limit: the range is {min} to {max}, and pellets times rate can't pass {all}.", "游戏限制：范围为 {min} 到 {max}，且弹丸数 × 射速不能超过 {all}。", "遊戲限制：範圍為 {min} 到 {max}，且彈丸數 × 射速不能超過 {all}。", "ゲームの制限：範囲は {min}～{max} で、ペレット数×発射速度は {all} を超えられません。", "게임 제한: 범위는 {min}에서 {max}까지이며, 탄환 수 × 발사 속도는 {all}을(를) 넘을 수 없습니다.";
-    plates_range(min: i64, max: i64): "Charges, {min} to {max}. Only for the plates style.", "可用次数，{min} 到 {max}。仅用于反应装甲类型。", "可用次數，{min} 到 {max}。僅用於反應裝甲類型。", "使用回数（{min}～{max}）。リアクティブ装甲タイプのみ。", "충전 횟수, {min}에서 {max}까지. 반응 장갑 유형에만 해당합니다.";
-    no_kit(path: &dyn Display): "Couldn't read the modding kit's limits from {path}. Nothing here is checked, so a value may be outside the game's range.", "无法从 {path} 读取模组工具包的限制。此处的数值未经检查，可能超出游戏允许的范围。", "無法從 {path} 讀取模組工具包的限制。此處的數值未經檢查，可能超出遊戲允許的範圍。", "{path} からモッディングキットの制限を読み込めませんでした。値は確認されないため、ゲームの範囲外になる可能性があります。", "{path}에서 모딩 키트의 제한을 읽을 수 없습니다. 여기서는 아무것도 검사하지 않으므로 값이 게임 범위를 벗어날 수 있습니다.";
-    stat_help(help: &str, min: f64, max: f64, default: f64): "{help}\n{min} to {max}. The game's own: {default}.", "{help}\n范围 {min} 到 {max}。游戏默认：{default}。", "{help}\n範圍 {min} 到 {max}。遊戲預設：{default}。", "{help}\n範囲 {min}～{max}。ゲーム標準：{default}。", "{help}\n{min}에서 {max}까지. 게임 기본값: {default}.";
-    uses(value: &str): "uses {value}", "实际 {value}", "實際 {value}", "実際 {value}", "실제 {value}";
-    old_game(version: &str, since: &str): "The game is {version}. Pellets, round speed, reload, sounds, scope and the handling numbers need {since} or newer.", "当前游戏为 {version}。弹丸数、弹速、装填、音效、瞄准镜和操控数值需要 {since} 或更新版本。", "目前遊戲為 {version}。彈丸數、彈速、裝填、音效、瞄準鏡和操控數值需要 {since} 或更新版本。", "ゲームは {version} です。ペレット数、弾速、リロード、サウンド、スコープ、操作性の値には {since} 以降が必要です。", "게임은 {version}입니다. 탄환 수, 탄속, 재장전, 사운드, 조준경 및 조작성 수치에는 {since} 이상이 필요합니다.";
-    presses_left(left: u8, s: &str): "Press {left} more time{s} to enable Mod Editor", "再按 {left} 次即可启用模组编辑器", "再按 {left} 次即可啟用模組編輯器", "あと {left} 回押すとMODエディターが有効になります", "{left}번 더 누르면 모드 편집기가 활성화됩니다";
-    rolled_back(names: &str): "Rolled back an unfinished change: {names}", "已回滚未完成的更改：{names}", "已回復未完成的變更：{names}", "未完了の変更を取り消しました：{names}", "완료되지 않은 변경 사항을 되돌렸습니다: {names}";
-    links_restored(pilots: usize, files: usize): "Game folder changed. Restored pilots: {pilots}, user files: {files}.", "游戏文件夹已更改。已恢复 {pilots} 名驾驶员、{files} 个用户文件。", "遊戲資料夾已變更。已還原 {pilots} 名駕駛員、{files} 個使用者檔案。", "ゲームフォルダーが変わりました。パイロット {pilots} 人、ユーザーファイル {files} 件を元に戻しました。", "게임 폴더가 변경되었습니다. 파일럿 {pilots}명, 사용자 파일 {files}개를 복원했습니다.";
-    restore_waiting(pilots: usize, files: usize): "Waiting for the game to close to restore pilots: {pilots}, user files: {files}.", "游戏关闭后将恢复 {pilots} 名驾驶员和 {files} 个用户文件。", "遊戲關閉後將還原 {pilots} 名駕駛員和 {files} 個使用者檔案。", "ゲーム終了後にパイロット {pilots} 人とユーザーファイル {files} 件を元に戻します。", "게임이 종료되면 파일럿 {pilots}명과 사용자 파일 {files}개를 복원합니다.";
-    restore_unreachable(pilots: usize, files: usize): "Not restored yet because the source cannot be reached. Pilots: {pilots}, user files: {files}.", "来源无法访问，尚未恢复。驾驶员：{pilots}，用户文件：{files}。", "來源無法存取，尚未還原。駕駛員：{pilots}，使用者檔案：{files}。", "元のファイルにアクセスできないため、まだ戻していません。パイロット：{pilots}、ユーザーファイル：{files}。", "원본에 접근할 수 없어 아직 복원하지 않았습니다. 파일럿: {pilots}, 사용자 파일: {files}.";
-    not_restored(name: &str): "{name} was not restored: the new game folder already has one of that name.", "未恢复 {name}：新的游戏文件夹中已有同名项。", "未還原 {name}：新的遊戲資料夾中已有同名項目。", "{name} は元に戻していません。新しいゲームフォルダーに同じ名前のものがあります。", "{name}을(를) 복원하지 않았습니다. 새 게임 폴더에 같은 이름이 이미 있습니다.";
-    profile_applied(name: &str, on: usize, s: &str): "Profile {name}: {on} mod{s} ticked. Launch applies it.", "配置档 {name}：已勾选 {on} 个模组。启动时应用。", "設定檔 {name}：已勾選 {on} 個模組。啟動時套用。", "プロファイル {name}：MOD {on} 件にチェック。起動時に適用されます。", "프로필 {name}: 모드 {on}개 체크됨. 실행 시 적용됩니다.";
-    refreshed(mods: usize, linked: usize, pilots: usize): "Refreshed: {mods} mods, {linked} linked, {pilots} pilots.", "已刷新：{mods} 个模组，{linked} 个已链接，{pilots} 名驾驶员。", "已重新整理：{mods} 個模組，{linked} 個已連結，{pilots} 名駕駛員。", "更新しました：MOD {mods} 件、リンク {linked} 件、パイロット {pilots} 人。", "새로고침됨: 모드 {mods}개, 링크됨 {linked}개, 파일럿 {pilots}명.";
-    saved_background(name: &str): "Saved the background of {name}.", "已保存 {name} 的背景设定。", "已儲存 {name} 的背景設定。", "{name} の背景設定を保存しました。", "{name}의 배경 설정을 저장했습니다.";
-    not_in_folder_now(id: &str): "{id} is not in the mods folder right now", "{id} 目前不在模组文件夹中", "{id} 目前不在模組資料夾中", "{id} は現在MODフォルダーにありません", "{id}이(가) 지금 모드 폴더에 없습니다";
-    saved_item(what: &str, name: &str): "Saved {what} in {name}.", "已在 {name} 中保存 {what}。", "已在 {name} 中儲存 {what}。", "{name} の {what} を保存しました。", "{name}의 {what}을(를) 저장했습니다.";
-    restore_item_q(name: &str): "Restore the original {name}?", "要恢复 {name} 的原始文件吗？", "要復原 {name} 的原始檔案嗎？", "{name} をオリジナルに戻しますか？", "{name}을(를) 원본으로 복원할까요?";
-    overwrite_q(name: &str): "Overwrite the defaults for {name}?", "要覆盖 {name} 的默认值吗？", "要覆蓋 {name} 的預設值嗎？", "{name} のデフォルトを上書きしますか？", "{name}의 기본값을 덮어쓸까요?";
-    defaults_overwritten(what: &str): "Saved the current values of {what} as its new default.", "已将 {what} 的当前数值保存为新的默认值。", "已將 {what} 的目前數值儲存為新的預設值。", "{what} の現在の値を新しいデフォルトとして保存しました。", "{what}의 현재 값을 새 기본값으로 저장했습니다.";
-    restored_item(what: &str, name: &str): "Restored {what} in {name}.", "已在 {name} 中恢复 {what}。", "已在 {name} 中復原 {what}。", "{name} の {what} を元に戻しました。", "{name}의 {what}을(를) 복원했습니다.";
-    saved_author(name: &str): "Saved the author in {name}.", "已保存 {name} 的作者。", "已儲存 {name} 的作者。", "{name} の作者を保存しました。", "{name}의 제작자를 저장했습니다.";
-    item_and_author(id: &str): "{id} and the author", "{id} 和作者", "{id} 和作者", "{id} と作者", "{id} 및 제작자";
-    sound_refused(name: &str, why: &str): "{name} was not added: {why}.", "未添加 {name}：{why}。", "未加入 {name}：{why}。", "{name} は追加されませんでした：{why}。", "{name}을(를) 추가하지 않았습니다: {why}.";
-    sound_added(name: &str, seconds: f64): "{name} ({seconds:.1} s) is added to the mod when you save.", "{name}（{seconds:.1} 秒）将在保存时添加到模组。", "{name}（{seconds:.1} 秒）將在儲存時加入模組。", "{name}（{seconds:.1} 秒）は保存時にMODに追加されます。", "{name}({seconds:.1}초)이(가) 저장할 때 모드에 추가됩니다.";
-    pilot_in(name: &str): "Pilot {name} is in the game.", "驾驶员 {name} 已加入游戏。", "駕駛員 {name} 已加入遊戲。", "パイロット {name} をゲームに入れました。", "파일럿 {name}이(가) 게임에 들어갔습니다.";
-    pilot_out(name: &str): "Pilot {name} is out of the game.", "驾驶员 {name} 已从游戏中移出。", "駕駛員 {name} 已從遊戲中移出。", "パイロット {name} をゲームから外しました。", "파일럿 {name}이(가) 게임에서 빠졌습니다.";
-    pilots_in(n: usize): "{n} pilots are in the game.", "{n} 名驾驶员已加入游戏。", "{n} 名駕駛員已加入遊戲。", "{n} 人のパイロットをゲームに入れました。", "파일럿 {n}명이 게임에 들어갔습니다.";
-    pilots_out(n: usize): "{n} pilots are out of the game.", "{n} 名驾驶员已从游戏中移出。", "{n} 名駕駛員已從遊戲中移出。", "{n} 人のパイロットをゲームから外しました。", "파일럿 {n}명이 게임에서 빠졌습니다.";
-    mod_not_deleted(name: &str, why: &str): "{name}: {why}. The mod was not deleted.", "{name}：{why}。模组未删除。", "{name}：{why}。模組未刪除。", "{name}：{why}。MODは削除していません。", "{name}: {why}. 모드를 삭제하지 않았습니다.";
-    deleted_mods(n: usize, s: &str): "Deleted {n} mod{s}.", "已删除 {n} 个模组。", "已刪除 {n} 個模組。", "MODを {n} 件削除しました。", "모드 {n}개를 삭제했습니다.";
-    deleted_pilots(n: usize, s: &str): "Deleted {n} pilot{s}.", "已删除 {n} 名驾驶员。", "已刪除 {n} 名駕駛員。", "パイロットを {n} 人削除しました。", "파일럿 {n}명을 삭제했습니다.";
-    source_missing(id: &str): "{id}: source missing from the mods folder, its link was left as it is", "{id}：模组文件夹中缺少源文件，链接保持原样", "{id}：模組資料夾中缺少來源檔案，連結維持原狀", "{id}：MODフォルダーに元ファイルがないため、リンクはそのままにしました", "{id}: 모드 폴더에 원본이 없어 링크를 그대로 두었습니다";
-    build_deployed(id: &str): "{id}: new build deployed", "{id}：已部署新构建", "{id}：已部署新建置", "{id}：新しいビルドを配置しました", "{id}: 새 빌드가 배포되었습니다";
-    no_longer_there(what: &str): "{what} is no longer there", "{what} 已不存在", "{what} 已不存在", "{what} はもうありません", "{what}이(가) 더 이상 없습니다";
-    explorer_failed(why: &str): "Could not open Explorer: {why}", "无法打开资源管理器：{why}", "無法開啟檔案總管：{why}", "エクスプローラーを開けませんでした：{why}", "탐색기를 열 수 없습니다: {why}";
-    added_pilot(name: &str): "Added pilot {name}. Tick it to use it.", "已添加驾驶员 {name}。勾选后即可使用。", "已新增駕駛員 {name}。勾選後即可使用。", "パイロット {name} を追加しました。使うにはチェックを入れてください。", "파일럿 {name}을(를) 추가했습니다. 사용하려면 체크하세요.";
-    added_mod(name: &str): "Added {name}. Tick it, press Launch, then tick it once in the game's MODS menu.", "已添加 {name}。勾选它并按“启动游戏”，然后在游戏的 MODS 菜单中勾选一次。", "已新增 {name}。勾選它並按「啟動遊戲」，然後在遊戲的 MODS 選單中勾選一次。", "{name} を追加しました。チェックして「ゲーム起動」を押し、ゲームの MODS メニューで一度チェックしてください。", "{name}을(를) 추가했습니다. 체크하고 '게임 실행'을 누른 다음 게임의 MODS 메뉴에서 한 번 체크하세요.";
-    new_mod(id: &str): "New mod {id}. Tick it, press Launch, then tick it once in the game's MODS menu and restart the game.", "新模组 {id}。勾选它并按“启动游戏”，然后在游戏的 MODS 菜单中勾选一次并重启游戏。", "新模組 {id}。勾選它並按「啟動遊戲」，然後在遊戲的 MODS 選單中勾選一次並重新啟動遊戲。", "新しいMOD {id}。チェックして「ゲーム起動」を押し、ゲームの MODS メニューで一度チェックしてゲームを再起動してください。", "새 모드 {id}. 체크하고 '게임 실행'을 누른 다음 게임의 MODS 메뉴에서 한 번 체크하고 게임을 재시작하세요.";
-    mods_folder_now(path: &dyn Display): "Mods folder is now {path}. The next deploy moves the links over.", "模组文件夹现为 {path}。下次部署时链接会一并迁移。", "模組資料夾現為 {path}。下次部署時連結會一併移轉。", "MODフォルダーを {path} にしました。次回の配置でリンクも移ります。", "모드 폴더가 이제 {path}입니다. 다음 배포 시 링크도 함께 이동합니다.";
-    exe_not_there(exe: &str): "{exe} is not in that folder", "该文件夹中没有 {exe}", "該資料夾中沒有 {exe}", "そのフォルダーに {exe} がありません", "그 폴더에 {exe}이(가) 없습니다";
-    not_a_glb(path: &dyn Display): "{path}: not a .glb", "{path}：不是 .glb 文件", "{path}：不是 .glb 檔案", "{path}：.glb ではありません", "{path}: .glb가 아닙니다";
-    already_in_pilots(name: &str): "{name} is already in the pilots folder", "{name} 已在驾驶员文件夹中", "{name} 已在駕駛員資料夾中", "{name} はすでにパイロットフォルダーにあります", "{name}이(가) 이미 파일럿 폴더에 있습니다";
-    many_models(name: &str): "{name} has more than one model in the pilots folder; keep one", "{name} 在驾驶员文件夹中有多个模型，请只保留一个", "{name} 在駕駛員資料夾中有多個模型，請只保留一個", "{name} のモデルがパイロットフォルダーに複数あります。1つだけ残してください", "{name}의 모델이 파일럿 폴더에 여러 개 있습니다. 하나만 남기세요";
-    in_the_way(old: &dyn Display, new: &dyn Display): "{old} is in the way of {new}; remove one", "{old} 与 {new} 冲突，请删除其中一个", "{old} 與 {new} 衝突，請刪除其中一個", "{old} と {new} が重複しています。どちらかを削除してください", "{old}이(가) {new}와(과) 겹칩니다. 하나를 제거하세요";
-    no_model_for(name: &str): "{name}: no model in the pilots folder", "{name}：驾驶员文件夹中没有模型", "{name}：駕駛員資料夾中沒有模型", "{name}：パイロットフォルダーにモデルがありません", "{name}: 파일럿 폴더에 모델이 없습니다";
-    foreign_link(name: &str): "{name} is a link this manager did not make, so it was left alone", "{name} 是并非本管理器创建的链接，因此未做改动", "{name} 是並非本管理器建立的連結，因此未做變更", "{name} はこのマネージャーが作ったリンクではないため、そのままにしました", "{name}은(는) 이 매니저가 만들지 않은 링크라서 그대로 두었습니다";
-    in_both(name: &str): "{name} is in both the game and the pilots folder; rename or remove one", "{name} 同时存在于游戏和驾驶员文件夹中，请重命名或删除其中一个", "{name} 同時存在於遊戲和駕駛員資料夾中，請重新命名或刪除其中一個", "{name} がゲームとパイロットフォルダーの両方にあります。どちらかの名前を変えるか削除してください", "{name}이(가) 게임과 파일럿 폴더 양쪽에 있습니다. 이름을 바꾸거나 하나를 제거하세요";
-    same_id(extra: &dyn Display, kept: &dyn Display): "{extra}: same mod id as {kept}, which is used instead", "{extra}：与 {kept} 的模组 id 相同，改用后者", "{extra}：與 {kept} 的模組 id 相同，改用後者", "{extra}：{kept} と同じMOD idのため、そちらを使います", "{extra}: {kept}와(과) 모드 id가 같아 {kept}을(를) 대신 사용합니다";
-    bad_mod_id(id: &str): "id \"{id}\" must use only lower case letters, digits, - and _", "id“{id}”只能使用小写字母、数字、- 和 _", "id「{id}」只能使用小寫字母、數字、- 和 _", "id「{id}」に使えるのは英小文字、数字、- と _ だけです", "id '{id}'에는 소문자, 숫자, - 및 _만 사용할 수 있습니다";
-    active_profile_missing(name: &str): "the active profile \"{name}\" is not in the file", "当前配置档“{name}”不在文件中", "目前的設定檔「{name}」不在檔案中", "使用中のプロファイル「{name}」がファイルにありません", "활성 프로필 '{name}'이(가) 파일에 없습니다";
-    sound_too_big(mb: f64, max: u64): "it is {mb:.1} MB, and the game takes up to {max} MB", "文件大小为 {mb:.1} MB，游戏最多支持 {max} MB", "檔案大小為 {mb:.1} MB，遊戲最多支援 {max} MB", "{mb:.1} MB あります。ゲームが扱えるのは {max} MB までです", "{mb:.1} MB이며, 게임은 최대 {max} MB까지 지원합니다";
-    wrong_contents(extension: &str): "its contents are not {extension} audio", "文件内容不是 {extension} 音频", "檔案內容不是 {extension} 音訊", "中身が {extension} 音声ではありません", "내용이 {extension} 오디오가 아닙니다";
-    cant_play(why: &str): "it can't be played: {why}", "无法播放：{why}", "無法播放：{why}", "再生できません：{why}", "재생할 수 없습니다: {why}";
-    damaged_with(why: &dyn Display): "it is damaged ({why})", "文件已损坏（{why}）", "檔案已損毀（{why}）", "壊れています（{why}）", "손상되었습니다({why})";
-    file_too_large(max: u64): "it is larger than {max} bytes", "文件超过 {max} 字节", "檔案超過 {max} 位元組", "{max} バイトを超えています", "{max}바이트를 초과합니다";
+    tab_user_files(on: usize, n: usize): "User files ({on}/{n})", "用户文件 ({on}/{n})", "使用者檔案 ({on}/{n})", "ユーザーファイル ({on}/{n})", "사용자 파일 ({on}/{n})",
+        "Archivos de usuario ({on}/{n})", "Файлы пользователя ({on}/{n})", "Arquivos do usuário ({on}/{n})", "Αρχεία χρήστη ({on}/{n})",
+        "Benutzerdateien ({on}/{n})", "Fichiers perso ({on}/{n})", "Fichiers perso ({on}/{n})", "Pliki użytkownika ({on}/{n})", "Файли користувача ({on}/{n})";
+    old_game_user_files(v: &str, since: &str): "The game is {v}. Translations and music need {since} or newer.", "游戏版本为 {v}。翻译和音乐需要 {since} 或更新版本。", "遊戲版本為 {v}。翻譯和音樂需要 {since} 或更新版本。", "ゲームは {v} です。翻訳と音楽には {since} 以降が必要です。", "게임은 {v}입니다. 번역과 음악에는 {since} 이상이 필요합니다.",
+        "El juego es {v}. Las traducciones y la música necesitan {since} o posterior.", "Версия игры — {v}. Для переводов и музыки нужна {since} или новее.", "O jogo é {v}. Traduções e músicas exigem {since} ou mais recente.", "Το παιχνίδι είναι {v}. Οι μεταφράσεις και η μουσική χρειάζονται {since} ή νεότερη.",
+        "Das Spiel ist {v}. Übersetzungen und Musik benötigen {since} oder neuer.", "Le jeu est en {v}. Les traductions et la musique nécessitent {since} ou plus récent.", "Le jeu est en {v}. Les traductions et la musique nécessitent {since} ou plus récent.", "Gra ma wersję {v}. Tłumaczenia i muzyka wymagają {since} lub nowszej.", "Версія гри {v}. Для перекладів і музики потрібна {since} або новіша.";
+    delete_translations_q(n: usize): "Delete {n} translations?", "删除 {n} 个翻译文件？", "刪除 {n} 個翻譯檔？", "翻訳ファイルを {n} 件削除しますか？", "번역 {n}개를 삭제할까요?",
+        "¿Eliminar traducciones ({n})?", "Удалить переводы ({n})?", "Excluir traduções ({n})?", "Διαγραφή μεταφράσεων ({n});",
+        "Übersetzungen löschen ({n})?", "Supprimer des traductions ({n}) ?", "Supprimer des traductions ({n})?", "Usunąć tłumaczenia ({n})?", "Видалити переклади ({n})?";
+    delete_translations_menu(n: usize): "Delete {n} translations…", "删除 {n} 个翻译文件…", "刪除 {n} 個翻譯檔…", "翻訳ファイルを {n} 件削除…", "번역 {n}개 삭제…",
+        "Eliminar traducciones ({n})…", "Удалить переводы ({n})…", "Excluir traduções ({n})…", "Διαγραφή μεταφράσεων ({n})…",
+        "Übersetzungen löschen ({n})…", "Supprimer des traductions ({n})…", "Supprimer des traductions ({n})…", "Usuń tłumaczenia ({n})…", "Видалити переклади ({n})…";
+    delete_music_q(n: usize): "Delete {n} songs?", "删除 {n} 首歌曲？", "刪除 {n} 首歌曲？", "曲を {n} 件削除しますか？", "노래 {n}곡을 삭제할까요?",
+        "¿Eliminar canciones ({n})?", "Удалить песни ({n})?", "Excluir músicas ({n})?", "Διαγραφή τραγουδιών ({n});",
+        "Songs löschen ({n})?", "Supprimer des morceaux ({n}) ?", "Supprimer des morceaux ({n})?", "Usunąć utwory ({n})?", "Видалити пісні ({n})?";
+    delete_music_menu(n: usize): "Delete {n} songs…", "删除 {n} 首歌曲…", "刪除 {n} 首歌曲…", "曲を {n} 件削除…", "노래 {n}곡 삭제…",
+        "Eliminar canciones ({n})…", "Удалить песни ({n})…", "Excluir músicas ({n})…", "Διαγραφή τραγουδιών ({n})…",
+        "Songs löschen ({n})…", "Supprimer des morceaux ({n})…", "Supprimer des morceaux ({n})…", "Usuń utwory ({n})…", "Видалити пісні ({n})…";
+    translations_in(n: usize): "Translations added to the game: {n}.", "已加入游戏的翻译：{n} 个。", "已加入遊戲的翻譯：{n} 個。", "ゲームに入れた翻訳：{n} 件。", "게임에 추가한 번역: {n}개.",
+        "Traducciones añadidas al juego: {n}.", "Переводов добавлено в игру: {n}.", "Traduções adicionadas ao jogo: {n}.", "Μεταφράσεις που προστέθηκαν στο παιχνίδι: {n}.",
+        "Zum Spiel hinzugefügte Übersetzungen: {n}.", "Traductions ajoutées au jeu : {n}.", "Traductions ajoutées au jeu : {n}.", "Tłumaczenia dodane do gry: {n}.", "Перекладів додано до гри: {n}.";
+    translations_out(n: usize): "Translations taken out of the game: {n}.", "已从游戏中移出的翻译：{n} 个。", "已從遊戲中移出的翻譯：{n} 個。", "ゲームから外した翻訳：{n} 件。", "게임에서 뺀 번역: {n}개.",
+        "Traducciones quitadas del juego: {n}.", "Переводов убрано из игры: {n}.", "Traduções retiradas do jogo: {n}.", "Μεταφράσεις που αφαιρέθηκαν από το παιχνίδι: {n}.",
+        "Aus dem Spiel entfernte Übersetzungen: {n}.", "Traductions retirées du jeu : {n}.", "Traductions retirées du jeu : {n}.", "Tłumaczenia usunięte z gry: {n}.", "Перекладів прибрано з гри: {n}.";
+    deleted_translations(n: usize): "Translations deleted: {n}.", "已删除翻译：{n} 个。", "已刪除翻譯：{n} 個。", "削除した翻訳：{n} 件。", "삭제한 번역: {n}개.",
+        "Traducciones eliminadas: {n}.", "Удалено переводов: {n}.", "Traduções excluídas: {n}.", "Μεταφράσεις που διαγράφηκαν: {n}.",
+        "Gelöschte Übersetzungen: {n}.", "Traductions supprimées : {n}.", "Traductions supprimées : {n}.", "Usunięte tłumaczenia: {n}.", "Видалено перекладів: {n}.";
+    music_in(n: usize): "Songs added to the game: {n}.", "已加入游戏的歌曲：{n} 首。", "已加入遊戲的歌曲：{n} 首。", "ゲームに入れた曲：{n} 曲。", "게임에 추가한 노래: {n}곡.",
+        "Canciones añadidas al juego: {n}.", "Песен добавлено в игру: {n}.", "Músicas adicionadas ao jogo: {n}.", "Τραγούδια που προστέθηκαν στο παιχνίδι: {n}.",
+        "Zum Spiel hinzugefügte Songs: {n}.", "Morceaux ajoutés au jeu : {n}.", "Morceaux ajoutés au jeu : {n}.", "Utwory dodane do gry: {n}.", "Пісень додано до гри: {n}.";
+    music_out(n: usize): "Songs taken out of the game: {n}.", "已从游戏中移出的歌曲：{n} 首。", "已從遊戲中移出的歌曲：{n} 首。", "ゲームから外した曲：{n} 曲。", "게임에서 뺀 노래: {n}곡.",
+        "Canciones quitadas del juego: {n}.", "Песен убрано из игры: {n}.", "Músicas retiradas do jogo: {n}.", "Τραγούδια που αφαιρέθηκαν από το παιχνίδι: {n}.",
+        "Aus dem Spiel entfernte Songs: {n}.", "Morceaux retirés du jeu : {n}.", "Morceaux retirés du jeu : {n}.", "Utwory usunięte z gry: {n}.", "Пісень прибрано з гри: {n}.";
+    deleted_music(n: usize): "Songs deleted: {n}.", "已删除歌曲：{n} 首。", "已刪除歌曲：{n} 首。", "削除した曲：{n} 曲。", "삭제한 노래: {n}곡.",
+        "Canciones eliminadas: {n}.", "Удалено песен: {n}.", "Músicas excluídas: {n}.", "Τραγούδια που διαγράφηκαν: {n}.",
+        "Gelöschte Songs: {n}.", "Morceaux supprimés : {n}.", "Morceaux supprimés : {n}.", "Usunięte utwory: {n}.", "Видалено пісень: {n}.";
+    added_translation(name: &str): "Added {name}. Tick it to use it.", "已添加 {name}。勾选后即可使用。", "已新增 {name}。勾選後即可使用。", "{name} を追加しました。使うにはチェックを入れてください。", "{name}을(를) 추가했습니다. 사용하려면 체크하세요.",
+        "Se añadió {name}. Márcalo para usarlo.", "Добавлен {name}. Отметьте его, чтобы использовать.", "{name} adicionado. Marque para usar.", "Προστέθηκε το {name}. Επιλέξτε το για χρήση.",
+        "{name} hinzugefügt. Anhaken zum Verwenden.", "{name} ajouté. Cochez-le pour l'utiliser.", "{name} ajouté. Cochez-le pour l'utiliser.", "Dodano {name}. Zaznacz, aby używać.", "Додано {name}. Позначте, щоб використовувати.";
+    added_music(name: &str): "Added {name} and switched it on.", "已添加 {name} 并启用。", "已新增 {name} 並啟用。", "{name} を追加して有効にしました。", "{name}을(를) 추가하고 켰습니다.",
+        "Se añadió {name} y se activó.", "{name} добавлен и включён.", "{name} adicionado e ativado.", "Προστέθηκε το {name} και ενεργοποιήθηκε.",
+        "{name} hinzugefügt und aktiviert.", "{name} ajouté et activé.", "{name} ajouté et activé.", "Dodano i włączono {name}.", "Додано й увімкнено {name}.";
+    added_music_waiting(name: &str): "Added {name}. It will switch on when the game closes.", "已添加 {name}。游戏关闭后会自动启用。", "已新增 {name}。遊戲關閉後會自動啟用。", "{name} を追加しました。ゲームを閉じると有効になります。", "{name}을(를) 추가했습니다. 게임을 닫으면 켜집니다.",
+        "Se añadió {name}. Se activará al cerrar el juego.", "Добавлен {name}. Включится после закрытия игры.", "{name} adicionado. Será ativado quando o jogo fechar.", "Προστέθηκε το {name}. Θα ενεργοποιηθεί όταν κλείσει το παιχνίδι.",
+        "{name} hinzugefügt. Wird beim Schließen des Spiels aktiviert.", "{name} ajouté. Il sera activé à la fermeture du jeu.", "{name} ajouté. Il sera activé à la fermeture du jeu.", "Dodano {name}. Włączy się po zamknięciu gry.", "Додано {name}. Увімкнеться після закриття гри.";
+    updated_file(name: &str): "Updated {name}.", "已更新 {name}。", "已更新 {name}。", "{name} を更新しました。", "{name}을(를) 업데이트했습니다.",
+        "Se actualizó {name}.", "{name} обновлён.", "{name} atualizado.", "Ενημερώθηκε το {name}.",
+        "{name} aktualisiert.", "{name} mis à jour.", "{name} mis à jour.", "Zaktualizowano {name}.", "Оновлено {name}.";
+    not_a_user_file(path: &dyn Display): "{path}: not a .po, .ogg, .wav or .mp3 file", "{path}：不是 .po、.ogg、.wav 或 .mp3 文件", "{path}：不是 .po、.ogg、.wav 或 .mp3 檔案", "{path}：.po、.ogg、.wav、.mp3 のいずれでもありません", "{path}: .po, .ogg, .wav 또는 .mp3 파일이 아닙니다",
+        "{path}: no es un archivo .po, .ogg, .wav ni .mp3", "{path}: не файл .po, .ogg, .wav или .mp3", "{path}: não é um arquivo .po, .ogg, .wav ou .mp3", "{path}: δεν είναι αρχείο .po, .ogg, .wav ή .mp3",
+        "{path}: keine .po-, .ogg-, .wav- oder .mp3-Datei", "{path} : pas un fichier .po, .ogg, .wav ou .mp3", "{path} : pas un fichier .po, .ogg, .wav ou .mp3", "{path}: to nie plik .po, .ogg, .wav ani .mp3", "{path}: не файл .po, .ogg, .wav чи .mp3";
+    songs_moved(n: usize, place: &str): "Songs moved to {place}: {n}.", "已移至“{place}”的歌曲：{n} 首。", "已移至「{place}」的歌曲：{n} 首。", "「{place}」に移した曲：{n} 曲。", "{place}(으)로 옮긴 노래: {n}곡.",
+        "Canciones movidas a {place}: {n}.", "Песен перемещено в «{place}»: {n}.", "Músicas movidas para {place}: {n}.", "Τραγούδια που μεταφέρθηκαν σε «{place}»: {n}.",
+        "Nach {place} verschobene Songs: {n}.", "Morceaux déplacés vers {place} : {n}.", "Morceaux déplacés vers {place} : {n}.", "Utwory przeniesione do „{place}”: {n}.", "Пісень переміщено в «{place}»: {n}.";
+    song_already_there(name: &str): "{name} is already in that music folder; rename or remove one", "该音乐文件夹中已有 {name}，请重命名或删除其中一个", "該音樂資料夾中已有 {name}，請重新命名或刪除其中一個", "{name} はその音楽フォルダーにすでにあります。どちらかの名前を変えるか削除してください", "{name}이(가) 해당 음악 폴더에 이미 있습니다. 이름을 바꾸거나 하나를 제거하세요",
+        "{name} ya está en esa carpeta de música; renombra o quita uno", "{name} уже есть в той папке с музыкой; переименуйте или удалите один из них", "{name} já está nessa pasta de música; renomeie ou remova um", "Το {name} υπάρχει ήδη σε αυτόν τον φάκελο μουσικής· μετονομάστε ή αφαιρέστε ένα",
+        "{name} liegt schon in diesem Musikordner; benenne eine um oder entferne sie", "{name} est déjà dans ce dossier de musique ; renommez-en un ou retirez-le", "{name} est déjà dans ce dossier de musique; renommez-en un ou retirez-le", "{name} jest już w tym folderze muzyki; zmień nazwę lub usuń jeden", "{name} вже є в тій теці з музикою; перейменуйте або приберіть один із них";
+    also_ticked(ids: &str): "Also ticked, because they are needed: {ids}.", "因被依赖而一并勾选：{ids}。", "因被相依而一併勾選：{ids}。", "必要なため、次もチェックしました：{ids}。", "필요하므로 함께 체크됨: {ids}.",
+        "También marcados porque se necesitan: {ids}.", "Также отмечены, так как они нужны: {ids}.", "Também marcados, porque são necessários: {ids}.", "Επιλέχθηκαν επίσης επειδή χρειάζονται: {ids}.",
+        "Ebenfalls angehakt, weil benötigt: {ids}.", "Aussi cochés, car nécessaires : {ids}.", "Aussi cochés, car nécessaires : {ids}.", "Zaznaczono też, bo są potrzebne: {ids}.", "Також позначено, бо вони потрібні: {ids}.";
+    also_unticked(ids: &str): "Also unticked, because they need it: {ids}.", "因依赖它而一并取消勾选：{ids}。", "因相依於它而一併取消勾選：{ids}。", "これを必要とするため、次のチェックも外しました：{ids}。", "이 모드가 필요하므로 함께 체크 해제됨: {ids}.",
+        "También desmarcados porque lo necesitan: {ids}.", "Также сняты отметки с зависящих от него: {ids}.", "Também desmarcados, porque dependem dele: {ids}.", "Αποεπιλέχθηκαν επίσης επειδή το χρειάζονται: {ids}.",
+        "Ebenfalls abgehakt, weil sie ihn brauchen: {ids}.", "Aussi décochés, car ils en dépendent : {ids}.", "Aussi décochés, car ils en dépendent : {ids}.", "Odznaczono też, bo go wymagają: {ids}.", "Також знято позначки з тих, кому він потрібен: {ids}.";
+    mod_rivals(names: &str): "Conflicts with: {names}", "与以下模组冲突：{names}", "與以下模組衝突：{names}", "競合しているMOD：{names}", "충돌하는 모드: {names}",
+        "En conflicto con: {names}", "Конфликтует с: {names}", "Em conflito com: {names}", "Συγκρούεται με: {names}",
+        "Konflikt mit: {names}", "En conflit avec : {names}", "En conflit avec : {names}", "Konflikt z: {names}", "Конфліктує з: {names}";
+    mod_needs(ids: &str): "needs: {ids}", "依赖：{ids}", "相依：{ids}", "必要なMOD：{ids}", "필요한 모드: {ids}",
+        "necesita: {ids}", "требует: {ids}", "precisa de: {ids}", "χρειάζεται: {ids}",
+        "benötigt: {ids}", "nécessite : {ids}", "nécessite : {ids}", "wymaga: {ids}", "потребує: {ids}";
+    mod_unmet(ids: &str): "The game will skip this mod. Not installed, not ticked, or skipped too: {ids}", "游戏会跳过此模组。以下模组未安装、未勾选或同样会被跳过：{ids}", "遊戲會略過此模組。以下模組未安裝、未勾選或同樣會被略過：{ids}", "ゲームはこのMODを読み込みません。未導入、未チェック、または同じく読み込まれないMOD：{ids}", "게임이 이 모드를 건너뜁니다. 설치되지 않았거나, 체크되지 않았거나, 함께 건너뛰는 모드: {ids}",
+        "El juego omitirá este mod. No instalados, no marcados u omitidos también: {ids}", "Игра пропустит этот мод. Не установлены, не отмечены или тоже пропущены: {ids}", "O jogo vai ignorar este mod. Não instalados, não marcados ou também ignorados: {ids}", "Το παιχνίδι θα παραλείψει αυτό το mod. Μη εγκατεστημένα, μη επιλεγμένα ή επίσης παραλειπόμενα: {ids}",
+        "Das Spiel überspringt diesen Mod. Nicht installiert, nicht angehakt oder selbst übersprungen: {ids}", "Le jeu ignorera ce mod. Non installés, non cochés ou eux aussi ignorés : {ids}", "Le jeu ignorera ce mod. Non installés, non cochés ou eux aussi ignorés : {ids}", "Gra pominie ten mod. Niezainstalowane, niezaznaczone lub też pomijane: {ids}", "Гра пропустить цей мод. Не встановлені, не позначені або теж пропущені: {ids}";
+    file_in_both(name: &str): "{name} in the game differs from the one in your User Dropbox folder; rename or remove one", "游戏中的 {name} 与 User Dropbox 文件夹中的不同，请重命名或删除其中一个", "遊戲中的 {name} 與 User Dropbox 資料夾中的不同，請重新命名或刪除其中一個", "ゲーム内の {name} は User Dropbox フォルダーのものと内容が違います。どちらかの名前を変えるか削除してください", "게임의 {name}이(가) User Dropbox 폴더의 것과 다릅니다. 이름을 바꾸거나 하나를 제거하세요",
+        "{name} en el juego difiere del de tu carpeta User Dropbox; renombra o quita uno", "{name} в игре отличается от файла в вашей папке User Dropbox; переименуйте или удалите один из них", "{name} no jogo é diferente do que está na sua pasta User Dropbox; renomeie ou remova um", "Το {name} στο παιχνίδι διαφέρει από αυτό στον φάκελο User Dropbox σας· μετονομάστε ή αφαιρέστε ένα",
+        "{name} im Spiel weicht von der Datei in deinem User-Dropbox-Ordner ab; benenne eine um oder entferne sie", "{name} dans le jeu diffère de celui de votre dossier User Dropbox ; renommez-en un ou retirez-le", "{name} dans le jeu diffère de celui de votre dossier User Dropbox; renommez-en un ou retirez-le", "{name} w grze różni się od tego w folderze User Dropbox; zmień nazwę lub usuń jeden", "{name} у грі відрізняється від файлу у вашій теці User Dropbox; перейменуйте або приберіть один із них";
+    version_hover(dir: &dyn Display, file: &str): "{dir}\nGame version read from {file}", "{dir}\n游戏版本读取自 {file}", "{dir}\n遊戲版本讀取自 {file}", "{dir}\nゲームバージョンは {file} から取得", "{dir}\n게임 버전을 {file}에서 읽음",
+        "{dir}\nVersión del juego leída de {file}", "{dir}\nВерсия игры прочитана из {file}", "{dir}\nVersão do jogo lida de {file}", "{dir}\nΗ έκδοση του παιχνιδιού διαβάστηκε από το {file}",
+        "{dir}\nSpielversion gelesen aus {file}", "{dir}\nVersion du jeu lue dans {file}", "{dir}\nVersion du jeu lue dans {file}", "{dir}\nWersja gry odczytana z {file}", "{dir}\nВерсію гри прочитано з {file}";
+    tab_mods(n: usize): "Mods ({n})", "模组 ({n})", "模組 ({n})", "MOD ({n})", "모드 ({n})",
+        "Mods ({n})", "Моды ({n})", "Mods ({n})", "Mod ({n})",
+        "Mods ({n})", "Mods ({n})", "Mods ({n})", "Mody ({n})", "Моди ({n})";
+    tab_pilots(on: usize, n: usize): "Custom Pilots ({on}/{n})", "自定义驾驶员 ({on}/{n})", "自訂駕駛員 ({on}/{n})", "カスタムパイロット ({on}/{n})", "사용자 지정 파일럿 ({on}/{n})",
+        "Pilotos ({on}/{n})", "Пилоты ({on}/{n})", "Pilotos ({on}/{n})", "Πιλότοι ({on}/{n})",
+        "Piloten ({on}/{n})", "Pilotes ({on}/{n})", "Pilotes ({on}/{n})", "Piloci ({on}/{n})", "Пілоти ({on}/{n})";
+    game_version_is(version: &str): "Game version {version}", "游戏版本 {version}", "遊戲版本 {version}", "ゲームバージョン {version}", "게임 버전 {version}",
+        "Versión del juego {version}", "Версия игры {version}", "Versão do jogo {version}", "Έκδοση παιχνιδιού {version}",
+        "Spielversion {version}", "Version du jeu {version}", "Version du jeu {version}", "Wersja gry {version}", "Версія гри {version}";
+    manager_version(version: &str): "Mod manager {version}", "模组管理器 {version}", "模組管理器 {version}", "MODマネージャー {version}", "모드 매니저 {version}",
+        "Gestor de mods {version}", "Менеджер модов {version}", "Gerenciador de mods {version}", "Διαχειριστής mod {version}",
+        "Mod-Manager {version}", "Gestionnaire de mods {version}", "Gestionnaire de mods {version}", "Menedżer modów {version}", "Менеджер модів {version}";
+    delete_one(name: &str): "Delete {name}?", "删除 {name}？", "刪除 {name}？", "{name} を削除しますか？", "{name}을(를) 삭제할까요?",
+        "¿Eliminar {name}?", "Удалить {name}?", "Excluir {name}?", "Διαγραφή του {name};",
+        "{name} löschen?", "Supprimer {name} ?", "Supprimer {name}?", "Usunąć {name}?", "Видалити {name}?";
+    delete_mods_q(n: usize): "Delete {n} mods?", "删除 {n} 个模组？", "刪除 {n} 個模組？", "{n} 個のMODを削除しますか？", "모드 {n}개를 삭제할까요?",
+        "¿Eliminar mods ({n})?", "Удалить моды ({n})?", "Excluir mods ({n})?", "Διαγραφή mod ({n});",
+        "Mods löschen ({n})?", "Supprimer des mods ({n}) ?", "Supprimer des mods ({n})?", "Usunąć mody ({n})?", "Видалити моди ({n})?";
+    delete_pilots_q(n: usize): "Delete {n} pilots?", "删除 {n} 名驾驶员？", "刪除 {n} 名駕駛員？", "{n} 人のパイロットを削除しますか？", "파일럿 {n}명을 삭제할까요?",
+        "¿Eliminar pilotos ({n})?", "Удалить пилотов ({n})?", "Excluir pilotos ({n})?", "Διαγραφή πιλότων ({n});",
+        "Piloten löschen ({n})?", "Supprimer des pilotes ({n}) ?", "Supprimer des pilotes ({n})?", "Usunąć pilotów ({n})?", "Видалити пілотів ({n})?";
+    delete_mods_menu(n: usize): "Delete {n} mods…", "删除 {n} 个模组…", "刪除 {n} 個模組…", "{n} 個のMODを削除…", "모드 {n}개 삭제…",
+        "Eliminar mods ({n})…", "Удалить моды ({n})…", "Excluir mods ({n})…", "Διαγραφή mod ({n})…",
+        "Mods löschen ({n})…", "Supprimer des mods ({n})…", "Supprimer des mods ({n})…", "Usuń mody ({n})…", "Видалити моди ({n})…";
+    delete_pilots_menu(n: usize): "Delete {n} pilots…", "删除 {n} 名驾驶员…", "刪除 {n} 名駕駛員…", "{n} 人のパイロットを削除…", "파일럿 {n}명 삭제…",
+        "Eliminar pilotos ({n})…", "Удалить пилотов ({n})…", "Excluir pilotos ({n})…", "Διαγραφή πιλότων ({n})…",
+        "Piloten löschen ({n})…", "Supprimer des pilotes ({n})…", "Supprimer des pilotes ({n})…", "Usuń pilotów ({n})…", "Видалити пілотів ({n})…";
+    file_conflicts(n: usize, s: &str): "⚠ {n} file conflict{s}", "⚠ {n} 个文件冲突", "⚠ {n} 個檔案衝突", "⚠ ファイル競合 {n} 件", "⚠ 파일 충돌 {n}개",
+        "⚠ Conflictos de archivos: {n}", "⚠ Конфликтов файлов: {n}", "⚠ Conflitos de arquivos: {n}", "⚠ Συγκρούσεις αρχείων: {n}",
+        "⚠ Dateikonflikte: {n}", "⚠ Conflits de fichiers : {n}", "⚠ Conflits de fichiers : {n}", "⚠ Konflikty plików: {n}", "⚠ Конфліктів файлів: {n}";
+    in_mods_folder(n: usize): "{n} in the game's mods folder", "游戏模组文件夹中有 {n} 个", "遊戲模組資料夾中有 {n} 個", "ゲームのMODフォルダーに {n} 件", "게임 모드 폴더에 {n}개",
+        "En la carpeta de mods del juego: {n}", "В папке модов игры: {n}", "Na pasta de mods do jogo: {n}", "Στον φάκελο mod του παιχνιδιού: {n}",
+        "Im Mod-Ordner des Spiels: {n}", "Dans le dossier mods du jeu : {n}", "Dans le dossier mods du jeu : {n}", "W folderze modów gry: {n}", "У теці модів гри: {n}";
+    updates_waiting(n: usize): "{n} update(s) waiting", "{n} 个更新等待中", "{n} 個更新等待中", "更新待ち {n} 件", "업데이트 대기 중 {n}개",
+        "Actualizaciones pendientes: {n}", "Ожидают обновления: {n}", "Atualizações pendentes: {n}", "Ενημερώσεις σε αναμονή: {n}",
+        "Wartende Updates: {n}", "Mises à jour en attente : {n}", "Mises à jour en attente : {n}", "Oczekujące aktualizacje: {n}", "Оновлень у черзі: {n}";
+    selected(n: usize): "{n} selected", "已选 {n} 项", "已選 {n} 項", "{n} 件選択中", "{n}개 선택됨",
+        "Selección: {n}", "Выбрано: {n}", "Selecionados: {n}", "Επιλεγμένα: {n}",
+        "Ausgewählt: {n}", "Sélection : {n}", "Sélection : {n}", "Zaznaczone: {n}", "Вибрано: {n}";
+    mod_hover(description: &str, id: &str, version: &str, game: &str): "{description}\n\nid: {id}   version: {version}   made for game version: {game}", "{description}\n\nid：{id}   版本：{version}   适用游戏版本：{game}", "{description}\n\nid：{id}   版本：{version}   適用遊戲版本：{game}", "{description}\n\nid：{id}   バージョン：{version}   対応ゲームバージョン：{game}", "{description}\n\nid: {id}   버전: {version}   대상 게임 버전: {game}",
+        "{description}\n\nid: {id}   versión: {version}   hecho para la versión del juego: {game}", "{description}\n\nid: {id}   версия: {version}   для версии игры: {game}", "{description}\n\nid: {id}   versão: {version}   feito para a versão do jogo: {game}", "{description}\n\nid: {id}   έκδοση: {version}   για έκδοση παιχνιδιού: {game}",
+        "{description}\n\nid: {id}   Version: {version}   für Spielversion: {game}", "{description}\n\nid : {id}   version : {version}   prévu pour la version du jeu : {game}", "{description}\n\nid : {id}   version : {version}   prévu pour la version du jeu : {game}", "{description}\n\nid: {id}   wersja: {version}   dla wersji gry: {game}", "{description}\n\nid: {id}   версія: {version}   для версії гри: {game}";
+    linked_count(n: usize): "{n} linked", "已链接 {n} 个", "已連結 {n} 個", "{n} 件リンク中", "{n}개 링크됨",
+        "Enlazados: {n}", "Подключено: {n}", "Vinculados: {n}", "Συνδεδεμένα: {n}",
+        "Verknüpft: {n}", "Liés : {n}", "Liés : {n}", "Podłączone: {n}", "Підключено: {n}";
+    conflicts_warning(n: usize, s: &str): "⚠ {n} conflict{s} between ticked mods. Some of their changes will be overwritten.", "⚠ 已勾选的模组之间有 {n} 个冲突，部分更改会被覆盖。", "⚠ 已勾選的模組之間有 {n} 個衝突，部分變更會被覆寫。", "⚠ チェックしたMODの間に競合が {n} 件あります。一部の変更は上書きされます。", "⚠ 체크한 모드 사이에 충돌이 {n}개 있습니다. 일부 변경 사항이 덮어써집니다.",
+        "⚠ Conflictos entre mods marcados: {n}. Algunos de sus cambios se sobrescribirán.", "⚠ Конфликтов между отмеченными модами: {n}. Часть их изменений будет перезаписана.", "⚠ Conflitos entre os mods marcados: {n}. Algumas alterações serão sobrescritas.", "⚠ Συγκρούσεις μεταξύ επιλεγμένων mod: {n}. Ορισμένες αλλαγές θα αντικατασταθούν.",
+        "⚠ Konflikte zwischen angehakten Mods: {n}. Einige ihrer Änderungen werden überschrieben.", "⚠ Conflits entre mods cochés : {n}. Certaines modifications seront remplacées.", "⚠ Conflits entre mods cochés : {n}. Certaines modifications seront remplacées.", "⚠ Konflikty między zaznaczonymi modami: {n}. Część zmian zostanie nadpisana.", "⚠ Конфліктів між позначеними модами: {n}. Частину їхніх змін буде перезаписано.";
+    lower_patch_wins(path: &str, keys: &str): "{path}\nMore than one mod's patch sets these. The mod lower in the game's MODS list wins:\n\n{keys}", "{path}\n多个模组的补丁设置了以下项目。以游戏 MODS 列表中靠下的模组为准：\n\n{keys}", "{path}\n多個模組的修補檔設定了以下項目。以遊戲 MODS 清單中較下方的模組為準：\n\n{keys}", "{path}\n複数のMODのパッチが次の項目を設定しています。ゲームの MODS 一覧で下にあるMODが優先されます：\n\n{keys}", "{path}\n여러 모드의 패치가 다음 항목을 설정합니다. 게임의 MODS 목록에서 아래에 있는 모드가 우선합니다:\n\n{keys}",
+        "{path}\nLos parches de varios mods definen esto. Gana el mod más abajo en la lista MODS del juego:\n\n{keys}", "{path}\nЭти значения задают патчи нескольких модов. Побеждает мод ниже в списке MODS игры:\n\n{keys}", "{path}\nOs patches de mais de um mod definem estes itens. Prevalece o mod mais abaixo na lista MODS do jogo:\n\n{keys}", "{path}\nΤα ορίζουν patch περισσότερων mod. Υπερισχύει το mod πιο κάτω στη λίστα MODS του παιχνιδιού:\n\n{keys}",
+        "{path}\nMehrere Mod-Patches setzen diese Werte. Der in der MODS-Liste des Spiels tiefer stehende Mod gewinnt:\n\n{keys}", "{path}\nLes patchs de plusieurs mods définissent ceci. Le mod le plus bas dans la liste MODS du jeu l'emporte :\n\n{keys}", "{path}\nLes patchs de plusieurs mods définissent ceci. Le mod le plus bas dans la liste MODS du jeu l'emporte :\n\n{keys}", "{path}\nTe wartości ustawiają łatki kilku modów. Wygrywa mod niżej na liście MODS gry:\n\n{keys}", "{path}\nЦі значення задають патчі кількох модів. Перемагає мод нижче у списку MODS гри:\n\n{keys}";
+    lower_wins(path: &str): "{path}\nThe mod lower in the game's MODS list wins this file.", "{path}\n游戏 MODS 列表中靠下的模组决定此文件。", "{path}\n遊戲 MODS 清單中較下方的模組決定此檔案。", "{path}\nゲームの MODS 一覧で下にあるMODのファイルが使われます。", "{path}\n게임의 MODS 목록에서 아래에 있는 모드가 이 파일을 결정합니다.",
+        "{path}\nEste archivo lo gana el mod más abajo en la lista MODS del juego.", "{path}\nЭтот файл берётся из мода, стоящего ниже в списке MODS игры.", "{path}\nO mod mais abaixo na lista MODS do jogo prevalece neste arquivo.", "{path}\nΤο αρχείο το κερδίζει το mod πιο κάτω στη λίστα MODS του παιχνιδιού.",
+        "{path}\nBei dieser Datei gewinnt der in der MODS-Liste des Spiels tiefer stehende Mod.", "{path}\nLe mod le plus bas dans la liste MODS du jeu l'emporte pour ce fichier.", "{path}\nLe mod le plus bas dans la liste MODS du jeu l'emporte pour ce fichier.", "{path}\nTen plik bierze się z moda niżej na liście MODS gry.", "{path}\nЦей файл береться з мода, що нижче у списку MODS гри.";
+    rename_title(name: &str): "Rename {name}", "重命名 {name}", "重新命名 {name}", "{name} の名前を変更", "{name} 이름 바꾸기",
+        "Renombrar {name}", "Переименовать {name}", "Renomear {name}", "Μετονομασία του {name}",
+        "{name} umbenennen", "Renommer {name}", "Renommer {name}", "Zmień nazwę: {name}", "Перейменувати {name}";
+    delete_profile_q(name: &str): "Delete the profile {name}?", "删除配置档 {name}？", "刪除設定檔 {name}？", "プロファイル {name} を削除しますか？", "프로필 {name}을(를) 삭제할까요?",
+        "¿Eliminar el perfil {name}?", "Удалить профиль {name}?", "Excluir o perfil {name}?", "Διαγραφή του προφίλ {name};",
+        "Profil {name} löschen?", "Supprimer le profil {name} ?", "Supprimer le profil {name}?", "Usunąć profil {name}?", "Видалити профіль {name}?";
+    cant_show_model(why: &str): "Can't show this model: {why}", "无法显示此模型：{why}", "無法顯示此模型：{why}", "このモデルを表示できません：{why}", "이 모델을 표시할 수 없습니다: {why}",
+        "No se puede mostrar este modelo: {why}", "Не удаётся показать эту модель: {why}", "Não foi possível mostrar este modelo: {why}", "Δεν εμφανίζεται αυτό το μοντέλο: {why}",
+        "Dieses Modell kann nicht angezeigt werden: {why}", "Impossible d'afficher ce modèle : {why}", "Impossible d'afficher ce modèle : {why}", "Nie można pokazać tego modelu: {why}", "Не вдається показати цю модель: {why}";
+    limit_rate(min: f64, max: f64, all: f64): "The game's limit: the range is {min} to {max}, and pellets times rate can't pass {all}.", "游戏限制：范围为 {min} 到 {max}，且弹丸数 × 射速不能超过 {all}。", "遊戲限制：範圍為 {min} 到 {max}，且彈丸數 × 射速不能超過 {all}。", "ゲームの制限：範囲は {min}～{max} で、ペレット数×発射速度は {all} を超えられません。", "게임 제한: 범위는 {min}에서 {max}까지이며, 탄환 수 × 발사 속도는 {all}을(를) 넘을 수 없습니다.",
+        "Límite del juego: el rango es de {min} a {max}, y perdigones por cadencia no puede superar {all}.", "Ограничение игры: диапазон от {min} до {max}, а дробины × скорострельность не могут превышать {all}.", "Limite do jogo: o intervalo é de {min} a {max}, e projéteis vezes cadência não pode passar de {all}.", "Όριο του παιχνιδιού: το εύρος είναι {min} έως {max}, και σκάγια × ρυθμός δεν ξεπερνά το {all}.",
+        "Grenze des Spiels: Bereich {min} bis {max}, und Schrotkugeln mal Rate darf {all} nicht überschreiten.", "Limite du jeu : de {min} à {max}, et plombs × cadence ne peut dépasser {all}.", "Limite du jeu : de {min} à {max}, et plombs × cadence ne peut dépasser {all}.", "Limit gry: zakres od {min} do {max}, a śruciny × szybkostrzelność nie mogą przekroczyć {all}.", "Обмеження гри: діапазон від {min} до {max}, а дробини × скорострільність не більше {all}.";
+    limit_rpm(min: f64, max: f64, all: f64): "The game's limit: the range is {min} to {max}, and pellets times rate can't pass {all}.", "游戏限制：范围为 {min} 到 {max}，且弹丸数 × 射速不能超过 {all}。", "遊戲限制：範圍為 {min} 到 {max}，且彈丸數 × 射速不能超過 {all}。", "ゲームの制限：範囲は {min}～{max} で、ペレット数×発射速度は {all} を超えられません。", "게임 제한: 범위는 {min}에서 {max}까지이며, 탄환 수 × 발사 속도는 {all}을(를) 넘을 수 없습니다.",
+        "Límite del juego: el rango es de {min} a {max}, y perdigones por cadencia no puede superar {all}.", "Ограничение игры: диапазон от {min} до {max}, а дробины × скорострельность не могут превышать {all}.", "Limite do jogo: o intervalo é de {min} a {max}, e projéteis vezes cadência não pode passar de {all}.", "Όριο του παιχνιδιού: το εύρος είναι {min} έως {max}, και σκάγια × ρυθμός δεν ξεπερνά το {all}.",
+        "Grenze des Spiels: Bereich {min} bis {max}, und Schrotkugeln mal Rate darf {all} nicht überschreiten.", "Limite du jeu : de {min} à {max}, et plombs × cadence ne peut dépasser {all}.", "Limite du jeu : de {min} à {max}, et plombs × cadence ne peut dépasser {all}.", "Limit gry: zakres od {min} do {max}, a śruciny × szybkostrzelność nie mogą przekroczyć {all}.", "Обмеження гри: діапазон від {min} до {max}, а дробини × скорострільність не більше {all}.";
+    plates_range(min: i64, max: i64): "Charges, {min} to {max}. Only for the plates style.", "可用次数，{min} 到 {max}。仅用于反应装甲类型。", "可用次數，{min} 到 {max}。僅用於反應裝甲類型。", "使用回数（{min}～{max}）。リアクティブ装甲タイプのみ。", "충전 횟수, {min}에서 {max}까지. 반응 장갑 유형에만 해당합니다.",
+        "Cargas, de {min} a {max}. Solo para el estilo plates.", "Заряды, от {min} до {max}. Только для реактивной брони.", "Cargas, de {min} a {max}. Somente para o estilo plates.", "Γομώσεις, από {min} έως {max}. Μόνο για τον τύπο plates.",
+        "Ladungen, {min} bis {max}. Nur für den Typ plates.", "Charges, de {min} à {max}. Uniquement pour le style plates.", "Charges, de {min} à {max}. Uniquement pour le style plates.", "Ładunki, od {min} do {max}. Tylko dla stylu plates.", "Заряди, від {min} до {max}. Лише для реактивної броні.";
+    no_kit(path: &dyn Display): "Couldn't read the modding kit's limits from {path}. Nothing here is checked, so a value may be outside the game's range.", "无法从 {path} 读取模组工具包的限制。此处的数值未经检查，可能超出游戏允许的范围。", "無法從 {path} 讀取模組工具包的限制。此處的數值未經檢查，可能超出遊戲允許的範圍。", "{path} からモッディングキットの制限を読み込めませんでした。値は確認されないため、ゲームの範囲外になる可能性があります。", "{path}에서 모딩 키트의 제한을 읽을 수 없습니다. 여기서는 아무것도 검사하지 않으므로 값이 게임 범위를 벗어날 수 있습니다.",
+        "No se pudieron leer los límites del kit de modding en {path}. Aquí no se comprueba nada, así que un valor puede quedar fuera del rango del juego.", "Не удалось прочитать ограничения набора для моддинга из {path}. Здесь ничего не проверяется, поэтому значение может выйти за пределы игры.", "Não foi possível ler os limites do kit de modding em {path}. Nada aqui é verificado, então um valor pode ficar fora do intervalo do jogo.", "Δεν διαβάστηκαν τα όρια του κιτ modding από το {path}. Τίποτα εδώ δεν ελέγχεται, οπότε μια τιμή μπορεί να βγει εκτός εύρους.",
+        "Die Grenzwerte des Modding-Kits ließen sich nicht aus {path} lesen. Hier wird nichts geprüft, ein Wert kann außerhalb des Spielbereichs liegen.", "Impossible de lire les limites du kit de modding depuis {path}. Rien n'est vérifié ici : une valeur peut sortir de la plage du jeu.", "Impossible de lire les limites du kit de modding depuis {path}. Rien n'est vérifié ici : une valeur peut sortir de la plage du jeu.", "Nie udało się odczytać limitów zestawu moddingowego z {path}. Nic tu nie jest sprawdzane, więc wartość może wyjść poza zakres gry.", "Не вдалося прочитати обмеження набору для модингу з {path}. Тут нічого не перевіряється, тож значення може вийти за межі гри.";
+    stat_help(help: &str, min: f64, max: f64, default: f64): "{help}\n{min} to {max}. The game's own: {default}.", "{help}\n范围 {min} 到 {max}。游戏默认：{default}。", "{help}\n範圍 {min} 到 {max}。遊戲預設：{default}。", "{help}\n範囲 {min}～{max}。ゲーム標準：{default}。", "{help}\n{min}에서 {max}까지. 게임 기본값: {default}.",
+        "{help}\nDe {min} a {max}. Valor del juego: {default}.", "{help}\nОт {min} до {max}. В игре: {default}.", "{help}\nDe {min} a {max}. Valor do jogo: {default}.", "{help}\n{min} έως {max}. Του παιχνιδιού: {default}.",
+        "{help}\n{min} bis {max}. Im Spiel: {default}.", "{help}\nDe {min} à {max}. Valeur du jeu : {default}.", "{help}\nDe {min} à {max}. Valeur du jeu : {default}.", "{help}\nOd {min} do {max}. W grze: {default}.", "{help}\nВід {min} до {max}. У грі: {default}.";
+    uses(value: &str): "uses {value}", "实际 {value}", "實際 {value}", "実際 {value}", "실제 {value}",
+        "usa {value}", "фактически {value}", "usa {value}", "χρησιμοποιεί {value}",
+        "nutzt {value}", "réel : {value}", "réel : {value}", "używa {value}", "фактично {value}";
+    old_game(version: &str, since: &str): "The game is {version}. Pellets, round speed, reload, sounds, scope and the handling numbers need {since} or newer.", "当前游戏为 {version}。弹丸数、弹速、装填、音效、瞄准镜和操控数值需要 {since} 或更新版本。", "目前遊戲為 {version}。彈丸數、彈速、裝填、音效、瞄準鏡和操控數值需要 {since} 或更新版本。", "ゲームは {version} です。ペレット数、弾速、リロード、サウンド、スコープ、操作性の値には {since} 以降が必要です。", "게임은 {version}입니다. 탄환 수, 탄속, 재장전, 사운드, 조준경 및 조작성 수치에는 {since} 이상이 필요합니다.",
+        "El juego es {version}. Perdigones, velocidad del proyectil, recarga, sonidos, mira y valores de manejo necesitan {since} o posterior.", "Версия игры — {version}. Дробины, скорость снаряда, перезарядка, звуки, прицел и параметры управляемости требуют {since} или новее.", "O jogo é {version}. Projéteis, velocidade do projétil, recarga, sons, luneta e valores de manuseio exigem {since} ou mais recente.", "Το παιχνίδι είναι {version}. Σκάγια, ταχύτητα βλήματος, επαναγέμιση, ήχοι, διόπτρα και τιμές χειρισμού χρειάζονται {since} ή νεότερη.",
+        "Das Spiel ist {version}. Schrotkugeln, Geschossgeschwindigkeit, Nachladen, Sounds, Zielfernrohr und Handhabungswerte benötigen {since} oder neuer.", "Le jeu est en {version}. Plombs, vitesse du projectile, rechargement, sons, lunette et maniabilité nécessitent {since} ou plus récent.", "Le jeu est en {version}. Plombs, vitesse du projectile, rechargement, sons, lunette et maniabilité nécessitent {since} ou plus récent.", "Gra ma wersję {version}. Śruciny, prędkość pocisku, przeładowanie, dźwięki, celownik i obsługa wymagają {since} lub nowszej.", "Версія гри {version}. Дробини, швидкість снаряда, перезаряджання, звуки, приціл і параметри керованості потребують {since} або новішої.";
+    presses_left(left: u8, s: &str): "Press {left} more time{s} to enable Mod Editor", "再按 {left} 次即可启用模组编辑器", "再按 {left} 次即可啟用模組編輯器", "あと {left} 回押すとMODエディターが有効になります", "{left}번 더 누르면 모드 편집기가 활성화됩니다",
+        "Pulsaciones restantes para activar el Editor de mods: {left}", "Осталось нажатий до включения редактора модов: {left}", "Toques restantes para ativar o Editor de mods: {left}", "Πατήματα που απομένουν για την ενεργοποίηση του Επεξεργαστή mod: {left}",
+        "Noch {left}-mal drücken, um den Mod-Editor zu aktivieren", "Appuis restants pour activer l'éditeur de mods : {left}", "Clics restants pour activer l'éditeur de mods : {left}", "Pozostałe naciśnięcia do włączenia Edytora modów: {left}", "Залишилося натискань до ввімкнення редактора модів: {left}";
+    rolled_back(names: &str): "Rolled back an unfinished change: {names}", "已回滚未完成的更改：{names}", "已回復未完成的變更：{names}", "未完了の変更を取り消しました：{names}", "완료되지 않은 변경 사항을 되돌렸습니다: {names}",
+        "Se deshizo un cambio sin terminar: {names}", "Отменено незавершённое изменение: {names}", "Uma alteração incompleta foi desfeita: {names}", "Αναιρέθηκε μια ημιτελής αλλαγή: {names}",
+        "Unvollständige Änderung zurückgenommen: {names}", "Modification inachevée annulée : {names}", "Modification inachevée annulée : {names}", "Cofnięto niedokończoną zmianę: {names}", "Скасовано незавершену зміну: {names}";
+    links_restored(pilots: usize, files: usize): "Game folder changed. Restored pilots: {pilots}, user files: {files}.", "游戏文件夹已更改。已恢复 {pilots} 名驾驶员、{files} 个用户文件。", "遊戲資料夾已變更。已還原 {pilots} 名駕駛員、{files} 個使用者檔案。", "ゲームフォルダーが変わりました。パイロット {pilots} 人、ユーザーファイル {files} 件を元に戻しました。", "게임 폴더가 변경되었습니다. 파일럿 {pilots}명, 사용자 파일 {files}개를 복원했습니다.",
+        "Se cambió la carpeta del juego. Pilotos restaurados: {pilots}; archivos de usuario: {files}.", "Папка игры изменена. Восстановлено пилотов: {pilots}; файлов пользователя: {files}.", "A pasta do jogo mudou. Pilotos restaurados: {pilots}; arquivos do usuário: {files}.", "Ο φάκελος του παιχνιδιού άλλαξε. Πιλότοι που επαναφέρθηκαν: {pilots}· αρχεία χρήστη: {files}.",
+        "Spielordner geändert. Wiederhergestellte Piloten: {pilots}; Benutzerdateien: {files}.", "Dossier du jeu modifié. Pilotes rétablis : {pilots} ; fichiers perso : {files}.", "Dossier du jeu modifié. Pilotes rétablis : {pilots}; fichiers perso : {files}.", "Zmieniono folder gry. Przywróceni piloci: {pilots}; pliki użytkownika: {files}.", "Теку гри змінено. Відновлено пілотів: {pilots}; файлів користувача: {files}.";
+    restore_waiting(pilots: usize, files: usize): "Waiting for the game to close to restore pilots: {pilots}, user files: {files}.", "游戏关闭后将恢复 {pilots} 名驾驶员和 {files} 个用户文件。", "遊戲關閉後將還原 {pilots} 名駕駛員和 {files} 個使用者檔案。", "ゲーム終了後にパイロット {pilots} 人とユーザーファイル {files} 件を元に戻します。", "게임이 종료되면 파일럿 {pilots}명과 사용자 파일 {files}개를 복원합니다.",
+        "Esperando a que se cierre el juego para restaurar. Pilotos: {pilots}; archivos de usuario: {files}.", "Восстановление начнётся после закрытия игры. Пилотов: {pilots}; файлов пользователя: {files}.", "Aguardando o jogo fechar para restaurar. Pilotos: {pilots}; arquivos do usuário: {files}.", "Αναμονή να κλείσει το παιχνίδι για την επαναφορά. Πιλότοι: {pilots}· αρχεία χρήστη: {files}.",
+        "Wiederherstellung erfolgt, sobald das Spiel geschlossen ist. Piloten: {pilots}; Benutzerdateien: {files}.", "En attente de la fermeture du jeu pour rétablir. Pilotes : {pilots} ; fichiers perso : {files}.", "En attente de la fermeture du jeu pour rétablir. Pilotes : {pilots}; fichiers perso : {files}.", "Przywrócenie nastąpi po zamknięciu gry. Piloci: {pilots}; pliki użytkownika: {files}.", "Відновлення почнеться після закриття гри. Пілотів: {pilots}; файлів користувача: {files}.";
+    restore_unreachable(pilots: usize, files: usize): "Not restored yet because the source cannot be reached. Pilots: {pilots}, user files: {files}.", "来源无法访问，尚未恢复。驾驶员：{pilots}，用户文件：{files}。", "來源無法存取，尚未還原。駕駛員：{pilots}，使用者檔案：{files}。", "元のファイルにアクセスできないため、まだ戻していません。パイロット：{pilots}、ユーザーファイル：{files}。", "원본에 접근할 수 없어 아직 복원하지 않았습니다. 파일럿: {pilots}, 사용자 파일: {files}.",
+        "Aún sin restaurar porque no se puede acceder al origen. Pilotos: {pilots}; archivos de usuario: {files}.", "Пока не восстановлено: источник недоступен. Пилотов: {pilots}; файлов пользователя: {files}.", "Ainda não restaurado porque não é possível acessar a origem. Pilotos: {pilots}; arquivos do usuário: {files}.", "Δεν έγινε ακόμη επαναφορά, επειδή δεν υπάρχει πρόσβαση στην προέλευση. Πιλότοι: {pilots}· αρχεία χρήστη: {files}.",
+        "Noch nicht wiederhergestellt, weil die Quelle nicht erreichbar ist. Piloten: {pilots}; Benutzerdateien: {files}.", "Pas encore rétablis, car la source est inaccessible. Pilotes : {pilots} ; fichiers perso : {files}.", "Pas encore rétablis, car la source est inaccessible. Pilotes : {pilots}; fichiers perso : {files}.", "Jeszcze nie przywrócono, bo źródło jest niedostępne. Piloci: {pilots}; pliki użytkownika: {files}.", "Ще не відновлено: джерело недоступне. Пілотів: {pilots}; файлів користувача: {files}.";
+    not_restored(name: &str): "{name} was not restored: the new game folder already has one of that name.", "未恢复 {name}：新的游戏文件夹中已有同名项。", "未還原 {name}：新的遊戲資料夾中已有同名項目。", "{name} は元に戻していません。新しいゲームフォルダーに同じ名前のものがあります。", "{name}을(를) 복원하지 않았습니다. 새 게임 폴더에 같은 이름이 이미 있습니다.",
+        "No se restauró {name}: la nueva carpeta del juego ya tiene uno con ese nombre.", "{name} не восстановлено: в новой папке игры уже есть объект с таким именем.", "{name} não foi restaurado: a nova pasta do jogo já tem um com esse nome.", "Το {name} δεν επαναφέρθηκε: ο νέος φάκελος του παιχνιδιού έχει ήδη κάτι με αυτό το όνομα.",
+        "{name} wurde nicht wiederhergestellt: Im neuen Spielordner gibt es diesen Namen bereits.", "{name} n'a pas été rétabli : le nouveau dossier du jeu contient déjà un élément de ce nom.", "{name} n'a pas été rétabli : le nouveau dossier du jeu contient déjà un élément de ce nom.", "Nie przywrócono {name}: w nowym folderze gry jest już element o tej nazwie.", "{name} не відновлено: у новій теці гри вже є об'єкт із такою назвою.";
+    profile_applied(name: &str, on: usize, s: &str): "Profile {name}: {on} mod{s} ticked. Launch applies it.", "配置档 {name}：已勾选 {on} 个模组。启动时应用。", "設定檔 {name}：已勾選 {on} 個模組。啟動時套用。", "プロファイル {name}：MOD {on} 件にチェック。起動時に適用されます。", "프로필 {name}: 모드 {on}개 체크됨. 실행 시 적용됩니다.",
+        "Perfil {name}: mods marcados: {on}. Se aplica al Iniciar.", "Профиль {name}: отмечено модов: {on}. Применяется при запуске.", "Perfil {name}: mods marcados: {on}. Iniciar aplica.", "Προφίλ {name}: επιλεγμένα mod: {on}. Εφαρμόζεται με την Εκκίνηση.",
+        "Profil {name}: angehakte Mods: {on}. Starten wendet es an.", "Profil {name} : mods cochés : {on}. Lancer l'applique.", "Profil {name} : mods cochés : {on}. Démarrer l'applique.", "Profil {name}: zaznaczone mody: {on}. Uruchom go stosuje.", "Профіль {name}: позначено модів: {on}. Застосовується під час запуску.";
+    refreshed(mods: usize, linked: usize, pilots: usize): "Refreshed: {mods} mods, {linked} linked, {pilots} pilots.", "已刷新：{mods} 个模组，{linked} 个已链接，{pilots} 名驾驶员。", "已重新整理：{mods} 個模組，{linked} 個已連結，{pilots} 名駕駛員。", "更新しました：MOD {mods} 件、リンク {linked} 件、パイロット {pilots} 人。", "새로고침됨: 모드 {mods}개, 링크됨 {linked}개, 파일럿 {pilots}명.",
+        "Actualizado. Mods: {mods}; enlazados: {linked}; pilotos: {pilots}.", "Обновлено. Модов: {mods}; подключено: {linked}; пилотов: {pilots}.", "Atualizado. Mods: {mods}; vinculados: {linked}; pilotos: {pilots}.", "Ανανεώθηκε. Mod: {mods}· συνδεδεμένα: {linked}· πιλότοι: {pilots}.",
+        "Aktualisiert. Mods: {mods}; verknüpft: {linked}; Piloten: {pilots}.", "Actualisé. Mods : {mods} ; liés : {linked} ; pilotes : {pilots}.", "Actualisé. Mods : {mods}; liés : {linked}; pilotes : {pilots}.", "Odświeżono. Mody: {mods}; podłączone: {linked}; piloci: {pilots}.", "Оновлено. Модів: {mods}; підключено: {linked}; пілотів: {pilots}.";
+    saved_background(name: &str): "Saved the background of {name}.", "已保存 {name} 的背景设定。", "已儲存 {name} 的背景設定。", "{name} の背景設定を保存しました。", "{name}의 배경 설정을 저장했습니다.",
+        "Se guardó la historia de {name}.", "Биография {name} сохранена.", "Histórico de {name} salvo.", "Αποθηκεύτηκε το ιστορικό του {name}.",
+        "Hintergrund von {name} gespeichert.", "Histoire de {name} enregistrée.", "Histoire de {name} enregistrée.", "Zapisano tło postaci {name}.", "Збережено передісторію {name}.";
+    not_in_folder_now(id: &str): "{id} is not in the mods folder right now", "{id} 目前不在模组文件夹中", "{id} 目前不在模組資料夾中", "{id} は現在MODフォルダーにありません", "{id}이(가) 지금 모드 폴더에 없습니다",
+        "{id} no está ahora mismo en la carpeta de mods", "{id} сейчас отсутствует в папке модов", "{id} não está na pasta de mods no momento", "Το {id} δεν βρίσκεται τώρα στον φάκελο mod",
+        "{id} ist gerade nicht im Mod-Ordner", "{id} n'est pas dans le dossier des mods pour le moment", "{id} n'est pas dans le dossier des mods pour le moment", "{id} nie ma teraz w folderze modów", "{id} зараз немає в теці модів";
+    saved_item(what: &str, name: &str): "Saved {what} in {name}.", "已在 {name} 中保存 {what}。", "已在 {name} 中儲存 {what}。", "{name} の {what} を保存しました。", "{name}의 {what}을(를) 저장했습니다.",
+        "Se guardó {what} en {name}.", "Сохранено: {what} в {name}.", "{what} salvo em {name}.", "Αποθηκεύτηκε το {what} στο {name}.",
+        "{what} in {name} gespeichert.", "{what} enregistré dans {name}.", "{what} enregistré dans {name}.", "Zapisano {what} w {name}.", "Збережено: {what} у {name}.";
+    restore_item_q(name: &str): "Restore the original {name}?", "要恢复 {name} 的原始文件吗？", "要復原 {name} 的原始檔案嗎？", "{name} をオリジナルに戻しますか？", "{name}을(를) 원본으로 복원할까요?",
+        "¿Restaurar el {name} original?", "Восстановить оригинал {name}?", "Restaurar o {name} original?", "Επαναφορά του αρχικού {name};",
+        "Original von {name} wiederherstellen?", "Restaurer {name} d'origine ?", "Restaurer {name} d'origine?", "Przywrócić oryginalny {name}?", "Відновити оригінал {name}?";
+    overwrite_q(name: &str): "Overwrite the defaults for {name}?", "要覆盖 {name} 的默认值吗？", "要覆蓋 {name} 的預設值嗎？", "{name} のデフォルトを上書きしますか？", "{name}의 기본값을 덮어쓸까요?",
+        "¿Sobrescribir los valores predeterminados de {name}?", "Перезаписать значения по умолчанию для {name}?", "Sobrescrever os padrões de {name}?", "Αντικατάσταση των προεπιλογών του {name};",
+        "Standardwerte für {name} überschreiben?", "Remplacer les valeurs par défaut de {name} ?", "Remplacer les valeurs par défaut de {name}?", "Nadpisać domyślne wartości dla {name}?", "Перезаписати типові значення для {name}?";
+    defaults_overwritten(what: &str): "Saved the current values of {what} as its new default.", "已将 {what} 的当前数值保存为新的默认值。", "已將 {what} 的目前數值儲存為新的預設值。", "{what} の現在の値を新しいデフォルトとして保存しました。", "{what}의 현재 값을 새 기본값으로 저장했습니다.",
+        "Los valores actuales de {what} se guardaron como los nuevos predeterminados.", "Текущие значения {what} сохранены как новые по умолчанию.", "Os valores atuais de {what} foram salvos como o novo padrão.", "Οι τρέχουσες τιμές του {what} αποθηκεύτηκαν ως νέα προεπιλογή.",
+        "Die aktuellen Werte von {what} sind jetzt der neue Standard.", "Les valeurs actuelles de {what} sont la nouvelle référence.", "Les valeurs actuelles de {what} sont la nouvelle référence.", "Zapisano bieżące wartości {what} jako nowe domyślne.", "Поточні значення {what} збережено як нові типові.";
+    restored_item(what: &str, name: &str): "Restored {what} in {name}.", "已在 {name} 中恢复 {what}。", "已在 {name} 中復原 {what}。", "{name} の {what} を元に戻しました。", "{name}의 {what}을(를) 복원했습니다.",
+        "Se restauró {what} en {name}.", "Восстановлено: {what} в {name}.", "{what} restaurado em {name}.", "Έγινε επαναφορά του {what} στο {name}.",
+        "{what} in {name} wiederhergestellt.", "{what} restauré dans {name}.", "{what} restauré dans {name}.", "Przywrócono {what} w {name}.", "Відновлено: {what} у {name}.";
+    saved_author(name: &str): "Saved the author in {name}.", "已保存 {name} 的作者。", "已儲存 {name} 的作者。", "{name} の作者を保存しました。", "{name}의 제작자를 저장했습니다.",
+        "Se guardó el autor en {name}.", "Автор сохранён в {name}.", "Autor salvo em {name}.", "Αποθηκεύτηκε ο δημιουργός στο {name}.",
+        "Autor in {name} gespeichert.", "Auteur enregistré dans {name}.", "Auteur enregistré dans {name}.", "Zapisano autora w {name}.", "Автора збережено в {name}.";
+    item_and_author(id: &str): "{id} and the author", "{id} 和作者", "{id} 和作者", "{id} と作者", "{id} 및 제작자",
+        "{id} y el autor", "{id} и автор", "{id} e o autor", "{id} και ο δημιουργός",
+        "{id} und der Autor", "{id} et l'auteur", "{id} et l'auteur", "{id} i autor", "{id} і автор";
+    sound_refused(name: &str, why: &str): "{name} was not added: {why}.", "未添加 {name}：{why}。", "未加入 {name}：{why}。", "{name} は追加されませんでした：{why}。", "{name}을(를) 추가하지 않았습니다: {why}.",
+        "No se añadió {name}: {why}.", "{name} не добавлен: {why}.", "{name} não foi adicionado: {why}.", "Το {name} δεν προστέθηκε: {why}.",
+        "{name} wurde nicht hinzugefügt: {why}.", "{name} n'a pas été ajouté : {why}.", "{name} n'a pas été ajouté : {why}.", "Nie dodano {name}: {why}.", "{name} не додано: {why}.";
+    sound_added(name: &str, seconds: f64): "{name} ({seconds:.1} s) is added to the mod when you save.", "{name}（{seconds:.1} 秒）将在保存时添加到模组。", "{name}（{seconds:.1} 秒）將在儲存時加入模組。", "{name}（{seconds:.1} 秒）は保存時にMODに追加されます。", "{name}({seconds:.1}초)이(가) 저장할 때 모드에 추가됩니다.",
+        "{name} ({seconds:.1} s) se añadirá al mod al guardar.", "{name} ({seconds:.1} с) будет добавлен в мод при сохранении.", "{name} ({seconds:.1} s) será adicionado ao mod ao salvar.", "Το {name} ({seconds:.1} δ) θα προστεθεί στο mod κατά την αποθήκευση.",
+        "{name} ({seconds:.1} s) wird beim Speichern zum Mod hinzugefügt.", "{name} ({seconds:.1} s) sera ajouté au mod à l'enregistrement.", "{name} ({seconds:.1} s) sera ajouté au mod à l'enregistrement.", "{name} ({seconds:.1} s) zostanie dodany do moda przy zapisie.", "{name} ({seconds:.1} с) буде додано в мод під час збереження.";
+    pilot_in(name: &str): "Pilot {name} is in the game.", "驾驶员 {name} 已加入游戏。", "駕駛員 {name} 已加入遊戲。", "パイロット {name} をゲームに入れました。", "파일럿 {name}이(가) 게임에 들어갔습니다.",
+        "El piloto {name} está en el juego.", "Пилот {name} добавлен в игру.", "O piloto {name} está no jogo.", "Ο πιλότος {name} είναι στο παιχνίδι.",
+        "Pilot {name} ist im Spiel.", "Le pilote {name} est dans le jeu.", "Le pilote {name} est dans le jeu.", "Pilot {name} jest w grze.", "Пілот {name} у грі.";
+    pilot_out(name: &str): "Pilot {name} is out of the game.", "驾驶员 {name} 已从游戏中移出。", "駕駛員 {name} 已從遊戲中移出。", "パイロット {name} をゲームから外しました。", "파일럿 {name}이(가) 게임에서 빠졌습니다.",
+        "El piloto {name} está fuera del juego.", "Пилот {name} убран из игры.", "O piloto {name} está fora do jogo.", "Ο πιλότος {name} βγήκε από το παιχνίδι.",
+        "Pilot {name} ist nicht mehr im Spiel.", "Le pilote {name} est retiré du jeu.", "Le pilote {name} est retiré du jeu.", "Pilot {name} został usunięty z gry.", "Пілота {name} прибрано з гри.";
+    pilots_in(n: usize): "{n} pilots are in the game.", "{n} 名驾驶员已加入游戏。", "{n} 名駕駛員已加入遊戲。", "{n} 人のパイロットをゲームに入れました。", "파일럿 {n}명이 게임에 들어갔습니다.",
+        "Pilotos en el juego: {n}.", "Пилотов добавлено в игру: {n}.", "Pilotos no jogo: {n}.", "Πιλότοι στο παιχνίδι: {n}.",
+        "Piloten im Spiel: {n}.", "Pilotes dans le jeu : {n}.", "Pilotes dans le jeu : {n}.", "Piloci w grze: {n}.", "Пілотів у грі: {n}.";
+    pilots_out(n: usize): "{n} pilots are out of the game.", "{n} 名驾驶员已从游戏中移出。", "{n} 名駕駛員已從遊戲中移出。", "{n} 人のパイロットをゲームから外しました。", "파일럿 {n}명이 게임에서 빠졌습니다.",
+        "Pilotos fuera del juego: {n}.", "Пилотов убрано из игры: {n}.", "Pilotos fora do jogo: {n}.", "Πιλότοι εκτός παιχνιδιού: {n}.",
+        "Aus dem Spiel entfernte Piloten: {n}.", "Pilotes retirés du jeu : {n}.", "Pilotes retirés du jeu : {n}.", "Piloci usunięci z gry: {n}.", "Пілотів прибрано з гри: {n}.";
+    mod_not_deleted(name: &str, why: &str): "{name}: {why}. The mod was not deleted.", "{name}：{why}。模组未删除。", "{name}：{why}。模組未刪除。", "{name}：{why}。MODは削除していません。", "{name}: {why}. 모드를 삭제하지 않았습니다.",
+        "{name}: {why}. No se eliminó el mod.", "{name}: {why}. Мод не удалён.", "{name}: {why}. O mod não foi excluído.", "{name}: {why}. Το mod δεν διαγράφηκε.",
+        "{name}: {why}. Der Mod wurde nicht gelöscht.", "{name} : {why}. Le mod n'a pas été supprimé.", "{name} : {why}. Le mod n'a pas été supprimé.", "{name}: {why}. Moda nie usunięto.", "{name}: {why}. Мод не видалено.";
+    deleted_mods(n: usize, s: &str): "Deleted {n} mod{s}.", "已删除 {n} 个模组。", "已刪除 {n} 個模組。", "MODを {n} 件削除しました。", "모드 {n}개를 삭제했습니다.",
+        "Mods eliminados: {n}.", "Удалено модов: {n}.", "Mods excluídos: {n}.", "Mod που διαγράφηκαν: {n}.",
+        "Gelöschte Mods: {n}.", "Mods supprimés : {n}.", "Mods supprimés : {n}.", "Usunięte mody: {n}.", "Видалено модів: {n}.";
+    deleted_pilots(n: usize, s: &str): "Deleted {n} pilot{s}.", "已删除 {n} 名驾驶员。", "已刪除 {n} 名駕駛員。", "パイロットを {n} 人削除しました。", "파일럿 {n}명을 삭제했습니다.",
+        "Pilotos eliminados: {n}.", "Удалено пилотов: {n}.", "Pilotos excluídos: {n}.", "Πιλότοι που διαγράφηκαν: {n}.",
+        "Gelöschte Piloten: {n}.", "Pilotes supprimés : {n}.", "Pilotes supprimés : {n}.", "Usunięci piloci: {n}.", "Видалено пілотів: {n}.";
+    source_missing(id: &str): "{id}: source missing from the mods folder, its link was left as it is", "{id}：模组文件夹中缺少源文件，链接保持原样", "{id}：模組資料夾中缺少來源檔案，連結維持原狀", "{id}：MODフォルダーに元ファイルがないため、リンクはそのままにしました", "{id}: 모드 폴더에 원본이 없어 링크를 그대로 두었습니다",
+        "{id}: falta el origen en la carpeta de mods; su enlace se dejó como estaba", "{id}: исходник отсутствует в папке модов, ссылка оставлена как есть", "{id}: origem ausente na pasta de mods; o link foi mantido como estava", "{id}: λείπει η πηγή από τον φάκελο mod, ο σύνδεσμος έμεινε ως είχε",
+        "{id}: Quelle fehlt im Mod-Ordner, der Link blieb unverändert", "{id} : source absente du dossier des mods, le lien est resté tel quel", "{id} : source absente du dossier des mods, le lien est resté tel quel", "{id}: brak źródła w folderze modów, dowiązanie pozostawiono", "{id}: у теці модів немає джерела, посилання залишено як є";
+    build_deployed(id: &str): "{id}: new build deployed", "{id}：已部署新构建", "{id}：已部署新建置", "{id}：新しいビルドを配置しました", "{id}: 새 빌드가 배포되었습니다",
+        "{id}: nueva compilación instalada", "{id}: установлена новая сборка", "{id}: nova compilação instalada", "{id}: εγκαταστάθηκε νέα έκδοση",
+        "{id}: neuer Build bereitgestellt", "{id} : nouvelle version installée", "{id} : nouvelle version installée", "{id}: zainstalowano nową kompilację", "{id}: встановлено нову збірку";
+    no_longer_there(what: &str): "{what} is no longer there", "{what} 已不存在", "{what} 已不存在", "{what} はもうありません", "{what}이(가) 더 이상 없습니다",
+        "{what} ya no está ahí", "{what} больше нет на месте", "{what} não está mais lá", "Το {what} δεν υπάρχει πια εκεί",
+        "{what} ist nicht mehr da", "{what} n'est plus là", "{what} n'est plus là", "{what} już tam nie ma", "{what} більше немає на місці";
+    explorer_failed(why: &str): "Could not open Explorer: {why}", "无法打开资源管理器：{why}", "無法開啟檔案總管：{why}", "エクスプローラーを開けませんでした：{why}", "탐색기를 열 수 없습니다: {why}",
+        "No se pudo abrir el Explorador: {why}", "Не удалось открыть Проводник: {why}", "Não foi possível abrir o Explorador: {why}", "Δεν άνοιξε η Εξερεύνηση: {why}",
+        "Explorer konnte nicht geöffnet werden: {why}", "Impossible d'ouvrir l'Explorateur : {why}", "Impossible d'ouvrir l'Explorateur : {why}", "Nie można otworzyć Eksploratora: {why}", "Не вдалося відкрити Провідник: {why}";
+    added_pilot(name: &str): "Added pilot {name}. Tick it to use it.", "已添加驾驶员 {name}。勾选后即可使用。", "已新增駕駛員 {name}。勾選後即可使用。", "パイロット {name} を追加しました。使うにはチェックを入れてください。", "파일럿 {name}을(를) 추가했습니다. 사용하려면 체크하세요.",
+        "Se añadió el piloto {name}. Márcalo para usarlo.", "Добавлен пилот {name}. Отметьте его, чтобы использовать.", "Piloto {name} adicionado. Marque para usar.", "Προστέθηκε ο πιλότος {name}. Επιλέξτε τον για χρήση.",
+        "Pilot {name} hinzugefügt. Anhaken zum Verwenden.", "Pilote {name} ajouté. Cochez-le pour l'utiliser.", "Pilote {name} ajouté. Cochez-le pour l'utiliser.", "Dodano pilota {name}. Zaznacz, aby używać.", "Додано пілота {name}. Позначте, щоб використовувати.";
+    added_mod(name: &str): "Added {name}. Tick it, press Launch, then tick it once in the game's MODS menu.", "已添加 {name}。勾选它并按“启动游戏”，然后在游戏的 MODS 菜单中勾选一次。", "已新增 {name}。勾選它並按「啟動遊戲」，然後在遊戲的 MODS 選單中勾選一次。", "{name} を追加しました。チェックして「ゲーム起動」を押し、ゲームの MODS メニューで一度チェックしてください。", "{name}을(를) 추가했습니다. 체크하고 '게임 실행'을 누른 다음 게임의 MODS 메뉴에서 한 번 체크하세요.",
+        "Se añadió {name}. Márcalo, pulsa Iniciar y luego márcalo una vez en el menú MODS del juego.", "Добавлен {name}. Отметьте его, нажмите «Запустить», затем один раз отметьте в меню MODS игры.", "{name} adicionado. Marque-o, clique em Iniciar e depois marque-o uma vez no menu MODS do jogo.", "Προστέθηκε το {name}. Επιλέξτε το, πατήστε Εκκίνηση και μετά επιλέξτε το μία φορά στο μενού MODS του παιχνιδιού.",
+        "{name} hinzugefügt. Anhaken, Starten klicken, dann einmal im MODS-Menü des Spiels anhaken.", "{name} ajouté. Cochez-le, cliquez sur Lancer, puis cochez-le une fois dans le menu MODS du jeu.", "{name} ajouté. Cochez-le, cliquez sur Démarrer, puis cochez-le une fois dans le menu MODS du jeu.", "Dodano {name}. Zaznacz go, naciśnij Uruchom, a potem zaznacz raz w menu MODS gry.", "Додано {name}. Позначте його, натисніть «Запустити», а потім один раз позначте в меню MODS гри.";
+    new_mod(id: &str): "New mod {id}. Tick it, press Launch, then tick it once in the game's MODS menu and restart the game.", "新模组 {id}。勾选它并按“启动游戏”，然后在游戏的 MODS 菜单中勾选一次并重启游戏。", "新模組 {id}。勾選它並按「啟動遊戲」，然後在遊戲的 MODS 選單中勾選一次並重新啟動遊戲。", "新しいMOD {id}。チェックして「ゲーム起動」を押し、ゲームの MODS メニューで一度チェックしてゲームを再起動してください。", "새 모드 {id}. 체크하고 '게임 실행'을 누른 다음 게임의 MODS 메뉴에서 한 번 체크하고 게임을 재시작하세요.",
+        "Mod nuevo {id}. Márcalo, pulsa Iniciar, márcalo una vez en el menú MODS del juego y reinicia el juego.", "Новый мод {id}. Отметьте его, нажмите «Запустить», один раз отметьте в меню MODS игры и перезапустите игру.", "Novo mod {id}. Marque-o, clique em Iniciar, marque-o uma vez no menu MODS do jogo e reinicie o jogo.", "Νέο mod {id}. Επιλέξτε το, πατήστε Εκκίνηση, επιλέξτε το μία φορά στο μενού MODS του παιχνιδιού και κάντε επανεκκίνηση.",
+        "Neuer Mod {id}. Anhaken, Starten klicken, einmal im MODS-Menü anhaken und das Spiel neu starten.", "Nouveau mod {id}. Cochez-le, cliquez sur Lancer, cochez-le une fois dans le menu MODS du jeu, puis redémarrez.", "Nouveau mod {id}. Cochez-le, cliquez sur Démarrer, cochez-le une fois dans le menu MODS du jeu, puis redémarrez.", "Nowy mod {id}. Zaznacz go, naciśnij Uruchom, zaznacz raz w menu MODS gry i uruchom ją ponownie.", "Новий мод {id}. Позначте його, натисніть «Запустити», один раз позначте в меню MODS гри та перезапустіть гру.";
+    mods_folder_now(path: &dyn Display): "Mods folder is now {path}. The next deploy moves the links over.", "模组文件夹现为 {path}。下次部署时链接会一并迁移。", "模組資料夾現為 {path}。下次部署時連結會一併移轉。", "MODフォルダーを {path} にしました。次回の配置でリンクも移ります。", "모드 폴더가 이제 {path}입니다. 다음 배포 시 링크도 함께 이동합니다.",
+        "La carpeta de mods ahora es {path}. El próximo despliegue mueve los enlaces.", "Папка модов теперь {path}. При следующей установке ссылки переедут.", "A pasta de mods agora é {path}. A próxima instalação move os links.", "Ο φάκελος mod είναι τώρα {path}. Η επόμενη εγκατάσταση μεταφέρει τους συνδέσμους.",
+        "Mod-Ordner ist jetzt {path}. Die nächste Bereitstellung zieht die Links um.", "Le dossier des mods est maintenant {path}. Les liens seront déplacés à la prochaine installation.", "Le dossier des mods est maintenant {path}. Les liens seront déplacés à la prochaine installation.", "Folder modów to teraz {path}. Następna instalacja przeniesie dowiązania.", "Тека модів тепер {path}. Під час наступного встановлення посилання перенесуться.";
+    exe_not_there(exe: &str): "{exe} is not in that folder", "该文件夹中没有 {exe}", "該資料夾中沒有 {exe}", "そのフォルダーに {exe} がありません", "그 폴더에 {exe}이(가) 없습니다",
+        "{exe} no está en esa carpeta", "В этой папке нет {exe}", "{exe} não está nessa pasta", "Το {exe} δεν υπάρχει σε αυτόν τον φάκελο",
+        "{exe} ist nicht in diesem Ordner", "{exe} n'est pas dans ce dossier", "{exe} n'est pas dans ce dossier", "W tym folderze nie ma {exe}", "У цій теці немає {exe}";
+    not_a_glb(path: &dyn Display): "{path}: not a .glb", "{path}：不是 .glb 文件", "{path}：不是 .glb 檔案", "{path}：.glb ではありません", "{path}: .glb가 아닙니다",
+        "{path}: no es un .glb", "{path}: не .glb", "{path}: não é um .glb", "{path}: δεν είναι .glb",
+        "{path}: keine .glb", "{path} : pas un .glb", "{path} : pas un .glb", "{path}: to nie .glb", "{path}: не .glb";
+    already_in_pilots(name: &str): "{name} is already in the pilots folder", "{name} 已在驾驶员文件夹中", "{name} 已在駕駛員資料夾中", "{name} はすでにパイロットフォルダーにあります", "{name}이(가) 이미 파일럿 폴더에 있습니다",
+        "{name} ya está en la carpeta de pilotos", "{name} уже есть в папке пилотов", "{name} já está na pasta de pilotos", "Το {name} υπάρχει ήδη στον φάκελο πιλότων",
+        "{name} ist schon im Pilotenordner", "{name} est déjà dans le dossier des pilotes", "{name} est déjà dans le dossier des pilotes", "{name} jest już w folderze pilotów", "{name} вже є в теці пілотів";
+    many_models(name: &str): "{name} has more than one model in the pilots folder; keep one", "{name} 在驾驶员文件夹中有多个模型，请只保留一个", "{name} 在駕駛員資料夾中有多個模型，請只保留一個", "{name} のモデルがパイロットフォルダーに複数あります。1つだけ残してください", "{name}의 모델이 파일럿 폴더에 여러 개 있습니다. 하나만 남기세요",
+        "{name} tiene más de un modelo en la carpeta de pilotos; deja solo uno", "У {name} в папке пилотов несколько моделей; оставьте одну", "{name} tem mais de um modelo na pasta de pilotos; mantenha só um", "Το {name} έχει περισσότερα από ένα μοντέλα στον φάκελο πιλότων· κρατήστε ένα",
+        "{name} hat mehr als ein Modell im Pilotenordner; behalte nur eines", "{name} a plusieurs modèles dans le dossier des pilotes ; gardez-en un", "{name} a plusieurs modèles dans le dossier des pilotes; gardez-en un", "{name} ma w folderze pilotów więcej niż jeden model; zostaw jeden", "У {name} в теці пілотів кілька моделей; залиште одну";
+    in_the_way(old: &dyn Display, new: &dyn Display): "{old} is in the way of {new}; remove one", "{old} 与 {new} 冲突，请删除其中一个", "{old} 與 {new} 衝突，請刪除其中一個", "{old} と {new} が重複しています。どちらかを削除してください", "{old}이(가) {new}와(과) 겹칩니다. 하나를 제거하세요",
+        "{old} estorba a {new}; quita uno", "{old} мешает {new}; удалите один из них", "{old} está no caminho de {new}; remova um", "Το {old} εμποδίζει το {new}· αφαιρέστε ένα",
+        "{old} steht {new} im Weg; entferne eines", "{old} gêne {new} ; retirez-en un", "{old} gêne {new}; retirez-en un", "{old} koliduje z {new}; usuń jeden", "{old} заважає {new}; приберіть один із них";
+    no_model_for(name: &str): "{name}: no model in the pilots folder", "{name}：驾驶员文件夹中没有模型", "{name}：駕駛員資料夾中沒有模型", "{name}：パイロットフォルダーにモデルがありません", "{name}: 파일럿 폴더에 모델이 없습니다",
+        "{name}: no hay modelo en la carpeta de pilotos", "{name}: нет модели в папке пилотов", "{name}: não há modelo na pasta de pilotos", "{name}: δεν υπάρχει μοντέλο στον φάκελο πιλότων",
+        "{name}: kein Modell im Pilotenordner", "{name} : aucun modèle dans le dossier des pilotes", "{name} : aucun modèle dans le dossier des pilotes", "{name}: brak modelu w folderze pilotów", "{name}: немає моделі в теці пілотів";
+    foreign_link(name: &str): "{name} is a link this manager did not make, so it was left alone", "{name} 是并非本管理器创建的链接，因此未做改动", "{name} 是並非本管理器建立的連結，因此未做變更", "{name} はこのマネージャーが作ったリンクではないため、そのままにしました", "{name}은(는) 이 매니저가 만들지 않은 링크라서 그대로 두었습니다",
+        "{name} es un enlace que este gestor no creó, así que no se tocó", "{name} — ссылка, созданная не этим менеджером, поэтому она не тронута", "{name} é um link que este gerenciador não criou, então foi mantido", "Το {name} είναι σύνδεσμος που δεν δημιούργησε αυτός ο διαχειριστής, οπότε δεν πειράχτηκε",
+        "{name} ist ein Link, den dieser Manager nicht erstellt hat, und blieb unangetastet", "{name} est un lien que ce gestionnaire n'a pas créé : il n'a pas été touché", "{name} est un lien que ce gestionnaire n'a pas créé : il n'a pas été touché", "{name} to dowiązanie, którego nie utworzył ten menedżer, więc go nie ruszono", "{name} — посилання, яке створив не цей менеджер, тому його не чіпали";
+    in_both(name: &str): "{name} is in both the game and the pilots folder; rename or remove one", "{name} 同时存在于游戏和驾驶员文件夹中，请重命名或删除其中一个", "{name} 同時存在於遊戲和駕駛員資料夾中，請重新命名或刪除其中一個", "{name} がゲームとパイロットフォルダーの両方にあります。どちらかの名前を変えるか削除してください", "{name}이(가) 게임과 파일럿 폴더 양쪽에 있습니다. 이름을 바꾸거나 하나를 제거하세요",
+        "{name} está tanto en el juego como en la carpeta de pilotos; renombra o quita uno", "{name} есть и в игре, и в папке пилотов; переименуйте или удалите один из них", "{name} está no jogo e também na pasta de pilotos; renomeie ou remova um", "Το {name} υπάρχει και στο παιχνίδι και στον φάκελο πιλότων· μετονομάστε ή αφαιρέστε ένα",
+        "{name} ist im Spiel und im Pilotenordner; benenne eines um oder entferne es", "{name} est à la fois dans le jeu et dans le dossier des pilotes ; renommez-en un ou retirez-le", "{name} est à la fois dans le jeu et dans le dossier des pilotes; renommez-en un ou retirez-le", "{name} jest i w grze, i w folderze pilotów; zmień nazwę lub usuń jeden", "{name} є і в грі, і в теці пілотів; перейменуйте або приберіть один із них";
+    same_id(extra: &dyn Display, kept: &dyn Display): "{extra}: same mod id as {kept}, which is used instead", "{extra}：与 {kept} 的模组 id 相同，改用后者", "{extra}：與 {kept} 的模組 id 相同，改用後者", "{extra}：{kept} と同じMOD idのため、そちらを使います", "{extra}: {kept}와(과) 모드 id가 같아 {kept}을(를) 대신 사용합니다",
+        "{extra}: mismo id de mod que {kept}, que se usa en su lugar", "{extra}: тот же id мода, что у {kept}; используется он", "{extra}: mesmo id de mod que {kept}, que é usado no lugar", "{extra}: ίδιο id mod με το {kept}, που χρησιμοποιείται αντί αυτού",
+        "{extra}: gleiche Mod-ID wie {kept}, das stattdessen verwendet wird", "{extra} : même id de mod que {kept}, utilisé à la place", "{extra} : même id de mod que {kept}, utilisé à la place", "{extra}: to samo id moda co {kept}, który jest używany zamiast niego", "{extra}: той самий id мода, що й у {kept}, використовується він";
+    bad_mod_id(id: &str): "id \"{id}\" must use only lower case letters, digits, - and _", "id“{id}”只能使用小写字母、数字、- 和 _", "id「{id}」只能使用小寫字母、數字、- 和 _", "id「{id}」に使えるのは英小文字、数字、- と _ だけです", "id '{id}'에는 소문자, 숫자, - 및 _만 사용할 수 있습니다",
+        "el id «{id}» solo puede usar minúsculas, dígitos, - y _", "id «{id}» может содержать только строчные латинские буквы, цифры, - и _", "o id “{id}” só pode usar letras minúsculas, dígitos, - e _", "το id «{id}» πρέπει να έχει μόνο πεζά λατινικά, ψηφία, - και _",
+        "id „{id}“ darf nur Kleinbuchstaben, Ziffern, - und _ verwenden", "l'id « {id} » ne doit contenir que des minuscules, des chiffres, - et _", "l'id « {id} » ne doit contenir que des minuscules, des chiffres, - et _", "id „{id}” może zawierać tylko małe litery, cyfry, - i _", "id «{id}» може містити лише малі латинські літери, цифри, - та _";
+    active_profile_missing(name: &str): "the active profile \"{name}\" is not in the file", "当前配置档“{name}”不在文件中", "目前的設定檔「{name}」不在檔案中", "使用中のプロファイル「{name}」がファイルにありません", "활성 프로필 '{name}'이(가) 파일에 없습니다",
+        "el perfil activo «{name}» no está en el archivo", "активного профиля «{name}» нет в файле", "o perfil ativo “{name}” não está no arquivo", "το ενεργό προφίλ «{name}» δεν υπάρχει στο αρχείο",
+        "das aktive Profil „{name}“ ist nicht in der Datei", "le profil actif « {name} » n'est pas dans le fichier", "le profil actif « {name} » n'est pas dans le fichier", "aktywnego profilu „{name}” nie ma w pliku", "активного профілю «{name}» немає у файлі";
+    sound_too_big(mb: f64, max: u64): "it is {mb:.1} MB, and the game takes up to {max} MB", "文件大小为 {mb:.1} MB，游戏最多支持 {max} MB", "檔案大小為 {mb:.1} MB，遊戲最多支援 {max} MB", "{mb:.1} MB あります。ゲームが扱えるのは {max} MB までです", "{mb:.1} MB이며, 게임은 최대 {max} MB까지 지원합니다",
+        "ocupa {mb:.1} MB y el juego admite hasta {max} MB", "размер {mb:.1} МБ, а игра принимает не больше {max} МБ", "tem {mb:.1} MB, e o jogo aceita até {max} MB", "είναι {mb:.1} MB, και το παιχνίδι δέχεται έως {max} MB",
+        "{mb:.1} MB groß, das Spiel nimmt bis zu {max} MB", "il pèse {mb:.1} Mo, et le jeu accepte jusqu'à {max} Mo", "il pèse {mb:.1} Mo, et le jeu accepte jusqu'à {max} Mo", "ma {mb:.1} MB, a gra przyjmuje do {max} MB", "розмір {mb:.1} МБ, а гра приймає до {max} МБ";
+    wrong_contents(extension: &str): "its contents are not {extension} audio", "文件内容不是 {extension} 音频", "檔案內容不是 {extension} 音訊", "中身が {extension} 音声ではありません", "내용이 {extension} 오디오가 아닙니다",
+        "su contenido no es audio {extension}", "содержимое — не аудио {extension}", "o conteúdo não é áudio {extension}", "το περιεχόμενο δεν είναι ήχος {extension}",
+        "der Inhalt ist kein {extension}-Audio", "son contenu n'est pas de l'audio {extension}", "son contenu n'est pas de l'audio {extension}", "zawartość to nie dźwięk {extension}", "вміст — не аудіо {extension}";
+    cant_play(why: &str): "it can't be played: {why}", "无法播放：{why}", "無法播放：{why}", "再生できません：{why}", "재생할 수 없습니다: {why}",
+        "no se puede reproducir: {why}", "не удаётся воспроизвести: {why}", "não é possível tocar: {why}", "δεν αναπαράγεται: {why}",
+        "nicht abspielbar: {why}", "lecture impossible : {why}", "lecture impossible : {why}", "nie można odtworzyć: {why}", "не вдається відтворити: {why}";
+    damaged_with(why: &dyn Display): "it is damaged ({why})", "文件已损坏（{why}）", "檔案已損毀（{why}）", "壊れています（{why}）", "손상되었습니다({why})",
+        "está dañado ({why})", "файл повреждён ({why})", "está danificado ({why})", "είναι κατεστραμμένο ({why})",
+        "beschädigt ({why})", "il est endommagé ({why})", "il est endommagé ({why})", "uszkodzony ({why})", "файл пошкоджений ({why})";
+    file_too_large(max: u64): "it is larger than {max} bytes", "文件超过 {max} 字节", "檔案超過 {max} 位元組", "{max} バイトを超えています", "{max}바이트를 초과합니다",
+        "supera los {max} bytes", "больше {max} байт", "é maior que {max} bytes", "ξεπερνά τα {max} byte",
+        "größer als {max} Bytes", "il dépasse {max} octets", "il dépasse {max} octets", "większy niż {max} bajtów", "більший за {max} байтів";
 
-    mod_json_too_big(max_mb: u64): "mod.json is larger than {max_mb} MB", "mod.json 大于 {max_mb} MB", "mod.json 大於 {max_mb} MB", "mod.json が {max_mb} MB を超えています", "mod.json이(가) {max_mb} MB보다 큽니다";
-    zip_too_many_entries(max: usize): "the zip has more than {max} entries", "zip 中的条目超过 {max} 个", "zip 中的項目超過 {max} 個", "zip のエントリが {max} 件を超えています", "zip 항목이 {max}개를 넘습니다";
-    zip_entry_too_big(entry: &str, max_mb: u64): "{entry} is larger than {max_mb} MB", "{entry} 大于 {max_mb} MB", "{entry} 大於 {max_mb} MB", "{entry} が {max_mb} MB を超えています", "{entry}이(가) {max_mb} MB보다 큽니다";
-    zip_not_a_file(entry: &str): "{entry} is not a regular file", "{entry} 不是普通文件", "{entry} 不是一般檔案", "{entry} は通常のファイルではありません", "{entry}은(는) 일반 파일이 아닙니다";
+    mod_json_too_big(max_mb: u64): "mod.json is larger than {max_mb} MB", "mod.json 大于 {max_mb} MB", "mod.json 大於 {max_mb} MB", "mod.json が {max_mb} MB を超えています", "mod.json이(가) {max_mb} MB보다 큽니다",
+        "mod.json supera {max_mb} MB", "mod.json больше {max_mb} МБ", "mod.json é maior que {max_mb} MB", "το mod.json ξεπερνά τα {max_mb} MB",
+        "mod.json ist größer als {max_mb} MB", "mod.json dépasse {max_mb} Mo", "mod.json dépasse {max_mb} Mo", "mod.json jest większy niż {max_mb} MB", "mod.json більший за {max_mb} МБ";
+    zip_too_many_entries(max: usize): "the zip has more than {max} entries", "zip 中的条目超过 {max} 个", "zip 中的項目超過 {max} 個", "zip のエントリが {max} 件を超えています", "zip 항목이 {max}개를 넘습니다",
+        "el zip tiene más de {max} entradas", "в zip больше {max} элементов", "o zip tem mais de {max} entradas", "το zip έχει πάνω από {max} καταχωρίσεις",
+        "die zip hat mehr als {max} Einträge", "le zip contient plus de {max} entrées", "le zip contient plus de {max} entrées", "zip ma więcej niż {max} pozycji", "у zip понад {max} елементів";
+    zip_entry_too_big(entry: &str, max_mb: u64): "{entry} is larger than {max_mb} MB", "{entry} 大于 {max_mb} MB", "{entry} 大於 {max_mb} MB", "{entry} が {max_mb} MB を超えています", "{entry}이(가) {max_mb} MB보다 큽니다",
+        "{entry} supera {max_mb} MB", "{entry} больше {max_mb} МБ", "{entry} é maior que {max_mb} MB", "το {entry} ξεπερνά τα {max_mb} MB",
+        "{entry} ist größer als {max_mb} MB", "{entry} dépasse {max_mb} Mo", "{entry} dépasse {max_mb} Mo", "{entry} jest większy niż {max_mb} MB", "{entry} більший за {max_mb} МБ";
+    zip_not_a_file(entry: &str): "{entry} is not a regular file", "{entry} 不是普通文件", "{entry} 不是一般檔案", "{entry} は通常のファイルではありません", "{entry}은(는) 일반 파일이 아닙니다",
+        "{entry} no es un archivo normal", "{entry} не является обычным файлом", "{entry} não é um arquivo comum", "το {entry} δεν είναι κανονικό αρχείο",
+        "{entry} ist keine normale Datei", "{entry} n'est pas un fichier ordinaire", "{entry} n'est pas un fichier ordinaire", "{entry} nie jest zwykłym plikiem", "{entry} не є звичайним файлом";
 
     // Errors. Their values arrive as text.
-    err_json(path: String, why: String): "{path}: invalid JSON: {why}", "{path}：JSON 无效：{why}", "{path}：JSON 無效：{why}", "{path}：JSONが不正です：{why}", "{path}: 잘못된 JSON: {why}";
-    err_zip_limit(path: String, why: String): "{path}: {why}", "{path}：{why}", "{path}：{why}", "{path}：{why}", "{path}: {why}";
-    err_unsafe_path(path: String, name: String): "{path}: unsafe file name \"{name}\"", "{path}：不安全的文件名“{name}”", "{path}：不安全的名稱「{name}」", "{path}：安全でないファイル名 \"{name}\"", "{path}: 안전하지 않은 파일 이름 '{name}'";
-    err_zip(path: String, why: String): "{path}: not a readable zip: {why}", "{path}：无法读取的 zip：{why}", "{path}：無法讀取的 zip：{why}", "{path}：読み込めないzipです：{why}", "{path}: 읽을 수 없는 zip: {why}";
-    err_not_a_mod(path: String, why: String): "{path}: not a mod ({why})", "{path}：不是模组（{why}）", "{path}：不是模組（{why}）", "{path}：MODではありません（{why}）", "{path}: 모드가 아닙니다({why})";
-    err_manifest(why: String): "invalid mod.json: {why}", "mod.json 无效：{why}", "mod.json 無效：{why}", "mod.json が不正です：{why}", "잘못된 mod.json: {why}";
-    err_future_version(file: String, found: String, supported: String): "{file} was written by a newer version of this tool (file version {found}, this tool understands up to {supported})", "{file} 由更新版本的本工具写入（文件版本 {found}，本工具最高支持 {supported}）", "{file} 由較新版本的本工具寫入（檔案版本 {found}，本工具最高支援 {supported}）", "{file} は新しいバージョンのこのツールで作成されています（ファイル版 {found}、対応は {supported} まで）", "{file}은(는) 이 도구의 최신 버전에서 작성되었습니다(파일 버전 {found}, 이 도구는 {supported}까지 지원)";
-    err_bad_version(file: String): "{file}: missing or invalid \"version\" field", "{file}：缺少或无效的 \"version\" 字段", "{file}：缺少或無效的 \"version\" 欄位", "{file}：\"version\" フィールドがないか不正です", "{file}: \"version\" 필드가 없거나 잘못되었습니다";
-    err_already_stored(id: String): "a mod with id \"{id}\" is already in the store", "模组库中已有 id 为“{id}”的模组", "模組庫中已有 id 為「{id}」的模組", "id「{id}」のMODはすでにあります", "id '{id}'인 모드가 이미 저장소에 있습니다";
-    err_not_ours(path: String): "{path} is not ours (it does not match the store), so it was left alone", "{path} 不是本管理器的内容（与模组库不符），因此未做改动", "{path} 不是本管理器的內容（與模組庫不符），因此未做變更", "{path} は管理対象外（保管内容と一致しない）のため、そのままにしました", "{path}은(는) 이 매니저의 것이 아니어서(저장소와 일치하지 않음) 그대로 두었습니다";
-    err_link(kind: String, why: String): "link {kind} is not valid for this mod: {why}", "此模组无法使用 {kind} 链接：{why}", "此模組無法使用 {kind} 連結：{why}", "このMODには {kind} リンクを使えません：{why}", "이 모드에는 {kind} 링크를 사용할 수 없습니다: {why}";
-    err_watch(path: String, why: String): "{path}: cannot watch for changes: {why}", "{path}：无法监视变更：{why}", "{path}：無法監看變更：{why}", "{path}：変更を監視できません：{why}", "{path}: 변경 사항을 감시할 수 없습니다: {why}";
-    err_changed_on_disk(path: String, file: String): "{path}: {file} changed since it was opened, so it was not saved", "{path}：{file} 在打开后已被更改，因此未保存", "{path}：{file} 在開啟後已被變更，因此未儲存", "{path}：{file} は開いた後に変更されたため、保存していません", "{path}: {file}이(가) 열린 뒤 변경되어 저장하지 않았습니다";
-    err_too_large(path: String, max: String): "{path}: larger than {max} bytes", "{path}：超过 {max} 字节", "{path}：超過 {max} 位元組", "{path}：{max} バイトを超えています", "{path}: {max}바이트를 초과합니다";
+    err_json(path: String, why: String): "{path}: invalid JSON: {why}", "{path}：JSON 无效：{why}", "{path}：JSON 無效：{why}", "{path}：JSONが不正です：{why}", "{path}: 잘못된 JSON: {why}",
+        "{path}: JSON no válido: {why}", "{path}: неверный JSON: {why}", "{path}: JSON inválido: {why}", "{path}: μη έγκυρο JSON: {why}",
+        "{path}: ungültiges JSON: {why}", "{path} : JSON invalide : {why}", "{path} : JSON invalide : {why}", "{path}: nieprawidłowy JSON: {why}", "{path}: некоректний JSON: {why}";
+    err_zip_limit(path: String, why: String): "{path}: {why}", "{path}：{why}", "{path}：{why}", "{path}：{why}", "{path}: {why}",
+        "{path}: {why}", "{path}: {why}", "{path}: {why}", "{path}: {why}",
+        "{path}: {why}", "{path} : {why}", "{path} : {why}", "{path}: {why}", "{path}: {why}";
+    err_unsafe_path(path: String, name: String): "{path}: unsafe file name \"{name}\"", "{path}：不安全的文件名“{name}”", "{path}：不安全的名稱「{name}」", "{path}：安全でないファイル名 \"{name}\"", "{path}: 안전하지 않은 파일 이름 '{name}'",
+        "{path}: nombre de archivo no seguro «{name}»", "{path}: небезопасное имя файла «{name}»", "{path}: nome de arquivo inseguro “{name}”", "{path}: μη ασφαλές όνομα αρχείου «{name}»",
+        "{path}: unsicherer Dateiname „{name}“", "{path} : nom de fichier dangereux « {name} »", "{path} : nom de fichier dangereux « {name} »", "{path}: niebezpieczna nazwa pliku „{name}”", "{path}: небезпечна назва файлу «{name}»";
+    err_zip(path: String, why: String): "{path}: not a readable zip: {why}", "{path}：无法读取的 zip：{why}", "{path}：無法讀取的 zip：{why}", "{path}：読み込めないzipです：{why}", "{path}: 읽을 수 없는 zip: {why}",
+        "{path}: zip ilegible: {why}", "{path}: zip не читается: {why}", "{path}: zip ilegível: {why}", "{path}: μη αναγνώσιμο zip: {why}",
+        "{path}: keine lesbare zip: {why}", "{path} : zip illisible : {why}", "{path} : zip illisible : {why}", "{path}: nie można odczytać zipa: {why}", "{path}: zip не читається: {why}";
+    err_not_a_mod(path: String, why: String): "{path}: not a mod ({why})", "{path}：不是模组（{why}）", "{path}：不是模組（{why}）", "{path}：MODではありません（{why}）", "{path}: 모드가 아닙니다({why})",
+        "{path}: no es un mod ({why})", "{path}: это не мод ({why})", "{path}: não é um mod ({why})", "{path}: δεν είναι mod ({why})",
+        "{path}: kein Mod ({why})", "{path} : pas un mod ({why})", "{path} : pas un mod ({why})", "{path}: to nie mod ({why})", "{path}: це не мод ({why})";
+    err_manifest(why: String): "invalid mod.json: {why}", "mod.json 无效：{why}", "mod.json 無效：{why}", "mod.json が不正です：{why}", "잘못된 mod.json: {why}",
+        "mod.json no válido: {why}", "неверный mod.json: {why}", "mod.json inválido: {why}", "μη έγκυρο mod.json: {why}",
+        "ungültige mod.json: {why}", "mod.json invalide : {why}", "mod.json invalide : {why}", "nieprawidłowy mod.json: {why}", "некоректний mod.json: {why}";
+    err_future_version(file: String, found: String, supported: String): "{file} was written by a newer version of this tool (file version {found}, this tool understands up to {supported})", "{file} 由更新版本的本工具写入（文件版本 {found}，本工具最高支持 {supported}）", "{file} 由較新版本的本工具寫入（檔案版本 {found}，本工具最高支援 {supported}）", "{file} は新しいバージョンのこのツールで作成されています（ファイル版 {found}、対応は {supported} まで）", "{file}은(는) 이 도구의 최신 버전에서 작성되었습니다(파일 버전 {found}, 이 도구는 {supported}까지 지원)",
+        "{file} fue escrito por una versión más nueva de esta herramienta (versión de archivo {found}; esta entiende hasta {supported})", "{file} записан более новой версией программы (версия файла {found}, эта понимает до {supported})", "{file} foi gravado por uma versão mais nova desta ferramenta (versão do arquivo {found}; esta entende até {supported})", "Το {file} γράφτηκε από νεότερη έκδοση του εργαλείου (έκδοση αρχείου {found}, αυτή διαβάζει έως {supported})",
+        "{file} wurde von einer neueren Version dieses Werkzeugs geschrieben (Dateiversion {found}, diese versteht bis {supported})", "{file} a été écrit par une version plus récente de cet outil (version de fichier {found}, cet outil lit jusqu'à {supported})", "{file} a été écrit par une version plus récente de cet outil (version de fichier {found}, cet outil lit jusqu'à {supported})", "{file} zapisała nowsza wersja programu (wersja pliku {found}, ta obsługuje do {supported})", "{file} записано новішою версією програми (версія файлу {found}, ця розуміє до {supported})";
+    err_bad_version(file: String): "{file}: missing or invalid \"version\" field", "{file}：缺少或无效的 \"version\" 字段", "{file}：缺少或無效的 \"version\" 欄位", "{file}：\"version\" フィールドがないか不正です", "{file}: \"version\" 필드가 없거나 잘못되었습니다",
+        "{file}: campo \"version\" ausente o no válido", "{file}: поле \"version\" отсутствует или неверно", "{file}: campo \"version\" ausente ou inválido", "{file}: λείπει ή δεν είναι έγκυρο το πεδίο \"version\"",
+        "{file}: Feld \"version\" fehlt oder ist ungültig", "{file} : champ \"version\" absent ou invalide", "{file} : champ \"version\" absent ou invalide", "{file}: brak pola \"version\" lub jest nieprawidłowe", "{file}: поле \"version\" відсутнє або некоректне";
+    err_already_stored(id: String): "a mod with id \"{id}\" is already in the store", "模组库中已有 id 为“{id}”的模组", "模組庫中已有 id 為「{id}」的模組", "id「{id}」のMODはすでにあります", "id '{id}'인 모드가 이미 저장소에 있습니다",
+        "ya hay en el almacén un mod con id «{id}»", "мод с id «{id}» уже есть в хранилище", "já existe no repositório um mod com id “{id}”", "υπάρχει ήδη στην αποθήκη mod με id «{id}»",
+        "ein Mod mit id „{id}“ liegt schon im Speicher", "un mod d'id « {id} » est déjà dans le dépôt", "un mod d'id « {id} » est déjà dans le dépôt", "mod o id „{id}” jest już w magazynie", "мод з id «{id}» вже є у сховищі";
+    err_not_ours(path: String): "{path} is not ours (it does not match the store), so it was left alone", "{path} 不是本管理器的内容（与模组库不符），因此未做改动", "{path} 不是本管理器的內容（與模組庫不符），因此未做變更", "{path} は管理対象外（保管内容と一致しない）のため、そのままにしました", "{path}은(는) 이 매니저의 것이 아니어서(저장소와 일치하지 않음) 그대로 두었습니다",
+        "{path} no es nuestro (no coincide con el almacén), así que no se tocó", "{path} не наш (не совпадает с хранилищем), поэтому не тронут", "{path} não é nosso (não corresponde ao repositório), então foi mantido", "Το {path} δεν είναι δικό μας (δεν ταιριάζει με την αποθήκη), οπότε δεν πειράχτηκε",
+        "{path} gehört nicht uns (passt nicht zum Speicher) und blieb unangetastet", "{path} n'est pas à nous (ne correspond pas au dépôt) : il n'a pas été touché", "{path} n'est pas à nous (ne correspond pas au dépôt) : il n'a pas été touché", "{path} nie jest nasz (nie zgadza się z magazynem), więc go nie ruszono", "{path} не наш (не збігається зі сховищем), тому його не чіпали";
+    err_link(kind: String, why: String): "link {kind} is not valid for this mod: {why}", "此模组无法使用 {kind} 链接：{why}", "此模組無法使用 {kind} 連結：{why}", "このMODには {kind} リンクを使えません：{why}", "이 모드에는 {kind} 링크를 사용할 수 없습니다: {why}",
+        "el enlace {kind} no es válido para este mod: {why}", "ссылка типа {kind} не подходит для этого мода: {why}", "o link {kind} não é válido para este mod: {why}", "ο σύνδεσμος {kind} δεν ισχύει για αυτό το mod: {why}",
+        "Link {kind} ist für diesen Mod ungültig: {why}", "le lien {kind} n'est pas valable pour ce mod : {why}", "le lien {kind} n'est pas valable pour ce mod : {why}", "dowiązanie {kind} jest nieprawidłowe dla tego moda: {why}", "посилання типу {kind} не підходить для цього мода: {why}";
+    err_watch(path: String, why: String): "{path}: cannot watch for changes: {why}", "{path}：无法监视变更：{why}", "{path}：無法監看變更：{why}", "{path}：変更を監視できません：{why}", "{path}: 변경 사항을 감시할 수 없습니다: {why}",
+        "{path}: no se pueden vigilar los cambios: {why}", "{path}: не удаётся отслеживать изменения: {why}", "{path}: não é possível monitorar alterações: {why}", "{path}: δεν είναι δυνατή η παρακολούθηση αλλαγών: {why}",
+        "{path}: Änderungen können nicht überwacht werden: {why}", "{path} : impossible de surveiller les changements : {why}", "{path} : impossible de surveiller les changements : {why}", "{path}: nie można śledzić zmian: {why}", "{path}: не вдається стежити за змінами: {why}";
+    err_changed_on_disk(path: String, file: String): "{path}: {file} changed since it was opened, so it was not saved", "{path}：{file} 在打开后已被更改，因此未保存", "{path}：{file} 在開啟後已被變更，因此未儲存", "{path}：{file} は開いた後に変更されたため、保存していません", "{path}: {file}이(가) 열린 뒤 변경되어 저장하지 않았습니다",
+        "{path}: {file} cambió desde que se abrió, así que no se guardó", "{path}: {file} изменился после открытия, поэтому не сохранён", "{path}: {file} mudou desde que foi aberto, então não foi salvo", "{path}: το {file} άλλαξε αφότου ανοίχτηκε, οπότε δεν αποθηκεύτηκε",
+        "{path}: {file} wurde seit dem Öffnen geändert und nicht gespeichert", "{path} : {file} a changé depuis son ouverture, il n'a pas été enregistré", "{path} : {file} a changé depuis son ouverture, il n'a pas été enregistré", "{path}: {file} zmienił się od otwarcia, więc nie zapisano", "{path}: {file} змінився після відкриття, тому не збережений";
+    err_too_large(path: String, max: String): "{path}: larger than {max} bytes", "{path}：超过 {max} 字节", "{path}：超過 {max} 位元組", "{path}：{max} バイトを超えています", "{path}: {max}바이트를 초과합니다",
+        "{path}: supera los {max} bytes", "{path}: больше {max} байт", "{path}: maior que {max} bytes", "{path}: ξεπερνά τα {max} byte",
+        "{path}: größer als {max} Bytes", "{path} : plus de {max} octets", "{path} : plus de {max} octets", "{path}: większy niż {max} bajtów", "{path}: більший за {max} байтів";
 
     // Contact sheets.
-    sheet_views_subtitle(n: usize): "{n} views around the model (360°)", "{n} 个环绕模型的视角（360°）", "{n} 個環繞模型的視角（360°）", "モデルを一周する {n} 視点（360°）", "모델 주위 {n}개 시점(360°)";
-    sheet_status_rendering(done: usize, total: usize): "Rendering view {done}/{total}", "正在渲染视图 {done}/{total}", "正在渲染檢視 {done}/{total}", "ビューを描画中 {done}/{total}", "시점 {done}/{total} 렌더링 중";
-    sheet_exported(path: &dyn Display): "Contact sheet saved to {path}.", "联系表已保存到 {path}。", "聯絡表已儲存到 {path}。", "コンタクトシートを {path} に保存しました。", "콘택트 시트를 {path}에 저장했습니다.";
-    sheet_export_failed(why: &dyn Display): "The contact sheet could not be saved: {why}", "无法保存联系表：{why}", "無法儲存聯絡表：{why}", "コンタクトシートを保存できません：{why}", "콘택트 시트를 저장할 수 없습니다: {why}";
-    sheet_export_name(pilot: &str): "{pilot} contact sheet.jpg", "{pilot} 联系表.jpg", "{pilot} 聯絡表.jpg", "{pilot} コンタクトシート.jpg", "{pilot} 콘택트 시트.jpg";
-    sheet_preview_failed(why: String): "The finished sheet could not be shown: {why}", "无法显示已完成的联系表：{why}", "無法顯示已完成的聯絡表：{why}", "完成したシートを表示できません：{why}", "완성된 시트를 표시할 수 없습니다: {why}";
+    sheet_views_subtitle(n: usize): "{n} views around the model (360°)", "{n} 个环绕模型的视角（360°）", "{n} 個環繞模型的視角（360°）", "モデルを一周する {n} 視点（360°）", "모델 주위 {n}개 시점(360°)",
+        "{n} vistas alrededor del modelo (360°)", "Виды вокруг модели: {n} (360°)", "{n} vistas ao redor do modelo (360°)", "{n} όψεις γύρω από το μοντέλο (360°)",
+        "{n} Ansichten rund ums Modell (360°)", "{n} vues autour du modèle (360°)", "{n} vues autour du modèle (360°)", "Widoki wokół modelu: {n} (360°)", "Види навколо моделі: {n} (360°)";
+    sheet_status_rendering(done: usize, total: usize): "Rendering view {done}/{total}", "正在渲染视图 {done}/{total}", "正在渲染檢視 {done}/{total}", "ビューを描画中 {done}/{total}", "시점 {done}/{total} 렌더링 중",
+        "Renderizando vista {done}/{total}", "Отрисовка вида {done}/{total}", "Renderizando vista {done}/{total}", "Απόδοση όψης {done}/{total}",
+        "Ansicht {done}/{total} wird gerendert", "Rendu de la vue {done}/{total}", "Rendu de la vue {done}/{total}", "Renderowanie widoku {done}/{total}", "Відмальовування виду {done}/{total}";
+    sheet_exported(path: &dyn Display): "Contact sheet saved to {path}.", "联系表已保存到 {path}。", "聯絡表已儲存到 {path}。", "コンタクトシートを {path} に保存しました。", "콘택트 시트를 {path}에 저장했습니다.",
+        "Hoja de contactos guardada en {path}.", "Контактный лист сохранён в {path}.", "Folha de contato salva em {path}.", "Το φύλλο επαφών αποθηκεύτηκε στο {path}.",
+        "Kontaktbogen unter {path} gespeichert.", "Planche-contact enregistrée dans {path}.", "Planche-contact enregistrée dans {path}.", "Zapisano arkusz w {path}.", "Контактний аркуш збережено в {path}.";
+    sheet_export_failed(why: &dyn Display): "The contact sheet could not be saved: {why}", "无法保存联系表：{why}", "無法儲存聯絡表：{why}", "コンタクトシートを保存できません：{why}", "콘택트 시트를 저장할 수 없습니다: {why}",
+        "No se pudo guardar la hoja de contactos: {why}", "Не удалось сохранить контактный лист: {why}", "Não foi possível salvar a folha de contato: {why}", "Δεν αποθηκεύτηκε το φύλλο επαφών: {why}",
+        "Der Kontaktbogen konnte nicht gespeichert werden: {why}", "Impossible d'enregistrer la planche-contact : {why}", "Impossible d'enregistrer la planche-contact : {why}", "Nie udało się zapisać arkusza: {why}", "Не вдалося зберегти контактний аркуш: {why}";
+    sheet_export_name(pilot: &str): "{pilot} contact sheet.jpg", "{pilot} 联系表.jpg", "{pilot} 聯絡表.jpg", "{pilot} コンタクトシート.jpg", "{pilot} 콘택트 시트.jpg",
+        "{pilot} hoja de contactos.jpg", "{pilot} контактный лист.jpg", "{pilot} folha de contato.jpg", "{pilot} φύλλο επαφών.jpg",
+        "{pilot} Kontaktbogen.jpg", "{pilot} planche-contact.jpg", "{pilot} planche-contact.jpg", "{pilot} arkusz.jpg", "{pilot} контактний аркуш.jpg";
+    sheet_preview_failed(why: String): "The finished sheet could not be shown: {why}", "无法显示已完成的联系表：{why}", "無法顯示已完成的聯絡表：{why}", "完成したシートを表示できません：{why}", "완성된 시트를 표시할 수 없습니다: {why}",
+        "No se pudo mostrar la hoja terminada: {why}", "Не удалось показать готовый лист: {why}", "Não foi possível mostrar a folha pronta: {why}", "Δεν εμφανίστηκε το έτοιμο φύλλο: {why}",
+        "Der fertige Bogen konnte nicht angezeigt werden: {why}", "Impossible d'afficher la planche terminée : {why}", "Impossible d'afficher la planche terminée : {why}", "Nie można wyświetlić gotowego arkusza: {why}", "Не вдалося показати готовий аркуш: {why}";
 }
 
 #[cfg(test)]
@@ -667,10 +1774,29 @@ mod tests {
     }
 
     #[test]
+    fn every_language_can_be_set() {
+        // `set_lang` stores the position, so `ALL` has to follow the declaration.
+        for (index, lang) in Lang::ALL.into_iter().enumerate() {
+            assert_eq!(lang as usize, index, "{lang:?}");
+        }
+    }
+
+    #[test]
     fn a_locale_picks_its_language() {
         for (tag, lang) in [
             ("en-US", Lang::En),
-            ("fr-FR", Lang::En),
+            ("it-IT", Lang::En),
+            ("de-AT", Lang::De),
+            ("fr-FR", Lang::Fr),
+            ("fr-CH", Lang::Fr),
+            ("fr-CA", Lang::FrCa),
+            ("pl-PL", Lang::Pl),
+            ("uk-UA", Lang::Uk),
+            ("es-MX", Lang::Es),
+            ("ru-RU", Lang::Ru),
+            ("pt-BR", Lang::PtBr),
+            ("pt_PT", Lang::PtBr),
+            ("el-GR", Lang::El),
             ("ja-JP", Lang::Ja),
             ("ko-KR", Lang::Ko),
             ("ko", Lang::Ko),

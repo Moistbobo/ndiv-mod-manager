@@ -108,6 +108,8 @@ pub fn install(ctx: &egui::Context) {
         s.spacing.item_spacing = egui::vec2(8.0, 4.0);
         s.spacing.button_padding = egui::vec2(10.0, 4.0);
         s.spacing.interact_size.y = 24.0;
+        // A new popup is measured inside this, and the language list is taller than 400.
+        s.spacing.default_area_size.y = 500.0;
     });
 }
 
