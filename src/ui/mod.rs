@@ -36,7 +36,7 @@ use ndiv_mod_manager::link::LinkKind;
 use ndiv_mod_manager::pilots::PilotState;
 use ndiv_mod_manager::text;
 
-use crate::{App, ProfileDialog, Tab};
+use crate::{App, ProfileDialog, Tab, UNLOCK_PRESSES};
 pub use editor::EditorPane;
 pub use model_window::ModelWindow;
 pub use pilot_pane::PilotPane;
@@ -128,6 +128,11 @@ pub enum Action {
     ExternalInstallNext,
     OpenSettings,
     CloseSettings,
+    /// A press on the version text in the settings, which counts towards the Mod Editor.
+    PressVersion,
+    /// The answers to the dialog that enables the Mod Editor.
+    EnableModEditor,
+    CancelModEditor,
     /// The popup that shows what each conflict overwrites.
     OpenConflicts,
     CloseConflicts,
@@ -143,6 +148,10 @@ pub fn draw(app: &mut App, root: &mut egui::Ui) -> Vec<Action> {
     top_bar(app, root, &mut actions);
     if app.settings_open {
         settings(app, root, &mut actions);
+    }
+    // After the settings, so it opens over them.
+    if app.version_presses == UNLOCK_PRESSES {
+        mod_editor_warning(root, &mut actions);
     }
     if app.conflicts_open {
         conflicts::dialog(app, root, &mut actions);
@@ -258,19 +267,20 @@ fn top_bar(app: &App, root: &mut egui::Ui, actions: &mut Vec<Action>) {
                     .filter(|l| l.state != FileState::Off)
                     .count();
                 let files_total = app.translation_list.len() + app.music_list.len();
-                for (tab, label) in [
+                let editor = app.config.mod_editor.then(|| {
+                    let label = if app.editor.has_unsaved() {
+                        format!("{} •", text::tab_editor())
+                    } else {
+                        text::tab_editor().to_owned()
+                    };
+                    (Tab::Editor, label)
+                });
+                let tabs = [
                     (Tab::Mods, text::tab_mods(app.mods.len())),
                     (Tab::Pilots, text::tab_pilots(on, app.pilot_list.len())),
                     (Tab::UserFiles, text::tab_user_files(files_on, files_total)),
-                    (
-                        Tab::Editor,
-                        if app.editor.has_unsaved() {
-                            format!("{} •", text::tab_editor())
-                        } else {
-                            text::tab_editor().to_owned()
-                        },
-                    ),
-                ] {
+                ];
+                for (tab, label) in tabs.into_iter().chain(editor) {
                     if ui.selectable_label(app.tab == tab, label).clicked() {
                         actions.push(Action::ShowTab(tab));
                     }
@@ -360,6 +370,47 @@ fn launch_warning(root: &egui::Ui, actions: &mut Vec<Action>) {
         });
     if response.should_close() {
         actions.push(Action::CancelLaunch);
+    }
+}
+
+/// Asks before showing the Mod Editor; Escape or a click outside cancels.
+fn mod_editor_warning(root: &egui::Ui, actions: &mut Vec<Action>) {
+    let pal = Palette::of(root);
+    let frame = egui::Frame::new()
+        .fill(pal.panel)
+        .stroke(Stroke::new(1.0, pal.line))
+        .corner_radius(6)
+        .inner_margin(egui::Margin::same(18));
+    let response = egui::Modal::new(egui::Id::unique("confirm_mod_editor"))
+        .frame(frame)
+        .show(root.ctx(), |ui| {
+            ui.set_width(420.0);
+            ui.spacing_mut().item_spacing.y = 6.0;
+            ui.label(
+                RichText::new(text::enable_mod_editor_q())
+                    .size(17.0)
+                    .strong(),
+            );
+            ui.label(text::enable_mod_editor_warning());
+            ui.add_space(6.0);
+            ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                let confirmed =
+                    egui::Button::new(RichText::new(text::enable()).color(pal.bg).strong())
+                        .fill(pal.warn)
+                        .min_size(vec2(0.0, 28.0));
+                if ui.add(confirmed).clicked() {
+                    actions.push(Action::EnableModEditor);
+                }
+                if ui
+                    .add(egui::Button::new(text::cancel()).min_size(vec2(0.0, 28.0)))
+                    .clicked()
+                {
+                    actions.push(Action::CancelModEditor);
+                }
+            });
+        });
+    if response.should_close() {
+        actions.push(Action::CancelModEditor);
     }
 }
 
@@ -538,11 +589,20 @@ fn settings(app: &App, root: &egui::Ui, actions: &mut Vec<Action>) {
                         }
                     });
                     ui.add_space(10.0);
-                    ui.label(
-                        RichText::new(text::manager_version(env!("CARGO_PKG_VERSION")))
-                            .color(pal.dim)
-                            .size(12.0),
-                    );
+                    let version = RichText::new(text::manager_version(env!("CARGO_PKG_VERSION")))
+                        .color(pal.dim)
+                        .size(12.0);
+                    let version = egui::Label::new(version)
+                        .selectable(false)
+                        .sense(egui::Sense::click());
+                    if ui.add(version).clicked() {
+                        actions.push(Action::PressVersion);
+                    }
+                    if (1..UNLOCK_PRESSES).contains(&app.version_presses) {
+                        let left = UNLOCK_PRESSES - app.version_presses;
+                        let s = if left == 1 { "" } else { "s" };
+                        ui.label(RichText::new(text::presses_left(left, s)).size(12.0));
+                    }
                 });
             ui.add_space(12.0);
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
@@ -1358,7 +1418,7 @@ fn mod_list(app: &mut App, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
                     &resp,
                     app.mod_selection.len(),
                     text::delete_mods_menu,
-                    Some(can_edit),
+                    app.config.mod_editor.then_some(can_edit),
                     None,
                     None,
                 ) {

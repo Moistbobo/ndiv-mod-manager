@@ -45,6 +45,8 @@ const WAIT_POLL: Duration = Duration::from_secs(3);
 const TITLE: &str = concat!("NDIV Mod Manager ", env!("CARGO_PKG_VERSION"));
 /// Newest messages kept on screen; the log file has all of them.
 const MAX_MESSAGES: usize = 8;
+/// Presses on the version text that offer to enable the Mod Editor.
+const UNLOCK_PRESSES: u8 = 7;
 
 /// What the delete dialog is asking about.
 struct PendingDelete {
@@ -190,6 +192,9 @@ struct App {
     limits: Option<Limits>,
     /// Whether the settings dialog is open.
     settings_open: bool,
+    /// Presses on the version text since the settings were opened. At `UNLOCK_PRESSES` the dialog
+    /// that enables the Mod Editor is open.
+    version_presses: u8,
     /// Whether files in the game folder load outside the MODS list, such as an `override.cfg`
     /// autoload. The Mods tab then shows a caution; nothing is changed.
     external_install_notice: bool,
@@ -296,6 +301,7 @@ impl App {
             game_version: None,
             limits: None,
             settings_open: false,
+            version_presses: 0,
             external_install_notice: false,
             external_install_step: 0,
             deployed: Vec::new(),
@@ -1636,7 +1642,21 @@ impl App {
                 }
             }
             Action::OpenSettings => self.settings_open = true,
-            Action::CloseSettings => self.settings_open = false,
+            Action::CloseSettings => {
+                self.settings_open = false;
+                self.version_presses = 0;
+            }
+            Action::PressVersion => {
+                if !self.config.mod_editor {
+                    self.version_presses = (self.version_presses + 1).min(UNLOCK_PRESSES);
+                }
+            }
+            Action::EnableModEditor => {
+                self.config.mod_editor = true;
+                self.version_presses = 0;
+                self.save_config();
+            }
+            Action::CancelModEditor => self.version_presses = 0,
             Action::OpenConflicts => {
                 // The order may have been changed in the game since the last refresh.
                 self.refresh_load_order();
@@ -1864,6 +1884,29 @@ mod tests {
 
     fn on(app: &App) -> Vec<&str> {
         app.enabled().iter().map(String::as_str).collect()
+    }
+
+    #[test]
+    fn the_mod_editor_is_enabled_by_seven_presses_and_a_confirmation() {
+        let tmp = tempfile::tempdir().unwrap();
+        let mut app = app_with_mods(tmp.path(), &[]);
+        let ctx = egui::Context::default();
+        let press = |app: &mut App, times| {
+            for _ in 0..times {
+                app.act(Action::PressVersion, &ctx);
+            }
+        };
+        press(&mut app, 6);
+        app.act(Action::CloseSettings, &ctx);
+        assert_eq!(app.version_presses, 0, "closing the settings starts over");
+        press(&mut app, 9);
+        assert_eq!(app.version_presses, UNLOCK_PRESSES);
+        app.act(Action::CancelModEditor, &ctx);
+        assert!(!app.config.mod_editor);
+        press(&mut app, 7);
+        app.act(Action::EnableModEditor, &ctx);
+        let saved = config::load::<Config>(&app.paths.config).unwrap();
+        assert!(saved.mod_editor);
     }
 
     #[test]

@@ -107,6 +107,8 @@ pub struct Config {
     pub theme: ThemeChoice,
     /// The mod editor shows and takes fire rates in rounds a minute, not a second.
     pub rpm: bool,
+    /// The Mod Editor is hidden until the player unlocks it from the version text in the settings.
+    pub mod_editor: bool,
     /// What the window is written in.
     pub language: LanguageChoice,
 }
@@ -159,6 +161,7 @@ impl Default for Config {
             external_install_acknowledged_for: None,
             theme: ThemeChoice::System,
             rpm: false,
+            mod_editor: false,
             language: LanguageChoice::System,
         }
     }

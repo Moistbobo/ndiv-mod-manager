@@ -42,7 +42,7 @@ Each release also attaches `ndiv_mod_manager.cdx.json`, a CycloneDX SBOM listing
 | **Mods** | Turn mods on and off, and keep profiles |
 | **Custom Pilots** | Turn `.glb` pilot models on and off, preview them, and edit their background |
 | **User files** | Install `.po` translations and your own music (`.mp3`, `.ogg`, `.wav`) into the game's `user-dropbox` folder |
-| **Mod Editor** | Change the stats of a mod's guns and shields, preview their models, and check their balance score |
+| **Mod Editor** | Change the stats of a mod's guns and shields, preview their models, and check their balance score. Hidden until you [enable it](#mod-editor) |
 
 The gear button holds the settings: folders, theme, and language. The manager is available in
 English, 简体中文, 繁體中文, 日本語, and 한국어. It follows the Windows language unless you pick one.
@@ -86,6 +86,10 @@ apply it.
 - Profiles don't cover pilots, user files, or load order.
 
 ## Mod Editor
+
+The Mod Editor is hidden until you enable it. Open the settings (the gear button) and press the
+version text at the bottom seven times, then confirm. Game balance is your responsibility, and you
+should not expect support from a mod's original author for a mod you have edited.
 
 Pick a mod in the **Mod Editor** tab, or right-click it on the **Mods** tab and choose **Edit**.
 Change the values, then press **Save** with the game closed.
