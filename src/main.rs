@@ -79,6 +79,15 @@ enum Confirm {
     Overwrite,
 }
 
+/// The folder picker, opened in `current`. A folder that no longer exists is ignored.
+fn pick_folder(title: impl Into<String>, current: Option<&Path>) -> Option<PathBuf> {
+    let mut dialog = rfd::FileDialog::new().set_title(title);
+    if let Some(dir) = current {
+        dialog = dialog.set_directory(dir);
+    }
+    dialog.pick_folder()
+}
+
 /// The open profile dialog, with the name being typed.
 enum ProfileDialog {
     New(String),
@@ -1483,10 +1492,7 @@ impl App {
             Action::Refresh => self.refresh_all(),
             Action::PickGameDir => self.pick_game_dir(),
             Action::PickModsSource => {
-                if let Some(dir) = rfd::FileDialog::new()
-                    .set_title(text::mods_folder_hover())
-                    .pick_folder()
-                {
+                if let Some(dir) = pick_folder(text::mods_folder_hover(), Some(self.store.root())) {
                     self.set_mods_source(Some(dir));
                 }
             }
@@ -1586,10 +1592,10 @@ impl App {
             Action::ClearSheetJobs => self.sheets.clear_finished(ctx),
             Action::CloseContactSheet => self.sheets.close(),
             Action::PickPilotsSource => {
-                if let Some(dir) = rfd::FileDialog::new()
-                    .set_title(text::choose_pilots_dialog())
-                    .pick_folder()
-                {
+                if let Some(dir) = pick_folder(
+                    text::choose_pilots_dialog(),
+                    Some(&self.config.pilots_dir(&self.paths)),
+                ) {
                     self.set_pilots_source(Some(dir));
                 }
             }
@@ -1597,10 +1603,10 @@ impl App {
             Action::SetFiles(kind, keys, on) => self.set_user_files(kind, &keys, on),
             Action::MoveMusic(keys, place) => self.move_music(&keys, place),
             Action::PickDropboxSource => {
-                if let Some(dir) = rfd::FileDialog::new()
-                    .set_title(text::choose_dropbox_dialog())
-                    .pick_folder()
-                {
+                if let Some(dir) = pick_folder(
+                    text::choose_dropbox_dialog(),
+                    Some(&self.config.user_dropbox_dir(&self.paths)),
+                ) {
                     self.set_user_dropbox_source(Some(dir));
                 }
             }
@@ -1676,10 +1682,8 @@ impl App {
         self.note(text::mods_folder_now(&self.store.root().display()));
     }
     fn pick_game_dir(&mut self) {
-        let Some(dir) = rfd::FileDialog::new()
-            .set_title(text::choose_game_dialog())
-            .pick_folder()
-        else {
+        let current = self.config.game_dir.as_deref();
+        let Some(dir) = pick_folder(text::choose_game_dialog(), current) else {
             return;
         };
         if game::is_game_dir(&dir) {
