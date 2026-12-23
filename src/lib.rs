@@ -22,6 +22,7 @@ pub mod profiles;
 pub mod requires;
 pub mod reveal;
 pub mod score;
+pub mod session;
 pub mod sound;
 pub mod store;
 pub mod text;

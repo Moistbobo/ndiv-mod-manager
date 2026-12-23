@@ -59,6 +59,11 @@ pub enum Error {
     TooLarge { path: PathBuf, max_bytes: u64 },
     #[error("{}", text::game_not_found())]
     GameNotFound,
+    /// Refused because the game is running; the message says what to close it for.
+    #[error("{0}")]
+    GameRunning(&'static str),
+    #[error("{}", text::profiles_not_read())]
+    ProfilesUnread,
 }
 
 impl Error {

@@ -13,7 +13,7 @@ pub fn row(app: &App, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
     ui.horizontal(|ui| {
         ui.spacing_mut().item_spacing.x = 8.0;
         caps_label(ui, text::profile());
-        let Some(profiles) = &app.profiles else {
+        let Some(profiles) = &app.session.profiles else {
             let pal = Palette::of(ui);
             ui.label(RichText::new(text::profiles_unreadable()).color(pal.danger));
             return;
@@ -59,7 +59,7 @@ pub fn row(app: &App, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
 
 /// Escape or a click outside cancels.
 pub fn dialog(app: &mut App, root: &egui::Ui, actions: &mut Vec<Action>) {
-    let (Some(profiles), Some(dialog)) = (&app.profiles, &mut app.profile_dialog) else {
+    let (Some(profiles), Some(dialog)) = (&app.session.profiles, &mut app.profile_dialog) else {
         return;
     };
     let pal = Palette::of(root);
