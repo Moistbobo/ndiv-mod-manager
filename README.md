@@ -245,6 +245,52 @@ include your build output. If an entry is a junction, only the link is removed.
 The manager doesn't change the game's own files. It adds and removes entries in `mods`,
 `custom_pilots`, and `user-dropbox`.
 
+## Command line
+
+`ndiv-cli` does what the window does, for scripts and coding agents. It is not in the release yet;
+build it with `cargo build --release`, which puts `ndiv-cli.exe` in `target\release`.
+
+It uses the settings in the folder it is in. To work on the manager you already use, pass that
+manager's folder, or set `NDIV_APP_DIR`:
+
+```powershell
+ndiv-cli --app-dir "C:\path\to\manager" status
+```
+
+The window can stay open. It shows changes made from the command line within a few seconds, and
+neither one overwrites the other.
+
+**Output.** Each command prints one JSON object. A command that fails exits non-zero and prints
+`error` to stderr, often with the names that would have worked. `errors` lists what failed in a
+command that partly worked. `warnings` is anything else worth knowing. `--help` works on every
+command.
+
+| Command | What it does |
+|---|---|
+| `status` | Folders, game version, whether the game is running, what is ticked and linked |
+| `mods list`, `add`, `enable`, `disable`, `delete` | `enable` only ticks, and also ticks what a mod needs |
+| `profiles list`, `select`, `create`, `rename`, `delete` | Profiles |
+| `sync`, `launch` | Link the ticked mods into the game; `launch` then starts it |
+| `pilots list`, `add`, `on`, `off`, `delete`, `background` | Custom pilots |
+| `files list`, `add`, `on`, `off`, `move`, `delete` | Translations and music, by the `id` in `files list` |
+| `items list`, `show`, `set`, `restore` | A mod's guns and shields, their values and balance scores |
+| `conflicts` | What ticked mods both replace, and which one wins |
+| `check <mod>` | Missing needs, values outside the game's ranges, missing sounds |
+| `sheet pilot <name> --out a.jpg`, `sheet item <mod> <item> --out b.jpg` | A contact sheet |
+
+A change to a mod's stats and a look at the result:
+
+```powershell
+ndiv-cli items show my_mod rifle          # the values, and the range of each
+ndiv-cli items set my_mod rifle dmg=3.5 mag=600
+ndiv-cli check my_mod
+ndiv-cli sheet item my_mod rifle --out rifle.jpg
+ndiv-cli items restore my_mod rifle       # back to how it was
+```
+
+`delete` removes files for good, so it needs `--yes`. Without it, it lists what it would delete.
+As in the window, pilots, user files and mod files cannot be changed while the game is running.
+
 ## Versions
 
 | Manager | Never Die in Vain |
@@ -340,6 +386,9 @@ the last release as notes, if that version has no release yet.
 
 | Module | Role |
 |---|---|
+| `session.rs` | The operations the window and `ndiv-cli` share, and the lock on changes |
+| `bin/ndiv-cli/` | The command line |
+| `render/` | Drawing models and contact sheets |
 | `game.rs` | Game rules: file names, ids, ignored files, launching |
 | `reveal.rs` | Opening a folder in Explorer, with the item selected |
 | `store.rs`, `manifest.rs` | Reading mods and `mod.json` |
