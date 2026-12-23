@@ -1529,7 +1529,7 @@ fn stat_row(
             .changed();
         if slid || typed {
             doc.set_stat(spec, Some(value / unit.scale));
-            doc.drop_default(&["stats", spec.key], limit.default_for(doc.two_hand()));
+            doc.drop_default(&["stats", spec.key], |two_hand| limit.default_for(two_hand));
         }
         // Said in the row, so that nothing moves when it appears.
         let asked = doc
@@ -1794,7 +1794,9 @@ fn fire_control(
                 }
                 on.sort_by_key(|m| known.iter().position(|k| k == m));
                 doc.set_modes(Some(on.clone()));
-                doc.drop_default(&["modes"], doc.default_modes(limits));
+                doc.drop_default(&["modes"], |two_hand| {
+                    Document::default_modes_for(two_hand, limits)
+                });
             }
         }
         let games =
@@ -2042,7 +2044,7 @@ fn shield(ui: &mut egui::Ui, doc: &mut Document, limits: Option<&Limits>) {
             if ui.add_sized(vec2(VALUE_W, 20.0), drag).changed() {
                 doc.set_integer("plates", plates);
                 if let Some(l) = limits {
-                    doc.drop_default(&["plates"], l.plates_default);
+                    doc.drop_default(&["plates"], |_| l.plates_default);
                 }
             }
             if doc.is_patch() {

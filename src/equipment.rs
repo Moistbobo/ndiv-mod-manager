@@ -325,13 +325,18 @@ impl Document {
     }
 
     /// For a key the game's file leaves out: takes it from the patch when it is set to the
-    /// `default` that the game then uses.
-    pub fn drop_default(&mut self, path: &[&str], default: impl Into<Value>) {
+    /// default that the game then uses. `default_for` is asked for one hand and for two, and a
+    /// value stays unless both match, so that changing hands does not change it.
+    pub fn drop_default<V: Into<Value>>(&mut self, path: &[&str], default_for: impl Fn(bool) -> V) {
         let Some(p) = &self.patched else {
             return;
         };
         if lookup(&p.game, path).is_none()
-            && lookup(&p.patch, path).is_some_and(|set| patch::same(set, &default.into()))
+            && lookup(&p.patch, path).is_some_and(|set| {
+                [false, true]
+                    .into_iter()
+                    .all(|two_hand| patch::same(set, &default_for(two_hand).into()))
+            })
         {
             self.reset(path);
         }
@@ -475,9 +480,13 @@ impl Document {
 
     /// The positions of a file that names none.
     pub fn default_modes(&self, limits: Option<&Limits>) -> Vec<String> {
+        Self::default_modes_for(self.two_hand(), limits)
+    }
+
+    pub fn default_modes_for(two_hand: bool, limits: Option<&Limits>) -> Vec<String> {
         let own = |modes: &[&str]| modes.iter().map(|m| (*m).to_owned()).collect();
         match limits {
-            _ if self.two_hand() => own(&MODES[..2]),
+            _ if two_hand => own(&MODES[..2]),
             Some(l) => l.default_modes.clone(),
             None => own(&MODES),
         }

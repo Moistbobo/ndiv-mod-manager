@@ -1296,10 +1296,10 @@ fn a_value_set_back_to_the_games_leaves_the_patch() {
 
     // The game's file leaves `dmg` out, so the game's value is the default of the kit.
     doc.set_stat(stat("dmg"), Some(1.8));
-    doc.drop_default(&["stats", "dmg"], 2.0);
+    doc.drop_default(&["stats", "dmg"], |_| 2.0);
     assert!(doc.is_set(&["stats", "dmg"]));
     doc.set_stat(stat("dmg"), Some(2.0));
-    doc.drop_default(&["stats", "dmg"], 2.0);
+    doc.drop_default(&["stats", "dmg"], |_| 2.0);
     assert!(doc.changes_nothing());
 }
 
@@ -1426,4 +1426,26 @@ fn two_mods_that_patch_the_same_key_are_reported_as_a_conflict() {
         shown.contains("dmg") && shown.contains("ak.json"),
         "{shown}"
     );
+}
+
+#[test]
+fn a_default_that_depends_on_the_hands_stays_in_the_patch() {
+    let f = fixture();
+    let game_dir = game_with_kit(&f, r#"{"name":"AK"}"#);
+    let (m, _) = f.get("foldermod");
+    let item = equipment::add_patch(&m, GAME_GUN).unwrap();
+    let (_, mut doc) = open_patch(&game_dir, &m, &item);
+
+    // The kit's default is 1.5 in one hand and 2.0 in two.
+    let dmg = |two_hand: bool| if two_hand { 2.0 } else { 1.5 };
+    doc.set_stat(stat("dmg"), Some(1.5));
+    doc.drop_default(&["stats", "dmg"], dmg);
+    let modes = equipment::Document::default_modes_for(false, None);
+    doc.set_modes(Some(modes.clone()));
+    doc.drop_default(&["modes"], |two_hand| {
+        equipment::Document::default_modes_for(two_hand, None)
+    });
+    doc.set_two_hand(true);
+    assert_eq!(doc.stat("dmg"), Some(1.5));
+    assert_eq!(doc.modes(), Some(modes));
 }
