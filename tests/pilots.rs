@@ -1,7 +1,11 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use ndiv_mod_manager::pilots::{PilotState, Pilots};
+use ndiv_mod_manager::Error;
+use ndiv_mod_manager::config;
+use ndiv_mod_manager::deploy::{EntryState, Journal, JournalEntry};
+use ndiv_mod_manager::link::{self, LinkKind};
+use ndiv_mod_manager::pilots::{MAX_RECORD_BYTES, PilotState, Pilots};
 
 struct Fixture {
     tmp: tempfile::TempDir,
@@ -155,6 +159,23 @@ fn added_models_are_copied_and_never_clobber() {
 }
 
 #[test]
+fn a_truncated_or_oversized_record_is_an_error() {
+    let f = Fixture::new();
+    write(&f.library("a/a.glb"), "a");
+    write(&f.library("a/pilot.json"), "{\"background\": \"cut");
+    let pilot = f.pilots.list().unwrap().remove(0);
+    assert!(matches!(pilot.background(), Err(Error::Json { .. })));
+
+    let big = "x".repeat(MAX_RECORD_BYTES as usize + 1);
+    write(&f.library("a/pilot.json"), &big);
+    let pilot = f.pilots.list().unwrap().remove(0);
+    assert!(matches!(
+        pilot.background(),
+        Err(Error::TooLarge { max_bytes, .. }) if max_bytes == MAX_RECORD_BYTES
+    ));
+}
+
+#[test]
 fn saving_a_background_changes_nothing_else() {
     let f = Fixture::new();
     write(&f.library("a/a.glb"), "a");
@@ -282,4 +303,157 @@ fn a_link_the_manager_did_not_make_stops_the_delete() {
     assert!(f.pilots.delete("Theirs").is_err());
     assert!(f.game("Theirs/m.glb").is_file());
     assert!(f.library("Theirs.glb").is_file());
+}
+
+#[cfg(unix)]
+fn symlink_file(src: &Path, dst: &Path) -> std::io::Result<()> {
+    std::os::unix::fs::symlink(src, dst)
+}
+
+#[cfg(windows)]
+fn symlink_file(src: &Path, dst: &Path) -> std::io::Result<()> {
+    std::os::windows::fs::symlink_file(src, dst)
+}
+
+#[test]
+fn names_and_stems_that_escape_the_library_are_refused() {
+    let f = Fixture::new();
+    let outside = f.tmp.path().join("outside");
+    write(&outside.join("m.glb"), "outside model");
+    write(&outside.join("pilot.json"), "outside record");
+    let escaped_record = f.tmp.path().join("pilot.json");
+
+    for name in ["../outside", "sub/outside", "C:\\outside"] {
+        assert!(f.pilots.set(name, true).is_err(), "{name}");
+        assert!(f.pilots.set(name, false).is_err(), "{name}");
+        assert!(f.pilots.delete(name).is_err(), "{name}");
+        assert!(f.pilots.set_background(name, "x").is_err(), "{name}");
+        assert!(f.pilots.files(name).is_err(), "{name}");
+    }
+    assert_eq!(read(&outside.join("m.glb")), "outside model");
+    assert_eq!(read(&outside.join("pilot.json")), "outside record");
+
+    let incoming = f.tmp.path().join("downloads/...glb");
+    write(&incoming, "model");
+    assert!(f.pilots.add(&incoming).is_err());
+    assert!(!f.library("...glb").exists());
+    write(&f.library("...glb"), "model");
+    assert!(f.pilots.set("..", true).is_err());
+    assert!(!escaped_record.exists());
+    assert!(!f.game("../pilot.json").exists());
+    assert!(f.pilots.list().unwrap().is_empty());
+}
+
+#[test]
+fn a_journal_source_outside_the_library_is_not_trusted() {
+    let f = Fixture::new();
+    let outside = f.tmp.path().join("outside");
+    write(&outside.join("m.glb"), "outside model");
+    write(
+        &outside.join("pilot.json"),
+        r#"{"name":"OUT","background":"keep"}"#,
+    );
+    fs::create_dir_all(f.game("")).unwrap();
+    junction::create(&outside, f.game("Shiroko")).unwrap();
+    let mut journal = Journal::default();
+    journal.entries.insert(
+        "Shiroko".into(),
+        JournalEntry {
+            kind: LinkKind::Junction,
+            src: outside.clone(),
+            state: EntryState::Done,
+            identity: Some(link::identity(LinkKind::Junction, &outside).unwrap()),
+        },
+    );
+    config::save(&f.tmp.path().join("deployed_pilots.json"), &journal).unwrap();
+
+    assert!(f.pilots.list().unwrap().is_empty());
+    assert!(f.pilots.files("Shiroko").is_err());
+    assert!(f.pilots.delete("Shiroko").is_err());
+    assert!(f.pilots.set_background("Shiroko", "new").is_err());
+    assert_eq!(read(&outside.join("m.glb")), "outside model");
+    assert_eq!(
+        read(&outside.join("pilot.json")),
+        r#"{"name":"OUT","background":"keep"}"#
+    );
+    assert!(f.game("Shiroko/m.glb").is_file());
+}
+
+#[test]
+fn a_linked_pilot_record_or_folder_is_refused() {
+    let f = Fixture::new();
+    let outside = f.tmp.path().join("outside");
+    write(&outside.join("pilot.json"), "outside record");
+    write(&f.library("a/a.glb"), "model");
+    let record = f.library("a/pilot.json");
+    symlink_file(&outside.join("pilot.json"), &record).unwrap();
+    assert!(f.pilots.set_background("a", "new").is_err());
+    assert!(f.pilots.set("a", true).is_err());
+    assert_eq!(read(&outside.join("pilot.json")), "outside record");
+    assert!(!f.game("a").exists());
+
+    let dangling_target = f.tmp.path().join("created.json");
+    fs::remove_file(&record).unwrap();
+    symlink_file(&dangling_target, &record).unwrap();
+    assert!(f.pilots.set_background("a", "new").is_err());
+    assert!(!dangling_target.exists());
+    assert_eq!(read(&outside.join("pilot.json")), "outside record");
+}
+
+#[test]
+fn a_junction_folder_in_the_game_gets_no_background_write() {
+    let f = Fixture::new();
+    let outside = f.tmp.path().join("outside");
+    write(&outside.join("mine.glb"), "model");
+    write(&outside.join("pilot.json"), "outside record");
+    fs::create_dir_all(f.game("")).unwrap();
+    junction::create(&outside, f.game("Mine")).unwrap();
+
+    assert!(f.pilots.list().unwrap().is_empty());
+    assert!(f.pilots.set_background("Mine", "new").is_err());
+    assert!(f.pilots.set("Mine", false).is_err());
+    assert_eq!(read(&outside.join("pilot.json")), "outside record");
+    assert_eq!(read(&outside.join("mine.glb")), "model");
+}
+
+#[test]
+fn a_junction_folder_in_the_library_is_ignored_and_not_written_through() {
+    let f = Fixture::new();
+    let outside = f.tmp.path().join("outside");
+    write(&outside.join("a.glb"), "outside model");
+    write(&outside.join("pilot.json"), "outside record");
+    junction::create(&outside, f.library("a")).unwrap();
+
+    assert!(f.pilots.list().unwrap().is_empty());
+    assert!(f.pilots.set_background("a", "new").is_err());
+    assert!(f.pilots.set("a", true).is_err());
+    assert_eq!(read(&outside.join("pilot.json")), "outside record");
+    assert_eq!(read(&outside.join("a.glb")), "outside model");
+}
+
+#[test]
+fn a_journal_name_that_escapes_is_dropped_and_outside_stays() {
+    let f = Fixture::new();
+    let outside = f.tmp.path().join("victim");
+    write(&outside.join("keep.txt"), "keep");
+    write(&f.library("a.glb"), "model");
+    let id = link::identity(LinkKind::Junction, &outside).unwrap();
+    let mut journal = Journal::default();
+    for name in ["../victim", "..\\victim"] {
+        journal.entries.insert(
+            name.into(),
+            JournalEntry {
+                kind: LinkKind::Junction,
+                src: outside.clone(),
+                state: EntryState::Pending,
+                identity: Some(id.clone()),
+            },
+        );
+    }
+    config::save(&f.tmp.path().join("deployed_pilots.json"), &journal).unwrap();
+    f.pilots.set("a", true).unwrap();
+    assert_eq!(read(&outside.join("keep.txt")), "keep");
+    let loaded = f.pilots.deployment().load_journal().unwrap();
+    assert_eq!(loaded.entries.keys().collect::<Vec<_>>(), ["a"]);
+    assert_eq!(f.states(), [row("a", "GLB", PilotState::Linked)]);
 }

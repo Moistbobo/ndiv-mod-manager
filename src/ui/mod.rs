@@ -1,10 +1,11 @@
 //! The window: top bar, mod list, side pane, status bar. Drawing only reads `App`; anything the
 //! user does comes back as an `Action` for `App::act` to carry out.
 
+mod conflicts;
+mod dropbox;
 mod editor;
 pub mod fonts;
 pub mod icon;
-mod localizations;
 mod model_window;
 mod pilot_pane;
 mod pilots;
@@ -19,22 +20,23 @@ mod sheet_queue;
 pub mod theme;
 mod widgets;
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeMap;
 use std::path::PathBuf;
 
 use eframe::egui::{self, Align, Align2, FontId, Layout, RichText, Sense, Stroke, vec2};
 use ndiv_mod_manager::added;
 use ndiv_mod_manager::config::{LanguageChoice, ThemeChoice};
-use ndiv_mod_manager::conflict::ConflictKind;
+use ndiv_mod_manager::conflict::{self, Conflict, ConflictKind};
 use ndiv_mod_manager::deploy;
+use ndiv_mod_manager::dropbox::{FileKind, FileState};
 use ndiv_mod_manager::equipment::ItemRef;
 use ndiv_mod_manager::game;
+use ndiv_mod_manager::game::MusicPlace;
 use ndiv_mod_manager::link::LinkKind;
-use ndiv_mod_manager::localizations::LocalizationState;
 use ndiv_mod_manager::pilots::PilotState;
 use ndiv_mod_manager::text;
 
-use crate::{App, ProfileDialog, Tab};
+use crate::{App, ProfileDialog, Tab, UNLOCK_PRESSES};
 pub use editor::EditorPane;
 pub use model_window::ModelWindow;
 pub use pilot_pane::PilotPane;
@@ -109,10 +111,12 @@ pub enum Action {
     CloseContactSheet,
     PickPilotsSource,
     DefaultPilotsSource,
-    /// Translation file names to switch on or off.
-    SetLocalizations(Vec<String>, bool),
-    PickLocalizationsSource,
-    DefaultLocalizationsSource,
+    /// A User files panel's files by key, to switch on or off in the game.
+    SetFiles(FileKind, Vec<String>, bool),
+    /// Songs by key, to move to the folder the game plays there.
+    MoveMusic(Vec<String>, MusicPlace),
+    PickDropboxSource,
+    DefaultDropboxSource,
     Launch,
     /// Launch after the warning about unsaved changes.
     ConfirmLaunch,
@@ -124,6 +128,14 @@ pub enum Action {
     ExternalInstallNext,
     OpenSettings,
     CloseSettings,
+    /// A press on the version text in the settings, which counts towards the Mod Editor.
+    PressVersion,
+    /// The answers to the dialog that enables the Mod Editor.
+    EnableModEditor,
+    CancelModEditor,
+    /// The popup that shows what each conflict overwrites.
+    OpenConflicts,
+    CloseConflicts,
 }
 
 const ROW_H: f32 = 26.0;
@@ -136,6 +148,13 @@ pub fn draw(app: &mut App, root: &mut egui::Ui) -> Vec<Action> {
     top_bar(app, root, &mut actions);
     if app.settings_open {
         settings(app, root, &mut actions);
+    }
+    // After the settings, so it opens over them.
+    if app.version_presses == UNLOCK_PRESSES {
+        mod_editor_warning(root, &mut actions);
+    }
+    if app.conflicts_open {
+        conflicts::dialog(app, root, &mut actions);
     }
     if app.pending_delete.is_some() {
         delete_dialog(app, root, &mut actions);
@@ -179,7 +198,7 @@ pub fn draw(app: &mut App, root: &mut egui::Ui) -> Vec<Action> {
                 .show(root, |ui| editor::list(app, ui, &mut actions));
         }
         // The list has nothing to put beside it.
-        Tab::Localizations => {}
+        Tab::UserFiles => {}
     }
     egui::CentralPanel::default()
         .frame(page)
@@ -187,7 +206,7 @@ pub fn draw(app: &mut App, root: &mut egui::Ui) -> Vec<Action> {
             Tab::Mods => mod_list(app, ui, &mut actions),
             Tab::Pilots => pilots::page(app, ui, &mut actions),
             Tab::Editor => editor::page(app, ui, &mut actions),
-            Tab::Localizations => localizations::page(app, ui, &mut actions),
+            Tab::UserFiles => dropbox::page(app, ui, &mut actions),
         });
     if app.tab == Tab::Editor {
         model_window::show(app, root, &mut actions);
@@ -241,27 +260,27 @@ fn top_bar(app: &App, root: &mut egui::Ui, actions: &mut Vec<Action>) {
                     .iter()
                     .filter(|p| p.state != PilotState::Off)
                     .count();
-                let translations_on = app
-                    .localization_list
+                let files_on = app
+                    .translation_list
                     .iter()
-                    .filter(|l| l.state != LocalizationState::Off)
+                    .chain(&app.music_list)
+                    .filter(|l| l.state != FileState::Off)
                     .count();
-                for (tab, label) in [
+                let files_total = app.translation_list.len() + app.music_list.len();
+                let editor = app.config.mod_editor.then(|| {
+                    let label = if app.editor.has_unsaved() {
+                        format!("{} •", text::tab_editor())
+                    } else {
+                        text::tab_editor().to_owned()
+                    };
+                    (Tab::Editor, label)
+                });
+                let tabs = [
                     (Tab::Mods, text::tab_mods(app.mods.len())),
                     (Tab::Pilots, text::tab_pilots(on, app.pilot_list.len())),
-                    (
-                        Tab::Localizations,
-                        text::tab_localizations(translations_on, app.localization_list.len()),
-                    ),
-                    (
-                        Tab::Editor,
-                        if app.editor.has_unsaved() {
-                            format!("{} •", text::tab_editor())
-                        } else {
-                            text::tab_editor().to_owned()
-                        },
-                    ),
-                ] {
+                    (Tab::UserFiles, text::tab_user_files(files_on, files_total)),
+                ];
+                for (tab, label) in tabs.into_iter().chain(editor) {
                     if ui.selectable_label(app.tab == tab, label).clicked() {
                         actions.push(Action::ShowTab(tab));
                     }
@@ -351,6 +370,47 @@ fn launch_warning(root: &egui::Ui, actions: &mut Vec<Action>) {
         });
     if response.should_close() {
         actions.push(Action::CancelLaunch);
+    }
+}
+
+/// Asks before showing the Mod Editor; Escape or a click outside cancels.
+fn mod_editor_warning(root: &egui::Ui, actions: &mut Vec<Action>) {
+    let pal = Palette::of(root);
+    let frame = egui::Frame::new()
+        .fill(pal.panel)
+        .stroke(Stroke::new(1.0, pal.line))
+        .corner_radius(6)
+        .inner_margin(egui::Margin::same(18));
+    let response = egui::Modal::new(egui::Id::unique("confirm_mod_editor"))
+        .frame(frame)
+        .show(root.ctx(), |ui| {
+            ui.set_width(420.0);
+            ui.spacing_mut().item_spacing.y = 6.0;
+            ui.label(
+                RichText::new(text::enable_mod_editor_q())
+                    .size(17.0)
+                    .strong(),
+            );
+            ui.label(text::enable_mod_editor_warning());
+            ui.add_space(6.0);
+            ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                let confirmed =
+                    egui::Button::new(RichText::new(text::enable()).color(pal.bg).strong())
+                        .fill(pal.warn)
+                        .min_size(vec2(0.0, 28.0));
+                if ui.add(confirmed).clicked() {
+                    actions.push(Action::EnableModEditor);
+                }
+                if ui
+                    .add(egui::Button::new(text::cancel()).min_size(vec2(0.0, 28.0)))
+                    .clicked()
+                {
+                    actions.push(Action::CancelModEditor);
+                }
+            });
+        });
+    if response.should_close() {
+        actions.push(Action::CancelModEditor);
     }
 }
 
@@ -467,26 +527,26 @@ fn settings(app: &App, root: &egui::Ui, actions: &mut Vec<Action>) {
                     });
                     ui.add_space(10.0);
 
-                    caps_label(ui, text::translations_folder());
-                    let translations = app.config.localizations_dir(&app.paths);
-                    path_label(ui, translations.display().to_string(), pal.text);
+                    caps_label(ui, text::dropbox_folder());
+                    let dropbox = app.config.user_dropbox_dir(&app.paths);
+                    path_label(ui, dropbox.display().to_string(), pal.text);
                     ui.horizontal(|ui| {
                         if ui
                             .button(text::change())
-                            .on_hover_text(text::translations_folder_hover())
+                            .on_hover_text(text::dropbox_folder_hover())
                             .clicked()
                         {
-                            actions.push(Action::PickLocalizationsSource);
+                            actions.push(Action::PickDropboxSource);
                         }
                         if ui
                             .add_enabled(
-                                app.config.localizations_source.is_some(),
+                                app.config.user_dropbox_source.is_some(),
                                 egui::Button::new(text::use_default()),
                             )
-                            .on_hover_text(text::default_translations_hover())
+                            .on_hover_text(text::default_dropbox_hover())
                             .clicked()
                         {
-                            actions.push(Action::DefaultLocalizationsSource);
+                            actions.push(Action::DefaultDropboxSource);
                         }
                     });
                     ui.add_space(10.0);
@@ -510,30 +570,58 @@ fn settings(app: &App, root: &egui::Ui, actions: &mut Vec<Action>) {
                     ui.add_space(10.0);
 
                     caps_label(ui, text::language());
-                    ui.horizontal(|ui| {
-                        for (choice, label) in [
-                            (LanguageChoice::System, text::language_system()),
-                            (LanguageChoice::En, "English"),
-                            (LanguageChoice::ZhHans, "简体中文"),
-                            (LanguageChoice::ZhHant, "繁體中文"),
-                            (LanguageChoice::Ja, "日本語"),
-                            (LanguageChoice::Ko, "한국어"),
-                        ] {
-                            if ui
-                                .selectable_label(app.config.language == choice, label)
-                                .clicked()
-                                && app.config.language != choice
-                            {
-                                actions.push(Action::SetLanguage(choice));
+                    let languages = [
+                        (LanguageChoice::System, text::language_system()),
+                        (LanguageChoice::En, "English"),
+                        (LanguageChoice::ZhHans, "简体中文"),
+                        (LanguageChoice::ZhHant, "繁體中文"),
+                        (LanguageChoice::Ja, "日本語"),
+                        (LanguageChoice::Ko, "한국어"),
+                        (LanguageChoice::Es, "Español"),
+                        (LanguageChoice::Ru, "Русский"),
+                        (LanguageChoice::PtBr, "Português (Brasil)"),
+                        (LanguageChoice::El, "Ελληνικά"),
+                        (LanguageChoice::De, "Deutsch"),
+                        (LanguageChoice::Fr, "Français"),
+                        (LanguageChoice::FrCa, "Français (Canada)"),
+                        (LanguageChoice::Pl, "Polski"),
+                        (LanguageChoice::Uk, "Українська"),
+                    ];
+                    let current = languages
+                        .iter()
+                        .find(|(choice, _)| *choice == app.config.language)
+                        .map_or("", |(_, label)| label);
+                    egui::ComboBox::from_id_salt("language")
+                        .selected_text(current)
+                        .width(180.0)
+                        // All of them at once, without a scroll bar.
+                        .height(440.0)
+                        .show_ui(ui, |ui| {
+                            for (choice, label) in languages {
+                                if ui
+                                    .selectable_label(app.config.language == choice, label)
+                                    .clicked()
+                                    && app.config.language != choice
+                                {
+                                    actions.push(Action::SetLanguage(choice));
+                                }
                             }
-                        }
-                    });
+                        });
                     ui.add_space(10.0);
-                    ui.label(
-                        RichText::new(text::manager_version(env!("CARGO_PKG_VERSION")))
-                            .color(pal.dim)
-                            .size(12.0),
-                    );
+                    let version = RichText::new(text::manager_version(env!("CARGO_PKG_VERSION")))
+                        .color(pal.dim)
+                        .size(12.0);
+                    let version = egui::Label::new(version)
+                        .selectable(false)
+                        .sense(egui::Sense::click());
+                    if ui.add(version).clicked() {
+                        actions.push(Action::PressVersion);
+                    }
+                    if (1..UNLOCK_PRESSES).contains(&app.version_presses) {
+                        let left = UNLOCK_PRESSES - app.version_presses;
+                        let s = if left == 1 { "" } else { "s" };
+                        ui.label(RichText::new(text::presses_left(left, s)).size(12.0));
+                    }
                 });
             ui.add_space(12.0);
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
@@ -562,7 +650,10 @@ fn delete_dialog(app: &App, root: &egui::Ui, actions: &mut Vec<Action>) {
         ([one], _) => text::delete_one(&one.name),
         (many, Tab::Mods | Tab::Editor) => text::delete_mods_q(many.len()),
         (many, Tab::Pilots) => text::delete_pilots_q(many.len()),
-        (many, Tab::Localizations) => text::delete_translations_q(many.len()),
+        (many, Tab::UserFiles) if pending.file_kind == Some(FileKind::Music) => {
+            text::delete_music_q(many.len())
+        }
+        (many, Tab::UserFiles) => text::delete_translations_q(many.len()),
     };
     let response = egui::Modal::new(egui::Id::unique("delete"))
         .frame(frame)
@@ -832,6 +923,18 @@ fn paint_selected(ui: &egui::Ui, rect: egui::Rect) {
         .rect_filled(rect, 0.0, pal.accent.gamma_multiply(0.18));
 }
 
+/// The highlight of a row whose mod conflicts with the one under the mouse.
+fn rival_tint(rect: egui::Rect, pal: Palette) -> egui::Shape {
+    egui::epaint::RectShape::new(
+        rect,
+        0.0,
+        pal.warn.gamma_multiply(0.18),
+        Stroke::new(1.0, pal.warn.gamma_multiply(0.7)),
+        egui::StrokeKind::Inside,
+    )
+    .into()
+}
+
 /// The checkbox's part of a row. Add it after the row, so a click on the box does not also select.
 fn tick_box(ui: &mut egui::Ui, row: egui::Rect, name_x: f32, key: &str) -> egui::Response {
     let area = egui::Rect::from_min_max(row.min, egui::pos2(name_x - 4.0, row.max.y));
@@ -843,16 +946,28 @@ enum MenuChoice {
     Open,
     Delete,
     ContactSheet,
+    PlayIn(MusicPlace),
+}
+
+pub fn place_name(place: MusicPlace) -> &'static str {
+    match place {
+        MusicPlace::Anywhere => text::place_anywhere(),
+        MusicPlace::Menu => text::place_menu(),
+        MusicPlace::Base => text::place_base(),
+        MusicPlace::Combat => text::place_combat(),
+    }
 }
 
 /// The right-click menu of a row. `selected` is how many rows Delete would take. `edit` adds Edit,
 /// greyed out when `false`. `contact_sheet` adds Generate Contact Sheet, greyed out when `false`.
+/// `play_in` adds the choice of a song's folder, greyed out when `false`.
 fn row_menu(
     response: &egui::Response,
     selected: usize,
     delete_many: fn(usize) -> String,
     edit: Option<bool>,
     contact_sheet: Option<bool>,
+    play_in: Option<bool>,
 ) -> Option<MenuChoice> {
     let mut choice = None;
     response.context_menu(|ui| {
@@ -879,6 +994,20 @@ fn row_menu(
         {
             choice = Some(MenuChoice::ContactSheet);
             ui.close();
+        }
+        if let Some(can) = play_in {
+            ui.add_enabled_ui(can, |ui| {
+                ui.menu_button(text::play_in(), |ui| {
+                    for place in MusicPlace::ALL {
+                        if ui.button(place_name(place)).clicked() {
+                            choice = Some(MenuChoice::PlayIn(place));
+                            ui.close();
+                        }
+                    }
+                })
+                .response
+                .on_disabled_hover_text(text::play_in_old_game());
+            });
         }
         let delete = if selected > 1 {
             delete_many(selected)
@@ -1043,6 +1172,7 @@ fn mod_list(app: &mut App, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
             .inner_margin(egui::Margin::symmetric(10, 8))
             .show(ui, |ui| external_install_notice(app, ui, actions));
     }
+    conflicts::warning(app, ui, actions);
 
     egui::Frame::new()
         .fill(pal.panel)
@@ -1114,7 +1244,7 @@ fn mod_list(app: &mut App, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
         ]
     });
 
-    let conflicted = app.conflicted_ids();
+    let rivals = conflict::rivals(app.game_conflicts());
     // A copy, because the rows below also change the selection.
     let enabled = app.enabled().clone();
     let mut missing = deploy::missing_for(&app.mods, &enabled);
@@ -1158,12 +1288,20 @@ fn mod_list(app: &mut App, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
                     ui.label(RichText::new(text::drop_mod()).color(pal.dim));
                 });
             }
+            // The row under the mouse may come after a row to highlight, so each conflicting mod's
+            // row keeps a place for the tint, filled in once every row is drawn.
+            let mut tints = Vec::new();
+            let mut hovered_rivals = None;
             for (i, ((n, m), key)) in shown.iter().zip(&keys).enumerate() {
                 let mf = &m.manifest;
                 let on = enabled.contains(&mf.id);
                 let (rect, resp) = keyed_row(ui, i, key);
                 if app.mod_selection.contains(key) {
                     paint_selected(ui, rect);
+                }
+                let clashes_with = rivals.get(&mf.id);
+                if clashes_with.is_some() {
+                    tints.push((&mf.id, rect, ui.painter().add(egui::Shape::Noop)));
                 }
                 let cols = Columns::new(rect);
                 let y = rect.center().y;
@@ -1243,11 +1381,13 @@ fn mod_list(app: &mut App, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
                 let badge_at = egui::pos2(cols.badge_right, y);
                 if app.waiting.contains(&mf.id) {
                     paint_badge(ui, badge_at, text::badge_waiting(), pal.warn);
-                } else if conflicted.contains(mf.id.as_str()) {
+                } else if app.unmet.contains_key(&mf.id) {
+                    paint_badge(ui, badge_at, text::badge_needs(), pal.danger);
+                } else if clashes_with.is_some() {
                     paint_badge(ui, badge_at, text::badge_conflict(), pal.danger);
                 }
 
-                let hover = text::mod_hover(
+                let mut hover = text::mod_hover(
                     if mf.description.is_empty() {
                         text::no_description()
                     } else {
@@ -1257,7 +1397,28 @@ fn mod_list(app: &mut App, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
                     &mf.version,
                     game_text,
                 );
+                if !mf.requires.is_empty() {
+                    hover.push('\n');
+                    hover.push_str(&text::mod_needs(&mf.requires.join(", ")));
+                }
+                if let Some(needs) = app.unmet.get(&mf.id) {
+                    hover.push_str("\n\n");
+                    hover.push_str(&text::mod_unmet(&needs.join(", ")));
+                }
+                if let Some(ids) = clashes_with {
+                    let names: Vec<&str> = app
+                        .mods
+                        .iter()
+                        .filter(|other| ids.contains(&other.manifest.id))
+                        .map(|other| other.manifest.name.as_str())
+                        .collect();
+                    hover.push_str("\n\n");
+                    hover.push_str(&text::mod_rivals(&names.join(", ")));
+                }
                 let tick = tick_box(ui, rect, cols.name, key);
+                if resp.hovered() || tick.hovered() {
+                    hovered_rivals = clashes_with;
+                }
                 if tick.clicked() {
                     actions.push(Action::SetMods(vec![mf.id.clone()], !on));
                 }
@@ -1276,7 +1437,8 @@ fn mod_list(app: &mut App, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
                     &resp,
                     app.mod_selection.len(),
                     text::delete_mods_menu,
-                    Some(can_edit),
+                    app.config.mod_editor.then_some(can_edit),
+                    None,
                     None,
                 ) {
                     Some(MenuChoice::Edit) => actions.push(Action::EditMod(mf.id.clone())),
@@ -1286,7 +1448,14 @@ fn mod_list(app: &mut App, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
                     Some(MenuChoice::Delete) => {
                         actions.push(Action::AskDelete(Tab::Mods, app.mod_selection.keys()));
                     }
-                    Some(MenuChoice::ContactSheet) | None => {}
+                    Some(MenuChoice::ContactSheet | MenuChoice::PlayIn(_)) | None => {}
+                }
+            }
+            if let Some(ids) = hovered_rivals {
+                for (id, rect, place) in tints {
+                    if ids.contains(id) {
+                        ui.painter().set(place, rival_tint(rect, pal));
+                    }
                 }
             }
             if shown.is_empty() && !app.mods.is_empty() {
@@ -1421,10 +1590,17 @@ fn side_pane(app: &App, ui: &mut egui::Ui) {
                 ui.add_space(8.0);
             } else {
                 for (i, c) in conflicts.iter().enumerate() {
-                    let (rect, resp) = row(ui, i);
+                    // By name: the rows of the list above are keyed by number.
+                    let (rect, resp) = keyed_row(ui, i, (&c.path, c.keys.is_empty()));
                     let p = ui.painter();
-                    let ids = c.mod_ids.join(", ");
-                    let ids_g = p.layout_no_wrap(ids, FontId::proportional(11.5), pal.danger);
+                    let mods: Vec<&str> = c.mod_ids.iter().map(|id| app.mod_name(id)).collect();
+                    let mut job = egui::text::LayoutJob::simple_singleline(
+                        mods.join(", "),
+                        FontId::proportional(11.5),
+                        pal.danger,
+                    );
+                    job.wrap = egui::text::TextWrapping::truncate_at_width(rect.width() * 0.5);
+                    let ids_g = p.layout_job(job);
                     let ids_w = ids_g.size().x;
                     p.galley(
                         rect.right_center() - vec2(10.0 + ids_w, ids_g.size().y / 2.0),
@@ -1438,11 +1614,11 @@ fn side_pane(app: &App, ui: &mut egui::Ui) {
                     .text(
                         rect.left_center() + vec2(10.0, 0.0),
                         Align2::LEFT_CENTER,
-                        &c.path,
+                        conflict_title(c),
                         FontId::monospace(11.5),
                         pal.text,
                     );
-                    resp.on_hover_text(text::lower_wins(&c.path));
+                    resp.on_hover_text(conflict_hover(app, c));
                 }
             }
 
@@ -1465,6 +1641,37 @@ fn side_pane(app: &App, ui: &mut egui::Ui) {
         });
 }
 
+/// The file, or for patches its name and what in it they both set. The hover has the whole path.
+fn conflict_title(c: &Conflict) -> String {
+    let file = c.path.rsplit('/').next().unwrap_or(&c.path);
+    let name = c.name.as_deref().unwrap_or(file);
+    match c.keys.as_slice() {
+        [] => c.name.clone().unwrap_or_else(|| c.path.clone()),
+        [only] => format!("{name} › {}", only.key),
+        [first, more @ ..] => format!("{name} › {} +{}", first.key, more.len()),
+    }
+}
+
+fn conflict_hover(app: &App, c: &Conflict) -> String {
+    const MOST: usize = 12;
+    if c.keys.is_empty() {
+        return text::lower_wins(&c.path);
+    }
+    let mut keys: Vec<String> = c
+        .keys
+        .iter()
+        .take(MOST)
+        .map(|k| {
+            let ids: Vec<&str> = k.changes.iter().map(|(id, _)| app.mod_name(id)).collect();
+            format!("{}: {}", k.key, ids.join(", "))
+        })
+        .collect();
+    if c.keys.len() > MOST {
+        keys.push(format!("+{}", c.keys.len() - MOST));
+    }
+    text::lower_patch_wins(&c.path, &keys.join("\n"))
+}
+
 fn help_lines(ui: &mut egui::Ui, lines: &[&str]) {
     let pal = Palette::of(ui);
     for line in lines {
@@ -1477,24 +1684,26 @@ fn help_lines(ui: &mut egui::Ui, lines: &[&str]) {
 }
 
 impl App {
-    pub(crate) fn game_conflicts(
-        &self,
-    ) -> impl Iterator<Item = &ndiv_mod_manager::conflict::Conflict> {
-        self.conflicts
+    /// The mod's name, or its id when it is not in the mods folder.
+    pub(crate) fn mod_name<'a>(&'a self, id: &'a str) -> &'a str {
+        self.mods
             .iter()
-            .filter(|c| c.kind == ConflictKind::GameFile)
+            .find(|m| m.manifest.id == id)
+            .map_or(id, |m| &m.manifest.name)
     }
 
-    fn conflicted_ids(&self) -> BTreeSet<String> {
-        self.game_conflicts()
-            .flat_map(|c| c.mod_ids.iter().cloned())
-            .collect()
+    pub(crate) fn game_conflicts(&self) -> impl Iterator<Item = &Conflict> {
+        self.conflicts
+            .iter()
+            .filter(|c| c.kind != ConflictKind::ImportCache)
     }
 }
 
 #[cfg(test)]
 mod tests {
-    use super::FilterField;
+    use super::{App, FilterField, Palette, mod_list, rival_tint};
+    use eframe::egui::{self, Event, Pos2, RawInput, Rect, epaint::Shape, vec2};
+    use ndiv_mod_manager::config::AppPaths;
     use ndiv_mod_manager::manifest::ModManifest;
 
     fn m(name: &str, version: &str, game: &str, author: &str) -> ModManifest {
@@ -1505,7 +1714,86 @@ mod tests {
             author: author.into(),
             description: String::new(),
             game_version: game.into(),
+            requires: Vec::new(),
         }
+    }
+
+    #[test]
+    fn pointing_at_a_mod_highlights_only_the_mods_it_conflicts_with() {
+        let tmp = tempfile::tempdir().unwrap();
+        // b clashes with a and with c. d clashes with none.
+        for (id, files) in [
+            ("a", &["x"][..]),
+            ("b", &["x", "y"]),
+            ("c", &["y"]),
+            ("d", &["z"]),
+        ] {
+            let dir = tmp.path().join("store").join(id);
+            std::fs::create_dir_all(dir.join("data")).unwrap();
+            let manifest = format!(r#"{{"id":"{id}","name":"Mod {id}","version":"1"}}"#);
+            std::fs::write(dir.join("mod.json"), manifest).unwrap();
+            for file in files {
+                std::fs::write(dir.join(format!("data/{file}.json")), "{}").unwrap();
+            }
+        }
+        let mut app = App::new(AppPaths::in_dir(tmp.path()), tmp.path());
+        let ids: Vec<String> = ["a", "b", "c", "d"].map(String::from).into();
+        for id in &ids {
+            app.profiles.as_mut().unwrap().set(id, true);
+        }
+        app.refresh();
+
+        let ctx = egui::Context::default();
+        let mut frame = |events: Vec<Event>| {
+            let input = RawInput {
+                screen_rect: Some(Rect::from_min_size(Pos2::ZERO, vec2(1200.0, 800.0))),
+                events,
+                ..Default::default()
+            };
+            let mut tint = None;
+            let mut output = ctx.run_ui(input, |ui| {
+                tint = Some(rival_tint(Rect::NOTHING, Palette::of(ui)));
+                mod_list(&mut app, ui, &mut Vec::new());
+            });
+            output.textures_delta.clear();
+            let Some(Shape::Rect(tint)) = tint else {
+                panic!("the highlight is a rectangle")
+            };
+            let mut names = Vec::new();
+            let mut tinted = Vec::new();
+            for clipped in output.shapes {
+                match clipped.shape {
+                    Shape::Text(t) if t.galley.text().starts_with("Mod ") => {
+                        let at = t.pos + t.galley.size() / 2.0;
+                        names.push((t.galley.text().to_owned(), at));
+                    }
+                    Shape::Rect(r) if r.fill == tint.fill && r.stroke == tint.stroke => {
+                        tinted.push(r.rect);
+                    }
+                    _ => {}
+                }
+            }
+            let lit: Vec<String> = names
+                .iter()
+                .filter(|(_, at)| tinted.iter().any(|r| r.contains(*at)))
+                .map(|(name, _)| name.clone())
+                .collect();
+            (names, lit)
+        };
+        let (names, lit) = frame(Vec::new());
+        assert!(lit.is_empty());
+        for (name, want) in [
+            ("Mod a", &["Mod b"][..]),
+            ("Mod b", &["Mod a", "Mod c"]),
+            ("Mod c", &["Mod b"]),
+            ("Mod d", &[]),
+        ] {
+            let at = names.iter().find(|(n, _)| n == name).unwrap().1;
+            frame(vec![Event::PointerMoved(at)]);
+            assert_eq!(frame(Vec::new()).1, want, "over {name}");
+        }
+        frame(vec![Event::PointerGone]);
+        assert!(frame(Vec::new()).1.is_empty(), "the mouse has left");
     }
 
     #[test]

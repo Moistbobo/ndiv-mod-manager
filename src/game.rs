@@ -76,7 +76,38 @@ pub fn new_pilot_record(name: &str) -> String {
 /// LANGUAGE. The folder also holds the player's own music.
 pub const TRANSLATIONS_DIR: &str = "user-dropbox";
 pub const TRANSLATION_EXTENSION: &str = "po";
-pub const TRANSLATIONS_SINCE: &str = "0.7.6";
+/// `user-dropbox/README.txt` (0.7.9): "Put your own music in this folder: MP3, OGG (Vorbis) or WAV,
+/// up to 100 MB a file." Music arrived in 0.7.6 beside translations.
+pub const MUSIC_MAX_MEGABYTES: u64 = 100;
+/// 0.7.6 (CHANGELOG.txt): translations and your own music in `user-dropbox/`.
+pub const USER_FILES_SINCE: &str = "0.7.6";
+/// The version whose music folders are `MusicPlace`.
+pub const MUSIC_FOLDERS_SINCE: &str = "0.7.10";
+
+/// Where the game plays a song. 0.7.10 (CHANGELOG.txt): "put songs in user-dropbox/menu, base or
+/// combat to give the title screen, the base and sorties their own music. Loose songs still play
+/// anywhere."
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub enum MusicPlace {
+    Anywhere,
+    Menu,
+    Base,
+    Combat,
+}
+
+impl MusicPlace {
+    pub const ALL: [Self; 4] = [Self::Anywhere, Self::Menu, Self::Base, Self::Combat];
+
+    /// The folder in `user-dropbox/`. `None` is `user-dropbox/` itself.
+    pub fn folder(self) -> Option<&'static str> {
+        match self {
+            Self::Anywhere => None,
+            Self::Menu => Some("menu"),
+            Self::Base => Some("base"),
+            Self::Combat => Some("combat"),
+        }
+    }
+}
 
 pub fn translations_dir(game_dir: &Path) -> PathBuf {
     game_dir.join(TRANSLATIONS_DIR)
@@ -138,9 +169,37 @@ pub fn modding_kit_readme(game_dir: &Path) -> PathBuf {
     mods_dir(game_dir).join("MODDING_KIT").join("README.txt")
 }
 
+/// The modding kit's list of every file a mod can change (0.7.10).
+pub fn modding_kit_reference(game_dir: &Path) -> PathBuf {
+    mods_dir(game_dir)
+        .join("MODDING_KIT")
+        .join("mod_reference.json")
+}
+
 /// The game ships this beside NDIV.exe; its first version heading is the installed version.
 /// Reading it keeps the manager out of NDIV.exe and NDIV.pck.
 pub const CHANGELOG_FILE: &str = "CHANGELOG.txt";
+
+/// Where the game keeps its settings, among them the order of the MODS list. Only ever read.
+pub fn settings_file() -> Option<PathBuf> {
+    let appdata = std::env::var_os("APPDATA")?;
+    Some(Path::new(&appdata).join("Godot/app_userdata/NDIV/settings.cfg"))
+}
+
+/// The mod ids in the game's MODS list, top first, from the text of `settings.cfg`. Empty when it
+/// has none. MODDING.txt, "How overriding works": "Ticks and order are saved in
+/// `user://settings.cfg` under `[mods]`."
+pub fn mods_list_order(settings: &str) -> Vec<String> {
+    settings
+        .lines()
+        .map(str::trim)
+        .skip_while(|line| *line != "[mods]")
+        .skip(1)
+        .take_while(|line| !line.starts_with('['))
+        .find_map(|line| line.strip_prefix("order="))
+        .and_then(|list| serde_json::from_str(list).ok())
+        .unwrap_or_default()
+}
 
 /// The installed game version, such as `0.7.1`, from the changelog. `None` if it can't be read.
 pub fn installed_version(game_dir: &Path) -> Option<String> {
@@ -153,6 +212,9 @@ pub fn installed_version(game_dir: &Path) -> Option<String> {
 
 /// The first version whose guns read pellets, round speed, reload time, sounds and scope.
 pub const GUN_SETTINGS_SINCE: &str = "0.7.6";
+
+/// The first version that reads `requires` in mod.json. An older one loads the mod regardless.
+pub const REQUIRES_SINCE: &str = "0.7.10";
 
 /// From 0.7.8 a two-handed gun may leave out `two_support`, `two_palm` and `two_butt`: it is then
 /// held the way the Type 87 Support is.
@@ -208,16 +270,33 @@ pub fn launch(game_dir: &Path) -> Result<()> {
     if !exe.is_file() {
         return Err(Error::GameNotFound);
     }
-    std::process::Command::new(&exe)
-        .current_dir(game_dir)
-        .spawn()
-        .map_err(Error::io(exe))?;
+    launch_command(game_dir).spawn().map_err(Error::io(exe))?;
     Ok(())
+}
+
+/// The command that starts the game: `NDIV.exe` in its folder, with no arguments.
+pub fn launch_command(game_dir: &Path) -> std::process::Command {
+    let mut command = std::process::Command::new(game_dir.join(EXE_NAME));
+    command.current_dir(game_dir);
+    command
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_mods_list_order_is_read_from_its_own_section() {
+        let text = "[ai]\r\n\r\norder=[\"x\"]\r\n\r\n[mods]\r\n\r\nenabled=[\"b\"]\r\norder=[\"a\", \"b\"]\r\n";
+        assert_eq!(mods_list_order(text), ["a", "b"]);
+        for none in [
+            "",
+            "[mods]\nenabled=[]\n[menu]\norder=[\"x\"]",
+            "[mods]\norder=oops",
+        ] {
+            assert!(mods_list_order(none).is_empty(), "{none}");
+        }
+    }
 
     #[test]
     fn installed_version_is_the_first_changelog_heading() {
@@ -270,6 +349,32 @@ mod tests {
         assert!(!is_conflict_ignored("data/mod.json"));
         assert!(is_import_cache(".godot/imported/x.scn"));
     }
+
+    #[test]
+    fn launch_command_runs_only_the_game_exe_with_no_arguments() {
+        let game = Path::new(r"D:\Games\NDIV");
+        let command = launch_command(game);
+        assert_eq!(command.get_program(), game.join(EXE_NAME).as_os_str());
+        assert_eq!(command.get_args().count(), 0);
+        assert_eq!(command.get_current_dir(), Some(game));
+    }
+
+    #[test]
+    fn launch_command_keeps_a_crafted_game_dir_out_of_the_arguments() {
+        let game = Path::new(r#"C:\Games\mod "x" & 100%\NDIV"#);
+        let command = launch_command(game);
+        assert_eq!(command.get_program(), game.join(EXE_NAME).as_os_str());
+        assert_eq!(command.get_args().count(), 0);
+        assert_eq!(command.get_current_dir(), Some(game));
+    }
+
+    #[test]
+    fn launch_refuses_a_missing_or_directory_exe() {
+        let t = tempfile::tempdir().unwrap();
+        assert!(matches!(launch(t.path()), Err(Error::GameNotFound)));
+        std::fs::create_dir(t.path().join(EXE_NAME)).unwrap();
+        assert!(matches!(launch(t.path()), Err(Error::GameNotFound)));
+    }
 }
 
 #[cfg(test)]
@@ -281,6 +386,8 @@ mod version_tests {
         assert!(is_older("0.7.5", "0.7.6"));
         assert!(!is_older("0.7.6", "0.7.6"));
         assert!(!is_older("0.10", "0.7.6"));
+        assert!(is_older("0.7.9", MUSIC_FOLDERS_SINCE));
+        assert!(!is_older("0.7.10", MUSIC_FOLDERS_SINCE));
         assert!(is_older("0.7.7", TWO_HAND_HOLD_SINCE));
         assert!(!is_older("0.7.8", TWO_HAND_HOLD_SINCE));
     }

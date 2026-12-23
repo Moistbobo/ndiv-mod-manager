@@ -21,6 +21,11 @@ The mod itself stays where it is.
 **The first time you use a mod**, also tick it in the game's MODS menu and restart the game. After
 that, the tick in the manager is enough.
 
+If you change the game folder later, the pilots, translations and music you had on are switched on
+in the new folder. If the game is running, this happens when it closes. A file or pilot of the same
+name already in the new folder is kept, and the manager tells you. If your pilots or user files
+folder cannot be reached, the manager finishes once it is back.
+
 ### Verifying the download
 
 The exe is not code-signed, so Windows SmartScreen may warn about an unknown publisher. Every
@@ -33,17 +38,21 @@ gh attestation verify ndiv_mod_manager.exe --repo Moistbobo/ndiv-mod-manager
 (Get-FileHash ndiv_mod_manager.exe).Hash   # compare with the SHA-256 in the release notes
 ```
 
+Each release also attaches `ndiv_mod_manager.cdx.json`, a CycloneDX SBOM listing every crate in the build.
+
 ## What's in it
 
 | Tab | What you do there |
 |---|---|
 | **Mods** | Turn mods on and off, and keep profiles |
 | **Custom Pilots** | Turn `.glb` pilot models on and off, preview them, and edit their background |
-| **Localizations** | Install `.po` translations of the game |
-| **Mod Editor** | Change the stats of a mod's guns and shields, preview their models, and check their balance score |
+| **User files** | Install `.po` translations and your own music (`.mp3`, `.ogg`, `.wav`) into the game's `user-dropbox` folder |
+| **Mod Editor** | Change the stats of a mod's guns and shields, preview their models, and check their balance score. Hidden until you [enable it](#mod-editor) |
 
 The gear button holds the settings: folders, theme, and language. The manager is available in
-English, 简体中文, 繁體中文, 日本語, and 한국어. It follows the Windows language unless you pick one.
+English, 简体中文, 繁體中文, 日本語, 한국어, Español, Русский, Português (Brasil), Ελληνικά, Deutsch,
+Français, Français (Canada), Polski, and Українська. It follows the Windows language unless you
+pick one.
 
 ## Mods
 
@@ -56,7 +65,15 @@ change the **Mods folder**. Otherwise mods are kept in `store\` beside the exe.
   **Disable** act on the selection.
 - **Right-click** a mod to edit it, show it in Explorer, or delete it.
 - **Filter** by name, version, game version, author, or all of them.
-- **Conflicts.** The manager warns you when two ticked mods replace the same game file.
+- **Conflicts.** The manager warns you when two ticked mods replace the same game file, or when their
+  patch files (game version 0.7.10) set the same key to different values. Click the yellow warning to
+  see each mod's value, and which one is used or overwritten. Point at a mod marked **CONFLICT** to
+  highlight the mods it conflicts with. The load order comes from the game's own
+  settings, which the manager only reads. A mod never conflicts with one it needs, because the game
+  always loads that one first.
+- **Mods that need other mods.** From game version 0.7.10 a mod can list the mods it needs
+  (`requires` in `mod.json`). Ticking it also ticks those, and unticking a mod also unticks the ones
+  that need it. **NEEDS A MOD** marks a ticked mod the game will skip; hover over it to see why.
 - **Mods using `override.cfg`.** If `override.cfg` beside the game loads a script from outside the
   game's `mods` folder, the Mods tab shows a caution that those mods aren't covered by the manager
   or the modding kit. Its button steps through **I understand**, **Really???**, **Truly???**, and
@@ -73,9 +90,13 @@ apply it.
 
 - **New…** copies the current ticks into a new profile.
 - **Rename…** and **Delete…** act on the current profile. Deleting a profile keeps the mods.
-- Profiles don't cover pilots, translations, or load order.
+- Profiles don't cover pilots, user files, or load order.
 
 ## Mod Editor
+
+The Mod Editor is hidden until you enable it. Open the settings (the gear button) and press the
+version text at the bottom seven times, then confirm. Game balance is your responsibility, and you
+should not expect support from a mod's original author for a mod you have edited.
 
 Pick a mod in the **Mod Editor** tab, or right-click it on the **Mods** tab and choose **Edit**.
 Change the values, then press **Save** with the game closed.
@@ -152,7 +173,8 @@ entry in their list's right-click menu):
 
 - **Generate Contact Sheet** makes a shareable JPG of the model with a fixed 3×3 grid of nine
   angles spaced around it (0° to 320°, a full 360° turn) and a band of statistics: triangles,
-  source vertices, materials, textures, dimensions, and file size. Every angle shows the model in
+  materials, draw calls, textures, and estimated VRAM usage (every image in the file as uncompressed RGBA with
+  mipmaps, plus the mesh data). Every angle shows the model in
   its resting T/A pose, with no animation applied, so models that do not work with the shared
   animation clips still produce a clean sheet. Morph targets stay in their default shape.
   - Choosing **Generate Contact Sheet** renders the sheet in the background and opens a preview.
@@ -176,17 +198,36 @@ pilots folder.
 The modding kit doesn't document custom pilots, so a game update may break this. It was written
 against game version 0.7.3.
 
-## Localizations
+## User files
 
-Drop a `.po` file onto the window, then tick it. The game must be closed. In the game, pick the
-language under SETTINGS > GAMEPLAY > LANGUAGE. This needs game version 0.7.6 or newer.
+The **User files** tab has two panels: **Translations** on the left and **Music** on the right. Both
+work the same way and need game version 0.7.6 or newer.
 
-![The Localizations tab](docs/screenshots/localizations.png)
+- **Translations:** drop a `.po` file onto the window, then tick it. In the game, pick the language
+  under SETTINGS > GAMEPLAY > LANGUAGE.
+- **Music:** drop an `.mp3`, `.ogg` (Vorbis only) or `.wav` file, up to 100 MB. A new song is copied
+  in and switched on straight away. In the game, press `,` until it says MY MUSIC; `.` plays the next
+  song.
+- **Where a song plays:** right-click a song and pick **Play in**: Anywhere, Title screen, Base or
+  Sorties. It moves to the `menu`, `base` or `combat` folder in your User Dropbox folder and the
+  game's. Needs game version 0.7.10 or newer.
 
-- Ticked files go into the game's `user-dropbox` folder. Your music there is not touched.
-- A file you put there yourself shows **ADDED IN GAME**. Unticking it moves it into your
-  localizations folder.
-- To update a translation, drop a file with the same name.
+Each panel has its own filter, **All / Enabled / Disabled** switch, **Select All** / **Deselect All**,
+**Enable** / **Disable**, and right-click menu (show in Explorer, delete).
+
+The game must be closed to tick, untick or delete.
+
+- Ticked files go into the game's `user-dropbox` folder. Unticked files stay in your **User Dropbox**
+  folder (`user_dropbox\` beside the exe, unless you chose another folder in the settings), which
+  holds both translations and music. The game's own files there are never touched.
+- A file you put in the game's `user-dropbox` folder yourself shows **ADDED IN GAME**. Unticking it
+  moves it into your User Dropbox folder.
+- To update a translation or a song, drop a file with the same name. It replaces the copy in your
+  User Dropbox folder. If it was ticked it is relinked; if you had unticked it, it stays off.
+- A new song dropped while the game is running is copied in and switched on as soon as the game
+  closes.
+- Music is checked when it is added: the extension, the 100 MB limit, that the contents match the
+  extension, and that an `.ogg` is Vorbis rather than Opus or FLAC.
 
 ## Deleting
 
@@ -208,7 +249,8 @@ The manager doesn't change the game's own files. It adds and removes entries in 
 
 | Manager | Never Die in Vain |
 |---|---|
-| 0.4.1 | 0.7.9 and older. Adds alternate fire editing with a 3D point tool and firing-direction arrow, contact sheets, a Korean interface, and a caution for mods that use `override.cfg`. |
+| 0.5.0 | 0.7.10 and older. Adds conflict detection, required mods, music for the title screen, base or sorties, restoring pilots and user files when the game folder changes, estimated VRAM and draw calls on contact sheets, and nine more interface languages. The Mod Editor is now hidden until you enable it. |
+| 0.4.1 | 0.7.10 and older. Adds alternate fire editing with a 3D point tool and firing-direction arrow, contact sheets, a Korean interface, and a caution for mods that use `override.cfg`. |
 | 0.3.1 | 0.7.8 and older. Saving a mod in the editor no longer changes its game version. |
 | 0.3.0 | 0.7.8 and older. Reads the 0.7.8 modding kit's higher limits, adds a Calibre card, and no longer warns that a two-handed gun lacks hand points on 0.7.8, where they are optional. |
 | 0.2.2 | 0.7.7 and older. Adds the balance score, model preview, playing a gun's sound files, overwriting defaults, setting a mod's game version on save, and zip mods under any file name. |
@@ -228,14 +270,19 @@ Everything sits beside the exe, so you can move the whole setup as one folder.
 | `profiles.json` | Your profiles |
 | `store\` | Mods, unless you chose another folder |
 | `custom_pilots\` | Pilots, unless you chose another folder |
-| `localizations\` | Translations, unless you chose another folder |
-| `deployed.json`, `deployed_pilots.json`, `deployed_localizations.json` | The links the manager made |
+| `user_dropbox\` | Translations and music, unless you chose another folder |
+| `deployed.json`, `deployed_pilots.json`, `deployed_localizations.json` | The links the manager made (`deployed_localizations.json` covers both translations and music) |
+| `deployed_music_menu.json`, `deployed_music_base.json`, `deployed_music_combat.json` | The links to songs in the game's music folders |
 | `added.json` | When each item was first seen |
 | `edit_backups\` | The originals for **Restore original** |
 | `ndiv_mod_manager.log` | What the manager did |
 
 The manager records each link before it makes it. After a crash or a power cut, it rolls back the
 unfinished change on the next start. It only removes links it made itself.
+
+Upgrading from a version with a `localizations\` folder: on first start it is renamed to
+`user_dropbox\` and its links are kept. A custom translations folder chosen in the settings becomes
+the User Dropbox folder.
 
 ## Mod format
 
@@ -281,7 +328,9 @@ cargo test -- --ignored
 1. Raise `version` in `Cargo.toml`.
 2. Build, so that `Cargo.lock` follows.
 3. Add the version to the [Versions](#versions) table.
-4. Push to `master`, then merge `master` into `release`.
+4. Push to `master`.
+5. Run the **release PR** workflow from the Actions tab, then merge the PR it opens with a merge
+   commit.
 
 GitHub Actions checks and builds every push to `master` and `release`. Only a push to `release`
 scans the exe on VirusTotal, attests the build, and publishes `v<version>`, with the commits since
@@ -292,14 +341,17 @@ the last release as notes, if that version has no release yet.
 | Module | Role |
 |---|---|
 | `game.rs` | Game rules: file names, ids, ignored files, launching |
+| `reveal.rs` | Opening a folder in Explorer, with the item selected |
 | `store.rs`, `manifest.rs` | Reading mods and `mod.json` |
 | `deploy.rs`, `link.rs` | Planning and making junctions, hard links, and copies |
 | `pilots.rs` | Custom pilots |
-| `localizations.rs` | `.po` translations |
+| `dropbox.rs` | Translations and music in the game's `user-dropbox` folder |
 | `equipment.rs` | Reading and saving gun and shield files |
 | `limits.rs` | Reading ranges and defaults from the modding kit |
 | `sound.rs` | Checking sound files |
-| `conflict.rs` | Files replaced by more than one mod |
+| `requires.rs` | Mods that need other mods |
+| `conflict.rs`, `patch.rs` | Files replaced, and keys patched, by more than one mod |
+| `item_name.rs` | What a game file is called in the game |
 | `watch.rs` | Noticing new builds |
 | `config.rs`, `profiles.rs`, `added.rs` | Settings, profiles, and date added |
 | `model.rs` | Reading `.glb` files, model statistics, and embedded animation clips |

@@ -4,8 +4,8 @@
 
 use crate::text;
 use std::fs;
-use std::io::Read;
-use std::path::{Component, Path};
+use std::io::{Read, Write};
+use std::path::{Component, Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
@@ -55,8 +55,240 @@ pub fn same_volume(a: &Path, b: &Path) -> bool {
     }
 }
 
-/// `dst` must not exist.
+#[cfg(windows)]
+fn junction_create(src: &Path, dst: &Path) -> std::io::Result<()> {
+    junction::create(src, dst)
+}
+
+#[cfg(not(windows))]
+fn junction_create(_: &Path, _: &Path) -> std::io::Result<()> {
+    Err(std::io::Error::new(
+        std::io::ErrorKind::Unsupported,
+        "junctions are only supported on Windows",
+    ))
+}
+
+#[cfg(windows)]
+fn junction_target(path: &Path) -> std::io::Result<std::path::PathBuf> {
+    junction::get_target(path)
+}
+
+#[cfg(not(windows))]
+fn junction_target(_: &Path) -> std::io::Result<std::path::PathBuf> {
+    Err(std::io::Error::new(
+        std::io::ErrorKind::Unsupported,
+        "junctions are only supported on Windows",
+    ))
+}
+
+#[cfg(windows)]
+fn junction_delete(path: &Path) -> std::io::Result<()> {
+    junction::delete(path)
+}
+
+#[cfg(not(windows))]
+fn junction_delete(_: &Path) -> std::io::Result<()> {
+    Err(std::io::Error::new(
+        std::io::ErrorKind::Unsupported,
+        "junctions are only supported on Windows",
+    ))
+}
+
+#[cfg(windows)]
+pub(crate) fn junction_exists(path: &Path) -> bool {
+    junction::exists(path).unwrap_or(false)
+}
+
+#[cfg(not(windows))]
+pub(crate) fn junction_exists(_: &Path) -> bool {
+    false
+}
+
+#[cfg(windows)]
+fn hardlink_identity(file: &fs::File) -> std::io::Result<(u64, u64)> {
+    let info = winapi_util::file::information(file)?;
+    Ok((info.volume_serial_number(), info.file_index()))
+}
+
+#[cfg(not(windows))]
+fn hardlink_identity(_: &fs::File) -> std::io::Result<(u64, u64)> {
+    Err(std::io::Error::new(
+        std::io::ErrorKind::Unsupported,
+        "hardlink identity is only supported on Windows",
+    ))
+}
+
+pub(crate) fn unsafe_path(root: &Path, name: &str) -> Error {
+    Error::UnsafePath {
+        path: root.to_path_buf(),
+        name: name.to_string(),
+    }
+}
+
+/// True only for a single normal path component: no separators, drive prefixes, NUL, or Windows
+/// aliases, and exactly one `Component::Normal` equal to `name`.
+pub(crate) fn is_plain_name(name: &str) -> bool {
+    if name.is_empty()
+        || name == "."
+        || name == ".."
+        || name.contains(['/', '\\', ':', '\0'])
+        || name.ends_with('.')
+        || name.ends_with(' ')
+    {
+        return false;
+    }
+    let mut components = Path::new(name).components();
+    matches!(components.next(), Some(Component::Normal(part)) if part.to_str() == Some(name))
+        && components.next().is_none()
+}
+
+/// True for a `/`-separated relative path inside a root: no drive prefixes, backslashes, empty
+/// segments, `.` or `..`, and only `Component::Normal` parts on the host.
+pub(crate) fn is_safe_rel(rel: &str) -> bool {
+    if rel.is_empty() || rel.starts_with('/') || rel.contains(['\\', ':', '\0']) {
+        return false;
+    }
+    rel.split('/')
+        .all(|segment| !segment.is_empty() && segment != "." && segment != "..")
+        && Path::new(rel)
+            .components()
+            .all(|c| matches!(c, Component::Normal(_)))
+}
+
+pub(crate) fn child(root: &Path, name: &str) -> Result<PathBuf> {
+    if !is_plain_name(name) {
+        return Err(unsafe_path(root, name));
+    }
+    Ok(root.join(name))
+}
+
+/// Whether the normalized, canonicalized `path` is `root` or a descendant, on a separator
+/// boundary so `C:\lib2` is not under `C:\lib`.
+pub(crate) fn is_under(root: &Path, path: &Path) -> bool {
+    let root = normalize(root);
+    let path = normalize(path);
+    let root = root.trim_end_matches(['\\', '/']);
+    if path == root {
+        return true;
+    }
+    path.strip_prefix(root)
+        .is_some_and(|rest| rest.starts_with('\\') || rest.starts_with('/'))
+}
+
+/// Joins a validated relative path under `root`, refusing reparse points on any existing prefix
+/// (including the target) and any alias that canonicalizes outside the root.
+pub(crate) fn confined_rel(root: &Path, rel: &str) -> Result<PathBuf> {
+    if !is_safe_rel(rel) {
+        return Err(unsafe_path(root, rel));
+    }
+    if is_reparse_or_symlink(root) {
+        return Err(unsafe_path(root, rel));
+    }
+    let mut path = root.to_path_buf();
+    for part in rel.split('/') {
+        path.push(part);
+        if is_reparse_or_symlink(&path) {
+            return Err(unsafe_path(root, rel));
+        }
+    }
+    if !is_under(root, &path) {
+        return Err(unsafe_path(root, rel));
+    }
+    Ok(path)
+}
+
+/// Creates each missing directory component under `root` one at a time, refusing any existing
+/// reparse point and requiring every existing component to be a directory.
+pub(crate) fn ensure_dir(root: &Path, rel: &str) -> Result<PathBuf> {
+    if !is_safe_rel(rel) {
+        return Err(unsafe_path(root, rel));
+    }
+    if is_reparse_or_symlink(root) {
+        return Err(unsafe_path(root, rel));
+    }
+    match fs::symlink_metadata(root) {
+        Ok(meta) if meta.is_dir() => {}
+        Ok(_) => {
+            return Err(Error::io(root)(std::io::Error::new(
+                std::io::ErrorKind::AlreadyExists,
+                "not a directory",
+            )));
+        }
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
+            fs::create_dir_all(root).map_err(Error::io(root))?;
+        }
+        Err(e) => return Err(Error::io(root)(e)),
+    }
+    let mut path = root.to_path_buf();
+    for part in rel.split('/') {
+        path.push(part);
+        match fs::symlink_metadata(&path) {
+            Ok(meta) => {
+                if meta.file_type().is_symlink() || is_junction_meta(&meta) {
+                    return Err(unsafe_path(root, rel));
+                }
+                if !meta.is_dir() {
+                    return Err(Error::io(&path)(std::io::Error::new(
+                        std::io::ErrorKind::AlreadyExists,
+                        "not a directory",
+                    )));
+                }
+            }
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
+                fs::create_dir(&path).map_err(Error::io(&path))?;
+            }
+            Err(e) => return Err(Error::io(&path)(e)),
+        }
+    }
+    Ok(path)
+}
+
+pub(crate) fn create_new_file(path: &Path) -> Result<fs::File> {
+    fs::OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .open(path)
+        .map_err(Error::io(path))
+}
+
+/// Fails atomically if a file, link, or directory already exists at `path`.
+pub(crate) fn write_new_file(path: &Path, bytes: &[u8]) -> Result<()> {
+    let mut file = create_new_file(path)?;
+    file.write_all(bytes).map_err(Error::io(path))
+}
+
+/// Rejects a reparse point at `path`; removes a stale plain file left there so an atomic
+/// `create_new` can take its place.
+pub(crate) fn clear_tmp(path: &Path) -> Result<()> {
+    match fs::symlink_metadata(path) {
+        Ok(meta) if meta.file_type().is_symlink() || is_junction_meta(&meta) => {
+            let name = path
+                .file_name()
+                .map(|n| n.to_string_lossy().into_owned())
+                .unwrap_or_default();
+            Err(unsafe_path(path.parent().unwrap_or(path), &name))
+        }
+        Ok(_) => fs::remove_file(path).map_err(Error::io(path)),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(()),
+        Err(e) => Err(Error::io(path)(e)),
+    }
+}
+
+pub(crate) fn copy_file_new(src: &Path, dst: &Path) -> Result<()> {
+    let mut from = fs::File::open(src).map_err(Error::io(src))?;
+    let mut to = create_new_file(dst)?;
+    std::io::copy(&mut from, &mut to).map_err(Error::io(dst))?;
+    Ok(())
+}
+
+/// `dst` must not exist; an existing file, folder, link, or junction at `dst` is refused.
 pub fn create(kind: LinkKind, src: &Path, dst: &Path) -> Result<()> {
+    if fs::symlink_metadata(dst).is_ok() {
+        return Err(Error::io(dst)(std::io::Error::new(
+            std::io::ErrorKind::AlreadyExists,
+            "destination exists",
+        )));
+    }
     match kind {
         LinkKind::Junction => {
             if !src.is_dir() {
@@ -65,7 +297,7 @@ pub fn create(kind: LinkKind, src: &Path, dst: &Path) -> Result<()> {
                     reason: text::link_source_not_folder().into(),
                 });
             }
-            junction::create(src, dst).map_err(Error::io(dst))
+            junction_create(src, dst).map_err(Error::io(dst))
         }
         LinkKind::Hardlink => {
             if !src.is_file() {
@@ -80,7 +312,7 @@ pub fn create(kind: LinkKind, src: &Path, dst: &Path) -> Result<()> {
             if src.is_dir() {
                 copy_dir(src, dst)
             } else {
-                fs::copy(src, dst).map(|_| ()).map_err(Error::io(dst))
+                copy_file_new(src, dst)
             }
         }
     }
@@ -105,8 +337,8 @@ pub enum Identity {
 pub fn identity(kind: LinkKind, path: &Path) -> Result<Identity> {
     match kind {
         LinkKind::Junction => {
-            // Not `junction::exists`: it follows the link, so says no once the target is gone.
-            let target = match junction::get_target(path) {
+            // Not `junction_exists`: the helper follows the link, so says no once the target is gone.
+            let target = match junction_target(path) {
                 Ok(target) => target,
                 Err(_) if path.is_dir() && !is_reparse_or_symlink(path) => path.to_path_buf(),
                 Err(_) => return Err(not_found(path, text::link_not_junction())),
@@ -120,11 +352,8 @@ pub fn identity(kind: LinkKind, path: &Path) -> Result<Identity> {
                 return Err(not_found(path, text::link_not_plain_file()));
             }
             let file = fs::File::open(path).map_err(Error::io(path))?;
-            let info = winapi_util::file::information(&file).map_err(Error::io(path))?;
-            Ok(Identity::Hardlink {
-                volume: info.volume_serial_number(),
-                index: info.file_index(),
-            })
+            let (volume, index) = hardlink_identity(&file).map_err(Error::io(path))?;
+            Ok(Identity::Hardlink { volume, index })
         }
         LinkKind::Copy => {
             if is_reparse_or_symlink(path) {
@@ -155,23 +384,41 @@ pub fn verify(kind: LinkKind, recorded: &Identity, dst: &Path) -> bool {
 
 /// Removes only what `verify` confirms is ours; the store's contents are never touched.
 pub fn remove(kind: LinkKind, recorded: &Identity, dst: &Path) -> Result<()> {
+    let not_ours = || Error::NotOurs {
+        path: dst.to_path_buf(),
+    };
     if !verify(kind, recorded, dst) {
-        return Err(Error::NotOurs {
-            path: dst.to_path_buf(),
-        });
+        return Err(not_ours());
     }
+    let meta = fs::symlink_metadata(dst).map_err(Error::io(dst))?;
     match kind {
         LinkKind::Junction => {
+            if !meta.file_type().is_symlink() && !is_junction_meta(&meta) {
+                return Err(not_ours());
+            }
+            if !verify(kind, recorded, dst) {
+                return Err(not_ours());
+            }
             // Deletes the reparse point only; the empty directory it leaves is then removed.
-            junction::delete(dst).map_err(Error::io(dst))?;
+            junction_delete(dst).map_err(Error::io(dst))?;
             fs::remove_dir(dst).map_err(Error::io(dst))
         }
-        LinkKind::Hardlink => fs::remove_file(dst).map_err(Error::io(dst)),
+        LinkKind::Hardlink => {
+            if meta.file_type().is_symlink() || is_junction_meta(&meta) || !meta.is_file() {
+                return Err(not_ours());
+            }
+            fs::remove_file(dst).map_err(Error::io(dst))
+        }
         LinkKind::Copy => {
-            if dst.is_dir() {
+            if meta.file_type().is_symlink() || is_junction_meta(&meta) {
+                return Err(not_ours());
+            }
+            if meta.is_dir() {
                 fs::remove_dir_all(dst).map_err(Error::io(dst))
-            } else {
+            } else if meta.is_file() {
                 fs::remove_file(dst).map_err(Error::io(dst))
+            } else {
+                Err(not_ours())
             }
         }
     }
@@ -180,8 +427,8 @@ pub fn remove(kind: LinkKind, recorded: &Identity, dst: &Path) -> Result<()> {
 /// inside: what it points to is never touched.
 pub(crate) fn delete_path(path: &Path) -> Result<()> {
     let meta = fs::symlink_metadata(path).map_err(Error::io(path))?;
-    if junction::exists(path).unwrap_or(false) {
-        junction::delete(path).map_err(Error::io(path))?;
+    if junction_exists(path) {
+        junction_delete(path).map_err(Error::io(path))?;
         return fs::remove_dir(path).map_err(Error::io(path));
     }
     if meta.is_dir() {
@@ -192,21 +439,25 @@ pub(crate) fn delete_path(path: &Path) -> Result<()> {
 }
 
 pub(crate) fn copy_dir(src: &Path, dst: &Path) -> Result<()> {
-    fs::create_dir_all(dst).map_err(Error::io(dst))?;
+    fs::create_dir(dst).map_err(Error::io(dst))?;
     for entry in fs::read_dir(src).map_err(Error::io(src))? {
         let entry = entry.map_err(Error::io(src))?;
-        let ty = entry.file_type().map_err(Error::io(entry.path()))?;
+        let from = entry.path();
+        if is_reparse_or_symlink(&from) {
+            continue;
+        }
+        let ty = entry.file_type().map_err(Error::io(&from))?;
         let to = dst.join(entry.file_name());
         if ty.is_dir() {
-            copy_dir(&entry.path(), &to)?;
+            copy_dir(&from, &to)?;
         } else if ty.is_file() {
-            fs::copy(entry.path(), &to).map_err(Error::io(&to))?;
+            copy_file_new(&from, &to)?;
         }
     }
     Ok(())
 }
 
-fn is_reparse_or_symlink(p: &Path) -> bool {
+pub(crate) fn is_reparse_or_symlink(p: &Path) -> bool {
     fs::symlink_metadata(p)
         .map(|m| m.file_type().is_symlink() || is_junction_meta(&m))
         .unwrap_or(false)
@@ -415,5 +666,78 @@ mod tests {
         assert_eq!(LinkKind::choose(true, true), LinkKind::Junction);
         assert_eq!(LinkKind::choose(false, true), LinkKind::Hardlink);
         assert_eq!(LinkKind::choose(true, false), LinkKind::Copy);
+    }
+
+    #[cfg(unix)]
+    fn symlink_file(src: &Path, dst: &Path) -> std::io::Result<()> {
+        std::os::unix::fs::symlink(src, dst)
+    }
+
+    #[cfg(windows)]
+    fn symlink_file(src: &Path, dst: &Path) -> std::io::Result<()> {
+        std::os::windows::fs::symlink_file(src, dst)
+    }
+
+    #[test]
+    fn create_refuses_an_existing_destination() {
+        let t = tempfile::tempdir().unwrap();
+        let src = t.path().join("m.zip");
+        fs::write(&src, b"src").unwrap();
+        let dst = t.path().join("existing.zip");
+        fs::write(&dst, b"keep").unwrap();
+        for kind in [LinkKind::Hardlink, LinkKind::Copy] {
+            assert!(create(kind, &src, &dst).is_err());
+            assert_eq!(fs::read(&dst).unwrap(), b"keep");
+        }
+        let dir_src = store_dir(t.path());
+        let existing_dir = t.path().join("existing_dir");
+        fs::create_dir(&existing_dir).unwrap();
+        assert!(create(LinkKind::Copy, &dir_src, &existing_dir).is_err());
+        assert!(existing_dir.is_dir());
+        let j_dst = t.path().join("j_existing");
+        create(LinkKind::Junction, &dir_src, &j_dst).unwrap();
+        assert!(create(LinkKind::Junction, &dir_src, &j_dst).is_err());
+        let copied = t.path().join("copied.zip");
+        create(LinkKind::Copy, &src, &copied).unwrap();
+        assert!(create(LinkKind::Copy, &src, &copied).is_err());
+        assert_eq!(fs::read(&copied).unwrap(), b"src");
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn copy_dir_skips_links_inside_the_source() {
+        let t = tempfile::tempdir().unwrap();
+        let src = t.path().join("src");
+        fs::create_dir_all(src.join("data")).unwrap();
+        fs::write(src.join("mod.json"), "{}").unwrap();
+        fs::write(src.join("data/a.json"), "a").unwrap();
+        let outside = t.path().join("outside");
+        fs::create_dir_all(&outside).unwrap();
+        fs::write(outside.join("secret.json"), "secret").unwrap();
+        junction::create(&outside, src.join("data/outside")).unwrap();
+        let dst = t.path().join("dst");
+        copy_dir(&src, &dst).unwrap();
+        assert!(dst.join("mod.json").is_file());
+        assert!(!dst.join("data/outside").exists());
+        assert!(outside.join("secret.json").is_file());
+    }
+
+    #[test]
+    fn remove_refuses_a_destination_swapped_for_a_link() {
+        let t = tempfile::tempdir().unwrap();
+        let src = t.path().join("m.zip");
+        fs::write(&src, b"zipbytes").unwrap();
+        let dst = t.path().join("c.zip");
+        let id = identity(LinkKind::Copy, &src).unwrap();
+        create(LinkKind::Copy, &src, &dst).unwrap();
+        let outside = t.path().join("outside.zip");
+        fs::write(&outside, b"zipbytes").unwrap();
+        fs::remove_file(&dst).unwrap();
+        symlink_file(&outside, &dst).unwrap();
+        assert!(matches!(
+            remove(LinkKind::Copy, &id, &dst),
+            Err(Error::NotOurs { .. })
+        ));
+        assert!(outside.is_file());
     }
 }

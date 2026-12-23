@@ -2,17 +2,22 @@
 //! contact sheets can also sample the clips embedded in the file. Morph targets and every
 //! texture but the base color are left out.
 
+use crate::archive;
+use crate::bounded;
 use crate::text;
 use std::collections::{BTreeSet, HashMap};
-use std::io::Read;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, OnceLock};
 use std::time::SystemTime;
 
 use glam::{Mat3, Mat4, Quat, Vec3, Vec4};
+use gltf::accessor::{DataType, Dimensions};
 use gltf::animation::util::ReadOutputs;
 use gltf::animation::{Interpolation, Property};
-use gltf::{buffer, image, material::AlphaMode, mesh::Mode};
+use gltf::{Semantic, buffer, image, material::AlphaMode, mesh::Mode};
+
+/// The largest `.glb` the preview and contact sheets read.
+pub const MAX_MODEL_BYTES: u64 = 64 * 1024 * 1024;
 
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Vertex {
@@ -43,7 +48,8 @@ pub struct Texture {
 }
 
 /// Counts and sizes worth showing beside a model. Vertices are the source vertices, before
-/// primitives are expanded into the preview buffers.
+/// primitives are expanded into the preview buffers. Textures are every image in the file, not
+/// only the base colour ones the preview draws.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct ModelInfo {
     pub triangles: usize,
@@ -51,6 +57,10 @@ pub struct ModelInfo {
     pub primitives: usize,
     pub materials: usize,
     pub textures: usize,
+    /// GPU memory for every image as uncompressed RGBA with a full mip chain.
+    pub texture_bytes: u64,
+    /// The size of the vertex and index data, counting a shared buffer once.
+    pub geometry_bytes: u64,
     pub skins: usize,
     pub clips: usize,
 }
@@ -104,25 +114,42 @@ impl Source {
         match self {
             Source::File(path) => std::fs::metadata(path).ok().map(|meta| meta.len()),
             Source::Zipped { zip, entry } => {
-                let file = std::fs::File::open(zip).ok()?;
-                let mut archive = zip::ZipArchive::new(file).ok()?;
-                let entry = archive.by_name(entry).ok()?;
-                Some(entry.size())
+                if !archive::is_safe_name(entry) {
+                    return None;
+                }
+                let mut archive_file = archive::open(zip).ok()?;
+                let entry = archive_file.by_name(entry).ok()?;
+                let size = entry.size();
+                (entry.is_file() && size <= MAX_MODEL_BYTES).then_some(size)
             }
         }
     }
 
     fn read(&self) -> Result<Vec<u8>, String> {
-        let err = |e: &dyn std::fmt::Display| e.to_string();
+        let too_large = |e: std::io::Error| {
+            if bounded::is_too_large(&e) {
+                text::model_too_large().to_owned()
+            } else {
+                e.to_string()
+            }
+        };
         match self {
-            Source::File(path) => std::fs::read(path).map_err(|e| err(&e)),
+            Source::File(path) => bounded::read_file(path, MAX_MODEL_BYTES).map_err(too_large),
             Source::Zipped { zip, entry } => {
-                let file = std::fs::File::open(zip).map_err(|e| err(&e))?;
-                let mut zip = zip::ZipArchive::new(file).map_err(|e| err(&e))?;
-                let mut entry = zip.by_name(entry).map_err(|e| err(&e))?;
-                let mut bytes = Vec::new();
-                entry.read_to_end(&mut bytes).map_err(|e| err(&e))?;
-                Ok(bytes)
+                if !archive::is_safe_name(entry) {
+                    return Err(crate::error::Error::UnsafePath {
+                        path: zip.clone(),
+                        name: entry.clone(),
+                    }
+                    .to_string());
+                }
+                let err = |e: &dyn std::fmt::Display| e.to_string();
+                let mut archive_file = archive::open(zip).map_err(|e| err(&e))?;
+                let mut file = archive_file.by_name(entry).map_err(|e| err(&e))?;
+                archive::read_entry(&mut file, MAX_MODEL_BYTES).map_err(|error| match error {
+                    archive::ReadError::TooBig { .. } => text::model_too_large().to_owned(),
+                    other => other.into_error(zip, entry).to_string(),
+                })
             }
         }
     }
@@ -135,7 +162,16 @@ pub fn load(source: &Source) -> Result<Model, String> {
 pub fn load_asset(source: &Source) -> Result<Asset, String> {
     let bytes = source.read()?;
     // A damaged file can trip an assertion inside the parser.
-    std::panic::catch_unwind(|| parse(&bytes)).unwrap_or_else(|_| Err(text::model_damaged().into()))
+    std::panic::catch_unwind(|| parse_bytes(&bytes))
+        .unwrap_or_else(|_| Err(text::model_damaged().into()))
+}
+
+pub fn parse_bytes(bytes: &[u8]) -> Result<Asset, String> {
+    parse(bytes)
+}
+
+pub fn parse_library_bytes(bytes: &[u8]) -> Result<AnimationLibrary, String> {
+    parse_library(bytes)
 }
 
 /// A name and length for one embedded animation clip.
@@ -572,10 +608,16 @@ pub fn load_animation_library(path: &Path) -> Result<AnimationLibrary, String> {
     {
         return hit.clone();
     }
-    let result = std::fs::read(path)
-        .map_err(|e| e.to_string())
+    let result = bounded::read_file(path, MAX_MODEL_BYTES)
+        .map_err(|e| {
+            if bounded::is_too_large(&e) {
+                text::model_too_large().to_owned()
+            } else {
+                e.to_string()
+            }
+        })
         .and_then(|bytes| {
-            std::panic::catch_unwind(|| parse_library(&bytes))
+            std::panic::catch_unwind(|| parse_library_bytes(&bytes))
                 .unwrap_or_else(|_| Err(text::model_damaged().into()))
         });
     cache
@@ -585,12 +627,153 @@ pub fn load_animation_library(path: &Path) -> Result<AnimationLibrary, String> {
     result
 }
 
-fn parse_library(bytes: &[u8]) -> Result<AnimationLibrary, String> {
+/// Rejects an accessor whose declared shape or layout does not match the Rust type the parser
+/// reads it as, or that is sparse (the readers assume dense storage).
+fn check_accessor(
+    accessor: &gltf::Accessor,
+    dimensions: Dimensions,
+    data_types: &[DataType],
+) -> Result<(), String> {
+    let damaged = || text::model_damaged().to_owned();
+    if accessor.sparse().is_some()
+        || accessor.count() == 0
+        || accessor.dimensions() != dimensions
+        || !data_types.contains(&accessor.data_type())
+    {
+        return Err(damaged());
+    }
+    let element = accessor.size();
+    let stride = accessor
+        .view()
+        .and_then(|view| view.stride())
+        .unwrap_or(element);
+    if stride < element {
+        return Err(damaged());
+    }
+    stride
+        .checked_mul(accessor.count() - 1)
+        .and_then(|n| n.checked_add(accessor.offset()))
+        .and_then(|n| n.checked_add(element))
+        .ok_or_else(damaged)?;
+    Ok(())
+}
+
+/// Checks every accessor the model and animation readers can touch against the shape they read
+/// it as, before the glTF crate's unchecked `Iter::new` asserts on the declared shape.
+fn validate_accessors(doc: &gltf::Document) -> Result<(), String> {
+    use DataType::{F32, I8, I16, U8, U16, U32};
+    use Dimensions::{Mat4, Scalar, Vec2, Vec3, Vec4};
+    for mesh in doc.meshes() {
+        for primitive in mesh.primitives() {
+            for (semantic, accessor) in primitive.attributes() {
+                match semantic {
+                    Semantic::Positions => check_accessor(&accessor, Vec3, &[F32])?,
+                    Semantic::Normals => check_accessor(&accessor, Vec3, &[F32])?,
+                    Semantic::Tangents => check_accessor(&accessor, Vec4, &[F32])?,
+                    Semantic::TexCoords(_) => check_accessor(&accessor, Vec2, &[U8, U16, F32])?,
+                    Semantic::Colors(_) => match accessor.dimensions() {
+                        Vec3 | Vec4 => {
+                            check_accessor(&accessor, accessor.dimensions(), &[U8, U16, F32])?
+                        }
+                        _ => return Err(text::model_damaged().into()),
+                    },
+                    Semantic::Joints(_) => check_accessor(&accessor, Vec4, &[U8, U16])?,
+                    Semantic::Weights(_) => check_accessor(&accessor, Vec4, &[U8, U16, F32])?,
+                }
+            }
+            if let Some(indices) = primitive.indices() {
+                check_accessor(&indices, Scalar, &[U8, U16, U32])?;
+            }
+        }
+    }
+    for skin in doc.skins() {
+        if let Some(accessor) = skin.inverse_bind_matrices() {
+            check_accessor(&accessor, Mat4, &[F32])?;
+        }
+    }
+    for animation in doc.animations() {
+        for channel in animation.channels() {
+            let property = channel.target().property();
+            if property == Property::MorphTargetWeights {
+                continue;
+            }
+            let sampler = channel.sampler();
+            check_accessor(&sampler.input(), Scalar, &[F32])?;
+            match property {
+                Property::Translation | Property::Scale => {
+                    check_accessor(&sampler.output(), Vec3, &[F32])?;
+                }
+                Property::Rotation => {
+                    check_accessor(&sampler.output(), Vec4, &[I8, U8, I16, U16, F32])?;
+                }
+                Property::MorphTargetWeights => {}
+            }
+        }
+    }
+    Ok(())
+}
+
+/// Checks the GLB magic, declared length, and POSITION accessor references before the glTF
+/// crate's validation reads them.
+fn check_glb(bytes: &[u8]) -> Result<(), String> {
     if !bytes.starts_with(b"glTF") {
         return Err(text::not_glb().into());
     }
+    let Some(header) = bytes.get(..12) else {
+        return Err(text::model_damaged().into());
+    };
+    let declared = u32::from_le_bytes([header[8], header[9], header[10], header[11]]) as usize;
+    if declared < 12 || declared > bytes.len() {
+        return Err(text::model_damaged().into());
+    }
+    let Some(chunk) = bytes.get(12..20) else {
+        return Ok(());
+    };
+    if &chunk[4..8] != b"JSON" {
+        return Ok(());
+    }
+    let json_len = u32::from_le_bytes([chunk[0], chunk[1], chunk[2], chunk[3]]) as usize;
+    let Some(json) = bytes.get(20..).and_then(|rest| rest.get(..json_len)) else {
+        return Ok(());
+    };
+    let Ok(value) = serde_json::from_slice::<serde_json::Value>(json) else {
+        return Err(text::model_damaged().into());
+    };
+    let accessors = value
+        .get("accessors")
+        .and_then(|a| a.as_array())
+        .map_or(0, Vec::len) as u64;
+    let primitives = value
+        .get("meshes")
+        .and_then(|m| m.as_array())
+        .into_iter()
+        .flatten()
+        .flat_map(|mesh| {
+            mesh.get("primitives")
+                .and_then(|p| p.as_array())
+                .into_iter()
+                .flatten()
+        });
+    for primitive in primitives {
+        let position = primitive
+            .get("attributes")
+            .and_then(|a| a.get("POSITION"))
+            .and_then(|i| i.as_u64());
+        if position.is_some_and(|index| index >= accessors) {
+            return Err(text::model_damaged().into());
+        }
+    }
+    Ok(())
+}
+
+fn parse_library(bytes: &[u8]) -> Result<AnimationLibrary, String> {
+    if bytes.len() as u64 > MAX_MODEL_BYTES {
+        return Err(text::model_too_large().into());
+    }
+    check_glb(bytes)?;
     let parsed = gltf::Gltf::from_slice(bytes).map_err(|e| e.to_string())?;
     let doc = &parsed.document;
+    validate_accessors(doc)?;
     let blob = parsed.blob.as_deref().unwrap_or_default();
     let data = |buffer: buffer::Buffer| match buffer.source() {
         buffer::Source::Bin => Some(blob),
@@ -761,12 +944,30 @@ fn lerp(a: [f32; 4], b: [f32; 4], t: f32) -> [f32; 4] {
     out
 }
 
+/// Every image has to say where it is: the glTF crate unwraps that when it loads one.
+fn check_images(doc: &gltf::Document) -> Result<(), String> {
+    let found = doc.as_json().images.iter().all(|image| {
+        image.uri.is_some() || (image.buffer_view.is_some() && image.mime_type.is_some())
+    });
+    found
+        .then_some(())
+        .ok_or_else(|| text::model_damaged().into())
+}
+
 fn parse(bytes: &[u8]) -> Result<Asset, String> {
-    // Without this the parser reads anything else as JSON, and says so in those terms.
-    if !bytes.starts_with(b"glTF") {
-        return Err(text::not_glb().into());
+    if bytes.len() as u64 > MAX_MODEL_BYTES {
+        return Err(text::model_too_large().into());
     }
-    let (doc, buffers, images) = gltf::import_slice(bytes).map_err(|e| e.to_string())?;
+    // Without this the parser reads anything else as JSON, and says so in those terms.
+    check_glb(bytes)?;
+    let gltf::Gltf {
+        document: doc,
+        blob,
+    } = gltf::Gltf::from_slice(bytes).map_err(|e| e.to_string())?;
+    check_images(&doc)?;
+    let buffers = gltf::import_buffers(&doc, None, blob).map_err(|e| e.to_string())?;
+    let images = gltf::import_images(&doc, None, &buffers).map_err(|e| e.to_string())?;
+    validate_accessors(&doc)?;
 
     // Where every node of the shown scene ends up, parents before children.
     let mut globals = vec![None; doc.nodes().len()];
@@ -800,6 +1001,8 @@ fn parse(bytes: &[u8]) -> Result<Asset, String> {
     let mut material_ids = BTreeSet::new();
     let mut skin_ids = BTreeSet::new();
     let mut source_vertices = 0_usize;
+    // Accessor index to its size, so instanced meshes are counted once.
+    let mut geometry = HashMap::new();
 
     let data = |b: buffer::Buffer| buffers.get(b.index()).map(|d| d.0.as_slice());
     let mut model = Model::default();
@@ -858,6 +1061,12 @@ fn parse(bytes: &[u8]) -> Result<Asset, String> {
             let material = prim.material();
             material_ids.insert(material.index().unwrap_or(usize::MAX));
             source_vertices += count;
+            for accessor in prim.attributes().map(|(_, a)| a).chain(prim.indices()) {
+                geometry.insert(
+                    accessor.index(),
+                    (accessor.count() * accessor.size()) as u64,
+                );
+            }
             let pbr = material.pbr_metallic_roughness();
             let factor = Vec4::from(pbr.base_color_factor());
             let base = pbr.base_color_texture();
@@ -964,7 +1173,12 @@ fn parse(bytes: &[u8]) -> Result<Asset, String> {
         vertices: source_vertices,
         primitives: model.parts.len(),
         materials: material_ids.len(),
-        textures: model.textures.len(),
+        textures: images.len(),
+        texture_bytes: images
+            .iter()
+            .map(|i| mip_chain_bytes(i.width, i.height))
+            .sum(),
+        geometry_bytes: geometry.values().sum(),
         skins: skin_ids.len(),
         clips: clips.len(),
     };
@@ -973,6 +1187,18 @@ fn parse(bytes: &[u8]) -> Result<Asset, String> {
         primitives: rig_primitives,
     });
     Ok(Asset { model, rig })
+}
+
+fn mip_chain_bytes(mut width: u32, mut height: u32) -> u64 {
+    let mut total = 0;
+    loop {
+        total += u64::from(width) * u64::from(height) * 4;
+        if width <= 1 && height <= 1 {
+            return total;
+        }
+        width = (width / 2).max(1);
+        height = (height / 2).max(1);
+    }
 }
 
 fn read_clips<'a>(
@@ -1100,7 +1326,7 @@ fn rgba(data: &image::Data) -> Option<Texture> {
 
 #[cfg(test)]
 mod tests {
-    use std::io::Write;
+    use std::io::{Read, Write};
 
     use super::*;
 
@@ -1225,7 +1451,7 @@ mod tests {
     /// Small GLB builder for the retargeting fixtures.
     struct Bin {
         bytes: Vec<u8>,
-        views: Vec<(usize, usize, Option<&'static str>)>,
+        views: Vec<(usize, usize, Option<&'static str>, Option<usize>)>,
         accessors: Vec<String>,
     }
 
@@ -1239,12 +1465,16 @@ mod tests {
         }
 
         fn view(&mut self, data: &[u8]) -> usize {
+            self.view_with_stride(data, None)
+        }
+
+        fn view_with_stride(&mut self, data: &[u8], stride: Option<usize>) -> usize {
             while !self.bytes.len().is_multiple_of(4) {
                 self.bytes.push(0);
             }
             let offset = self.bytes.len();
             self.bytes.extend_from_slice(data);
-            self.views.push((offset, data.len(), None));
+            self.views.push((offset, data.len(), None, stride));
             self.views.len() - 1
         }
 
@@ -1275,9 +1505,12 @@ mod tests {
             let views: Vec<String> = self
                 .views
                 .iter()
-                .map(|&(offset, len, target)| {
+                .map(|&(offset, len, target, stride)| {
                     let target = target.map_or(String::new(), |t| format!(r#","target":"{t}""#));
-                    format!(r#"{{"buffer":0,"byteOffset":{offset},"byteLength":{len}{target}}}"#)
+                    let stride = stride.map_or(String::new(), |s| format!(r#","byteStride":{s}"#));
+                    format!(
+                        r#"{{"buffer":0,"byteOffset":{offset},"byteLength":{len}{target}{stride}}}"#
+                    )
                 })
                 .collect();
             let json = format!(
@@ -1413,6 +1646,7 @@ mod tests {
         assert_eq!(m.info.triangles, 1);
         assert_eq!(m.info.vertices, 3);
         assert_eq!(m.info.materials, 1);
+        assert!(m.info.geometry_bytes > 0);
         assert_eq!(m.info.clips, 0);
     }
 
@@ -1510,5 +1744,254 @@ mod tests {
         assert!(load_bytes("a.glb", b"model").is_err());
         let whole = glb("", false);
         assert!(load_bytes("a.glb", &whole[..whole.len() - 40]).is_err());
+    }
+
+    #[test]
+    fn truncated_and_corrupted_models_are_clean_errors() {
+        let whole = glb("", false);
+        for cut in (0..whole.len()).step_by(5) {
+            assert!(
+                load_bytes("cut.glb", &whole[..cut]).is_err(),
+                "cut at {cut}"
+            );
+        }
+        let mut bad_version = whole.clone();
+        bad_version[4] = 1;
+        let mut bad_chunk = whole.clone();
+        bad_chunk[16..20].copy_from_slice(b"JUNK");
+        let mut bad_json_len = whole.clone();
+        bad_json_len[12..16].copy_from_slice(&u32::MAX.to_le_bytes());
+        for (name, bytes) in [
+            ("version.glb", bad_version),
+            ("chunk.glb", bad_chunk),
+            ("len.glb", bad_json_len),
+        ] {
+            assert!(load_bytes(name, &bytes).is_err(), "{name}");
+        }
+    }
+
+    #[test]
+    fn oversized_models_and_libraries_are_refused_before_parsing() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("big.glb");
+        let file = std::fs::File::create(&path).unwrap();
+        file.set_len(MAX_MODEL_BYTES + 1).unwrap();
+        drop(file);
+        assert_eq!(
+            load(&Source::File(path.clone())).unwrap_err(),
+            text::model_too_large()
+        );
+        assert_eq!(
+            load_animation_library(&path).unwrap_err(),
+            text::model_too_large()
+        );
+
+        let zip_path = dir.path().join("big.zip");
+        let mut z = zip::ZipWriter::new(std::fs::File::create(&zip_path).unwrap());
+        z.start_file("model.glb", zip::write::SimpleFileOptions::default())
+            .unwrap();
+        let mut zeros = std::io::repeat(0_u8).take(MAX_MODEL_BYTES + 1);
+        std::io::copy(&mut zeros, &mut z).unwrap();
+        z.finish().unwrap();
+        let source = Source::Zipped {
+            zip: zip_path,
+            entry: "model.glb".into(),
+        };
+        assert_eq!(load(&source).unwrap_err(), text::model_too_large());
+    }
+
+    fn crc32(bytes: &[u8]) -> u32 {
+        let mut crc = 0xffff_ffff_u32;
+        for &byte in bytes {
+            crc ^= u32::from(byte);
+            for _ in 0..8 {
+                let mask = (crc & 1).wrapping_neg();
+                crc = (crc >> 1) ^ (0xedb8_8320 & mask);
+            }
+        }
+        !crc
+    }
+
+    fn chunk(kind: &[u8; 4], data: &[u8]) -> Vec<u8> {
+        let mut out = (data.len() as u32).to_be_bytes().to_vec();
+        out.extend(kind);
+        out.extend(data);
+        out.extend(crc32(&out[4..]).to_be_bytes());
+        out
+    }
+
+    fn huge_png() -> Vec<u8> {
+        let mut ihdr = 0xffff_u32.to_be_bytes().to_vec();
+        ihdr.extend(0xffff_u32.to_be_bytes());
+        ihdr.extend([8, 6, 0, 0, 0]);
+        let mut png = b"\x89PNG\r\n\x1a\n".to_vec();
+        png.extend(chunk(b"IHDR", &ihdr));
+        png.extend(chunk(b"IDAT", &[]));
+        png.extend(chunk(b"IEND", &[]));
+        png
+    }
+
+    fn glb_with_image(png: &[u8]) -> Vec<u8> {
+        let mut bin = Bin::new();
+        let positions = bin.floats(&[0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0, 0.0], 3, "VEC3");
+        bin.accessors[positions] =
+            bin.accessors[positions].replace("}", r#","min":[0,0,0],"max":[1,1,0]}"#);
+        let image = bin.view(png);
+        let body = format!(
+            r#""scenes":[{{"nodes":[0]}}],
+            "nodes":[{{"mesh":0}}],
+            "materials":[{{"pbrMetallicRoughness":{{"baseColorTexture":{{"index":0}}}}}}],
+            "textures":[{{"source":0}}],
+            "images":[{{"bufferView":{image},"mimeType":"image/png"}}],
+            "meshes":[{{"primitives":[{{"attributes":{{"POSITION":{positions}}},"material":0}}]}}]"#
+        );
+        bin.wrap(&body)
+    }
+
+    #[test]
+    fn an_embedded_image_with_huge_dimensions_is_refused() {
+        let bytes = glb_with_image(&huge_png());
+        let err = load_bytes("huge.glb", &bytes).unwrap_err();
+        assert!(err.to_lowercase().contains("limit"), "{err}");
+    }
+
+    #[test]
+    fn byte_entry_points_parse_and_reject_without_a_file() {
+        assert!(parse_bytes(&glb("", false)).is_ok());
+        assert!(parse_bytes(b"model").is_err());
+        let whole = glb("", false);
+        assert!(parse_bytes(&whole[..whole.len() - 40]).is_err());
+        assert!(parse_library_bytes(&library_with_idle()).is_ok());
+        assert!(parse_library_bytes(b"model").is_err());
+    }
+
+    #[test]
+    fn a_glb_with_an_image_that_points_nowhere_is_rejected() {
+        // Fuzz crash: the glTF crate unwraps the source of an image when it loads it.
+        for image in ["{}", r#"{"bufferView":0}"#] {
+            let json = format!(
+                r#"{{"asset":{{"version":"2.0"}},"buffers":[{{"byteLength":4,"uri":"data:application/octet-stream;base64,AAAAAA=="}}],
+                "bufferViews":[{{"buffer":0,"byteLength":4}}],"images":[{image}]}}"#
+            );
+            assert!(parse_bytes(&glb_from_json(&json)).is_err(), "{image}");
+        }
+    }
+
+    #[test]
+    fn a_glb_with_a_bad_header_length_is_rejected() {
+        // Minimized fuzz crash: a header length under 12 made the glTF crate subtract overflow.
+        let bytes = b"glTFg\0\0\0\0\0\0\0";
+        assert!(parse_bytes(bytes).is_err());
+        assert!(parse_library_bytes(bytes).is_err());
+        let mut short = b"glTF".to_vec();
+        short.truncate(4);
+        assert!(parse_bytes(&short).is_err());
+        assert!(parse_library_bytes(&short).is_err());
+    }
+
+    fn glb_from_json(json: &str) -> Vec<u8> {
+        let mut json = json.as_bytes().to_vec();
+        json.resize(json.len().next_multiple_of(4), b' ');
+        let total = 12 + 8 + json.len();
+        let mut out = b"glTF".to_vec();
+        out.extend(2_u32.to_le_bytes());
+        out.extend((total as u32).to_le_bytes());
+        out.extend((json.len() as u32).to_le_bytes());
+        out.extend(b"JSON");
+        out.extend(json);
+        out
+    }
+
+    #[test]
+    fn a_glb_position_pointing_past_the_accessors_is_rejected() {
+        // Minimized fuzz crash: validation indexed accessors[0] with no accessors present.
+        let bytes = glb_from_json(
+            r#"{"asset":{"version":"2.0"},"meshes":[{"primitives":[{"attributes":{"POSITION":0}}]}]}"#,
+        );
+        assert!(parse_bytes(&bytes).is_err());
+        assert!(parse_library_bytes(&bytes).is_err());
+    }
+
+    #[test]
+    fn an_accessor_with_the_wrong_shape_is_rejected() {
+        // Minimized form of the fuzz crash: POSITION declared VEC2 instead of VEC3.
+        let mut bin = Bin::new();
+        let positions = bin.floats(&[0.0; 6], 3, "VEC2");
+        let bytes = bin.wrap(&format!(
+            r#""scenes":[{{"nodes":[0]}}],"nodes":[{{"mesh":0}}],
+            "meshes":[{{"primitives":[{{"attributes":{{"POSITION":{positions}}}}}]}}]"#
+        ));
+        assert!(parse_bytes(&bytes).is_err());
+        assert!(parse_library_bytes(&bytes).is_err());
+
+        let mut bin = Bin::new();
+        let positions = bin.floats(&[0.0; 9], 3, "VEC3");
+        let normal = bin.floats(&[0.0; 6], 3, "VEC2");
+        let bytes = bin.wrap(&format!(
+            r#""scenes":[{{"nodes":[0]}}],"nodes":[{{"mesh":0}}],
+            "meshes":[{{"primitives":[{{"attributes":{{"POSITION":{positions},"NORMAL":{normal}}}}}]}}]"#
+        ));
+        assert!(parse_bytes(&bytes).is_err());
+    }
+
+    #[test]
+    fn unsupported_index_and_color_component_types_are_rejected() {
+        let mut bin = Bin::new();
+        let positions = bin.floats(&[0.0; 9], 3, "VEC3");
+        let view = bin.view(&[0u8; 12]);
+        let indices = bin.accessor(view, 5126, 3, "SCALAR", None);
+        let bytes = bin.wrap(&format!(
+            r#""scenes":[{{"nodes":[0]}}],"nodes":[{{"mesh":0}}],
+            "meshes":[{{"primitives":[{{"attributes":{{"POSITION":{positions}}},"indices":{indices}}}]}}]"#
+        ));
+        assert!(parse_bytes(&bytes).is_err());
+
+        let mut bin = Bin::new();
+        let positions = bin.floats(&[0.0; 9], 3, "VEC3");
+        let view = bin.view(&[0u8; 18]);
+        let colors = bin.accessor(view, 5122, 3, "VEC3", None);
+        let bytes = bin.wrap(&format!(
+            r#""scenes":[{{"nodes":[0]}}],"nodes":[{{"mesh":0}}],
+            "meshes":[{{"primitives":[{{"attributes":{{"POSITION":{positions},"COLOR_0":{colors}}}}}]}}]"#
+        ));
+        assert!(parse_bytes(&bytes).is_err());
+    }
+
+    #[test]
+    fn a_bad_animation_accessor_shape_is_rejected() {
+        let mut bin = Bin::new();
+        let times = bin.floats(&[0.0, 1.0], 2, "SCALAR");
+        let values = bin.floats(&[0.0; 4], 2, "VEC2");
+        let bytes = bin.wrap(&format!(
+            r#""nodes":[{{"name":"n"}}],
+            "animations":[{{"samplers":[{{"input":{times},"output":{values}}}],
+            "channels":[{{"sampler":0,"target":{{"node":0,"path":"translation"}}}}]}}]"#
+        ));
+        assert!(parse_library_bytes(&bytes).is_err());
+        assert!(parse_bytes(&bytes).is_err());
+    }
+
+    #[test]
+    fn a_glb_with_invalid_json_is_rejected() {
+        // Fuzz crash: a mangled JSON byte skipped the raw checks and glTF validation indexed
+        // an empty accessors list for POSITION.
+        let json = r#"{"asset":{"version":"2.0"},"accessors":[],"meshes":[{"primitives":[{"attributes":{"POSITION":0}}]}]}"#;
+        let mut bytes = glb_from_json(json);
+        let at = 20 + json.find("accessors").unwrap() + 5;
+        bytes[at] = 0xf6;
+        assert!(parse_bytes(&bytes).is_err());
+        assert!(parse_library_bytes(&bytes).is_err());
+    }
+
+    #[test]
+    fn a_too_small_byte_stride_is_rejected() {
+        let mut bin = Bin::new();
+        let view = bin.view_with_stride(&[0u8; 36], Some(8));
+        let positions = bin.accessor(view, 5126, 3, "VEC3", None);
+        let bytes = bin.wrap(&format!(
+            r#""scenes":[{{"nodes":[0]}}],"nodes":[{{"mesh":0}}],
+            "meshes":[{{"primitives":[{{"attributes":{{"POSITION":{positions}}}}}]}}]"#
+        ));
+        assert!(parse_bytes(&bytes).is_err());
     }
 }

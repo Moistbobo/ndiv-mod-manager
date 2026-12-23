@@ -1,0 +1,641 @@
+//! The User Dropbox: the manager's copies of every file the game accepts in `user-dropbox/`.
+//!
+//! Translations (`.po`) are listed by the game under SETTINGS > GAMEPLAY > LANGUAGE; music
+//! (`.mp3`, `.ogg`, `.wav`) is played under MY MUSIC (game version 0.7.6 and newer). Both live in
+//! one library folder, the User Dropbox folder, and are listed here in one place. One switched on
+//! is a hard link from `user-dropbox/` to the file in the library, or a copy when the game is on
+//! another drive, made and removed by `Deployment` like a zipped mod. Anything else in the game's
+//! folder, such as its own `README.txt`, is never touched.
+//!
+//! The library has the game's music folders (`game::MusicPlace`): `menu/` in the library is linked
+//! into `user-dropbox/menu/`. Each folder is a `Dropbox` of its own, with its own journal.
+
+use std::collections::{BTreeMap, BTreeSet};
+use std::fs;
+use std::io::Read;
+use std::path::{Path, PathBuf};
+
+use crate::config;
+use crate::deploy::{Deployment, DesiredLink, Journal, JournalEntry, SyncReport};
+use crate::error::{Error, Result};
+use crate::game::{self, MusicPlace};
+use crate::link::{self, LinkKind};
+use crate::sound;
+use crate::text;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum FileKind {
+    Translation,
+    Music,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum FileState {
+    /// Only in the library.
+    Off,
+    /// The game has our link or copy to the library file.
+    Linked,
+    /// The game has a file we did not put there.
+    InGame,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct UserFile {
+    /// File name, which is how the game and the journal refer to it.
+    pub name: String,
+    pub kind: FileKind,
+    /// The folder it is in. A translation is always in `Anywhere`.
+    pub place: MusicPlace,
+    /// The `Language` header for a translation; format and size for music, such as `WAV · 35.6 MB`.
+    pub detail: String,
+    pub state: FileState,
+    /// The library file, or the game's own file when `InGame`.
+    pub path: PathBuf,
+}
+
+impl UserFile {
+    /// What tells this file from every other: its lower case name, after its folder if it is in
+    /// one. A file name has no `/`, so the two can't be confused.
+    pub fn key(&self) -> String {
+        let name = self.name.to_lowercase();
+        match self.place.folder() {
+            Some(folder) => format!("{folder}/{name}"),
+            None => name,
+        }
+    }
+}
+
+/// Where a dropped file goes: over the library's file of that name, or else `Anywhere`.
+pub fn place_for_drop(listed: &[UserFile], file: &Path) -> MusicPlace {
+    let name = file_name(file).to_lowercase();
+    listed
+        .iter()
+        .find(|f| f.state != FileState::InGame && f.name.to_lowercase() == name)
+        .map_or(MusicPlace::Anywhere, |f| f.place)
+}
+
+/// A file copied into the library.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct AddedFile {
+    pub name: String,
+    pub kind: FileKind,
+    /// A file of that name was already in the library and has been replaced.
+    pub existed: bool,
+    /// The replaced file was linked into the game by the manager.
+    pub was_on: bool,
+}
+
+/// What `Dropbox::add_for_drop` did with a dropped file, or left for the caller to do.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum AddOutcome {
+    /// A new translation, stored in the library and left unticked.
+    TranslationAdded(AddedFile),
+    /// A replaced translation. `relinked` is false while the game was running.
+    TranslationUpdated { file: AddedFile, relinked: bool },
+    /// A new song, switched on in the game straight away.
+    MusicAddedAndOn(AddedFile),
+    /// A new song to switch on once the game closes.
+    MusicAddedWaiting(AddedFile),
+    /// A replaced song that was on, relinked to the new file straight away.
+    MusicUpdatedRelinked(AddedFile),
+    /// A replaced song that was on, to relink to the new file once the game closes.
+    MusicUpdatedWaiting(AddedFile),
+    /// A replaced song that had been left off: still unticked, not switched on again.
+    MusicUpdatedOff(AddedFile),
+}
+
+pub struct Dropbox {
+    place: MusicPlace,
+    library: PathBuf,
+    /// The game's `user-dropbox/`.
+    in_game: PathBuf,
+    journal: PathBuf,
+}
+
+fn refuse(message: impl Into<String>) -> Error {
+    Error::UserFile(message.into())
+}
+
+/// What kind of file `path` is by its extension, if the game accepts it in `user-dropbox/`.
+pub fn kind_of(path: &Path) -> Option<FileKind> {
+    let ext = path.extension()?;
+    if ext.eq_ignore_ascii_case(game::TRANSLATION_EXTENSION) {
+        Some(FileKind::Translation)
+    } else if sound::EXTENSIONS
+        .iter()
+        .any(|music| ext.eq_ignore_ascii_case(music))
+    {
+        Some(FileKind::Music)
+    } else {
+        None
+    }
+}
+
+/// Whether `path` has an extension the game accepts in `user-dropbox/`.
+pub fn is_user_file(path: &Path) -> bool {
+    kind_of(path).is_some()
+}
+
+/// The accepted files directly in `dir`, or none when it doesn't exist yet.
+fn accepted_files(dir: &Path) -> Result<Vec<PathBuf>> {
+    if !dir.is_dir() {
+        return Ok(Vec::new());
+    }
+    let mut found = Vec::new();
+    for entry in fs::read_dir(dir).map_err(Error::io(dir))? {
+        let path = entry.map_err(Error::io(dir))?.path();
+        if path.is_file() && is_user_file(&path) {
+            found.push(path);
+        }
+    }
+    Ok(found)
+}
+
+fn file_name(path: &Path) -> String {
+    path.file_name()
+        .map(|n| n.to_string_lossy().into_owned())
+        .unwrap_or_default()
+}
+
+/// The `Language` line of the header, which sits at the very top of a `.po` file.
+fn language_of(path: &Path) -> String {
+    let mut head = Vec::new();
+    let read = fs::File::open(path).and_then(|f| f.take(4096).read_to_end(&mut head));
+    if read.is_err() {
+        return String::new();
+    }
+    String::from_utf8_lossy(&head)
+        .lines()
+        .find_map(|line| line.trim().strip_prefix("\"Language:"))
+        .map(|v| {
+            v.trim_end_matches('"')
+                .trim_end_matches("\\n")
+                .trim()
+                .to_owned()
+        })
+        .unwrap_or_default()
+}
+
+/// `WAV · 35.6 MB`: the extension in capitals and the file size, read from the directory entry.
+fn music_detail(path: &Path) -> String {
+    let format = path
+        .extension()
+        .map(|e| e.to_string_lossy().to_ascii_uppercase())
+        .unwrap_or_default();
+    let megabytes = fs::metadata(path).map(|m| m.len()).unwrap_or(0) as f64 / (1024.0 * 1024.0);
+    format!("{format} · {megabytes:.1} MB")
+}
+
+fn detail_of(path: &Path, kind: FileKind) -> String {
+    match kind {
+        FileKind::Translation => language_of(path),
+        FileKind::Music => music_detail(path),
+    }
+}
+
+fn kind_from_name(name: &str) -> Option<FileKind> {
+    kind_of(Path::new(name))
+}
+
+fn same_contents(a: &Path, b: &Path) -> Result<bool> {
+    Ok(fs::read(a).map_err(Error::io(a))? == fs::read(b).map_err(Error::io(b))?)
+}
+
+impl Dropbox {
+    pub fn new(library: impl Into<PathBuf>, game_dir: &Path, journal: impl Into<PathBuf>) -> Self {
+        Self {
+            place: MusicPlace::Anywhere,
+            library: library.into(),
+            in_game: game::translations_dir(game_dir),
+            journal: journal.into(),
+        }
+    }
+
+    /// This dropbox, which must be the `Anywhere` one, narrowed to the folder of `place`.
+    pub fn at(self, place: MusicPlace) -> Self {
+        let Some(folder) = place.folder() else {
+            return self;
+        };
+        Self {
+            place,
+            library: self.library.join(folder),
+            in_game: self.in_game.join(folder),
+            journal: self
+                .journal
+                .with_file_name(format!("deployed_music_{folder}.json")),
+        }
+    }
+
+    /// Refuses to change anything through a music folder that is a link to somewhere else.
+    fn check_folders(&self) -> Result<()> {
+        let Some(folder) = self.place.folder() else {
+            return Ok(());
+        };
+        match [&self.library, &self.in_game]
+            .into_iter()
+            .find(|dir| link::is_reparse_or_symlink(dir))
+        {
+            Some(dir) => Err(link::unsafe_path(dir.parent().unwrap_or(dir), folder)),
+            None => Ok(()),
+        }
+    }
+
+    /// The accepted files directly in `dir`. The music folders hold no translations.
+    fn accepted_in(&self, dir: &Path) -> Result<Vec<PathBuf>> {
+        let mut files = accepted_files(dir)?;
+        if self.place != MusicPlace::Anywhere {
+            files.retain(|f| kind_of(f) == Some(FileKind::Music));
+        }
+        Ok(files)
+    }
+
+    pub fn deployment(&self) -> Deployment {
+        Deployment::new(&self.in_game, &self.journal)
+    }
+
+    /// The library folder the manager keeps its copies in.
+    pub fn library(&self) -> &Path {
+        &self.library
+    }
+
+    /// Whether the game's `name` is the link or copy the journal says we made, from the library.
+    fn is_ours(&self, journal: &Journal, name: &str) -> bool {
+        let Ok(dst) = link::child(&self.in_game, name) else {
+            return false;
+        };
+        journal.entries.get(name).is_some_and(|e| {
+            link::is_under(&self.library, &e.src)
+                && e.identity
+                    .as_ref()
+                    .is_some_and(|id| link::verify(e.kind, id, &dst))
+        })
+    }
+
+    /// Every accepted file in the game or the library, by file name.
+    pub fn list(&self) -> Result<Vec<UserFile>> {
+        let journal = self.deployment().load_journal()?;
+        // Keyed by lower case name: Windows file names are case-insensitive.
+        let mut found = BTreeMap::<String, UserFile>::new();
+        let mut add = |name: String, state, path: PathBuf| {
+            if let Some(kind) = kind_from_name(&name) {
+                let detail = detail_of(&path, kind);
+                found
+                    .entry(name.to_lowercase())
+                    .or_insert_with(|| UserFile {
+                        name,
+                        kind,
+                        place: self.place,
+                        detail,
+                        state,
+                        path,
+                    });
+            }
+        };
+        for path in self.accepted_in(&self.in_game)? {
+            let name = file_name(&path);
+            match journal.entries.get(&name) {
+                // Without the library file, the game's is the only one left.
+                Some(entry) if entry.src.is_file() && self.is_ours(&journal, &name) => {
+                    add(name, FileState::Linked, entry.src.clone());
+                }
+                _ => add(name, FileState::InGame, path),
+            }
+        }
+        for path in self.accepted_in(&self.library)? {
+            add(file_name(&path), FileState::Off, path);
+        }
+        Ok(found.into_values().collect())
+    }
+
+    /// Switches a file on or off in the game. The game must not be running.
+    pub fn set(&self, name: &str, on: bool) -> Result<()> {
+        self.check_folders()?;
+        let library = link::child(&self.library, name)?;
+        if on {
+            if link::is_reparse_or_symlink(&library) {
+                return Err(link::unsafe_path(&self.library, name));
+            }
+            if !library.is_file() {
+                // Already in the game, and not from here.
+                return Ok(());
+            }
+            return self.link(name, true);
+        }
+        let journal = self.deployment().load_journal()?;
+        if library.is_file() && self.is_ours(&journal, name) {
+            return self.link(name, false);
+        }
+        self.move_to_library(name)
+    }
+
+    /// Copies a file into the library. A file of the same name is replaced, which is how a newer
+    /// translation or song is installed. Music is checked first, the way the game would take it.
+    pub fn add(&self, file: &Path) -> Result<AddedFile> {
+        self.check_folders()?;
+        if !file.is_file() {
+            return Err(refuse(text::not_a_user_file(&file.display())));
+        }
+        let Some(kind) = kind_of(file) else {
+            return Err(refuse(text::not_a_user_file(&file.display())));
+        };
+        let name = file_name(file);
+        if kind == FileKind::Music
+            && let Err(why) = sound::check_music(file, game::MUSIC_MAX_MEGABYTES)
+        {
+            return Err(refuse(text::sound_refused(&name, &why)));
+        }
+        let dst = link::child(&self.library, &name)?;
+        if link::is_reparse_or_symlink(&dst) {
+            return Err(link::unsafe_path(&self.library, &name));
+        }
+        let existed = dst.is_file();
+        let was_on = existed && self.is_linked(&name)?;
+        if existed && same_contents(file, &dst)? {
+            return Ok(AddedFile {
+                name,
+                kind,
+                existed,
+                was_on,
+            });
+        }
+        fs::create_dir_all(&self.library).map_err(Error::io(&self.library))?;
+        // Through a rename, so the game's hard link keeps the old file until it is relinked.
+        let mut tmp_os = dst.as_os_str().to_os_string();
+        tmp_os.push(".tmp");
+        let tmp = PathBuf::from(tmp_os);
+        link::clear_tmp(&tmp)?;
+        link::create(LinkKind::Copy, file, &tmp)?;
+        if link::is_reparse_or_symlink(&dst) {
+            let _ = fs::remove_file(&tmp);
+            return Err(link::unsafe_path(&self.library, &name));
+        }
+        if let Err(e) = fs::rename(&tmp, &dst) {
+            let _ = fs::remove_file(&tmp);
+            return Err(Error::io(&dst)(e));
+        }
+        Ok(AddedFile {
+            name,
+            kind,
+            existed,
+            was_on,
+        })
+    }
+
+    /// Adds a dropped file and applies the User files rules: translations wait unticked, a new
+    /// song is switched on (now, or once the game closes when `game_running`), and a replaced
+    /// song is relinked only if it was on. The caller switches on a `MusicSwitchOnLater` file
+    /// once the game has closed.
+    pub fn add_for_drop(&self, file: &Path, game_running: bool) -> Result<AddOutcome> {
+        let added = self.add(file)?;
+        match added.kind {
+            FileKind::Translation if !added.existed => Ok(AddOutcome::TranslationAdded(added)),
+            FileKind::Translation => {
+                let relinked = if game_running {
+                    false
+                } else {
+                    self.sync()?;
+                    true
+                };
+                Ok(AddOutcome::TranslationUpdated {
+                    file: added,
+                    relinked,
+                })
+            }
+            FileKind::Music if added.existed && !added.was_on => {
+                Ok(AddOutcome::MusicUpdatedOff(added))
+            }
+            FileKind::Music if added.existed && game_running => {
+                Ok(AddOutcome::MusicUpdatedWaiting(added))
+            }
+            FileKind::Music if added.existed => {
+                self.sync()?;
+                Ok(AddOutcome::MusicUpdatedRelinked(added))
+            }
+            FileKind::Music if game_running => Ok(AddOutcome::MusicAddedWaiting(added)),
+            FileKind::Music => {
+                self.set(&added.name, true)?;
+                Ok(AddOutcome::MusicAddedAndOn(added))
+            }
+        }
+    }
+
+    /// Whether the journal says the game's `name` is our current link to the library file.
+    fn is_linked(&self, name: &str) -> Result<bool> {
+        let library = link::child(&self.library, name)?;
+        let journal = self.deployment().load_journal()?;
+        let linked = self.is_ours(&journal, name)
+            && journal.entries.get(name).is_some_and(|e| e.src == library);
+        Ok(linked)
+    }
+
+    /// Relinks what is switched on, after a library file changed.
+    pub fn sync(&self) -> Result<()> {
+        self.apply(None)
+    }
+
+    /// What `delete` removes: the library file, and the game's file when it isn't our link to it.
+    pub fn files(&self, name: &str) -> Result<Vec<PathBuf>> {
+        let library = link::child(&self.library, name)?;
+        let game = link::child(&self.in_game, name)?;
+        let journal = self.deployment().load_journal()?;
+        let linked = library.is_file() && self.is_ours(&journal, name);
+        Ok([
+            (library.is_file(), library),
+            (game.is_file() && !linked, game),
+        ]
+        .into_iter()
+        .filter_map(|(there, path)| there.then_some(path))
+        .collect())
+    }
+
+    /// Takes a file out of the game and deletes it for good. The game must not be running.
+    pub fn delete(&self, name: &str) -> Result<()> {
+        self.check_folders()?;
+        let game = link::child(&self.in_game, name)?;
+        let files = self.files(name)?;
+        let dep = self.deployment();
+        if self.is_ours(&dep.load_journal()?, name) && !files.contains(&game) {
+            let report = dep.unlink(&BTreeSet::from([name.to_owned()]))?;
+            if let Some((n, why)) = report.refused.iter().chain(&report.failed).next() {
+                return Err(refuse(format!("{n}: {why}")));
+            }
+        }
+        files.iter().try_for_each(|p| link::delete_path(p))
+    }
+
+    /// Moves a song to another folder, in the library and, if it is on, in the game. The game must
+    /// not be running.
+    pub fn move_song(&self, name: &str, to: &Self) -> Result<()> {
+        if self.place == to.place {
+            return Ok(());
+        }
+        self.check_folders()?;
+        to.check_folders()?;
+        let src = link::child(&self.library, name)?;
+        let dst = link::child(&to.library, name)?;
+        if link::is_reparse_or_symlink(&src) {
+            return Err(link::unsafe_path(&self.library, name));
+        }
+        let taken = |path: &Path| fs::symlink_metadata(path).is_ok();
+        if taken(&dst) || taken(&link::child(&to.in_game, name)?) {
+            return Err(refuse(text::song_already_there(name)));
+        }
+        let on = link::child(&self.in_game, name)?.is_file();
+        if on {
+            // Leaves a song that was only in the game in the library.
+            self.set(name, false)?;
+        }
+        let moved = fs::create_dir_all(&to.library).and_then(|()| fs::rename(&src, &dst));
+        if let Err(e) = moved {
+            if on {
+                self.set(name, true)?;
+            }
+            return Err(Error::io(&dst)(e));
+        }
+        if on { to.set(name, true) } else { Ok(()) }
+    }
+
+    fn link(&self, name: &str, on: bool) -> Result<()> {
+        self.apply(Some((name, on)))
+    }
+
+    fn trusted(&self, e: &JournalEntry) -> bool {
+        link::is_under(&self.library, &e.src) && !link::is_reparse_or_symlink(&e.src)
+    }
+
+    fn desired(&self, name: &str, src: PathBuf) -> DesiredLink {
+        DesiredLink {
+            name: name.to_owned(),
+            kind: LinkKind::choose(false, link::same_volume(&src, &self.in_game)),
+            src,
+        }
+    }
+
+    /// Makes every link or copy the journal records that this game folder lacks. A file of the
+    /// same name already there is kept, reported as refused and dropped from the journal. The
+    /// game must not be running.
+    pub fn restore(&self) -> Result<SyncReport> {
+        self.check_folders()?;
+        let dep = self.deployment();
+        let journal = dep.load_journal()?;
+        if journal.entries.is_empty() {
+            return Ok(SyncReport::default());
+        }
+        // First, because a folder that isn't there looks like one on another drive.
+        fs::create_dir_all(&self.in_game).map_err(Error::io(&self.in_game))?;
+        let desired: Vec<DesiredLink> = journal
+            .entries
+            .iter()
+            .filter(|(_, e)| e.src.is_file() && self.trusted(e))
+            .map(|(n, e)| self.desired(n, e.src.clone()))
+            .collect();
+        let missing = journal
+            .entries
+            .iter()
+            .filter(|(_, e)| !e.src.is_file() || !self.trusted(e))
+            .map(|(n, _)| game::entry_id(n).to_owned())
+            .collect();
+        dep.sync_keeping_unreachable(&desired, &missing)
+    }
+
+    /// Brings the game's folder to the files already linked, plus or minus `change`.
+    fn apply(&self, change: Option<(&str, bool)>) -> Result<()> {
+        // First, because a folder that isn't there looks like one on another drive.
+        fs::create_dir_all(&self.in_game).map_err(Error::io(&self.in_game))?;
+        let dep = self.deployment();
+        let journal = dep.load_journal()?;
+        let changed = change.map(|(name, _)| name);
+        let mut desired: Vec<DesiredLink> = journal
+            .entries
+            .iter()
+            .filter(|(n, e)| Some(n.as_str()) != changed && e.src.is_file() && self.trusted(e))
+            .filter(|(n, _)| self.is_ours(&journal, n))
+            .map(|(n, e)| self.desired(n, e.src.clone()))
+            .collect();
+        if let Some((name, true)) = change {
+            let src = link::child(&self.library, name)?;
+            let _ = link::child(&self.in_game, name)?;
+            desired.push(self.desired(name, src));
+        }
+        // A link whose library file is gone, or whose journal source is outside the library, is
+        // left where it is.
+        let orphaned: BTreeSet<String> = journal
+            .entries
+            .iter()
+            .filter(|(n, e)| Some(n.as_str()) != changed && (!e.src.is_file() || !self.trusted(e)))
+            .map(|(n, _)| game::entry_id(n).to_owned())
+            .collect();
+        let report = dep.sync_keeping_unreachable(&desired, &orphaned)?;
+        match report
+            .apply
+            .refused
+            .iter()
+            .chain(&report.apply.failed)
+            .find(|(n, _)| Some(n.as_str()) == changed)
+        {
+            Some((n, why)) => Err(refuse(format!("{n}: {why}"))),
+            None => Ok(()),
+        }
+    }
+
+    /// Switching off a file we did not put in the game: it is moved to the library, never deleted.
+    fn move_to_library(&self, name: &str) -> Result<()> {
+        let src = link::child(&self.in_game, name)?;
+        if link::is_reparse_or_symlink(&src) {
+            return Err(link::unsafe_path(&self.in_game, name));
+        }
+        if !src.is_file() {
+            return Ok(());
+        }
+        let dst = link::child(&self.library, name)?;
+        if link::is_reparse_or_symlink(&dst) {
+            return Err(link::unsafe_path(&self.library, name));
+        }
+        if dst.is_file() {
+            if !same_contents(&src, &dst)? {
+                return Err(refuse(text::file_in_both(name)));
+            }
+        } else {
+            fs::create_dir_all(&self.library).map_err(Error::io(&self.library))?;
+            link::create(LinkKind::Copy, &src, &dst)?;
+        }
+        fs::remove_file(&src).map_err(Error::io(&src))
+    }
+}
+
+/// `path` without the leading `prefix`, comparing names case-insensitively the way Windows does.
+fn strip_prefix_ci(path: &Path, prefix: &Path) -> Option<PathBuf> {
+    let path: Vec<_> = path.components().collect();
+    let prefix: Vec<_> = prefix.components().collect();
+    if prefix.len() > path.len() {
+        return None;
+    }
+    let same = prefix.iter().zip(&path).all(|(a, b)| {
+        a.as_os_str()
+            .to_string_lossy()
+            .eq_ignore_ascii_case(&b.as_os_str().to_string_lossy())
+    });
+    same.then(|| path[prefix.len()..].iter().collect())
+}
+
+/// First start after the separate folders became one: renames the old default `localizations\`
+/// library folder to `user_dropbox\` and points the journal's sources at the new place. Does
+/// nothing when the old folder is not there or the new one already exists.
+pub fn carry_over_library(old: &Path, new: &Path, journal_path: &Path) -> Result<bool> {
+    if !old.is_dir() || new.exists() {
+        return Ok(false);
+    }
+    fs::rename(old, new).map_err(Error::io(new))?;
+    let mut journal: Journal = config::load(journal_path)?;
+    let mut changed = false;
+    for entry in journal.entries.values_mut() {
+        if let Some(rest) = strip_prefix_ci(&entry.src, old) {
+            entry.src = new.join(rest);
+            changed = true;
+        }
+    }
+    if changed {
+        config::save(journal_path, &journal)?;
+    }
+    Ok(true)
+}

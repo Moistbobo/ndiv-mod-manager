@@ -4,12 +4,15 @@
 use crate::text;
 use std::cmp::Reverse;
 use std::fs;
+use std::io::{Cursor, Read, Seek};
 use std::path::{Path, PathBuf};
 
+use crate::archive;
+use crate::bounded;
 use crate::error::{Error, Result};
 use crate::game;
-use crate::link::{copy_dir, delete_path};
-use crate::manifest::ModManifest;
+use crate::link::{self, LinkKind};
+use crate::manifest::{MAX_MANIFEST_BYTES, ModManifest};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ModKind {
@@ -41,18 +44,20 @@ impl StoreMod {
     pub fn list_files(&self) -> Result<Vec<String>> {
         match self.kind {
             ModKind::Zip => {
-                let mut zip = open_zip(&self.path)?;
+                let mut zip = archive::open(&self.path)?;
                 let mut out = Vec::new();
                 for i in 0..zip.len() {
                     let entry = zip.by_index_raw(i).map_err(|source| Error::Zip {
                         path: self.path.clone(),
                         source,
                     })?;
-                    if !entry.is_dir() {
-                        let name = entry.name().map_err(|source| Error::Zip {
-                            path: self.path.clone(),
-                            source,
-                        })?;
+                    if !entry.is_file() {
+                        continue;
+                    }
+                    let Ok(name) = entry.name() else {
+                        continue;
+                    };
+                    if archive::is_safe_name(&name) {
                         out.push(name.into_owned());
                     }
                 }
@@ -70,23 +75,19 @@ impl StoreMod {
 fn walk(dir: &Path, prefix: &str, out: &mut Vec<String>) -> Result<()> {
     for entry in fs::read_dir(dir).map_err(Error::io(dir))? {
         let entry = entry.map_err(Error::io(dir))?;
-        let ty = entry.file_type().map_err(Error::io(entry.path()))?;
+        let path = entry.path();
+        if link::is_reparse_or_symlink(&path) {
+            continue;
+        }
+        let ty = entry.file_type().map_err(Error::io(&path))?;
         let rel = format!("{prefix}{}", entry.file_name().to_string_lossy());
         if ty.is_dir() {
-            walk(&entry.path(), &format!("{rel}/"), out)?;
+            walk(&path, &format!("{rel}/"), out)?;
         } else if ty.is_file() {
             out.push(rel);
         }
     }
     Ok(())
-}
-
-fn open_zip(path: &Path) -> Result<zip::ZipArchive<fs::File>> {
-    let file = fs::File::open(path).map_err(Error::io(path))?;
-    zip::ZipArchive::new(file).map_err(|source| Error::Zip {
-        path: path.to_path_buf(),
-        source,
-    })
 }
 
 /// Reads and validates mod.json from a folder or a zip.
@@ -95,12 +96,25 @@ pub fn read_manifest(path: &Path) -> Result<(ModManifest, ModKind)> {
         path: path.to_path_buf(),
         reason: reason.into(),
     };
+    let max_bytes = MAX_MANIFEST_BYTES as u64;
     if path.is_dir() {
         let file = path.join(game::MANIFEST_FILE);
         if !file.is_file() {
             return Err(not_a_mod(text::no_mod_json_folder()));
         }
-        let bytes = fs::read(&file).map_err(Error::io(&file))?;
+        let bytes = bounded::read_file(&file, max_bytes).map_err(|source| {
+            if bounded::is_too_large(&source) {
+                Error::TooLarge {
+                    path: file.clone(),
+                    max_bytes,
+                }
+            } else {
+                Error::Io {
+                    path: file.clone(),
+                    source,
+                }
+            }
+        })?;
         return Ok((ModManifest::parse(&bytes)?, ModKind::Folder));
     }
     let is_zip = path
@@ -109,13 +123,46 @@ pub fn read_manifest(path: &Path) -> Result<(ModManifest, ModKind)> {
     if !path.is_file() || !is_zip {
         return Err(not_a_mod(text::expected_zip()));
     }
-    let mut zip = open_zip(path)?;
+    let file = fs::File::open(path).map_err(Error::io(path))?;
+    Ok((manifest_from_zip(file, path)?, ModKind::Zip))
+}
+
+fn manifest_from_zip<R: Read + Seek>(reader: R, path: &Path) -> Result<ModManifest> {
+    let max_bytes = MAX_MANIFEST_BYTES as u64;
+    let mut zip = archive::open_reader(reader, path)?;
     let mut entry = zip
         .by_name(game::MANIFEST_FILE)
-        .map_err(|_| not_a_mod(text::no_mod_json_zip()))?;
-    let mut bytes = Vec::new();
-    std::io::Read::read_to_end(&mut entry, &mut bytes).map_err(Error::io(path))?;
-    Ok((ModManifest::parse(&bytes)?, ModKind::Zip))
+        .map_err(|_| Error::NotAMod {
+            path: path.to_path_buf(),
+            reason: text::no_mod_json_zip().into(),
+        })?;
+    let bytes = match archive::read_entry(&mut entry, max_bytes) {
+        Ok(bytes) => bytes,
+        Err(archive::ReadError::TooBig { .. }) => {
+            return Err(Error::TooLarge {
+                path: path.to_path_buf(),
+                max_bytes,
+            });
+        }
+        Err(archive::ReadError::NotAFile) => {
+            return Err(Error::NotAMod {
+                path: path.to_path_buf(),
+                reason: text::no_mod_json_zip().into(),
+            });
+        }
+        Err(archive::ReadError::Io(source)) => {
+            return Err(Error::Io {
+                path: path.to_path_buf(),
+                source,
+            });
+        }
+    };
+    ModManifest::parse(&bytes)
+}
+
+/// Reads and validates mod.json from zip bytes.
+pub fn parse_zip_manifest(bytes: &[u8]) -> Result<ModManifest> {
+    manifest_from_zip(Cursor::new(bytes), Path::new("<zip bytes>"))
 }
 
 /// `0.10.0` is newer than `0.9`, and `1` equals `1.0`. A part counts its leading digits.
@@ -197,13 +244,14 @@ impl Store {
 
     /// Deletes the mod's own file or folder from the store, for good.
     pub fn delete(&self, m: &StoreMod) -> Result<()> {
-        if m.path.parent() != Some(self.root.as_path()) {
+        let name = m.path.file_name().and_then(|n| n.to_str());
+        if m.path.parent() != Some(self.root.as_path()) || !name.is_some_and(link::is_plain_name) {
             return Err(Error::NotAMod {
                 path: m.path.clone(),
                 reason: text::not_in_the_mods_folder().into(),
             });
         }
-        delete_path(&m.path)
+        link::delete_path(&m.path)
     }
 
     /// Validates `src` (a .zip or a folder with mod.json) and copies it into the store under its
@@ -212,25 +260,23 @@ impl Store {
         let (manifest, kind) = read_manifest(src)?;
         // A source such as `..` has no name of its own.
         let name = src.file_name().map_or_else(
-            || game::entry_name(&manifest.id, kind == ModKind::Zip).into(),
-            ToOwned::to_owned,
+            || game::entry_name(&manifest.id, kind == ModKind::Zip),
+            |n| n.to_string_lossy().into_owned(),
         );
+        let path = link::child(&self.root, &name)?;
         let m = StoreMod {
-            path: self.root.join(name),
+            path,
             manifest,
             kind,
         };
         let listed = self.scan()?.mods;
-        if m.path.exists() || listed.iter().any(|x| x.manifest.id == m.manifest.id) {
+        if fs::symlink_metadata(&m.path).is_ok()
+            || listed.iter().any(|x| x.manifest.id == m.manifest.id)
+        {
             return Err(Error::AlreadyInStore(m.manifest.id));
         }
         fs::create_dir_all(&self.root).map_err(Error::io(&self.root))?;
-        match kind {
-            ModKind::Zip => fs::copy(src, &m.path)
-                .map(|_| ())
-                .map_err(Error::io(&m.path))?,
-            ModKind::Folder => copy_dir(src, &m.path)?,
-        }
+        link::create(LinkKind::Copy, src, &m.path)?;
         Ok(m)
     }
 }
@@ -263,6 +309,8 @@ pub(crate) mod testutil {
 
 #[cfg(test)]
 mod tests {
+    use std::io::Write;
+
     use super::testutil::make_zip;
     use super::*;
 
@@ -302,6 +350,45 @@ mod tests {
             scan.mods[1].list_files().unwrap(),
             vec!["data/b.json".to_string(), "mod.json".to_string()]
         );
+    }
+
+    #[test]
+    fn oversized_or_truncated_manifests_are_refused_without_panicking() {
+        let t = tempfile::tempdir().unwrap();
+        let big = vec![b' '; MAX_MANIFEST_BYTES + 1];
+
+        let folder = t.path().join("bigfolder");
+        fs::create_dir_all(&folder).unwrap();
+        fs::write(folder.join("mod.json"), &big).unwrap();
+        assert!(matches!(
+            read_manifest(&folder),
+            Err(Error::TooLarge { max_bytes, .. }) if max_bytes == MAX_MANIFEST_BYTES as u64
+        ));
+
+        let cut = t.path().join("cut");
+        fs::create_dir_all(&cut).unwrap();
+        fs::write(cut.join("mod.json"), br#"{"id":"a","name":"A""#).unwrap();
+        assert!(matches!(read_manifest(&cut), Err(Error::Manifest(_))));
+
+        let write_zip = |path: &Path, body: &[u8]| {
+            let mut z = zip::ZipWriter::new(fs::File::create(path).unwrap());
+            z.start_file("mod.json", zip::write::SimpleFileOptions::default())
+                .unwrap();
+            std::io::Write::write_all(&mut z, body).unwrap();
+            z.finish().unwrap();
+        };
+        let big_zip = t.path().join("big.zip");
+        write_zip(&big_zip, &big);
+        assert!(matches!(
+            read_manifest(&big_zip),
+            Err(Error::TooLarge { max_bytes, .. }) if max_bytes == MAX_MANIFEST_BYTES as u64
+        ));
+        let cut_zip = t.path().join("cut.zip");
+        write_zip(&cut_zip, br#"{"id":"#);
+
+        let scan = Store::new(t.path()).scan().unwrap();
+        assert!(scan.mods.is_empty());
+        assert_eq!(scan.problems.len(), 4);
     }
 
     #[test]
@@ -358,6 +445,61 @@ mod tests {
         assert!(scan.problems.is_empty());
         assert_eq!(scan.mods[0].path, root.join("right-0.5.0.zip"));
         assert_eq!(scan.mods[0].entry_name(), "right.zip");
+    }
+
+    #[test]
+    fn parse_zip_manifest_reads_manifest_bytes() {
+        let t = tempfile::tempdir().unwrap();
+        let path = t.path().join("m.zip");
+        make_zip(&path, "alpha", &["data/a.json"]);
+        let bytes = fs::read(&path).unwrap();
+        assert_eq!(parse_zip_manifest(&bytes).unwrap().id, "alpha");
+
+        assert!(matches!(
+            parse_zip_manifest(b"not a zip"),
+            Err(Error::Zip { .. })
+        ));
+        assert!(matches!(
+            parse_zip_manifest(&bytes[..bytes.len() / 2]),
+            Err(Error::Zip { .. })
+        ));
+        let mut empty = Cursor::new(Vec::new());
+        {
+            let mut z = zip::ZipWriter::new(&mut empty);
+            z.start_file("other.txt", zip::write::SimpleFileOptions::default())
+                .unwrap();
+            z.write_all(b"{}").unwrap();
+            z.finish().unwrap();
+        }
+        assert!(matches!(
+            parse_zip_manifest(empty.get_ref()),
+            Err(Error::NotAMod { .. })
+        ));
+
+        let mut not_file = Cursor::new(Vec::new());
+        {
+            let mut z = zip::ZipWriter::new(&mut not_file);
+            z.add_directory("mod.json", zip::write::SimpleFileOptions::default())
+                .unwrap();
+            z.finish().unwrap();
+        }
+        assert!(matches!(
+            parse_zip_manifest(not_file.get_ref()),
+            Err(Error::NotAMod { .. })
+        ));
+
+        let mut oversized = Cursor::new(Vec::new());
+        {
+            let mut z = zip::ZipWriter::new(&mut oversized);
+            z.start_file("mod.json", zip::write::SimpleFileOptions::default())
+                .unwrap();
+            z.write_all(&vec![b' '; MAX_MANIFEST_BYTES + 1]).unwrap();
+            z.finish().unwrap();
+        }
+        assert!(matches!(
+            parse_zip_manifest(oversized.get_ref()),
+            Err(Error::TooLarge { max_bytes, .. }) if max_bytes == MAX_MANIFEST_BYTES as u64
+        ));
     }
 
     #[test]

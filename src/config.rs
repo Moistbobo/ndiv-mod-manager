@@ -9,8 +9,12 @@ use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
+use crate::bounded;
 use crate::error::{Error, Result};
 use crate::text::Lang;
+
+/// The largest config-family JSON file the manager reads.
+pub const MAX_CONFIG_BYTES: u64 = 16 * 1024 * 1024;
 
 /// A JSON file with a `"version"` field. Bump `VERSION` and extend `migrate` to change a format.
 pub trait Versioned: Serialize + DeserializeOwned + Default {
@@ -25,13 +29,19 @@ pub trait Versioned: Serialize + DeserializeOwned + Default {
 
 /// A missing file gives the default; an unknown future version is an error, never a guess.
 pub fn load<T: Versioned>(path: &Path) -> Result<T> {
-    let bytes = match fs::read(path) {
+    let bytes = match bounded::read_file(path, MAX_CONFIG_BYTES) {
         Ok(b) => b,
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(T::default()),
-        Err(e) => {
+        Err(e) if bounded::is_too_large(&e) => {
+            return Err(Error::TooLarge {
+                path: path.to_path_buf(),
+                max_bytes: MAX_CONFIG_BYTES,
+            });
+        }
+        Err(source) => {
             return Err(Error::Io {
                 path: path.to_path_buf(),
-                source: e,
+                source,
             });
         }
     };
@@ -78,14 +88,18 @@ pub fn save<T: Versioned>(path: &Path, value: &T) -> Result<()> {
 pub struct Config {
     pub version: u32,
     pub game_dir: Option<PathBuf>,
+    /// The game folder the pilot and user file links were made in. While it differs from
+    /// `game_dir`, those links still have to be restored into the new folder.
+    pub linked_game_dir: Option<PathBuf>,
     /// Folder the mods are read from (`<id>.zip` or `<id>/`). Unset means `AppPaths::store`.
     /// Added after config.json version 1 shipped: an older file without it loads as `None`
     /// through `#[serde(default)]`, which is the previous behaviour, so no version bump.
     pub mods_source: Option<PathBuf>,
     /// Folder the custom pilots are read from. Unset means `AppPaths::pilots`.
     pub pilots_source: Option<PathBuf>,
-    /// Folder the `.po` translations are read from. Unset means `AppPaths::localizations`.
-    pub localizations_source: Option<PathBuf>,
+    /// Folder the `.po` translations and music are read from. Unset means `AppPaths::user_dropbox`.
+    /// It became the one folder for both in version 2; version 1 called it `localizations_source`.
+    pub user_dropbox_source: Option<PathBuf>,
     /// The ticked mods from before there were profiles. Read once, to make the first profile.
     #[serde(skip_serializing_if = "BTreeSet::is_empty")]
     pub enabled: BTreeSet<String>,
@@ -96,6 +110,8 @@ pub struct Config {
     pub theme: ThemeChoice,
     /// The mod editor shows and takes fire rates in rounds a minute, not a second.
     pub rpm: bool,
+    /// The Mod Editor is hidden until the player unlocks it from the version text in the settings.
+    pub mod_editor: bool,
     /// What the window is written in.
     pub language: LanguageChoice,
 }
@@ -121,6 +137,15 @@ pub enum LanguageChoice {
     ZhHant,
     Ja,
     Ko,
+    Es,
+    Ru,
+    PtBr,
+    El,
+    De,
+    Fr,
+    FrCa,
+    Pl,
+    Uk,
 }
 
 impl LanguageChoice {
@@ -132,6 +157,15 @@ impl LanguageChoice {
             Self::ZhHant => Lang::ZhHant,
             Self::Ja => Lang::Ja,
             Self::Ko => Lang::Ko,
+            Self::Es => Lang::Es,
+            Self::Ru => Lang::Ru,
+            Self::PtBr => Lang::PtBr,
+            Self::El => Lang::El,
+            Self::De => Lang::De,
+            Self::Fr => Lang::Fr,
+            Self::FrCa => Lang::FrCa,
+            Self::Pl => Lang::Pl,
+            Self::Uk => Lang::Uk,
         }
     }
 }
@@ -141,20 +175,36 @@ impl Default for Config {
         Self {
             version: Config::VERSION,
             game_dir: None,
+            linked_game_dir: None,
             mods_source: None,
             pilots_source: None,
-            localizations_source: None,
+            user_dropbox_source: None,
             enabled: BTreeSet::new(),
             external_install_acknowledged_for: None,
             theme: ThemeChoice::System,
             rpm: false,
+            mod_editor: false,
             language: LanguageChoice::System,
         }
     }
 }
 
 impl Versioned for Config {
-    const VERSION: u32 = 1;
+    const VERSION: u32 = 2;
+
+    /// Version 1 had `localizations_source`, the translations folder alone. It becomes the User
+    /// Dropbox folder: a folder already chosen stays the one in use.
+    fn migrate(from: u32, mut value: Value) -> Result<Value> {
+        if from < 2
+            && let Some(old) = value
+                .as_object_mut()
+                .and_then(|object| object.remove("localizations_source"))
+            && !old.is_null()
+        {
+            value["user_dropbox_source"] = old;
+        }
+        Ok(value)
+    }
 }
 
 impl Config {
@@ -165,10 +215,11 @@ impl Config {
             .unwrap_or_else(|| paths.store.clone())
     }
 
-    pub fn localizations_dir(&self, paths: &AppPaths) -> PathBuf {
-        self.localizations_source
+    /// The User Dropbox folder: translations and music, read from here and dropped files copied here.
+    pub fn user_dropbox_dir(&self, paths: &AppPaths) -> PathBuf {
+        self.user_dropbox_source
             .clone()
-            .unwrap_or_else(|| paths.localizations.clone())
+            .unwrap_or_else(|| paths.user_dropbox.clone())
     }
 
     pub fn pilots_dir(&self, paths: &AppPaths) -> PathBuf {
@@ -188,8 +239,11 @@ pub struct AppPaths {
     pub store: PathBuf,
     pub pilots: PathBuf,
     pub pilot_journal: PathBuf,
-    pub localizations: PathBuf,
-    pub localization_journal: PathBuf,
+    /// The User Dropbox folder: translations and music.
+    pub user_dropbox: PathBuf,
+    /// The journal for links in the game's `user-dropbox/`. The file name is the one translations
+    /// used before music joined them; it holds both kinds now.
+    pub dropbox_journal: PathBuf,
     /// What the mod editor keeps to restore an item file.
     pub edit_backups: PathBuf,
     pub log: PathBuf,
@@ -205,8 +259,8 @@ impl AppPaths {
             store: dir.join("store"),
             pilots: dir.join("custom_pilots"),
             pilot_journal: dir.join("deployed_pilots.json"),
-            localizations: dir.join("localizations"),
-            localization_journal: dir.join("deployed_localizations.json"),
+            user_dropbox: dir.join("user_dropbox"),
+            dropbox_journal: dir.join("deployed_localizations.json"),
             log: dir.join("ndiv_mod_manager.log"),
             edit_backups: dir.join("edit_backups"),
         }
@@ -226,7 +280,47 @@ mod tests {
         c.enabled.insert("mk57".into());
         save(&p, &c).unwrap();
         assert_eq!(load::<Config>(&p).unwrap(), c);
-        assert!(fs::read_to_string(&p).unwrap().contains("\"version\": 1"));
+        assert!(fs::read_to_string(&p).unwrap().contains("\"version\": 2"));
+    }
+
+    #[test]
+    fn version_one_localizations_folder_becomes_the_user_dropbox_folder() {
+        let t = tempfile::tempdir().unwrap();
+        let p = t.path().join("config.json");
+        fs::write(
+            &p,
+            r#"{"version": 1, "enabled": [], "localizations_source": "D:\\translations"}"#,
+        )
+        .unwrap();
+        let c = load::<Config>(&p).unwrap();
+        assert_eq!(
+            c.user_dropbox_source,
+            Some(PathBuf::from(r"D:\translations"))
+        );
+        assert_eq!(
+            c.user_dropbox_dir(&AppPaths::in_dir(t.path())),
+            PathBuf::from(r"D:\translations")
+        );
+
+        fs::write(
+            &p,
+            r#"{"version": 1, "enabled": [], "localizations_source": null}"#,
+        )
+        .unwrap();
+        let c = load::<Config>(&p).unwrap();
+        assert_eq!(c.user_dropbox_source, None);
+        assert_eq!(
+            c.user_dropbox_dir(&AppPaths::in_dir(t.path())),
+            t.path().join("user_dropbox")
+        );
+
+        let mut c = load::<Config>(&p).unwrap();
+        c.user_dropbox_source = Some(PathBuf::from(r"E:\music and more"));
+        save(&p, &c).unwrap();
+        let written = fs::read_to_string(&p).unwrap();
+        assert!(written.contains("\"user_dropbox_source\""));
+        assert!(!written.contains("localizations_source"));
+        assert_eq!(load::<Config>(&p).unwrap(), c);
     }
 
     #[test]
@@ -289,9 +383,34 @@ mod tests {
             load::<Config>(&p),
             Err(Error::FutureVersion {
                 found: 99,
-                supported: 1,
+                supported: 2,
                 ..
             })
+        ));
+    }
+
+    #[test]
+    fn truncated_oversized_and_deeply_nested_configs_are_refused() {
+        let t = tempfile::tempdir().unwrap();
+        let p = t.path().join("config.json");
+
+        fs::write(&p, r#"{"version":1,"enabled":["#).unwrap();
+        assert!(matches!(load::<Config>(&p), Err(Error::Json { .. })));
+
+        let deep = format!(
+            r#"{{"version":1,"x":{}{}}}"#,
+            "[".repeat(1000),
+            "]".repeat(1000)
+        );
+        fs::write(&p, deep).unwrap();
+        assert!(matches!(load::<Config>(&p), Err(Error::Json { .. })));
+
+        let big = fs::File::create(&p).unwrap();
+        big.set_len(MAX_CONFIG_BYTES + 1).unwrap();
+        drop(big);
+        assert!(matches!(
+            load::<Config>(&p),
+            Err(Error::TooLarge { max_bytes, .. }) if max_bytes == MAX_CONFIG_BYTES
         ));
     }
 

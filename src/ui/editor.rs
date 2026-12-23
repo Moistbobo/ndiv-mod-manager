@@ -472,13 +472,16 @@ impl EditorPane {
 
 const ROW_LABEL_W: f32 = 120.0;
 const VALUE_W: f32 = 76.0;
+/// The least room kept after a stat's value, for what it "uses" and its Reset button.
 const NOTE_W: f32 = 136.0;
+const SLIDER_MIN_W: f32 = 80.0;
 const POINT_W: f32 = 64.0;
 /// The Positioning card is built but hidden: in 0.7.8 testing, changing the hold points did not
 /// give the result the kit describes. Turn this on to try again with a later game version.
 const SHOW_POSITIONING: bool = false;
 const SOUND_NAME_CHARS: usize = 11;
-/// A gun's cards go side by side from this width; under it, each column would crush its sliders.
+/// A gun's cards go side by side from this width, or a wider one if their rows need it; under it,
+/// each column would crush its sliders.
 const TWO_COLUMNS_FROM: f32 = 900.0;
 /// Wider than this, the sliders only get harder to use.
 const PAGE_MAX_W: f32 = 1400.0;
@@ -740,7 +743,10 @@ fn gun_cards(
     has_model: bool,
     actions: &mut Vec<Action>,
 ) {
-    if ui.available_width() < TWO_COLUMNS_FROM {
+    // A card's margins, then a row: the label, the slider, the value, the note and three gaps.
+    let column = 28.0 + ROW_LABEL_W + SLIDER_MIN_W + VALUE_W + note_width(ui) + 24.0;
+    let both = 2.0 * column + ui.spacing().item_spacing.x;
+    if ui.available_width() < TWO_COLUMNS_FROM.max(both) {
         firing_cards(ui, &mut open.doc, rpm, limits, actions);
         feel_cards(ui, open, limits, playing, has_model, actions);
         return;
@@ -818,7 +824,7 @@ fn bar(
         .resizable(false)
         .frame(frame)
         .show(ui, |ui| {
-            ui.horizontal(|ui| {
+            let fits = ui.horizontal(|ui| {
                 if widgets::primary_button(ui, text::save(), dirty)
                     .on_hover_text(text::save_item_hover())
                     .clicked()
@@ -838,31 +844,65 @@ fn bar(
                 {
                     actions.push(Action::ShowModel(!model_shown));
                 }
-                ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                    let edited = matches!(open.backup, Backup::Edited { .. });
-                    if ui
-                        .add_enabled(
-                            edited || open.dirty(),
-                            egui::Button::new(text::overwrite_defaults()),
-                        )
-                        .on_hover_text(text::overwrite_hover())
-                        .clicked()
-                    {
-                        actions.push(Action::AskOverwrite);
-                    }
-                    if ui
-                        .add_enabled(edited, egui::Button::new(text::restore()))
-                        .on_hover_text(text::restore_hover())
-                        .clicked()
-                    {
-                        actions.push(Action::AskRestore);
-                    }
-                    if edited {
-                        ui.label(RichText::new(text::edited_by_you()).color(pal.dim));
-                    }
-                });
+                let fits = ui.available_width() >= restore_buttons_width(ui, open);
+                if fits {
+                    restore_buttons(ui, open, actions);
+                }
+                fits
             });
+            // Long languages need a second row.
+            if !fits.inner {
+                ui.horizontal(|ui| restore_buttons(ui, open, actions));
+            }
         });
+}
+
+/// The width `restore_buttons` takes.
+fn restore_buttons_width(ui: &egui::Ui, open: &Open) -> f32 {
+    let font = egui::TextStyle::Button.resolve(ui.style());
+    let width = |label: &str| {
+        let galley =
+            ui.painter()
+                .layout_no_wrap(label.to_owned(), font.clone(), egui::Color32::WHITE);
+        galley.size().x
+    };
+    let spacing = ui.spacing();
+    let padding = spacing.button_padding.x * 2.0;
+    let buttons = width(text::overwrite_defaults()) + width(text::restore()) + padding * 2.0;
+    let note = if matches!(open.backup, Backup::Edited { .. }) {
+        width(text::edited_by_you()) + spacing.item_spacing.x
+    } else {
+        0.0
+    };
+    buttons + spacing.item_spacing.x + note
+}
+
+/// Restore original and Overwrite defaults, against the right edge.
+fn restore_buttons(ui: &mut egui::Ui, open: &Open, actions: &mut Vec<Action>) {
+    let pal = Palette::of(ui);
+    ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+        let edited = matches!(open.backup, Backup::Edited { .. });
+        if ui
+            .add_enabled(
+                edited || open.dirty(),
+                egui::Button::new(text::overwrite_defaults()),
+            )
+            .on_hover_text(text::overwrite_hover())
+            .clicked()
+        {
+            actions.push(Action::AskOverwrite);
+        }
+        if ui
+            .add_enabled(edited, egui::Button::new(text::restore()))
+            .on_hover_text(text::restore_hover())
+            .clicked()
+        {
+            actions.push(Action::AskRestore);
+        }
+        if edited {
+            ui.label(RichText::new(text::edited_by_you()).color(pal.dim));
+        }
+    });
 }
 
 /// The "are you sure" dialog for Restore original and Overwrite defaults; Escape or a click
@@ -947,7 +987,8 @@ fn card(ui: &mut egui::Ui, title: &str, contents: impl FnOnce(&mut egui::Ui)) {
             let fill = ui.visuals().panel_fill;
             ui.visuals_mut().text_edit_bg_color = Some(fill);
             ui.visuals_mut().widgets.inactive.bg_fill = pal.line;
-            caps_label(ui, title);
+            // The cards sit in justified columns, which would space out a title that wraps.
+            ui.vertical(|ui| caps_label(ui, title));
             contents(ui);
         });
 }
@@ -1064,15 +1105,44 @@ fn score_card(ui: &mut egui::Ui, doc: &Document, kind: Kind, limits: Option<&Lim
 
 fn row_label(ui: &mut egui::Ui, text: &str, help: &str) {
     let pal = Palette::of(ui);
-    let (rect, resp) = ui.allocate_exact_size(vec2(ROW_LABEL_W, 20.0), egui::Sense::hover());
-    ui.painter().text(
-        rect.left_center(),
-        Align2::LEFT_CENTER,
-        text,
-        FontId::proportional(13.0),
-        pal.text,
+    column_label(ui, text, 13.0, pal.text, 0.0).on_hover_text(help);
+}
+
+/// Text in the label column of the stat rows. A long one takes a second line.
+fn column_label(
+    ui: &mut egui::Ui,
+    text: &str,
+    size: f32,
+    color: egui::Color32,
+    indent: f32,
+) -> egui::Response {
+    let galley = ui.painter().layout(
+        text.to_owned(),
+        FontId::proportional(size),
+        color,
+        ROW_LABEL_W - indent,
     );
-    resp.on_hover_text(help);
+    let height = galley.size().y.max(20.0);
+    let (rect, resp) = ui.allocate_exact_size(vec2(ROW_LABEL_W, height), egui::Sense::hover());
+    let top = rect.center().y - galley.size().y / 2.0;
+    ui.painter()
+        .galley(egui::pos2(rect.left() + indent, top), galley, color);
+    resp
+}
+
+/// The room to keep after a stat's value. Some languages need more than `NOTE_W` for the widest
+/// "uses" note and the Reset button.
+fn note_width(ui: &egui::Ui) -> f32 {
+    let width = |text: String, size: f32| {
+        let font = FontId::proportional(size);
+        let galley = ui
+            .painter()
+            .layout_no_wrap(text, font, egui::Color32::WHITE);
+        galley.size().x
+    };
+    let button = egui::TextStyle::Button.resolve(ui.style()).size;
+    let reset = width(text::reset().to_owned(), button) + 2.0 * ui.spacing().button_padding.x;
+    (width(text::uses("5000"), 12.0) + ui.spacing().item_spacing.x + reset).max(NOTE_W)
 }
 
 /// The end of a row: a Reset button when the file sets the value, else "default".
@@ -1160,7 +1230,8 @@ fn stat_row(
     );
     ui.horizontal(|ui| {
         row_label(ui, (spec.label)(), &help);
-        ui.spacing_mut().slider_width = (ui.available_width() - VALUE_W - NOTE_W - 24.0).max(80.0);
+        ui.spacing_mut().slider_width =
+            (ui.available_width() - VALUE_W - note_width(ui) - 24.0).max(SLIDER_MIN_W);
         let slider = egui::Slider::new(&mut value, range.clone())
             .show_value(false)
             .trailing_fill(true)
@@ -1222,7 +1293,8 @@ fn unchecked_row(ui: &mut egui::Ui, doc: &mut Document, spec: &StatSpec, unit: U
         row_label(ui, (spec.label)(), help);
         let mut value = set.map_or(0.0, |v| v * unit.scale);
         let speed = (value * 0.01).max(0.1f64.powi(spec.decimals.into()));
-        ui.spacing_mut().slider_width = (ui.available_width() - VALUE_W - NOTE_W - 24.0).max(80.0);
+        ui.spacing_mut().slider_width =
+            (ui.available_width() - VALUE_W - note_width(ui) - 24.0).max(SLIDER_MIN_W);
         let (min, max) = spec.slider;
         let slider = egui::Slider::new(&mut value, min * unit.scale..=max * unit.scale)
             .show_value(false)
@@ -1279,15 +1351,7 @@ fn unit_switch(ui: &mut egui::Ui, rpm: bool, actions: &mut Vec<Action>) {
     let pal = Palette::of(ui);
     let help = text::input_unit_hover();
     ui.horizontal(|ui| {
-        let (rect, resp) = ui.allocate_exact_size(vec2(ROW_LABEL_W, 20.0), egui::Sense::hover());
-        ui.painter().text(
-            rect.left_center() + vec2(12.0, 0.0),
-            Align2::LEFT_CENTER,
-            text::input_unit(),
-            FontId::proportional(12.0),
-            pal.dim,
-        );
-        resp.on_hover_text(help);
+        column_label(ui, text::input_unit(), 12.0, pal.dim, 12.0).on_hover_text(help);
         if let Some(choice) = either_or(ui, rpm, [text::per_second(), "RPM"]) {
             actions.push(Action::SetRpm(choice));
         }
@@ -1877,5 +1941,121 @@ mod tests {
         calibre_page(&ctx, &second_item, false, &mut second, 2.1, vec![undo]);
         assert_eq!(first, "57");
         assert_eq!(second, "", "the second item took the first item's calibre");
+    }
+
+    use ndiv_mod_manager::config::AppPaths;
+
+    /// The kit's wording, with every stat capped low so that a high value says what is used.
+    fn limits() -> Limits {
+        let mut readme = String::from(
+            "(32 characters at most)\n\
+             charges (0-20), \"plates\" style only\n\
+             two-handed guns: 1 to 4 zoom levels, 2 to 30 (Z steps through)\n\
+             A gun's numbers (\"stats\"). Give only the ones you want.\n",
+        );
+        for spec in ndiv_mod_manager::equipment::STATS {
+            readme.push_str(&format!("  {} 0 - 5000 1 1 words\n", spec.key));
+        }
+        readme.push_str(
+            "Pellets x rate can't be more than 40 a second for one gun.\n\
+             by name: bang ...\n\
+             An .ogg, .wav or .mp3 up to 4 MB works.\n",
+        );
+        Limits::parse(&readme, None).unwrap()
+    }
+
+    /// The language is one setting for the whole process, so this runs in a process of its own.
+    #[test]
+    fn a_guns_two_columns_keep_apart_in_every_language() {
+        const ALONE: &str = "NDIV_LAYOUT_ALONE";
+        const NAME: &str = "ui::editor::tests::a_guns_two_columns_keep_apart_in_every_language";
+        if std::env::var_os(ALONE).is_none() {
+            let status = std::process::Command::new(std::env::current_exe().unwrap())
+                .args(["--exact", NAME, "--nocapture"])
+                .env(ALONE, "1")
+                .status()
+                .unwrap();
+            assert!(status.success(), "see the output above");
+            return;
+        }
+
+        let tmp = tempfile::tempdir().unwrap();
+        let dir = tmp.path().join("store").join("m");
+        std::fs::create_dir_all(dir.join("data/equipment/guns")).unwrap();
+        std::fs::write(
+            dir.join("mod.json"),
+            r#"{"id":"m","name":"M","version":"1"}"#,
+        )
+        .unwrap();
+        // Values over what the game uses, so that every note and Reset button shows.
+        std::fs::write(
+            dir.join("data/equipment/guns/g.json"),
+            r#"{"name":"G","stats":{"rate":1000,"dmg":1000,"mag":1000000,"pellets":18,"spread":0.01}}"#,
+        )
+        .unwrap();
+        let mut app = App::new(AppPaths::in_dir(tmp.path()), tmp.path());
+        app.limits = Some(limits());
+        let backups = app.backups();
+        app.editor.select(
+            ItemRef {
+                mod_id: "m".into(),
+                kind: Kind::Gun,
+                rel: "data/equipment/guns/g.json".into(),
+            },
+            &app.mods,
+            &backups,
+        );
+
+        let mut broken = Vec::new();
+        for lang in text::Lang::ALL {
+            text::set_lang(lang);
+            // The window's narrowest page with two columns, the usual one, and the widest.
+            for width in [TWO_COLUMNS_FROM + 40.0, 1280.0, 1600.0] {
+                let ctx = egui::Context::default();
+                crate::ui::fonts::install(&ctx, lang);
+                crate::ui::theme::install(&ctx);
+                let mut shapes = Vec::new();
+                for _ in 0..3 {
+                    let input = egui::RawInput {
+                        screen_rect: Some(egui::Rect::from_min_size(
+                            egui::Pos2::ZERO,
+                            vec2(width, 1000.0),
+                        )),
+                        ..Default::default()
+                    };
+                    let mut output = ctx.run_ui(input, |ui| {
+                        page(&mut app, ui, &mut Vec::new());
+                    });
+                    output.textures_delta.clear();
+                    shapes = output.shapes;
+                }
+                let cards: Vec<egui::Rect> = shapes
+                    .iter()
+                    .filter_map(|c| match &c.shape {
+                        egui::epaint::Shape::Rect(r)
+                            if r.stroke.width == 1.0 && r.rect.width() > 300.0 =>
+                        {
+                            // Only what is seen: cards scroll under the save bar.
+                            Some(r.rect.intersect(c.clip_rect))
+                        }
+                        _ => None,
+                    })
+                    .collect();
+                // Two cards that share a row of pixels and each other's width have run together.
+                let overlap = cards.iter().enumerate().any(|(i, a)| {
+                    cards[i + 1..].iter().any(|b| {
+                        let both = a.intersect(*b);
+                        both.width() > 1.0
+                            && both.height() > 1.0
+                            && !a.contains_rect(*b)
+                            && !b.contains_rect(*a)
+                    })
+                });
+                if overlap {
+                    broken.push(format!("{lang:?} at {width}"));
+                }
+            }
+        }
+        assert!(broken.is_empty(), "columns overlap: {broken:?}");
     }
 }

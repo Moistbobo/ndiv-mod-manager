@@ -12,7 +12,8 @@ use ndiv_mod_manager::equipment::{
 use ndiv_mod_manager::limits::{Limits, StatLimit};
 use ndiv_mod_manager::model::Source;
 use ndiv_mod_manager::score::score;
-use ndiv_mod_manager::store::{Store, StoreMod};
+use ndiv_mod_manager::sound;
+use ndiv_mod_manager::store::{ModKind, Store, StoreMod};
 
 const GUN: &str = "data/equipment/guns/g.json";
 const ORIGINAL: &[u8] = br#"{"name":"G","points":{"muzzle":[0,1.5,-18.98]},"future":{"x":1},"stats":{"rate":20,"dmg":8.0}}"#;
@@ -75,6 +76,55 @@ fn with_rate(bytes: &[u8], rate: f64) -> Vec<u8> {
     let mut doc = Document::parse(bytes).unwrap();
     doc.set_stat(&STATS[0], Some(rate));
     doc.to_bytes()
+}
+
+#[test]
+fn truncated_and_oversized_item_files_are_refused_without_panicking() {
+    for bad in [
+        &br#"{"name":"G","stats":{"rate":"#[..],
+        &b"[]"[..],
+        &br#"{"name":"G""#[..],
+    ] {
+        assert!(
+            Document::parse(bad).is_err(),
+            "{}",
+            String::from_utf8_lossy(bad)
+        );
+    }
+    let deep = format!(r#"{{"x":{}{}}}"#, "[".repeat(1000), "]".repeat(1000));
+    assert!(Document::parse(deep.as_bytes()).is_err());
+
+    let big = vec![b' '; equipment::MAX_ITEM_BYTES as usize + 1];
+    assert!(Document::parse(&big).is_err());
+
+    let f = fixture();
+    let (folder, _) = f.get("foldermod");
+    fs::write(folder.path.join(GUN), &big).unwrap();
+    assert!(matches!(
+        equipment::read(&folder, GUN),
+        Err(Error::TooLarge { max_bytes, .. }) if max_bytes == equipment::MAX_ITEM_BYTES
+    ));
+
+    let (base, _) = f.get("zipmod");
+    let path = f.tmp.path().join("bigitem.zip");
+    let mut z = zip::ZipWriter::new(fs::File::create(&path).unwrap());
+    let opts = zip::write::SimpleFileOptions::default();
+    let manifest = manifest("bigitem");
+    for (name, bytes) in [("mod.json", manifest.as_bytes()), (GUN, &big[..])] {
+        z.start_file(name, opts).unwrap();
+        z.write_all(bytes).unwrap();
+    }
+    z.finish().unwrap();
+    let m = StoreMod {
+        manifest: base.manifest,
+        kind: ModKind::Zip,
+        path,
+    };
+    assert!(matches!(
+        equipment::read(&m, GUN),
+        Err(Error::TooLarge { max_bytes, .. }) if max_bytes == equipment::MAX_ITEM_BYTES
+    ));
+    assert_eq!(equipment::items(&m).unwrap().len(), 1);
 }
 
 #[test]
@@ -428,7 +478,14 @@ fn a_model_is_found_in_the_mod_then_in_the_modding_kit() {
         assert!(own.file().starts_with(&m.path), "{id}: {own:?}");
         let games = find("res://assets/base.glb").unwrap();
         assert_eq!(games, Source::File(kit.join("base.glb")));
-        for none in ["", "res://assets/missing.glb", "res://../base.glb"] {
+        for none in [
+            "",
+            "res://assets/missing.glb",
+            "res://../base.glb",
+            "res:///assets/base.glb",
+            "res://C:/base.glb",
+            "res://assets\\..\\base.glb",
+        ] {
             assert_eq!(find(none), None, "{id}: {none}");
         }
     }
@@ -444,17 +501,47 @@ fn a_sound_is_read_from_the_unsaved_picks_then_the_mod_then_the_kit() {
     for id in ["zipmod", "foldermod"] {
         let (m, item) = f.get(id);
         let pending = PendingSounds::from([(item.rel.clone(), Rc::new(b"picked".to_vec()))]);
-        let find =
-            |sound: &str, pending| equipment::sound_bytes(&m, sound, pending, Some(&game)).unwrap();
+        let find = |sound: &str, pending| {
+            equipment::sound_bytes(&m, sound, pending, Some(&game), None).unwrap()
+        };
         let own = format!("res://{}", item.rel);
         let saved = PendingSounds::new();
         assert_eq!(find(&own, &pending), Some(b"picked".to_vec()));
         assert_eq!(find(&own, &saved), Some(ORIGINAL.to_vec()));
         let games = find("res://audio/base.wav", &pending);
         assert_eq!(games, Some(b"kit".to_vec()));
-        for none in ["ac57", "res://audio/missing.wav", "res://../base.wav"] {
+        for none in [
+            "ac57",
+            "res://audio/missing.wav",
+            "res://../base.wav",
+            "res:///audio/base.wav",
+            "res://C:/audio/base.wav",
+            "res://audio\\..\\base.wav",
+        ] {
             assert_eq!(find(none, &pending), None, "{id}: {none}");
         }
+    }
+}
+
+#[test]
+fn an_oversized_sound_in_the_mod_or_picks_is_refused_before_it_is_read() {
+    let f = fixture();
+    for id in ["zipmod", "foldermod"] {
+        let (m, _) = f.get(id);
+        let rel = format!("res://{GUN}");
+        let pending = PendingSounds::from([(GUN.to_owned(), Rc::new(b"one".to_vec()))]);
+        assert!(matches!(
+            equipment::sound_bytes(&m, &rel, &pending, None, Some(0)),
+            Err(Error::UserFile(why)) if why == sound::too_big_message(3, Some(0))
+        ));
+        assert!(matches!(
+            equipment::sound_bytes(&m, &rel, &none(), None, Some(0)),
+            Err(Error::UserFile(_))
+        ));
+        assert_eq!(
+            equipment::sound_bytes(&m, &rel, &pending, None, None).unwrap(),
+            Some(b"one".to_vec())
+        );
     }
 }
 
@@ -633,4 +720,259 @@ fn calibre_is_a_number_for_digits_and_text_otherwise() {
     assert_eq!(doc.calibre().as_deref(), Some(".50 CALI"));
     doc.set_calibre("");
     assert_eq!(doc.to_bytes(), original.to_bytes());
+}
+
+#[cfg(unix)]
+fn symlink_file(src: &Path, dst: &Path) -> std::io::Result<()> {
+    std::os::unix::fs::symlink(src, dst)
+}
+
+#[cfg(windows)]
+fn symlink_file(src: &Path, dst: &Path) -> std::io::Result<()> {
+    std::os::windows::fs::symlink_file(src, dst)
+}
+
+#[test]
+fn a_zip_entry_with_a_backslash_traversal_is_not_listed_or_readable() {
+    let tmp = tempfile::tempdir().unwrap();
+    let store_dir = tmp.path().join("store");
+    fs::create_dir_all(&store_dir).unwrap();
+    let zip_path = store_dir.join("evil.zip");
+    let mut z = zip::ZipWriter::new(fs::File::create(&zip_path).unwrap());
+    let opts = zip::write::SimpleFileOptions::default();
+    for (name, bytes) in [
+        ("mod.json", manifest("evil").as_bytes()),
+        ("data/equipment/guns/g.json", ORIGINAL),
+        (
+            "data/equipment/guns/..\\..\\evil.json",
+            br#"{"name":"EVIL"}"# as &[u8],
+        ),
+    ] {
+        z.start_file(name, opts).unwrap();
+        z.write_all(bytes).unwrap();
+    }
+    z.finish().unwrap();
+    let store = Store::new(&store_dir);
+    let m = store
+        .scan()
+        .unwrap()
+        .mods
+        .into_iter()
+        .find(|m| m.manifest.id == "evil")
+        .unwrap();
+    let found = equipment::items(&m).unwrap();
+    assert_eq!(found.len(), 1);
+    assert_eq!(found[0].rel, GUN);
+
+    let evil_rel = "data/equipment/guns/..\\..\\evil.json";
+    let err = equipment::read(&m, evil_rel).unwrap_err();
+    assert!(matches!(err, Error::UnsafePath { .. }), "{err}");
+
+    let backups = Backups::new(tmp.path().join("backups"));
+    let crafted = ItemRef {
+        mod_id: "evil".into(),
+        kind: Kind::Gun,
+        rel: evil_rel.into(),
+    };
+    let err = backups
+        .save(&m, &crafted, ORIGINAL, &with_rate(ORIGINAL, 2.0), &none())
+        .unwrap_err();
+    assert!(matches!(err, Error::UnsafePath { .. }), "{err}");
+    assert!(!tmp.path().join("evil.json").exists());
+    assert_eq!(equipment::read(&m, GUN).unwrap(), ORIGINAL);
+}
+
+#[test]
+fn folder_read_refuses_relative_paths_that_escape() {
+    let f = fixture();
+    let (m, _) = f.get("foldermod");
+    for rel in [
+        "../mod.json",
+        "/etc/passwd",
+        "C:\\outside.json",
+        "data/../../x.json",
+        "data\\\\x.json",
+    ] {
+        let err = equipment::read(&m, rel).unwrap_err();
+        assert!(matches!(err, Error::UnsafePath { .. }), "{rel}: {err}");
+    }
+}
+
+#[test]
+fn a_junction_inside_a_folder_mod_is_not_followed_for_items_reads_or_saves() {
+    let f = fixture();
+    let outside = f.tmp.path().join("outside");
+    fs::create_dir_all(outside.join("g")).unwrap();
+    fs::write(outside.join("g/g.json"), r#"{"name":"OUTSIDE"}"#).unwrap();
+    let folder = f.store.root().join("foldermod");
+    fs::remove_dir_all(folder.join("data")).unwrap();
+    junction::create(&outside, folder.join("data")).unwrap();
+    let m = f
+        .store
+        .scan()
+        .unwrap()
+        .mods
+        .into_iter()
+        .find(|m| m.manifest.id == "foldermod")
+        .unwrap();
+    assert!(equipment::items(&m).unwrap().is_empty());
+    let item = ItemRef {
+        mod_id: "foldermod".into(),
+        kind: Kind::Gun,
+        rel: GUN.into(),
+    };
+    let err = f
+        .backups
+        .save(&m, &item, ORIGINAL, &with_rate(ORIGINAL, 9.0), &none())
+        .unwrap_err();
+    assert!(matches!(err, Error::UnsafePath { .. }), "{err}");
+    assert_eq!(
+        fs::read_to_string(outside.join("g/g.json")).unwrap(),
+        r#"{"name":"OUTSIDE"}"#
+    );
+}
+
+#[test]
+fn a_junction_at_the_guns_folder_is_not_followed() {
+    let f = fixture();
+    let outside = f.tmp.path().join("outside_guns");
+    fs::create_dir_all(&outside).unwrap();
+    fs::write(outside.join("g.json"), r#"{"name":"OUTSIDE"}"#).unwrap();
+    let guns = f.store.root().join("foldermod/data/equipment/guns");
+    fs::remove_dir_all(&guns).unwrap();
+    junction::create(&outside, &guns).unwrap();
+    let m = f
+        .store
+        .scan()
+        .unwrap()
+        .mods
+        .into_iter()
+        .find(|m| m.manifest.id == "foldermod")
+        .unwrap();
+    assert!(equipment::items(&m).unwrap().is_empty());
+    let err = equipment::read(&m, GUN).unwrap_err();
+    assert!(matches!(err, Error::UnsafePath { .. }), "{err}");
+    assert_eq!(
+        fs::read_to_string(outside.join("g.json")).unwrap(),
+        r#"{"name":"OUTSIDE"}"#
+    );
+}
+
+#[test]
+fn store_walk_skips_outside_files_behind_a_junction() {
+    let f = fixture();
+    let outside = f.tmp.path().join("outside_store");
+    fs::create_dir_all(outside.join("nested")).unwrap();
+    fs::write(outside.join("nested/secret.json"), "secret").unwrap();
+    let folder = f.store.root().join("foldermod");
+    junction::create(&outside, folder.join("data/outside")).unwrap();
+    let m = f
+        .store
+        .scan()
+        .unwrap()
+        .mods
+        .into_iter()
+        .find(|m| m.manifest.id == "foldermod")
+        .unwrap();
+    let files = m.list_files().unwrap();
+    assert!(
+        !files.iter().any(|p| p.contains("secret.json")),
+        "{files:?}"
+    );
+    assert!(files.contains(&GUN.to_string()), "{files:?}");
+    assert_eq!(
+        fs::read_to_string(outside.join("nested/secret.json")).unwrap(),
+        "secret"
+    );
+}
+
+#[test]
+fn backup_writes_and_deletes_never_pass_through_a_junction() {
+    let f = fixture();
+    let (m, item) = f.get("foldermod");
+    let outside = f.tmp.path().join("outside_backups");
+    fs::create_dir_all(outside.join("data/equipment/guns")).unwrap();
+    fs::write(
+        outside.join("data/equipment/guns/g.json.orig"),
+        "outside orig",
+    )
+    .unwrap();
+    fs::write(outside.join("mod.json.orig"), "outside mod orig").unwrap();
+
+    let backups_root = f.tmp.path().join("backups_junction");
+    fs::create_dir_all(&backups_root).unwrap();
+    junction::create(&outside, backups_root.join("foldermod")).unwrap();
+    let backups = Backups::new(&backups_root);
+    let edited = with_rate(ORIGINAL, 21.0);
+    assert!(backups.save(&m, &item, ORIGINAL, &edited, &none()).is_err());
+    assert!(backups.make_default(&item).is_err());
+    assert!(backups.set_author(&m, "Someone").is_err());
+    assert_eq!(
+        fs::read_to_string(outside.join("data/equipment/guns/g.json.orig")).unwrap(),
+        "outside orig"
+    );
+    assert_eq!(
+        fs::read_to_string(outside.join("mod.json.orig")).unwrap(),
+        "outside mod orig"
+    );
+    assert_eq!(equipment::read(&m, GUN).unwrap(), ORIGINAL);
+
+    let root_link = f.tmp.path().join("backups_root_link");
+    junction::create(&outside, &root_link).unwrap();
+    let backups = Backups::new(&root_link);
+    assert!(backups.save(&m, &item, ORIGINAL, &edited, &none()).is_err());
+    assert!(backups.make_default(&item).is_err());
+    assert!(backups.set_author(&m, "Someone").is_err());
+    assert_eq!(
+        fs::read_to_string(outside.join("data/equipment/guns/g.json.orig")).unwrap(),
+        "outside orig"
+    );
+    assert_eq!(
+        fs::read_to_string(outside.join("mod.json.orig")).unwrap(),
+        "outside mod orig"
+    );
+}
+
+#[test]
+fn a_link_at_a_tmp_target_is_refused_and_outside_stays() {
+    let f = fixture();
+    let outside = f.tmp.path().join("outside_target");
+    fs::write(&outside, "outside sentinel").unwrap();
+    for id in ["foldermod", "zipmod"] {
+        let (m, item) = f.get(id);
+        let target = if m.is_dir() {
+            m.path.join(GUN)
+        } else {
+            m.path.clone()
+        };
+        let mut tmp_os = target.as_os_str().to_os_string();
+        tmp_os.push(".tmp");
+        let tmp = std::path::PathBuf::from(tmp_os);
+        symlink_file(&outside, &tmp).unwrap();
+        let edited = with_rate(ORIGINAL, 33.0);
+        let err = f
+            .backups
+            .save(&m, &item, ORIGINAL, &edited, &none())
+            .unwrap_err();
+        assert!(matches!(err, Error::UnsafePath { .. }), "{id}: {err}");
+        assert_eq!(fs::read_to_string(&outside).unwrap(), "outside sentinel");
+        assert_eq!(equipment::read(&m, GUN).unwrap(), ORIGINAL);
+        fs::remove_file(&tmp).unwrap();
+    }
+}
+
+#[test]
+fn unsafe_pending_sound_paths_are_not_written() {
+    let f = fixture();
+    let (m, item) = f.get("foldermod");
+    let mut doc = Document::parse(ORIGINAL).unwrap();
+    doc.set_sound("fire", "res://../escaped.wav");
+    let edited = doc.to_bytes();
+    let picked = PendingSounds::from([("../escaped.wav".to_string(), Rc::new(b"bad".to_vec()))]);
+    f.backups
+        .save(&m, &item, ORIGINAL, &edited, &picked)
+        .unwrap();
+    assert!(!f.tmp.path().join("escaped.wav").exists());
+    assert!(!f.store.root().join("escaped.wav").exists());
+    assert_eq!(equipment::read(&m, GUN).unwrap(), edited);
 }

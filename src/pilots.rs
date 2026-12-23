@@ -9,6 +9,7 @@
 //! time they are switched on. Which character a pilot replaces is set in the game, and this module
 //! never touches that record.
 
+use crate::bounded;
 use crate::text;
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
@@ -17,7 +18,7 @@ use std::path::{Path, PathBuf};
 use serde::Serialize;
 use serde_json::{Map, Value};
 
-use crate::deploy::{Deployment, DesiredLink, Journal};
+use crate::deploy::{Deployment, DesiredLink, Journal, JournalEntry, SyncReport};
 use crate::error::{Error, Result};
 use crate::game;
 use crate::link::{self, LinkKind};
@@ -78,8 +79,23 @@ impl Pilot {
     }
 }
 
+/// The largest pilot record the manager reads.
+pub const MAX_RECORD_BYTES: u64 = 256 * 1024;
+
 fn read_record(path: &Path) -> Result<Map<String, Value>> {
-    let bytes = fs::read(path).map_err(Error::io(path))?;
+    let bytes = bounded::read_file(path, MAX_RECORD_BYTES).map_err(|source| {
+        if bounded::is_too_large(&source) {
+            Error::TooLarge {
+                path: path.to_path_buf(),
+                max_bytes: MAX_RECORD_BYTES,
+            }
+        } else {
+            Error::Io {
+                path: path.to_path_buf(),
+                source,
+            }
+        }
+    })?;
     serde_json::from_slice(&bytes).map_err(|source| Error::Json {
         path: path.to_path_buf(),
         source,
@@ -96,9 +112,34 @@ fn write_record(path: &Path, record: &Map<String, Value>) -> Result<()> {
             path: path.to_path_buf(),
             source,
         })?;
+    if link::is_reparse_or_symlink(path) {
+        return Err(link::unsafe_path(
+            path.parent().unwrap_or(path),
+            &file_name(path),
+        ));
+    }
     let tmp = path.with_extension("json.tmp");
-    fs::write(&tmp, json).map_err(Error::io(&tmp))?;
-    fs::rename(&tmp, path).map_err(Error::io(path))
+    link::clear_tmp(&tmp)?;
+    link::write_new_file(&tmp, &json)?;
+    let result = fs::rename(&tmp, path).map_err(Error::io(path));
+    if result.is_err() {
+        let _ = fs::remove_file(&tmp);
+    }
+    result
+}
+
+/// Creates the pilot record at `path` when it is absent, refusing a link or reparse point there.
+fn ensure_record(path: &Path, name: &str) -> Result<()> {
+    match fs::symlink_metadata(path) {
+        Ok(meta) if meta.file_type().is_symlink() || link::is_reparse_or_symlink(path) => Err(
+            link::unsafe_path(path.parent().unwrap_or(path), &file_name(path)),
+        ),
+        Ok(_) => Ok(()),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
+            link::write_new_file(path, game::new_pilot_record(name).as_bytes())
+        }
+        Err(e) => Err(Error::io(path)(e)),
+    }
 }
 
 pub struct Pilots {
@@ -152,7 +193,7 @@ fn format_of(dir: &Path) -> String {
 }
 
 fn is_junction(path: &Path) -> bool {
-    junction::exists(path).unwrap_or(false)
+    crate::link::junction_exists(path)
 }
 
 impl Pilots {
@@ -172,7 +213,8 @@ impl Pilots {
         Ok(entries(&self.library)?
             .into_iter()
             .filter(|p| {
-                p.is_file()
+                !link::is_reparse_or_symlink(p)
+                    && p.is_file()
                     && model_extension(p).is_some()
                     && p.file_stem()
                         .is_some_and(|s| s.to_string_lossy().eq_ignore_ascii_case(name))
@@ -195,20 +237,29 @@ impl Pilots {
         };
         for path in entries(&self.in_game)? {
             let name = file_name(&path);
-            let ours = journal.entries.get(&name).filter(|_| is_junction(&path));
-            if let Some(entry) = ours {
-                add(
-                    name,
-                    format_of(&path),
-                    PilotState::Linked,
-                    entry.src.clone(),
-                );
-            } else if path.is_dir() && model_in(&path).is_some() {
+            if link::is_reparse_or_symlink(&path) {
+                if is_junction(&path)
+                    && let Some(entry) = journal.entries.get(&name)
+                    && link::is_under(&self.library, &entry.src)
+                {
+                    add(
+                        name,
+                        format_of(&path),
+                        PilotState::Linked,
+                        entry.src.clone(),
+                    );
+                }
+                continue;
+            }
+            if path.is_dir() && model_in(&path).is_some() {
                 add(name, format_of(&path), PilotState::InGame, path);
             }
         }
         let library = entries(&self.library)?;
-        for path in library.iter().filter(|p| model_in(p).is_some()) {
+        for path in library
+            .iter()
+            .filter(|p| !link::is_reparse_or_symlink(p) && model_in(p).is_some())
+        {
             add(
                 file_name(path),
                 format_of(path),
@@ -216,9 +267,14 @@ impl Pilots {
                 path.clone(),
             );
         }
-        for path in library.iter().filter(|p| p.is_file()) {
+        for path in library.iter().filter(|p| {
+            !link::is_reparse_or_symlink(p) && p.is_file() && model_extension(p).is_some()
+        }) {
             if let (Some(ext), Some(stem)) = (model_extension(path), path.file_stem()) {
                 let name = stem.to_string_lossy().into_owned();
+                if !link::is_plain_name(&name) {
+                    continue;
+                }
                 add(
                     name,
                     ext.to_ascii_uppercase(),
@@ -232,6 +288,7 @@ impl Pilots {
 
     /// Switches a pilot on or off in the game. The game must not be running.
     pub fn set(&self, name: &str, on: bool) -> Result<()> {
+        let _ = link::child(&self.library, name)?;
         if on {
             self.wrap(name)?;
             return self.link(name, true);
@@ -244,26 +301,42 @@ impl Pilots {
 
     /// Copies a model file into the library.
     pub fn add(&self, model: &Path) -> Result<String> {
-        if model_extension(model).is_none() {
+        if model_extension(model).is_none() || !model.is_file() {
             return Err(refuse(text::not_a_glb(&model.display())));
         }
-        let dst = self.library.join(file_name(model));
         let name = model
             .file_stem()
             .map(|s| s.to_string_lossy().into_owned())
             .unwrap_or_default();
-        if dst.exists() || self.library.join(&name).exists() {
+        if !link::is_plain_name(&name) {
+            return Err(link::unsafe_path(&self.library, &name));
+        }
+        let dst_name = file_name(model);
+        let dst = link::child(&self.library, &dst_name)?;
+        let folder = link::child(&self.library, &name)?;
+        if fs::symlink_metadata(&dst).is_ok() || fs::symlink_metadata(&folder).is_ok() {
             return Err(refuse(text::already_in_pilots(&name)));
         }
         fs::create_dir_all(&self.library).map_err(Error::io(&self.library))?;
-        fs::copy(model, &dst).map_err(Error::io(&dst))?;
+        link::create(LinkKind::Copy, model, &dst)?;
         Ok(name)
     }
 
     /// Makes `library/<name>/` a pilot folder, moving in a loose model if there is one. A loose
     /// model beside an existing folder is a newer build, and replaces the folder's model.
     fn wrap(&self, name: &str) -> Result<()> {
-        let folder = self.library.join(name);
+        let folder = link::child(&self.library, name)?;
+        match fs::symlink_metadata(&folder) {
+            Ok(meta) if meta.file_type().is_symlink() || link::is_reparse_or_symlink(&folder) => {
+                return Err(link::unsafe_path(&self.library, name));
+            }
+            Ok(meta) if !meta.is_dir() => {
+                return Err(link::unsafe_path(&self.library, name));
+            }
+            Ok(_) => {}
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
+            Err(e) => return Err(Error::io(&folder)(e)),
+        }
         let loose = self.loose_models(name)?;
         let model = match loose.as_slice() {
             [] => None,
@@ -273,29 +346,31 @@ impl Pilots {
             }
         };
         if let Some(model) = model {
-            let target = folder.join(file_name(model));
+            let model_name = file_name(model);
+            let target = link::child(&folder, &model_name)?;
             if let Some(old) = model_in(&folder)
                 && model_extension(&old) != model_extension(model)
             {
                 return Err(refuse(text::in_the_way(&old.display(), &model.display())));
             }
-            fs::create_dir_all(&folder).map_err(Error::io(&folder))?;
+            link::ensure_dir(&self.library, name)?;
+            if link::is_reparse_or_symlink(&target) {
+                return Err(link::unsafe_path(&folder, &model_name));
+            }
             fs::rename(model, &target).map_err(Error::io(&target))?;
         }
         if model_in(&folder).is_none() {
             return Err(refuse(text::no_model_for(name)));
         }
-        let record = folder.join(game::PILOT_RECORD);
-        if !record.exists() {
-            fs::write(&record, game::new_pilot_record(name)).map_err(Error::io(&record))?;
-        }
-        Ok(())
+        let record = link::confined_rel(&folder, game::PILOT_RECORD)?;
+        ensure_record(&record, name)
     }
 
     /// Everything on disk that makes a pilot of this name, which is what `delete` removes. Any
     /// one of them left behind would keep the pilot in the list. A junction the manager made is
     /// not in it, but the folder it points to is.
     pub fn files(&self, name: &str) -> Result<Vec<PathBuf>> {
+        let _ = link::child(&self.library, name)?;
         let wanted = name.to_lowercase();
         let journal = self.deployment().load_journal()?;
         // Keyed by lower case path, so a folder reached two ways is listed once.
@@ -312,14 +387,22 @@ impl Pilots {
                 let Some(ours) = journal.entries.get(&entry) else {
                     return Err(refuse(text::foreign_link(&entry)));
                 };
+                if !link::is_under(&self.library, &ours.src) {
+                    return Err(refuse(text::foreign_link(&entry)));
+                }
                 if ours.src.exists() {
                     add(ours.src.clone());
                 }
+            } else if link::is_reparse_or_symlink(&path) {
+                continue;
             } else if path.is_dir() {
                 add(path);
             }
         }
         for path in entries(&self.library)? {
+            if link::is_reparse_or_symlink(&path) {
+                continue;
+            }
             let folder = path.is_dir() && file_name(&path).to_lowercase() == wanted;
             let loose = path.is_file()
                 && model_extension(&path).is_some()
@@ -336,6 +419,7 @@ impl Pilots {
     /// Takes a pilot out of the game and deletes its files for good. The game must not be
     /// running.
     pub fn delete(&self, name: &str) -> Result<()> {
+        let _ = link::child(&self.library, name)?;
         let files = self.files(name)?;
         let dep = self.deployment();
         let linked: BTreeSet<String> = dep
@@ -354,6 +438,7 @@ impl Pilots {
     /// Changes only the background in the pilot's record. A loose model is wrapped into a folder
     /// first, as when it is switched on.
     pub fn set_background(&self, name: &str, text: &str) -> Result<()> {
+        let _ = link::child(&self.library, name)?;
         let pilot = self
             .list()?
             .into_iter()
@@ -361,41 +446,81 @@ impl Pilots {
             .ok_or_else(|| refuse(text::no_longer_there(name)))?;
         let folder = if pilot.path.is_file() {
             self.wrap(&pilot.name)?;
-            self.library.join(&pilot.name)
+            link::ensure_dir(&self.library, &pilot.name)?
         } else {
             pilot.path
         };
-        let path = folder.join(game::PILOT_RECORD);
-        if !path.exists() {
-            fs::write(&path, game::new_pilot_record(&pilot.name)).map_err(Error::io(&path))?;
+        if link::is_reparse_or_symlink(&folder)
+            || !folder.is_dir()
+            || !(link::is_under(&self.library, &folder) || link::is_under(&self.in_game, &folder))
+        {
+            return Err(link::unsafe_path(&self.library, &pilot.name));
         }
+        let path = link::confined_rel(&folder, game::PILOT_RECORD)?;
+        ensure_record(&path, &pilot.name)?;
         let mut record = read_record(&path)?;
         record.insert("background".into(), text.into());
         write_record(&path, &record)
     }
 
-    /// Adds or removes one junction, keeping the others this manager made.
-    fn link(&self, name: &str, on: bool) -> Result<()> {
-        let dep = self.deployment();
-        let journal: Journal = dep.load_journal()?;
-        let mut desired: Vec<DesiredLink> = journal
-            .entries
-            .iter()
-            .filter(|(n, e)| n.as_str() != name && e.src.is_dir())
+    /// The junctions the journal records, but for `except`, and the ids of the entries whose
+    /// source is not to be trusted.
+    fn recorded(
+        &self,
+        journal: &Journal,
+        except: Option<&str>,
+    ) -> (Vec<DesiredLink>, BTreeSet<String>) {
+        let trusted = |e: &JournalEntry| {
+            link::is_under(&self.library, &e.src) && !link::is_reparse_or_symlink(&e.src)
+        };
+        let others = || {
+            journal
+                .entries
+                .iter()
+                .filter(|(n, _)| Some(n.as_str()) != except)
+        };
+        let desired = others()
+            .filter(|(_, e)| e.src.is_dir() && trusted(e))
             .map(|(n, e)| DesiredLink {
                 name: n.clone(),
                 src: e.src.clone(),
                 kind: LinkKind::Junction,
             })
             .collect();
+        let missing = others()
+            .filter(|(_, e)| !trusted(e))
+            .map(|(n, _)| game::entry_id(n).to_owned())
+            .collect();
+        (desired, missing)
+    }
+
+    /// Makes every junction the journal records that this game folder lacks. A pilot of the same
+    /// name already there is kept, reported as refused and dropped from the journal. The game
+    /// must not be running.
+    pub fn restore(&self) -> Result<SyncReport> {
+        let dep = self.deployment();
+        let journal = dep.load_journal()?;
+        if journal.entries.is_empty() {
+            return Ok(SyncReport::default());
+        }
+        let (desired, missing) = self.recorded(&journal, None);
+        dep.sync_keeping_unreachable(&desired, &missing)
+    }
+
+    /// Adds or removes one junction, keeping the others this manager made.
+    fn link(&self, name: &str, on: bool) -> Result<()> {
+        let _ = link::child(&self.library, name)?;
+        let dep = self.deployment();
+        let journal: Journal = dep.load_journal()?;
+        let (mut desired, missing) = self.recorded(&journal, Some(name));
         if on {
             desired.push(DesiredLink {
                 name: name.into(),
-                src: self.library.join(name),
+                src: link::child(&self.library, name)?,
                 kind: LinkKind::Junction,
             });
         }
-        let report = dep.sync(&desired, &BTreeSet::new())?;
+        let report = dep.sync_keeping_unreachable(&desired, &missing)?;
         match report
             .apply
             .refused
@@ -410,22 +535,25 @@ impl Pilots {
 
     /// Switching off a pilot the game added: its folder is moved to the library, never deleted.
     fn move_to_library(&self, name: &str) -> Result<()> {
-        let src = self.in_game.join(name);
-        if is_junction(&src) {
+        let src = link::child(&self.in_game, name)?;
+        let dst = link::child(&self.library, name)?;
+        if is_junction(&src) || link::is_reparse_or_symlink(&src) {
             return Err(refuse(text::foreign_link(name)));
         }
         if !src.is_dir() {
             return Ok(());
         }
-        let dst = self.library.join(name);
-        if dst.exists() {
+        if link::is_reparse_or_symlink(&dst) {
+            return Err(link::unsafe_path(&self.library, name));
+        }
+        if fs::symlink_metadata(&dst).is_ok() {
             return Err(refuse(text::in_both(name)));
         }
         fs::create_dir_all(&self.library).map_err(Error::io(&self.library))?;
         if fs::rename(&src, &dst).is_err() {
             // Another drive. The original goes only once the whole copy is there.
             link::copy_dir(&src, &dst)?;
-            fs::remove_dir_all(&src).map_err(Error::io(&src))?;
+            link::delete_path(&src)?;
         }
         Ok(())
     }

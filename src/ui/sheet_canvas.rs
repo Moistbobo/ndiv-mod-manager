@@ -317,7 +317,17 @@ fn font_stack(mono: bool) -> Vec<FontVec> {
             "YuGothM.ttc",
             "malgun.ttf",
         ],
-        Lang::ZhHans | Lang::En => &[
+        Lang::ZhHans
+        | Lang::En
+        | Lang::Es
+        | Lang::Ru
+        | Lang::PtBr
+        | Lang::El
+        | Lang::De
+        | Lang::Fr
+        | Lang::FrCa
+        | Lang::Pl
+        | Lang::Uk => &[
             "msyh.ttc",
             "simsun.ttc",
             "msjh.ttc",

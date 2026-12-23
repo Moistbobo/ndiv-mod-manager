@@ -23,6 +23,10 @@ pub enum Error {
     },
     #[error("{}", text::err_not_a_mod(.path.display().to_string(), .reason.to_string()))]
     NotAMod { path: PathBuf, reason: String },
+    #[error("{}", text::err_zip_limit(.path.display().to_string(), .reason.to_string()))]
+    ZipLimit { path: PathBuf, reason: String },
+    #[error("{}", text::err_unsafe_path(.path.display().to_string(), .name.to_string()))]
+    UnsafePath { path: PathBuf, name: String },
     #[error("{}", text::err_manifest(.0.to_string()))]
     Manifest(String),
     #[error("{}", text::err_future_version(
@@ -48,9 +52,11 @@ pub enum Error {
     #[error("{0}")]
     Pilot(String),
     #[error("{0}")]
-    Localization(String),
+    UserFile(String),
     #[error("{}", text::err_changed_on_disk(.path.display().to_string(), .file.to_string()))]
     ChangedOnDisk { path: PathBuf, file: String },
+    #[error("{}", text::err_too_large(.path.display().to_string(), .max_bytes.to_string()))]
+    TooLarge { path: PathBuf, max_bytes: u64 },
     #[error("{}", text::game_not_found())]
     GameNotFound,
 }
