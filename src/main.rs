@@ -88,6 +88,14 @@ fn pick_folder(title: impl Into<String>, current: Option<&Path>) -> Option<PathB
     dialog.pick_folder()
 }
 
+/// The entries of these journals that the game folder lacks: those that can be made now, and
+/// those whose source cannot be reached. A journal that cannot be read counts as none here, and
+/// the restore reports it.
+fn lacking(deps: impl Iterator<Item = Deployment>) -> (usize, usize) {
+    deps.filter_map(|d| d.lacking().ok())
+        .fold((0, 0), |(a, b), (there, away)| (a + there, b + away))
+}
+
 /// The open profile dialog, with the name being typed.
 enum ProfileDialog {
     New(String),
@@ -389,7 +397,8 @@ impl App {
     }
 
     /// Puts the pilots and user files that were on into a game folder that has just changed.
-    /// While the game is running this only says so, and stays pending.
+    /// While the game is running, or while a source cannot be reached, this says so and the
+    /// restore stays pending.
     fn restore_links_unless(&mut self, running: bool) {
         let Some(dir) = self.config.game_dir.clone() else {
             return;
@@ -401,8 +410,19 @@ impl App {
         if self.config.linked_game_dir.is_some() {
             let pilots = self.pilots();
             let files = MusicPlace::ALL.map(|p| self.dropbox_at(p));
+            let (ready_pilots, away_pilots) = lacking(pilots.iter().map(Pilots::deployment));
+            let (ready_files, away_files) =
+                lacking(files.iter().flatten().map(Dropbox::deployment));
             if running {
-                return self.note_waiting_restore(pilots, files);
+                if ready_pilots + ready_files > 0 {
+                    self.note_once(text::restore_waiting(ready_pilots, ready_files));
+                }
+                return;
+            }
+            let away = away_pilots + away_files;
+            // A retry with nothing new to make is left alone, as this runs on every poll.
+            if away > 0 && ready_pilots + ready_files == 0 {
+                return self.note_once(text::restore_unreachable(away_pilots, away_files));
             }
             let restored_pilots = pilots.map_or(0, |p| self.restored(p.restore()));
             let mut restored_files = 0;
@@ -411,6 +431,12 @@ impl App {
             }
             if restored_pilots + restored_files > 0 {
                 self.note(text::links_restored(restored_pilots, restored_files));
+            }
+            if away > 0 {
+                self.note_once(text::restore_unreachable(away_pilots, away_files));
+                self.refresh_pilots();
+                self.refresh_user_files();
+                return;
             }
         }
         self.config.linked_game_dir = Some(dir);
@@ -443,33 +469,7 @@ impl App {
         }
     }
 
-    fn note_waiting_restore(
-        &mut self,
-        pilots: Option<Pilots>,
-        files: [Option<Dropbox>; MusicPlace::ALL.len()],
-    ) {
-        let lacking = |dep: Deployment| {
-            dep.load_journal().map_or(0, |journal| {
-                journal
-                    .entries
-                    .iter()
-                    .filter(|(name, e)| {
-                        e.src.exists()
-                            && std::fs::symlink_metadata(dep.mods_dir.join(name)).is_err()
-                    })
-                    .count()
-            })
-        };
-        let pilots = pilots.map_or(0, |p| lacking(p.deployment()));
-        let files = files
-            .into_iter()
-            .flatten()
-            .map(|f| lacking(f.deployment()))
-            .sum();
-        if pilots + files == 0 {
-            return;
-        }
-        let message = text::restore_waiting(pilots, files);
+    fn note_once(&mut self, message: String) {
         if self.messages.last() != Some(&message) {
             self.note(message);
         }
@@ -2144,5 +2144,26 @@ mod tests {
         std::fs::remove_file(&ours).unwrap();
         app.refresh_all();
         assert!(!ours.exists());
+    }
+
+    #[test]
+    fn what_cannot_be_reached_is_restored_once_it_is_back() {
+        let tmp = tempfile::tempdir().unwrap();
+        let dir = tmp.path();
+        let mut app = app_with_links(dir);
+        std::fs::rename(dir.join("custom_pilots"), dir.join("away")).unwrap();
+        std::fs::rename(dir.join("user_dropbox/el.po"), dir.join("away.po")).unwrap();
+        app.config.game_dir = Some(dir.join("new"));
+        app.restore_links();
+        assert_eq!(app.messages.last(), Some(&text::restore_unreachable(1, 1)));
+        // Another tick in the meantime must not drop what is still to be restored.
+        write(&dir.join("user_dropbox/fr.po"), b"po");
+        app.set_user_files(FileKind::Translation, &["fr.po".into()], true);
+        assert!(app.errors.is_empty(), "{:?}", app.errors);
+        std::fs::rename(dir.join("away"), dir.join("custom_pilots")).unwrap();
+        std::fs::rename(dir.join("away.po"), dir.join("user_dropbox/el.po")).unwrap();
+        app.restore_links();
+        assert_eq!(in_new(dir), (true, true), "{:?}", app.errors);
+        assert_eq!(app.config.linked_game_dir, Some(dir.join("new")));
     }
 }

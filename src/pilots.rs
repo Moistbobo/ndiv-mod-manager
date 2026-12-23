@@ -504,7 +504,7 @@ impl Pilots {
             return Ok(SyncReport::default());
         }
         let (desired, missing) = self.recorded(&journal, None);
-        dep.sync(&desired, &missing)
+        dep.sync_keeping_unreachable(&desired, &missing)
     }
 
     /// Adds or removes one junction, keeping the others this manager made.
@@ -520,7 +520,7 @@ impl Pilots {
                 kind: LinkKind::Junction,
             });
         }
-        let report = dep.sync(&desired, &missing)?;
+        let report = dep.sync_keeping_unreachable(&desired, &missing)?;
         match report
             .apply
             .refused

@@ -535,7 +535,7 @@ impl Dropbox {
             .filter(|(_, e)| !e.src.is_file() || !self.trusted(e))
             .map(|(n, _)| game::entry_id(n).to_owned())
             .collect();
-        dep.sync(&desired, &missing)
+        dep.sync_keeping_unreachable(&desired, &missing)
     }
 
     /// Brings the game's folder to the files already linked, plus or minus `change`.
@@ -565,7 +565,7 @@ impl Dropbox {
             .filter(|(n, e)| Some(n.as_str()) != changed && (!e.src.is_file() || !self.trusted(e)))
             .map(|(n, _)| game::entry_id(n).to_owned())
             .collect();
-        let report = dep.sync(&desired, &orphaned)?;
+        let report = dep.sync_keeping_unreachable(&desired, &orphaned)?;
         match report
             .apply
             .refused
