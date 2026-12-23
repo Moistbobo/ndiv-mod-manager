@@ -3,6 +3,8 @@
 //! Methods return what happened; the caller words it.
 
 use std::collections::{BTreeSet, HashSet};
+use std::fs::{File, OpenOptions};
+use std::ops::{Deref, DerefMut};
 use std::path::{Path, PathBuf};
 
 use crate::added::Added;
@@ -32,6 +34,88 @@ pub struct Session {
     pub store: Store,
     /// `None` when added.json could not be read, so that it is not overwritten.
     pub added: Option<Added>,
+    /// The state files as this session last read or wrote them.
+    seen: Snapshot,
+    /// Set when `lock` found that someone else had written, until the caller takes it.
+    reloaded: bool,
+}
+
+/// The files another manager process can change under this one: config, profiles and dates
+/// added, then the three journals.
+type Snapshot = [Option<Vec<u8>>; 6];
+
+fn snapshot(paths: &AppPaths) -> Snapshot {
+    [
+        &paths.config,
+        &paths.profiles,
+        &paths.added,
+        &paths.journal,
+        &paths.pilot_journal,
+        &paths.dropbox_journal,
+    ]
+    .map(|path| std::fs::read(path).ok())
+}
+
+/// The one lock every change takes, so the window and the command line never write over each
+/// other. Blocks while another holds it, and is released when the file is dropped.
+fn lock_file(paths: &AppPaths) -> Result<File> {
+    let path = paths.config.with_file_name(LOCK_FILE);
+    let file = OpenOptions::new()
+        .write(true)
+        .create(true)
+        .truncate(false)
+        .open(&path)
+        .map_err(Error::io(&path))?;
+    file.lock().map_err(Error::io(&path))?;
+    Ok(file)
+}
+
+const LOCK_FILE: &str = "ndiv_mod_manager.lock";
+
+/// A session holding the lock, with the state as it is on disk now. Everything that writes is
+/// here, so nothing can be changed without the lock.
+pub struct Locked<'a> {
+    session: &'a mut Session,
+    _file: File,
+}
+
+impl Deref for Locked<'_> {
+    type Target = Session;
+
+    fn deref(&self) -> &Session {
+        self.session
+    }
+}
+
+impl DerefMut for Locked<'_> {
+    fn deref_mut(&mut self) -> &mut Session {
+        self.session
+    }
+}
+
+impl Drop for Locked<'_> {
+    fn drop(&mut self) {
+        // What was written under the lock is ours, not a change to read back.
+        self.session.seen = snapshot(&self.session.paths);
+    }
+}
+
+/// Keeps the folder found beside the exe, or drops a saved one that is no longer the game's.
+fn settle_game_dir(config: &mut Config, exe_dir: &Path) {
+    // Before detection replaces `game_dir`: a config from before this was recorded made its
+    // links in the folder it saved.
+    if config.linked_game_dir.is_none() {
+        config.linked_game_dir.clone_from(&config.game_dir);
+    }
+    if let Some(dir) = game::detect_game_dir(exe_dir) {
+        config.game_dir = Some(dir);
+    } else if config
+        .game_dir
+        .as_deref()
+        .is_some_and(|d| !game::is_game_dir(d))
+    {
+        config.game_dir = None;
+    }
 }
 
 /// What a change to several pilots or files did.
@@ -102,6 +186,9 @@ impl Session {
     pub fn open(paths: AppPaths, exe_dir: &Path) -> (Self, Vec<String>) {
         text::set_lang(config::LanguageChoice::System.lang());
         let mut errors = Vec::new();
+        let lock = lock_file(&paths)
+            .map_err(|e| errors.push(e.to_string()))
+            .ok();
         let loaded = config::load::<Config>(&paths.config);
         let config_read = loaded.is_ok();
         let mut config = loaded.unwrap_or_else(|e| {
@@ -116,20 +203,7 @@ impl Session {
         if profiles.is_some() {
             config.enabled.clear();
         }
-        // Before detection replaces `game_dir`: a config from before this was recorded made its
-        // links in the folder it saved.
-        if config.linked_game_dir.is_none() {
-            config.linked_game_dir.clone_from(&config.game_dir);
-        }
-        if let Some(dir) = game::detect_game_dir(exe_dir) {
-            config.game_dir = Some(dir);
-        } else if config
-            .game_dir
-            .as_deref()
-            .is_some_and(|d| !game::is_game_dir(d))
-        {
-            config.game_dir = None;
-        }
+        settle_game_dir(&mut config, exe_dir);
         let added = config::load::<Added>(&paths.added)
             .map_err(|e| errors.push(e.to_string()))
             .ok();
@@ -147,7 +221,11 @@ impl Session {
                 Err(e) => errors.push(e.to_string()),
             }
         }
+        let seen = snapshot(&paths);
+        drop(lock);
         let session = Self {
+            seen,
+            reloaded: false,
             store: Store::new(config.store_dir(&paths)),
             paths,
             exe_dir: exe_dir.to_path_buf(),
@@ -157,6 +235,46 @@ impl Session {
             added,
         };
         (session, errors)
+    }
+
+    /// Takes the lock and reads whatever another process has written since this session last
+    /// did. A file that can no longer be read refuses the change rather than be written over.
+    pub fn lock(&mut self) -> Result<Locked<'_>> {
+        let file = lock_file(&self.paths)?;
+        let now = snapshot(&self.paths);
+        if now != self.seen {
+            if now[0] != self.seen[0] {
+                let mut config = config::load::<Config>(&self.paths.config)?;
+                if self.profiles.is_some() {
+                    config.enabled.clear();
+                }
+                settle_game_dir(&mut config, &self.exe_dir);
+                self.store = Store::new(config.store_dir(&self.paths));
+                self.config = config;
+                self.config_read = true;
+            }
+            if now[1] != self.seen[1] {
+                self.profiles = Some(Profiles::open(&self.paths.profiles, &self.config.enabled)?);
+            }
+            if now[2] != self.seen[2] {
+                self.added = Some(config::load::<Added>(&self.paths.added)?);
+            }
+            self.seen = now;
+            self.reloaded = true;
+        }
+        Ok(Locked {
+            session: self,
+            _file: file,
+        })
+    }
+
+    pub fn changed_on_disk(&self) -> bool {
+        snapshot(&self.paths) != self.seen
+    }
+
+    /// Whether `lock` has read someone else's changes since this was last asked.
+    pub fn take_reloaded(&mut self) -> bool {
+        std::mem::take(&mut self.reloaded)
     }
 
     pub fn deployment(&self) -> Option<Deployment> {
@@ -214,6 +332,47 @@ impl Session {
         self.profiles.as_ref().map_or(&NONE, Profiles::enabled)
     }
 
+    /// The journal's entries that are still in the game's mods folder.
+    pub fn deployed(&self) -> Result<Vec<(String, LinkKind)>> {
+        let Some(dep) = self.deployment() else {
+            return Ok(Vec::new());
+        };
+        // A presence check only: verifying a copied mod would hash it on every tick.
+        Ok(dep
+            .load_journal()?
+            .entries
+            .into_iter()
+            .filter(|(n, _)| std::fs::symlink_metadata(dep.mods_dir.join(n)).is_ok())
+            .map(|(n, e)| (n, e.kind))
+            .collect())
+    }
+
+    /// The ids of the mods in the game's folder that the manager did not put there.
+    pub fn mods_put_in_game(&self, deployed: &[(String, LinkKind)]) -> BTreeSet<String> {
+        let Some(dir) = self.config.game_dir.as_deref().map(game::mods_dir) else {
+            return BTreeSet::new();
+        };
+        let Ok(entries) = std::fs::read_dir(dir) else {
+            return BTreeSet::new();
+        };
+        let ours: HashSet<&str> = deployed.iter().map(|(n, _)| n.as_str()).collect();
+        entries
+            .flatten()
+            .filter(|e| {
+                let name = e.file_name().to_string_lossy().into_owned();
+                !game::is_reserved_entry(&name) && !ours.contains(name.as_str())
+            })
+            .filter_map(|e| store::read_manifest(&e.path()).ok())
+            .map(|(manifest, _)| manifest.id)
+            .collect()
+    }
+
+    pub fn refuse_launch_while_running(&self) -> Result<()> {
+        self.refuse_while_running(text::running_no_launch())
+    }
+}
+
+impl Locked<'_> {
     pub fn save_config(&self) -> Result<()> {
         config::save(&self.paths.config, &self.config)
     }
@@ -292,41 +451,6 @@ impl Session {
         Restore::Ran(report)
     }
 
-    /// The journal's entries that are still in the game's mods folder.
-    pub fn deployed(&self) -> Result<Vec<(String, LinkKind)>> {
-        let Some(dep) = self.deployment() else {
-            return Ok(Vec::new());
-        };
-        // A presence check only: verifying a copied mod would hash it on every tick.
-        Ok(dep
-            .load_journal()?
-            .entries
-            .into_iter()
-            .filter(|(n, _)| std::fs::symlink_metadata(dep.mods_dir.join(n)).is_ok())
-            .map(|(n, e)| (n, e.kind))
-            .collect())
-    }
-
-    /// The ids of the mods in the game's folder that the manager did not put there.
-    pub fn mods_put_in_game(&self, deployed: &[(String, LinkKind)]) -> BTreeSet<String> {
-        let Some(dir) = self.config.game_dir.as_deref().map(game::mods_dir) else {
-            return BTreeSet::new();
-        };
-        let Ok(entries) = std::fs::read_dir(dir) else {
-            return BTreeSet::new();
-        };
-        let ours: HashSet<&str> = deployed.iter().map(|(n, _)| n.as_str()).collect();
-        entries
-            .flatten()
-            .filter(|e| {
-                let name = e.file_name().to_string_lossy().into_owned();
-                !game::is_reserved_entry(&name) && !ours.contains(name.as_str())
-            })
-            .filter_map(|e| store::read_manifest(&e.path()).ok())
-            .map(|(manifest, _)| manifest.id)
-            .collect()
-    }
-
     /// Ticks or unticks mods in the active profile. Ticking also ticks what they need, and
     /// unticking also unticks what needs them. `None` when the profiles could not be read.
     pub fn set_mods(
@@ -361,10 +485,6 @@ impl Session {
             return Err(Error::ProfilesUnread);
         }
         dep.sync_enabled(mods, self.enabled())
-    }
-
-    pub fn refuse_launch_while_running(&self) -> Result<()> {
-        self.refuse_while_running(text::running_no_launch())
     }
 
     pub fn delete_mods(&mut self, targets: &[StoreMod]) -> Result<DeletedMods> {
@@ -438,9 +558,21 @@ impl Session {
         Ok(outcome)
     }
 
-    pub fn set_background(&self, pilot: &str, background: &str) -> Result<()> {
+    /// `opened` is the background the new one was edited from.
+    pub fn set_background(&self, pilot: &str, opened: &str, background: &str) -> Result<()> {
         self.refuse_while_running(text::close_before_background())?;
         let pilots = self.pilots().ok_or(Error::GameNotFound)?;
+        let listed = pilots.list()?;
+        if let Some(found) = listed
+            .iter()
+            .find(|p| p.name.to_lowercase() == pilot.to_lowercase())
+            && found.background()? != opened
+        {
+            return Err(Error::ChangedOnDisk {
+                path: found.path.clone(),
+                file: game::PILOT_RECORD.into(),
+            });
+        }
         pilots.set_background(pilot, background)
     }
 

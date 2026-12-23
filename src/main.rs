@@ -8,7 +8,7 @@ use std::time::{Duration, Instant};
 
 use eframe::egui;
 use ndiv_mod_manager::added;
-use ndiv_mod_manager::config::{self, AppPaths};
+use ndiv_mod_manager::config::{AppPaths, Config};
 use ndiv_mod_manager::conflict::{self, Conflict};
 use ndiv_mod_manager::dropbox::{self, AddOutcome, FileKind, UserFile};
 use ndiv_mod_manager::equipment::{self, Backup, ItemRef};
@@ -19,6 +19,7 @@ use ndiv_mod_manager::manifest::ModManifest;
 use ndiv_mod_manager::model::Source;
 use ndiv_mod_manager::notice;
 use ndiv_mod_manager::pilots::Pilot;
+use ndiv_mod_manager::profiles::Profiles;
 use ndiv_mod_manager::requires;
 use ndiv_mod_manager::session::{Restore, Session};
 use ndiv_mod_manager::sound;
@@ -135,6 +136,8 @@ fn main() -> eframe::Result {
 struct App {
     session: Session,
     profile_dialog: Option<ProfileDialog>,
+    /// The active profile when the dialog was opened.
+    profile_dialog_for: String,
     mods: Vec<StoreMod>,
     conflicts: Vec<Conflict>,
     conflicts_open: bool,
@@ -145,6 +148,8 @@ struct App {
     errors: Vec<String>,
     ctx: Option<egui::Context>,
     watcher: Option<Watcher>,
+    /// The mods folder the window last set out to watch.
+    watched: Option<PathBuf>,
     tx: Sender<WatchEvent>,
     rx: Receiver<WatchEvent>,
     /// Entry names of finished builds not yet deployed because the game is running.
@@ -212,6 +217,7 @@ impl App {
         let mut app = Self {
             session,
             profile_dialog: None,
+            profile_dialog_for: String::new(),
             mods: Vec::new(),
             conflicts: Vec::new(),
             conflicts_open: false,
@@ -221,6 +227,7 @@ impl App {
             errors,
             ctx: None,
             watcher: None,
+            watched: None,
             tx,
             rx,
             waiting: BTreeSet::new(),
@@ -268,7 +275,12 @@ impl App {
     }
 
     fn recover(&mut self) {
-        for rolled in self.session.recover() {
+        let rolled = self.session.lock().map(|session| session.recover());
+        let rolled = match rolled {
+            Ok(rolled) => rolled,
+            Err(e) => return self.fail(e),
+        };
+        for rolled in rolled {
             match rolled {
                 Ok(names) if !names.is_empty() => {
                     self.messages.push(text::rolled_back(&names.join(", ")));
@@ -286,17 +298,18 @@ impl App {
 
     /// Says what restoring the links into a changed game folder did, or what it waits for.
     fn restore_links_unless(&mut self, running: bool) {
-        match self.session.restore_links(running) {
-            Restore::Settled => {}
-            Restore::Waiting { pilots, files } => {
+        match self.session.lock().map(|mut s| s.restore_links(running)) {
+            Err(e) => self.fail(e),
+            Ok(Restore::Settled) => {}
+            Ok(Restore::Waiting { pilots, files }) => {
                 if pilots + files > 0 {
                     self.note_once(text::restore_waiting(pilots, files));
                 }
             }
-            Restore::Unreachable { pilots, files } => {
+            Ok(Restore::Unreachable { pilots, files }) => {
                 self.note_once(text::restore_unreachable(pilots, files));
             }
-            Restore::Ran(report) => {
+            Ok(Restore::Ran(report)) => {
                 for name in &report.refused {
                     self.fail(text::not_restored(name));
                 }
@@ -329,15 +342,38 @@ impl App {
         self.errors.push(e.to_string());
     }
 
-    fn save_config(&mut self) {
-        if let Err(e) = self.session.save_config() {
+    /// Changes the config as it is on disk now, and saves it.
+    fn change_config(&mut self, change: impl FnOnce(&mut Config)) {
+        let saved = self.session.lock().and_then(|mut session| {
+            change(&mut session.config);
+            session.save_config()
+        });
+        if let Err(e) = saved {
             self.fail(e);
         }
     }
 
-    fn save_profiles(&mut self) {
-        if let Err(e) = self.session.save_profiles() {
-            self.fail(e);
+    /// Changes the profiles as they are on disk now, and saves them. `change` returns whether
+    /// there is anything to take over.
+    fn change_profiles(
+        &mut self,
+        change: impl FnOnce(&mut Profiles) -> Result<bool, &'static str>,
+    ) {
+        let changed = self.session.lock().and_then(|mut session| {
+            let Some(profiles) = &mut session.profiles else {
+                return Ok(Ok(false));
+            };
+            let changed = change(profiles);
+            if matches!(changed, Ok(true)) {
+                session.save_profiles()?;
+            }
+            Ok(changed)
+        });
+        match changed {
+            Ok(Ok(true)) => self.on_profile_changed(),
+            Ok(Ok(false)) => {}
+            Ok(Err(why)) => self.fail(why),
+            Err(e) => self.fail(e),
         }
     }
 
@@ -349,42 +385,32 @@ impl App {
         let name = profiles.active().to_owned();
         let on = profiles.enabled().len();
         self.waiting.retain(|id| profiles.enabled().contains(id));
-        self.save_profiles();
         self.refresh();
         let s = if on == 1 { "" } else { "s" };
         self.note(text::profile_applied(&name, on, s));
     }
 
     fn select_profile(&mut self, name: &str) {
-        if self
-            .session
-            .profiles
-            .as_mut()
-            .is_some_and(|p| p.select(name))
-        {
-            self.on_profile_changed();
-        }
+        self.change_profiles(|profiles| Ok(profiles.select(name)));
     }
 
-    /// The profile dialog's confirm button.
+    /// The profile dialog's confirm button. Rename and delete act on the profile the dialog was
+    /// opened for, even if another process has switched to a different one since.
     fn confirm_profile(&mut self) {
-        let (Some(dialog), Some(profiles)) =
-            (self.profile_dialog.take(), &mut self.session.profiles)
-        else {
+        let Some(dialog) = self.profile_dialog.take() else {
             return;
         };
-        let changed = match dialog {
-            ProfileDialog::New(name) => profiles.create(&name),
-            ProfileDialog::Rename(name) => profiles.rename(&name),
-            ProfileDialog::Delete => {
-                profiles.delete_active();
-                Ok(())
+        let asked = std::mem::take(&mut self.profile_dialog_for);
+        self.change_profiles(|profiles| match dialog {
+            ProfileDialog::New(name) => profiles.create(&name).map(|()| true),
+            ProfileDialog::Rename(name) => {
+                if !profiles.select(&asked) {
+                    return Ok(false);
+                }
+                profiles.rename(&name).map(|()| true)
             }
-        };
-        match changed {
-            Ok(()) => self.on_profile_changed(),
-            Err(why) => self.fail(why),
-        }
+            ProfileDialog::Delete => Ok(profiles.select(&asked) && profiles.delete_active()),
+        });
     }
 
     fn refresh(&mut self) {
@@ -469,7 +495,12 @@ impl App {
 
     /// Dates the mods, pilots, translations and songs seen for the first time.
     fn record_added(&mut self) {
-        let Some(added) = &mut self.session.added else {
+        // Under the lock, so that dates another process has recorded are kept.
+        let mut session = match self.session.lock() {
+            Ok(session) => session,
+            Err(e) => return log::warn!("dates added: {e}"),
+        };
+        let Some(added) = &mut session.added else {
             return;
         };
         let mut changed = false;
@@ -485,7 +516,8 @@ impl App {
         for m in &self.music_list {
             changed |= added::record(&mut added.music, &m.key(), &m.path);
         }
-        if changed && let Err(e) = config::save(&self.session.paths.added, added) {
+        if changed && let Err(e) = session.save_added() {
+            drop(session);
             self.fail(e);
         }
     }
@@ -591,7 +623,11 @@ impl App {
             .filter(|l| keys.contains(&l.key()))
             .cloned()
             .collect();
-        let outcome = match self.session.set_user_files(&asked, on) {
+        let outcome = match self
+            .session
+            .lock()
+            .and_then(|s| s.set_user_files(&asked, on))
+        {
             Ok(outcome) => outcome,
             Err(e) => return self.fail(e),
         };
@@ -620,7 +656,11 @@ impl App {
             .filter(|l| keys.contains(&l.key()))
             .cloned()
             .collect();
-        let outcome = match self.session.move_music(&moving, place) {
+        let outcome = match self
+            .session
+            .lock()
+            .and_then(|mut s| s.move_music(&moving, place))
+        {
             Ok(outcome) => outcome,
             Err(e) => return self.fail(e),
         };
@@ -641,7 +681,11 @@ impl App {
             .filter(|f| items.iter().any(|i| i.key == f.key()))
             .cloned()
             .collect();
-        let outcome = match self.session.delete_user_files(&targets) {
+        let outcome = match self
+            .session
+            .lock()
+            .and_then(|mut s| s.delete_user_files(&targets))
+        {
             Ok(outcome) => outcome,
             Err(e) => return self.fail(e),
         };
@@ -666,7 +710,11 @@ impl App {
     /// on straight away, or queued for when the game closes.
     fn add_user_file(&mut self, path: &Path) {
         self.restore_links();
-        let (place, outcome) = match self.session.add_user_file(&self.music_list, path) {
+        let (place, outcome) = match self
+            .session
+            .lock()
+            .and_then(|s| s.add_user_file(&self.music_list, path))
+        {
             Ok(added) => added,
             Err(e) => {
                 self.fail(e);
@@ -734,8 +782,7 @@ impl App {
         if source.is_some() && source == in_game {
             return self.fail(text::games_own_dropbox_folder());
         }
-        self.session.config.user_dropbox_source = source;
-        self.save_config();
+        self.change_config(|config| config.user_dropbox_source = source);
         self.refresh_user_files();
     }
 
@@ -750,13 +797,23 @@ impl App {
         let Some(key) = self.pane.selected.clone() else {
             return;
         };
-        let Some(text) = self.pane.draft(&key).map(str::to_owned) else {
+        let Some((opened, text)) = self.pane.draft(&key) else {
             return;
         };
-        match self.session.set_background(&key, &text) {
+        let (opened, text) = (opened.to_owned(), text.to_owned());
+        let saved = self
+            .session
+            .lock()
+            .and_then(|s| s.set_background(&key, &opened, &text));
+        match saved {
             Ok(()) => {
                 self.pane.discard_draft(&key);
                 self.note(text::saved_background(&key));
+            }
+            Err(e @ ndiv_mod_manager::Error::ChangedOnDisk { .. }) => {
+                self.fail(format!("{e}\n{}", text::read_again()));
+                self.refresh_pilots();
+                return self.pane.rebase_draft(&key);
             }
             Err(e) => self.fail(e),
         }
@@ -843,7 +900,10 @@ impl App {
             ItemWrite::Original => None,
         };
         let file = write_file.then_some((opened.as_slice(), new.as_slice(), &sounds));
-        let written = self.session.write_item(m, &item, file, author.as_deref());
+        let written = self
+            .session
+            .lock()
+            .and_then(|s| s.write_item(m, &item, file, author.as_deref()));
         let done = written.is_ok();
         match written {
             Ok(()) => {
@@ -942,8 +1002,14 @@ impl App {
     }
 
     fn set_mods(&mut self, ids: Vec<String>, on: bool) {
-        let Some(ticked) = self.session.set_mods(&self.mods, &self.deployed, ids, on) else {
-            return;
+        let ticked = self
+            .session
+            .lock()
+            .map(|mut s| s.set_mods(&self.mods, &self.deployed, ids, on));
+        let ticked = match ticked {
+            Ok(Some(ticked)) => ticked,
+            Ok(None) => return,
+            Err(e) => return self.fail(e),
         };
         if let Err(e) = ticked.saved {
             self.fail(e);
@@ -962,7 +1028,7 @@ impl App {
     fn set_pilots(&mut self, names: &[String], on: bool) {
         self.errors.clear();
         self.restore_links();
-        let outcome = match self.session.set_pilots(names, on) {
+        let outcome = match self.session.lock().and_then(|s| s.set_pilots(names, on)) {
             Ok(outcome) => outcome,
             Err(e) => return self.fail(e),
         };
@@ -1079,7 +1145,11 @@ impl App {
             .filter(|m| items.iter().any(|i| i.key == m.entry_name()))
             .cloned()
             .collect();
-        let report = match self.session.delete_mods(&targets) {
+        let report = match self
+            .session
+            .lock()
+            .and_then(|mut s| s.delete_mods(&targets))
+        {
             Ok(report) => report,
             Err(e) => return self.fail(e),
         };
@@ -1103,7 +1173,11 @@ impl App {
 
     fn delete_pilots(&mut self, items: &[DeleteItem]) {
         let names: Vec<String> = items.iter().map(|i| i.name.clone()).collect();
-        let outcome = match self.session.delete_pilots(&names) {
+        let outcome = match self
+            .session
+            .lock()
+            .and_then(|mut s| s.delete_pilots(&names))
+        {
             Ok(outcome) => outcome,
             Err(e) => return self.fail(e),
         };
@@ -1131,8 +1205,7 @@ impl App {
         if source.is_some() && source == game_pilots {
             return self.fail(text::games_own_folder());
         }
-        self.session.config.pilots_source = source;
-        self.save_config();
+        self.change_config(|config| config.pilots_source = source);
         self.refresh_pilots();
     }
 
@@ -1203,7 +1276,7 @@ impl App {
 
     /// recover -> plan -> apply, the same for Launch and for a finished build.
     fn sync_now(&mut self) -> bool {
-        match self.session.sync(&self.mods) {
+        match self.session.lock().and_then(|s| s.sync(&self.mods)) {
             Ok(report) => {
                 self.waiting.clear();
                 for n in &report.rolled_back {
@@ -1265,6 +1338,7 @@ impl App {
         self.watcher = None;
         let Some(ctx) = self.ctx.clone() else { return };
         let root = self.session.store.root().to_path_buf();
+        self.watched = Some(root.clone());
         if let Err(e) = std::fs::create_dir_all(&root) {
             return self.fail(format!("{}: {e}", root.display()));
         }
@@ -1274,6 +1348,35 @@ impl App {
             Ok(w) => self.watcher = Some(w),
             Err(e) => self.fail(e),
         }
+    }
+
+    /// Reads and shows what another process, such as the command line, has changed.
+    fn follow_outside_changes(&mut self, ctx: &egui::Context) {
+        if self.session.changed_on_disk() {
+            let read = self.session.lock().map(drop);
+            if let Err(e) = read {
+                self.note_once(e.to_string());
+            }
+        }
+        if !self.session.take_reloaded() {
+            return;
+        }
+        // Installing fonts reads large files, so only a changed language does it.
+        let lang = self.session.config.language.lang();
+        if lang != text::lang() {
+            text::set_lang(lang);
+            ui::fonts::install(ctx, lang);
+        }
+        ui::theme::apply(ctx, self.session.config.theme);
+        self.read_game_version();
+        if let Some(profiles) = &self.session.profiles {
+            self.waiting.retain(|id| profiles.enabled().contains(id));
+        }
+        if self.watched.as_deref() != Some(self.session.store.root()) {
+            self.editor = ui::EditorPane::default();
+            self.restart_watch();
+        }
+        self.refresh();
     }
 
     fn on_ready(&mut self, ready: Vec<ReadyMod>) {
@@ -1315,10 +1418,19 @@ impl App {
     }
 
     fn act(&mut self, action: Action, ctx: &egui::Context) {
+        // So that the click acts on what is on disk, not on lists read before someone else wrote.
+        self.follow_outside_changes(ctx);
         match action {
             Action::SetMods(ids, on) => self.set_mods(ids, on),
             Action::SelectProfile(name) => self.select_profile(&name),
-            Action::AskProfile(dialog) => self.profile_dialog = Some(dialog),
+            Action::AskProfile(dialog) => {
+                self.profile_dialog_for = self
+                    .session
+                    .profiles
+                    .as_ref()
+                    .map_or_else(Default::default, |p| p.active().to_owned());
+                self.profile_dialog = Some(dialog);
+            }
             Action::ConfirmProfile => self.confirm_profile(),
             Action::CancelProfile => self.profile_dialog = None,
             Action::ShowTab(tab) => self.tab = tab,
@@ -1389,8 +1501,7 @@ impl App {
             Action::PlaySound(key) => self.play_sound(key),
             Action::StopSound => self.player.stop(),
             Action::SetRpm(rpm) => {
-                self.session.config.rpm = rpm;
-                self.save_config();
+                self.change_config(|config| config.rpm = rpm);
             }
             Action::AskRestore => self.pending_confirm = Some(Confirm::Restore),
             Action::AskOverwrite => self.pending_confirm = Some(Confirm::Overwrite),
@@ -1456,13 +1567,11 @@ impl App {
             }
             Action::CancelLaunch => self.pending_launch = false,
             Action::SetTheme(choice) => {
-                self.session.config.theme = choice;
-                self.save_config();
+                self.change_config(|config| config.theme = choice);
                 ui::theme::apply(ctx, choice);
             }
             Action::SetLanguage(choice) => {
-                self.session.config.language = choice;
-                self.save_config();
+                self.change_config(|config| config.language = choice);
                 text::set_lang(choice.lang());
                 ui::fonts::install(ctx, text::lang());
                 // What has already been said stays in the old language, so drop it and read
@@ -1476,8 +1585,9 @@ impl App {
                 if self.external_install_step < 3 {
                     self.external_install_step += 1;
                 } else if let Some(dir) = self.session.config.game_dir.clone() {
-                    self.session.config.external_install_acknowledged_for = Some(dir);
-                    self.save_config();
+                    self.change_config(|config| {
+                        config.external_install_acknowledged_for = Some(dir);
+                    });
                     self.external_install_notice = false;
                     self.external_install_step = 0;
                 }
@@ -1493,9 +1603,8 @@ impl App {
                 }
             }
             Action::EnableModEditor => {
-                self.session.config.mod_editor = true;
                 self.version_presses = 0;
-                self.save_config();
+                self.change_config(|config| config.mod_editor = true);
             }
             Action::CancelModEditor => self.version_presses = 0,
             Action::OpenConflicts => {
@@ -1508,8 +1617,7 @@ impl App {
     }
 
     fn set_mods_source(&mut self, source: Option<PathBuf>) {
-        self.session.config.mods_source = source;
-        self.save_config();
+        self.change_config(|config| config.mods_source = source);
         self.session.store = Store::new(self.session.config.store_dir(&self.session.paths));
         self.editor = ui::EditorPane::default();
         self.refresh();
@@ -1522,9 +1630,8 @@ impl App {
             return;
         };
         if game::is_game_dir(&dir) {
-            self.session.config.game_dir = Some(dir);
             self.external_install_step = 0;
-            self.save_config();
+            self.change_config(|config| config.game_dir = Some(dir));
             self.recover();
             self.restore_links();
             self.read_game_version();
@@ -1651,6 +1758,7 @@ impl eframe::App for App {
             }
         }
         if self.last_poll.elapsed() >= WAIT_POLL {
+            self.follow_outside_changes(ui.ctx());
             self.try_auto_sync();
             self.refresh_pilots();
             self.refresh_user_files();
@@ -1702,7 +1810,7 @@ impl eframe::App for App {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use ndiv_mod_manager::config::Config;
+    use ndiv_mod_manager::config;
     use ndiv_mod_manager::dropbox::FileState;
     use ndiv_mod_manager::pilots::PilotState;
 
@@ -1845,7 +1953,7 @@ mod tests {
         app.restore_links_unless(true);
         assert_eq!(in_new(dir), (false, false));
         assert_eq!(app.messages.last(), Some(&text::restore_waiting(1, 1)));
-        app.save_config();
+        app.change_config(|_| {});
         let app = App::new(AppPaths::in_dir(dir), &dir.join("new"));
         assert_eq!(in_new(dir), (true, true), "{:?}", app.errors);
     }
@@ -1874,6 +1982,26 @@ mod tests {
         std::fs::remove_file(&ours).unwrap();
         app.refresh_all();
         assert!(!ours.exists());
+    }
+
+    #[test]
+    fn a_tick_from_another_process_is_shown_and_kept_by_the_next_one() {
+        let tmp = tempfile::tempdir().unwrap();
+        let mut app = app_with_mods(tmp.path(), &[("one", "[]"), ("two", "[]")]);
+        app.change_config(|_| {});
+        let (mut other, errors) = Session::open(AppPaths::in_dir(tmp.path()), tmp.path());
+        assert!(errors.is_empty(), "{errors:?}");
+        let mods = other.store.scan().unwrap().mods;
+        other
+            .lock()
+            .unwrap()
+            .set_mods(&mods, &[], vec!["one".into()], true);
+        app.follow_outside_changes(&egui::Context::default());
+        assert_eq!(on(&app), ["one"]);
+        app.set_mods(vec!["two".into()], true);
+        assert_eq!(on(&app), ["one", "two"]);
+        other.lock().unwrap();
+        assert_eq!(other.enabled().len(), 2);
     }
 
     #[test]
