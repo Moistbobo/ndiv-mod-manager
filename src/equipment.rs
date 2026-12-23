@@ -344,6 +344,15 @@ impl Document {
         self.set("scope", value);
     }
 
+    /// Every sound the file names, as `(key, sound)`.
+    pub fn sounds(&self) -> impl Iterator<Item = (&str, &str)> {
+        let sounds = self.0.get("sounds").and_then(Value::as_object);
+        sounds
+            .into_iter()
+            .flatten()
+            .filter_map(|(key, sound)| Some((key.as_str(), sound.as_str()?)))
+    }
+
     pub fn sound(&self, key: &str) -> Option<&str> {
         self.0.get("sounds")?.get(key)?.as_str()
     }

@@ -152,3 +152,76 @@ fn pilots_and_user_files_go_in_and_out_of_the_game() {
     ok(dir, &["files", "delete", "el.po", "--yes"]);
     assert_eq!(ok(dir, &["files", "list"])["files"], json!([]));
 }
+
+/// The part of the modding kit's README the ranges are read from.
+fn kit(dir: &Path) {
+    let mut readme = String::from(
+        "(32 characters at most)\n\
+         charges (0-20), \"plates\" style only\n\
+         two-handed guns: 1 to 4 zoom levels, 2 to 30 (Z steps through)\n\
+         A gun's numbers (\"stats\"). Give only the ones you want.\n",
+    );
+    for spec in ndiv_mod_manager::equipment::STATS {
+        let row = match spec.key {
+            "dmg" => "0.1 - 50 1.5 2.5",
+            "rate" => "0.5 - 40 18 18",
+            _ => "0 - 5000 1 1",
+        };
+        readme.push_str(&format!("  {} {row} words\n", spec.key));
+    }
+    readme.push_str(
+        "Pellets x rate can't be more than 40 a second for one gun.\n\
+         by name: bang ...\n\
+         An .ogg, .wav or .mp3 up to 4 MB works.\n",
+    );
+    write(&dir.join("mods/MODDING_KIT/README.txt"), readme.as_bytes());
+}
+
+const GUN: &str = "app/store/core/data/equipment/guns/rifle.json";
+
+#[test]
+fn an_item_is_changed_within_the_games_ranges_and_restored() {
+    let tmp = setup(&[("core", "[]")]);
+    let dir = tmp.path();
+    kit(dir);
+    let original = b"{\"name\":\"Rifle\",\"stats\":{\"dmg\":2}}";
+    write(&dir.join(GUN), original);
+
+    let error = refused(dir, &["items", "set", "core", "rifle", "dmg=80"]);
+    assert!(error["error"].as_str().unwrap().contains("0.1 to 50"));
+    assert_eq!(std::fs::read(dir.join(GUN)).unwrap(), original);
+
+    let shown = ok(dir, &["items", "set", "core", "rifle", "dmg=3.5", "mag="]);
+    assert_eq!(shown["stats"]["dmg"]["in_file"], 3.5);
+    assert_eq!(shown["edited"], true);
+
+    ok(dir, &["items", "restore", "core", "rifle"]);
+    assert_eq!(std::fs::read(dir.join(GUN)).unwrap(), original);
+}
+
+#[test]
+fn check_names_what_is_wrong_in_a_mod() {
+    let tmp = setup(&[("core", r#"["gone"]"#)]);
+    let dir = tmp.path();
+    kit(dir);
+    write(
+        &dir.join(GUN),
+        b"{\"stats\":{\"dmg\":80},\"sounds\":{\"shot\":\"res://assets/none.ogg\"}}",
+    );
+    let problems = ok(dir, &["check", "core"])["problems"].to_string();
+    for expected in ["needs gone", "no name", "dmg is 80", "none.ogg"] {
+        assert!(problems.contains(expected), "{expected}: {problems}");
+    }
+}
+
+#[test]
+fn conflicts_list_the_file_two_ticked_mods_replace() {
+    let tmp = setup(&[("one", "[]"), ("two", "[]")]);
+    let dir = tmp.path();
+    for id in ["one", "two"] {
+        write(&dir.join("app/store").join(id).join("data/x.txt"), b"x");
+    }
+    ok(dir, &["mods", "enable", "one", "two"]);
+    let conflicts = ok(dir, &["conflicts"]);
+    assert_eq!(conflicts["conflicts"][0]["path"], "data/x.txt");
+}

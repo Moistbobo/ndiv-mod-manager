@@ -12,6 +12,7 @@ use ndiv_mod_manager::{game, logger};
 use serde_json::{Value, json};
 
 mod files;
+mod items;
 mod mods;
 mod pilots;
 
@@ -45,6 +46,13 @@ enum Command {
     /// Translations and music in the game's user-dropbox folder
     #[command(subcommand)]
     Files(files::Command),
+    /// Look at and change the guns and shields in a mod
+    #[command(subcommand)]
+    Items(items::Command),
+    /// Where ticked mods replace the same file or set the same key, and which one wins
+    Conflicts,
+    /// Look for mistakes in a mod: needs, ranges, sounds
+    Check { id: String },
     /// Link the ticked mods into the game and unlink the rest
     Sync,
     /// Sync, then start the game
@@ -166,6 +174,9 @@ fn run(cli: Cli, warnings: &mut Vec<String>) -> Output {
         Command::Profiles(command) => mods::profiles(&mut session, command, warnings),
         Command::Pilots(command) => pilots::run(&mut session, command, warnings),
         Command::Files(command) => files::run(&mut session, command, warnings),
+        Command::Items(command) => items::run(&mut session, command, warnings),
+        Command::Conflicts => items::conflicts(&session, warnings),
+        Command::Check { id } => items::check(&session, &id, warnings),
         Command::Sync => mods::sync(&mut session, warnings),
         Command::Launch => mods::launch(&mut session, warnings),
     }
