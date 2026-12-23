@@ -23,6 +23,7 @@ pub mod picture;
 pub mod pilots;
 pub mod profiles;
 pub mod render;
+pub mod reference;
 pub mod requires;
 pub mod reveal;
 pub mod score;

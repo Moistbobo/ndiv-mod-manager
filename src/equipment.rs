@@ -169,6 +169,8 @@ pub const HOLD_POINTS: &[PointSpec] = &[
 ];
 
 pub const MODES: [&str; 3] = ["AUTO", "SEMI", "BURST"];
+/// A shield's styles.
+pub const STYLES: [&str; 2] = ["plates", "edged"];
 
 /// Where the game fires alternate fire from. Present only when the gun has it.
 pub const MUZZLE2: &str = "muzzle2";
@@ -326,8 +328,14 @@ impl Document {
         )
     }
 
-    pub fn default_modes(&self) -> &'static [&'static str] {
-        if self.two_hand() { &MODES[..2] } else { &MODES }
+    /// The positions of a file that names none.
+    pub fn default_modes(&self, limits: Option<&Limits>) -> Vec<String> {
+        let own = |modes: &[&str]| modes.iter().map(|m| (*m).to_owned()).collect();
+        match limits {
+            _ if self.two_hand() => own(&MODES[..2]),
+            Some(l) => l.default_modes.clone(),
+            None => own(&MODES),
+        }
     }
 
     pub fn set_modes(&mut self, modes: Option<Vec<String>>) {

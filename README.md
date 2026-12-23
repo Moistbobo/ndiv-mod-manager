@@ -159,8 +159,9 @@ Good to know:
 - A value marked **default** is left to the game. **Reset** returns a value to that.
 - **Calibre** is what the LORE HUD shows for the gun: 57 shows 57mm, or up to 8 characters such as `.50 CAL`. It needs game version 0.7.8.
 - **Ranges and defaults** come from `mods\MODDING_KIT\README.txt` in your game folder. From game
-  version 0.7.7 the sound names come from `mods\MODDING_KIT\reference\gun_sounds.txt`. If the manager
-  can't read them, a banner says so, the sliders keep the 0.7.8 ranges, and you can type any number.
+  version 0.7.7 the sound names come from `mods\MODDING_KIT\reference\gun_sounds.txt`. From 0.7.10,
+  the values in `mods\MODDING_KIT\mod_reference.json` replace the README's. If the manager can't read
+  the README, a banner says so, the sliders keep the 0.7.8 ranges, and you can type any number.
 - **Ctrl+Z** undoes your last unsaved change to the item, and **Ctrl+Y** or **Ctrl+Shift+Z** redoes it. It works only in the Mod Editor tab. Save, Discard, Restore and Overwrite defaults are not undone.
 - **Restore original** undoes everything since your first save. It asks first, because it can't be undone.
 - Rebuilding or updating a mod replaces your edits.
@@ -437,6 +438,7 @@ the last release as notes, if that version has no release yet.
 | `dropbox.rs` | Translations and music in the game's `user-dropbox` folder |
 | `equipment.rs` | Reading and saving gun and shield files |
 | `limits.rs` | Reading ranges and defaults from the modding kit |
+| `reference.rs` | Reading the modding kit's `mod_reference.json` |
 | `sound.rs` | Checking sound files |
 | `requires.rs` | Mods that need other mods |
 | `conflict.rs`, `patch.rs` | Files replaced, and keys patched, by more than one mod |

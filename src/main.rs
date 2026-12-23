@@ -1296,7 +1296,7 @@ impl App {
             .config
             .game_dir
             .as_deref()
-            .and_then(|dir| Limits::load(&game::modding_kit_readme(dir)));
+            .and_then(Limits::for_game);
     }
 
     fn refresh_deployed(&mut self) {
