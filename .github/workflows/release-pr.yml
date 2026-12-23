@@ -1,0 +1,60 @@
+name: release PR
+
+# Opens the master -> release PR. Merging it publishes the release (build.yml).
+# Needs Settings > Actions > General > "Allow GitHub Actions to create and approve pull requests".
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pull-requests: write
+
+concurrency:
+  group: release-pr
+  cancel-in-progress: false
+
+jobs:
+  open:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          # Always master, whichever branch the run was started from.
+          ref: master
+          fetch-depth: 0
+
+      - name: Open the PR
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          open=$(gh pr list --base release --head master --state open --json url --jq '.[0].url // empty')
+          if [ -n "$open" ]; then
+            echo "Already open: $open" | tee -a "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+
+          version=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -n 1)
+          if git rev-parse -q --verify "refs/tags/v$version" > /dev/null; then
+            echo "::error::v$version is already released. Raise the version in Cargo.toml first."
+            exit 1
+          fi
+
+          commits=$(git log --no-merges --reverse --pretty='- %s' origin/release..HEAD)
+          if [ -z "$commits" ]; then
+            echo "::error::master has no commits that release lacks."
+            exit 1
+          fi
+
+          printf '%s\n' \
+            "Releases $version from \`master\`. Use a merge commit." \
+            "" \
+            "**Merging publishes v$version:** the push to \`release\` builds the exe, scans it and creates the GitHub release." \
+            "" \
+            "## Commits" \
+            "" \
+            "$commits" > "$RUNNER_TEMP/body.md"
+
+          url=$(gh pr create --base release --head master \
+            --title "chore: release $version" --body-file "$RUNNER_TEMP/body.md")
+          echo "Opened $url" | tee -a "$GITHUB_STEP_SUMMARY"

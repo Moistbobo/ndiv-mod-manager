@@ -328,7 +328,9 @@ cargo test -- --ignored
 1. Raise `version` in `Cargo.toml`.
 2. Build, so that `Cargo.lock` follows.
 3. Add the version to the [Versions](#versions) table.
-4. Push to `master`, then merge `master` into `release`.
+4. Push to `master`.
+5. Run the **release PR** workflow from the Actions tab, then merge the PR it opens with a merge
+   commit.
 
 GitHub Actions checks and builds every push to `master` and `release`. Only a push to `release`
 scans the exe on VirusTotal, attests the build, and publishes `v<version>`, with the commits since
