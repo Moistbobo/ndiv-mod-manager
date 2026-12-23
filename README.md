@@ -249,6 +249,7 @@ The manager doesn't change the game's own files. It adds and removes entries in 
 
 | Manager | Never Die in Vain |
 |---|---|
+| 0.5.0 | 0.7.10 and older. Adds conflict detection, required mods, music for the title screen, base or sorties, restoring pilots and user files when the game folder changes, estimated VRAM and draw calls on contact sheets, and nine more interface languages. The Mod Editor is now hidden until you enable it. |
 | 0.4.1 | 0.7.10 and older. Adds alternate fire editing with a 3D point tool and firing-direction arrow, contact sheets, a Korean interface, and a caution for mods that use `override.cfg`. |
 | 0.3.1 | 0.7.8 and older. Saving a mod in the editor no longer changes its game version. |
 | 0.3.0 | 0.7.8 and older. Reads the 0.7.8 modding kit's higher limits, adds a Calibre card, and no longer warns that a two-handed gun lacks hand points on 0.7.8, where they are optional. |
