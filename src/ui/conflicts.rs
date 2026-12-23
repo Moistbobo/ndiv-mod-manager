@@ -87,9 +87,12 @@ pub fn dialog(app: &App, root: &egui::Ui, actions: &mut Vec<Action>) {
                 bar_inner_margin: 14.0,
                 ..egui::style::ScrollStyle::solid()
             };
+            // The popup is first measured with the list at its least height, and keeps that size,
+            // so the least is all the room there is. A short list still takes only what it needs.
+            let room = (window.y - AROUND_LIST).max(60.0);
             egui::ScrollArea::vertical()
-                .max_height((window.y - AROUND_LIST).max(60.0))
-                .min_scrolled_height(60.0)
+                .max_height(room)
+                .min_scrolled_height(room)
                 .show(ui, |ui| {
                     ui.set_width(ui.available_width());
                     if conflicts.is_empty() {
@@ -268,5 +271,45 @@ mod tests {
         };
         assert_eq!(line("1.8"), ["a", "1.8", "USED"]);
         assert_eq!(line("3"), ["b", "3", "OVERWRITTEN"]);
+    }
+
+    #[test]
+    fn the_popup_shows_a_whole_conflict_without_scrolling() {
+        let tmp = tempfile::tempdir().unwrap();
+        let mut app = App::new(AppPaths::in_dir(tmp.path()), tmp.path());
+        app.conflicts = vec![Conflict {
+            path: "data/x.json".into(),
+            name: Some("AMWS-21".into()),
+            kind: ConflictKind::Patch,
+            mod_ids: vec!["a".into(), "b".into()],
+            pairs: [("a".into(), "b".into())].into(),
+            keys: vec![KeyClash {
+                key: "stats.dmg".into(),
+                entry: None,
+                changes: vec![
+                    ("a".into(), Change::Set("1.8".into())),
+                    ("b".into(), Change::Set("2.4".into())),
+                ],
+            }],
+        }];
+        let ctx = egui::Context::default();
+        crate::ui::theme::install(&ctx);
+        let mut seen = false;
+        for frame in 0..4 {
+            let input = RawInput {
+                screen_rect: Some(Rect::from_min_size(Pos2::ZERO, vec2(1600.0, 1000.0))),
+                time: Some(f64::from(frame)),
+                ..Default::default()
+            };
+            let mut output = ctx.run_ui(input, |ui| dialog(&app, ui, &mut Vec::new()));
+            output.textures_delta.clear();
+            seen = output.shapes.iter().any(|clipped| match &clipped.shape {
+                Shape::Text(t) if t.galley.text() == "2.4" => clipped
+                    .clip_rect
+                    .contains_rect(Rect::from_min_size(t.pos, t.galley.size())),
+                _ => false,
+            });
+        }
+        assert!(seen, "the second mod's value is cut off");
     }
 }
