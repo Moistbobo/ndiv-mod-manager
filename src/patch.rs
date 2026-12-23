@@ -6,7 +6,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use serde_json::Value;
+use serde_json::{Map, Value};
 
 use crate::text;
 
@@ -155,11 +155,50 @@ fn collect(value: Value, at: KeyPath, set: &mut BTreeMap<KeyPath, Value>) -> Opt
 }
 
 /// Equal as the game reads them: it has one kind of number, so 2 and 2.0 are the same.
-fn same(a: &Value, b: &Value) -> bool {
-    match (a.as_f64(), b.as_f64()) {
-        (Some(a), Some(b)) => a == b,
+pub fn same(a: &Value, b: &Value) -> bool {
+    match (a, b) {
+        (Value::Number(x), Value::Number(y)) => x.as_f64() == y.as_f64(),
+        (Value::Array(x), Value::Array(y)) => {
+            x.len() == y.len() && x.iter().zip(y).all(|(x, y)| same(x, y))
+        }
+        (Value::Object(x), Value::Object(y)) => {
+            x.len() == y.len()
+                && x.iter()
+                    .all(|(key, x)| y.get(key).is_some_and(|y| same(x, y)))
+        }
         _ => a == b,
     }
+}
+
+/// Lays `patch` on `target` as a JSON Merge Patch (RFC 7386): `null` removes a key. It does not
+/// read `__merge_by_id`.
+pub fn merge(target: &mut Map<String, Value>, patch: &Map<String, Value>) {
+    for (key, value) in patch {
+        match value {
+            Value::Null => {
+                target.shift_remove(key);
+            }
+            Value::Object(keys) => {
+                let entry = target.entry(key.clone()).or_insert(Value::Null);
+                if !entry.is_object() {
+                    *entry = Value::Object(Map::new());
+                }
+                if let Value::Object(inner) = entry {
+                    merge(inner, keys);
+                }
+            }
+            value => {
+                target.insert(key.clone(), value.clone());
+            }
+        }
+    }
+}
+
+/// Whether any key in `value` asks for records to be merged by id.
+pub fn merges_by_id(value: &Map<String, Value>) -> bool {
+    value
+        .iter()
+        .any(|(key, value)| key == MERGE_BY_ID || value.as_object().is_some_and(merges_by_id))
 }
 
 /// `items[my_hat].price`, or `*` for the whole file.

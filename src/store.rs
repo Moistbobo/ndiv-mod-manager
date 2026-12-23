@@ -254,6 +254,66 @@ impl Store {
         link::delete_path(&m.path)
     }
 
+    /// The id a new mod called `name` gets, if it is free among `mods` and in the folder.
+    pub fn new_id(&self, name: &str, mods: &[StoreMod]) -> Result<String> {
+        let name = name.trim();
+        if name.is_empty() {
+            return Err(Error::UserFile(text::type_a_name().into()));
+        }
+        let taken = |id: &str| {
+            mods.iter().any(|m| m.manifest.id == id)
+                || [id.to_owned(), game::entry_name(id, true)]
+                    .iter()
+                    .any(|entry| fs::symlink_metadata(self.root.join(entry)).is_ok())
+        };
+        let id: String = name
+            .to_lowercase()
+            .chars()
+            .map(|c| match c {
+                'a'..='z' | '0'..='9' | '-' | '_' => c,
+                _ => '_',
+            })
+            .collect();
+        let id = id.trim_matches('_');
+        if id.is_empty() {
+            let numbered = (2..).map(|n| format!("mod_{n}"));
+            let mut ids = std::iter::once("mod".to_owned()).chain(numbered);
+            return Ok(ids.find(|id| !taken(id)).expect("the numbers do not end"));
+        }
+        if game::is_reserved_entry(id) {
+            return Err(Error::UserFile(text::id_reserved(id)));
+        }
+        if taken(id) {
+            return Err(Error::AlreadyInStore(id.to_owned()));
+        }
+        Ok(id.to_owned())
+    }
+
+    /// Makes a folder mod that holds only its mod.json.
+    pub fn create(&self, name: &str) -> Result<StoreMod> {
+        let id = self.new_id(name, &self.scan()?.mods)?;
+        // Only the parts of a version that are given have to match the game's, so "0.7" loads on
+        // every 0.7 release.
+        let manifest = serde_json::json!({
+            "id": id,
+            "name": name.trim(),
+            "version": "1.0",
+            "author": "",
+            "description": "",
+            "game_version": "0.7",
+        });
+        let bytes = serde_json::to_vec_pretty(&manifest).expect("a JSON map always serialises");
+        let path = link::child(&self.root, &id)?;
+        fs::create_dir_all(&self.root).map_err(Error::io(&self.root))?;
+        fs::create_dir(&path).map_err(Error::io(&path))?;
+        link::write_new_file(&path.join(game::MANIFEST_FILE), &bytes)?;
+        Ok(StoreMod {
+            manifest: ModManifest::parse(&bytes)?,
+            kind: ModKind::Folder,
+            path,
+        })
+    }
+
     /// Validates `src` (a .zip or a folder with mod.json) and copies it into the store under its
     /// own name.
     pub fn add(&self, src: &Path) -> Result<StoreMod> {

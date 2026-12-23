@@ -16,12 +16,13 @@ use ndiv_mod_manager::model::Source;
 use ndiv_mod_manager::patch::Patch;
 use ndiv_mod_manager::store::StoreMod;
 use ndiv_mod_manager::text;
+use serde_json::{Map, Value};
 
 use ndiv_mod_manager::limits::Limits;
 use ndiv_mod_manager::score::{self, Band};
 
 use super::theme::Palette;
-use super::widgets::{self, caps_label, paint_badge, section_header};
+use super::widgets::{self, caps_label, paint_badge};
 use super::{Action, Shown, keyed_row, paint_selected, shown_switch};
 use crate::{App, Confirm};
 
@@ -55,10 +56,10 @@ enum Gesture {
     Other,
 }
 
-/// Whether the item's page has a form. A patch has none, as a form would show the game's defaults
-/// where the patched item has its own values.
-fn has_form(item: &ItemRef) -> bool {
-    !item.is_patch() && matches!(item.kind, Kind::Gun | Kind::Shield)
+/// Whether the item's page has a form. A patch has one only when it was read on the game's file,
+/// as without that the form would show defaults where the patched item has its own values.
+fn has_form(item: &ItemRef, doc: &Document) -> bool {
+    matches!(item.kind, Kind::Gun | Kind::Shield) && item.is_patch() == doc.is_patch()
 }
 
 /// How many edits one item's undo stack keeps.
@@ -192,6 +193,8 @@ pub struct EditorPane {
     authors: BTreeMap<String, String>,
     /// Scroll the list to the selected item, for a jump from another page.
     reveal: bool,
+    /// The game's guns and shields, which a patch is read on.
+    game_files: BTreeMap<String, Rc<Map<String, Value>>>,
 }
 
 impl EditorPane {
@@ -220,18 +223,36 @@ impl EditorPane {
         let Some(m) = mods.iter().find(|m| m.manifest.id == item.mod_id) else {
             return Ok(None);
         };
-        if !has_form(item) {
+        if !matches!(item.kind, Kind::Gun | Kind::Shield) {
             return Ok(None);
         }
-        let model = match self.get(item) {
-            Some(open) => open.doc.text("model").to_owned(),
+        let read;
+        let doc = match self.get(item) {
+            Some(open) => &open.doc,
             None => {
                 let bytes = equipment::read(m, &item.rel).map_err(|e| e.to_string())?;
-                let doc = Document::parse(&bytes).map_err(|e| e.to_string())?;
-                doc.text("model").to_owned()
+                read = self.read_doc(item, &bytes)?;
+                &read
             }
         };
+        if !has_form(item, doc) {
+            return Ok(None);
+        }
+        let model = doc.text("model").to_owned();
         equipment::model_source(m, &model, game_dir).map_err(|e| e.to_string())
+    }
+
+    /// The game file a gun or shield patch is on, when the modding kit has it.
+    fn game_file(&self, item: &ItemRef) -> Option<&Rc<Map<String, Value>>> {
+        (item.is_patch() && matches!(item.kind, Kind::Gun | Kind::Shield))
+            .then(|| self.game_files.get(item.target()))?
+    }
+
+    fn read_doc(&self, item: &ItemRef, bytes: &[u8]) -> Result<Document, String> {
+        match self.game_file(item) {
+            Some(game) => Document::patched(game.clone(), bytes),
+            None => Document::parse(bytes),
+        }
     }
 
     pub fn get(&self, item: &ItemRef) -> Option<&Open> {
@@ -254,6 +275,13 @@ impl EditorPane {
         self.authors.remove(mod_id);
     }
 
+    /// Whether the mod has the game file `target`, whole or patched.
+    fn has_target(&self, mod_id: &str, target: &str) -> bool {
+        self.items
+            .iter()
+            .any(|i| i.mod_id == mod_id && i.target().eq_ignore_ascii_case(target))
+    }
+
     /// Whether the mod has anything for this page to show.
     pub fn has_items(&self, mod_id: &str) -> bool {
         self.items.iter().any(|i| i.mod_id == mod_id)
@@ -267,11 +295,21 @@ impl EditorPane {
             .or_else(|| self.items.iter().find(|i| i.mod_id == mod_id))
             .cloned();
         if let Some(item) = item {
-            self.filter.clear();
-            self.shown = Shown::All;
-            self.reveal = true;
-            self.select(item, mods, backups);
+            self.show(item, mods, backups);
         }
+    }
+
+    /// Selects the item and brings it into view.
+    pub fn show(&mut self, item: ItemRef, mods: &[StoreMod], backups: &Backups) {
+        self.show_all();
+        self.reveal = true;
+        self.select(item, mods, backups);
+    }
+
+    /// Clears what keeps mods out of the list.
+    pub fn show_all(&mut self) {
+        self.filter.clear();
+        self.shown = Shown::All;
     }
 
     fn is_unsaved(&self, item: &ItemRef) -> bool {
@@ -404,6 +442,7 @@ impl EditorPane {
 
     /// Reads the mods again. Unsaved changes are kept, even while their mod is being rebuilt.
     pub fn sync(&mut self, mods: &[StoreMod], backups: &Backups, game_dir: Option<&Path>) {
+        self.game_files = game_dir.map(equipment::game_files).unwrap_or_default();
         self.items = mods
             .iter()
             .flat_map(|m| {
@@ -479,13 +518,14 @@ impl EditorPane {
             }
         };
         let backup = backups.state(item, &bytes);
+        let game = self.game_file(item).cloned();
         if let Some(Ok(open)) = self.open.get_mut(item)
-            && (open.dirty() || open.bytes == bytes)
+            && (open.dirty() || (open.bytes == bytes && open.disk.game() == game.as_ref()))
         {
             open.backup = backup;
             return;
         }
-        let read = Document::parse(&bytes).map(|doc| Open {
+        let read = self.read_doc(item, &bytes).map(|doc| Open {
             disk: doc.clone(),
             doc,
             bytes,
@@ -500,6 +540,10 @@ impl EditorPane {
 const ROW_LABEL_W: f32 = 120.0;
 const VALUE_W: f32 = 76.0;
 const NOTE_W: f32 = 136.0;
+/// A patch's rows also show the game's value.
+const PATCH_NOTE_W: f32 = 210.0;
+/// The most characters of a game value that a row shows.
+const GAME_VALUE_CHARS: usize = 18;
 const POINT_W: f32 = 64.0;
 /// The Positioning card is built but hidden: in 0.7.8 testing, changing the hold points did not
 /// give the result the kit describes. Turn this on to try again with a later game version.
@@ -516,7 +560,7 @@ pub(super) fn item_name<'a>(app: &'a App, item: &'a ItemRef) -> &'a str {
     app.editor.item_name(item)
 }
 
-/// The left panel: every mod that has items, and its items.
+/// The left panel: every mod, its items, and what can be added to it.
 pub fn list(app: &mut App, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
     let pal = Palette::of(ui);
     ui.spacing_mut().item_spacing.y = 0.0;
@@ -533,6 +577,15 @@ pub fn list(app: &mut App, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
                     .desired_width(f32::INFINITY),
             );
             shown_switch(ui, &mut app.editor.shown);
+        });
+
+    egui::Panel::bottom("editor_new_mod")
+        .resizable(false)
+        .frame(egui::Frame::new().inner_margin(egui::Margin::symmetric(10, 6)))
+        .show(ui, |ui| {
+            if ui.button(text::new_mod_more()).clicked() {
+                actions.push(Action::AskNewMod);
+            }
         });
 
     let reveal = std::mem::take(&mut app.editor.reveal);
@@ -560,11 +613,17 @@ pub fn list(app: &mut App, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
                     .filter(|i| i.mod_id == m.manifest.id)
                     .filter(|i| mod_matches || item_name(app, i).to_lowercase().contains(&filter))
                     .collect();
-                if items.is_empty() {
+                if items.is_empty() && !mod_matches {
                     continue;
                 }
                 any = true;
-                section_header(ui, &m.manifest.name.to_uppercase(), &m.manifest.version);
+                let slot = widgets::header_with_room(
+                    ui,
+                    &m.manifest.name.to_uppercase(),
+                    &m.manifest.version,
+                    ADD_W,
+                );
+                add_menu(app, ui, slot, m, actions);
                 for (n, item) in items.into_iter().enumerate() {
                     let (rect, resp) = keyed_row(ui, n, item);
                     if app.editor.selected.as_ref() == Some(item) {
@@ -620,7 +679,7 @@ pub fn list(app: &mut App, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
             if !any {
                 ui.add_space(12.0);
                 ui.vertical_centered(|ui| {
-                    let text = if app.editor.items.is_empty() {
+                    let text = if app.mods.is_empty() {
                         text::no_items()
                     } else {
                         text::nothing_matches()
@@ -629,6 +688,76 @@ pub fn list(app: &mut App, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
                 });
             }
         });
+}
+
+const ADD_W: f32 = 64.0;
+
+/// The `Add…` menu on a mod's header: the game's guns and shields that the mod has no file for.
+fn add_menu(
+    app: &App,
+    ui: &mut egui::Ui,
+    slot: egui::Rect,
+    m: &StoreMod,
+    actions: &mut Vec<Action>,
+) {
+    let builder = egui::UiBuilder::new()
+        .id_salt(("add", &m.manifest.id))
+        .max_rect(slot)
+        .layout(Layout::right_to_left(Align::Center));
+    let mut ui = ui.new_child(builder);
+    ui.spacing_mut().interact_size.y = slot.height() - 4.0;
+    ui.menu_button(text::add_more(), |ui| {
+        let pal = Palette::of(ui);
+        if let Some(v) = app
+            .game_version
+            .as_deref()
+            .filter(|v| game::is_older(v, game::PATCHES_SINCE))
+        {
+            ui.set_max_width(260.0);
+            let text = text::old_game_files(v, game::PATCHES_SINCE);
+            ui.label(RichText::new(text).color(pal.warn));
+        }
+        if app.editor.game_files.is_empty() {
+            ui.set_max_width(260.0);
+            let dir = app.config.game_dir.clone().unwrap_or_default();
+            let kit = game::modding_kit_files(&dir);
+            ui.label(text::no_game_files(&kit.display()));
+            return;
+        }
+        for (label, folder) in [
+            (text::add_guns(), "data/equipment/guns/"),
+            (text::add_shields(), "data/equipment/shields/"),
+        ] {
+            let mut missing: Vec<(&str, &String)> = app
+                .editor
+                .game_files
+                .iter()
+                .filter(|(target, _)| target.starts_with(folder))
+                .filter(|(target, _)| !app.editor.has_target(&m.manifest.id, target))
+                .map(|(target, file)| {
+                    let name = file.get("name").and_then(Value::as_str);
+                    let id = target.trim_start_matches(folder).trim_end_matches(".json");
+                    (name.filter(|n| !n.is_empty()).unwrap_or(id), target)
+                })
+                .collect();
+            missing.sort();
+            ui.add_enabled_ui(!missing.is_empty(), |ui| {
+                ui.menu_button(label, |ui| {
+                    egui::ScrollArea::vertical()
+                        .max_height(360.0)
+                        .show(ui, |ui| {
+                            for (name, target) in missing {
+                                if ui.button(name).clicked() {
+                                    let id = m.manifest.id.clone();
+                                    actions.push(Action::AddPatch(id, target.clone()));
+                                    ui.close();
+                                }
+                            }
+                        });
+                });
+            });
+        }
+    });
 }
 
 fn kind_badge(kind: Kind) -> Option<&'static str> {
@@ -686,7 +815,10 @@ fn form(app: &mut App, ui: &mut egui::Ui, actions: &mut Vec<Action>, item: &Item
         .game_version
         .clone()
         .filter(|v| game::is_older(v, game::PATCHES_SINCE));
-    let formed = has_form(item);
+    let formed = app
+        .editor
+        .get(item)
+        .is_some_and(|open| has_form(item, &open.doc));
     let heading = app.editor.item_name(item).to_owned();
     let needs_hold_points = app
         .game_version
@@ -737,6 +869,9 @@ fn form(app: &mut App, ui: &mut egui::Ui, actions: &mut Vec<Action>, item: &Item
                         note(ui, text, pal.warn);
                     }
                     if formed {
+                        if item.is_patch() {
+                            patch_form_notes(ui, &open.disk, before_patches.as_deref());
+                        }
                         header(ui, open, item, &mod_name, limits);
                     } else {
                         ui.label(RichText::new(&heading).size(20.0).strong());
@@ -785,6 +920,17 @@ fn form(app: &mut App, ui: &mut egui::Ui, actions: &mut Vec<Action>, item: &Item
                     );
                 });
         });
+}
+
+/// What a patch's form says above itself. `saved` is the patch as it is in the mod.
+fn patch_form_notes(ui: &mut egui::Ui, saved: &Document, before_patches: Option<&str>) {
+    let pal = Palette::of(ui);
+    if let Some(v) = before_patches {
+        note(ui, &text::old_game_files(v, game::PATCHES_SINCE), pal.warn);
+    }
+    if saved.changes_nothing() {
+        note(ui, text::empty_patch(), pal.accent);
+    }
 }
 
 /// What the page of an item without a form says about its file.
@@ -993,6 +1139,57 @@ pub fn confirm_dialog(app: &App, confirm: Confirm, root: &egui::Ui, actions: &mu
     }
 }
 
+/// The dialog that names a new mod; Escape or a click outside cancels.
+pub fn new_mod_dialog(app: &mut App, root: &egui::Ui, actions: &mut Vec<Action>) {
+    let Some(name) = &mut app.new_mod else {
+        return;
+    };
+    let pal = Palette::of(root);
+    let frame = egui::Frame::new()
+        .fill(pal.panel)
+        .stroke(Stroke::new(1.0, pal.line))
+        .corner_radius(6)
+        .inner_margin(egui::Margin::same(18));
+    let response = egui::Modal::new(egui::Id::unique("new_mod"))
+        .frame(frame)
+        .show(root.ctx(), |ui| {
+            ui.set_width(380.0);
+            ui.spacing_mut().item_spacing.y = 8.0;
+            ui.label(RichText::new(text::new_mod_title()).size(17.0).strong());
+            ui.add(
+                egui::TextEdit::singleline(name)
+                    .hint_text(text::mod_name())
+                    .char_limit(MOD_NAME_CHARS)
+                    .desired_width(f32::INFINITY),
+            )
+            .request_focus();
+            let id = app.store.new_id(name, &app.mods);
+            let line = match &id {
+                Ok(id) => text::mod_id(id),
+                Err(why) => why.to_string(),
+            };
+            ui.label(RichText::new(line).color(pal.dim));
+            let entered = ui.input(|i| i.key_pressed(egui::Key::Enter));
+            ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                let ok = widgets::primary_button(ui, text::create(), id.is_ok()).clicked();
+                if ok || (entered && id.is_ok()) {
+                    actions.push(Action::ConfirmNewMod);
+                }
+                if ui
+                    .add(egui::Button::new(text::cancel()).min_size(vec2(0.0, 28.0)))
+                    .clicked()
+                {
+                    actions.push(Action::CancelNewMod);
+                }
+            });
+        });
+    if response.should_close() {
+        actions.push(Action::CancelNewMod);
+    }
+}
+
+const MOD_NAME_CHARS: usize = 64;
+
 fn note(ui: &mut egui::Ui, text: &str, color: egui::Color32) {
     egui::Frame::new()
         .fill(color.gamma_multiply(0.12))
@@ -1031,23 +1228,44 @@ fn header(
     mod_name: &str,
     limits: Option<&Limits>,
 ) {
-    let mut name = open.doc.text("name").to_owned();
-    let edit = egui::TextEdit::singleline(&mut name)
-        .hint_text(text::name_hint())
-        .char_limit(limits.map_or(usize::MAX, |l| l.name_chars))
-        .font(FontId::proportional(20.0))
-        .desired_width(f32::INFINITY);
-    if ui.add(edit).changed() {
-        open.doc.set_text("name", &name);
-    }
-    let mut about = open.doc.text("about").to_owned();
-    let edit = egui::TextEdit::singleline(&mut about)
-        .hint_text(text::about_hint())
-        .desired_width(f32::INFINITY);
-    if ui.add(edit).changed() {
-        open.doc.set_text("about", &about);
-    }
+    let name_chars = limits.map_or(usize::MAX, |l| l.name_chars);
+    text_row(ui, &mut open.doc, "name", |edit| {
+        edit.hint_text(text::name_hint())
+            .char_limit(name_chars)
+            .font(FontId::proportional(20.0))
+    });
+    text_row(ui, &mut open.doc, "about", |edit| {
+        edit.hint_text(text::about_hint())
+    });
     file_line(ui, item, mod_name);
+}
+
+/// A text box for `key`, as wide as the page leaves it.
+fn text_row(
+    ui: &mut egui::Ui,
+    doc: &mut Document,
+    key: &str,
+    style: impl FnOnce(egui::TextEdit) -> egui::TextEdit,
+) {
+    ui.horizontal(|ui| {
+        let mut typed = doc.text(key).to_owned();
+        let width = if doc.is_patch() {
+            (ui.available_width() - PATCH_NOTE_W).max(120.0)
+        } else {
+            f32::INFINITY
+        };
+        let edit = style(egui::TextEdit::singleline(&mut typed)).desired_width(width);
+        if ui.add(edit).changed() {
+            doc.set_text(key, &typed);
+        }
+        if !doc.is_patch() {
+            return;
+        }
+        let games = doc.game_value(&[key]).and_then(Value::as_str);
+        if row_end(ui, doc, &[key], games.map(str::to_owned)) {
+            doc.reset(&[key]);
+        }
+    });
 }
 
 /// Which mod the item is in, and where in it.
@@ -1170,6 +1388,55 @@ fn reset_or_default(ui: &mut egui::Ui, set: bool) -> bool {
     false
 }
 
+/// The end of a row. A whole file's row has Reset or "default"; a patch's row has the game's
+/// value, with `None` for one the game's file leaves out, and Reset once the patch changes it.
+/// Returns whether Reset was clicked.
+fn row_end(ui: &mut egui::Ui, doc: &Document, path: &[&str], games: Option<String>) -> bool {
+    let set = doc.is_set(path);
+    if !doc.is_patch() {
+        return reset_or_default(ui, set);
+    }
+    let pal = Palette::of(ui);
+    let full = games.unwrap_or_else(|| text::default_value().to_owned());
+    let short = match full.char_indices().nth(GAME_VALUE_CHARS) {
+        Some((end, _)) => format!("{}…", &full[..end]),
+        None => full.clone(),
+    };
+    let shown = RichText::new(text::game_value(&short))
+        .color(pal.faint)
+        .size(12.0);
+    ui.label(shown).on_hover_text(full);
+    set && ui
+        .small_button(text::reset())
+        .on_hover_text(text::reset_hover())
+        .clicked()
+}
+
+fn note_width(doc: &Document) -> f32 {
+    if doc.is_patch() { PATCH_NOTE_W } else { NOTE_W }
+}
+
+/// A number or a word of a game file, as a row shows it.
+fn shown_value(value: &Value) -> Option<String> {
+    match value {
+        Value::String(s) => Some(s.clone()),
+        Value::Number(n) => n
+            .as_f64()
+            .map(|n| trimmed(n, usize::from(POINT_DECIMALS) + 2)),
+        Value::Array(list) => Some(
+            list.iter()
+                .filter_map(shown_value)
+                .collect::<Vec<_>>()
+                .join(", "),
+        ),
+        _ => None,
+    }
+}
+
+fn game_shown(doc: &Document, path: &[&str]) -> Option<String> {
+    doc.game_value(path).and_then(shown_value)
+}
+
 fn stat_rows(ui: &mut egui::Ui, doc: &mut Document, group: Group, limits: Option<&Limits>) {
     for spec in STATS.iter().filter(|s| s.group == group) {
         stat_row(ui, doc, spec, PLAIN, limits);
@@ -1225,6 +1492,11 @@ fn stat_row(
     } else {
         0
     };
+    let games = doc.game_value(&["stats", spec.key]).and_then(Value::as_f64);
+    let games = trimmed(
+        games.map_or(default, |v| v * unit.scale),
+        usize::from(spec.decimals),
+    );
     let help = text::stat_help(
         if unit.scale == 1.0 {
             (spec.help)()
@@ -1237,7 +1509,8 @@ fn stat_row(
     );
     ui.horizontal(|ui| {
         row_label(ui, (spec.label)(), &help);
-        ui.spacing_mut().slider_width = (ui.available_width() - VALUE_W - NOTE_W - 24.0).max(80.0);
+        ui.spacing_mut().slider_width =
+            (ui.available_width() - VALUE_W - note_width(doc) - 24.0).max(80.0);
         let slider = egui::Slider::new(&mut value, range.clone())
             .show_value(false)
             .trailing_fill(true)
@@ -1256,6 +1529,7 @@ fn stat_row(
             .changed();
         if slid || typed {
             doc.set_stat(spec, Some(value / unit.scale));
+            doc.drop_default(&["stats", spec.key], limit.default_for(doc.two_hand()));
         }
         // Said in the row, so that nothing moves when it appears.
         let asked = doc
@@ -1276,8 +1550,8 @@ fn stat_row(
             )
             .on_hover_text(limit_reason(spec, unit, limits));
         }
-        if reset_or_default(ui, set.is_some()) {
-            doc.set_stat(spec, None);
+        if row_end(ui, doc, &["stats", spec.key], Some(games)) {
+            doc.reset(&["stats", spec.key]);
         }
     });
 }
@@ -1299,7 +1573,8 @@ fn unchecked_row(ui: &mut egui::Ui, doc: &mut Document, spec: &StatSpec, unit: U
         row_label(ui, (spec.label)(), help);
         let mut value = set.map_or(0.0, |v| v * unit.scale);
         let speed = (value * 0.01).max(0.1f64.powi(spec.decimals.into()));
-        ui.spacing_mut().slider_width = (ui.available_width() - VALUE_W - NOTE_W - 24.0).max(80.0);
+        ui.spacing_mut().slider_width =
+            (ui.available_width() - VALUE_W - note_width(doc) - 24.0).max(80.0);
         let (min, max) = spec.slider;
         let slider = egui::Slider::new(&mut value, min * unit.scale..=max * unit.scale)
             .show_value(false)
@@ -1325,8 +1600,10 @@ fn unchecked_row(ui: &mut egui::Ui, doc: &mut Document, spec: &StatSpec, unit: U
         if slid || typed {
             doc.set_stat(spec, Some(value / unit.scale));
         }
-        if reset_or_default(ui, set.is_some()) {
-            doc.set_stat(spec, None);
+        let games = doc.game_value(&["stats", spec.key]).and_then(Value::as_f64);
+        let games = games.map(|v| trimmed(v * unit.scale, usize::from(spec.decimals)));
+        if row_end(ui, doc, &["stats", spec.key], games) {
+            doc.reset(&["stats", spec.key]);
         }
     });
 }
@@ -1406,6 +1683,18 @@ fn hands(ui: &mut egui::Ui, doc: &mut Document, needs_hold_points: bool) {
             text::one_hand_note()
         };
         ui.label(RichText::new(note).color(pal.faint).size(12.0));
+        if doc.is_patch() {
+            let path = ["points", "two_hand"];
+            let games = doc.game_value(&path).and_then(Value::as_bool);
+            let games = if games.unwrap_or(false) {
+                text::two_hands()
+            } else {
+                text::one_hand()
+            };
+            if row_end(ui, doc, &path, Some(games.to_owned())) {
+                doc.reset(&path);
+            }
+        }
     });
     if needs_hold_points && doc.two_hand() && !doc.places_second_hand() {
         let text = text::no_second_hand();
@@ -1426,8 +1715,8 @@ fn calibre_row(ui: &mut egui::Ui, doc: &mut Document) {
         if ui.add(edit).on_hover_text(text::calibre_help()).changed() {
             doc.set_calibre(&typed);
         }
-        if reset_or_default(ui, set.is_some()) {
-            doc.set_calibre("");
+        if row_end(ui, doc, &["calibre"], game_shown(doc, &["calibre"])) {
+            doc.reset(&["calibre"]);
         }
     });
 }
@@ -1465,8 +1754,9 @@ fn positioning(ui: &mut egui::Ui, doc: &mut Document) {
             if changed {
                 doc.set_point(spec.key, Some(point));
             }
-            if reset_or_default(ui, set.is_some()) {
-                doc.set_point(spec.key, None);
+            let path = ["points", spec.key];
+            if row_end(ui, doc, &path, game_shown(doc, &path)) {
+                doc.reset(&path);
             }
         });
     }
@@ -1504,10 +1794,13 @@ fn fire_control(
                 }
                 on.sort_by_key(|m| known.iter().position(|k| k == m));
                 doc.set_modes(Some(on.clone()));
+                doc.drop_default(&["modes"], doc.default_modes(limits));
             }
         }
-        if reset_or_default(ui, set.is_some()) {
-            doc.set_modes(None);
+        let games =
+            game_shown(doc, &["modes"]).unwrap_or_else(|| doc.default_modes(limits).join(", "));
+        if row_end(ui, doc, &["modes"], Some(games)) {
+            doc.reset(&["modes"]);
         }
     });
     if doc.two_hand() {
@@ -1543,8 +1836,8 @@ fn fire_control(
             if changed {
                 doc.set_scope((!levels.is_empty()).then_some(levels));
             }
-            if reset_or_default(ui, set.is_some()) {
-                doc.set_scope(None);
+            if row_end(ui, doc, &["scope"], game_shown(doc, &["scope"])) {
+                doc.reset(&["scope"]);
             }
         });
     }
@@ -1574,8 +1867,9 @@ fn alternate_fire(
                 doc.set_point(equipment::MUZZLE2, None);
             }
         }
-        if reset_or_default(ui, set.is_some()) {
-            doc.set_point(equipment::MUZZLE2, None);
+        let path = ["points", equipment::MUZZLE2];
+        if row_end(ui, doc, &path, game_shown(doc, &path)) {
+            doc.reset(&path);
         }
     });
     let Some(set) = doc.point(equipment::MUZZLE2) else {
@@ -1687,8 +1981,11 @@ fn sounds(
             {
                 actions.push(Action::PickSound(key));
             }
-            if reset_or_default(ui, sound.is_some()) {
-                open.doc.set_sound(key, "");
+            let path = ["sounds", key];
+            let games = open.doc.game_value(&path).and_then(Value::as_str);
+            let games = games.map_or(text::games_own(), |s| s.rsplit('/').next().unwrap_or(s));
+            if row_end(ui, &open.doc, &path, Some(games.to_owned())) {
+                open.doc.reset(&path);
             }
         });
     }
@@ -1703,6 +2000,14 @@ fn sounds(
     );
 }
 
+fn style_label(style: &str) -> &str {
+    match style {
+        "plates" => text::style_plates(),
+        "edged" => text::style_edged(),
+        other => other,
+    }
+}
+
 fn shield(ui: &mut egui::Ui, doc: &mut Document, limits: Option<&Limits>) {
     let style = doc.text("style").to_owned();
     ui.horizontal(|ui| {
@@ -1710,13 +2015,15 @@ fn shield(ui: &mut egui::Ui, doc: &mut Document, limits: Option<&Limits>) {
         let choices =
             limits.map_or_else(|| STYLES.map(str::to_owned).to_vec(), |l| l.styles.clone());
         for choice in &choices {
-            let label = match choice.as_str() {
-                "plates" => text::style_plates(),
-                "edged" => text::style_edged(),
-                other => other,
-            };
+            let label = style_label(choice);
             if ui.selectable_label(&style == choice, label).clicked() {
                 doc.set_text("style", choice);
+            }
+        }
+        if doc.is_patch() {
+            let games = game_shown(doc, &["style"]).map(|s| style_label(&s).to_owned());
+            if row_end(ui, doc, &["style"], games) {
+                doc.reset(&["style"]);
             }
         }
     });
@@ -1734,6 +2041,16 @@ fn shield(ui: &mut egui::Ui, doc: &mut Document, limits: Option<&Limits>) {
                 .speed(0.1);
             if ui.add_sized(vec2(VALUE_W, 20.0), drag).changed() {
                 doc.set_integer("plates", plates);
+                if let Some(l) = limits {
+                    doc.drop_default(&["plates"], l.plates_default);
+                }
+            }
+            if doc.is_patch() {
+                let games = game_shown(doc, &["plates"])
+                    .or_else(|| limits.map(|l| l.plates_default.to_string()));
+                if row_end(ui, doc, &["plates"], games) {
+                    doc.reset(&["plates"]);
+                }
             }
         });
     });
@@ -1751,6 +2068,12 @@ fn shield(ui: &mut egui::Ui, doc: &mut Document, limits: Option<&Limits>) {
             .suffix(" m");
         if ui.add_sized(vec2(VALUE_W, 20.0), drag).changed() {
             doc.set_float("block_lift", lift);
+        }
+        if doc.is_patch() {
+            let games = game_shown(doc, &["block_lift"]);
+            if row_end(ui, doc, &["block_lift"], games) {
+                doc.reset(&["block_lift"]);
+            }
         }
     });
 }
@@ -1852,6 +2175,34 @@ mod tests {
             assert_eq!(pane.author_draft("m"), Some("me"));
             pane.discard_author("m");
         }
+    }
+
+    #[test]
+    fn a_gun_patch_has_a_form_once_the_kit_has_the_games_file() {
+        let t = tempfile::tempdir().unwrap();
+        let gun_patch = "patches/m/data/equipment/guns/g.json";
+        let mods = scanned(t.path(), &[(gun_patch, "{}")]);
+        let backups = Backups::new(t.path().join("backups"));
+        let game_dir = t.path().join("game");
+        let mut pane = EditorPane::default();
+        pane.sync(&mods, &backups, Some(&game_dir));
+        let item = pane.items[0].clone();
+        pane.select(item.clone(), &mods, &backups);
+        assert!(!has_form(&item, &pane.get(&item).unwrap().doc));
+
+        let kit = game::modding_kit_files(&game_dir);
+        std::fs::create_dir_all(kit.join("data/equipment/guns")).unwrap();
+        std::fs::create_dir_all(kit.join("assets")).unwrap();
+        std::fs::write(kit.join("assets/g.glb"), "x").unwrap();
+        let games = r#"{"name":"G","model":"res://assets/g.glb"}"#;
+        std::fs::write(kit.join(item.target()), games).unwrap();
+        pane.sync(&mods, &backups, Some(&game_dir));
+        let open = pane.get(&item).unwrap();
+        assert!(has_form(&item, &open.doc));
+        assert_eq!(open.doc.text("name"), "G");
+        assert!(!open.dirty());
+        let model = pane.model_source(&item, &mods, Some(&game_dir));
+        assert!(matches!(model, Ok(Some(_))));
     }
 
     #[test]
