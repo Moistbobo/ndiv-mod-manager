@@ -10,7 +10,7 @@ use eframe::egui;
 use ndiv_mod_manager::added::{self, Added};
 use ndiv_mod_manager::config::{self, AppPaths, Config};
 use ndiv_mod_manager::conflict::{self, Conflict};
-use ndiv_mod_manager::deploy::Deployment;
+use ndiv_mod_manager::deploy::{Deployment, SyncReport};
 use ndiv_mod_manager::dropbox::{self, AddOutcome, Dropbox, FileKind, FileState, UserFile};
 use ndiv_mod_manager::equipment::{self, Backup, Backups, ItemRef};
 use ndiv_mod_manager::game::MusicPlace;
@@ -88,6 +88,14 @@ fn pick_folder(title: impl Into<String>, current: Option<&Path>) -> Option<PathB
     dialog.pick_folder()
 }
 
+/// The entries of these journals that the game folder lacks: those that can be made now, and
+/// those whose source cannot be reached. A journal that cannot be read counts as none here, and
+/// the restore reports it.
+fn lacking(deps: impl Iterator<Item = Deployment>) -> (usize, usize) {
+    deps.filter_map(|d| d.lacking().ok())
+        .fold((0, 0), |(a, b), (there, away)| (a + there, b + away))
+}
+
 /// The open profile dialog, with the name being typed.
 enum ProfileDialog {
     New(String),
@@ -137,6 +145,8 @@ struct App {
     paths: AppPaths,
     exe_dir: PathBuf,
     config: Config,
+    /// False when config.json is there but unreadable, so it must not be written unasked.
+    config_read: bool,
     /// `None` when profiles.json or the old ticks could not be read: nothing is ticked, and
     /// nothing is linked or unlinked.
     profiles: Option<Profiles>,
@@ -232,6 +242,11 @@ impl App {
         if profiles.is_some() {
             config.enabled.clear();
         }
+        // Before detection replaces `game_dir`: a config from before this was recorded made its
+        // links in the folder it saved.
+        if config.linked_game_dir.is_none() {
+            config.linked_game_dir.clone_from(&config.game_dir);
+        }
         if let Some(dir) = game::detect_game_dir(exe_dir) {
             config.game_dir = Some(dir);
         } else if config
@@ -264,6 +279,7 @@ impl App {
             paths,
             exe_dir: exe_dir.to_path_buf(),
             config,
+            config_read,
             profiles,
             profile_dialog: None,
             mods: Vec::new(),
@@ -318,6 +334,7 @@ impl App {
         app.read_game_version();
         app.refresh();
         app.recover();
+        app.restore_links();
         app
     }
 
@@ -371,6 +388,90 @@ impl App {
             }
             Ok(_) => {}
             Err(e) => self.fail(e),
+        }
+    }
+
+    fn restore_links(&mut self) {
+        let running = self.game_running();
+        self.restore_links_unless(running);
+    }
+
+    /// Puts the pilots and user files that were on into a game folder that has just changed.
+    /// While the game is running, or while a source cannot be reached, this says so and the
+    /// restore stays pending.
+    fn restore_links_unless(&mut self, running: bool) {
+        let Some(dir) = self.config.game_dir.clone() else {
+            return;
+        };
+        if !self.config_read || self.config.linked_game_dir.as_ref() == Some(&dir) {
+            return;
+        }
+        // With nothing recorded yet, there is no earlier folder to restore from.
+        if self.config.linked_game_dir.is_some() {
+            let pilots = self.pilots();
+            let files = MusicPlace::ALL.map(|p| self.dropbox_at(p));
+            let (ready_pilots, away_pilots) = lacking(pilots.iter().map(Pilots::deployment));
+            let (ready_files, away_files) =
+                lacking(files.iter().flatten().map(Dropbox::deployment));
+            if running {
+                if ready_pilots + ready_files > 0 {
+                    self.note_once(text::restore_waiting(ready_pilots, ready_files));
+                }
+                return;
+            }
+            let away = away_pilots + away_files;
+            // A retry with nothing new to make is left alone, as this runs on every poll.
+            if away > 0 && ready_pilots + ready_files == 0 {
+                return self.note_once(text::restore_unreachable(away_pilots, away_files));
+            }
+            let restored_pilots = pilots.map_or(0, |p| self.restored(p.restore()));
+            let mut restored_files = 0;
+            for files in files.into_iter().flatten() {
+                restored_files += self.restored(files.restore());
+            }
+            if restored_pilots + restored_files > 0 {
+                self.note(text::links_restored(restored_pilots, restored_files));
+            }
+            if away > 0 {
+                self.note_once(text::restore_unreachable(away_pilots, away_files));
+                self.refresh_pilots();
+                self.refresh_user_files();
+                return;
+            }
+        }
+        self.config.linked_game_dir = Some(dir);
+        self.save_config();
+        self.refresh_pilots();
+        self.refresh_user_files();
+    }
+
+    /// Reports what one restore could not do, and counts what it did.
+    fn restored(&mut self, report: ndiv_mod_manager::Result<SyncReport>) -> usize {
+        match report {
+            Ok(report) => {
+                for (name, _) in &report.apply.refused {
+                    self.fail(text::not_restored(name));
+                }
+                for (name, why) in &report.apply.failed {
+                    self.fail(format!("{name}: {why}"));
+                }
+                let failed = &report.apply.failed;
+                report
+                    .created()
+                    .iter()
+                    .filter(|n| !failed.iter().any(|(f, _)| f == *n))
+                    .count()
+            }
+            Err(e) => {
+                self.fail(e);
+                0
+            }
+        }
+    }
+
+    fn note_once(&mut self, message: String) {
+        if self.messages.last() != Some(&message) {
+            self.note(message);
         }
     }
 
@@ -567,6 +668,7 @@ impl App {
         }
         self.read_game_version();
         self.running = self.game_running();
+        self.restore_links_unless(self.running);
         self.refresh();
         // The poll only logs these three, so that they don't repeat on screen.
         if let Err(e) = self.try_refresh_deployed() {
@@ -635,6 +737,7 @@ impl App {
     /// Ticks or unticks files in one panel of the User files page.
     fn set_user_files(&mut self, kind: FileKind, keys: &[String], on: bool) {
         self.errors.clear();
+        self.restore_links();
         if self.game_running() {
             return self.fail(text::close_before_user_files());
         }
@@ -671,6 +774,7 @@ impl App {
     /// Moves songs to the folder the game plays at `place`.
     fn move_music(&mut self, keys: &[String], place: MusicPlace) {
         self.errors.clear();
+        self.restore_links();
         if self.game_running() {
             return self.fail(text::close_before_user_files());
         }
@@ -746,6 +850,7 @@ impl App {
     /// Copies a dropped translation or song into the User Dropbox folder. A new song is switched
     /// on straight away, or queued for when the game closes.
     fn add_user_file(&mut self, path: &Path) {
+        self.restore_links();
         let place = dropbox::place_for_drop(&self.music_list, path);
         let Some(files) = self.dropbox_at(place) else {
             return self.fail(ndiv_mod_manager::Error::GameNotFound);
@@ -1065,6 +1170,7 @@ impl App {
 
     fn set_pilots(&mut self, names: &[String], on: bool) {
         self.errors.clear();
+        self.restore_links();
         if self.game_running() {
             return self.fail(text::close_before_pilots());
         }
@@ -1179,6 +1285,7 @@ impl App {
             return;
         };
         self.errors.clear();
+        self.restore_links();
         if self.game_running() {
             return self.fail(text::close_before_delete());
         }
@@ -1467,6 +1574,7 @@ impl App {
     fn try_auto_sync(&mut self) {
         self.last_poll = Instant::now();
         self.running = self.game_running();
+        self.restore_links_unless(self.running);
         self.try_switch_pending_music();
         if self.waiting.is_empty() || self.config.game_dir.is_none() {
             return;
@@ -1691,6 +1799,7 @@ impl App {
             self.external_install_step = 0;
             self.save_config();
             self.recover();
+            self.restore_links();
             self.read_game_version();
             self.refresh_deployed();
             self.refresh_pilots();
@@ -1948,5 +2057,113 @@ mod tests {
         );
         app.refresh();
         assert!(app.unmet.is_empty(), "{:?}", app.unmet);
+    }
+
+    /// An app on `game` with one pilot and one translation switched on, and a second, empty
+    /// game folder `new` to move to.
+    fn app_with_links(dir: &Path) -> App {
+        write(&dir.join("new/NDIV.exe"), b"");
+        write(&dir.join("custom_pilots/Aiko.glb"), b"glb");
+        write(&dir.join("user_dropbox/el.po"), b"po");
+        let mut app = app_with_mods(dir, &[]);
+        // `app_with_mods` sets the folder after `App::new`, so this records it.
+        app.restore_links();
+        app.set_pilots(&["Aiko".into()], true);
+        app.set_user_files(FileKind::Translation, &["el.po".into()], true);
+        assert!(app.errors.is_empty(), "{:?}", app.errors);
+        app
+    }
+
+    fn in_new(dir: &Path) -> (bool, bool) {
+        (
+            game::pilots_dir(&dir.join("new"))
+                .join("Aiko/Aiko.glb")
+                .is_file(),
+            game::translations_dir(&dir.join("new"))
+                .join("el.po")
+                .is_file(),
+        )
+    }
+
+    fn states(app: &App) -> (PilotState, FileState) {
+        (app.pilot_list[0].state, app.translation_list[0].state)
+    }
+
+    #[test]
+    fn a_new_game_folder_gets_the_pilots_and_user_files_that_were_on() {
+        let tmp = tempfile::tempdir().unwrap();
+        let dir = tmp.path();
+        let mut app = app_with_links(dir);
+        app.config.game_dir = Some(dir.join("new"));
+        app.restore_links();
+        assert_eq!(in_new(dir), (true, true), "{:?}", app.errors);
+        assert_eq!(states(&app), (PilotState::Linked, FileState::Linked));
+        assert_eq!(app.messages.last(), Some(&text::links_restored(1, 1)));
+        // And back again, where the old links still are.
+        app.config.game_dir = Some(dir.join("game"));
+        app.restore_links();
+        assert!(app.errors.is_empty(), "{:?}", app.errors);
+        assert_eq!(states(&app), (PilotState::Linked, FileState::Linked));
+    }
+
+    #[test]
+    fn a_restore_waits_for_the_game_to_close_even_over_a_restart() {
+        let tmp = tempfile::tempdir().unwrap();
+        let dir = tmp.path();
+        let mut app = app_with_links(dir);
+        app.config.game_dir = Some(dir.join("new"));
+        app.restore_links_unless(true);
+        assert_eq!(in_new(dir), (false, false));
+        assert_eq!(app.messages.last(), Some(&text::restore_waiting(1, 1)));
+        app.save_config();
+        let app = App::new(AppPaths::in_dir(dir), &dir.join("new"));
+        assert_eq!(in_new(dir), (true, true), "{:?}", app.errors);
+    }
+
+    #[test]
+    fn a_name_already_in_the_new_folder_is_kept_and_reported() {
+        let tmp = tempfile::tempdir().unwrap();
+        let dir = tmp.path();
+        let mut app = app_with_links(dir);
+        let theirs = game::translations_dir(&dir.join("new")).join("el.po");
+        write(&theirs, b"theirs");
+        app.config.game_dir = Some(dir.join("new"));
+        app.restore_links();
+        assert_eq!(std::fs::read(&theirs).unwrap(), b"theirs");
+        assert_eq!(app.errors, [text::not_restored("el.po")]);
+        assert_eq!(states(&app), (PilotState::Linked, FileState::InGame));
+        assert_eq!(app.messages.last(), Some(&text::links_restored(1, 0)));
+    }
+
+    #[test]
+    fn a_link_removed_by_hand_in_the_same_folder_stays_removed() {
+        let tmp = tempfile::tempdir().unwrap();
+        let dir = tmp.path();
+        let mut app = app_with_links(dir);
+        let ours = game::translations_dir(&dir.join("game")).join("el.po");
+        std::fs::remove_file(&ours).unwrap();
+        app.refresh_all();
+        assert!(!ours.exists());
+    }
+
+    #[test]
+    fn what_cannot_be_reached_is_restored_once_it_is_back() {
+        let tmp = tempfile::tempdir().unwrap();
+        let dir = tmp.path();
+        let mut app = app_with_links(dir);
+        std::fs::rename(dir.join("custom_pilots"), dir.join("away")).unwrap();
+        std::fs::rename(dir.join("user_dropbox/el.po"), dir.join("away.po")).unwrap();
+        app.config.game_dir = Some(dir.join("new"));
+        app.restore_links();
+        assert_eq!(app.messages.last(), Some(&text::restore_unreachable(1, 1)));
+        // Another tick in the meantime must not drop what is still to be restored.
+        write(&dir.join("user_dropbox/fr.po"), b"po");
+        app.set_user_files(FileKind::Translation, &["fr.po".into()], true);
+        assert!(app.errors.is_empty(), "{:?}", app.errors);
+        std::fs::rename(dir.join("away"), dir.join("custom_pilots")).unwrap();
+        std::fs::rename(dir.join("away.po"), dir.join("user_dropbox/el.po")).unwrap();
+        app.restore_links();
+        assert_eq!(in_new(dir), (true, true), "{:?}", app.errors);
+        assert_eq!(app.config.linked_game_dir, Some(dir.join("new")));
     }
 }

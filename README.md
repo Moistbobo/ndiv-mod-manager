@@ -21,6 +21,11 @@ The mod itself stays where it is.
 **The first time you use a mod**, also tick it in the game's MODS menu and restart the game. After
 that, the tick in the manager is enough.
 
+If you change the game folder later, the pilots, translations and music you had on are switched on
+in the new folder. If the game is running, this happens when it closes. A file or pilot of the same
+name already in the new folder is kept, and the manager tells you. If your pilots or user files
+folder cannot be reached, the manager finishes once it is back.
+
 ### Verifying the download
 
 The exe is not code-signed, so Windows SmartScreen may warn about an unknown publisher. Every
