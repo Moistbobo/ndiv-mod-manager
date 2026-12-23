@@ -840,7 +840,8 @@ impl App {
 
     fn sync_editor(&mut self) {
         let backups = self.session.backups();
-        self.editor.sync(&self.mods, &backups);
+        self.editor
+            .sync(&self.mods, &backups, self.session.config.game_dir.as_deref());
     }
 
     /// Ctrl+Z and redo belong to the Mod Editor only, and not while a dialog is over it. A focused

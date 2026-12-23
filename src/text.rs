@@ -790,24 +790,45 @@ fixed! {
     no_audio_output: "Can't open an audio output device.", "无法打开音频输出设备。", "無法開啟音訊輸出裝置。", "音声出力デバイスを開けません。", "오디오 출력 장치를 열 수 없습니다.",
         "No se puede abrir un dispositivo de salida de audio.", "Не удаётся открыть устройство вывода звука.", "Não foi possível abrir um dispositivo de saída de áudio.", "Δεν ανοίγει συσκευή εξόδου ήχου.",
         "Kein Audioausgabegerät verfügbar.", "Impossible d'ouvrir une sortie audio.", "Impossible d'ouvrir une sortie audio.", "Nie można otworzyć urządzenia wyjścia dźwięku.", "Не вдається відкрити пристрій виведення звуку.";
-    editor_filter: "Filter by mod or weapon…", "按模组或武器筛选…", "依模組或武器篩選…", "MOD名や武器名で絞り込み…", "모드 또는 무기로 필터…",
-        "Filtrar por mod o arma…", "Фильтр по моду или оружию…", "Filtrar por mod ou arma…", "Φίλτρο κατά mod ή όπλο…",
-        "Nach Mod oder Waffe filtern…", "Filtrer par mod ou arme…", "Filtrer par mod ou arme…", "Filtruj po modzie lub broni…", "Фільтр за модом або зброєю…";
+    editor_filter: "Filter by mod or item…", "按模组或项目筛选…", "依模組或項目篩選…", "MOD名や項目名で絞り込み…", "모드 또는 항목으로 필터…",
+        "Filter by mod or item…", "Filter by mod or item…", "Filter by mod or item…", "Filter by mod or item…",
+        "Filter by mod or item…", "Filter by mod or item…", "Filter by mod or item…", "Filter by mod or item…", "Filter by mod or item…";
     badge_gun: "GUN", "枪械", "槍械", "銃", "총기",
         "ARMA", "ОРУЖИЕ", "ARMA", "ΟΠΛΟ",
         "WAFFE", "ARME", "ARME", "BROŃ", "ЗБРОЯ";
     badge_shield: "SHIELD", "盾牌", "盾牌", "シールド", "방패",
         "ESCUDO", "ЩИТ", "ESCUDO", "ΑΣΠΙΔΑ",
         "SCHILD", "BOUCLIER", "BOUCLIER", "TARCZA", "ЩИТ";
-    no_items: "No installed mod has a gun or a shield.", "已安装的模组中没有枪械或盾牌。", "已安裝的模組中沒有槍械或盾牌。", "インストール済みのMODに銃やシールドはありません。", "설치된 모드에 총기나 방패가 없습니다.",
-        "Ningún mod instalado tiene armas o escudos.", "Ни в одном установленном моде нет оружия или щита.", "Nenhum mod instalado tem arma ou escudo.", "Κανένα εγκατεστημένο mod δεν έχει όπλο ή ασπίδα.",
-        "Kein installierter Mod hat eine Waffe oder einen Schild.", "Aucun mod installé n'a d'arme ou de bouclier.", "Aucun mod installé n'a d'arme ou de bouclier.", "Żaden zainstalowany mod nie ma broni ani tarczy.", "Жоден встановлений мод не має зброї чи щита.";
+    badge_rack: "RACK", "挂架", "掛架", "ラック", "랙",
+        "RACK", "RACK", "RACK", "RACK",
+        "RACK", "RACK", "RACK", "RACK", "RACK";
+    badge_machine: "MACHINE", "机体", "機體", "機体", "기체",
+        "MACHINE", "MACHINE", "MACHINE", "MACHINE",
+        "MACHINE", "MACHINE", "MACHINE", "MACHINE", "MACHINE";
+    badge_beta: "BETA", "BETA", "BETA", "BETA", "BETA",
+        "BETA", "BETA", "BETA", "BETA",
+        "BETA", "BETA", "BETA", "BETA", "BETA";
+    badge_patch: "PATCH", "补丁", "修補檔", "パッチ", "패치",
+        "PATCH", "PATCH", "PATCH", "PATCH",
+        "PATCH", "PATCH", "PATCH", "PATCH", "PATCH";
+    beta_classes: "BETA classes", "BETA 种类", "BETA 種類", "BETA の種類", "BETA 종류",
+        "BETA classes", "BETA classes", "BETA classes", "BETA classes",
+        "BETA classes", "BETA classes", "BETA classes", "BETA classes", "BETA classes";
+    no_form: "The editor has no form for this file yet.", "编辑器暂时没有此文件的编辑表单。", "編輯器暫時沒有此檔案的編輯表單。", "エディターには、このファイルの編集フォームはまだありません。", "편집기에는 아직 이 파일의 편집 양식이 없습니다.",
+        "The editor has no form for this file yet.", "The editor has no form for this file yet.", "The editor has no form for this file yet.", "The editor has no form for this file yet.",
+        "The editor has no form for this file yet.", "The editor has no form for this file yet.", "The editor has no form for this file yet.", "The editor has no form for this file yet.", "The editor has no form for this file yet.";
+    skipped_patch: "The game skips this patch, as it cannot read it as one.", "游戏无法将此文件作为补丁读取，因此会跳过它。", "遊戲無法將此檔案當作修補檔讀取，因此會略過它。", "ゲームはこのファイルをパッチとして読み取れないため、読み飛ばします。", "게임이 이 파일을 패치로 읽을 수 없어 건너뜁니다.",
+        "The game skips this patch, as it cannot read it as one.", "The game skips this patch, as it cannot read it as one.", "The game skips this patch, as it cannot read it as one.", "The game skips this patch, as it cannot read it as one.",
+        "The game skips this patch, as it cannot read it as one.", "The game skips this patch, as it cannot read it as one.", "The game skips this patch, as it cannot read it as one.", "The game skips this patch, as it cannot read it as one.", "The game skips this patch, as it cannot read it as one.";
+    no_items: "No installed mod has a file the editor lists.", "已安装的模组中没有编辑器可列出的文件。", "已安裝的模組中沒有編輯器可列出的檔案。", "インストール済みのMODに、エディターで一覧表示できるファイルはありません。", "설치된 모드에 편집기가 표시할 수 있는 파일이 없습니다.",
+        "No installed mod has a file the editor lists.", "No installed mod has a file the editor lists.", "No installed mod has a file the editor lists.", "No installed mod has a file the editor lists.",
+        "No installed mod has a file the editor lists.", "No installed mod has a file the editor lists.", "No installed mod has a file the editor lists.", "No installed mod has a file the editor lists.", "No installed mod has a file the editor lists.";
     nothing_matches: "Nothing matches the filter.", "没有符合筛选条件的项目。", "沒有符合篩選條件的項目。", "条件に合うものはありません。", "필터와 일치하는 항목이 없습니다.",
         "Nada coincide con el filtro.", "Ничего не подходит под фильтр.", "Nada corresponde ao filtro.", "Τίποτα δεν ταιριάζει με το φίλτρο.",
         "Nichts passt zum Filter.", "Rien ne correspond au filtre.", "Rien ne correspond au filtre.", "Nic nie pasuje do filtra.", "Нічого не відповідає фільтру.";
-    pick_item: "Pick a gun or a shield on the left.", "在左侧选择枪械或盾牌。", "在左側選擇槍械或盾牌。", "左の一覧から銃かシールドを選んでください。", "왼쪽에서 총기나 방패를 선택하세요.",
-        "Elige un arma o un escudo a la izquierda.", "Выберите оружие или щит слева.", "Escolha uma arma ou um escudo à esquerda.", "Επιλέξτε ένα όπλο ή μια ασπίδα αριστερά.",
-        "Wähle links eine Waffe oder einen Schild.", "Choisissez une arme ou un bouclier à gauche.", "Choisissez une arme ou un bouclier à gauche.", "Wybierz po lewej broń lub tarczę.", "Виберіть зброю або щит ліворуч.";
+    pick_item: "Pick an item on the left.", "在左侧选择一个项目。", "在左側選擇一個項目。", "左の一覧から項目を選んでください。", "왼쪽에서 항목을 선택하세요.",
+        "Pick an item on the left.", "Pick an item on the left.", "Pick an item on the left.", "Pick an item on the left.",
+        "Pick an item on the left.", "Pick an item on the left.", "Pick an item on the left.", "Pick an item on the left.", "Pick an item on the left.";
     overwritten: "The mod was rebuilt or updated after your last save, so your changes are gone. Saving again keeps the new file as the original.", "上次保存后该模组被重新构建或更新，你的修改已丢失。再次保存时会把新文件当作原始文件。", "上次儲存後該模組被重新建置或更新，你的修改已遺失。再次儲存時會把新檔案當作原始檔案。", "前回の保存後にMODが再ビルドまたは更新されたため、変更は失われました。もう一度保存すると、新しいファイルが元のファイルになります。", "마지막 저장 후 모드가 다시 빌드되거나 업데이트되어 변경 사항이 사라졌습니다. 다시 저장하면 새 파일을 원본으로 유지합니다.",
         "El mod se recompiló o actualizó después de tu último guardado, así que tus cambios se han perdido. Al guardar de nuevo, el archivo nuevo queda como original.", "После вашего последнего сохранения мод пересобрали или обновили, поэтому ваши изменения пропали. При новом сохранении новый файл станет оригиналом.", "O mod foi recompilado ou atualizado depois do seu último salvamento, então suas alterações se perderam. Salvar de novo mantém o arquivo novo como original.", "Το mod δημιουργήθηκε ξανά ή ενημερώθηκε μετά την τελευταία αποθήκευση, οπότε οι αλλαγές σας χάθηκαν. Με νέα αποθήκευση, το νέο αρχείο γίνεται το πρωτότυπο.",
         "Der Mod wurde nach deinem letzten Speichern neu gebaut oder aktualisiert, deine Änderungen sind weg. Erneutes Speichern behält die neue Datei als Original.", "Le mod a été regénéré ou mis à jour après votre dernier enregistrement : vos modifications sont perdues. Enregistrer à nouveau garde le nouveau fichier comme original.", "Le mod a été regénéré ou mis à jour après votre dernier enregistrement : vos modifications sont perdues. Enregistrer à nouveau garde le nouveau fichier comme original.", "Mod przebudowano lub zaktualizowano po ostatnim zapisie, więc twoje zmiany przepadły. Ponowny zapis uzna nowy plik za oryginał.", "Після вашого останнього збереження мод перезібрали або оновили, тож ваші зміни зникли. Повторне збереження зробить новий файл оригіналом.";
@@ -1567,6 +1588,12 @@ filled! {
     old_game(version: &str, since: &str): "The game is {version}. Pellets, round speed, reload, sounds, scope and the handling numbers need {since} or newer.", "当前游戏为 {version}。弹丸数、弹速、装填、音效、瞄准镜和操控数值需要 {since} 或更新版本。", "目前遊戲為 {version}。彈丸數、彈速、裝填、音效、瞄準鏡和操控數值需要 {since} 或更新版本。", "ゲームは {version} です。ペレット数、弾速、リロード、サウンド、スコープ、操作性の値には {since} 以降が必要です。", "게임은 {version}입니다. 탄환 수, 탄속, 재장전, 사운드, 조준경 및 조작성 수치에는 {since} 이상이 필요합니다.",
         "El juego es {version}. Perdigones, velocidad del proyectil, recarga, sonidos, mira y valores de manejo necesitan {since} o posterior.", "Версия игры — {version}. Дробины, скорость снаряда, перезарядка, звуки, прицел и параметры управляемости требуют {since} или новее.", "O jogo é {version}. Projéteis, velocidade do projétil, recarga, sons, luneta e valores de manuseio exigem {since} ou mais recente.", "Το παιχνίδι είναι {version}. Σκάγια, ταχύτητα βλήματος, επαναγέμιση, ήχοι, διόπτρα και τιμές χειρισμού χρειάζονται {since} ή νεότερη.",
         "Das Spiel ist {version}. Schrotkugeln, Geschossgeschwindigkeit, Nachladen, Sounds, Zielfernrohr und Handhabungswerte benötigen {since} oder neuer.", "Le jeu est en {version}. Plombs, vitesse du projectile, rechargement, sons, lunette et maniabilité nécessitent {since} ou plus récent.", "Le jeu est en {version}. Plombs, vitesse du projectile, rechargement, sons, lunette et maniabilité nécessitent {since} ou plus récent.", "Gra ma wersję {version}. Śruciny, prędkość pocisku, przeładowanie, dźwięki, celownik i obsługa wymagają {since} lub nowszej.", "Версія гри {version}. Дробини, швидкість снаряда, перезаряджання, звуки, приціл і параметри керованості потребують {since} або новішої.";
+    patch_note(target: &str): "A patch: it changes only the keys it names in {target}. The editor has no form for it yet.", "这是补丁：它只更改 {target} 中它列出的键。编辑器暂时没有它的编辑表单。", "這是修補檔：它只變更 {target} 中它列出的鍵。編輯器暫時沒有它的編輯表單。", "これはパッチです。{target} のうち、指定したキーだけを変更します。エディターに編集フォームはまだありません。", "패치입니다. {target}에서 지정한 키만 변경합니다. 편집기에는 아직 편집 양식이 없습니다.",
+        "A patch: it changes only the keys it names in {target}. The editor has no form for it yet.", "A patch: it changes only the keys it names in {target}. The editor has no form for it yet.", "A patch: it changes only the keys it names in {target}. The editor has no form for it yet.", "A patch: it changes only the keys it names in {target}. The editor has no form for it yet.",
+        "A patch: it changes only the keys it names in {target}. The editor has no form for it yet.", "A patch: it changes only the keys it names in {target}. The editor has no form for it yet.", "A patch: it changes only the keys it names in {target}. The editor has no form for it yet.", "A patch: it changes only the keys it names in {target}. The editor has no form for it yet.", "A patch: it changes only the keys it names in {target}. The editor has no form for it yet.";
+    old_game_files(version: &str, since: &str): "The game is {version}. This file needs {since} or newer.", "当前游戏为 {version}。此文件需要 {since} 或更新版本。", "目前遊戲為 {version}。此檔案需要 {since} 或更新版本。", "ゲームは {version} です。このファイルには {since} 以降が必要です。", "게임은 {version}입니다. 이 파일에는 {since} 이상이 필요합니다.",
+        "The game is {version}. This file needs {since} or newer.", "The game is {version}. This file needs {since} or newer.", "The game is {version}. This file needs {since} or newer.", "The game is {version}. This file needs {since} or newer.",
+        "The game is {version}. This file needs {since} or newer.", "The game is {version}. This file needs {since} or newer.", "The game is {version}. This file needs {since} or newer.", "The game is {version}. This file needs {since} or newer.", "The game is {version}. This file needs {since} or newer.";
     presses_left(left: u8, s: &str): "Press {left} more time{s} to enable Mod Editor", "再按 {left} 次即可启用模组编辑器", "再按 {left} 次即可啟用模組編輯器", "あと {left} 回押すとMODエディターが有効になります", "{left}번 더 누르면 모드 편집기가 활성화됩니다",
         "Pulsaciones restantes para activar el Editor de mods: {left}", "Осталось нажатий до включения редактора модов: {left}", "Toques restantes para ativar o Editor de mods: {left}", "Πατήματα που απομένουν για την ενεργοποίηση του Επεξεργαστή mod: {left}",
         "Noch {left}-mal drücken, um den Mod-Editor zu aktivieren", "Appuis restants pour activer l'éditeur de mods : {left}", "Clics restants pour activer l'éditeur de mods : {left}", "Pozostałe naciśnięcia do włączenia Edytora modów: {left}", "Залишилося натискань до ввімкнення редактора модів: {left}";

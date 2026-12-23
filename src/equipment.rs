@@ -1,6 +1,7 @@
-//! The guns and shields a mod carries: reading, changing and saving their item files
-//! (`mods/MODDING_KIT/README.txt` section 4d). Only the keys the editor knows are ever changed,
-//! so model points, heat glow and anything a game update adds survive a save.
+//! The files of a mod that the editor lists: guns, shields, racks, machines, BETA numbers and
+//! patches, and reading, changing and saving them (`mods/MODDING_KIT/README.txt` section 4d). Only
+//! the keys the editor knows are ever changed, so model points, heat glow and anything a game
+//! update adds survive a save.
 
 use crate::text;
 use std::collections::{BTreeMap, BTreeSet};
@@ -19,6 +20,7 @@ use crate::game;
 use crate::limits::Limits;
 use crate::link;
 use crate::model::Source;
+use crate::patch;
 use crate::sound;
 use crate::store::{ModKind, StoreMod};
 
@@ -30,13 +32,29 @@ pub type PendingSounds = BTreeMap<String, Rc<Vec<u8>>>;
 pub enum Kind {
     Gun,
     Shield,
+    Rack,
+    Machine,
+    Beta,
+    /// A patch of a file that is none of the above.
+    Other,
 }
 
 impl Kind {
-    fn folder(self) -> &'static str {
-        match self {
-            Kind::Gun => "data/equipment/guns/",
-            Kind::Shield => "data/equipment/shields/",
+    /// The kind of a game data path, `data/...`.
+    fn of(target: &str) -> Option<Kind> {
+        if target == "data/beta_kinds.json" {
+            return Some(Kind::Beta);
+        }
+        let (folder, file) = target.rsplit_once('/')?;
+        if !file.ends_with(".json") {
+            return None;
+        }
+        match folder {
+            "data/equipment/guns" => Some(Kind::Gun),
+            "data/equipment/shields" => Some(Kind::Shield),
+            "data/equipment/racks" => Some(Kind::Rack),
+            "data/tsf_stats" => Some(Kind::Machine),
+            _ => None,
         }
     }
 }
@@ -51,24 +69,34 @@ pub struct ItemRef {
 }
 
 impl ItemRef {
+    pub fn is_patch(&self) -> bool {
+        patch::target(&self.mod_id, &self.rel).is_some()
+    }
+
+    /// The game file this one is or patches: `data/...`.
+    pub fn target(&self) -> &str {
+        patch::target(&self.mod_id, &self.rel).unwrap_or(&self.rel)
+    }
+
     /// The item's id in the game: its file name.
     pub fn id(&self) -> &str {
-        let file = &self.rel[self.kind.folder().len()..];
+        let target = self.target();
+        let file = target.rsplit_once('/').map_or(target, |(_, file)| file);
         file.strip_suffix(".json").unwrap_or(file)
     }
 }
 
-/// The item files of a mod, guns first.
+/// The files of a mod that the editor lists, in the order of `Kind`.
 pub fn items(m: &StoreMod) -> Result<Vec<ItemRef>> {
     let mut found: Vec<ItemRef> = m
         .list_files()?
         .into_iter()
         .filter(|rel| link::is_safe_rel(rel))
         .filter_map(|rel| {
-            let kind = [Kind::Gun, Kind::Shield].into_iter().find(|k| {
-                rel.strip_prefix(k.folder())
-                    .is_some_and(|f| !f.contains('/') && f.ends_with(".json"))
-            })?;
+            let kind = match patch::target(&m.manifest.id, &rel) {
+                Some(target) => Kind::of(target).unwrap_or(Kind::Other),
+                None => Kind::of(&rel)?,
+            };
             Some(ItemRef {
                 mod_id: m.manifest.id.clone(),
                 kind,

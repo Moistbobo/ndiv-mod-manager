@@ -216,6 +216,9 @@ pub const GUN_SETTINGS_SINCE: &str = "0.7.6";
 /// The first version that reads `requires` in mod.json. An older one loads the mod regardless.
 pub const REQUIRES_SINCE: &str = "0.7.10";
 
+/// The first version that reads `patches/` in a mod, and the kit's example racks.
+pub const PATCHES_SINCE: &str = "0.7.10";
+
 /// From 0.7.8 a two-handed gun may leave out `two_support`, `two_palm` and `two_butt`: it is then
 /// held the way the Type 87 Support is.
 pub const TWO_HAND_HOLD_SINCE: &str = "0.7.8";

@@ -42,11 +42,13 @@ impl Band {
     }
 }
 
-/// To one decimal. `None` for a gun when the kit can't be read, as its stock numbers come from it.
+/// To one decimal. `None` for anything but a gun or a shield, and for a gun when the kit can't be
+/// read, as its stock numbers come from it.
 pub fn score(doc: &Document, kind: Kind, limits: Option<&Limits>) -> Option<f64> {
     let raw = match kind {
         Kind::Gun => gun(doc, limits?)?,
         Kind::Shield => shield(doc, limits),
+        Kind::Rack | Kind::Machine | Kind::Beta | Kind::Other => return None,
     };
     Some((raw.clamp(0.0, 10.0) * 10.0).round() / 10.0)
 }

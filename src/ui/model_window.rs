@@ -107,8 +107,8 @@ pub fn show(app: &mut App, root: &egui::Ui, actions: &mut Vec<Action>) {
         window.finish_drag(&mut app.editor);
         if window.found.as_ref().is_none_or(|(w, _)| w.item != item) {
             window.preview.set_home(match item.kind {
-                Kind::Gun => Camera::GUN,
                 Kind::Shield => Camera::SHIELD,
+                _ => Camera::GUN,
             });
         }
         let source = app

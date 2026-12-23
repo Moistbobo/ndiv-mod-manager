@@ -47,7 +47,7 @@ Each release also attaches `ndiv_mod_manager.cdx.json`, a CycloneDX SBOM listing
 | **Mods** | Turn mods on and off, and keep profiles |
 | **Custom Pilots** | Turn `.glb` pilot models on and off, preview them, and edit their background |
 | **User files** | Install `.po` translations and your own music (`.mp3`, `.ogg`, `.wav`) into the game's `user-dropbox` folder |
-| **Mod Editor** | Change the stats of a mod's guns and shields, preview their models, and check their balance score. Hidden until you [enable it](#mod-editor) |
+| **Mod Editor** | Change the stats of a mod's guns and shields, preview their models, and check their balance score. It also lists a mod's racks, machines, BETA numbers and patches. Hidden until you [enable it](#mod-editor) |
 
 The gear button holds the settings: folders, theme, and language. The manager is available in
 English, 简体中文, 繁體中文, 日本語, 한국어, Español, Русский, Português (Brasil), Ελληνικά, Deutsch,
@@ -117,6 +117,17 @@ Pick a mod in the **Mod Editor** tab, or right-click it on the **Mods** tab and 
 Change the values, then press **Save** with the game closed.
 
 ![The Mod Editor tab, in the light theme](docs/screenshots/mod-editor.png)
+
+The list shows these files under each mod:
+
+- **Guns, shields and racks:** `data/equipment/guns`, `shields` and `racks`
+- **Machines:** `data/tsf_stats`
+- **BETA numbers:** `data/beta_kinds.json`
+- **Patches:** every `.json` under `patches/<mod id>/data`, marked **PATCH** and named after the game
+  file it changes
+
+Only whole gun and shield files have a form. The page of any other file, patches included, says what
+it is and lets you set the mod's author. Racks and patches need game version 0.7.10.
 
 You can change:
 
