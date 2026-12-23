@@ -34,7 +34,7 @@ pub enum Lang {
 
 impl Lang {
     /// Every language, in declaration order.
-    const ALL: [Self; 14] = [
+    pub const ALL: [Self; 14] = [
         Self::En,
         Self::ZhHans,
         Self::ZhHant,
