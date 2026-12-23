@@ -127,6 +127,139 @@ fn truncated_and_oversized_item_files_are_refused_without_panicking() {
     assert_eq!(equipment::items(&m).unwrap().len(), 1);
 }
 
+const RACK: &str = "data/equipment/racks/r.json";
+const GUN_PATCH: &str = "patches/kinds/data/equipment/guns/g.json";
+
+const KIND_FILES: &[(&str, &str)] = &[
+    (GUN, r#"{"name":"G"}"#),
+    (RACK, r#"{"name":"R","future":{"x":1}}"#),
+    ("data/beta_kinds.json", "{}"),
+    (GUN_PATCH, r#"{"future":{"x":1}}"#),
+    ("patches/kinds/data/tsf_stats/f4.json", "{}"),
+    ("patches/kinds/data/beta_kinds.json", "{}"),
+    ("patches/kinds/data/wardrobe.json", "{}"),
+    ("patches/kinds/data/broken.json", "not json"),
+    // None of these is listed.
+    ("patches/other/data/tsf_stats/f4.json", "{}"),
+    ("data/wardrobe.json", "{}"),
+    ("data/equipment/racks/deeper/x.json", "{}"),
+    ("data/tsf_stats/deeper/x.json", "{}"),
+];
+
+/// A mod with a file of every kind, as a folder or a zip.
+fn kinds_mod(root: &Path, zipped: bool, files: &[(&str, &str)]) -> StoreMod {
+    let manifest = manifest("kinds");
+    let files = [("mod.json", manifest.as_str())]
+        .into_iter()
+        .chain(files.iter().copied());
+    if zipped {
+        fs::create_dir_all(root).unwrap();
+        let mut z = zip::ZipWriter::new(fs::File::create(root.join("kinds.zip")).unwrap());
+        for (name, text) in files {
+            z.start_file(name, zip::write::SimpleFileOptions::default())
+                .unwrap();
+            z.write_all(text.as_bytes()).unwrap();
+        }
+        z.finish().unwrap();
+    } else {
+        for (name, text) in files {
+            let path = root.join("kinds").join(name);
+            fs::create_dir_all(path.parent().unwrap()).unwrap();
+            fs::write(path, text).unwrap();
+        }
+    }
+    Store::new(root).scan().unwrap().mods.remove(0)
+}
+
+#[test]
+fn lists_every_kind_and_patch_of_a_mod() {
+    let t = tempfile::tempdir().unwrap();
+    for zipped in [false, true] {
+        let m = kinds_mod(&t.path().join(zipped.to_string()), zipped, KIND_FILES);
+        let items = equipment::items(&m).unwrap();
+        let found: Vec<(Kind, bool, &str, &str)> = items
+            .iter()
+            .map(|i| (i.kind, i.is_patch(), i.target(), i.id()))
+            .collect();
+        assert_eq!(
+            found,
+            [
+                (Kind::Gun, false, GUN, "g"),
+                (Kind::Gun, true, GUN, "g"),
+                (Kind::Rack, false, RACK, "r"),
+                (Kind::Machine, true, "data/tsf_stats/f4.json", "f4"),
+                (Kind::Beta, false, "data/beta_kinds.json", "beta_kinds"),
+                (Kind::Beta, true, "data/beta_kinds.json", "beta_kinds"),
+                (Kind::Other, true, "data/broken.json", "broken"),
+                (Kind::Other, true, "data/wardrobe.json", "wardrobe"),
+            ],
+            "zipped: {zipped}"
+        );
+    }
+}
+
+#[test]
+fn a_rack_and_a_patch_save_restore_and_overwrite_as_a_gun_does() {
+    let t = tempfile::tempdir().unwrap();
+    for zipped in [false, true] {
+        let root = t.path().join(zipped.to_string());
+        let m = kinds_mod(&root.join("store"), zipped, KIND_FILES);
+        let backups = Backups::new(root.join("backups"));
+        for rel in [RACK, GUN_PATCH] {
+            let item = equipment::items(&m)
+                .unwrap()
+                .into_iter()
+                .find(|i| i.rel == rel)
+                .unwrap();
+            let original = equipment::read(&m, rel).unwrap();
+            let mut doc = Document::parse(&original).unwrap();
+            doc.set_text("name", "New");
+            let edited = doc.to_bytes();
+            assert!(String::from_utf8_lossy(&edited).contains("future"));
+
+            backups
+                .save(&m, &item, &original, &edited, &none())
+                .unwrap();
+            assert_eq!(equipment::read(&m, rel).unwrap(), edited);
+            assert_eq!(
+                backups.state(&item, &edited),
+                Backup::Edited {
+                    original: original.clone()
+                }
+            );
+
+            backups
+                .save(&m, &item, &edited, &original, &none())
+                .unwrap();
+            assert_eq!(equipment::read(&m, rel).unwrap(), original);
+            assert_eq!(backups.state(&item, &original), Backup::Untouched);
+
+            backups
+                .save(&m, &item, &original, &edited, &none())
+                .unwrap();
+            backups.make_default(&item).unwrap();
+            assert_eq!(backups.state(&item, &edited), Backup::Untouched);
+        }
+    }
+}
+
+#[test]
+fn a_sound_named_only_by_a_patch_survives_a_save() {
+    let t = tempfile::tempdir().unwrap();
+    let sound = "assets/mods/kinds/editor_sounds/a.wav";
+    let patch = format!(r#"{{"sounds":{{"fire":"res://{sound}"}}}}"#);
+    let m = kinds_mod(
+        &t.path().join("store"),
+        false,
+        &[(GUN, "{}"), (GUN_PATCH, &patch), (sound, "sound")],
+    );
+    let item = equipment::items(&m).unwrap().remove(0);
+    Backups::new(t.path().join("backups"))
+        .save(&m, &item, b"{}", br#"{"name":"G"}"#, &none())
+        .unwrap();
+    assert!(m.list_files().unwrap().contains(&sound.to_owned()));
+}
+
 #[test]
 fn lists_only_item_files_guns_first() {
     let f = fixture();

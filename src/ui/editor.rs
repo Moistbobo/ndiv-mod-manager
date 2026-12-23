@@ -1,5 +1,5 @@
-//! The Mod Editor page: the guns and shields of the installed mods, and a form for the one
-//! selected.
+//! The Mod Editor page: the files of the installed mods that it lists, and a page for the one
+//! selected. Whole gun and shield files have a form there.
 
 use std::collections::BTreeMap;
 use std::path::Path;
@@ -11,7 +11,9 @@ use ndiv_mod_manager::equipment::{
     POINT_DECIMALS, PendingSounds, STATS, StatSpec,
 };
 use ndiv_mod_manager::game;
+use ndiv_mod_manager::item_name;
 use ndiv_mod_manager::model::Source;
+use ndiv_mod_manager::patch::Patch;
 use ndiv_mod_manager::store::StoreMod;
 use ndiv_mod_manager::text;
 
@@ -51,6 +53,12 @@ enum Gesture {
     Pointer,
     Text(egui::Id),
     Other,
+}
+
+/// Whether the item's page has a form. A patch has none, as a form would show the game's defaults
+/// where the patched item has its own values.
+fn has_form(item: &ItemRef) -> bool {
+    !item.is_patch() && matches!(item.kind, Kind::Gun | Kind::Shield)
 }
 
 /// How many edits one item's undo stack keeps.
@@ -173,7 +181,7 @@ impl Open {
 #[derive(Default)]
 pub struct EditorPane {
     items: Vec<ItemRef>,
-    /// Each item's name as its file has it.
+    /// Each item's name as its file has it, or for a patch the name of what it changes.
     names: BTreeMap<ItemRef, String>,
     /// Items that have been looked at, or why they can't be read. Unsaved changes live here.
     open: BTreeMap<ItemRef, Result<Open, String>>,
@@ -187,17 +195,22 @@ pub struct EditorPane {
 }
 
 impl EditorPane {
-    /// The item's display name: its saved or draft name, else its id.
+    /// The item's display name: its saved or draft name, else its id. A `name` in a patch is a
+    /// change to what it patches, so it does not name the patch.
     pub fn item_name<'a>(&'a self, item: &'a ItemRef) -> &'a str {
+        if item.kind == Kind::Beta {
+            return text::beta_classes();
+        }
         let name = match self.get(item) {
-            Some(open) => open.doc.text("name"),
-            None => self.names.get(item).map_or("", String::as_str),
+            Some(open) if !item.is_patch() => open.doc.text("name"),
+            _ => self.names.get(item).map_or("", String::as_str),
         };
         if name.is_empty() { item.id() } else { name }
     }
 
     /// The model an item names, read from its open draft or from the file when it is not open.
-    /// `None` when neither the mod nor the modding kit has the `.glb`.
+    /// `None` for an item without a form, or when neither the mod nor the modding kit has the
+    /// `.glb`.
     pub fn model_source(
         &self,
         item: &ItemRef,
@@ -207,6 +220,9 @@ impl EditorPane {
         let Some(m) = mods.iter().find(|m| m.manifest.id == item.mod_id) else {
             return Ok(None);
         };
+        if !has_form(item) {
+            return Ok(None);
+        }
         let model = match self.get(item) {
             Some(open) => open.doc.text("model").to_owned(),
             None => {
@@ -387,7 +403,7 @@ impl EditorPane {
     }
 
     /// Reads the mods again. Unsaved changes are kept, even while their mod is being rebuilt.
-    pub fn sync(&mut self, mods: &[StoreMod], backups: &Backups) {
+    pub fn sync(&mut self, mods: &[StoreMod], backups: &Backups, game_dir: Option<&Path>) {
         self.items = mods
             .iter()
             .flat_map(|m| {
@@ -397,10 +413,21 @@ impl EditorPane {
                 })
             })
             .collect();
+        let patched: Vec<&str> = self
+            .items
+            .iter()
+            .filter(|item| item.is_patch())
+            .map(ItemRef::target)
+            .collect();
+        let all: Vec<&StoreMod> = mods.iter().collect();
+        let mut patch_names = item_name::names(&patched, &all, game_dir).into_iter();
         self.names = self
             .items
             .iter()
             .filter_map(|item| {
+                if item.is_patch() {
+                    return Some((item.clone(), patch_names.next()??));
+                }
                 let m = mods.iter().find(|m| m.manifest.id == item.mod_id)?;
                 let doc = Document::parse(&equipment::read(m, &item.rel).ok()?).ok()?;
                 Some((item.clone(), doc.text("name").to_owned()))
@@ -482,8 +509,8 @@ const SOUND_NAME_CHARS: usize = 11;
 const TWO_COLUMNS_FROM: f32 = 900.0;
 /// Wider than this, the sliders only get harder to use.
 const PAGE_MAX_W: f32 = 1400.0;
-/// The shield's one short card.
-const SHIELD_MAX_W: f32 = 760.0;
+/// The shield's one short card, and the pages without a form.
+const SHORT_PAGE_MAX_W: f32 = 760.0;
 
 pub(super) fn item_name<'a>(app: &'a App, item: &'a ItemRef) -> &'a str {
     app.editor.item_name(item)
@@ -546,27 +573,26 @@ pub fn list(app: &mut App, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
                             resp.scroll_to_me(Some(Align::Center));
                         }
                     }
-                    ui.painter()
-                        .with_clip_rect(rect.with_max_x(rect.right() - 74.0))
-                        .text(
-                            rect.left_center() + vec2(18.0, 0.0),
-                            Align2::LEFT_CENTER,
-                            item_name(app, item),
-                            FontId::proportional(13.0),
-                            pal.text,
-                        );
-                    let at = rect.right_center() - vec2(10.0, 0.0);
-                    if app.editor.is_unsaved(item)
-                        || app.editor.author_draft(&item.mod_id).is_some()
-                    {
-                        paint_badge(ui, at, text::badge_unsaved(), pal.warn);
+                    let unsaved = app.editor.is_unsaved(item)
+                        || app.editor.author_draft(&item.mod_id).is_some();
+                    let state = if unsaved {
+                        Some((text::badge_unsaved(), pal.warn))
                     } else {
-                        let kind = match item.kind {
-                            Kind::Gun => text::badge_gun(),
-                            Kind::Shield => text::badge_shield(),
-                        };
-                        paint_badge(ui, at, kind, pal.dim);
+                        kind_badge(item.kind).map(|kind| (kind, pal.dim))
+                    };
+                    let patch = item.is_patch().then(|| (text::badge_patch(), pal.accent));
+                    let mut edge = rect.right() - 10.0;
+                    for (badge, color) in state.into_iter().chain(patch) {
+                        let at = egui::pos2(edge, rect.center().y);
+                        edge -= paint_badge(ui, at, badge, color) + 4.0;
                     }
+                    ui.painter().with_clip_rect(rect.with_max_x(edge)).text(
+                        rect.left_center() + vec2(18.0, 0.0),
+                        Align2::LEFT_CENTER,
+                        item_name(app, item),
+                        FontId::proportional(13.0),
+                        pal.text,
+                    );
                     if resp.clicked() {
                         actions.push(Action::SelectItem(item.clone()));
                     }
@@ -605,7 +631,18 @@ pub fn list(app: &mut App, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
         });
 }
 
-/// The centre: the form for the selected item, over its Save bar.
+fn kind_badge(kind: Kind) -> Option<&'static str> {
+    match kind {
+        Kind::Gun => Some(text::badge_gun()),
+        Kind::Shield => Some(text::badge_shield()),
+        Kind::Rack => Some(text::badge_rack()),
+        Kind::Machine => Some(text::badge_machine()),
+        Kind::Beta => Some(text::badge_beta()),
+        Kind::Other => None,
+    }
+}
+
+/// The centre: the page of the selected item, over its Save bar.
 pub fn page(app: &mut App, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
     let pal = Palette::of(ui);
     let Some(item) = app.editor.selected.clone() else {
@@ -645,6 +682,12 @@ fn form(app: &mut App, ui: &mut egui::Ui, actions: &mut Vec<Action>, item: &Item
         .game_version
         .clone()
         .filter(|v| game::is_older(v, game::GUN_SETTINGS_SINCE));
+    let before_patches = app
+        .game_version
+        .clone()
+        .filter(|v| game::is_older(v, game::PATCHES_SINCE));
+    let formed = has_form(item);
+    let heading = app.editor.item_name(item).to_owned();
     let needs_hold_points = app
         .game_version
         .as_deref()
@@ -672,7 +715,8 @@ fn form(app: &mut App, ui: &mut egui::Ui, actions: &mut Vec<Action>, item: &Item
         None => return,
     };
 
-    bar(ui, open, author_dirty, app.model_window.open, actions);
+    let model_shown = formed.then_some(app.model_window.open);
+    bar(ui, open, author_dirty, model_shown, actions);
     egui::ScrollArea::vertical()
         .id_salt(item)
         .auto_shrink(false)
@@ -680,16 +724,24 @@ fn form(app: &mut App, ui: &mut egui::Ui, actions: &mut Vec<Action>, item: &Item
             egui::Frame::new()
                 .inner_margin(egui::Margin::symmetric(16, 12))
                 .show(ui, |ui| {
-                    let room = match item.kind {
-                        Kind::Gun => PAGE_MAX_W,
-                        Kind::Shield => SHIELD_MAX_W,
+                    let room = if formed && item.kind == Kind::Gun {
+                        PAGE_MAX_W
+                    } else {
+                        SHORT_PAGE_MAX_W
                     };
                     ui.set_max_width(ui.available_width().min(room));
                     ui.spacing_mut().item_spacing.y = 8.0;
-                    if let Some(text) = &no_kit {
+                    if let Some(text) = &no_kit
+                        && formed
+                    {
                         note(ui, text, pal.warn);
                     }
-                    header(ui, open, item, &mod_name, limits);
+                    if formed {
+                        header(ui, open, item, &mod_name, limits);
+                    } else {
+                        ui.label(RichText::new(&heading).size(20.0).strong());
+                        file_line(ui, item, &mod_name);
+                    }
                     // Without the mod there is no mod.json to put it in.
                     if let Some(saved) = &saved_author
                         && author_field(ui, &mut author)
@@ -706,6 +758,9 @@ fn form(app: &mut App, ui: &mut egui::Ui, actions: &mut Vec<Action>, item: &Item
                         note(ui, text::overwritten(), pal.warn);
                     }
                     match item.kind {
+                        _ if !formed => {
+                            file_notes(ui, item, &open.bytes, before_patches.as_deref())
+                        }
                         Kind::Gun => {
                             if let Some(v) = &old_game {
                                 let text = text::old_game(v, game::GUN_SETTINGS_SINCE);
@@ -721,6 +776,7 @@ fn form(app: &mut App, ui: &mut egui::Ui, actions: &mut Vec<Action>, item: &Item
                                 shield(ui, &mut open.doc, limits)
                             });
                         }
+                        Kind::Rack | Kind::Machine | Kind::Beta | Kind::Other => {}
                     }
                     ui.label(
                         RichText::new(text::multiplayer())
@@ -729,6 +785,23 @@ fn form(app: &mut App, ui: &mut egui::Ui, actions: &mut Vec<Action>, item: &Item
                     );
                 });
         });
+}
+
+/// What the page of an item without a form says about its file.
+fn file_notes(ui: &mut egui::Ui, item: &ItemRef, bytes: &[u8], before_patches: Option<&str>) {
+    let pal = Palette::of(ui);
+    let about = if item.is_patch() {
+        text::patch_note(item.target())
+    } else {
+        text::no_form().to_owned()
+    };
+    ui.label(about);
+    if let Some(v) = before_patches {
+        note(ui, &text::old_game_files(v, game::PATCHES_SINCE), pal.warn);
+    }
+    if item.is_patch() && Patch::parse(bytes).is_none() {
+        note(ui, text::skipped_patch(), pal.warn);
+    }
 }
 
 fn gun_cards(
@@ -805,7 +878,7 @@ fn bar(
     ui: &mut egui::Ui,
     open: &Open,
     author_dirty: bool,
-    model_shown: bool,
+    model_shown: Option<bool>,
     actions: &mut Vec<Action>,
 ) {
     let dirty = open.dirty() || author_dirty;
@@ -831,12 +904,11 @@ fn bar(
                 {
                     actions.push(Action::DiscardItem);
                 }
-                ui.separator();
-                if ui
-                    .selectable_label(model_shown, text::preview_model())
-                    .clicked()
-                {
-                    actions.push(Action::ShowModel(!model_shown));
+                if let Some(shown) = model_shown {
+                    ui.separator();
+                    if ui.selectable_label(shown, text::preview_model()).clicked() {
+                        actions.push(Action::ShowModel(!shown));
+                    }
                 }
                 ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                     let edited = matches!(open.backup, Backup::Edited { .. });
@@ -959,7 +1031,6 @@ fn header(
     mod_name: &str,
     limits: Option<&Limits>,
 ) {
-    let pal = Palette::of(ui);
     let mut name = open.doc.text("name").to_owned();
     let edit = egui::TextEdit::singleline(&mut name)
         .hint_text(text::name_hint())
@@ -976,6 +1047,12 @@ fn header(
     if ui.add(edit).changed() {
         open.doc.set_text("about", &about);
     }
+    file_line(ui, item, mod_name);
+}
+
+/// Which mod the item is in, and where in it.
+fn file_line(ui: &mut egui::Ui, item: &ItemRef, mod_name: &str) {
+    let pal = Palette::of(ui);
     ui.label(
         RichText::new(format!("{mod_name}  ·  {}", item.rel))
             .monospace()
@@ -1673,6 +1750,7 @@ fn shield(ui: &mut egui::Ui, doc: &mut Document, limits: Option<&Limits>) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use ndiv_mod_manager::store::Store;
 
     fn doc(name: &str) -> Document {
         Document::parse(format!(r#"{{"name":"{name}"}}"#).as_bytes()).unwrap()
@@ -1691,6 +1769,80 @@ mod tests {
             mod_id: "m".into(),
             kind: Kind::Gun,
             rel: "data/equipment/guns/g.json".into(),
+        }
+    }
+
+    fn scanned(root: &Path, files: &[(&str, &str)]) -> Vec<StoreMod> {
+        for (rel, text) in files {
+            let path = root.join("m").join(rel);
+            std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+            std::fs::write(path, text).unwrap();
+        }
+        let manifest = r#"{"id":"m","name":"M","version":"1"}"#;
+        std::fs::write(root.join("m/mod.json"), manifest).unwrap();
+        Store::new(root).scan().unwrap().mods
+    }
+
+    const RACK: &str = "data/equipment/racks/r.json";
+    const F4_PATCH: &str = "patches/m/data/tsf_stats/f4.json";
+
+    #[test]
+    fn a_patch_is_named_after_what_it_changes() {
+        let t = tempfile::tempdir().unwrap();
+        let mods = scanned(
+            t.path(),
+            &[
+                (RACK, r#"{"name":"MSL RACK","model":"res://a.glb"}"#),
+                (F4_PATCH, r#"{"name":"Not the machine"}"#),
+                ("patches/m/data/wardrobe.json", "{}"),
+                ("patches/m/data/beta_kinds.json", "{}"),
+            ],
+        );
+        let backups = Backups::new(t.path().join("backups"));
+        let mut pane = EditorPane::default();
+        pane.sync(&mods, &backups, None);
+        let items = pane.items.clone();
+        for item in &items {
+            pane.select(item.clone(), &mods, &backups);
+        }
+
+        let names: Vec<&str> = items.iter().map(|i| pane.item_name(i)).collect();
+        assert_eq!(
+            names,
+            [
+                "MSL RACK",
+                "TYPE-77 / F-4J GEKISHIN",
+                text::beta_classes(),
+                "wardrobe"
+            ]
+        );
+    }
+
+    #[test]
+    fn an_item_without_a_form_undoes_the_author_and_has_no_model() {
+        let t = tempfile::tempdir().unwrap();
+        let gun_patch = "patches/m/data/equipment/guns/g.json";
+        let model = r#"{"model":"res://assets/a.glb"}"#;
+        let mods = scanned(
+            t.path(),
+            &[(RACK, model), (gun_patch, model), ("assets/a.glb", "x")],
+        );
+        let backups = Backups::new(t.path().join("backups"));
+        let mut pane = EditorPane::default();
+        pane.sync(&mods, &backups, None);
+
+        for item in pane.items.clone() {
+            pane.select(item.clone(), &mods, &backups);
+            assert!(matches!(pane.model_source(&item, &mods, None), Ok(None)));
+
+            let before = pane.draft(&item).unwrap();
+            pane.set_author("m", Some("me".into()));
+            pane.record_change(&item, before);
+            assert!(pane.undo(&item));
+            assert_eq!(pane.author_draft("m"), None);
+            assert!(pane.redo(&item));
+            assert_eq!(pane.author_draft("m"), Some("me"));
+            pane.discard_author("m");
         }
     }
 
