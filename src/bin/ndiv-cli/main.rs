@@ -11,7 +11,9 @@ use ndiv_mod_manager::text::{self, Lang};
 use ndiv_mod_manager::{game, logger};
 use serde_json::{Value, json};
 
+mod files;
 mod mods;
+mod pilots;
 
 /// Manage Never Die in Vain mods, pilots and user files.
 ///
@@ -37,6 +39,12 @@ enum Command {
     /// List, switch, create, rename and delete profiles
     #[command(subcommand)]
     Profiles(mods::Profile),
+    /// List, add, switch and delete custom pilots, and edit their backgrounds
+    #[command(subcommand)]
+    Pilots(pilots::Command),
+    /// Translations and music in the game's user-dropbox folder
+    #[command(subcommand)]
+    Files(files::Command),
     /// Link the ticked mods into the game and unlink the rest
     Sync,
     /// Sync, then start the game
@@ -156,6 +164,8 @@ fn run(cli: Cli, warnings: &mut Vec<String>) -> Output {
         Command::Status => status(&session),
         Command::Mods(command) => mods::run(&mut session, command, warnings),
         Command::Profiles(command) => mods::profiles(&mut session, command, warnings),
+        Command::Pilots(command) => pilots::run(&mut session, command, warnings),
+        Command::Files(command) => files::run(&mut session, command, warnings),
         Command::Sync => mods::sync(&mut session, warnings),
         Command::Launch => mods::launch(&mut session, warnings),
     }

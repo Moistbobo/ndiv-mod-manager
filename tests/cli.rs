@@ -14,6 +14,7 @@ fn write(path: &Path, bytes: &[u8]) {
 fn setup(mods: &[(&str, &str)]) -> tempfile::TempDir {
     let tmp = tempfile::tempdir().unwrap();
     write(&tmp.path().join("NDIV.exe"), b"");
+    std::fs::create_dir(tmp.path().join("app")).unwrap();
     for (id, requires) in mods {
         let manifest =
             format!(r#"{{"id":"{id}","name":"{id}","version":"1","requires":{requires}}}"#);
@@ -121,4 +122,33 @@ fn changes_made_at_the_same_time_are_all_kept() {
         }
     });
     assert_eq!(ok(dir, &["status"])["ticked"], json!(ids));
+}
+
+#[test]
+fn pilots_and_user_files_go_in_and_out_of_the_game() {
+    let tmp = setup(&[]);
+    let dir = tmp.path();
+    write(&dir.join("sources/Aiko.glb"), b"glb");
+    write(&dir.join("sources/el.po"), b"po");
+    let source = |name: &str| dir.join("sources").join(name).display().to_string();
+
+    ok(dir, &["pilots", "add", &source("Aiko.glb")]);
+    ok(dir, &["pilots", "on", "aiko"]);
+    assert_eq!(ok(dir, &["pilots", "list"])["pilots"][0]["state"], "on");
+    ok(dir, &["pilots", "background", "Aiko", "--set", "Quiet."]);
+    assert_eq!(
+        ok(dir, &["pilots", "background", "Aiko"])["background"],
+        "Quiet."
+    );
+    ok(dir, &["pilots", "off", "Aiko"]);
+
+    ok(dir, &["files", "add", &source("el.po")]);
+    ok(dir, &["files", "on", "el.po"]);
+    assert_eq!(ok(dir, &["files", "list"])["files"][0]["state"], "on");
+
+    refused(dir, &["pilots", "delete", "Aiko"]);
+    ok(dir, &["pilots", "delete", "Aiko", "--yes"]);
+    assert_eq!(ok(dir, &["pilots", "list"])["pilots"], json!([]));
+    ok(dir, &["files", "delete", "el.po", "--yes"]);
+    assert_eq!(ok(dir, &["files", "list"])["files"], json!([]));
 }
