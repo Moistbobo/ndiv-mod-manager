@@ -139,6 +139,8 @@ struct App {
     profile_dialog: Option<ProfileDialog>,
     /// The active profile when the dialog was opened.
     profile_dialog_for: String,
+    /// Set while the new mod dialog is open, with the name being typed.
+    new_mod: Option<String>,
     /// One per id: the version in use.
     mods: Vec<StoreMod>,
     /// Every version of the mods that have more than one, highest first, by mod id.
@@ -230,6 +232,7 @@ impl App {
             session,
             profile_dialog: None,
             profile_dialog_for: String::new(),
+            new_mod: None,
             mods: Vec::new(),
             versions: BTreeMap::new(),
             conflicts: Vec::new(),
@@ -854,6 +857,7 @@ impl App {
             && self.pending_confirm.is_none()
             && !self.pending_launch
             && self.profile_dialog.is_none()
+            && self.new_mod.is_none()
             && !self.settings_open
             && !self.conflicts_open
     }
@@ -959,6 +963,45 @@ impl App {
             self.sync_editor();
         }
         done
+    }
+
+    /// Adds a patch of a game file to a mod, and selects it.
+    fn add_patch(&mut self, mod_id: &str, target: &str) {
+        self.errors.clear();
+        if self.session.game_running() {
+            return self.fail(text::close_before_mod());
+        }
+        let Some(m) = self.mods.iter().find(|m| m.manifest.id == mod_id) else {
+            return self.fail(text::not_in_folder_now(mod_id));
+        };
+        let added = equipment::add_patch(m, target).and_then(|item| {
+            // An earlier mod of this id may have left backups under the same path.
+            self.session.backups().make_default(&item)?;
+            Ok(item)
+        });
+        match added {
+            Ok(item) => {
+                self.refresh();
+                let backups = self.session.backups();
+                self.editor.show(item.clone(), &self.mods, &backups);
+                self.follow_editor_item(&item);
+            }
+            Err(e) => self.fail(e),
+        }
+    }
+
+    fn create_mod(&mut self) {
+        let Some(name) = self.new_mod.take() else {
+            return;
+        };
+        self.errors.clear();
+        match self.session.store.create(&name) {
+            Ok(_) => {
+                self.refresh();
+                self.editor.show_all();
+            }
+            Err(e) => self.fail(e),
+        }
     }
 
     /// Puts a sound file the user picks on the selected gun. It reaches the mod on Save.
@@ -1605,6 +1648,14 @@ impl App {
                     .map_or_else(|| key.clone(), |pilot| pilot.name.clone());
                 self.sheets.follow(&SheetKey::Pilot(key), &label);
             }
+            Action::AddPatch(mod_id, target) => {
+                self.model_window.finish_drag(&mut self.editor);
+                self.model_window.stop_tool();
+                self.add_patch(&mod_id, &target);
+            }
+            Action::AskNewMod => self.new_mod = Some(String::new()),
+            Action::ConfirmNewMod => self.create_mod(),
+            Action::CancelNewMod => self.new_mod = None,
             Action::SaveBackground => self.save_background(),
             Action::EditMod(id) => {
                 self.model_window.finish_drag(&mut self.editor);

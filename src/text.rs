@@ -817,6 +817,27 @@ fixed! {
     no_form: "The editor has no form for this file yet.", "编辑器暂时没有此文件的编辑表单。", "編輯器暫時沒有此檔案的編輯表單。", "エディターには、このファイルの編集フォームはまだありません。", "편집기에는 아직 이 파일의 편집 양식이 없습니다.",
         "The editor has no form for this file yet.", "The editor has no form for this file yet.", "The editor has no form for this file yet.", "The editor has no form for this file yet.",
         "The editor has no form for this file yet.", "The editor has no form for this file yet.", "The editor has no form for this file yet.", "The editor has no form for this file yet.", "The editor has no form for this file yet.";
+    add_more: "Add…", "添加…", "新增…", "追加…", "추가…",
+        "Add…", "Add…", "Add…", "Add…",
+        "Add…", "Add…", "Add…", "Add…", "Add…";
+    add_guns: "Guns", "枪械", "槍械", "銃", "총기",
+        "Guns", "Guns", "Guns", "Guns",
+        "Guns", "Guns", "Guns", "Guns", "Guns";
+    add_shields: "Shields", "盾牌", "盾牌", "シールド", "방패",
+        "Shields", "Shields", "Shields", "Shields",
+        "Shields", "Shields", "Shields", "Shields", "Shields";
+    new_mod_more: "New mod…", "新建模组…", "新增模組…", "新規MOD…", "새 모드…",
+        "New mod…", "New mod…", "New mod…", "New mod…",
+        "New mod…", "New mod…", "New mod…", "New mod…", "New mod…";
+    new_mod_title: "New mod", "新建模组", "新增模組", "新規MOD", "새 모드",
+        "New mod", "New mod", "New mod", "New mod",
+        "New mod", "New mod", "New mod", "New mod", "New mod";
+    mod_name: "Mod name", "模组名称", "模組名稱", "MOD名", "모드 이름",
+        "Mod name", "Mod name", "Mod name", "Mod name",
+        "Mod name", "Mod name", "Mod name", "Mod name", "Mod name";
+    empty_patch: "This patch changes nothing yet.", "此补丁尚未做任何更改。", "此修補檔尚未做任何變更。", "このパッチはまだ何も変更しません。", "이 패치는 아직 아무것도 변경하지 않습니다.",
+        "This patch changes nothing yet.", "This patch changes nothing yet.", "This patch changes nothing yet.", "This patch changes nothing yet.",
+        "This patch changes nothing yet.", "This patch changes nothing yet.", "This patch changes nothing yet.", "This patch changes nothing yet.", "This patch changes nothing yet.";
     skipped_patch: "The game skips this patch, as it cannot read it as one.", "游戏无法将此文件作为补丁读取，因此会跳过它。", "遊戲無法將此檔案當作修補檔讀取，因此會略過它。", "ゲームはこのファイルをパッチとして読み取れないため、読み飛ばします。", "게임이 이 파일을 패치로 읽을 수 없어 건너뜁니다.",
         "The game skips this patch, as it cannot read it as one.", "The game skips this patch, as it cannot read it as one.", "The game skips this patch, as it cannot read it as one.", "The game skips this patch, as it cannot read it as one.",
         "The game skips this patch, as it cannot read it as one.", "The game skips this patch, as it cannot read it as one.", "The game skips this patch, as it cannot read it as one.", "The game skips this patch, as it cannot read it as one.", "The game skips this patch, as it cannot read it as one.";
@@ -1582,6 +1603,18 @@ filled! {
     stat_help(help: &str, min: f64, max: f64, default: f64): "{help}\n{min} to {max}. The game's own: {default}.", "{help}\n范围 {min} 到 {max}。游戏默认：{default}。", "{help}\n範圍 {min} 到 {max}。遊戲預設：{default}。", "{help}\n範囲 {min}～{max}。ゲーム標準：{default}。", "{help}\n{min}에서 {max}까지. 게임 기본값: {default}.",
         "{help}\nDe {min} a {max}. Valor del juego: {default}.", "{help}\nОт {min} до {max}. В игре: {default}.", "{help}\nDe {min} a {max}. Valor do jogo: {default}.", "{help}\n{min} έως {max}. Του παιχνιδιού: {default}.",
         "{help}\n{min} bis {max}. Im Spiel: {default}.", "{help}\nDe {min} à {max}. Valeur du jeu : {default}.", "{help}\nDe {min} à {max}. Valeur du jeu : {default}.", "{help}\nOd {min} do {max}. W grze: {default}.", "{help}\nВід {min} до {max}. У грі: {default}.";
+    game_value(value: &str): "game: {value}", "游戏：{value}", "遊戲：{value}", "ゲーム：{value}", "게임: {value}",
+        "game: {value}", "game: {value}", "game: {value}", "game: {value}",
+        "game: {value}", "game: {value}", "game: {value}", "game: {value}", "game: {value}";
+    mod_id(id: &str): "Id: {id}", "ID：{id}", "ID：{id}", "ID：{id}", "ID: {id}",
+        "Id: {id}", "Id: {id}", "Id: {id}", "Id: {id}",
+        "Id: {id}", "Id: {id}", "Id: {id}", "Id: {id}", "Id: {id}";
+    id_reserved(id: &str): "The game keeps the name \"{id}\" for itself.", "名称“{id}”由游戏保留。", "名稱「{id}」由遊戲保留。", "「{id}」という名前はゲームが使っています。", "\"{id}\" 이름은 게임이 사용합니다.",
+        "The game keeps the name \"{id}\" for itself.", "The game keeps the name \"{id}\" for itself.", "The game keeps the name \"{id}\" for itself.", "The game keeps the name \"{id}\" for itself.",
+        "The game keeps the name \"{id}\" for itself.", "The game keeps the name \"{id}\" for itself.", "The game keeps the name \"{id}\" for itself.", "The game keeps the name \"{id}\" for itself.", "The game keeps the name \"{id}\" for itself.";
+    no_game_files(path: &dyn Display): "Found no game guns or shields in {path}.", "在 {path} 中未找到游戏的枪械或盾牌。", "在 {path} 中找不到遊戲的槍械或盾牌。", "{path} にゲームの銃やシールドがありません。", "{path}에서 게임의 총기나 방패를 찾지 못했습니다.",
+        "Found no game guns or shields in {path}.", "Found no game guns or shields in {path}.", "Found no game guns or shields in {path}.", "Found no game guns or shields in {path}.",
+        "Found no game guns or shields in {path}.", "Found no game guns or shields in {path}.", "Found no game guns or shields in {path}.", "Found no game guns or shields in {path}.", "Found no game guns or shields in {path}.";
     uses(value: &str): "uses {value}", "实际 {value}", "實際 {value}", "実際 {value}", "실제 {value}",
         "usa {value}", "фактически {value}", "usa {value}", "χρησιμοποιεί {value}",
         "nutzt {value}", "réel : {value}", "réel : {value}", "używa {value}", "фактично {value}";
