@@ -162,6 +162,11 @@ pub fn mods_dir(game_dir: &Path) -> PathBuf {
     game_dir.join(MODS_DIR)
 }
 
+/// Every path a mod can replace, written by the game when started with `--mods-list-files`.
+pub fn game_files_list(game_dir: &Path) -> PathBuf {
+    mods_dir(game_dir).join("game_files.txt")
+}
+
 /// The modding kit's README, which gives the limits of guns and shields.
 pub fn modding_kit_files(game_dir: &Path) -> PathBuf {
     mods_dir(game_dir).join("MODDING_KIT").join("game_files")
@@ -220,6 +225,10 @@ pub const REQUIRES_SINCE: &str = "0.7.10";
 
 /// The first version that reads `patches/` in a mod, and the kit's example racks.
 pub const PATCHES_SINCE: &str = "0.7.10";
+
+/// The first version that reads a plain picture or sound in a mod (MODDING.txt "Replacing a
+/// texture or a sound").
+pub const REPLACEMENT_SINCE: &str = "0.7.10";
 
 /// The first version that offers a gun with a `pylon` block on the back pylons.
 pub const PYLON_SINCE: &str = "0.7.10";

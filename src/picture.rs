@@ -14,17 +14,26 @@ pub enum PictureError {
 }
 
 pub fn decode(bytes: &[u8], format: image::ImageFormat) -> Result<image::RgbaImage, PictureError> {
+    decode_within(bytes, format, MAX_SIDE, MAX_ALLOC).map(|image| image.to_rgba8())
+}
+
+/// Like `decode`, with the caller's own limits.
+pub fn decode_within(
+    bytes: &[u8],
+    format: image::ImageFormat,
+    max_side: u32,
+    max_alloc: u64,
+) -> Result<image::DynamicImage, PictureError> {
     let mut reader = image::ImageReader::with_format(Cursor::new(bytes), format);
     let mut limits = image::Limits::default();
-    limits.max_image_width = Some(MAX_SIDE);
-    limits.max_image_height = Some(MAX_SIDE);
-    limits.max_alloc = Some(MAX_ALLOC);
+    limits.max_image_width = Some(max_side);
+    limits.max_image_height = Some(max_side);
+    limits.max_alloc = Some(max_alloc);
     reader.limits(limits);
-    let image = reader.decode().map_err(|e| match e {
+    reader.decode().map_err(|e| match e {
         image::ImageError::Limits(_) => PictureError::TooLarge,
         _ => PictureError::Invalid,
-    })?;
-    Ok(image.to_rgba8())
+    })
 }
 
 #[cfg(test)]

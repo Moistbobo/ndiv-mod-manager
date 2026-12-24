@@ -40,7 +40,7 @@ use crate::{App, ProfileDialog, Tab, UNLOCK_PRESSES};
 pub use editor::EditorPane;
 pub use model_window::ModelWindow;
 pub use pilot_pane::PilotPane;
-pub use player::Player;
+pub use player::{Player, Source as SoundSource};
 pub use selection::Selection;
 pub use sheet_queue::SheetQueue;
 use theme::Palette;
@@ -76,6 +76,15 @@ pub enum Action {
     /// The new mod dialog's Create button.
     ConfirmNewMod,
     CancelNewMod,
+    /// Open the dialog that replaces a game texture or sound in the mod with this id.
+    AskReplace(String),
+    /// The dialog's Choose file button.
+    PickReplacement,
+    CancelReplace,
+    /// The mod editor's page of the mod's replaced textures and sounds.
+    ShowReplacements(String),
+    /// Play a replacement: mod id, path in the mod.
+    PlayReplacement(String, String),
     /// Open or close the window that shows the selected item's model.
     ShowModel(bool),
     /// Open the model preview with the alternate fire point tool active.
@@ -174,6 +183,7 @@ pub fn draw(app: &mut App, root: &mut egui::Ui) -> Vec<Action> {
     }
     profiles::dialog(app, root, &mut actions);
     editor::new_mod_dialog(app, root, &mut actions);
+    editor::replace::dialog(app, root, &mut actions);
     status_bar(app, root);
     let page = egui::Frame::new().fill(root.visuals().panel_fill);
     match app.tab {
