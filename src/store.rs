@@ -3,6 +3,7 @@
 
 use crate::text;
 use std::cmp::Reverse;
+use std::collections::BTreeMap;
 use std::fs;
 use std::io::{Cursor, Read, Seek};
 use std::path::{Path, PathBuf};
@@ -28,6 +29,11 @@ pub struct StoreMod {
 }
 
 impl StoreMod {
+    /// Whether this is that version of the mod, however it is written: `1` is `1.0`.
+    pub fn is_version(&self, version: &str) -> bool {
+        version_key(&self.manifest.version) == version_key(version)
+    }
+
     fn has_entry_name(&self) -> bool {
         self.path.file_name().and_then(|n| n.to_str()) == Some(&self.entry_name())
     }
@@ -181,9 +187,26 @@ fn version_key(version: &str) -> Vec<u64> {
 }
 
 pub struct Scan {
+    /// One mod per id: the version in use, which is the highest until `choose` says otherwise.
     pub mods: Vec<StoreMod>,
+    /// Every version of the mods that have more than one, highest first, by mod id.
+    pub versions: BTreeMap<String, Vec<StoreMod>>,
     /// Entries in the store that could not be used, with the reason.
     pub problems: Vec<String>,
+}
+
+impl Scan {
+    /// Puts the chosen versions, by mod id, in use. A version that is not there changes nothing.
+    pub fn choose(&mut self, chosen: &BTreeMap<String, String>) {
+        for m in &mut self.mods {
+            let id = &m.manifest.id;
+            if let (Some(version), Some(installed)) = (chosen.get(id), self.versions.get(id))
+                && let Some(pick) = installed.iter().find(|v| v.is_version(version))
+            {
+                *m = pick.clone();
+            }
+        }
+    }
 }
 
 pub struct Store {
@@ -202,6 +225,7 @@ impl Store {
     pub fn scan(&self) -> Result<Scan> {
         let mut scan = Scan {
             mods: Vec::new(),
+            versions: BTreeMap::new(),
             problems: Vec::new(),
         };
         if !self.root.is_dir() {
@@ -221,8 +245,8 @@ impl Store {
                 Err(e) => scan.problems.push(e.to_string()),
             }
         }
-        // One mod per id, or both would be linked. The highest version wins, then the entry
-        // named after the id, then the first by path.
+        // Highest version first. Of two entries with one version, the one named after the id wins,
+        // then the first by path.
         scan.mods.sort_by_cached_key(|m| {
             (
                 m.manifest.id.clone(),
@@ -233,12 +257,21 @@ impl Store {
         });
         let problems = &mut scan.problems;
         scan.mods.dedup_by(|extra, kept| {
-            let same = extra.manifest.id == kept.manifest.id;
+            let same =
+                extra.manifest.id == kept.manifest.id && kept.is_version(&extra.manifest.version);
             if same {
                 problems.push(text::same_id(&extra.path.display(), &kept.path.display()));
             }
             same
         });
+        for versions in scan.mods.chunk_by(|a, b| a.manifest.id == b.manifest.id) {
+            if let [first, _, ..] = versions {
+                scan.versions
+                    .insert(first.manifest.id.clone(), versions.to_vec());
+            }
+        }
+        // One mod per id, or both would be linked.
+        scan.mods.dedup_by(|a, b| a.manifest.id == b.manifest.id);
         Ok(scan)
     }
 
@@ -502,21 +535,56 @@ mod tests {
         ));
     }
 
+    fn folder_mod(root: &Path, dir: &str, version: &str) {
+        fs::create_dir_all(root.join(dir)).unwrap();
+        fs::write(
+            root.join(dir).join("mod.json"),
+            format!(r#"{{"id":"mk57","name":"M","version":"{version}"}}"#),
+        )
+        .unwrap();
+    }
+
+    fn versions(scan: &Scan) -> Vec<&str> {
+        let versions = scan.versions.get("mk57").into_iter().flatten();
+        versions.map(|m| m.manifest.version.as_str()).collect()
+    }
+
     #[test]
-    fn the_highest_version_of_a_mod_is_the_one_listed() {
+    fn every_version_of_a_mod_is_kept_and_the_highest_is_used() {
         let t = tempfile::tempdir().unwrap();
         let root = t.path().join("store");
-        for (dir, version) in [("mk57", "0.9.0"), ("a", "0.5"), ("b", "0.10.0")] {
-            fs::create_dir_all(root.join(dir)).unwrap();
-            fs::write(
-                root.join(dir).join("mod.json"),
-                format!(r#"{{"id":"mk57","name":"M","version":"{version}"}}"#),
-            )
-            .unwrap();
-        }
+        folder_mod(&root, "mk57", "0.9.0");
+        folder_mod(&root, "a", "0.5");
+        folder_mod(&root, "b", "0.10.0");
+        make_zip(&root.join("c.zip"), "mk57", &[]);
+        make_zip(&root.join("other.zip"), "other", &[]);
+        let mut scan = Store::new(&root).scan().unwrap();
+        assert!(scan.problems.is_empty(), "{:?}", scan.problems);
+        assert_eq!(scan.mods.len(), 2);
+        assert_eq!(scan.mods[0].path, root.join("c.zip"));
+        assert_eq!(versions(&scan), ["1.0", "0.10.0", "0.9.0", "0.5"]);
+        assert!(!scan.versions.contains_key("other"));
+
+        let choose = |scan: &mut Scan, version: &str| {
+            scan.choose(&BTreeMap::from([("mk57".into(), version.into())]));
+            scan.mods[0].path.clone()
+        };
+        assert_eq!(choose(&mut scan, "0.10"), root.join("b"));
+        assert_eq!(versions(&scan), ["1.0", "0.10.0", "0.9.0", "0.5"]);
+        let mut scan = Store::new(&root).scan().unwrap();
+        assert_eq!(choose(&mut scan, "0.7"), root.join("c.zip"), "not there");
+    }
+
+    #[test]
+    fn two_entries_with_one_version_are_listed_once_and_reported() {
+        let t = tempfile::tempdir().unwrap();
+        let root = t.path().join("store");
+        folder_mod(&root, "a", "1");
+        folder_mod(&root, "mk57", "1.0");
+        folder_mod(&root, "old", "0.9");
         let scan = Store::new(&root).scan().unwrap();
-        assert_eq!(scan.mods.len(), 1);
-        assert_eq!(scan.mods[0].path, root.join("b"));
-        assert_eq!(scan.problems.len(), 2);
+        assert_eq!(scan.mods[0].path, root.join("mk57"));
+        assert_eq!(versions(&scan), ["1.0", "0.9"]);
+        assert_eq!(scan.problems.len(), 1);
     }
 }
