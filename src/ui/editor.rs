@@ -1,6 +1,7 @@
 //! The Mod Editor page: the files of the installed mods that it lists, and a page for the one
 //! selected. Whole gun and shield files have a form there.
 
+mod needs;
 mod pylon;
 
 use std::collections::BTreeMap;
@@ -14,6 +15,7 @@ use ndiv_mod_manager::equipment::{
 };
 use ndiv_mod_manager::game;
 use ndiv_mod_manager::item_name;
+use ndiv_mod_manager::manifest::{ManifestEdit, ModManifest};
 use ndiv_mod_manager::model::Source;
 use ndiv_mod_manager::patch::Patch;
 use ndiv_mod_manager::pylon::KitFiles;
@@ -34,19 +36,19 @@ use crate::{App, Confirm};
 
 pub(super) use pylon::offset_range as pylon_offset_range;
 
-/// The unsaved state Ctrl+Z returns to: the item's edits and the mod's author draft.
+/// The unsaved state Ctrl+Z returns to: the item's edits and those to the mod's mod.json.
 #[derive(Clone)]
 pub(crate) struct Draft {
     doc: Document,
     sounds: PendingSounds,
-    author: Option<String>,
+    edit: ManifestEdit,
 }
 
 impl Draft {
     /// Compares sounds by pointer first, so a frame without sound changes doesn't walk the bytes.
     fn same(&self, other: &Draft) -> bool {
         self.doc == other.doc
-            && self.author == other.author
+            && self.edit == other.edit
             && self.sounds.len() == other.sounds.len()
             && self
                 .sounds
@@ -197,8 +199,8 @@ pub struct EditorPane {
     pub selected: Option<ItemRef>,
     filter: String,
     shown: Shown,
-    /// Authors typed and not yet saved, by mod id. The author is the whole mod's, not one item's.
-    authors: BTreeMap<String, String>,
+    /// Changes to mod.json not yet saved, by mod id. They are the whole mod's, not one item's.
+    edits: BTreeMap<String, ManifestEdit>,
     /// Scroll the list to the selected item, for a jump from another page.
     reveal: bool,
     /// The game's guns and shields, which a patch is read on.
@@ -275,15 +277,15 @@ impl EditorPane {
     }
 
     pub fn has_unsaved(&self) -> bool {
-        !self.authors.is_empty() || self.open.values().flatten().any(Open::dirty)
+        !self.edits.is_empty() || self.open.values().flatten().any(Open::dirty)
     }
 
-    pub fn author_draft(&self, mod_id: &str) -> Option<&str> {
-        self.authors.get(mod_id).map(String::as_str)
+    pub fn manifest_edit(&self, mod_id: &str) -> Option<&ManifestEdit> {
+        self.edits.get(mod_id)
     }
 
-    pub fn discard_author(&mut self, mod_id: &str) {
-        self.authors.remove(mod_id);
+    pub fn discard_manifest_edit(&mut self, mod_id: &str) {
+        self.edits.remove(mod_id);
     }
 
     /// Whether the mod has the game file `target`, whole or patched.
@@ -347,20 +349,25 @@ impl EditorPane {
         Some(Draft {
             doc: open.doc.clone(),
             sounds: open.sounds.clone(),
-            author: self.authors.get(&item.mod_id).cloned(),
+            edit: self.edit_of(&item.mod_id),
         })
+    }
+
+    fn edit_of(&self, mod_id: &str) -> ManifestEdit {
+        self.manifest_edit(mod_id).cloned().unwrap_or_default()
     }
 
     /// Records what the page just changed, if anything. A slider drag or one stay in a text field
     /// is one step.
     fn record_edit(&mut self, item: &ItemRef, before: Draft, ctx: &egui::Context) {
+        let edit = self.edit_of(&item.mod_id);
         let Some(Ok(open)) = self.open.get_mut(item) else {
             return;
         };
         let current = Draft {
             doc: open.doc.clone(),
             sounds: open.sounds.clone(),
-            author: self.authors.get(&item.mod_id).cloned(),
+            edit,
         };
         if !before.same(&current) {
             open.history.record(before, &current, ctx);
@@ -370,14 +377,14 @@ impl EditorPane {
 
     /// Records a change made outside the page, such as picking a sound file.
     pub(crate) fn record_change(&mut self, item: &ItemRef, before: Draft) {
-        let author = self.authors.get(&item.mod_id).cloned();
+        let edit = self.edit_of(&item.mod_id);
         let Some(Ok(open)) = self.open.get_mut(item) else {
             return;
         };
         let current = Draft {
             doc: open.doc.clone(),
             sounds: open.sounds.clone(),
-            author,
+            edit,
         };
         if !before.same(&current) {
             open.history.record_discrete(before, &current);
@@ -386,51 +393,41 @@ impl EditorPane {
 
     /// Steps the item's unsaved state back. Returns whether there was a step to undo.
     pub fn undo(&mut self, item: &ItemRef) -> bool {
-        let author = self.authors.get(&item.mod_id).cloned();
+        let edit = self.edit_of(&item.mod_id);
         let Some(Ok(open)) = self.open.get_mut(item) else {
             return false;
         };
         let current = Draft {
             doc: open.doc.clone(),
             sounds: open.sounds.clone(),
-            author,
+            edit,
         };
-        let Some(Draft {
-            doc,
-            sounds,
-            author,
-        }) = open.history.undo(current)
-        else {
+        let Some(Draft { doc, sounds, edit }) = open.history.undo(current) else {
             return false;
         };
         open.doc = doc;
         open.sounds = sounds;
-        self.set_author(&item.mod_id, author);
+        self.set_edit(&item.mod_id, edit);
         true
     }
 
     /// Steps the item's unsaved state forward again after an undo.
     pub fn redo(&mut self, item: &ItemRef) -> bool {
-        let author = self.authors.get(&item.mod_id).cloned();
+        let edit = self.edit_of(&item.mod_id);
         let Some(Ok(open)) = self.open.get_mut(item) else {
             return false;
         };
         let current = Draft {
             doc: open.doc.clone(),
             sounds: open.sounds.clone(),
-            author,
+            edit,
         };
-        let Some(Draft {
-            doc,
-            sounds,
-            author,
-        }) = open.history.redo(current)
-        else {
+        let Some(Draft { doc, sounds, edit }) = open.history.redo(current) else {
             return false;
         };
         open.doc = doc;
         open.sounds = sounds;
-        self.set_author(&item.mod_id, author);
+        self.set_edit(&item.mod_id, edit);
         true
     }
 
@@ -440,21 +437,19 @@ impl EditorPane {
         }
     }
 
-    fn set_author(&mut self, mod_id: &str, author: Option<String>) {
-        match author {
-            Some(author) => {
-                self.authors.insert(mod_id.to_owned(), author);
-            }
-            None => {
-                self.authors.remove(mod_id);
-            }
+    /// Keeps the edit, or forgets the mod's when it changes nothing.
+    pub(crate) fn set_edit(&mut self, mod_id: &str, edit: ManifestEdit) {
+        if edit == ManifestEdit::default() {
+            self.edits.remove(mod_id);
+        } else {
+            self.edits.insert(mod_id.to_owned(), edit);
         }
     }
 
     /// Drops everything remembered about a deleted mod.
     pub fn forget_mod(&mut self, id: &str) {
         self.open.retain(|item, _| item.mod_id != id);
-        self.authors.remove(id);
+        self.edits.remove(id);
         self.replace.forget_mod(id);
         if self.selected.as_ref().is_some_and(|s| s.mod_id == id) {
             self.selected = None;
@@ -494,10 +489,12 @@ impl EditorPane {
                 Some((item.clone(), doc.text("name").to_owned()))
             })
             .collect();
-        self.authors.retain(|id, author| {
-            !mods
-                .iter()
-                .any(|m| m.manifest.id == *id && m.manifest.author == *author)
+        self.edits.retain(|id, edit| {
+            if let Some(m) = mods.iter().find(|m| m.manifest.id == *id) {
+                edit.author.take_if(|author| *author == m.manifest.author);
+                edit.requires.take_if(|ids| *ids == m.manifest.requires);
+            }
+            *edit != ManifestEdit::default()
         });
         self.open
             .retain(|item, open| match (open, self.items.contains(item)) {
@@ -662,7 +659,7 @@ pub fn list(app: &mut App, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
                         }
                     }
                     let unsaved = app.editor.is_unsaved(item)
-                        || app.editor.author_draft(&item.mod_id).is_some();
+                        || app.editor.manifest_edit(&item.mod_id).is_some();
                     let state = if unsaved {
                         Some((text::badge_unsaved(), pal.warn))
                     } else {
@@ -841,12 +838,15 @@ fn form(app: &mut App, ui: &mut egui::Ui, actions: &mut Vec<Action>, item: &Item
     let pal = Palette::of(ui);
     let found = app.mods.iter().find(|m| m.manifest.id == item.mod_id);
     let mod_name = found.map_or(item.mod_id.clone(), |m| m.manifest.name.clone());
-    let saved_author = found.map(|m| m.manifest.author.clone());
-    let mut author = match app.editor.author_draft(&item.mod_id) {
-        Some(draft) => draft.to_owned(),
-        None => saved_author.clone().unwrap_or_default(),
-    };
-    let author_dirty = app.editor.author_draft(&item.mod_id).is_some();
+    let saved = found.map(|m| &m.manifest);
+    let manifests: Vec<&ModManifest> = app.mods.iter().map(|m| &m.manifest).collect();
+    let mut edit = app.editor.edit_of(&item.mod_id);
+    let mut edited = false;
+    let manifest_dirty = app.editor.manifest_edit(&item.mod_id).is_some();
+    let before_requires = app
+        .game_version
+        .clone()
+        .filter(|v| game::is_older(v, game::REQUIRES_SINCE));
     let old_game = app
         .game_version
         .clone()
@@ -899,7 +899,7 @@ fn form(app: &mut App, ui: &mut egui::Ui, actions: &mut Vec<Action>, item: &Item
     };
 
     let model_shown = formed.then_some(app.model_window.open);
-    bar(ui, open, author_dirty, model_shown, actions);
+    bar(ui, open, manifest_dirty, model_shown, actions);
     egui::ScrollArea::vertical()
         .id_salt(item)
         .auto_shrink(false)
@@ -929,15 +929,11 @@ fn form(app: &mut App, ui: &mut egui::Ui, actions: &mut Vec<Action>, item: &Item
                         file_line(ui, item, &mod_name);
                     }
                     // Without the mod there is no mod.json to put it in.
-                    if let Some(saved) = &saved_author
-                        && author_field(ui, &mut author)
-                    {
-                        if author == *saved {
-                            app.editor.authors.remove(&item.mod_id);
-                        } else {
-                            app.editor
-                                .authors
-                                .insert(item.mod_id.clone(), author.clone());
+                    if let Some(saved) = saved {
+                        edited = manifest_fields(ui, saved, &manifests, &mut edit);
+                        if let Some(v) = &before_requires {
+                            let text = text::needs_old_game(v, game::REQUIRES_SINCE);
+                            note(ui, &text, pal.warn);
                         }
                     }
                     if open.backup == Backup::Overwritten {
@@ -982,6 +978,9 @@ fn form(app: &mut App, ui: &mut egui::Ui, actions: &mut Vec<Action>, item: &Item
                     );
                 });
         });
+    if edited {
+        app.editor.set_edit(&item.mod_id, edit);
+    }
 }
 
 /// What a patch's form says above itself. `saved` is the patch as it is in the mod.
@@ -1095,11 +1094,11 @@ fn feel_cards(
 fn bar(
     ui: &mut egui::Ui,
     open: &Open,
-    author_dirty: bool,
+    manifest_dirty: bool,
     model_shown: Option<bool>,
     actions: &mut Vec<Action>,
 ) {
-    let dirty = open.dirty() || author_dirty;
+    let dirty = open.dirty() || manifest_dirty;
     let pal = Palette::of(ui);
     let frame = egui::Frame::new()
         .fill(pal.panel)
@@ -1351,16 +1350,37 @@ fn file_line(ui: &mut egui::Ui, item: &ItemRef, mod_name: &str) {
     );
 }
 
-/// Returns whether the author was typed in.
-fn author_field(ui: &mut egui::Ui, author: &mut String) -> bool {
-    ui.horizontal(|ui| {
-        ui.label(text::author());
-        let edit = egui::TextEdit::singleline(author)
-            .hint_text(text::author_hint())
-            .desired_width(260.0);
-        ui.add(edit).on_hover_text(text::author_hover()).changed()
+/// The fields of mod.json, over what is saved in it. Returns whether `edit` changed.
+fn manifest_fields(
+    ui: &mut egui::Ui,
+    saved: &ModManifest,
+    mods: &[&ModManifest],
+    edit: &mut ManifestEdit,
+) -> bool {
+    ui.horizontal_wrapped(|ui| {
+        let mut author = edit.author.as_ref().unwrap_or(&saved.author).clone();
+        let authored = author_field(ui, &mut author);
+        if authored {
+            edit.author = (author != saved.author).then_some(author);
+        }
+        ui.add_space(8.0);
+        let mut listed = edit.requires.as_ref().unwrap_or(&saved.requires).clone();
+        let needed = needs::show(ui, &saved.id, mods, &mut listed);
+        if needed {
+            edit.requires = (listed != saved.requires).then_some(listed);
+        }
+        authored || needed
     })
     .inner
+}
+
+/// Returns whether the author was typed in.
+fn author_field(ui: &mut egui::Ui, author: &mut String) -> bool {
+    ui.label(text::author());
+    let edit = egui::TextEdit::singleline(author)
+        .hint_text(text::author_hint())
+        .desired_width(260.0);
+    ui.add(edit).on_hover_text(text::author_hover()).changed()
 }
 
 /// What the numbers add up to, with the game's limits applied.
@@ -2174,7 +2194,14 @@ mod tests {
         Draft {
             doc: doc(name),
             sounds: PendingSounds::new(),
-            author: None,
+            edit: ManifestEdit::default(),
+        }
+    }
+
+    fn authored(author: &str) -> ManifestEdit {
+        ManifestEdit {
+            author: Some(author.into()),
+            ..Default::default()
         }
     }
 
@@ -2250,13 +2277,13 @@ mod tests {
             assert!(matches!(pane.model_source(&item, &mods, None), Ok(None)));
 
             let before = pane.draft(&item).unwrap();
-            pane.set_author("m", Some("me".into()));
+            pane.set_edit("m", authored("me"));
             pane.record_change(&item, before);
             assert!(pane.undo(&item));
-            assert_eq!(pane.author_draft("m"), None);
+            assert_eq!(pane.manifest_edit("m"), None);
             assert!(pane.redo(&item));
-            assert_eq!(pane.author_draft("m"), Some("me"));
-            pane.discard_author("m");
+            assert_eq!(pane.manifest_edit("m"), Some(&authored("me")));
+            pane.discard_manifest_edit("m");
         }
     }
 
@@ -2365,17 +2392,21 @@ mod tests {
     }
 
     #[test]
-    fn undo_restores_the_document_sounds_and_author() {
+    fn undo_restores_the_document_sounds_and_mod_json() {
         let item = item();
         let before = Draft {
             doc: doc("a"),
             sounds: PendingSounds::from([("a.wav".into(), Rc::new(vec![1, 2, 3]))]),
-            author: None,
+            edit: ManifestEdit::default(),
+        };
+        let edit = ManifestEdit {
+            requires: Some(vec!["core".into()]),
+            ..authored("me")
         };
         let after = Draft {
             doc: doc("b"),
             sounds: PendingSounds::new(),
-            author: Some("me".into()),
+            edit: edit.clone(),
         };
         let mut history = History::default();
         history.record_with(before.clone(), &after, Gesture::Other);
@@ -2392,21 +2423,42 @@ mod tests {
                 history,
             }),
         );
-        pane.authors.insert("m".into(), "me".into());
+        pane.set_edit("m", edit.clone());
 
         assert!(pane.undo(&item));
         let open = pane.get(&item).unwrap();
         assert_eq!(open.doc.text("name"), "a");
         assert_eq!(open.sounds.len(), 1);
-        assert!(pane.author_draft("m").is_none());
+        assert!(pane.manifest_edit("m").is_none());
         assert!(!open.dirty());
 
         assert!(pane.redo(&item));
         let open = pane.get(&item).unwrap();
         assert_eq!(open.doc.text("name"), "b");
         assert!(open.sounds.is_empty());
-        assert_eq!(pane.author_draft("m"), Some("me"));
+        assert_eq!(pane.manifest_edit("m"), Some(&edit));
         assert!(open.dirty());
+    }
+
+    #[test]
+    fn reading_the_mods_again_drops_the_edits_already_saved() {
+        let t = tempfile::tempdir().unwrap();
+        let mods = scanned(t.path(), &[(RACK, "{}")]);
+        let mut pane = EditorPane::default();
+        let backups = Backups::new(t.path().join("backups"));
+        pane.set_edit(
+            "m",
+            ManifestEdit {
+                requires: Some(Vec::new()),
+                ..authored("me")
+            },
+        );
+        pane.sync(&mods, &backups, None);
+        assert_eq!(pane.manifest_edit("m"), Some(&authored("me")));
+        pane.set_edit("m", authored(""));
+        pane.sync(&mods, &backups, None);
+        assert_eq!(pane.manifest_edit("m"), None);
+        assert!(!pane.has_unsaved());
     }
 
     /// Draws one item's calibre field the way the page does: inside `item_scope` and a ScrollArea.
