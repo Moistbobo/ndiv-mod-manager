@@ -64,6 +64,9 @@ change the **Mods folder**. Otherwise mods are kept in `store\` beside the exe.
 - **Select several.** Shift+click selects a range. Ctrl+click adds or removes one. **Enable** and
   **Disable** act on the selection.
 - **Right-click** a mod to edit it, show it in Explorer, or delete it.
+- **Several versions.** Drop another version of a mod onto the window to keep both. The **VERSION**
+  column then has a list: click a version to use it from the next launch, or **✕** to delete only
+  that one. All profiles use the same version. Deleting the mod from its row deletes every version.
 - **Filter** by name, version, game version, author, or all of them.
 - **Conflicts.** The manager warns you when two ticked mods replace the same game file, or when their
   patch files (game version 0.7.10) set the same key to different values. Click the yellow warning to
@@ -303,8 +306,10 @@ A mod is a `.zip` or a folder with a `mod.json`:
 - A zip or a folder can have any name, such as `my_mod-1.2.0.zip`, and adding a mod keeps it. It is
   linked as `mods\my_mod.zip` or `mods\my_mod`.
 - A folder is linked, not copied, so your edits reach the game without a rebuild.
-- If two mods share an `id`, only one is listed. The highest `version` wins, then the one named after
-  the `id`, then the first by name. The log names the others.
+- Mods that share an `id` are versions of one mod and take one row. The highest `version` is used
+  until you choose another. `1` and `1.0` are the same version. If two share the `id` and the
+  `version`, only one is listed: the one named after the `id`, then the first by name. The log names
+  the other.
 
 ## Building
 
