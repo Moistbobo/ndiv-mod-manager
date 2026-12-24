@@ -13,6 +13,7 @@ use ndiv_mod_manager::equipment::{
 use ndiv_mod_manager::game;
 use ndiv_mod_manager::limits::{Limits, StatLimit};
 use ndiv_mod_manager::model::Source;
+use ndiv_mod_manager::projectile::{FIELDS, FieldSpec, ProjectileKind};
 use ndiv_mod_manager::reference::MAX_REFERENCE_BYTES;
 use ndiv_mod_manager::score::score;
 use ndiv_mod_manager::sound;
@@ -1448,4 +1449,171 @@ fn a_default_that_depends_on_the_hands_stays_in_the_patch() {
     doc.set_two_hand(true);
     assert_eq!(doc.stat("dmg"), Some(1.5));
     assert_eq!(doc.modes(), Some(modes));
+}
+
+fn field(key: &str) -> &'static FieldSpec {
+    FIELDS.iter().find(|spec| spec.key == key).unwrap()
+}
+
+fn gun(json: &str) -> Document {
+    Document::parse(json.as_bytes()).unwrap()
+}
+
+fn gun_patch(game: &str, patch: &str) -> Document {
+    let game: serde_json::Value = serde_json::from_str(game).unwrap();
+    let game = Rc::new(game.as_object().unwrap().clone());
+    Document::patched(game, patch.as_bytes()).unwrap()
+}
+
+fn written(doc: &Document) -> serde_json::Value {
+    serde_json::from_slice(&doc.to_bytes()).unwrap()
+}
+
+#[test]
+fn picking_a_kind_writes_the_block_and_round_with_nothing_set_leaves_none() {
+    for mut doc in [gun("{}"), gun_patch(r#"{"name":"G"}"#, "{}")] {
+        let opened = doc.clone();
+        doc.set_projectile_kind(ProjectileKind::Missile);
+        assert_eq!(
+            written(&doc),
+            serde_json::json!({"projectile":{"kind":"missile"}})
+        );
+        doc.set_projectile_kind(ProjectileKind::Round);
+        assert_eq!(written(&doc), serde_json::json!({}));
+        assert!(doc == opened);
+    }
+}
+
+#[test]
+fn settings_of_another_kind_leave_the_save_and_come_back_with_their_kind() {
+    for mut doc in [gun("{}"), gun_patch(r#"{"name":"G"}"#, "{}")] {
+        doc.set_projectile_kind(ProjectileKind::Explosive);
+        doc.set_projectile_number(field("radius"), 12.0, None);
+        let typed = written(&doc);
+        for away in [ProjectileKind::Beam, ProjectileKind::Round] {
+            doc.set_projectile_kind(away);
+            assert_eq!(written(&doc)["projectile"].get("radius"), None);
+            doc.set_projectile_kind(ProjectileKind::Explosive);
+            assert_eq!(written(&doc), typed);
+        }
+    }
+}
+
+#[test]
+fn a_typed_speed_is_held_to_the_kinds_top_and_a_carried_one_is_kept() {
+    let mut doc = gun("{}");
+    for (kind, held) in [
+        (ProjectileKind::Missile, 600),
+        (ProjectileKind::Explosive, 1600),
+    ] {
+        doc.set_projectile_kind(kind);
+        doc.set_projectile_number(field("speed"), 2000.0, None);
+        assert_eq!(written(&doc)["projectile"]["speed"], held);
+    }
+    doc.set_projectile_number(field("speed"), 1200.0, None);
+    doc.set_projectile_kind(ProjectileKind::Missile);
+    assert_eq!(written(&doc)["projectile"]["speed"], 1200);
+}
+
+#[test]
+fn an_unknown_kind_and_unknown_projectile_keys_survive_other_edits() {
+    let block = r#"{"kind":"plasma","model":"res://p.glb","radius":3,"lock":{"x":1}}"#;
+    let mut doc = gun(&format!(r#"{{"projectile":{block}}}"#));
+    assert_eq!(doc.projectile_kind(), None);
+    assert_eq!(doc.projectile_kind_word(), "plasma");
+    doc.set_text("name", "New");
+    let kept: serde_json::Value = serde_json::from_str(block).unwrap();
+    assert_eq!(written(&doc)["projectile"], kept);
+    doc.set_projectile_kind(ProjectileKind::Beam);
+    assert_eq!(
+        written(&doc)["projectile"],
+        serde_json::json!({"kind":"beam","model":"res://p.glb","lock":{"x":1}})
+    );
+}
+
+#[test]
+fn a_block_that_is_not_an_object_is_replaced_once_a_kind_is_picked() {
+    let mut doc = gun(r#"{"projectile":5}"#);
+    assert_eq!(doc.projectile_kind(), None);
+    doc.set_projectile_kind(ProjectileKind::Round);
+    assert_eq!(written(&doc), serde_json::json!({}));
+}
+
+#[test]
+fn a_tracer_colour_is_read_in_each_form_and_keeps_its_alpha() {
+    for (color, read) in [
+        ("[1.0,0.0,0.2]", Some([255, 0, 51])),
+        ("[1.0,0.0,0.2,0.5]", Some([255, 0, 51])),
+        ("\"#ff0033\"", Some([255, 0, 51])),
+        ("\"red\"", None),
+        ("[1.0]", None),
+    ] {
+        let doc = gun(&format!(
+            r#"{{"projectile":{{"tracer":{{"color":{color}}}}}}}"#
+        ));
+        assert_eq!(doc.tracer_color(), read, "{color}");
+    }
+    let mut doc = gun(r#"{"projectile":{"tracer":{"color":[0,0,0,0.5]}}}"#);
+    doc.set_tracer_color([255, 0, 51]);
+    assert_eq!(
+        written(&doc)["projectile"]["tracer"]["color"],
+        serde_json::json!([1.0, 0.0, 0.2, 0.5])
+    );
+}
+
+#[test]
+fn a_patch_writes_only_the_picked_tracer_colour_and_reset_empties_it() {
+    let game = r#"{"projectile":{"tracer":{"width":2}}}"#;
+    let mut doc = gun_patch(game, "{}");
+    let color = ["projectile", "tracer", "color"];
+    doc.set_tracer_color([255, 255, 255]);
+    assert!(doc.is_set(&color));
+    assert_eq!(
+        written(&doc),
+        serde_json::json!({"projectile":{"tracer":{"color":[1.0,1.0,1.0]}}})
+    );
+    doc.reset(&color);
+    assert!(!doc.is_set(&color));
+    assert_eq!(written(&doc), serde_json::json!({}));
+}
+
+#[test]
+fn a_patch_that_removes_an_outer_key_counts_as_setting_what_was_in_it() {
+    let game = r#"{"projectile":{"tracer":{"width":2}}}"#;
+    let mut doc = gun_patch(game, r#"{"projectile":{"tracer":null}}"#);
+    let width = ["projectile", "tracer", "width"];
+    assert!(doc.is_set(&width));
+    doc.reset(&width);
+    assert_eq!(written(&doc), serde_json::json!({}));
+}
+
+#[test]
+fn a_patch_over_a_games_kind_writes_null_for_round_and_reset_returns_the_games() {
+    let mut doc = gun_patch(r#"{"projectile":{"kind":"beam"}}"#, "{}");
+    doc.set_projectile_kind(ProjectileKind::Round);
+    assert_eq!(
+        written(&doc),
+        serde_json::json!({"projectile":{"kind":null}})
+    );
+    assert_eq!(doc.projectile_kind(), Some(ProjectileKind::Round));
+    doc.reset_projectile_kind();
+    assert_eq!(written(&doc), serde_json::json!({}));
+    assert_eq!(doc.projectile_kind(), Some(ProjectileKind::Beam));
+}
+
+#[test]
+fn the_references_projectile_ranges_and_defaults_are_used() {
+    let stated = reference(
+        r#"{"key":"projectile.speed","min":30,"max":900},
+           {"key":"projectile.tracer.width","min":0.2,"max":5,"default":1}"#,
+        "",
+    );
+    let game_dir = kit(Some(&stated));
+    let limits = Limits::for_game(game_dir.path()).unwrap();
+    let width = limits.projectile("tracer.width").unwrap();
+    assert_eq!(width.range, Some(0.2..=5.0));
+    assert_eq!(width.default, Some(1.into()));
+    let mut doc = gun("{}");
+    doc.set_projectile_number(field("speed"), 2000.0, Some(&limits));
+    assert_eq!(written(&doc)["projectile"]["speed"], 900);
 }

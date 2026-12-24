@@ -83,6 +83,8 @@ pub const MUSIC_MAX_MEGABYTES: u64 = 100;
 pub const USER_FILES_SINCE: &str = "0.7.6";
 /// The version whose music folders are `MusicPlace`.
 pub const MUSIC_FOLDERS_SINCE: &str = "0.7.10";
+/// 0.7.10 (MODDING.txt "A gun's projectile"): a gun's "projectile" block.
+pub const PROJECTILE_SINCE: &str = "0.7.10";
 
 /// Where the game plays a song. 0.7.10 (CHANGELOG.txt): "put songs in user-dropbox/menu, base or
 /// combat to give the title screen, the base and sorties their own music. Loose songs still play
