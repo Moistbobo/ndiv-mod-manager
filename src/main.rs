@@ -152,7 +152,10 @@ struct App {
     profiles: Option<Profiles>,
     profile_dialog: Option<ProfileDialog>,
     store: Store,
+    /// One per id: the version in use.
     mods: Vec<StoreMod>,
+    /// Every version of the mods that have more than one, highest first, by mod id.
+    versions: BTreeMap<String, Vec<StoreMod>>,
     conflicts: Vec<Conflict>,
     conflicts_open: bool,
     /// Mod ids in the order the game loads them, as far as its MODS list has them.
@@ -283,6 +286,7 @@ impl App {
             profiles,
             profile_dialog: None,
             mods: Vec::new(),
+            versions: BTreeMap::new(),
             conflicts: Vec::new(),
             conflicts_open: false,
             load_order: Vec::new(),
@@ -542,8 +546,10 @@ impl App {
 
     fn refresh(&mut self) {
         match self.store.scan() {
-            Ok(scan) => {
+            Ok(mut scan) => {
+                scan.choose(&self.config.mod_versions);
                 self.mods = scan.mods;
+                self.versions = scan.versions;
                 for p in scan.problems {
                     log::warn!("store: {p}");
                 }
@@ -1168,6 +1174,13 @@ impl App {
         }
     }
 
+    /// Puts one version of a mod in use. The game gets it the next time the mods are linked.
+    fn use_version(&mut self, id: String, version: String) {
+        self.config.mod_versions.insert(id, version);
+        self.save_config();
+        self.refresh();
+    }
+
     fn set_pilots(&mut self, names: &[String], on: bool) {
         self.errors.clear();
         self.restore_links();
@@ -1448,10 +1461,20 @@ impl App {
             Ok(m) => {
                 self.messages.push(text::added_mod(&m.manifest.name));
                 log::info!("added {}", m.manifest.id);
+                self.refresh();
+                // The only version is not a choice, or an update put there by hand would not be
+                // used.
+                if self.versions.contains_key(&m.manifest.id) {
+                    self.use_version(m.manifest.id, m.manifest.version);
+                } else if self.config.mod_versions.remove(&m.manifest.id).is_some() {
+                    self.save_config();
+                }
             }
-            Err(e) => self.fail(e),
+            Err(e) => {
+                self.fail(e);
+                self.refresh();
+            }
         }
-        self.refresh();
     }
 
     fn note(&mut self, message: String) {
@@ -2165,5 +2188,122 @@ mod tests {
         app.restore_links();
         assert_eq!(in_new(dir), (true, true), "{:?}", app.errors);
         assert_eq!(app.config.linked_game_dir, Some(dir.join("new")));
+    }
+
+    /// Writes version `version` of the mod `id` to `dir`, as a folder mod.
+    fn write_version(dir: &Path, id: &str, version: &str) {
+        let json = format!(r#"{{"id":"{id}","name":"Mod {id}","version":"{version}"}}"#);
+        write(&dir.join("mod.json"), json.as_bytes());
+    }
+
+    /// Drops version `version` of the mod `a` on the window.
+    fn drop_version(app: &mut App, version: &str) {
+        let from = app.exe_dir.join("dropped").join(version).join("a");
+        write_version(&from, "a", version);
+        app.add_dropped(&from);
+    }
+
+    /// An app with `b` at one version, and `a` at each of `versions`, dropped in that order.
+    fn app_with_versions(dir: &Path, versions: &[&str]) -> App {
+        let mut app = app_with_mods(dir, &[("b", "[]")]);
+        for version in versions {
+            drop_version(&mut app, version);
+        }
+        assert!(app.errors.is_empty(), "{:?}", app.errors);
+        app
+    }
+
+    fn installed<'a>(app: &'a App, id: &str) -> Vec<&'a str> {
+        let versions = app.versions.get(id).into_iter().flatten();
+        versions.map(|m| m.manifest.version.as_str()).collect()
+    }
+
+    fn in_use<'a>(app: &'a App, id: &str) -> &'a str {
+        let m = app.mods.iter().find(|m| m.manifest.id == id).unwrap();
+        &m.manifest.version
+    }
+
+    /// The mods in the game's folder, each with its version.
+    fn in_game(dir: &Path) -> Vec<(String, String)> {
+        let entries = std::fs::read_dir(game::mods_dir(&dir.join("game")));
+        let mut mods: Vec<_> = entries
+            .into_iter()
+            .flatten()
+            .map(|e| {
+                let e = e.unwrap();
+                let (manifest, _) = store::read_manifest(&e.path()).unwrap();
+                (e.file_name().into_string().unwrap(), manifest.version)
+            })
+            .collect();
+        mods.sort();
+        mods
+    }
+
+    fn entry(name: &str, version: &str) -> (String, String) {
+        (name.into(), version.into())
+    }
+
+    #[test]
+    fn a_dropped_version_joins_its_mod_and_is_the_one_in_use() {
+        let tmp = tempfile::tempdir().unwrap();
+        let mut app = app_with_versions(tmp.path(), &["0.1.0", "0.2.0"]);
+        assert_eq!(app.mods.len(), 2);
+        assert_eq!(installed(&app, "a"), ["0.2.0", "0.1.0"]);
+        assert_eq!(in_use(&app, "a"), "0.2.0");
+        assert!(installed(&app, "b").is_empty());
+        // An older one too, as it was asked for.
+        drop_version(&mut app, "0.0.9");
+        assert_eq!(in_use(&app, "a"), "0.0.9");
+    }
+
+    #[test]
+    fn the_chosen_version_is_the_one_linked_and_outlives_a_restart() {
+        let tmp = tempfile::tempdir().unwrap();
+        let dir = tmp.path();
+        let mut app = app_with_versions(dir, &["0.1.0", "0.2.0"]);
+        app.set_mods(vec!["a".into()], true);
+        assert!(app.sync_now());
+        assert_eq!(in_game(dir), [entry("a", "0.2.0")]);
+
+        app.use_version("a".into(), "0.1.0".into());
+        assert_eq!(in_game(dir), [entry("a", "0.2.0")], "until the next launch");
+        assert!(app.sync_now());
+        assert_eq!(in_game(dir), [entry("a", "0.1.0")]);
+        assert_eq!(on(&app), ["a"]);
+
+        let app = App::new(AppPaths::in_dir(dir), dir);
+        assert_eq!(in_use(&app, "a"), "0.1.0");
+        assert_eq!(on(&app), ["a"]);
+    }
+
+    #[test]
+    fn a_version_put_there_by_hand_is_used_only_when_none_was_chosen() {
+        let tmp = tempfile::tempdir().unwrap();
+        let mut app = app_with_versions(tmp.path(), &["0.1.0"]);
+        write_version(&app.paths.store.join("by hand"), "a", "0.2.0");
+        app.refresh();
+        assert_eq!(in_use(&app, "a"), "0.2.0");
+        app.use_version("a".into(), "0.1.0".into());
+        write_version(&app.paths.store.join("newer"), "a", "0.3.0");
+        app.refresh();
+        assert_eq!(in_use(&app, "a"), "0.1.0");
+        // The chosen one is gone, so the highest is used.
+        std::fs::remove_dir_all(app.paths.store.join("a")).unwrap();
+        app.refresh();
+        assert_eq!(in_use(&app, "a"), "0.3.0");
+    }
+
+    #[test]
+    fn a_version_that_is_installed_is_refused_and_its_file_kept() {
+        let tmp = tempfile::tempdir().unwrap();
+        let mut app = app_with_versions(tmp.path(), &["0.1.0"]);
+        let marker = app.paths.store.join("a/marker");
+        write(&marker, b"mine");
+        drop_version(&mut app, "0.1.0");
+        let refused = text::err_already_stored("a".into(), "0.1.0".into());
+        assert_eq!(app.errors, [refused]);
+        assert_eq!(std::fs::read(&marker).unwrap(), b"mine");
+        assert!(installed(&app, "a").is_empty());
+        assert_eq!(std::fs::read_dir(&app.paths.store).unwrap().count(), 2);
     }
 }

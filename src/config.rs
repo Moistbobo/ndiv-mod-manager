@@ -1,7 +1,7 @@
 //! config.json and the shared load/save path for every versioned JSON file.
 //! Everything lives next to the exe so the whole setup moves as one folder.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::path::{Path, PathBuf};
 
@@ -103,6 +103,9 @@ pub struct Config {
     /// The ticked mods from before there were profiles. Read once, to make the first profile.
     #[serde(skip_serializing_if = "BTreeSet::is_empty")]
     pub enabled: BTreeSet<String>,
+    /// The version the player chose, by mod id. A mod that is not here uses its highest version.
+    /// Added like `mods_source`: a file without it loads as empty.
+    pub mod_versions: BTreeMap<String, String>,
     /// Game folder whose external-install notice the player dismissed with "OK!!!!". The notice
     /// stays hidden for that folder and is evaluated fresh in a different one.
     pub external_install_acknowledged_for: Option<PathBuf>,
@@ -180,6 +183,7 @@ impl Default for Config {
             pilots_source: None,
             user_dropbox_source: None,
             enabled: BTreeSet::new(),
+            mod_versions: BTreeMap::new(),
             external_install_acknowledged_for: None,
             theme: ThemeChoice::System,
             rpm: false,
