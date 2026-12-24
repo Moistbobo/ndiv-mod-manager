@@ -6,7 +6,7 @@ use ndiv_mod_manager::session::Session;
 use ndiv_mod_manager::store::StoreMod;
 use serde_json::{Value, json};
 
-use crate::{Failure, Output, prepare};
+use crate::{Failure, MAX_NAME_CHARS, Output, cut, prepare};
 
 #[derive(Subcommand)]
 pub enum Mods {
@@ -93,10 +93,10 @@ fn list(session: &Session, warnings: &mut Vec<String>) -> Output {
             let name = m.entry_name();
             json!({
                 "id": manifest.id,
-                "name": manifest.name,
-                "version": manifest.version,
-                "author": manifest.author,
-                "game_version": manifest.game_version,
+                "name": cut(&manifest.name, MAX_NAME_CHARS),
+                "version": cut(&manifest.version, MAX_NAME_CHARS),
+                "author": cut(&manifest.author, MAX_NAME_CHARS),
+                "game_version": cut(&manifest.game_version, MAX_NAME_CHARS),
                 "requires": manifest.requires,
                 "path": m.path,
                 "enabled": session.enabled().contains(&manifest.id),
@@ -127,7 +127,8 @@ pub fn run(session: &mut Session, command: Mods, warnings: &mut Vec<String>) -> 
     match command {
         Mods::List => list(session, warnings),
         Mods::Add { path } => {
-            let added = session.store.add(&path)?;
+            let locked = prepare(session, warnings)?;
+            let added = locked.store.add(&path)?;
             Ok(json!({ "added": added.manifest.id, "path": added.path }))
         }
         Mods::Enable { ids } => tick(session, ids, true, warnings),
@@ -165,40 +166,33 @@ pub fn profiles(session: &mut Session, command: Profile, warnings: &mut Vec<Stri
         return Err(ndiv_mod_manager::Error::ProfilesUnread.into());
     };
     let names: Vec<String> = profiles.names().into_iter().map(str::to_owned).collect();
-    let was = profiles.active().to_owned();
-    let pick = |profiles: &mut ndiv_mod_manager::profiles::Profiles, name: &str| {
-        if profiles.select(name) {
-            Ok(())
-        } else {
-            Err(Failure::with(
-                format!("no such profile: {name}"),
-                "profiles",
-                json!(names),
-            ))
-        }
-    };
+    let unknown =
+        |name: &str| Failure::with(format!("no such profile: {name}"), "profiles", json!(names));
     match command {
         Profile::List => {}
-        Profile::Select { name } => pick(profiles, &name)?,
+        Profile::Select { name } => {
+            if !profiles.select(&name) {
+                return Err(unknown(&name));
+            }
+        }
         Profile::Create { name } => profiles.create(&name).map_err(Failure::new)?,
         Profile::Rename { name, new_name } => {
-            pick(profiles, &name)?;
-            profiles.rename(&new_name).map_err(Failure::new)?;
-            // Renaming another profile leaves the active one as it was.
-            if was != name {
-                profiles.select(&was);
+            if !profiles
+                .rename_named(&name, &new_name)
+                .map_err(Failure::new)?
+            {
+                return Err(unknown(&name));
             }
         }
         Profile::Delete { name, yes } => {
-            pick(profiles, &name)?;
+            if !names.contains(&name) {
+                return Err(unknown(&name));
+            }
             if !yes {
                 return Err(Failure::new("this deletes the profile; pass --yes"));
             }
-            if !profiles.delete_active() {
+            if !profiles.delete_named(&name) {
                 return Err(Failure::new("the last profile cannot be deleted"));
-            }
-            if was != name {
-                profiles.select(&was);
             }
         }
     }

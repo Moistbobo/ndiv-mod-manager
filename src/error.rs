@@ -64,6 +64,14 @@ pub enum Error {
     GameRunning(&'static str),
     #[error("{}", text::profiles_not_read())]
     ProfilesUnread,
+    /// Another window or command held the lock for too long.
+    #[error("{}", text::manager_busy())]
+    Busy,
+    /// Only the command line meets this, and it speaks English.
+    #[error(
+        "agent access is off for this manager folder and game folder; the player can switch it on in the window's Settings"
+    )]
+    AgentAccessOff,
 }
 
 impl Error {

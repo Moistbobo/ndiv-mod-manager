@@ -19,6 +19,9 @@ pub enum Command {
         /// Where to write the JPG
         #[arg(long)]
         out: PathBuf,
+        /// Write over a file already there
+        #[arg(long)]
+        force: bool,
     },
     /// A gun's or shield's model
     Item {
@@ -27,6 +30,9 @@ pub enum Command {
         item: String,
         #[arg(long)]
         out: PathBuf,
+        /// Write over a file already there
+        #[arg(long)]
+        force: bool,
     },
 }
 
@@ -41,7 +47,14 @@ fn jpg_path(mut path: PathBuf) -> PathBuf {
     path
 }
 
-fn draw(key: SheetKey, label: &str, source: Source, out: PathBuf) -> Output {
+fn draw(key: SheetKey, label: &str, source: Source, out: PathBuf, force: bool) -> Output {
+    let out = jpg_path(out);
+    if !force && out.symlink_metadata().is_ok() {
+        return Err(Failure::new(format!(
+            "{} is already there; --force writes over it",
+            out.display()
+        )));
+    }
     let (device, queue) = render::headless_gpu()
         .ok_or_else(|| Failure::new("no graphics adapter can draw the sheet"))?;
     let request = SheetRequest {
@@ -56,22 +69,26 @@ fn draw(key: SheetKey, label: &str, source: Source, out: PathBuf) -> Output {
             GenerateError::Cancelled => "cancelled".into(),
         })
     })?;
-    let out = jpg_path(out);
     std::fs::write(&out, sheet.jpg).map_err(|e| Failure::new(format!("{}: {e}", out.display())))?;
     Ok(json!({ "sheet": out }))
 }
 
 pub fn run(session: &Session, command: Command, warnings: &mut Vec<String>) -> Output {
     match command {
-        Command::Pilot { name, out } => {
+        Command::Pilot { name, out, force } => {
             let pilot = pilots::find(session, &[name])?.remove(0);
             let model = pilot
                 .model()
                 .ok_or_else(|| Failure::new("this pilot has no model file"))?;
             let key = SheetKey::Pilot(pilot.name.to_lowercase());
-            draw(key, &pilot.name, Source::File(model), out)
+            draw(key, &pilot.name, Source::File(model), out, force)
         }
-        Command::Item { id, item, out } => {
+        Command::Item {
+            id,
+            item,
+            out,
+            force,
+        } => {
             let m = items::the_mod(session, &id, warnings)?;
             let item = items::the_item(&m, &item)?;
             let bytes = equipment::read(&m, &item.rel)?;
@@ -81,7 +98,7 @@ pub fn run(session: &Session, command: Command, warnings: &mut Vec<String>) -> O
                 equipment::model_source(&m, doc.text("model"), game_dir)?.ok_or_else(|| {
                     Failure::new("neither the mod nor the modding kit has this item's .glb")
                 })?;
-            draw(SheetKey::item(&item), doc.text("name"), source, out)
+            draw(SheetKey::item(&item), doc.text("name"), source, out, force)
         }
     }
 }

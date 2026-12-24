@@ -131,6 +131,8 @@ pub enum Action {
     /// The answers to the dialog that enables the Mod Editor.
     EnableModEditor,
     CancelModEditor,
+    /// Whether `ndiv-cli` may be used here.
+    SetAgentAccess(bool),
     /// The popup that shows what each conflict overwrites.
     OpenConflicts,
     CloseConflicts,
@@ -609,6 +611,19 @@ fn settings(app: &App, root: &egui::Ui, actions: &mut Vec<Action>) {
                             }
                         });
                     ui.add_space(10.0);
+                    if app.session.config.mod_editor {
+                        let mut allowed = app.agents_allowed();
+                        let can_change = app.session.config.game_dir.is_some();
+                        let toggle = egui::Checkbox::new(&mut allowed, text::agent_access());
+                        if ui.add_enabled(can_change, toggle).changed() {
+                            actions.push(Action::SetAgentAccess(allowed));
+                        }
+                        let warning = RichText::new(text::agent_access_warning())
+                            .color(pal.dim)
+                            .size(12.0);
+                        ui.label(warning);
+                        ui.add_space(10.0);
+                    }
                     let version = RichText::new(text::manager_version(env!("CARGO_PKG_VERSION")))
                         .color(pal.dim)
                         .size(12.0);

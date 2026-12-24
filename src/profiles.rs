@@ -164,6 +164,36 @@ impl Profiles {
         Ok(())
     }
 
+    /// Renames the profile `from`, leaving the active one as it was unless it is that one.
+    /// `false` when there is no such profile. A refused name changes nothing.
+    pub fn rename_named(
+        &mut self,
+        from: &str,
+        to: &str,
+    ) -> std::result::Result<bool, &'static str> {
+        let was = self.active.clone();
+        if !self.select(from) {
+            return Ok(false);
+        }
+        let renamed = self.rename(to);
+        if renamed.is_err() || was != from {
+            self.active = was;
+        }
+        renamed.map(|()| true)
+    }
+
+    /// Deletes the profile `name`, leaving the active one as it was unless it is that one.
+    /// `false` when there is no such profile or it is the last.
+    pub fn delete_named(&mut self, name: &str) -> bool {
+        if !self.profiles.contains_key(name) || !self.can_delete() {
+            return false;
+        }
+        if self.active == name {
+            return self.delete_active();
+        }
+        self.profiles.remove(name).is_some()
+    }
+
     pub fn can_delete(&self) -> bool {
         self.profiles.len() > 1
     }
@@ -186,6 +216,23 @@ mod tests {
 
     fn ids(v: &[&str]) -> BTreeSet<String> {
         v.iter().map(|s| (*s).to_owned()).collect()
+    }
+
+    #[test]
+    fn changing_another_profile_leaves_the_active_one() {
+        let mut p = Profiles::default();
+        p.create("B").unwrap();
+        p.create("C").unwrap();
+        assert!(p.select("B"));
+        assert!(p.rename_named("C", "B").is_err());
+        assert_eq!(p.active(), "B", "a refused name changes nothing");
+        assert_eq!(p.rename_named("C", "D"), Ok(true));
+        assert_eq!(p.active(), "B");
+        assert!(p.delete_named("D"));
+        assert_eq!(p.active(), "B");
+        assert!(p.delete_named("B"));
+        assert_eq!(p.active(), DEFAULT_NAME);
+        assert!(!p.delete_named(DEFAULT_NAME), "the last one stays");
     }
 
     #[test]

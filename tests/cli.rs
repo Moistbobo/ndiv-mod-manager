@@ -3,6 +3,7 @@
 use std::path::Path;
 use std::process::Command;
 
+use ndiv_mod_manager::agent::Access;
 use serde_json::{Value, json};
 
 fn write(path: &Path, bytes: &[u8]) {
@@ -10,8 +11,38 @@ fn write(path: &Path, bytes: &[u8]) {
     std::fs::write(path, bytes).unwrap();
 }
 
+/// The registry key a test keeps its own permission under, named after its folder.
+fn key(dir: &Path) -> String {
+    let name = dir.file_name().unwrap().to_string_lossy();
+    format!(r"Software\NDIVModManagerTest\{name}")
+}
+
+struct Sandbox(tempfile::TempDir);
+
+impl Sandbox {
+    fn path(&self) -> &Path {
+        self.0.path()
+    }
+}
+
+impl Drop for Sandbox {
+    fn drop(&mut self) {
+        let _ = winreg::RegKey::predef(winreg::enums::HKEY_CURRENT_USER)
+            .delete_subkey_all(key(self.path()));
+    }
+}
+
 /// An app folder inside a game folder, so that the game is found, with these mods.
-fn setup(mods: &[(&str, &str)]) -> tempfile::TempDir {
+fn setup(mods: &[(&str, &str)]) -> Sandbox {
+    let tmp = unallowed(mods);
+    Access::at(key(tmp.path()))
+        .allow(&tmp.path().join("app"), tmp.path())
+        .unwrap();
+    tmp
+}
+
+/// As `setup`, before the player has allowed the command line.
+fn unallowed(mods: &[(&str, &str)]) -> Sandbox {
     let tmp = tempfile::tempdir().unwrap();
     write(&tmp.path().join("NDIV.exe"), b"");
     std::fs::create_dir(tmp.path().join("app")).unwrap();
@@ -23,7 +54,7 @@ fn setup(mods: &[(&str, &str)]) -> tempfile::TempDir {
             manifest.as_bytes(),
         );
     }
-    tmp
+    Sandbox(tmp)
 }
 
 /// Whether the command succeeded, and what it printed.
@@ -32,6 +63,7 @@ fn cli(dir: &Path, args: &[&str]) -> (bool, Value) {
         .arg("--app-dir")
         .arg(dir.join("app"))
         .args(args)
+        .env("NDIV_AGENT_KEY", key(dir))
         .output()
         .unwrap();
     let ok = output.status.success();
@@ -206,7 +238,7 @@ fn check_names_what_is_wrong_in_a_mod() {
     kit(dir);
     write(
         &dir.join(GUN),
-        b"{\"stats\":{\"dmg\":80},\"sounds\":{\"shot\":\"res://assets/none.ogg\"}}",
+        b"{\"stats\":{\"dmg\":80},\"sounds\":{\"fire\":\"res://assets/none.ogg\"}}",
     );
     let problems = ok(dir, &["check", "core"])["problems"].to_string();
     for expected in ["needs gone", "no name", "dmg is 80", "none.ogg"] {
@@ -241,4 +273,96 @@ fn a_contact_sheet_of_a_pilot_is_written_as_a_jpg() {
     let path = dir.join("aiko.jpg");
     assert_eq!(made["sheet"], json!(path));
     assert!(std::fs::read(path).unwrap().starts_with(&[0xff, 0xd8]));
+    let again = refused(dir, &["sheet", "pilot", "Aiko", "--out", &out]);
+    assert!(again["error"].as_str().unwrap().contains("--force"));
+}
+
+#[test]
+fn nothing_is_touched_until_the_player_allows_the_folder() {
+    let tmp = unallowed(&[("core", "[]")]);
+    let dir = tmp.path();
+    for args in [&["status"][..], &["mods", "enable", "core"], &["launch"]] {
+        let error = refused(dir, args);
+        assert!(
+            error["error"]
+                .as_str()
+                .unwrap()
+                .contains("agent access is off")
+        );
+    }
+    let left: Vec<_> = std::fs::read_dir(dir.join("app"))
+        .unwrap()
+        .map(|e| e.unwrap().file_name())
+        .collect();
+    assert_eq!(left, ["store"]);
+}
+
+#[test]
+fn the_permission_covers_one_game_folder() {
+    let tmp = setup(&[]);
+    let dir = tmp.path();
+    ok(dir, &["status"]);
+    // A game found inside the manager's folder would now be the one used.
+    write(&dir.join("app/NDIV.exe"), b"");
+    refused(dir, &["launch"]);
+}
+
+#[test]
+fn a_background_is_read_from_a_text_file_of_a_size_that_can_be_kept() {
+    let tmp = setup(&[]);
+    let dir = tmp.path();
+    write(&dir.join("app/custom_pilots/Aiko.glb"), b"glb");
+    write(&dir.join("secret.env"), b"SECRET=1");
+    write(&dir.join("huge.txt"), &vec![b'a'; 300 * 1024]);
+    let file = |name: &str| dir.join(name).display().to_string();
+    let set = |name: &str| {
+        refused(
+            dir,
+            &["pilots", "background", "Aiko", "--file", &file(name)],
+        )
+    };
+    assert!(
+        set("secret.env")["error"]
+            .as_str()
+            .unwrap()
+            .contains(".txt")
+    );
+    assert!(
+        set("huge.txt")["error"]
+            .as_str()
+            .unwrap()
+            .contains("too large")
+    );
+}
+
+#[test]
+fn what_a_mod_writes_is_cut_short_and_cannot_reorder_text() {
+    let tmp = setup(&[]);
+    let name = format!("a\u{202e}b{}", "c".repeat(1000));
+    let manifest = json!({ "id": "core", "name": name, "version": "1" });
+    write(
+        &tmp.path().join("app/store/core/mod.json"),
+        manifest.to_string().as_bytes(),
+    );
+    let listed = ok(tmp.path(), &["mods", "list"]);
+    let shown = listed["mods"][0]["name"].as_str().unwrap();
+    assert!(shown.starts_with("abccc"), "{shown}");
+    assert!(shown.chars().count() <= 201);
+}
+
+#[test]
+fn a_mod_with_many_sounds_is_checked_quickly() {
+    let tmp = setup(&[("core", "[]")]);
+    let dir = tmp.path();
+    let sounds: serde_json::Map<String, Value> = (0..2000)
+        .map(|i| (format!("s{i}"), json!("res://assets/none.ogg")))
+        .collect();
+    write(
+        &dir.join(GUN),
+        json!({ "name": "Rifle", "sounds": sounds })
+            .to_string()
+            .as_bytes(),
+    );
+    let problems = ok(dir, &["check", "core"])["problems"].to_string();
+    assert!(problems.contains("2000 sounds"), "{problems}");
 }

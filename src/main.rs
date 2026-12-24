@@ -8,6 +8,7 @@ use std::time::{Duration, Instant};
 
 use eframe::egui;
 use ndiv_mod_manager::added;
+use ndiv_mod_manager::agent::Access;
 use ndiv_mod_manager::config::{AppPaths, Config};
 use ndiv_mod_manager::conflict::{self, Conflict};
 use ndiv_mod_manager::dropbox::{self, AddOutcome, FileKind, UserFile};
@@ -198,6 +199,8 @@ struct App {
     /// Presses on the version text since the settings were opened. At `UNLOCK_PRESSES` the dialog
     /// that enables the Mod Editor is open.
     version_presses: u8,
+    /// Where the permission for `ndiv-cli` is kept.
+    agent_access: Access,
     /// Whether files in the game folder load outside the MODS list, such as an `override.cfg`
     /// autoload. The Mods tab then shows a caution; nothing is changed.
     external_install_notice: bool,
@@ -261,6 +264,7 @@ impl App {
             limits: None,
             settings_open: false,
             version_presses: 0,
+            agent_access: Access::default(),
             external_install_notice: false,
             external_install_step: 0,
             deployed: Vec::new(),
@@ -326,6 +330,28 @@ impl App {
                 self.refresh_pilots();
                 self.refresh_user_files();
             }
+        }
+    }
+
+    /// Whether `ndiv-cli` may be used on this manager folder and the game folder in use.
+    fn agents_allowed(&self) -> bool {
+        let session = &self.session;
+        self.agent_access
+            .allows(&session.exe_dir, session.config.game_dir.as_deref())
+    }
+
+    /// Only a player who has unlocked the Mod Editor is offered this.
+    fn set_agent_access(&mut self, on: bool) {
+        let dir = &self.session.exe_dir;
+        let done = match &self.session.config.game_dir {
+            Some(game) if on && self.session.config.mod_editor => {
+                self.agent_access.allow(dir, game)
+            }
+            _ if on => return,
+            _ => self.agent_access.revoke(dir),
+        };
+        if let Err(e) = done {
+            self.fail(e);
         }
     }
 
@@ -401,13 +427,8 @@ impl App {
         let asked = std::mem::take(&mut self.profile_dialog_for);
         self.change_profiles(|profiles| match dialog {
             ProfileDialog::New(name) => profiles.create(&name).map(|()| true),
-            ProfileDialog::Rename(name) => {
-                if !profiles.select(&asked) {
-                    return Ok(false);
-                }
-                profiles.rename(&name).map(|()| true)
-            }
-            ProfileDialog::Delete => Ok(profiles.select(&asked) && profiles.delete_active()),
+            ProfileDialog::Rename(name) => profiles.rename_named(&asked, &name),
+            ProfileDialog::Delete => Ok(profiles.delete_named(&asked)),
         });
     }
 
@@ -732,22 +753,21 @@ impl App {
         if self.pending_music.is_empty() || self.running || self.session.config.game_dir.is_none() {
             return;
         }
-        let pending = std::mem::take(&mut self.pending_music);
-        let mut switched = 0;
-        for (place, name) in pending {
-            let Some(files) = self.session.dropbox_at(place) else {
-                return;
-            };
-            if !files.library().join(&name).is_file() {
-                continue;
-            }
-            match files.set(&name, true) {
-                Ok(()) => switched += 1,
-                Err(e) => self.fail(e),
-            }
+        let switched = self
+            .session
+            .lock()
+            .map(|session| session.switch_on_songs(&self.pending_music));
+        let outcome = match switched {
+            Ok(outcome) => outcome,
+            // Kept for the next poll.
+            Err(e) => return self.note_once(e.to_string()),
+        };
+        self.pending_music.clear();
+        for e in &outcome.errors {
+            self.fail(e);
         }
-        if switched > 0 {
-            self.note(text::music_in(switched));
+        if !outcome.done.is_empty() {
+            self.note(text::music_in(outcome.done.len()));
         }
         self.refresh_user_files();
     }
@@ -841,7 +861,11 @@ impl App {
         if unsaved && !self.write_item(ItemWrite::Draft) {
             return;
         }
-        match self.session.backups().make_default(&item) {
+        match self
+            .session
+            .lock()
+            .and_then(|s| s.backups().make_default(&item))
+        {
             Ok(()) => {
                 self.editor.clear_history(&item);
                 self.note(text::defaults_overwritten(item.id()));
@@ -1229,14 +1253,18 @@ impl App {
         }
         self.tab = if is_model { Tab::Pilots } else { Tab::Mods };
         if is_model {
-            match self.session.pilots().map(|p| p.add(path)) {
-                Some(Ok(name)) => self.note(text::added_pilot(&name)),
-                Some(Err(e)) => self.fail(e),
-                None => self.fail(ndiv_mod_manager::Error::GameNotFound),
+            let added = self.session.lock().and_then(|s| {
+                let pilots = s.pilots().ok_or(ndiv_mod_manager::Error::GameNotFound)?;
+                pilots.add(path)
+            });
+            match added {
+                Ok(name) => self.note(text::added_pilot(&name)),
+                Err(e) => self.fail(e),
             }
             return self.refresh_pilots();
         }
-        match self.session.store.add(path) {
+        let added = self.session.lock().and_then(|s| s.store.add(path));
+        match added {
             Ok(m) => {
                 self.messages.push(text::added_mod(&m.manifest.name));
                 log::info!("added {}", m.manifest.id);
@@ -1587,6 +1615,7 @@ impl App {
                 self.change_config(|config| config.mod_editor = true);
             }
             Action::CancelModEditor => self.version_presses = 0,
+            Action::SetAgentAccess(on) => self.set_agent_access(on),
             Action::OpenConflicts => {
                 // The order may have been changed in the game since the last refresh.
                 self.refresh_load_order();
@@ -1838,6 +1867,36 @@ mod tests {
         app.act(Action::EnableModEditor, &ctx);
         let saved = config::load::<Config>(&app.session.paths.config).unwrap();
         assert!(saved.mod_editor);
+    }
+
+    #[test]
+    fn agent_access_needs_the_mod_editor_and_is_for_one_game_folder() {
+        let tmp = tempfile::tempdir().unwrap();
+        let mut app = app_with_mods(tmp.path(), &[]);
+        let name = tmp.path().file_name().unwrap().to_string_lossy();
+        let key = format!(r"Software\NDIVModManagerTest\{name}");
+        app.agent_access = Access::at(&key);
+        let ctx = egui::Context::default();
+
+        app.act(Action::SetAgentAccess(true), &ctx);
+        assert!(!app.agents_allowed(), "the Mod Editor is not unlocked");
+        app.session.config.mod_editor = true;
+        app.act(Action::SetAgentAccess(true), &ctx);
+        assert!(app.agents_allowed());
+
+        let game = app
+            .session
+            .config
+            .game_dir
+            .replace(tmp.path().join("other"));
+        assert!(!app.agents_allowed(), "another game folder");
+        app.session.config.game_dir = game;
+        app.act(Action::SetAgentAccess(false), &ctx);
+        assert!(!app.agents_allowed());
+
+        winreg::RegKey::predef(winreg::enums::HKEY_CURRENT_USER)
+            .delete_subkey_all(key)
+            .unwrap();
     }
 
     #[test]

@@ -3,11 +3,13 @@
 //! Methods return what happened; the caller words it.
 
 use std::collections::{BTreeMap, BTreeSet, HashSet};
-use std::fs::{File, OpenOptions};
+use std::fs::{File, OpenOptions, TryLockError};
 use std::ops::{Deref, DerefMut};
 use std::path::{Path, PathBuf};
+use std::time::{Duration, Instant};
 
 use crate::added::Added;
+use crate::agent;
 use crate::config::{self, AppPaths, Config};
 use crate::deploy::{Deployment, SyncReport};
 use crate::dropbox::{self, AddOutcome, Dropbox, FileState, UserFile};
@@ -38,6 +40,8 @@ pub struct Session {
     seen: Snapshot,
     /// Set when `lock` found that someone else had written, until the caller takes it.
     reloaded: bool,
+    /// The only game folder changes may be made for, when the command line is held to one.
+    pinned_game_dir: Option<PathBuf>,
 }
 
 /// The files another manager process can change under this one: config, profiles and dates
@@ -57,8 +61,8 @@ fn snapshot(paths: &AppPaths) -> Snapshot {
 }
 
 /// The one lock every change takes, so the window and the command line never write over each
-/// other. Blocks while another holds it, and is released when the file is dropped.
-fn lock_file(paths: &AppPaths) -> Result<File> {
+/// other. Waits up to `wait` for another to let go, and is released when the file is dropped.
+fn lock_file(paths: &AppPaths, wait: Duration) -> Result<File> {
     let path = paths.config.with_file_name(LOCK_FILE);
     let file = OpenOptions::new()
         .write(true)
@@ -66,11 +70,22 @@ fn lock_file(paths: &AppPaths) -> Result<File> {
         .truncate(false)
         .open(&path)
         .map_err(Error::io(&path))?;
-    file.lock().map_err(Error::io(&path))?;
-    Ok(file)
+    let deadline = Instant::now() + wait;
+    loop {
+        match file.try_lock() {
+            Ok(()) => return Ok(file),
+            Err(TryLockError::WouldBlock) if Instant::now() < deadline => {
+                std::thread::sleep(Duration::from_millis(20));
+            }
+            Err(TryLockError::WouldBlock) => return Err(Error::Busy),
+            Err(TryLockError::Error(e)) => return Err(Error::io(&path)(e)),
+        }
+    }
 }
 
 const LOCK_FILE: &str = "ndiv_mod_manager.lock";
+/// Long enough for another's change to finish, and short enough that a stuck one does not hang.
+const LOCK_WAIT: Duration = Duration::from_secs(10);
 
 /// A session holding the lock, with the state as it is on disk now. Everything that writes is
 /// here, so nothing can be changed without the lock.
@@ -186,7 +201,7 @@ impl Session {
     pub fn open(paths: AppPaths, exe_dir: &Path) -> (Self, Vec<String>) {
         text::set_lang(config::LanguageChoice::System.lang());
         let mut errors = Vec::new();
-        let lock = lock_file(&paths)
+        let lock = lock_file(&paths, LOCK_WAIT)
             .map_err(|e| errors.push(e.to_string()))
             .ok();
         let loaded = config::load::<Config>(&paths.config);
@@ -209,7 +224,7 @@ impl Session {
             .ok();
         // Translations and music now share one folder. Carry the old default `localizations\`
         // folder and the journal's paths over once, unless a folder of the user's own was chosen.
-        if config_read && config.user_dropbox_source.is_none() {
+        if lock.is_some() && config_read && config.user_dropbox_source.is_none() {
             let old = paths.user_dropbox.with_file_name("localizations");
             match dropbox::carry_over_library(&old, &paths.user_dropbox, &paths.dropbox_journal) {
                 Ok(true) => log::info!(
@@ -226,6 +241,7 @@ impl Session {
         let session = Self {
             seen,
             reloaded: false,
+            pinned_game_dir: None,
             store: Store::new(config.store_dir(&paths)),
             paths,
             exe_dir: exe_dir.to_path_buf(),
@@ -240,7 +256,7 @@ impl Session {
     /// Takes the lock and reads whatever another process has written since this session last
     /// did. A file that can no longer be read refuses the change rather than be written over.
     pub fn lock(&mut self) -> Result<Locked<'_>> {
-        let file = lock_file(&self.paths)?;
+        let file = lock_file(&self.paths, LOCK_WAIT)?;
         let now = snapshot(&self.paths);
         if now != self.seen {
             if now[0] != self.seen[0] {
@@ -262,10 +278,25 @@ impl Session {
             self.seen = now;
             self.reloaded = true;
         }
+        // After reading, so that a config changed since the check cannot move the target.
+        if let Some(pin) = &self.pinned_game_dir
+            && !self
+                .config
+                .game_dir
+                .as_deref()
+                .is_some_and(|dir| agent::same_folder(dir, pin))
+        {
+            return Err(Error::AgentAccessOff);
+        }
         Ok(Locked {
             session: self,
             _file: file,
         })
+    }
+
+    /// Refuses any further change once the game folder is not this one.
+    pub fn pin_game_dir(&mut self, dir: PathBuf) {
+        self.pinned_game_dir = Some(dir);
     }
 
     pub fn changed_on_disk(&self) -> bool {
@@ -617,6 +648,25 @@ impl Locked<'_> {
         Ok(outcome)
     }
 
+    /// Switches on songs that were waiting for the game to close. One whose library file is
+    /// gone is skipped.
+    pub fn switch_on_songs(&self, songs: &BTreeSet<(MusicPlace, String)>) -> Outcome {
+        let mut outcome = Outcome::default();
+        for (place, name) in songs {
+            let Some(files) = self.dropbox_at(*place) else {
+                continue;
+            };
+            if !files.library().join(name).is_file() {
+                continue;
+            }
+            match files.set(name, true) {
+                Ok(()) => outcome.done.push(name.clone()),
+                Err(e) => outcome.errors.push(e),
+            }
+        }
+        outcome
+    }
+
     /// Moves songs to the folder the game plays at `place`. `done` holds their names.
     pub fn move_music(&mut self, songs: &[UserFile], place: MusicPlace) -> Result<Outcome> {
         self.refuse_while_running(text::close_before_user_files())?;
@@ -721,5 +771,21 @@ impl Restored {
                 0
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_held_lock_is_given_up_on_and_taken_once_free() {
+        let tmp = tempfile::tempdir().unwrap();
+        let paths = AppPaths::in_dir(tmp.path());
+        let held = lock_file(&paths, Duration::ZERO).unwrap();
+        let waited = lock_file(&paths, Duration::from_millis(50));
+        assert!(matches!(waited, Err(Error::Busy)));
+        drop(held);
+        assert!(lock_file(&paths, Duration::ZERO).is_ok());
     }
 }

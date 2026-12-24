@@ -1,7 +1,8 @@
-use std::path::PathBuf;
+use std::io::Read;
+use std::path::{Path, PathBuf};
 
 use clap::Subcommand;
-use ndiv_mod_manager::pilots::{Pilot, PilotState, Pilots};
+use ndiv_mod_manager::pilots::{MAX_RECORD_BYTES, Pilot, PilotState, Pilots};
 use ndiv_mod_manager::session::{Outcome, Session};
 use serde_json::{Value, json};
 
@@ -35,7 +36,7 @@ pub enum Command {
         name: String,
         #[arg(long, conflicts_with = "file")]
         set: Option<String>,
-        /// Read the new text from a UTF-8 file
+        /// Read the new text from a UTF-8 .txt or .md file
         #[arg(long)]
         file: Option<PathBuf>,
     },
@@ -94,6 +95,31 @@ pub fn result(key: &str, outcome: Outcome) -> Value {
     json!({ key: outcome.done, "errors": errors })
 }
 
+/// The text of a file meant as text. Anything else is refused, so that a settings or key file
+/// cannot be read out through a pilot's background.
+fn text_file(path: &Path) -> Result<String, Failure> {
+    let is_text = path
+        .extension()
+        .is_some_and(|e| e.eq_ignore_ascii_case("txt") || e.eq_ignore_ascii_case("md"));
+    if !is_text {
+        return Err(Failure::new("--file takes a .txt or .md file"));
+    }
+    let fail = |e: std::io::Error| Failure::new(format!("{}: {e}", path.display()));
+    let mut text = String::new();
+    std::fs::File::open(path)
+        .map_err(fail)?
+        .take(MAX_RECORD_BYTES + 1)
+        .read_to_string(&mut text)
+        .map_err(fail)?;
+    if text.len() as u64 > MAX_RECORD_BYTES {
+        return Err(Failure::new(format!(
+            "{} is too large for a background",
+            path.display()
+        )));
+    }
+    Ok(text)
+}
+
 fn set(session: &mut Session, names: &[String], on: bool, warnings: &mut Vec<String>) -> Output {
     let locked = prepare(session, warnings)?;
     let names: Vec<String> = find(&locked, names)?.into_iter().map(|p| p.name).collect();
@@ -130,10 +156,7 @@ pub fn run(session: &mut Session, command: Command, warnings: &mut Vec<String>) 
         }
         Command::Background { name, set, file } => {
             let new = match file {
-                Some(path) => Some(
-                    std::fs::read_to_string(&path)
-                        .map_err(|e| Failure::new(format!("{}: {e}", path.display())))?,
-                ),
+                Some(path) => Some(text_file(&path)?),
                 None => set,
             };
             let Some(new) = new else {
