@@ -14,6 +14,7 @@ use serde_json::Value;
 
 use crate::equipment::{MODES, MUZZLE2, STATS, STYLES};
 use crate::game;
+use crate::projectile;
 use crate::reference::{KeyRef, Reference};
 
 const GUN_FILE: &str = "data/equipment/guns/<id>.json";
@@ -40,9 +41,18 @@ impl StatLimit {
     }
 }
 
+/// What `mod_reference.json` says of one key of a gun's "projectile".
+#[derive(Debug, Clone, PartialEq)]
+pub struct ProjectileLimit {
+    /// An end it leaves out is open.
+    pub range: Option<RangeInclusive<f64>>,
+    pub default: Option<Value>,
+}
+
 #[derive(Debug, Clone, PartialEq)]
 pub struct Limits {
     stats: BTreeMap<&'static str, StatLimit>,
+    projectile: BTreeMap<&'static str, ProjectileLimit>,
     /// Pellets times rate.
     pub projectiles_per_second: f64,
     pub plates: RangeInclusive<i64>,
@@ -90,6 +100,15 @@ impl Limits {
                     stat.two_hand = default;
                 }
                 stat.one_hand = default;
+            }
+        }
+        for spec in projectile::FIELDS {
+            if let Some(said) = reference.key(GUN_FILE, &format!("projectile.{}", spec.key)) {
+                let limit = ProjectileLimit {
+                    range: stated(said),
+                    default: said.default.clone(),
+                };
+                self.projectile.insert(spec.key, limit);
             }
         }
         if let Some(said) = reference.key(SHIELD_FILE, "plates") {
@@ -162,6 +181,7 @@ impl Limits {
         let megabytes = after(readme, ".mp3, up to ").or_else(|| after(readme, ".mp3 up to "))?;
         Some(Self {
             stats,
+            projectile: BTreeMap::new(),
             projectiles_per_second: number(after(readme, "Pellets x rate can't be more than ")?)?,
             plates: number(low)?..=number(high)?,
             plates_default: 0,
@@ -184,6 +204,11 @@ impl Limits {
     /// The range and defaults of a gun's stat. Every key of `STATS` has one.
     pub fn stat(&self, key: &str) -> StatLimit {
         self.stats[key]
+    }
+
+    /// `None` without a `mod_reference.json` that has the key.
+    pub fn projectile(&self, key: &str) -> Option<&ProjectileLimit> {
+        self.projectile.get(key)
     }
 }
 

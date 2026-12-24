@@ -210,14 +210,24 @@ pub const MUZZLE2_FALLBACK: [f64; 3] = [0.0, 1.0, -4.0];
 /// The largest item file the editor reads.
 pub const MAX_ITEM_BYTES: u64 = 1024 * 1024;
 
-/// A parsed item file, or a game file with a patch on it. A key is named by its path, one or two
-/// keys long, such as `["stats", "dmg"]`.
-#[derive(Debug, Clone, PartialEq)]
+/// A parsed item file, or a game file with a patch on it. A key is named by its path, such as
+/// `["stats", "dmg"]`.
+#[derive(Debug, Clone)]
 pub struct Document {
     /// What is read: the file, or the game's file with the patch on it.
-    values: Map<String, Value>,
+    pub(crate) values: Map<String, Value>,
     /// `None` for a whole file.
     patched: Option<Patched>,
+    /// Projectile settings the picked kind does not use, by their key under "projectile". A save
+    /// leaves them out; they come back if their kind is picked again.
+    pub(crate) aside: Map<String, Value>,
+}
+
+/// Equal when a save would write the same, so what is set aside does not count.
+impl PartialEq for Document {
+    fn eq(&self, other: &Self) -> bool {
+        self.values == other.values && self.patched == other.patched
+    }
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -233,6 +243,7 @@ impl Document {
         Ok(Self {
             values: Self::object(bytes)?,
             patched: None,
+            aside: Map::new(),
         })
     }
 
@@ -249,6 +260,7 @@ impl Document {
         let mut doc = Self {
             values: Map::new(),
             patched: Some(Patched { game, patch }),
+            aside: Map::new(),
         };
         doc.lay();
         Ok(doc)
@@ -298,14 +310,8 @@ impl Document {
     /// Whether the file, or the patch, has the key.
     pub fn is_set(&self, path: &[&str]) -> bool {
         match &self.patched {
-            // A patch that replaces or removes the outer key changes all that was in it.
-            Some(p) => match path {
-                [outer, key] => match p.patch.get(*outer) {
-                    Some(Value::Object(inner)) => inner.contains_key(*key),
-                    other => other.is_some(),
-                },
-                _ => lookup(&p.patch, path).is_some(),
-            },
+            // A patch that replaces or removes an outer key changes all that was in it.
+            Some(p) => replaced_above(&p.patch, path).is_some() || lookup(&p.patch, path).is_some(),
             None => lookup(&self.values, path).is_some(),
         }
     }
@@ -322,7 +328,9 @@ impl Document {
                 unpatch(&mut p.patch, path);
                 self.lay();
             }
-            None => remove_path(&mut self.values, path),
+            None => {
+                remove_path(&mut self.values, path);
+            }
         }
     }
 
@@ -537,11 +545,13 @@ impl Document {
 
     /// Writes a value, or with `None` removes it. In a patch, the game's own value is left out,
     /// and removing what the game's file has takes a `null`.
-    fn set(&mut self, path: &[&str], value: Option<Value>) {
+    pub(crate) fn set(&mut self, path: &[&str], value: Option<Value>) {
         let Some(p) = &mut self.patched else {
             match value {
                 Some(value) => insert_path(&mut self.values, path, value),
-                None => remove_path(&mut self.values, path),
+                None => {
+                    remove_path(&mut self.values, path);
+                }
             }
             return;
         };
@@ -557,8 +567,16 @@ impl Document {
         self.lay();
     }
 
+    /// What a save writes: the file, or the patch. A change to a patch needs `lay` after it.
+    pub(crate) fn saved_mut(&mut self) -> &mut Map<String, Value> {
+        match &mut self.patched {
+            Some(p) => &mut p.patch,
+            None => &mut self.values,
+        }
+    }
+
     /// Reads the patch on the game's file again, after a change to it.
-    fn lay(&mut self) {
+    pub(crate) fn lay(&mut self) {
         if let Some(p) = &self.patched {
             self.values = (*p.game).clone();
             patch::merge(&mut self.values, &p.patch);
@@ -566,64 +584,61 @@ impl Document {
     }
 }
 
-fn lookup<'a>(map: &'a Map<String, Value>, path: &[&str]) -> Option<&'a Value> {
+pub(crate) fn lookup<'a>(map: &'a Map<String, Value>, path: &[&str]) -> Option<&'a Value> {
     let (first, rest) = path.split_first()?;
     rest.iter()
         .try_fold(map.get(*first)?, |value, key| value.get(key))
 }
 
-/// Inserts at a path of one or two keys.
-fn insert_path(map: &mut Map<String, Value>, path: &[&str], value: Value) {
+pub(crate) fn insert_path(map: &mut Map<String, Value>, path: &[&str], value: Value) {
     match path {
+        [] => unreachable!("a key path has a key"),
         [key] => {
             map.insert((*key).into(), value);
         }
-        [outer, key] => {
+        [outer, rest @ ..] => {
             let entry = map.entry(*outer).or_insert(Value::Null);
             if !entry.is_object() {
                 *entry = Value::Object(Map::new());
             }
             if let Value::Object(inner) = entry {
-                inner.insert((*key).into(), value);
+                insert_path(inner, rest, value);
             }
         }
-        _ => unreachable!("a key path is one or two keys"),
     }
+}
+
+/// How many keys of `path` lead to an outer key that holds something other than an object.
+fn replaced_above(map: &Map<String, Value>, path: &[&str]) -> Option<usize> {
+    (1..path.len()).find(|&len| lookup(map, &path[..len]).is_some_and(|v| !v.is_object()))
 }
 
 /// Takes a key out of a patch. An outer key that replaces or removes the game's goes as a whole.
 fn unpatch(patch: &mut Map<String, Value>, path: &[&str]) {
-    match path {
-        [outer, _] if patch.get(*outer).is_some_and(|v| !v.is_object()) => {
-            patch.shift_remove(*outer);
-        }
-        _ => remove_path(patch, path),
-    }
+    let len = replaced_above(patch, path).unwrap_or(path.len());
+    remove_path(patch, &path[..len]);
 }
 
-/// Removes at a path of one or two keys, and drops the outer key once it is empty.
-fn remove_path(map: &mut Map<String, Value>, path: &[&str]) {
+/// Removes at a path, and drops each outer key that this empties. Returns whether it was there.
+fn remove_path(map: &mut Map<String, Value>, path: &[&str]) -> bool {
     match path {
-        [key] => {
-            map.shift_remove(*key);
-        }
-        [outer, key] => {
-            let emptied = match map.get_mut(*outer) {
-                Some(Value::Object(inner)) => {
-                    inner.shift_remove(*key).is_some() && inner.is_empty()
-                }
-                _ => false,
+        [] => false,
+        [key] => map.shift_remove(*key).is_some(),
+        [outer, rest @ ..] => {
+            let Some(Value::Object(inner)) = map.get_mut(*outer) else {
+                return false;
             };
-            if emptied {
+            let removed = remove_path(inner, rest);
+            if removed && inner.is_empty() {
                 map.shift_remove(*outer);
             }
+            removed
         }
-        _ => unreachable!("a key path is one or two keys"),
     }
 }
 
 /// Rounded to `decimals`, and written as a whole number when there are none.
-fn number(value: f64, decimals: u8) -> Value {
+pub(crate) fn number(value: f64, decimals: u8) -> Value {
     let scale = 10f64.powi(decimals.into());
     let rounded = (value * scale).round() / scale;
     if decimals == 0 {

@@ -24,6 +24,8 @@ use serde_json::{Map, Value};
 use ndiv_mod_manager::limits::Limits;
 use ndiv_mod_manager::score::{self, Band};
 
+mod projectile;
+
 use super::theme::Palette;
 use super::widgets::{self, caps_label, paint_badge};
 use super::{Action, Shown, keyed_row, paint_selected, shown_switch};
@@ -841,6 +843,7 @@ fn form(app: &mut App, ui: &mut egui::Ui, actions: &mut Vec<Action>, item: &Item
         .is_some_and(|v| game::is_older(v, game::TWO_HAND_HOLD_SINCE));
     let rpm = app.config.rpm;
     let limits = app.limits.as_ref();
+    let game_version = app.game_version.clone();
     let playing = app.player.playing(item);
     let no_kit = limits.is_none().then(|| {
         let readme = app.config.game_dir.as_deref().map(game::modding_kit_readme);
@@ -918,7 +921,12 @@ fn form(app: &mut App, ui: &mut egui::Ui, actions: &mut Vec<Action>, item: &Item
                             }
                             summary(ui, &open.doc, limits);
                             hands(ui, &mut open.doc, needs_hold_points);
-                            gun_cards(ui, open, rpm, limits, playing, has_model, actions);
+                            let firing = Firing {
+                                rpm,
+                                limits,
+                                game_version: game_version.as_deref(),
+                            };
+                            gun_cards(ui, open, firing, playing, has_model, actions);
                             let can_adjust = pylon::Adjust {
                                 has_model,
                                 has_kit: has_pylon_kit,
@@ -971,34 +979,41 @@ fn file_notes(ui: &mut egui::Ui, item: &ItemRef, bytes: &[u8], before_patches: O
     }
 }
 
+/// What the cards about what a gun fires are drawn from, beside the file.
+#[derive(Clone, Copy)]
+struct Firing<'a> {
+    rpm: bool,
+    limits: Option<&'a Limits>,
+    game_version: Option<&'a str>,
+}
+
 fn gun_cards(
     ui: &mut egui::Ui,
     open: &mut Open,
-    rpm: bool,
-    limits: Option<&Limits>,
+    firing: Firing,
     playing: Option<&str>,
     has_model: bool,
     actions: &mut Vec<Action>,
 ) {
+    let limits = firing.limits;
     if ui.available_width() < TWO_COLUMNS_FROM {
-        firing_cards(ui, &mut open.doc, rpm, limits, actions);
+        firing_cards(ui, &mut open.doc, firing, actions);
         feel_cards(ui, open, limits, playing, has_model, actions);
         return;
     }
     ui.columns(2, |columns| {
-        firing_cards(&mut columns[0], &mut open.doc, rpm, limits, actions);
+        firing_cards(&mut columns[0], &mut open.doc, firing, actions);
         feel_cards(&mut columns[1], open, limits, playing, has_model, actions);
     });
 }
 
 /// What the gun fires: the left column, or the top of the only one.
-fn firing_cards(
-    ui: &mut egui::Ui,
-    doc: &mut Document,
-    rpm: bool,
-    limits: Option<&Limits>,
-    actions: &mut Vec<Action>,
-) {
+fn firing_cards(ui: &mut egui::Ui, doc: &mut Document, firing: Firing, actions: &mut Vec<Action>) {
+    let Firing {
+        rpm,
+        limits,
+        game_version,
+    } = firing;
     card(ui, text::firepower(), |ui| {
         for spec in STATS.iter().filter(|s| s.group == Group::Firepower) {
             if spec.key == "rate" {
@@ -1010,6 +1025,9 @@ fn firing_cards(
                 stat_row(ui, doc, spec, PLAIN, limits);
             }
         }
+    });
+    card(ui, text::projectile_card(), |ui| {
+        projectile::rows(ui, doc, limits, game_version)
     });
     card(ui, text::ammo(), |ui| {
         stat_rows(ui, doc, Group::Ammo, limits)
@@ -1672,6 +1690,15 @@ fn unit_switch(ui: &mut egui::Ui, rpm: bool, actions: &mut Vec<Action>) {
 /// Two choices inside one outline, so they read as a single either-or control. Returns the
 /// newly picked one, where `true` is the second.
 fn either_or(ui: &mut egui::Ui, second: bool, labels: [&str; 2]) -> Option<bool> {
+    one_of(ui, Some(usize::from(second)), labels).map(|picked| picked == 1)
+}
+
+/// `either_or` for any number of choices, with `None` for none of them on.
+fn one_of<const N: usize>(
+    ui: &mut egui::Ui,
+    on: Option<usize>,
+    labels: [&str; N],
+) -> Option<usize> {
     let pal = Palette::of(ui);
     let mut picked = None;
     egui::Frame::new()
@@ -1680,9 +1707,9 @@ fn either_or(ui: &mut egui::Ui, second: bool, labels: [&str; 2]) -> Option<bool>
         .inner_margin(egui::Margin::same(2))
         .show(ui, |ui| {
             ui.spacing_mut().item_spacing.x = 0.0;
-            for (label, choice) in labels.into_iter().zip([false, true]) {
+            for (choice, label) in labels.into_iter().enumerate() {
                 let text = RichText::new(label).size(12.0);
-                if ui.selectable_label(second == choice, text).clicked() && second != choice {
+                if ui.selectable_label(on == Some(choice), text).clicked() && on != Some(choice) {
                     picked = Some(choice);
                 }
             }
