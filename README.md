@@ -131,7 +131,8 @@ You can change:
 
 - **The mod:** author
 - **Guns:** name, description, the 13 `stats`, fire modes, scope zoom, alternate fire, fire and
-  reload sounds, and whether it's held with one hand or two
+  reload sounds, whether it's held with one hand or two, and what it fires (rounds, explosive
+  shells, beams or missiles, game 0.7.10) with its tracer
 - **Shields:** name, description, style, plates, and block lift
 
 **Balance score.** Each gun and shield gets a score from 0.0 to 10.0, to show when one is too strong.
