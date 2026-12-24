@@ -291,7 +291,7 @@ command.
 | Command | What it does |
 |---|---|
 | `status` | Folders, game version, whether the game is running, what is ticked and linked |
-| `mods list`, `add`, `enable`, `disable`, `delete` | `enable` only ticks, and also ticks what a mod needs |
+| `mods list`, `add`, `enable`, `disable`, `delete` | `enable` only ticks, and also ticks what a mod needs. `add` keeps another version beside the first and uses it; `delete` deletes every version |
 | `profiles list`, `select`, `create`, `rename`, `delete` | Profiles |
 | `sync`, `launch` | Link the ticked mods into the game; `launch` then starts it |
 | `pilots list`, `add`, `on`, `off`, `delete`, `background` | Custom pilots |

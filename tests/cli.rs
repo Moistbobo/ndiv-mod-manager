@@ -172,6 +172,7 @@ fn the_chosen_version_is_the_one_listed_linked_and_edited() {
         let listed = ok(dir, &["mods", "list"]);
         assert_eq!(listed["mods"].as_array().unwrap().len(), 1);
         assert_eq!(listed["mods"][0]["version"], version);
+        assert_eq!(listed["mods"][0]["versions"], json!(["2", "1"]));
         assert_eq!(listed["mods"][0]["path"], json!(path));
         let items = ok(dir, &["items", "list", "core"]);
         assert_eq!(items["items"][0]["name"], format!("Rifle {version}"));
