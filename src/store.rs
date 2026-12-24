@@ -288,29 +288,58 @@ impl Store {
     }
 
     /// Validates `src` (a .zip or a folder with mod.json) and copies it into the store under its
-    /// own name.
+    /// own name, or with its version in the name when that is taken. Refuses a version of a mod
+    /// that is already there.
     pub fn add(&self, src: &Path) -> Result<StoreMod> {
         let (manifest, kind) = read_manifest(src)?;
+        let scan = self.scan()?;
+        if scan
+            .mods
+            .iter()
+            .chain(scan.versions.values().flatten())
+            .any(|m| m.manifest.id == manifest.id && m.is_version(&manifest.version))
+        {
+            return Err(Error::AlreadyInStore {
+                id: manifest.id,
+                version: manifest.version,
+            });
+        }
         // A source such as `..` has no name of its own.
         let name = src.file_name().map_or_else(
             || game::entry_name(&manifest.id, kind == ModKind::Zip),
             |n| n.to_string_lossy().into_owned(),
         );
-        let path = link::child(&self.root, &name)?;
-        let m = StoreMod {
+        let path = self.free_path(&name, kind, &manifest.version)?;
+        fs::create_dir_all(&self.root).map_err(Error::io(&self.root))?;
+        link::create(LinkKind::Copy, src, &path)?;
+        Ok(StoreMod {
             path,
             manifest,
             kind,
-        };
-        let listed = self.scan()?.mods;
-        if fs::symlink_metadata(&m.path).is_ok()
-            || listed.iter().any(|x| x.manifest.id == m.manifest.id)
-        {
-            return Err(Error::AlreadyInStore(m.manifest.id));
+        })
+    }
+
+    /// Where a new mod called `name` goes: `name`, else `name (0.2.0)`, else `name (0.2.0) (2)`
+    /// and up.
+    fn free_path(&self, name: &str, kind: ModKind, version: &str) -> Result<PathBuf> {
+        let taken = |path: &PathBuf| fs::symlink_metadata(path).is_ok();
+        let path = link::child(&self.root, name)?;
+        if !taken(&path) {
+            return Ok(path);
         }
-        fs::create_dir_all(&self.root).map_err(Error::io(&self.root))?;
-        link::create(LinkKind::Copy, src, &m.path)?;
-        Ok(m)
+        let (stem, extension) = match name.rsplit_once('.') {
+            Some((stem, _)) if kind == ModKind::Zip => (stem, format!(".{}", game::ZIP_EXTENSION)),
+            _ => (name, String::new()),
+        };
+        // The characters Windows does not allow in a file name.
+        let version = version.replace(|c: char| c.is_control() || r#"<>:"/\|?*"#.contains(c), "_");
+        let mut path = link::child(&self.root, &format!("{stem} ({version}){extension}"))?;
+        let mut n = 2;
+        while taken(&path) {
+            path = link::child(&self.root, &format!("{stem} ({version}) ({n}){extension}"))?;
+            n += 1;
+        }
+        Ok(path)
     }
 }
 
@@ -368,7 +397,7 @@ mod tests {
         assert_eq!(b.path, t.path().join("store").join("src_beta"));
         assert_eq!(a.entry_name(), "alpha.zip");
         assert_eq!(b.entry_name(), "beta");
-        assert!(matches!(store.add(&z), Err(Error::AlreadyInStore(_))));
+        assert!(matches!(store.add(&z), Err(Error::AlreadyInStore { .. })));
 
         let scan = store.scan().unwrap();
         assert_eq!(scan.mods.len(), 2);
@@ -460,7 +489,7 @@ mod tests {
 
         let zip = t.path().join("mk57.zip");
         make_zip(&zip, "mk57", &[]);
-        assert!(matches!(store.add(&zip), Err(Error::AlreadyInStore(_))));
+        assert!(matches!(store.add(&zip), Err(Error::AlreadyInStore { .. })));
 
         fs::copy(&zip, root.join("mk57.zip")).unwrap();
         let scan = store.scan().unwrap();
@@ -573,6 +602,43 @@ mod tests {
         assert_eq!(versions(&scan), ["1.0", "0.10.0", "0.9.0", "0.5"]);
         let mut scan = Store::new(&root).scan().unwrap();
         assert_eq!(choose(&mut scan, "0.7"), root.join("c.zip"), "not there");
+    }
+
+    #[test]
+    fn a_new_version_is_added_beside_the_others_and_overwrites_nothing() {
+        let t = tempfile::tempdir().unwrap();
+        let store = Store::new(t.path().join("store"));
+        let new = |dir: &str, version: &str| {
+            folder_mod(&t.path().join(dir), "gun.v1", version);
+            store.add(&t.path().join(dir).join("gun.v1"))
+        };
+        let name = |added: Result<StoreMod>| {
+            let path = added.unwrap().path;
+            path.file_name().unwrap().to_str().unwrap().to_owned()
+        };
+        assert_eq!(name(new("1", "0.1.0")), "gun.v1");
+        assert_eq!(name(new("2", "0.2.0")), "gun.v1 (0.2.0)");
+        assert_eq!(name(new("3", r#"3<>:\"/\\|?*"#)), "gun.v1 (3_________)");
+        fs::create_dir(store.root().join("gun.v1 (0.4)")).unwrap();
+        assert_eq!(name(new("4", "0.4")), "gun.v1 (0.4) (2)");
+        for (dir, version) in [("5", "0.1"), ("6", "0.2.0.0")] {
+            assert!(matches!(
+                new(dir, version),
+                Err(Error::AlreadyInStore { .. })
+            ));
+        }
+        let first = read_manifest(&store.root().join("gun.v1")).unwrap().0;
+        assert_eq!(first.version, "0.1.0");
+
+        // A name taken by another mod, in a zip.
+        for (dir, id) in [("a", "alpha"), ("b", "beta")] {
+            fs::create_dir(t.path().join(dir)).unwrap();
+            make_zip(&t.path().join(dir).join("my.mod.zip"), id, &[]);
+        }
+        let zip = |dir: &str| store.add(&t.path().join(dir).join("my.mod.zip"));
+        assert_eq!(name(zip("a")), "my.mod.zip");
+        assert_eq!(name(zip("b")), "my.mod (1.0).zip");
+        assert!(matches!(zip("a"), Err(Error::AlreadyInStore { .. })));
     }
 
     #[test]
