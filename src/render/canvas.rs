@@ -4,8 +4,8 @@
 
 use std::path::PathBuf;
 
+use crate::text::{self, Lang};
 use ab_glyph::{Font, FontVec, GlyphId, PxScale, ScaleFont, point};
-use ndiv_mod_manager::text::{self, Lang};
 
 #[derive(Clone)]
 pub struct Canvas {

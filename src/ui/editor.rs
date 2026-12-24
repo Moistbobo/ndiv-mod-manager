@@ -523,7 +523,7 @@ pub fn list(app: &mut App, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
                 if !app
                     .editor
                     .shown
-                    .admits(app.enabled().contains(&m.manifest.id))
+                    .admits(app.session.enabled().contains(&m.manifest.id))
                 {
                     continue;
                 }
@@ -577,7 +577,7 @@ pub fn list(app: &mut App, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
                     resp.context_menu(|ui| {
                         let can = app
                             .editor
-                            .model_source(item, &app.mods, app.config.game_dir.as_deref())
+                            .model_source(item, &app.mods, app.session.config.game_dir.as_deref())
                             .is_ok_and(|source| source.is_some());
                         if ui
                             .add_enabled(can, egui::Button::new(text::generate_contact_sheet()))
@@ -652,17 +652,22 @@ fn form(app: &mut App, ui: &mut egui::Ui, actions: &mut Vec<Action>, item: &Item
         .game_version
         .as_deref()
         .is_some_and(|v| game::is_older(v, game::TWO_HAND_HOLD_SINCE));
-    let rpm = app.config.rpm;
+    let rpm = app.session.config.rpm;
     let limits = app.limits.as_ref();
     let playing = app.player.playing(item);
     let no_kit = limits.is_none().then(|| {
-        let readme = app.config.game_dir.as_deref().map(game::modding_kit_readme);
+        let readme = app
+            .session
+            .config
+            .game_dir
+            .as_deref()
+            .map(game::modding_kit_readme);
         let readme = readme.unwrap_or_else(|| game::modding_kit_readme(Path::new("")));
         text::no_kit(&readme.display())
     });
     let has_model = app
         .editor
-        .model_source(item, &app.mods, app.config.game_dir.as_deref())
+        .model_source(item, &app.mods, app.session.config.game_dir.as_deref())
         .is_ok_and(|source| source.is_some());
     let open = match app.editor.open.get_mut(item) {
         Some(Ok(open)) => open,
@@ -1995,7 +2000,7 @@ mod tests {
         .unwrap();
         let mut app = App::new(AppPaths::in_dir(tmp.path()), tmp.path());
         app.limits = Some(limits());
-        let backups = app.backups();
+        let backups = app.session.backups();
         app.editor.select(
             ItemRef {
                 mod_id: "m".into(),

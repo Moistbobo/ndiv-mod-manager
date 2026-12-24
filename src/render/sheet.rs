@@ -6,20 +6,20 @@ use std::path::PathBuf;
 use std::sync::mpsc;
 use std::time::SystemTime;
 
+use crate::equipment::ItemRef;
+use crate::model::{self, Model, Pose, Source, Texture, Vertex};
+use crate::text;
 use eframe::wgpu;
 use eframe::wgpu::util::DeviceExt;
 use glam::camera::rh::{proj, view};
 use glam::{Quat, Vec3};
-use ndiv_mod_manager::equipment::ItemRef;
-use ndiv_mod_manager::model::{self, Model, Pose, Source, Texture, Vertex};
-use ndiv_mod_manager::text;
 
-use super::preview::{FOV_Y, Pipeline};
-use super::sheet_canvas::{Canvas, TextRenderer};
+use super::canvas::{Canvas, TextRenderer};
+use super::{FOV_Y, Pipeline};
 
-pub(super) const SHEET_W: u32 = 1800;
-pub(super) const SHEET_H: u32 = 2048;
-pub(super) const TILE: u32 = 528;
+pub const SHEET_W: u32 = 1800;
+pub const SHEET_H: u32 = 2048;
+pub const TILE: u32 = 528;
 
 /// The tile grid is centred: three 528 px tiles with 20 px gaps leave 88 px either side.
 const MARGIN_X: u32 = 88;
@@ -805,25 +805,7 @@ fn upload(device: &wgpu::Device, queue: &wgpu::Queue, texture: &Texture) -> wgpu
         .create_view(&Default::default())
 }
 
-#[cfg(test)]
-pub(super) mod test_support {
-    use super::*;
-
-    /// A headless device for tests. `None` when the machine has no usable adapter.
-    pub fn headless_gpu() -> Option<(wgpu::Device, wgpu::Queue)> {
-        let instance = wgpu::Instance::new(wgpu::InstanceDescriptor::new_without_display_handle());
-        let adapter = pollster::block_on(instance.request_adapter(&wgpu::RequestAdapterOptions {
-            power_preference: wgpu::PowerPreference::LowPower,
-            ..Default::default()
-        }))
-        .ok()?;
-        pollster::block_on(adapter.request_device(&wgpu::DeviceDescriptor {
-            label: Some("contact sheet test"),
-            ..Default::default()
-        }))
-        .ok()
-    }
-
+pub(super) mod test_models {
     /// A small, valid GLB with one coloured triangle.
     pub fn triangle_glb() -> Vec<u8> {
         triangle_glb_with(false)
@@ -897,7 +879,8 @@ pub(super) mod test_support {
 mod tests {
     use std::cell::RefCell;
 
-    use super::test_support::*;
+    use super::super::headless_gpu;
+    use super::test_models::*;
     use super::*;
 
     #[test]

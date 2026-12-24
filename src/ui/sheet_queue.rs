@@ -12,13 +12,13 @@ use eframe::egui::{self, Align, Layout, RichText, vec2};
 use eframe::egui_wgpu::RenderState;
 use eframe::wgpu;
 use ndiv_mod_manager::model::Source;
-use ndiv_mod_manager::text;
-
-use super::Action;
-use super::sheet::{
+use ndiv_mod_manager::render::{
     Fingerprint, GenerateError, Progress, SHEET_H, SHEET_W, SheetKey, SheetOutput, SheetRequest,
     generate,
 };
+use ndiv_mod_manager::text;
+
+use super::Action;
 use super::theme::Palette;
 use crate::App;
 
@@ -750,8 +750,9 @@ fn queue_area(app: &App, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
 
 #[cfg(test)]
 mod tests {
-    use super::super::sheet::test_support::*;
     use super::*;
+    use ndiv_mod_manager::render::headless_gpu;
+    use ndiv_mod_manager::render::test_models::*;
 
     #[test]
     fn export_names_are_safe_file_stems() {

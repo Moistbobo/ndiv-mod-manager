@@ -144,7 +144,7 @@ pub fn page(app: &mut App, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
                     ui,
                     cols.added,
                     y,
-                    app.added.as_ref().map(|a| &a.pilots),
+                    app.session.added.as_ref().map(|a| &a.pilots),
                     key,
                     if on { pal.dim } else { pal.faint },
                 );

@@ -112,6 +112,13 @@ fn write_record(path: &Path, record: &Map<String, Value>) -> Result<()> {
             path: path.to_path_buf(),
             source,
         })?;
+    // A larger one could not be read back.
+    if json.len() as u64 > MAX_RECORD_BYTES {
+        return Err(Error::TooLarge {
+            path: path.to_path_buf(),
+            max_bytes: MAX_RECORD_BYTES,
+        });
+    }
     if link::is_reparse_or_symlink(path) {
         return Err(link::unsafe_path(
             path.parent().unwrap_or(path),

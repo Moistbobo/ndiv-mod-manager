@@ -14,11 +14,17 @@ use super::theme::Palette;
 use super::widgets::{self, section_header};
 use crate::App;
 
+struct Draft {
+    /// The background on disk when the editing began.
+    opened: String,
+    text: String,
+}
+
 /// What the panel remembers between frames. Pilots are keyed by lower case name.
 pub struct PilotPane {
     pub selected: Option<String>,
     /// Edited text not yet saved. Kept while the user looks at other pilots.
-    drafts: BTreeMap<String, String>,
+    drafts: BTreeMap<String, Draft>,
     /// The selected pilot's background as it is on disk, or why it can't be read.
     record: Result<String, String>,
     portrait: PortraitPreview,
@@ -46,8 +52,19 @@ impl PilotPane {
         !self.drafts.is_empty()
     }
 
-    pub fn draft(&self, key: &str) -> Option<&str> {
-        self.drafts.get(key).map(String::as_str)
+    /// The background the edit began from, and the edited text.
+    pub fn draft(&self, key: &str) -> Option<(&str, &str)> {
+        self.drafts
+            .get(key)
+            .map(|d| (d.opened.as_str(), d.text.as_str()))
+    }
+
+    /// Takes the text now on disk as the one the draft was edited from, so that saving again
+    /// writes over it.
+    pub fn rebase_draft(&mut self, key: &str) {
+        if let (Some(draft), Ok(on_disk)) = (self.drafts.get_mut(key), &self.record) {
+            draft.opened.clone_from(on_disk);
+        }
     }
 
     pub fn discard_draft(&mut self, key: &str) {
@@ -76,7 +93,7 @@ impl PilotPane {
         self.record = pilot.background().map_err(|e| e.to_string());
         let key = pilot.name.to_lowercase();
         if let Ok(on_disk) = &self.record
-            && self.drafts.get(&key) == Some(on_disk)
+            && self.drafts.get(&key).map(|d| &d.text) == Some(on_disk)
         {
             self.drafts.remove(&key);
         }
@@ -222,7 +239,11 @@ fn pane_content(
         }
     };
     let text_height = layout.text_h;
-    let mut text = app.pane.draft(key).unwrap_or(&on_disk).to_owned();
+    let mut text = app
+        .pane
+        .draft(key)
+        .map_or(on_disk.as_str(), |d| d.1)
+        .to_owned();
     egui::Frame::new()
         .inner_margin(egui::Margin::symmetric(8, 6))
         .show(ui, |ui| {
@@ -247,7 +268,15 @@ fn pane_content(
                 if text == on_disk {
                     app.pane.drafts.remove(key);
                 } else {
-                    app.pane.drafts.insert(key.to_owned(), text.clone());
+                    app.pane
+                        .drafts
+                        .entry(key.to_owned())
+                        .or_insert_with(|| Draft {
+                            opened: on_disk.clone(),
+                            text: String::new(),
+                        })
+                        .text
+                        .clone_from(&text);
                 }
             }
             let dirty = app.pane.has_draft(key);
