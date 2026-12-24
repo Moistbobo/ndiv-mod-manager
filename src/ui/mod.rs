@@ -80,6 +80,7 @@ pub enum Action {
     ShowModel(bool),
     /// Open the model preview with the alternate fire point tool active.
     AdjustCannonPoint,
+    AdjustPylon,
     /// Open the mod with this id in the mod editor.
     EditMod(String),
     /// The selected item in the mod editor.
