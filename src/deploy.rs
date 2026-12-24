@@ -491,6 +491,15 @@ impl Deployment {
         self.apply(&mut journal, &actions)
     }
 
+    /// The entries in the journal that were made from these store paths.
+    pub fn made_from(&self, sources: &[&Path]) -> Result<BTreeSet<String>> {
+        let entries = self.load_journal()?.entries.into_iter();
+        Ok(entries
+            .filter(|(_, e)| sources.contains(&e.src.as_path()))
+            .map(|(name, _)| name)
+            .collect())
+    }
+
     /// recover -> plan -> apply. Running it again straight away plans nothing.
     pub fn sync(&self, desired: &[DesiredLink], missing: &BTreeSet<String>) -> Result<SyncReport> {
         self.sync_with(desired, missing, false)

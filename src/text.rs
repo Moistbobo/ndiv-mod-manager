@@ -1447,6 +1447,9 @@ filled! {
     delete_one(name: &str): "Delete {name}?", "删除 {name}？", "刪除 {name}？", "{name} を削除しますか？", "{name}을(를) 삭제할까요?",
         "¿Eliminar {name}?", "Удалить {name}?", "Excluir {name}?", "Διαγραφή του {name};",
         "{name} löschen?", "Supprimer {name} ?", "Supprimer {name}?", "Usunąć {name}?", "Видалити {name}?";
+    mod_versions(name: &str, n: usize): "{name} ({n} versions)", "{name}（{n} 个版本）", "{name}（{n} 個版本）", "{name}（{n} 個のバージョン）", "{name} (버전 {n}개)",
+        "{name} (versiones: {n})", "{name} (версий: {n})", "{name} (versões: {n})", "{name} (εκδόσεις: {n})",
+        "{name} (Versionen: {n})", "{name} (versions : {n})", "{name} (versions : {n})", "{name} (wersje: {n})", "{name} (версій: {n})";
     delete_mods_q(n: usize): "Delete {n} mods?", "删除 {n} 个模组？", "刪除 {n} 個模組？", "{n} 個のMODを削除しますか？", "모드 {n}개를 삭제할까요?",
         "¿Eliminar mods ({n})?", "Удалить моды ({n})?", "Excluir mods ({n})?", "Διαγραφή mod ({n});",
         "Mods löschen ({n})?", "Supprimer des mods ({n}) ?", "Supprimer des mods ({n})?", "Usunąć mody ({n})?", "Видалити моди ({n})?";
@@ -1591,6 +1594,9 @@ filled! {
     deleted_mods(n: usize, s: &str): "Deleted {n} mod{s}.", "已删除 {n} 个模组。", "已刪除 {n} 個模組。", "MODを {n} 件削除しました。", "모드 {n}개를 삭제했습니다.",
         "Mods eliminados: {n}.", "Удалено модов: {n}.", "Mods excluídos: {n}.", "Mod που διαγράφηκαν: {n}.",
         "Gelöschte Mods: {n}.", "Mods supprimés : {n}.", "Mods supprimés : {n}.", "Usunięte mody: {n}.", "Видалено модів: {n}.";
+    deleted_version(name: &str, version: &str): "Deleted {name} {version}.", "已删除 {name} {version}。", "已刪除 {name} {version}。", "{name} {version} を削除しました。", "{name} {version}을(를) 삭제했습니다.",
+        "Se eliminó {name} {version}.", "Удалено: {name} {version}.", "{name} {version} foi excluído.", "Διαγράφηκε: {name} {version}.",
+        "{name} {version} gelöscht.", "{name} {version} supprimé.", "{name} {version} supprimé.", "Usunięto {name} {version}.", "Видалено: {name} {version}.";
     deleted_pilots(n: usize, s: &str): "Deleted {n} pilot{s}.", "已删除 {n} 名驾驶员。", "已刪除 {n} 名駕駛員。", "パイロットを {n} 人削除しました。", "파일럿 {n}명을 삭제했습니다.",
         "Pilotos eliminados: {n}.", "Удалено пилотов: {n}.", "Pilotos excluídos: {n}.", "Πιλότοι που διαγράφηκαν: {n}.",
         "Gelöschte Piloten: {n}.", "Pilotes supprimés : {n}.", "Pilotes supprimés : {n}.", "Usunięci piloci: {n}.", "Видалено пілотів: {n}.";

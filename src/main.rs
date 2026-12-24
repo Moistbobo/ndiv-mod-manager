@@ -58,10 +58,10 @@ struct PendingDelete {
 }
 
 struct DeleteItem {
-    /// A mod's entry name, or a pilot's or user file's lower case name.
+    /// A mod's id, or a pilot's or user file's lower case name.
     key: String,
     name: String,
-    /// What will be removed from disk, for the user to read.
+    /// What will be removed from disk, for the user to read. A mod has one for each version.
     paths: Vec<PathBuf>,
 }
 
@@ -1174,6 +1174,14 @@ impl App {
         }
     }
 
+    /// Every installed version of a mod, highest first.
+    fn installed(&self, id: &str) -> Vec<StoreMod> {
+        self.versions.get(id).cloned().unwrap_or_else(|| {
+            let only = self.mods.iter().filter(|m| m.manifest.id == id);
+            only.cloned().collect()
+        })
+    }
+
     /// Puts one version of a mod in use. The game gets it the next time the mods are linked.
     fn use_version(&mut self, id: String, version: String) {
         self.config.mod_versions.insert(id, version);
@@ -1225,12 +1233,12 @@ impl App {
         match tab {
             Tab::Mods => {
                 for m in &self.mods {
-                    let key = m.entry_name();
-                    if keys.contains(&key) {
+                    if keys.contains(&m.entry_name()) {
+                        let versions = self.installed(&m.manifest.id);
                         items.push(DeleteItem {
-                            key,
+                            key: m.manifest.id.clone(),
                             name: m.manifest.name.clone(),
-                            paths: vec![m.path.clone()],
+                            paths: versions.into_iter().map(|v| v.path).collect(),
                         });
                     }
                 }
@@ -1310,51 +1318,94 @@ impl App {
         }
     }
 
+    /// Deletes the versions whose paths the items have. What the manager keeps about a mod goes
+    /// with its last version.
     fn delete_mods(&mut self, items: &[DeleteItem]) {
-        let targets: Vec<StoreMod> = self
-            .mods
+        let targets: Vec<(Vec<StoreMod>, Vec<StoreMod>)> = items
             .iter()
-            .filter(|m| items.iter().any(|i| i.key == m.entry_name()))
-            .cloned()
+            .map(|item| {
+                let versions = self.installed(&item.key).into_iter();
+                versions.partition(|m| item.paths.contains(&m.path))
+            })
             .collect();
         // Out of the game first: a hard link or a copy would outlive the mod.
         let mut kept = BTreeSet::new();
         if let Some(dep) = self.deployment() {
-            let names = targets.iter().map(StoreMod::entry_name).collect();
+            let mut names = BTreeSet::new();
+            for (going, staying) in &targets {
+                if staying.is_empty() {
+                    names.extend(going.iter().map(StoreMod::entry_name));
+                    continue;
+                }
+                // The versions share a name in the game, so go by which one is linked.
+                let paths: Vec<&Path> = going.iter().map(|m| m.path.as_path()).collect();
+                match dep.made_from(&paths) {
+                    Ok(linked) => names.extend(linked),
+                    Err(e) => return self.fail(e),
+                }
+            }
             match dep.unlink(&names) {
                 Ok(report) => {
                     for (name, why) in report.refused.into_iter().chain(report.failed) {
                         self.fail(text::mod_not_deleted(&name, &why));
-                        kept.insert(name);
+                        kept.insert(game::entry_id(&name).to_owned());
                     }
                 }
                 Err(e) => return self.fail(e),
             }
         }
-        let mut deleted = 0;
-        for m in targets.iter().filter(|m| !kept.contains(&m.entry_name())) {
-            if let Err(e) = self.store.delete(m) {
-                self.fail(e);
+        let mut mods = 0;
+        let mut versions = Vec::new();
+        let mut choice_gone = false;
+        for (going, staying) in targets {
+            let mut left = staying.len();
+            let mut gone = Vec::new();
+            for m in going {
+                if kept.contains(&m.manifest.id) {
+                    continue;
+                }
+                if let Err(e) = self.store.delete(&m) {
+                    self.fail(e);
+                    left += 1;
+                    continue;
+                }
+                log::info!("deleted {}", m.path.display());
+                gone.push(m);
+            }
+            let Some(id) = gone.first().map(|m| m.manifest.id.clone()) else {
+                continue;
+            };
+            let chosen = self.config.mod_versions.get(&id);
+            if chosen.is_some_and(|v| left < 2 || gone.iter().any(|m| m.is_version(v))) {
+                self.config.mod_versions.remove(&id);
+                choice_gone = true;
+            }
+            if left > 0 {
+                versions.extend(gone.into_iter().map(|m| m.manifest));
                 continue;
             }
-            deleted += 1;
-            let id = &m.manifest.id;
-            log::info!("deleted {}", m.path.display());
+            mods += 1;
             if let Some(profiles) = &mut self.profiles {
-                profiles.forget_mod(id);
+                profiles.forget_mod(&id);
             }
-            self.waiting.remove(id);
-            self.editor.forget_mod(id);
+            self.waiting.remove(&id);
+            self.editor.forget_mod(&id);
             if let Some(added) = &mut self.added {
-                added.mods.remove(id);
+                added.mods.remove(&id);
             }
+        }
+        if choice_gone {
+            self.save_config();
         }
         self.save_profiles();
         self.save_added();
         self.refresh();
-        if deleted > 0 {
-            let s = if deleted == 1 { "" } else { "s" };
-            self.note(text::deleted_mods(deleted, s));
+        for m in versions {
+            self.note(text::deleted_version(&m.name, &m.version));
+        }
+        if mods > 0 {
+            let s = if mods == 1 { "" } else { "s" };
+            self.note(text::deleted_mods(mods, s));
         }
     }
 
@@ -2305,5 +2356,53 @@ mod tests {
         assert_eq!(std::fs::read(&marker).unwrap(), b"mine");
         assert!(installed(&app, "a").is_empty());
         assert_eq!(std::fs::read_dir(&app.paths.store).unwrap().count(), 2);
+    }
+
+    fn delete(app: &mut App, keys: &[&str]) {
+        app.ask_delete(Tab::Mods, keys.iter().map(|k| k.to_string()).collect());
+        app.confirm_delete();
+    }
+
+    #[test]
+    fn deleting_a_mod_lists_and_removes_every_version() {
+        let tmp = tempfile::tempdir().unwrap();
+        let dir = tmp.path();
+        let mut app = app_with_versions(dir, &["0.1.0", "0.2.0", "0.3.0"]);
+        app.set_mods(vec!["a".into(), "b".into()], true);
+        app.profiles.as_mut().unwrap().create("Second").unwrap();
+        app.set_mods(vec!["a".into()], true);
+        assert!(app.sync_now());
+
+        app.ask_delete(Tab::Mods, vec!["a".into()]);
+        let store = app.paths.store.clone();
+        let asked = &app.pending_delete.as_ref().unwrap().items;
+        assert_eq!(asked.len(), 1);
+        assert_eq!(asked[0].name, "Mod a");
+        let files = ["a (0.3.0)", "a (0.2.0)", "a"].map(|name| store.join(name));
+        assert_eq!(asked[0].paths, files);
+
+        app.confirm_delete();
+        assert!(app.errors.is_empty(), "{:?}", app.errors);
+        assert!(files.iter().all(|f| !f.exists()));
+        assert!(app.mods.iter().all(|m| m.manifest.id != "a"));
+        assert!(in_game(dir).iter().all(|(name, _)| name != "a"));
+        assert!(!app.added.as_ref().unwrap().mods.contains_key("a"));
+        assert!(app.config.mod_versions.is_empty());
+        for profile in ["Second", "Default"] {
+            app.select_profile(profile);
+            assert!(!on(&app).contains(&"a"), "{profile}");
+        }
+    }
+
+    #[test]
+    fn deleting_several_mods_takes_every_version_of_each() {
+        let tmp = tempfile::tempdir().unwrap();
+        let mut app = app_with_versions(tmp.path(), &["0.1.0", "0.2.0"]);
+        write_version(&app.paths.store.join("b2"), "b", "2");
+        app.refresh();
+        delete(&mut app, &["a", "b"]);
+        assert!(app.errors.is_empty(), "{:?}", app.errors);
+        assert_eq!(std::fs::read_dir(&app.paths.store).unwrap().count(), 0);
+        assert_eq!(app.messages.last(), Some(&text::deleted_mods(2, "s")));
     }
 }

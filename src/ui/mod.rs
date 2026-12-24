@@ -667,7 +667,13 @@ fn delete_dialog(app: &App, root: &egui::Ui, actions: &mut Vec<Action>) {
                 .show(ui, |ui| {
                     ui.set_width(ui.available_width());
                     for item in &pending.items {
-                        ui.label(RichText::new(&item.name).strong());
+                        let versions = item.paths.len();
+                        let heading = if pending.tab == Tab::Mods && versions > 1 {
+                            text::mod_versions(&item.name, versions)
+                        } else {
+                            item.name.clone()
+                        };
+                        ui.label(RichText::new(heading).strong());
                         for path in &item.paths {
                             let text = RichText::new(path.display().to_string())
                                 .monospace()
