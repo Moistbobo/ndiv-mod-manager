@@ -92,10 +92,10 @@ pub fn page(app: &mut App, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
         music_filter,
         music_shown,
         music_selection,
-        added,
+        session,
         ..
     } = app;
-    let (translation_dates, music_dates) = match added.as_ref() {
+    let (translation_dates, music_dates) = match session.added.as_ref() {
         Some(added) => (Some(&added.localizations), Some(&added.music)),
         None => (None, None),
     };

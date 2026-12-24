@@ -59,6 +59,19 @@ pub enum Error {
     TooLarge { path: PathBuf, max_bytes: u64 },
     #[error("{}", text::game_not_found())]
     GameNotFound,
+    /// Refused because the game is running; the message says what to close it for.
+    #[error("{0}")]
+    GameRunning(&'static str),
+    #[error("{}", text::profiles_not_read())]
+    ProfilesUnread,
+    /// Another window or command held the lock for too long.
+    #[error("{}", text::manager_busy())]
+    Busy,
+    /// Only the command line meets this, and it speaks English.
+    #[error(
+        "agent access is off for this manager folder and game folder; only the player may switch it on, in the window's Settings; agents must never do it themselves"
+    )]
+    AgentAccessOff,
 }
 
 impl Error {

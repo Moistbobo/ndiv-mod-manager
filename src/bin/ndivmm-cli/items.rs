@@ -1,0 +1,513 @@
+//! A mod's guns and shields: what is in them, what they score, changing them, and what is wrong.
+
+use std::collections::BTreeMap;
+
+use clap::Subcommand;
+use ndiv_mod_manager::conflict::{self, ConflictKind, Outcome};
+use ndiv_mod_manager::equipment::{
+    self, Backup, CALIBRE_CHARS, Document, HOLD_POINTS, ItemRef, Kind, MODES, MUZZLE2, STATS,
+};
+use ndiv_mod_manager::game;
+use ndiv_mod_manager::limits::Limits;
+use ndiv_mod_manager::score;
+use ndiv_mod_manager::session::Session;
+use ndiv_mod_manager::store::StoreMod;
+use serde_json::{Map, Value, json};
+
+use crate::mods::{find, scan};
+use crate::{Failure, MAX_NAME_CHARS, Output, cut, prepare};
+
+#[derive(Subcommand)]
+pub enum Command {
+    /// A mod's guns and shields, with their balance scores
+    List { id: String },
+    /// One item's file, the values the game will use, and the ranges the game allows
+    Show {
+        id: String,
+        /// The item's file name without .json, or gun:NAME or shield:NAME
+        item: String,
+    },
+    /// Change values in an item's file, as KEY=VALUE. An empty VALUE leaves it to the game.
+    ///
+    /// Keys: name, about; a gun's stats (see `show`), calibre, two_hand, modes (AUTO,SEMI,BURST),
+    /// scope (2,4), point.two_palm, point.two_support, point.two_butt, point.muzzle2 (x,y,z),
+    /// sound.NAME; a shield's style (plates or edged), plates, block_lift.
+    Set {
+        id: String,
+        item: String,
+        #[arg(required = true)]
+        changes: Vec<String>,
+        /// Also set the mod's author
+        #[arg(long)]
+        author: Option<String>,
+        /// Write values outside the ranges the game allows
+        #[arg(long)]
+        force: bool,
+    },
+    /// Put an item back to what it was before the manager's edits
+    Restore { id: String, item: String },
+}
+
+fn limits(session: &Session) -> Option<Limits> {
+    let dir = session.config.game_dir.as_deref()?;
+    Limits::load(&game::modding_kit_readme(dir))
+}
+
+fn kind(kind: Kind) -> &'static str {
+    match kind {
+        Kind::Gun => "gun",
+        Kind::Shield => "shield",
+    }
+}
+
+pub fn the_mod(
+    session: &Session,
+    id: &str,
+    warnings: &mut Vec<String>,
+) -> Result<StoreMod, Failure> {
+    let mods = scan(session, warnings)?;
+    Ok(find(&mods, &[id.to_owned()])?[0].clone())
+}
+
+pub fn the_item(m: &StoreMod, name: &str) -> Result<ItemRef, Failure> {
+    let items = equipment::items(m)?;
+    let matching: Vec<&ItemRef> = items
+        .iter()
+        .filter(|i| i.id() == name || format!("{}:{}", kind(i.kind), i.id()) == name)
+        .collect();
+    let named = |i: &ItemRef| format!("{}:{}", kind(i.kind), i.id());
+    match matching.as_slice() {
+        [one] => Ok((*one).clone()),
+        [] => Err(Failure::with(
+            format!("no such item: {name}"),
+            "items",
+            json!(items.iter().map(named).collect::<Vec<_>>()),
+        )),
+        many => Err(Failure::with(
+            format!("more than one item is called {name}"),
+            "items",
+            json!(many.iter().map(|i| named(i)).collect::<Vec<_>>()),
+        )),
+    }
+}
+
+fn read(m: &StoreMod, item: &ItemRef) -> Result<(Vec<u8>, Document), Failure> {
+    let bytes = equipment::read(m, &item.rel)?;
+    let doc = Document::parse(&bytes).map_err(|e| Failure::new(format!("{}: {e}", item.rel)))?;
+    Ok((bytes, doc))
+}
+
+fn show(session: &Session, m: &StoreMod, item: &ItemRef) -> Output {
+    let (bytes, doc) = read(m, item)?;
+    let limits = limits(session);
+    let mut stats = Map::new();
+    if item.kind == Kind::Gun {
+        for spec in STATS {
+            let range = limits.as_ref().map(|l| l.stat(spec.key));
+            stats.insert(
+                spec.key.into(),
+                json!({
+                    "in_file": doc.stat(spec.key),
+                    "in_game": doc.effective(spec.key, limits.as_ref()),
+                    "min": range.map(|r| r.min),
+                    "max": range.map(|r| r.max),
+                }),
+            );
+        }
+    }
+    let file: Value = serde_json::from_slice(&doc.to_bytes()).map_err(Failure::new)?;
+    Ok(json!({
+        "mod": m.manifest.id,
+        "item": item.id(),
+        "kind": kind(item.kind),
+        "path": item.rel,
+        "score": score::score(&doc, item.kind, limits.as_ref()),
+        "edited": matches!(session.backups().state(item, &bytes), Backup::Edited { .. }),
+        "stats": (item.kind == Kind::Gun).then_some(stats),
+        "plates_range": limits
+            .as_ref()
+            .filter(|_| item.kind == Kind::Shield)
+            .map(|l| [*l.plates.start(), *l.plates.end()]),
+        "file": file,
+    }))
+}
+
+fn numbers(value: &str) -> Result<Vec<f64>, Failure> {
+    value
+        .split(',')
+        .map(|v| {
+            v.trim()
+                .parse::<f64>()
+                .ok()
+                .filter(|v| v.is_finite())
+                .ok_or_else(|| Failure::new(format!("{v:?} is not a number")))
+        })
+        .collect()
+}
+
+fn number(value: &str) -> Result<f64, Failure> {
+    match numbers(value)?.as_slice() {
+        [one] => Ok(*one),
+        _ => Err(Failure::new(format!("{value:?} is not one number"))),
+    }
+}
+
+fn within(key: &str, value: f64, min: f64, max: f64, force: bool) -> Result<(), Failure> {
+    if force || (min..=max).contains(&value) {
+        Ok(())
+    } else {
+        Err(Failure::new(format!(
+            "{key} must be {min} to {max}, not {value}; --force writes it anyway"
+        )))
+    }
+}
+
+/// Makes one `KEY=VALUE` change to `doc`.
+fn change(
+    doc: &mut Document,
+    item_kind: Kind,
+    change: &str,
+    limits: Option<&Limits>,
+    force: bool,
+) -> Result<(), Failure> {
+    let (key, value) = change
+        .split_once('=')
+        .ok_or_else(|| Failure::new(format!("{change:?} is not KEY=VALUE")))?;
+    let value = value.trim();
+    let set = (!value.is_empty()).then_some(value);
+    let gun = item_kind == Kind::Gun;
+    match key {
+        "name" | "about" => doc.set_text(key, value),
+        "calibre" if gun => {
+            if value.chars().count() > CALIBRE_CHARS && !force {
+                return Err(Failure::new(format!(
+                    "calibre is at most {CALIBRE_CHARS} characters"
+                )));
+            }
+            doc.set_calibre(value);
+        }
+        "two_hand" if gun => doc.set_two_hand(
+            value
+                .parse()
+                .map_err(|_| Failure::new("two_hand is true or false"))?,
+        ),
+        "modes" if gun => {
+            let modes: Option<Vec<String>> =
+                set.map(|v| v.split(',').map(|m| m.trim().to_uppercase()).collect());
+            if let Some(bad) = modes
+                .iter()
+                .flatten()
+                .find(|m| !MODES.contains(&m.as_str()))
+            {
+                return Err(Failure::new(format!("{bad:?} is not one of {MODES:?}")));
+            }
+            doc.set_modes(modes);
+        }
+        "scope" if gun => {
+            let levels = set.map(numbers).transpose()?;
+            if let (Some(levels), Some(l)) = (&levels, limits) {
+                if levels.len() > l.scope_levels && !force {
+                    return Err(Failure::new(format!(
+                        "scope has at most {} levels",
+                        l.scope_levels
+                    )));
+                }
+                for level in levels {
+                    within("scope", *level, *l.scope.start(), *l.scope.end(), force)?;
+                }
+            }
+            doc.set_scope(levels);
+        }
+        "style" if !gun => {
+            if !["plates", "edged"].contains(&value) && !force {
+                return Err(Failure::new("style is plates or edged"));
+            }
+            doc.set_text("style", value);
+        }
+        "plates" if !gun => {
+            let plates: i64 = value
+                .parse()
+                .map_err(|_| Failure::new("plates is a whole number"))?;
+            if let Some(l) = limits {
+                let (min, max) = (*l.plates.start(), *l.plates.end());
+                within("plates", plates as f64, min as f64, max as f64, force)?;
+            }
+            doc.set_integer("plates", plates);
+        }
+        "block_lift" if !gun => doc.set_float("block_lift", number(value)?),
+        _ => {
+            if let Some(point) = key.strip_prefix("point.").filter(|_| gun) {
+                let known = point == MUZZLE2 || HOLD_POINTS.iter().any(|spec| spec.key == point);
+                if !known {
+                    return Err(Failure::new(format!("no such point: {point}")));
+                }
+                let at = match set.map(numbers).transpose()?.as_deref() {
+                    None => None,
+                    Some([x, y, z]) => Some([*x, *y, *z]),
+                    Some(_) => return Err(Failure::new("a point is x,y,z")),
+                };
+                doc.set_point(point, at);
+            } else if let Some(sound) = key.strip_prefix("sound.") {
+                if !SOUND_KEYS.contains(&sound) && !force {
+                    return Err(Failure::new(format!("a sound is one of {SOUND_KEYS:?}")));
+                }
+                doc.set_sound(sound, value);
+            } else if let Some(spec) = STATS.iter().find(|s| s.key == key).filter(|_| gun) {
+                let value = set.map(number).transpose()?;
+                if let (Some(value), Some(l)) = (value, limits) {
+                    let range = l.stat(spec.key);
+                    within(key, value, range.min, range.max, force)?;
+                }
+                doc.set_stat(spec, value);
+            } else {
+                return Err(Failure::new(format!(
+                    "a {} has no setting {key:?}; see `items set --help`",
+                    kind(item_kind)
+                )));
+            }
+        }
+    }
+    Ok(())
+}
+
+pub fn run(session: &mut Session, command: Command, warnings: &mut Vec<String>) -> Output {
+    match command {
+        Command::List { id } => {
+            let m = the_mod(session, &id, warnings)?;
+            let limits = limits(session);
+            let items: Vec<Value> = equipment::items(&m)?
+                .iter()
+                .map(|item| match read(&m, item) {
+                    Ok((_, doc)) => json!({
+                        "item": item.id(),
+                        "kind": kind(item.kind),
+                        "name": cut(doc.text("name"), MAX_NAME_CHARS),
+                        "score": score::score(&doc, item.kind, limits.as_ref()),
+                    }),
+                    Err(Failure(error)) => json!({
+                        "item": item.id(),
+                        "kind": kind(item.kind),
+                        "error": error["error"],
+                    }),
+                })
+                .collect();
+            Ok(json!({ "mod": id, "items": items }))
+        }
+        Command::Show { id, item } => {
+            let m = the_mod(session, &id, warnings)?;
+            show(session, &m, &the_item(&m, &item)?)
+        }
+        Command::Set {
+            id,
+            item,
+            changes,
+            author,
+            force,
+        } => {
+            let locked = prepare(session, warnings)?;
+            let m = the_mod(&locked, &id, warnings)?;
+            let item = the_item(&m, &item)?;
+            let (opened, mut doc) = read(&m, &item)?;
+            let limits = limits(&locked);
+            if limits.is_none() {
+                warnings
+                    .push("the modding kit could not be read, so ranges are not checked".into());
+            }
+            for one in &changes {
+                change(&mut doc, item.kind, one, limits.as_ref(), force)?;
+            }
+            let new = doc.to_bytes();
+            let sounds = Default::default();
+            let file = Some((opened.as_slice(), new.as_slice(), &sounds));
+            locked.write_item(&m, &item, file, author.as_deref())?;
+            show(&locked, &m, &item)
+        }
+        Command::Restore { id, item } => {
+            let locked = prepare(session, warnings)?;
+            let m = the_mod(&locked, &id, warnings)?;
+            let item = the_item(&m, &item)?;
+            let current = equipment::read(&m, &item.rel)?;
+            let Backup::Edited { original } = locked.backups().state(&item, &current) else {
+                return Err(Failure::new(
+                    "there is no earlier version: the manager has not edited this file, or the mod has been rebuilt since",
+                ));
+            };
+            let sounds = Default::default();
+            let file = Some((current.as_slice(), original.as_slice(), &sounds));
+            locked.write_item(&m, &item, file, None)?;
+            show(&locked, &m, &item)
+        }
+    }
+}
+
+pub fn conflicts(session: &Session, warnings: &mut Vec<String>) -> Output {
+    let mods = scan(session, warnings)?;
+    let on: Vec<&StoreMod> = mods
+        .iter()
+        .filter(|m| session.enabled().contains(&m.manifest.id))
+        .collect();
+    let mut found = conflict::analyze(&on)?;
+    conflict::name_items(&mut found, &on, session.config.game_dir.as_deref());
+    let order = session.load_order(&mods);
+    let outcome = |o: Option<Outcome>| {
+        o.map(|o| match o {
+            Outcome::Used => "used",
+            Outcome::Overwritten => "overwritten",
+            Outcome::PartlyOverwritten => "partly_overwritten",
+        })
+    };
+    let listed: Vec<Value> = found
+        .iter()
+        .map(|c| {
+            let whole = c.mod_ids.iter().map(|id| (id.as_str(), None));
+            let sides: Vec<Value> = conflict::outcomes(whole, &order)
+                .into_iter()
+                .map(|(id, _, o)| json!({ "mod": id, "outcome": outcome(o) }))
+                .collect();
+            let keys: Vec<Value> = c
+                .keys
+                .iter()
+                .map(|k| {
+                    let changes = k.changes.iter().map(|(id, c)| (id.as_str(), Some(c)));
+                    let sides: Vec<Value> = conflict::outcomes(changes, &order)
+                        .into_iter()
+                        .map(|(id, _, o)| json!({ "mod": id, "outcome": outcome(o) }))
+                        .collect();
+                    json!({ "key": k.key, "entry": k.entry, "mods": sides })
+                })
+                .collect();
+            json!({
+                "path": c.path,
+                "name": c.name,
+                "kind": match c.kind {
+                    ConflictKind::GameFile => "game_file",
+                    ConflictKind::ImportCache => "import_cache",
+                    ConflictKind::Patch => "patch",
+                },
+                "mods": sides,
+                "keys": keys,
+            })
+        })
+        .collect();
+    Ok(json!({ "conflicts": listed }))
+}
+
+/// The sounds the game reads from an item.
+const SOUND_KEYS: [&str; 2] = ["fire", "reload"];
+/// How much of one mod `check` looks at, so that a mod made to be slow cannot hang it.
+const MAX_CHECKED_ITEMS: usize = 200;
+const MAX_CHECKED_FILES: usize = 32;
+
+/// What is wrong with one mod's items and needs.
+pub fn check(session: &Session, id: &str, warnings: &mut Vec<String>) -> Output {
+    let mods = scan(session, warnings)?;
+    let m = find(&mods, &[id.to_owned()])?[0];
+    let limits = limits(session);
+    if limits.is_none() {
+        warnings.push("the modding kit could not be read, so ranges are not checked".into());
+    }
+    let game_dir = session.config.game_dir.as_deref();
+    let mut problems = Vec::new();
+    for need in &m.manifest.requires {
+        if !mods.iter().any(|other| other.manifest.id == *need) {
+            problems.push(format!("needs {need}, which is not in the mods folder"));
+        }
+    }
+    let items = equipment::items(m)?;
+    if items.len() > MAX_CHECKED_ITEMS {
+        problems.push(format!(
+            "{} items; only the first {MAX_CHECKED_ITEMS} are checked",
+            items.len()
+        ));
+    }
+    // Each file is looked for once, however many items name it: looking lists the whole mod.
+    let mut models = BTreeMap::new();
+    let mut sounds = BTreeMap::new();
+    for item in items.into_iter().take(MAX_CHECKED_ITEMS) {
+        let rel = item.rel.clone();
+        let doc = match read(m, &item) {
+            Ok((_, doc)) => doc,
+            Err(Failure(error)) => {
+                problems.push(error["error"].as_str().unwrap_or(&rel).to_owned());
+                continue;
+            }
+        };
+        if doc.text("name").trim().is_empty() {
+            problems.push(format!("{rel}: no name"));
+        }
+        if let Some(l) = &limits {
+            if item.kind == Kind::Gun {
+                for spec in STATS {
+                    let range = l.stat(spec.key);
+                    if let Some(value) = doc.stat(spec.key)
+                        && !(range.min..=range.max).contains(&value)
+                    {
+                        problems.push(format!(
+                            "{rel}: {} is {value}, outside {} to {}",
+                            spec.key, range.min, range.max
+                        ));
+                    }
+                }
+            } else if let Some(plates) = doc.integer("plates")
+                && !l.plates.contains(&plates)
+            {
+                problems.push(format!(
+                    "{rel}: plates is {plates}, outside {} to {}",
+                    l.plates.start(),
+                    l.plates.end()
+                ));
+            }
+        }
+        let model = doc.text("model").to_owned();
+        if !model.is_empty() {
+            if !models.contains_key(&model) && models.len() < MAX_CHECKED_FILES {
+                let found = equipment::model_source(m, &model, game_dir)?.is_some();
+                models.insert(model.clone(), found);
+            }
+            if models.get(&model) == Some(&false) {
+                warnings.push(format!(
+                    "{rel}: no {model} to preview, in the mod or the modding kit"
+                ));
+            }
+        }
+        let unknown = doc
+            .sounds()
+            .filter(|(key, _)| !SOUND_KEYS.contains(key))
+            .count();
+        if unknown > 0 {
+            problems.push(format!(
+                "{rel}: {unknown} sounds are not {SOUND_KEYS:?}, so the game does not read them"
+            ));
+        }
+        for key in SOUND_KEYS {
+            let Some(sound) = doc.sound(key) else {
+                continue;
+            };
+            if !sound.starts_with("res://") {
+                if let Some(l) = &limits
+                    && !l.sounds.iter().any(|s| s == sound)
+                {
+                    problems.push(format!("{rel}: sound {key} is {sound:?}, not a game sound"));
+                }
+                continue;
+            }
+            if !sounds.contains_key(sound) {
+                if sounds.len() >= MAX_CHECKED_FILES {
+                    continue;
+                }
+                let max = limits.as_ref().map(|l| l.sound_megabytes);
+                let wrong =
+                    match equipment::sound_bytes(m, sound, &Default::default(), game_dir, max) {
+                        Ok(Some(_)) => None,
+                        Ok(None) => Some(format!("is missing: {sound}")),
+                        Err(e) => Some(e.to_string()),
+                    };
+                sounds.insert(sound.to_owned(), wrong);
+            }
+            if let Some(Some(wrong)) = sounds.get(sound) {
+                problems.push(format!("{rel}: sound {key} {wrong}"));
+            }
+        }
+    }
+    Ok(json!({ "mod": id, "problems": problems }))
+}

@@ -209,6 +209,19 @@ impl Scan {
     }
 }
 
+/// Every installed version of a mod, highest first, from the two lists of a `Scan`.
+pub fn installed<'a>(
+    mods: &'a [StoreMod],
+    versions: &'a BTreeMap<String, Vec<StoreMod>>,
+    id: &str,
+) -> &'a [StoreMod] {
+    if let Some(all) = versions.get(id) {
+        return all;
+    }
+    let only = mods.iter().find(|m| m.manifest.id == id);
+    only.map_or(&[], std::slice::from_ref)
+}
+
 pub struct Store {
     root: PathBuf,
 }

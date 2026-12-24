@@ -7,21 +7,20 @@ use std::sync::mpsc::{Receiver, Sender, channel};
 use std::time::{Duration, Instant};
 
 use eframe::egui;
-use ndiv_mod_manager::added::{self, Added};
-use ndiv_mod_manager::config::{self, AppPaths, Config};
+use ndiv_mod_manager::added;
+use ndiv_mod_manager::agent::Access;
+use ndiv_mod_manager::config::{AppPaths, Config};
 use ndiv_mod_manager::conflict::{self, Conflict};
-use ndiv_mod_manager::deploy::{Deployment, SyncReport};
-use ndiv_mod_manager::dropbox::{self, AddOutcome, Dropbox, FileKind, FileState, UserFile};
-use ndiv_mod_manager::equipment::{self, Backup, Backups, ItemRef};
+use ndiv_mod_manager::dropbox::{self, AddOutcome, FileKind, UserFile};
+use ndiv_mod_manager::equipment::{self, Backup, ItemRef};
 use ndiv_mod_manager::game::MusicPlace;
 use ndiv_mod_manager::limits::Limits;
 use ndiv_mod_manager::link::LinkKind;
-use ndiv_mod_manager::manifest::ModManifest;
 use ndiv_mod_manager::model::Source;
 use ndiv_mod_manager::notice;
-use ndiv_mod_manager::pilots::{Pilot, PilotState, Pilots};
+use ndiv_mod_manager::pilots::Pilot;
 use ndiv_mod_manager::profiles::Profiles;
-use ndiv_mod_manager::requires;
+use ndiv_mod_manager::session::{AddedMod, Restore, Session};
 use ndiv_mod_manager::sound;
 use ndiv_mod_manager::store::{self, Store, StoreMod};
 use ndiv_mod_manager::text;
@@ -88,14 +87,6 @@ fn pick_folder(title: impl Into<String>, current: Option<&Path>) -> Option<PathB
     dialog.pick_folder()
 }
 
-/// The entries of these journals that the game folder lacks: those that can be made now, and
-/// those whose source cannot be reached. A journal that cannot be read counts as none here, and
-/// the restore reports it.
-fn lacking(deps: impl Iterator<Item = Deployment>) -> (usize, usize) {
-    deps.filter_map(|d| d.lacking().ok())
-        .fold((0, 0), |(a, b), (there, away)| (a + there, b + away))
-}
-
 /// The open profile dialog, with the name being typed.
 enum ProfileDialog {
     New(String),
@@ -131,7 +122,7 @@ fn main() -> eframe::Result {
         Box::new(|cc| {
             ui::fonts::install(&cc.egui_ctx, text::lang());
             ui::theme::install(&cc.egui_ctx);
-            ui::theme::apply(&cc.egui_ctx, app.config.theme);
+            ui::theme::apply(&cc.egui_ctx, app.session.config.theme);
             app.pane.preview.render_state = cc.wgpu_render_state.clone();
             app.model_window.preview.render_state = cc.wgpu_render_state.clone();
             app.sheets.set_gpu(cc.wgpu_render_state.as_ref());
@@ -142,16 +133,10 @@ fn main() -> eframe::Result {
 }
 
 struct App {
-    paths: AppPaths,
-    exe_dir: PathBuf,
-    config: Config,
-    /// False when config.json is there but unreadable, so it must not be written unasked.
-    config_read: bool,
-    /// `None` when profiles.json or the old ticks could not be read: nothing is ticked, and
-    /// nothing is linked or unlinked.
-    profiles: Option<Profiles>,
+    session: Session,
     profile_dialog: Option<ProfileDialog>,
-    store: Store,
+    /// The active profile when the dialog was opened.
+    profile_dialog_for: String,
     /// One per id: the version in use.
     mods: Vec<StoreMod>,
     /// Every version of the mods that have more than one, highest first, by mod id.
@@ -161,12 +146,12 @@ struct App {
     /// Mod ids in the order the game loads them, as far as its MODS list has them.
     load_order: Vec<String>,
     pilot_list: Vec<Pilot>,
-    /// `None` when added.json could not be read, so that it is not overwritten.
-    added: Option<Added>,
     messages: Vec<String>,
     errors: Vec<String>,
     ctx: Option<egui::Context>,
     watcher: Option<Watcher>,
+    /// The mods folder the window last set out to watch.
+    watched: Option<PathBuf>,
     tx: Sender<WatchEvent>,
     rx: Receiver<WatchEvent>,
     /// Entry names of finished builds not yet deployed because the game is running.
@@ -217,6 +202,8 @@ struct App {
     /// Presses on the version text since the settings were opened. At `UNLOCK_PRESSES` the dialog
     /// that enables the Mod Editor is open.
     version_presses: u8,
+    /// Where the permission for `ndivmm-cli` is kept.
+    agent_access: Access,
     /// Whether files in the game folder load outside the MODS list, such as an `override.cfg`
     /// autoload. The Mods tab then shows a caution; nothing is changed.
     external_install_notice: bool,
@@ -229,73 +216,23 @@ struct App {
 
 impl App {
     fn new(paths: AppPaths, exe_dir: &Path) -> Self {
-        text::set_lang(config::LanguageChoice::System.lang());
-        let mut errors = Vec::new();
-        let loaded = config::load::<Config>(&paths.config);
-        let config_read = loaded.is_ok();
-        let mut config = loaded.unwrap_or_else(|e| {
-            errors.push(e.to_string());
-            Config::default()
-        });
-        text::set_lang(config.language.lang());
-        // Without config.json the old ticks are unknown, so no first profile is made from them.
-        let profiles = (config_read || paths.profiles.exists())
-            .then(|| Profiles::open(&paths.profiles, &config.enabled))
-            .and_then(|p| p.map_err(|e| errors.push(e.to_string())).ok());
-        if profiles.is_some() {
-            config.enabled.clear();
-        }
-        // Before detection replaces `game_dir`: a config from before this was recorded made its
-        // links in the folder it saved.
-        if config.linked_game_dir.is_none() {
-            config.linked_game_dir.clone_from(&config.game_dir);
-        }
-        if let Some(dir) = game::detect_game_dir(exe_dir) {
-            config.game_dir = Some(dir);
-        } else if config
-            .game_dir
-            .as_deref()
-            .is_some_and(|d| !game::is_game_dir(d))
-        {
-            config.game_dir = None;
-        }
-        let added = config::load::<Added>(&paths.added)
-            .map_err(|e| errors.push(e.to_string()))
-            .ok();
-        // Translations and music now share one folder. Carry the old default `localizations\`
-        // folder and the journal's paths over once, unless a folder of the user's own was chosen.
-        if config_read && config.user_dropbox_source.is_none() {
-            let old = paths.user_dropbox.with_file_name("localizations");
-            match dropbox::carry_over_library(&old, &paths.user_dropbox, &paths.dropbox_journal) {
-                Ok(true) => log::info!(
-                    "moved {} to {}",
-                    old.display(),
-                    paths.user_dropbox.display()
-                ),
-                Ok(false) => {}
-                Err(e) => errors.push(e.to_string()),
-            }
-        }
+        let (session, errors) = Session::open(paths, exe_dir);
         let (tx, rx) = channel();
         let mut app = Self {
-            store: Store::new(config.store_dir(&paths)),
-            paths,
-            exe_dir: exe_dir.to_path_buf(),
-            config,
-            config_read,
-            profiles,
+            session,
             profile_dialog: None,
+            profile_dialog_for: String::new(),
             mods: Vec::new(),
             versions: BTreeMap::new(),
             conflicts: Vec::new(),
             conflicts_open: false,
             load_order: Vec::new(),
             pilot_list: Vec::new(),
-            added,
             messages: Vec::new(),
             errors,
             ctx: None,
             watcher: None,
+            watched: None,
             tx,
             rx,
             waiting: BTreeSet::new(),
@@ -331,6 +268,7 @@ impl App {
             limits: None,
             settings_open: false,
             version_presses: 0,
+            agent_access: Access::default(),
             external_install_notice: false,
             external_install_step: 0,
             deployed: Vec::new(),
@@ -342,134 +280,82 @@ impl App {
         app
     }
 
-    fn deployment(&self) -> Option<Deployment> {
-        let game_dir = self.config.game_dir.as_deref()?;
-        Some(Deployment::new(
-            game::mods_dir(game_dir),
-            &self.paths.journal,
-        ))
-    }
-
-    fn pilots(&self) -> Option<Pilots> {
-        let game_dir = self.config.game_dir.as_deref()?;
-        Some(Pilots::new(
-            self.config.pilots_dir(&self.paths),
-            game_dir,
-            &self.paths.pilot_journal,
-        ))
-    }
-
-    fn dropbox(&self) -> Option<Dropbox> {
-        let game_dir = self.config.game_dir.as_deref()?;
-        Some(Dropbox::new(
-            self.config.user_dropbox_dir(&self.paths),
-            game_dir,
-            &self.paths.dropbox_journal,
-        ))
-    }
-
-    /// The User Dropbox's folder for `place`.
-    fn dropbox_at(&self, place: MusicPlace) -> Option<Dropbox> {
-        self.dropbox().map(|d| d.at(place))
-    }
-
     fn recover(&mut self) {
-        let pilots = self.pilots().map(|p| p.deployment());
-        let folders = MusicPlace::ALL.map(|p| self.dropbox_at(p).map(|d| d.deployment()));
-        for dep in [self.deployment(), pilots]
-            .into_iter()
-            .chain(folders)
-            .flatten()
-        {
-            self.roll_back(&dep);
-        }
-    }
-
-    fn roll_back(&mut self, dep: &Deployment) {
-        match dep.load_journal().and_then(|mut j| dep.recover(&mut j)) {
-            Ok(names) if !names.is_empty() => {
-                self.messages.push(text::rolled_back(&names.join(", ")));
+        let rolled = self.session.lock().map(|session| session.recover());
+        let rolled = match rolled {
+            Ok(rolled) => rolled,
+            Err(e) => return self.fail(e),
+        };
+        for rolled in rolled {
+            match rolled {
+                Ok(names) if !names.is_empty() => {
+                    self.messages.push(text::rolled_back(&names.join(", ")));
+                }
+                Ok(_) => {}
+                Err(e) => self.fail(e),
             }
-            Ok(_) => {}
-            Err(e) => self.fail(e),
         }
     }
 
     fn restore_links(&mut self) {
-        let running = self.game_running();
+        let running = self.session.game_running();
         self.restore_links_unless(running);
     }
 
-    /// Puts the pilots and user files that were on into a game folder that has just changed.
-    /// While the game is running, or while a source cannot be reached, this says so and the
-    /// restore stays pending.
+    /// Says what restoring the links into a changed game folder did, or what it waits for.
     fn restore_links_unless(&mut self, running: bool) {
-        let Some(dir) = self.config.game_dir.clone() else {
-            return;
-        };
-        if !self.config_read || self.config.linked_game_dir.as_ref() == Some(&dir) {
-            return;
-        }
-        // With nothing recorded yet, there is no earlier folder to restore from.
-        if self.config.linked_game_dir.is_some() {
-            let pilots = self.pilots();
-            let files = MusicPlace::ALL.map(|p| self.dropbox_at(p));
-            let (ready_pilots, away_pilots) = lacking(pilots.iter().map(Pilots::deployment));
-            let (ready_files, away_files) =
-                lacking(files.iter().flatten().map(Dropbox::deployment));
-            if running {
-                if ready_pilots + ready_files > 0 {
-                    self.note_once(text::restore_waiting(ready_pilots, ready_files));
+        match self.session.lock().map(|mut s| s.restore_links(running)) {
+            Err(e) => self.fail(e),
+            Ok(Restore::Settled) => {}
+            Ok(Restore::Waiting { pilots, files }) => {
+                if pilots + files > 0 {
+                    self.note_once(text::restore_waiting(pilots, files));
                 }
-                return;
             }
-            let away = away_pilots + away_files;
-            // A retry with nothing new to make is left alone, as this runs on every poll.
-            if away > 0 && ready_pilots + ready_files == 0 {
-                return self.note_once(text::restore_unreachable(away_pilots, away_files));
+            Ok(Restore::Unreachable { pilots, files }) => {
+                self.note_once(text::restore_unreachable(pilots, files));
             }
-            let restored_pilots = pilots.map_or(0, |p| self.restored(p.restore()));
-            let mut restored_files = 0;
-            for files in files.into_iter().flatten() {
-                restored_files += self.restored(files.restore());
-            }
-            if restored_pilots + restored_files > 0 {
-                self.note(text::links_restored(restored_pilots, restored_files));
-            }
-            if away > 0 {
-                self.note_once(text::restore_unreachable(away_pilots, away_files));
-                self.refresh_pilots();
-                self.refresh_user_files();
-                return;
-            }
-        }
-        self.config.linked_game_dir = Some(dir);
-        self.save_config();
-        self.refresh_pilots();
-        self.refresh_user_files();
-    }
-
-    /// Reports what one restore could not do, and counts what it did.
-    fn restored(&mut self, report: ndiv_mod_manager::Result<SyncReport>) -> usize {
-        match report {
-            Ok(report) => {
-                for (name, _) in &report.apply.refused {
+            Ok(Restore::Ran(report)) => {
+                for name in &report.refused {
                     self.fail(text::not_restored(name));
                 }
-                for (name, why) in &report.apply.failed {
+                for (name, why) in &report.failed {
                     self.fail(format!("{name}: {why}"));
                 }
-                let failed = &report.apply.failed;
-                report
-                    .created()
-                    .iter()
-                    .filter(|n| !failed.iter().any(|(f, _)| f == *n))
-                    .count()
+                for e in &report.errors {
+                    self.fail(e);
+                }
+                if report.pilots + report.files > 0 {
+                    self.note(text::links_restored(report.pilots, report.files));
+                }
+                if let Some((pilots, files)) = report.away {
+                    self.note_once(text::restore_unreachable(pilots, files));
+                }
+                self.refresh_pilots();
+                self.refresh_user_files();
             }
-            Err(e) => {
-                self.fail(e);
-                0
+        }
+    }
+
+    /// Whether `ndivmm-cli` may be used on this manager folder and the game folder in use.
+    fn agents_allowed(&self) -> bool {
+        let session = &self.session;
+        self.agent_access
+            .allows(&session.exe_dir, session.config.game_dir.as_deref())
+    }
+
+    /// Only a player who has unlocked the Mod Editor is offered this.
+    fn set_agent_access(&mut self, on: bool) {
+        let dir = &self.session.exe_dir;
+        let done = match &self.session.config.game_dir {
+            Some(game) if on && self.session.config.mod_editor => {
+                self.agent_access.allow(dir, game)
             }
+            _ if on => return,
+            _ => self.agent_access.revoke(dir),
+        };
+        if let Err(e) = done {
+            self.fail(e);
         }
     }
 
@@ -484,70 +370,75 @@ impl App {
         self.errors.push(e.to_string());
     }
 
-    fn save_config(&mut self) {
-        if let Err(e) = config::save(&self.paths.config, &self.config) {
+    /// Changes the config as it is on disk now, and saves it.
+    fn change_config(&mut self, change: impl FnOnce(&mut Config)) {
+        let saved = self.session.lock().and_then(|mut session| {
+            change(&mut session.config);
+            session.save_config()
+        });
+        if let Err(e) = saved {
             self.fail(e);
         }
     }
 
-    /// The mods ticked in the active profile.
-    fn enabled(&self) -> &BTreeSet<String> {
-        static NONE: BTreeSet<String> = BTreeSet::new();
-        self.profiles.as_ref().map_or(&NONE, Profiles::enabled)
-    }
-
-    fn save_profiles(&mut self) {
-        if let Some(profiles) = &self.profiles
-            && let Err(e) = config::save(&self.paths.profiles, profiles)
-        {
-            self.fail(e);
+    /// Changes the profiles as they are on disk now, and saves them. `change` returns whether
+    /// there is anything to take over.
+    fn change_profiles(
+        &mut self,
+        change: impl FnOnce(&mut Profiles) -> Result<bool, &'static str>,
+    ) {
+        let changed = self.session.lock().and_then(|mut session| {
+            let Some(profiles) = &mut session.profiles else {
+                return Ok(Ok(false));
+            };
+            let changed = change(profiles);
+            if matches!(changed, Ok(true)) {
+                session.save_profiles()?;
+            }
+            Ok(changed)
+        });
+        match changed {
+            Ok(Ok(true)) => self.on_profile_changed(),
+            Ok(Ok(false)) => {}
+            Ok(Err(why)) => self.fail(why),
+            Err(e) => self.fail(e),
         }
     }
 
     /// Takes over the ticks of the profile that has just become active.
     fn on_profile_changed(&mut self) {
-        let Some(profiles) = &self.profiles else {
+        let Some(profiles) = &self.session.profiles else {
             return;
         };
         let name = profiles.active().to_owned();
         let on = profiles.enabled().len();
         self.waiting.retain(|id| profiles.enabled().contains(id));
-        self.save_profiles();
         self.refresh();
         let s = if on == 1 { "" } else { "s" };
         self.note(text::profile_applied(&name, on, s));
     }
 
     fn select_profile(&mut self, name: &str) {
-        if self.profiles.as_mut().is_some_and(|p| p.select(name)) {
-            self.on_profile_changed();
-        }
+        self.change_profiles(|profiles| Ok(profiles.select(name)));
     }
 
-    /// The profile dialog's confirm button.
+    /// The profile dialog's confirm button. Rename and delete act on the profile the dialog was
+    /// opened for, even if another process has switched to a different one since.
     fn confirm_profile(&mut self) {
-        let (Some(dialog), Some(profiles)) = (self.profile_dialog.take(), &mut self.profiles)
-        else {
+        let Some(dialog) = self.profile_dialog.take() else {
             return;
         };
-        let changed = match dialog {
-            ProfileDialog::New(name) => profiles.create(&name),
-            ProfileDialog::Rename(name) => profiles.rename(&name),
-            ProfileDialog::Delete => {
-                profiles.delete_active();
-                Ok(())
-            }
-        };
-        match changed {
-            Ok(()) => self.on_profile_changed(),
-            Err(why) => self.fail(why),
-        }
+        let asked = std::mem::take(&mut self.profile_dialog_for);
+        self.change_profiles(|profiles| match dialog {
+            ProfileDialog::New(name) => profiles.create(&name).map(|()| true),
+            ProfileDialog::Rename(name) => profiles.rename_named(&asked, &name),
+            ProfileDialog::Delete => Ok(profiles.delete_named(&asked)),
+        });
     }
 
     fn refresh(&mut self) {
-        match self.store.scan() {
-            Ok(mut scan) => {
-                scan.choose(&self.config.mod_versions);
+        match self.session.scan() {
+            Ok(scan) => {
                 self.mods = scan.mods;
                 self.versions = scan.versions;
                 for p in scan.problems {
@@ -559,11 +450,11 @@ impl App {
         let on: Vec<&StoreMod> = self
             .mods
             .iter()
-            .filter(|m| self.enabled().contains(&m.manifest.id))
+            .filter(|m| self.session.enabled().contains(&m.manifest.id))
             .collect();
         match conflict::analyze(&on) {
             Ok(mut c) => {
-                conflict::name_items(&mut c, &on, self.config.game_dir.as_deref());
+                conflict::name_items(&mut c, &on, self.session.config.game_dir.as_deref());
                 self.conflicts = c;
             }
             Err(e) => self.fail(e),
@@ -578,55 +469,28 @@ impl App {
     }
 
     fn refresh_load_order(&mut self) {
-        let settings = game::settings_file().and_then(|path| std::fs::read_to_string(path).ok());
-        let listed = game::mods_list_order(&settings.unwrap_or_default());
-        let mods: Vec<&ModManifest> = self.mods.iter().map(|m| &m.manifest).collect();
-        self.load_order = requires::load_order(&mods, &listed);
+        self.load_order = self.session.load_order(&self.mods);
     }
 
     fn refresh_unmet(&mut self) {
-        // Read here because the game folder may have just changed.
-        let installed = self
-            .config
-            .game_dir
-            .as_deref()
-            .and_then(game::installed_version);
-        if installed.is_some_and(|v| game::is_older(&v, game::REQUIRES_SINCE)) {
-            return self.unmet.clear();
-        }
-        let mods: Vec<&ModManifest> = self.mods.iter().map(|m| &m.manifest).collect();
-        self.unmet = requires::unmet(&mods, self.enabled(), &self.mods_put_in_game());
-    }
-
-    /// The ids of the mods in the game's folder that the manager did not put there.
-    fn mods_put_in_game(&self) -> BTreeSet<String> {
-        let Some(dir) = self.config.game_dir.as_deref().map(game::mods_dir) else {
-            return BTreeSet::new();
-        };
-        let Ok(entries) = std::fs::read_dir(dir) else {
-            return BTreeSet::new();
-        };
-        entries
-            .flatten()
-            .filter(|e| {
-                let name = e.file_name().to_string_lossy().into_owned();
-                !game::is_reserved_entry(&name) && !self.deployed.iter().any(|(n, _)| *n == name)
-            })
-            .filter_map(|e| store::read_manifest(&e.path()).ok())
-            .map(|(manifest, _)| manifest.id)
-            .collect()
+        self.unmet = self.session.unmet(&self.mods, &self.deployed);
     }
 
     /// Reads `override.cfg` beside the game, if there is one. Nothing is changed. A notice that
     /// was acknowledged for this game folder stays hidden.
     fn check_external_install_notice(&mut self) {
         let show = self
+            .session
             .config
             .game_dir
             .as_deref()
             .filter(|d| game::is_game_dir(d))
             .is_some_and(|d| {
-                self.config.external_install_acknowledged_for.as_deref() != Some(d)
+                self.session
+                    .config
+                    .external_install_acknowledged_for
+                    .as_deref()
+                    != Some(d)
                     && notice::external_install_notice(d)
             });
         if !show {
@@ -637,7 +501,14 @@ impl App {
 
     /// Dates the mods, pilots, translations and songs seen for the first time.
     fn record_added(&mut self) {
-        let Some(added) = &mut self.added else { return };
+        // Under the lock, so that dates another process has recorded are kept.
+        let mut session = match self.session.lock() {
+            Ok(session) => session,
+            Err(e) => return log::warn!("dates added: {e}"),
+        };
+        let Some(added) = &mut session.added else {
+            return;
+        };
         let mut changed = false;
         for m in &self.mods {
             changed |= added::record(&mut added.mods, &m.manifest.id, &m.path);
@@ -651,7 +522,8 @@ impl App {
         for m in &self.music_list {
             changed |= added::record(&mut added.music, &m.key(), &m.path);
         }
-        if changed && let Err(e) = config::save(&self.paths.added, added) {
+        if changed && let Err(e) = session.save_added() {
+            drop(session);
             self.fail(e);
         }
     }
@@ -660,20 +532,21 @@ impl App {
     /// and unlinks nothing.
     fn refresh_all(&mut self) {
         self.errors.clear();
-        let previous_game_dir = self.config.game_dir.clone();
+        let previous_game_dir = self.session.config.game_dir.clone();
         if !self
+            .session
             .config
             .game_dir
             .as_deref()
             .is_some_and(game::is_game_dir)
         {
-            self.config.game_dir = game::detect_game_dir(&self.exe_dir);
+            self.session.config.game_dir = game::detect_game_dir(&self.session.exe_dir);
         }
-        if self.config.game_dir != previous_game_dir {
+        if self.session.config.game_dir != previous_game_dir {
             self.external_install_step = 0;
         }
         self.read_game_version();
-        self.running = self.game_running();
+        self.running = self.session.game_running();
         self.restore_links_unless(self.running);
         self.refresh();
         // The poll only logs these three, so that they don't repeat on screen.
@@ -707,7 +580,7 @@ impl App {
     }
 
     fn try_refresh_pilots(&mut self) -> ndiv_mod_manager::Result<()> {
-        self.pilot_list = match self.pilots() {
+        self.pilot_list = match self.session.pilots() {
             Some(p) => p.list()?,
             None => Vec::new(),
         };
@@ -726,7 +599,10 @@ impl App {
     fn try_refresh_user_files(&mut self) -> ndiv_mod_manager::Result<()> {
         let mut translations = Vec::new();
         let mut music = Vec::new();
-        for files in MusicPlace::ALL.iter().filter_map(|p| self.dropbox_at(*p)) {
+        for files in MusicPlace::ALL
+            .iter()
+            .filter_map(|p| self.session.dropbox_at(*p))
+        {
             for file in files.list()? {
                 match file.kind {
                     FileKind::Translation => translations.push(file),
@@ -744,28 +620,27 @@ impl App {
     fn set_user_files(&mut self, kind: FileKind, keys: &[String], on: bool) {
         self.errors.clear();
         self.restore_links();
-        if self.game_running() {
-            return self.fail(text::close_before_user_files());
-        }
         let list = match kind {
             FileKind::Translation => &self.translation_list,
             FileKind::Music => &self.music_list,
         };
-        let changing: Vec<(MusicPlace, String)> = list
+        let asked: Vec<UserFile> = list
             .iter()
-            .filter(|l| (l.state != FileState::Off) != on && keys.contains(&l.key()))
-            .map(|l| (l.place, l.name.clone()))
+            .filter(|l| keys.contains(&l.key()))
+            .cloned()
             .collect();
-        let mut done = 0;
-        for (place, name) in changing {
-            let Some(files) = self.dropbox_at(place) else {
-                return self.fail(ndiv_mod_manager::Error::GameNotFound);
-            };
-            match files.set(&name, on) {
-                Ok(()) => done += 1,
-                Err(e) => self.fail(e),
-            }
+        let outcome = match self
+            .session
+            .lock()
+            .and_then(|s| s.set_user_files(&asked, on))
+        {
+            Ok(outcome) => outcome,
+            Err(e) => return self.fail(e),
+        };
+        for e in &outcome.errors {
+            self.fail(e);
         }
+        let done = outcome.done.len();
         if done > 0 {
             self.note(match (kind, on) {
                 (FileKind::Translation, true) => text::translations_in(done),
@@ -781,69 +656,53 @@ impl App {
     fn move_music(&mut self, keys: &[String], place: MusicPlace) {
         self.errors.clear();
         self.restore_links();
-        if self.game_running() {
-            return self.fail(text::close_before_user_files());
-        }
         let moving: Vec<UserFile> = self
             .music_list
             .iter()
-            .filter(|l| l.place != place && keys.contains(&l.key()))
+            .filter(|l| keys.contains(&l.key()))
             .cloned()
             .collect();
-        let mut done = 0;
-        for mut song in moving {
-            let (Some(from), Some(to)) = (self.dropbox_at(song.place), self.dropbox_at(place))
-            else {
-                return self.fail(ndiv_mod_manager::Error::GameNotFound);
-            };
-            if let Err(e) = from.move_song(&song.name, &to) {
-                self.fail(e);
-                continue;
-            }
-            done += 1;
-            let old_key = song.key();
-            song.place = place;
-            if let Some(added) = &mut self.added
-                && let Some(date) = added.music.remove(&old_key)
-            {
-                added.music.insert(song.key(), date);
-            }
+        let outcome = match self
+            .session
+            .lock()
+            .and_then(|mut s| s.move_music(&moving, place))
+        {
+            Ok(outcome) => outcome,
+            Err(e) => return self.fail(e),
+        };
+        for e in &outcome.errors {
+            self.fail(e);
         }
-        if done > 0 {
-            self.save_added();
-            self.note(text::songs_moved(done, ui::place_name(place)));
+        if !outcome.done.is_empty() {
+            self.note(text::songs_moved(outcome.done.len(), ui::place_name(place)));
         }
         self.refresh_user_files();
     }
 
     fn delete_user_files(&mut self, items: &[DeleteItem]) {
-        let (mut translations, mut music) = (0, 0);
-        for item in items {
-            let song = self.music_list.iter().find(|f| f.key() == item.key);
-            let is_music = song.is_some();
-            let place = song.map_or(MusicPlace::Anywhere, |f| f.place);
-            let Some(files) = self.dropbox_at(place) else {
-                return self.fail(ndiv_mod_manager::Error::GameNotFound);
-            };
-            if let Err(e) = files.delete(&item.name) {
-                self.fail(e);
-                continue;
-            }
-            if is_music {
-                music += 1;
-            } else {
-                translations += 1;
-            }
-            log::info!("deleted user file {}", item.name);
-            if let Some(added) = &mut self.added {
-                if is_music {
-                    added.music.remove(&item.key);
-                } else {
-                    added.localizations.remove(&item.key);
-                }
-            }
+        let targets: Vec<UserFile> = self
+            .translation_list
+            .iter()
+            .chain(&self.music_list)
+            .filter(|f| items.iter().any(|i| i.key == f.key()))
+            .cloned()
+            .collect();
+        let outcome = match self
+            .session
+            .lock()
+            .and_then(|mut s| s.delete_user_files(&targets))
+        {
+            Ok(outcome) => outcome,
+            Err(e) => return self.fail(e),
+        };
+        for e in &outcome.errors {
+            self.fail(e);
         }
-        self.save_added();
+        let music = targets
+            .iter()
+            .filter(|f| f.kind == FileKind::Music && outcome.done.contains(&f.key()))
+            .count();
+        let translations = outcome.done.len() - music;
         self.refresh_user_files();
         if translations > 0 {
             self.note(text::deleted_translations(translations));
@@ -857,33 +716,38 @@ impl App {
     /// on straight away, or queued for when the game closes.
     fn add_user_file(&mut self, path: &Path) {
         self.restore_links();
-        let place = dropbox::place_for_drop(&self.music_list, path);
-        let Some(files) = self.dropbox_at(place) else {
-            return self.fail(ndiv_mod_manager::Error::GameNotFound);
+        let (place, outcome) = match self
+            .session
+            .lock()
+            .and_then(|s| s.add_user_file(&self.music_list, path))
+        {
+            Ok(added) => added,
+            Err(e) => {
+                self.fail(e);
+                return self.refresh_user_files();
+            }
         };
-        match files.add_for_drop(path, self.game_running()) {
-            Ok(AddOutcome::TranslationAdded(added)) => {
+        match outcome {
+            AddOutcome::TranslationAdded(added) => {
                 self.note(text::added_translation(&added.name));
             }
-            Ok(AddOutcome::TranslationUpdated { file, .. }) => {
+            AddOutcome::TranslationUpdated { file, .. } => {
                 self.note(text::updated_file(&file.name));
             }
-            Ok(AddOutcome::MusicAddedAndOn(added)) => {
+            AddOutcome::MusicAddedAndOn(added) => {
                 self.note(text::added_music(&added.name));
             }
-            Ok(AddOutcome::MusicAddedWaiting(added)) => {
+            AddOutcome::MusicAddedWaiting(added) => {
                 self.pending_music.insert((place, added.name.clone()));
                 self.note(text::added_music_waiting(&added.name));
             }
-            Ok(AddOutcome::MusicUpdatedRelinked(added))
-            | Ok(AddOutcome::MusicUpdatedOff(added)) => {
+            AddOutcome::MusicUpdatedRelinked(added) | AddOutcome::MusicUpdatedOff(added) => {
                 self.note(text::updated_file(&added.name));
             }
-            Ok(AddOutcome::MusicUpdatedWaiting(added)) => {
+            AddOutcome::MusicUpdatedWaiting(added) => {
                 self.pending_music.insert((place, added.name.clone()));
                 self.note(text::updated_file(&added.name));
             }
-            Err(e) => self.fail(e),
         }
         self.refresh_user_files();
     }
@@ -891,36 +755,39 @@ impl App {
     /// Switches on songs dropped (or updated) while the game was running. Called from the poll;
     /// a name whose library file is gone is skipped.
     fn try_switch_pending_music(&mut self) {
-        if self.pending_music.is_empty() || self.running || self.config.game_dir.is_none() {
+        if self.pending_music.is_empty() || self.running || self.session.config.game_dir.is_none() {
             return;
         }
-        let pending = std::mem::take(&mut self.pending_music);
-        let mut switched = 0;
-        for (place, name) in pending {
-            let Some(files) = self.dropbox_at(place) else {
-                return;
-            };
-            if !files.library().join(&name).is_file() {
-                continue;
-            }
-            match files.set(&name, true) {
-                Ok(()) => switched += 1,
-                Err(e) => self.fail(e),
-            }
+        let switched = self
+            .session
+            .lock()
+            .map(|session| session.switch_on_songs(&self.pending_music));
+        let outcome = match switched {
+            Ok(outcome) => outcome,
+            // Kept for the next poll.
+            Err(e) => return self.note_once(e.to_string()),
+        };
+        self.pending_music.clear();
+        for e in &outcome.errors {
+            self.fail(e);
         }
-        if switched > 0 {
-            self.note(text::music_in(switched));
+        if !outcome.done.is_empty() {
+            self.note(text::music_in(outcome.done.len()));
         }
         self.refresh_user_files();
     }
 
     fn set_user_dropbox_source(&mut self, source: Option<PathBuf>) {
-        let in_game = self.config.game_dir.as_deref().map(game::translations_dir);
+        let in_game = self
+            .session
+            .config
+            .game_dir
+            .as_deref()
+            .map(game::translations_dir);
         if source.is_some() && source == in_game {
             return self.fail(text::games_own_dropbox_folder());
         }
-        self.config.user_dropbox_source = source;
-        self.save_config();
+        self.change_config(|config| config.user_dropbox_source = source);
         self.refresh_user_files();
     }
 
@@ -932,34 +799,34 @@ impl App {
 
     fn save_background(&mut self) {
         self.errors.clear();
-        if self.game_running() {
-            return self.fail(text::close_before_background());
-        }
         let Some(key) = self.pane.selected.clone() else {
             return;
         };
-        let Some(text) = self.pane.draft(&key).map(str::to_owned) else {
+        let Some((opened, text)) = self.pane.draft(&key) else {
             return;
         };
-        let Some(pilots) = self.pilots() else {
-            return self.fail(ndiv_mod_manager::Error::GameNotFound);
-        };
-        match pilots.set_background(&key, &text) {
+        let (opened, text) = (opened.to_owned(), text.to_owned());
+        let saved = self
+            .session
+            .lock()
+            .and_then(|s| s.set_background(&key, &opened, &text));
+        match saved {
             Ok(()) => {
                 self.pane.discard_draft(&key);
                 self.note(text::saved_background(&key));
+            }
+            Err(e @ ndiv_mod_manager::Error::ChangedOnDisk { .. }) => {
+                self.fail(format!("{e}\n{}", text::read_again()));
+                self.refresh_pilots();
+                return self.pane.rebase_draft(&key);
             }
             Err(e) => self.fail(e),
         }
         self.refresh_pilots();
     }
 
-    fn backups(&self) -> Backups {
-        Backups::new(&self.paths.edit_backups)
-    }
-
     fn sync_editor(&mut self) {
-        let backups = self.backups();
+        let backups = self.session.backups();
         self.editor.sync(&self.mods, &backups);
     }
 
@@ -999,7 +866,11 @@ impl App {
         if unsaved && !self.write_item(ItemWrite::Draft) {
             return;
         }
-        match self.backups().make_default(&item) {
+        match self
+            .session
+            .lock()
+            .and_then(|s| s.backups().make_default(&item))
+        {
             Ok(()) => {
                 self.editor.clear_history(&item);
                 self.note(text::defaults_overwritten(item.id()));
@@ -1012,10 +883,6 @@ impl App {
     /// Returns whether it was written.
     fn write_item(&mut self, what: ItemWrite) -> bool {
         self.errors.clear();
-        if self.game_running() {
-            self.fail(text::close_before_mod());
-            return false;
-        }
         let Some(item) = self.editor.selected.clone() else {
             return false;
         };
@@ -1041,15 +908,11 @@ impl App {
             ItemWrite::Draft => self.editor.author_draft(&item.mod_id).map(str::to_owned),
             ItemWrite::Original => None,
         };
-        let written = if write_file {
-            self.backups().save(m, &item, &opened, &new, &sounds)
-        } else {
-            Ok(())
-        };
-        let written = written.and_then(|()| match &author {
-            Some(author) => self.backups().set_author(m, author.trim()),
-            None => Ok(()),
-        });
+        let file = write_file.then_some((opened.as_slice(), new.as_slice(), &sounds));
+        let written = self
+            .session
+            .lock()
+            .and_then(|s| s.write_item(m, &item, file, author.as_deref()));
         let done = written.is_ok();
         match written {
             Ok(()) => {
@@ -1135,7 +998,7 @@ impl App {
             return self.fail(text::not_in_folder_now(&item.mod_id));
         };
         let name = open.doc.sound(key).unwrap_or_default().to_owned();
-        let game_dir = self.config.game_dir.as_deref();
+        let game_dir = self.session.config.game_dir.as_deref();
         let max_megabytes = self.limits.as_ref().map(|l| l.sound_megabytes);
         let played = equipment::sound_bytes(m, &name, &open.sounds, game_dir, max_megabytes)
             .map_err(|e| e.to_string())
@@ -1148,24 +1011,21 @@ impl App {
     }
 
     fn set_mods(&mut self, ids: Vec<String>, on: bool) {
-        let asked: BTreeSet<String> = ids.into_iter().collect();
-        let mods: Vec<&ModManifest> = self.mods.iter().map(|m| &m.manifest).collect();
-        let mut also = if on {
-            &requires::needs_of(&mods, &asked) - &self.mods_put_in_game()
-        } else {
-            requires::dependents_of(&mods, &asked)
+        let ticked = self
+            .session
+            .lock()
+            .map(|mut s| s.set_mods(&self.mods, &self.deployed, ids, on));
+        let ticked = match ticked {
+            Ok(Some(ticked)) => ticked,
+            Ok(None) => return,
+            Err(e) => return self.fail(e),
         };
-        also.retain(|id| self.enabled().contains(id) != on);
-        let Some(profiles) = &mut self.profiles else {
-            return;
-        };
-        for id in asked.iter().chain(&also) {
-            profiles.set(id, on);
+        if let Err(e) = ticked.saved {
+            self.fail(e);
         }
-        self.save_profiles();
         self.refresh();
-        if !also.is_empty() {
-            let ids = also.into_iter().collect::<Vec<_>>().join(", ");
+        if !ticked.also.is_empty() {
+            let ids = ticked.also.join(", ");
             self.note(if on {
                 text::also_ticked(&ids)
             } else {
@@ -1175,44 +1035,29 @@ impl App {
     }
 
     /// Every installed version of a mod, highest first.
-    fn installed(&self, id: &str) -> Vec<StoreMod> {
-        self.versions.get(id).cloned().unwrap_or_else(|| {
-            let only = self.mods.iter().filter(|m| m.manifest.id == id);
-            only.cloned().collect()
-        })
+    fn installed(&self, id: &str) -> &[StoreMod] {
+        store::installed(&self.mods, &self.versions, id)
     }
 
     /// Puts one version of a mod in use. The game gets it the next time the mods are linked.
     fn use_version(&mut self, id: String, version: String) {
-        self.config.mod_versions.insert(id, version);
-        self.save_config();
+        self.change_config(|config| {
+            config.mod_versions.insert(id, version);
+        });
         self.refresh();
     }
 
     fn set_pilots(&mut self, names: &[String], on: bool) {
         self.errors.clear();
         self.restore_links();
-        if self.game_running() {
-            return self.fail(text::close_before_pilots());
-        }
-        let Some(pilots) = self.pilots() else {
-            return self.fail(ndiv_mod_manager::Error::GameNotFound);
+        let outcome = match self.session.lock().and_then(|s| s.set_pilots(names, on)) {
+            Ok(outcome) => outcome,
+            Err(e) => return self.fail(e),
         };
-        // Only those not already there: switching on a pilot the game added would fail.
-        let changing: Vec<String> = self
-            .pilot_list
-            .iter()
-            .filter(|p| (p.state != PilotState::Off) != on && names.contains(&p.name))
-            .map(|p| p.name.clone())
-            .collect();
-        let mut done = Vec::new();
-        for name in changing {
-            match pilots.set(&name, on) {
-                Ok(()) => done.push(name),
-                Err(e) => self.fail(e),
-            }
+        for e in &outcome.errors {
+            self.fail(e);
         }
-        match done.as_slice() {
+        match outcome.done.as_slice() {
             [] => {}
             [one] if on => self.note(text::pilot_in(one)),
             [one] => self.note(text::pilot_out(one)),
@@ -1225,7 +1070,7 @@ impl App {
     /// Opens the delete dialog for these mod entry names, pilot or user file keys.
     fn ask_delete(&mut self, tab: Tab, keys: Vec<String>) {
         self.errors.clear();
-        if self.game_running() {
+        if self.session.game_running() {
             return self.fail(text::close_before_delete());
         }
         let mut items = Vec::new();
@@ -1238,7 +1083,7 @@ impl App {
                         items.push(DeleteItem {
                             key: m.manifest.id.clone(),
                             name: m.manifest.name.clone(),
-                            paths: versions.into_iter().map(|v| v.path).collect(),
+                            paths: versions.iter().map(|v| v.path.clone()).collect(),
                         });
                     }
                 }
@@ -1253,7 +1098,7 @@ impl App {
                     .cloned()
                     .collect();
                 for file in listed {
-                    let Some(files) = self.dropbox_at(file.place) else {
+                    let Some(files) = self.session.dropbox_at(file.place) else {
                         return self.fail(ndiv_mod_manager::Error::GameNotFound);
                     };
                     match files.files(&file.name) {
@@ -1270,7 +1115,7 @@ impl App {
                 }
             }
             Tab::Pilots => {
-                let Some(pilots) = self.pilots() else {
+                let Some(pilots) = self.session.pilots() else {
                     return self.fail(ndiv_mod_manager::Error::GameNotFound);
                 };
                 let listed: Vec<String> = self
@@ -1303,19 +1148,19 @@ impl App {
     /// Opens the delete dialog for one version of a mod.
     fn ask_delete_version(&mut self, id: &str, path: &Path) {
         self.errors.clear();
-        if self.game_running() {
+        if self.session.game_running() {
             return self.fail(text::close_before_delete());
         }
-        let Some(m) = self.installed(id).into_iter().find(|m| m.path == path) else {
+        let Some(m) = self.installed(id).iter().find(|m| m.path == path) else {
             return;
         };
         self.pending_delete = Some(PendingDelete {
             tab: Tab::Mods,
             file_kind: None,
             items: vec![DeleteItem {
-                key: m.manifest.id,
+                key: m.manifest.id.clone(),
                 name: format!("{} {}", m.manifest.name, m.manifest.version),
-                paths: vec![m.path],
+                paths: vec![m.path.clone()],
             }],
         });
     }
@@ -1327,9 +1172,6 @@ impl App {
         };
         self.errors.clear();
         self.restore_links();
-        if self.game_running() {
-            return self.fail(text::close_before_delete());
-        }
         match pending.tab {
             Tab::Mods => self.delete_mods(&pending.items),
             Tab::Pilots => self.delete_pilots(&pending.items),
@@ -1338,147 +1180,92 @@ impl App {
         }
     }
 
-    /// Deletes the versions whose paths the items have. What the manager keeps about a mod goes
-    /// with its last version.
+    /// Deletes the versions whose paths the items have.
     fn delete_mods(&mut self, items: &[DeleteItem]) {
-        let targets: Vec<(Vec<StoreMod>, Vec<StoreMod>)> = items
+        let targets: Vec<StoreMod> = items
             .iter()
-            .map(|item| {
-                let versions = self.installed(&item.key).into_iter();
-                versions.partition(|m| item.paths.contains(&m.path))
+            .flat_map(|item| {
+                let versions = self.installed(&item.key).iter();
+                versions.filter(|m| item.paths.contains(&m.path))
             })
+            .cloned()
             .collect();
-        // Out of the game first: a hard link or a copy would outlive the mod.
-        let mut kept = BTreeSet::new();
-        if let Some(dep) = self.deployment() {
-            let mut names = BTreeSet::new();
-            for (going, staying) in &targets {
-                if staying.is_empty() {
-                    names.extend(going.iter().map(StoreMod::entry_name));
-                    continue;
-                }
-                // The versions share a name in the game, so go by which one is linked.
-                let paths: Vec<&Path> = going.iter().map(|m| m.path.as_path()).collect();
-                match dep.made_from(&paths) {
-                    Ok(linked) => names.extend(linked),
-                    Err(e) => return self.fail(e),
-                }
-            }
-            match dep.unlink(&names) {
-                Ok(report) => {
-                    for (name, why) in report.refused.into_iter().chain(report.failed) {
-                        self.fail(text::mod_not_deleted(&name, &why));
-                        kept.insert(game::entry_id(&name).to_owned());
-                    }
-                }
-                Err(e) => return self.fail(e),
-            }
+        let report = match self
+            .session
+            .lock()
+            .and_then(|mut s| s.delete_mods(&targets))
+        {
+            Ok(report) => report,
+            Err(e) => return self.fail(e),
+        };
+        for (name, why) in &report.kept {
+            self.fail(text::mod_not_deleted(name, why));
         }
-        let mut mods = 0;
-        let mut versions = Vec::new();
-        let mut choice_gone = false;
-        for (going, staying) in targets {
-            let mut left = staying.len();
-            let mut gone = Vec::new();
-            for m in going {
-                if kept.contains(&m.manifest.id) {
-                    continue;
-                }
-                if let Err(e) = self.store.delete(&m) {
-                    self.fail(e);
-                    left += 1;
-                    continue;
-                }
-                log::info!("deleted {}", m.path.display());
-                gone.push(m);
-            }
-            let Some(id) = gone.first().map(|m| m.manifest.id.clone()) else {
-                continue;
-            };
-            let chosen = self.config.mod_versions.get(&id);
-            if chosen.is_some_and(|v| left < 2 || gone.iter().any(|m| m.is_version(v))) {
-                self.config.mod_versions.remove(&id);
-                choice_gone = true;
-            }
-            if left > 0 {
-                versions.extend(gone.into_iter().map(|m| m.manifest));
-                continue;
-            }
-            mods += 1;
-            if let Some(profiles) = &mut self.profiles {
-                profiles.forget_mod(&id);
-            }
-            self.waiting.remove(&id);
-            self.editor.forget_mod(&id);
-            if let Some(added) = &mut self.added {
-                added.mods.remove(&id);
-            }
+        for e in &report.errors {
+            self.fail(e);
         }
-        if choice_gone {
-            self.save_config();
+        for id in &report.ids {
+            self.waiting.remove(id);
+            self.editor.forget_mod(id);
         }
-        self.save_profiles();
-        self.save_added();
         self.refresh();
-        for m in versions {
+        for m in &report.versions {
             self.note(text::deleted_version(&m.name, &m.version));
         }
-        if mods > 0 {
-            let s = if mods == 1 { "" } else { "s" };
-            self.note(text::deleted_mods(mods, s));
+        let deleted = report.ids.len();
+        if deleted > 0 {
+            let s = if deleted == 1 { "" } else { "s" };
+            self.note(text::deleted_mods(deleted, s));
         }
     }
 
     fn delete_pilots(&mut self, items: &[DeleteItem]) {
-        let Some(pilots) = self.pilots() else {
-            return self.fail(ndiv_mod_manager::Error::GameNotFound);
+        let names: Vec<String> = items.iter().map(|i| i.name.clone()).collect();
+        let outcome = match self
+            .session
+            .lock()
+            .and_then(|mut s| s.delete_pilots(&names))
+        {
+            Ok(outcome) => outcome,
+            Err(e) => return self.fail(e),
         };
-        let mut deleted = 0;
-        for item in items {
-            if let Err(e) = pilots.delete(&item.name) {
-                self.fail(e);
-                continue;
-            }
-            deleted += 1;
-            log::info!("deleted pilot {}", item.name);
-            self.pane.discard_draft(&item.key);
-            if let Some(added) = &mut self.added {
-                added.pilots.remove(&item.key);
-            }
+        for e in &outcome.errors {
+            self.fail(e);
         }
-        self.save_added();
+        for name in &outcome.done {
+            self.pane.discard_draft(&name.to_lowercase());
+        }
         self.refresh_pilots();
+        let deleted = outcome.done.len();
         if deleted > 0 {
             let s = if deleted == 1 { "" } else { "s" };
             self.note(text::deleted_pilots(deleted, s));
         }
     }
 
-    fn save_added(&mut self) {
-        if let Some(added) = &self.added
-            && let Err(e) = config::save(&self.paths.added, added)
-        {
-            self.fail(e);
-        }
-    }
-
     fn set_pilots_source(&mut self, source: Option<PathBuf>) {
-        let game_pilots = self.config.game_dir.as_deref().map(game::pilots_dir);
+        let game_pilots = self
+            .session
+            .config
+            .game_dir
+            .as_deref()
+            .map(game::pilots_dir);
         if source.is_some() && source == game_pilots {
             return self.fail(text::games_own_folder());
         }
-        self.config.pilots_source = source;
-        self.save_config();
+        self.change_config(|config| config.pilots_source = source);
         self.refresh_pilots();
     }
 
     fn read_game_version(&mut self) {
         self.game_version = self
+            .session
             .config
             .game_dir
             .as_deref()
             .and_then(game::installed_version);
         self.limits = self
+            .session
             .config
             .game_dir
             .as_deref()
@@ -1491,20 +1278,9 @@ impl App {
         }
     }
 
-    /// The journal's entries that are still in the game's mods folder.
     fn try_refresh_deployed(&mut self) -> ndiv_mod_manager::Result<()> {
         self.deployed.clear();
-        let Some(dep) = self.deployment() else {
-            return Ok(());
-        };
-        // A presence check only: verifying a copied mod would hash it on every tick.
-        self.deployed = dep
-            .load_journal()?
-            .entries
-            .into_iter()
-            .filter(|(n, _)| std::fs::symlink_metadata(dep.mods_dir.join(n)).is_ok())
-            .map(|(n, e)| (n, e.kind))
-            .collect();
+        self.deployed = self.session.deployed()?;
         Ok(())
     }
 
@@ -1521,31 +1297,26 @@ impl App {
         }
         self.tab = if is_model { Tab::Pilots } else { Tab::Mods };
         if is_model {
-            match self.pilots().map(|p| p.add(path)) {
-                Some(Ok(name)) => self.note(text::added_pilot(&name)),
-                Some(Err(e)) => self.fail(e),
-                None => self.fail(ndiv_mod_manager::Error::GameNotFound),
+            let added = self.session.lock().and_then(|s| {
+                let pilots = s.pilots().ok_or(ndiv_mod_manager::Error::GameNotFound)?;
+                pilots.add(path)
+            });
+            match added {
+                Ok(name) => self.note(text::added_pilot(&name)),
+                Err(e) => self.fail(e),
             }
             return self.refresh_pilots();
         }
-        match self.store.add(path) {
-            Ok(m) => {
-                self.messages.push(text::added_mod(&m.manifest.name));
-                log::info!("added {}", m.manifest.id);
-                self.refresh();
-                // The only version is not a choice, or an update put there by hand would not be
-                // used.
-                if self.versions.contains_key(&m.manifest.id) {
-                    self.use_version(m.manifest.id, m.manifest.version);
-                } else if self.config.mod_versions.remove(&m.manifest.id).is_some() {
-                    self.save_config();
+        match self.session.lock().and_then(|mut s| s.add_mod(path)) {
+            Ok(AddedMod { added, saved }) => {
+                self.messages.push(text::added_mod(&added.manifest.name));
+                if let Err(e) = saved {
+                    self.fail(e);
                 }
             }
-            Err(e) => {
-                self.fail(e);
-                self.refresh();
-            }
+            Err(e) => self.fail(e),
         }
+        self.refresh();
     }
 
     fn note(&mut self, message: String) {
@@ -1556,23 +1327,11 @@ impl App {
         }
     }
 
-    fn game_running(&self) -> bool {
-        self.config.game_dir.as_deref().is_some_and(|dir| {
-            game::is_running(dir, game::running_exes().iter().map(PathBuf::as_path))
-        })
-    }
-
     /// recover -> plan -> apply, the same for Launch and for a finished build.
     fn sync_now(&mut self) -> bool {
-        let Some(dep) = self.deployment() else {
-            self.fail(ndiv_mod_manager::Error::GameNotFound);
-            return false;
-        };
-        if self.profiles.is_none() {
-            self.fail(text::profiles_not_read());
-            return false;
-        }
-        match dep.sync_enabled(&self.mods, self.enabled()) {
+        // Read under the lock, so that a version another process has just chosen is linked.
+        let synced = self.session.lock().and_then(|s| s.sync(&s.scan()?.mods));
+        match synced {
             Ok(report) => {
                 self.waiting.clear();
                 for n in &report.rolled_back {
@@ -1599,8 +1358,8 @@ impl App {
 
     /// Launches straight away, or asks first when unsaved edits would be left out.
     fn ask_launch(&mut self) {
-        if self.game_running() {
-            return self.fail(text::running_no_launch());
+        if let Err(e) = self.session.refuse_launch_while_running() {
+            return self.fail(e);
         }
         if self.editor.has_unsaved() || self.pane.has_unsaved() {
             self.pending_launch = true;
@@ -1611,13 +1370,13 @@ impl App {
 
     fn launch(&mut self) {
         self.messages.clear();
-        if self.game_running() {
-            return self.fail(text::running_no_launch());
+        if let Err(e) = self.session.refuse_launch_while_running() {
+            return self.fail(e);
         }
         if !self.sync_now() {
             return;
         }
-        if let Some(dir) = self.config.game_dir.clone() {
+        if let Some(dir) = self.session.config.game_dir.clone() {
             match game::launch(&dir) {
                 Ok(()) => self.note(text::game_started().into()),
                 Err(e) => self.fail(e),
@@ -1633,7 +1392,8 @@ impl App {
     fn restart_watch(&mut self) {
         self.watcher = None;
         let Some(ctx) = self.ctx.clone() else { return };
-        let root = self.store.root().to_path_buf();
+        let root = self.session.store.root().to_path_buf();
+        self.watched = Some(root.clone());
         if let Err(e) = std::fs::create_dir_all(&root) {
             return self.fail(format!("{}: {e}", root.display()));
         }
@@ -1645,6 +1405,35 @@ impl App {
         }
     }
 
+    /// Reads and shows what another process, such as the command line, has changed.
+    fn follow_outside_changes(&mut self, ctx: &egui::Context) {
+        if self.session.changed_on_disk() {
+            let read = self.session.lock().map(drop);
+            if let Err(e) = read {
+                self.note_once(e.to_string());
+            }
+        }
+        if !self.session.take_reloaded() {
+            return;
+        }
+        // Installing fonts reads large files, so only a changed language does it.
+        let lang = self.session.config.language.lang();
+        if lang != text::lang() {
+            text::set_lang(lang);
+            ui::fonts::install(ctx, lang);
+        }
+        ui::theme::apply(ctx, self.session.config.theme);
+        self.read_game_version();
+        if let Some(profiles) = &self.session.profiles {
+            self.waiting.retain(|id| profiles.enabled().contains(id));
+        }
+        if self.watched.as_deref() != Some(self.session.store.root()) {
+            self.editor = ui::EditorPane::default();
+            self.restart_watch();
+        }
+        self.refresh();
+    }
+
     fn on_ready(&mut self, ready: Vec<ReadyMod>) {
         let known: BTreeSet<String> = self.mods.iter().map(|m| m.manifest.id.clone()).collect();
         self.refresh();
@@ -1654,7 +1443,7 @@ impl App {
             if !known.contains(&r.id) {
                 self.note(text::new_mod(&r.id));
             }
-            if self.enabled().contains(&r.id) {
+            if self.session.enabled().contains(&r.id) {
                 deploy_now = true;
                 self.waiting.insert(r.id);
             }
@@ -1667,10 +1456,10 @@ impl App {
     /// Deploys waiting builds and switches on waiting songs unless the game is running.
     fn try_auto_sync(&mut self) {
         self.last_poll = Instant::now();
-        self.running = self.game_running();
+        self.running = self.session.game_running();
         self.restore_links_unless(self.running);
         self.try_switch_pending_music();
-        if self.waiting.is_empty() || self.config.game_dir.is_none() {
+        if self.waiting.is_empty() || self.session.config.game_dir.is_none() {
             return;
         }
         if self.running {
@@ -1684,17 +1473,28 @@ impl App {
     }
 
     fn act(&mut self, action: Action, ctx: &egui::Context) {
+        // So that the click acts on what is on disk, not on lists read before someone else wrote.
+        self.follow_outside_changes(ctx);
         match action {
             Action::SetMods(ids, on) => self.set_mods(ids, on),
             Action::SelectProfile(name) => self.select_profile(&name),
-            Action::AskProfile(dialog) => self.profile_dialog = Some(dialog),
+            Action::AskProfile(dialog) => {
+                self.profile_dialog_for = self
+                    .session
+                    .profiles
+                    .as_ref()
+                    .map_or_else(Default::default, |p| p.active().to_owned());
+                self.profile_dialog = Some(dialog);
+            }
             Action::ConfirmProfile => self.confirm_profile(),
             Action::CancelProfile => self.profile_dialog = None,
             Action::ShowTab(tab) => self.tab = tab,
             Action::Refresh => self.refresh_all(),
             Action::PickGameDir => self.pick_game_dir(),
             Action::PickModsSource => {
-                if let Some(dir) = pick_folder(text::mods_folder_hover(), Some(self.store.root())) {
+                if let Some(dir) =
+                    pick_folder(text::mods_folder_hover(), Some(self.session.store.root()))
+                {
                     self.set_mods_source(Some(dir));
                 }
             }
@@ -1727,7 +1527,7 @@ impl App {
             Action::EditMod(id) => {
                 self.model_window.finish_drag(&mut self.editor);
                 self.model_window.stop_tool();
-                let backups = self.backups();
+                let backups = self.session.backups();
                 self.editor.show_mod(&id, &self.mods, &backups);
                 self.tab = Tab::Editor;
                 if let Some(item) = self.editor.selected.clone() {
@@ -1737,7 +1537,7 @@ impl App {
             Action::SelectItem(item) => {
                 self.model_window.finish_drag(&mut self.editor);
                 self.model_window.stop_tool();
-                let backups = self.backups();
+                let backups = self.session.backups();
                 self.editor.select(item.clone(), &self.mods, &backups);
                 self.follow_editor_item(&item);
             }
@@ -1758,8 +1558,7 @@ impl App {
             Action::PlaySound(key) => self.play_sound(key),
             Action::StopSound => self.player.stop(),
             Action::SetRpm(rpm) => {
-                self.config.rpm = rpm;
-                self.save_config();
+                self.change_config(|config| config.rpm = rpm);
             }
             Action::AskRestore => self.pending_confirm = Some(Confirm::Restore),
             Action::AskOverwrite => self.pending_confirm = Some(Confirm::Overwrite),
@@ -1798,7 +1597,7 @@ impl App {
             Action::PickPilotsSource => {
                 if let Some(dir) = pick_folder(
                     text::choose_pilots_dialog(),
-                    Some(&self.config.pilots_dir(&self.paths)),
+                    Some(&self.session.config.pilots_dir(&self.session.paths)),
                 ) {
                     self.set_pilots_source(Some(dir));
                 }
@@ -1809,7 +1608,7 @@ impl App {
             Action::PickDropboxSource => {
                 if let Some(dir) = pick_folder(
                     text::choose_dropbox_dialog(),
-                    Some(&self.config.user_dropbox_dir(&self.paths)),
+                    Some(&self.session.config.user_dropbox_dir(&self.session.paths)),
                 ) {
                     self.set_user_dropbox_source(Some(dir));
                 }
@@ -1825,13 +1624,11 @@ impl App {
             }
             Action::CancelLaunch => self.pending_launch = false,
             Action::SetTheme(choice) => {
-                self.config.theme = choice;
-                self.save_config();
+                self.change_config(|config| config.theme = choice);
                 ui::theme::apply(ctx, choice);
             }
             Action::SetLanguage(choice) => {
-                self.config.language = choice;
-                self.save_config();
+                self.change_config(|config| config.language = choice);
                 text::set_lang(choice.lang());
                 ui::fonts::install(ctx, text::lang());
                 // What has already been said stays in the old language, so drop it and read
@@ -1844,9 +1641,10 @@ impl App {
             Action::ExternalInstallNext => {
                 if self.external_install_step < 3 {
                     self.external_install_step += 1;
-                } else if let Some(dir) = self.config.game_dir.clone() {
-                    self.config.external_install_acknowledged_for = Some(dir);
-                    self.save_config();
+                } else if let Some(dir) = self.session.config.game_dir.clone() {
+                    self.change_config(|config| {
+                        config.external_install_acknowledged_for = Some(dir);
+                    });
                     self.external_install_notice = false;
                     self.external_install_step = 0;
                 }
@@ -1857,16 +1655,16 @@ impl App {
                 self.version_presses = 0;
             }
             Action::PressVersion => {
-                if !self.config.mod_editor {
+                if !self.session.config.mod_editor {
                     self.version_presses = (self.version_presses + 1).min(UNLOCK_PRESSES);
                 }
             }
             Action::EnableModEditor => {
-                self.config.mod_editor = true;
                 self.version_presses = 0;
-                self.save_config();
+                self.change_config(|config| config.mod_editor = true);
             }
             Action::CancelModEditor => self.version_presses = 0,
+            Action::SetAgentAccess(on) => self.set_agent_access(on),
             Action::OpenConflicts => {
                 // The order may have been changed in the game since the last refresh.
                 self.refresh_load_order();
@@ -1877,23 +1675,21 @@ impl App {
     }
 
     fn set_mods_source(&mut self, source: Option<PathBuf>) {
-        self.config.mods_source = source;
-        self.save_config();
-        self.store = Store::new(self.config.store_dir(&self.paths));
+        self.change_config(|config| config.mods_source = source);
+        self.session.store = Store::new(self.session.config.store_dir(&self.session.paths));
         self.editor = ui::EditorPane::default();
         self.refresh();
         self.restart_watch();
-        self.note(text::mods_folder_now(&self.store.root().display()));
+        self.note(text::mods_folder_now(&self.session.store.root().display()));
     }
     fn pick_game_dir(&mut self) {
-        let current = self.config.game_dir.as_deref();
+        let current = self.session.config.game_dir.as_deref();
         let Some(dir) = pick_folder(text::choose_game_dialog(), current) else {
             return;
         };
         if game::is_game_dir(&dir) {
-            self.config.game_dir = Some(dir);
             self.external_install_step = 0;
-            self.save_config();
+            self.change_config(|config| config.game_dir = Some(dir));
             self.recover();
             self.restore_links();
             self.read_game_version();
@@ -1937,23 +1733,23 @@ impl App {
     }
 
     fn item_contact_sheet(&mut self, item: ItemRef, ctx: &egui::Context) {
-        let backups = self.backups();
+        let backups = self.session.backups();
         self.editor.select(item.clone(), &self.mods, &backups);
-        let source =
-            match self
-                .editor
-                .model_source(&item, &self.mods, self.config.game_dir.as_deref())
-            {
-                Ok(Some(source)) => source,
-                Ok(None) => {
-                    self.fail(text::no_model_file());
-                    return;
-                }
-                Err(e) => {
-                    self.fail(e);
-                    return;
-                }
-            };
+        let source = match self.editor.model_source(
+            &item,
+            &self.mods,
+            self.session.config.game_dir.as_deref(),
+        ) {
+            Ok(Some(source)) => source,
+            Ok(None) => {
+                self.fail(text::no_model_file());
+                return;
+            }
+            Err(e) => {
+                self.fail(e);
+                return;
+            }
+        };
         let label = self.editor.item_name(&item).to_owned();
         self.sheets
             .generate(&SheetKey::item(&item), &label, source, ctx);
@@ -2020,6 +1816,7 @@ impl eframe::App for App {
             }
         }
         if self.last_poll.elapsed() >= WAIT_POLL {
+            self.follow_outside_changes(ui.ctx());
             self.try_auto_sync();
             self.refresh_pilots();
             self.refresh_user_files();
@@ -2071,6 +1868,9 @@ impl eframe::App for App {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use ndiv_mod_manager::config;
+    use ndiv_mod_manager::dropbox::FileState;
+    use ndiv_mod_manager::pilots::PilotState;
 
     fn write(path: &Path, bytes: &[u8]) {
         std::fs::create_dir_all(path.parent().unwrap()).unwrap();
@@ -2086,13 +1886,13 @@ mod tests {
             write(&paths.store.join(id).join("mod.json"), json.as_bytes());
         }
         let mut app = App::new(paths, dir);
-        app.config.game_dir = Some(dir.join("game"));
+        app.session.config.game_dir = Some(dir.join("game"));
         app.refresh();
         app
     }
 
     fn on(app: &App) -> Vec<&str> {
-        app.enabled().iter().map(String::as_str).collect()
+        app.session.enabled().iter().map(String::as_str).collect()
     }
 
     #[test]
@@ -2111,11 +1911,41 @@ mod tests {
         press(&mut app, 9);
         assert_eq!(app.version_presses, UNLOCK_PRESSES);
         app.act(Action::CancelModEditor, &ctx);
-        assert!(!app.config.mod_editor);
+        assert!(!app.session.config.mod_editor);
         press(&mut app, 7);
         app.act(Action::EnableModEditor, &ctx);
-        let saved = config::load::<Config>(&app.paths.config).unwrap();
+        let saved = config::load::<Config>(&app.session.paths.config).unwrap();
         assert!(saved.mod_editor);
+    }
+
+    #[test]
+    fn agent_access_needs_the_mod_editor_and_is_for_one_game_folder() {
+        let tmp = tempfile::tempdir().unwrap();
+        let mut app = app_with_mods(tmp.path(), &[]);
+        let name = tmp.path().file_name().unwrap().to_string_lossy();
+        let key = format!(r"Software\NDIVModManagerTest\{name}");
+        app.agent_access = Access::at(&key);
+        let ctx = egui::Context::default();
+
+        app.act(Action::SetAgentAccess(true), &ctx);
+        assert!(!app.agents_allowed(), "the Mod Editor is not unlocked");
+        app.session.config.mod_editor = true;
+        app.act(Action::SetAgentAccess(true), &ctx);
+        assert!(app.agents_allowed());
+
+        let game = app
+            .session
+            .config
+            .game_dir
+            .replace(tmp.path().join("other"));
+        assert!(!app.agents_allowed(), "another game folder");
+        app.session.config.game_dir = game;
+        app.act(Action::SetAgentAccess(false), &ctx);
+        assert!(!app.agents_allowed());
+
+        winreg::RegKey::predef(winreg::enums::HKEY_CURRENT_USER)
+            .delete_subkey_all(key)
+            .unwrap();
     }
 
     #[test]
@@ -2190,13 +2020,13 @@ mod tests {
         let tmp = tempfile::tempdir().unwrap();
         let dir = tmp.path();
         let mut app = app_with_links(dir);
-        app.config.game_dir = Some(dir.join("new"));
+        app.session.config.game_dir = Some(dir.join("new"));
         app.restore_links();
         assert_eq!(in_new(dir), (true, true), "{:?}", app.errors);
         assert_eq!(states(&app), (PilotState::Linked, FileState::Linked));
         assert_eq!(app.messages.last(), Some(&text::links_restored(1, 1)));
         // And back again, where the old links still are.
-        app.config.game_dir = Some(dir.join("game"));
+        app.session.config.game_dir = Some(dir.join("game"));
         app.restore_links();
         assert!(app.errors.is_empty(), "{:?}", app.errors);
         assert_eq!(states(&app), (PilotState::Linked, FileState::Linked));
@@ -2207,11 +2037,11 @@ mod tests {
         let tmp = tempfile::tempdir().unwrap();
         let dir = tmp.path();
         let mut app = app_with_links(dir);
-        app.config.game_dir = Some(dir.join("new"));
+        app.session.config.game_dir = Some(dir.join("new"));
         app.restore_links_unless(true);
         assert_eq!(in_new(dir), (false, false));
         assert_eq!(app.messages.last(), Some(&text::restore_waiting(1, 1)));
-        app.save_config();
+        app.change_config(|_| {});
         let app = App::new(AppPaths::in_dir(dir), &dir.join("new"));
         assert_eq!(in_new(dir), (true, true), "{:?}", app.errors);
     }
@@ -2223,7 +2053,7 @@ mod tests {
         let mut app = app_with_links(dir);
         let theirs = game::translations_dir(&dir.join("new")).join("el.po");
         write(&theirs, b"theirs");
-        app.config.game_dir = Some(dir.join("new"));
+        app.session.config.game_dir = Some(dir.join("new"));
         app.restore_links();
         assert_eq!(std::fs::read(&theirs).unwrap(), b"theirs");
         assert_eq!(app.errors, [text::not_restored("el.po")]);
@@ -2243,13 +2073,33 @@ mod tests {
     }
 
     #[test]
+    fn a_tick_from_another_process_is_shown_and_kept_by_the_next_one() {
+        let tmp = tempfile::tempdir().unwrap();
+        let mut app = app_with_mods(tmp.path(), &[("one", "[]"), ("two", "[]")]);
+        app.change_config(|_| {});
+        let (mut other, errors) = Session::open(AppPaths::in_dir(tmp.path()), tmp.path());
+        assert!(errors.is_empty(), "{errors:?}");
+        let mods = other.store.scan().unwrap().mods;
+        other
+            .lock()
+            .unwrap()
+            .set_mods(&mods, &[], vec!["one".into()], true);
+        app.follow_outside_changes(&egui::Context::default());
+        assert_eq!(on(&app), ["one"]);
+        app.set_mods(vec!["two".into()], true);
+        assert_eq!(on(&app), ["one", "two"]);
+        other.lock().unwrap();
+        assert_eq!(other.enabled().len(), 2);
+    }
+
+    #[test]
     fn what_cannot_be_reached_is_restored_once_it_is_back() {
         let tmp = tempfile::tempdir().unwrap();
         let dir = tmp.path();
         let mut app = app_with_links(dir);
         std::fs::rename(dir.join("custom_pilots"), dir.join("away")).unwrap();
         std::fs::rename(dir.join("user_dropbox/el.po"), dir.join("away.po")).unwrap();
-        app.config.game_dir = Some(dir.join("new"));
+        app.session.config.game_dir = Some(dir.join("new"));
         app.restore_links();
         assert_eq!(app.messages.last(), Some(&text::restore_unreachable(1, 1)));
         // Another tick in the meantime must not drop what is still to be restored.
@@ -2260,7 +2110,7 @@ mod tests {
         std::fs::rename(dir.join("away.po"), dir.join("user_dropbox/el.po")).unwrap();
         app.restore_links();
         assert_eq!(in_new(dir), (true, true), "{:?}", app.errors);
-        assert_eq!(app.config.linked_game_dir, Some(dir.join("new")));
+        assert_eq!(app.session.config.linked_game_dir, Some(dir.join("new")));
     }
 
     /// Writes version `version` of the mod `id` to `dir`, as a folder mod.
@@ -2280,7 +2130,7 @@ mod tests {
 
     /// Drops version `version` of the mod `a` on the window.
     fn drop_version(app: &mut App, version: &str) {
-        let from = app.exe_dir.join("dropped").join(version).join("a");
+        let from = app.session.exe_dir.join("dropped").join(version).join("a");
         write_version(&from, "a", version);
         app.add_dropped(&from);
     }
@@ -2362,15 +2212,15 @@ mod tests {
     fn a_version_put_there_by_hand_is_used_only_when_none_was_chosen() {
         let tmp = tempfile::tempdir().unwrap();
         let mut app = app_with_versions(tmp.path(), &["0.1.0"]);
-        write_version(&app.paths.store.join("by hand"), "a", "0.2.0");
+        write_version(&app.session.paths.store.join("by hand"), "a", "0.2.0");
         app.refresh();
         assert_eq!(in_use(&app, "a"), "0.2.0");
         app.use_version("a".into(), "0.1.0".into());
-        write_version(&app.paths.store.join("newer"), "a", "0.3.0");
+        write_version(&app.session.paths.store.join("newer"), "a", "0.3.0");
         app.refresh();
         assert_eq!(in_use(&app, "a"), "0.1.0");
         // The chosen one is gone, so the highest is used.
-        std::fs::remove_dir_all(app.paths.store.join("a")).unwrap();
+        std::fs::remove_dir_all(app.session.paths.store.join("a")).unwrap();
         app.refresh();
         assert_eq!(in_use(&app, "a"), "0.3.0");
     }
@@ -2379,14 +2229,39 @@ mod tests {
     fn a_version_that_is_installed_is_refused_and_its_file_kept() {
         let tmp = tempfile::tempdir().unwrap();
         let mut app = app_with_versions(tmp.path(), &["0.1.0"]);
-        let marker = app.paths.store.join("a/marker");
+        let marker = app.session.paths.store.join("a/marker");
         write(&marker, b"mine");
         drop_version(&mut app, "0.1.0");
         let refused = text::err_already_stored("a".into(), "0.1.0".into());
         assert_eq!(app.errors, [refused]);
         assert_eq!(std::fs::read(&marker).unwrap(), b"mine");
         assert!(installed(&app, "a").is_empty());
-        assert_eq!(std::fs::read_dir(&app.paths.store).unwrap().count(), 2);
+        assert_eq!(
+            std::fs::read_dir(&app.session.paths.store).unwrap().count(),
+            2
+        );
+    }
+
+    #[test]
+    fn a_version_chosen_by_another_process_is_linked_and_shown() {
+        let tmp = tempfile::tempdir().unwrap();
+        let dir = tmp.path();
+        let mut app = app_with_versions(dir, &["0.1.0", "0.2.0"]);
+        app.set_mods(vec!["a".into()], true);
+        let (mut other, errors) = Session::open(AppPaths::in_dir(dir), dir);
+        assert!(errors.is_empty(), "{errors:?}");
+        let older = dir.join("dropped/0.0.9/a");
+        write_version(&older, "a", "0.0.9");
+        assert!(other.lock().unwrap().add_mod(&older).unwrap().saved.is_ok());
+        // Before the window has read its lists again.
+        assert!(app.sync_now());
+        assert_eq!(in_game(dir), [entry("a", "0.0.9")]);
+        app.follow_outside_changes(&egui::Context::default());
+        assert_eq!(in_use(&app, "a"), "0.0.9");
+        // And the other way, over another change of its own.
+        app.use_version("a".into(), "0.2.0".into());
+        assert!(other.lock().unwrap().save_config().is_ok());
+        assert_eq!(other.scan().unwrap().mods[0].manifest.version, "0.2.0");
     }
 
     fn delete(app: &mut App, keys: &[&str]) {
@@ -2401,12 +2276,17 @@ mod tests {
         let dir = tmp.path();
         let mut app = app_with_versions(dir, &["0.1.0", "0.2.0", "0.3.0"]);
         app.set_mods(vec!["a".into(), "b".into()], true);
-        app.profiles.as_mut().unwrap().create("Second").unwrap();
+        app.session
+            .profiles
+            .as_mut()
+            .unwrap()
+            .create("Second")
+            .unwrap();
         app.set_mods(vec!["a".into()], true);
         assert!(app.sync_now());
 
         app.ask_delete(Tab::Mods, vec!["a".into()]);
-        let store = app.paths.store.clone();
+        let store = app.session.paths.store.clone();
         let asked = &app.pending_delete.as_ref().unwrap().items;
         assert_eq!(asked.len(), 1);
         assert_eq!(asked[0].name, "Mod a");
@@ -2418,8 +2298,8 @@ mod tests {
         assert!(files.iter().all(|f| !f.exists()));
         assert!(app.mods.iter().all(|m| m.manifest.id != "a"));
         assert!(in_game(dir).iter().all(|(name, _)| name != "a"));
-        assert!(!app.added.as_ref().unwrap().mods.contains_key("a"));
-        assert!(app.config.mod_versions.is_empty());
+        assert!(!app.session.added.as_ref().unwrap().mods.contains_key("a"));
+        assert!(app.session.config.mod_versions.is_empty());
         for profile in ["Second", "Default"] {
             app.select_profile(profile);
             assert!(!on(&app).contains(&"a"), "{profile}");
@@ -2430,18 +2310,22 @@ mod tests {
     fn deleting_several_mods_takes_every_version_of_each() {
         let tmp = tempfile::tempdir().unwrap();
         let mut app = app_with_versions(tmp.path(), &["0.1.0", "0.2.0"]);
-        write_version(&app.paths.store.join("b2"), "b", "2");
+        write_version(&app.session.paths.store.join("b2"), "b", "2");
         app.refresh();
         delete(&mut app, &["a", "b"]);
         assert!(app.errors.is_empty(), "{:?}", app.errors);
-        assert_eq!(std::fs::read_dir(&app.paths.store).unwrap().count(), 0);
+        assert_eq!(
+            std::fs::read_dir(&app.session.paths.store).unwrap().count(),
+            0
+        );
         assert_eq!(app.messages.last(), Some(&text::deleted_mods(2, "s")));
     }
 
     fn delete_version(app: &mut App, version: &str) {
-        let versions = app.installed("a");
-        let m = versions.iter().find(|m| m.is_version(version)).unwrap();
-        app.ask_delete_version("a", &m.path);
+        let mut versions = app.installed("a").iter();
+        let m = versions.find(|m| m.is_version(version)).unwrap();
+        let path = m.path.clone();
+        app.ask_delete_version("a", &path);
         app.confirm_delete();
     }
 
@@ -2452,9 +2336,14 @@ mod tests {
         let mut app = app_with_versions(dir, &["0.1.0", "0.2.0"]);
         app.set_mods(vec!["a".into()], true);
         assert!(app.sync_now());
-        app.added.as_mut().unwrap().mods.insert("a".into(), 1);
+        app.session
+            .added
+            .as_mut()
+            .unwrap()
+            .mods
+            .insert("a".into(), 1);
 
-        let path = app.paths.store.join("a (0.2.0)");
+        let path = app.session.paths.store.join("a (0.2.0)");
         app.ask_delete_version("a", &path);
         let asked = &app.pending_delete.as_ref().unwrap().items;
         assert_eq!(asked.len(), 1);
@@ -2464,16 +2353,16 @@ mod tests {
 
         assert!(app.errors.is_empty(), "{:?}", app.errors);
         assert!(!path.exists());
-        assert!(app.paths.store.join("a/mod.json").is_file());
+        assert!(app.session.paths.store.join("a/mod.json").is_file());
         assert_eq!(in_use(&app, "a"), "0.1.0");
         assert!(app.versions.is_empty(), "no list for one version");
         assert_eq!(on(&app), ["a"]);
-        assert_eq!(app.added.as_ref().unwrap().mods["a"], 1);
+        assert_eq!(app.session.added.as_ref().unwrap().mods["a"], 1);
         assert_eq!(in_game(dir), [], "its link would have nothing behind it");
         let said = text::deleted_version("Mod a", "0.2.0");
         assert_eq!(app.messages.last(), Some(&said));
         // The choice went with it, so an update put there by hand is used.
-        let saved = config::load::<Config>(&app.paths.config).unwrap();
+        let saved = config::load::<Config>(&app.session.paths.config).unwrap();
         assert!(saved.mod_versions.is_empty());
         assert!(app.sync_now());
         assert_eq!(in_game(dir), [entry("a", "0.1.0")]);
@@ -2488,7 +2377,7 @@ mod tests {
         assert!(app.sync_now());
         delete_version(&mut app, "0.1.0");
         assert_eq!(in_game(dir), [entry("a", "0.3.0")]);
-        assert_eq!(app.config.mod_versions["a"], "0.3.0");
+        assert_eq!(app.session.config.mod_versions["a"], "0.3.0");
         // Switched, but not launched since: the game still has the one that goes.
         app.use_version("a".into(), "0.2.0".into());
         delete_version(&mut app, "0.3.0");
@@ -2502,7 +2391,7 @@ mod tests {
         let tmp = tempfile::tempdir().unwrap();
         let dir = tmp.path();
         let mut app = app_with_versions(dir, &["0.1.0"]);
-        let zip = app.paths.store.join("a-2.zip");
+        let zip = app.session.paths.store.join("a-2.zip");
         write_zip_version(&zip, "a", "0.2.0");
         app.set_mods(vec!["a".into()], true);
         assert!(app.sync_now());
@@ -2526,7 +2415,7 @@ mod tests {
     fn a_version_that_cannot_be_deleted_keeps_the_mod() {
         let tmp = tempfile::tempdir().unwrap();
         let mut app = app_with_versions(tmp.path(), &["0.1.0"]);
-        let zip = app.paths.store.join("a-2.zip");
+        let zip = app.session.paths.store.join("a-2.zip");
         write_zip_version(&zip, "a", "0.2.0");
         app.set_mods(vec!["a".into()], true);
         // Open without sharing, as a program that is still using it would.

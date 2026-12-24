@@ -14,8 +14,6 @@ mod portrait;
 mod preview;
 mod profiles;
 mod selection;
-mod sheet;
-mod sheet_canvas;
 mod sheet_queue;
 pub mod theme;
 mod versions;
@@ -47,7 +45,7 @@ pub use sheet_queue::SheetQueue;
 use theme::Palette;
 use widgets::{caps_label, paint_badge, paint_check, section_header, status_dot};
 
-pub use sheet::SheetKey;
+pub use ndiv_mod_manager::render::SheetKey;
 
 pub enum Action {
     /// Mod ids to tick or untick.
@@ -138,6 +136,8 @@ pub enum Action {
     /// The answers to the dialog that enables the Mod Editor.
     EnableModEditor,
     CancelModEditor,
+    /// Whether `ndivmm-cli` may be used here.
+    SetAgentAccess(bool),
     /// The popup that shows what each conflict overwrites.
     OpenConflicts,
     CloseConflicts,
@@ -238,7 +238,7 @@ fn top_bar(app: &App, root: &mut egui::Ui, actions: &mut Vec<Action>) {
         .frame(frame)
         .show(root, |ui| {
             ui.horizontal(|ui| {
-                match &app.config.game_dir {
+                match &app.session.config.game_dir {
                     Some(dir) => {
                         let version = app
                             .game_version
@@ -272,7 +272,7 @@ fn top_bar(app: &App, root: &mut egui::Ui, actions: &mut Vec<Action>) {
                     .filter(|l| l.state != FileState::Off)
                     .count();
                 let files_total = app.translation_list.len() + app.music_list.len();
-                let editor = app.config.mod_editor.then(|| {
+                let editor = app.session.config.mod_editor.then(|| {
                     let label = if app.editor.has_unsaved() {
                         format!("{} •", text::tab_editor())
                     } else {
@@ -306,9 +306,12 @@ fn top_bar(app: &App, root: &mut egui::Ui, actions: &mut Vec<Action>) {
                 }
 
                 ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                    let launch =
-                        widgets::primary_button(ui, text::launch(), app.config.game_dir.is_some())
-                            .on_hover_text(text::launch_hover());
+                    let launch = widgets::primary_button(
+                        ui,
+                        text::launch(),
+                        app.session.config.game_dir.is_some(),
+                    )
+                    .on_hover_text(text::launch_hover());
                     if launch.clicked() {
                         actions.push(Action::Launch);
                     }
@@ -466,7 +469,7 @@ fn settings(app: &App, root: &egui::Ui, actions: &mut Vec<Action>) {
                     };
 
                     caps_label(ui, text::game_folder());
-                    match &app.config.game_dir {
+                    match &app.session.config.game_dir {
                         Some(dir) => path_label(ui, dir.display().to_string(), pal.text),
                         None => path_label(ui, text::not_found_yet().into(), pal.warn),
                     }
@@ -478,7 +481,7 @@ fn settings(app: &App, root: &egui::Ui, actions: &mut Vec<Action>) {
                         {
                             actions.push(Action::PickGameDir);
                         }
-                        if app.config.game_dir.is_some() {
+                        if app.session.config.game_dir.is_some() {
                             let version = app.game_version.as_deref().unwrap_or(text::unknown());
                             ui.label(RichText::new(text::game_version_is(version)).color(pal.dim));
                         }
@@ -486,7 +489,7 @@ fn settings(app: &App, root: &egui::Ui, actions: &mut Vec<Action>) {
                     ui.add_space(10.0);
 
                     caps_label(ui, text::mods_folder());
-                    path_label(ui, app.store.root().display().to_string(), pal.text);
+                    path_label(ui, app.session.store.root().display().to_string(), pal.text);
                     ui.horizontal(|ui| {
                         if ui
                             .button(text::change())
@@ -497,7 +500,7 @@ fn settings(app: &App, root: &egui::Ui, actions: &mut Vec<Action>) {
                         }
                         if ui
                             .add_enabled(
-                                app.config.mods_source.is_some(),
+                                app.session.config.mods_source.is_some(),
                                 egui::Button::new(text::use_default()),
                             )
                             .on_hover_text(text::default_mods_hover())
@@ -509,7 +512,7 @@ fn settings(app: &App, root: &egui::Ui, actions: &mut Vec<Action>) {
                     ui.add_space(10.0);
 
                     caps_label(ui, text::pilots_folder());
-                    let pilots = app.config.pilots_dir(&app.paths);
+                    let pilots = app.session.config.pilots_dir(&app.session.paths);
                     path_label(ui, pilots.display().to_string(), pal.text);
                     ui.horizontal(|ui| {
                         if ui
@@ -521,7 +524,7 @@ fn settings(app: &App, root: &egui::Ui, actions: &mut Vec<Action>) {
                         }
                         if ui
                             .add_enabled(
-                                app.config.pilots_source.is_some(),
+                                app.session.config.pilots_source.is_some(),
                                 egui::Button::new(text::use_default()),
                             )
                             .on_hover_text(text::default_pilots_hover())
@@ -533,7 +536,7 @@ fn settings(app: &App, root: &egui::Ui, actions: &mut Vec<Action>) {
                     ui.add_space(10.0);
 
                     caps_label(ui, text::dropbox_folder());
-                    let dropbox = app.config.user_dropbox_dir(&app.paths);
+                    let dropbox = app.session.config.user_dropbox_dir(&app.session.paths);
                     path_label(ui, dropbox.display().to_string(), pal.text);
                     ui.horizontal(|ui| {
                         if ui
@@ -545,7 +548,7 @@ fn settings(app: &App, root: &egui::Ui, actions: &mut Vec<Action>) {
                         }
                         if ui
                             .add_enabled(
-                                app.config.user_dropbox_source.is_some(),
+                                app.session.config.user_dropbox_source.is_some(),
                                 egui::Button::new(text::use_default()),
                             )
                             .on_hover_text(text::default_dropbox_hover())
@@ -564,9 +567,9 @@ fn settings(app: &App, root: &egui::Ui, actions: &mut Vec<Action>) {
                             (ThemeChoice::Dark, text::theme_dark()),
                         ] {
                             if ui
-                                .selectable_label(app.config.theme == choice, label)
+                                .selectable_label(app.session.config.theme == choice, label)
                                 .clicked()
-                                && app.config.theme != choice
+                                && app.session.config.theme != choice
                             {
                                 actions.push(Action::SetTheme(choice));
                             }
@@ -594,7 +597,7 @@ fn settings(app: &App, root: &egui::Ui, actions: &mut Vec<Action>) {
                     ];
                     let current = languages
                         .iter()
-                        .find(|(choice, _)| *choice == app.config.language)
+                        .find(|(choice, _)| *choice == app.session.config.language)
                         .map_or("", |(_, label)| label);
                     egui::ComboBox::from_id_salt("language")
                         .selected_text(current)
@@ -604,15 +607,28 @@ fn settings(app: &App, root: &egui::Ui, actions: &mut Vec<Action>) {
                         .show_ui(ui, |ui| {
                             for (choice, label) in languages {
                                 if ui
-                                    .selectable_label(app.config.language == choice, label)
+                                    .selectable_label(app.session.config.language == choice, label)
                                     .clicked()
-                                    && app.config.language != choice
+                                    && app.session.config.language != choice
                                 {
                                     actions.push(Action::SetLanguage(choice));
                                 }
                             }
                         });
                     ui.add_space(10.0);
+                    if app.session.config.mod_editor {
+                        let mut allowed = app.agents_allowed();
+                        let can_change = app.session.config.game_dir.is_some();
+                        let toggle = egui::Checkbox::new(&mut allowed, text::agent_access());
+                        if ui.add_enabled(can_change, toggle).changed() {
+                            actions.push(Action::SetAgentAccess(allowed));
+                        }
+                        let warning = RichText::new(text::agent_access_warning())
+                            .color(pal.dim)
+                            .size(12.0);
+                        ui.label(warning);
+                        ui.add_space(10.0);
+                    }
                     let version = RichText::new(text::manager_version(env!("CARGO_PKG_VERSION")))
                         .color(pal.dim)
                         .size(12.0);
@@ -1206,7 +1222,7 @@ fn mod_list(app: &mut App, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
                 let on = app
                     .mods
                     .iter()
-                    .filter(|m| app.enabled().contains(&m.manifest.id))
+                    .filter(|m| app.session.enabled().contains(&m.manifest.id))
                     .count();
                 let count = format!("{on}/{}", app.mods.len());
                 ui.add(
@@ -1228,7 +1244,10 @@ fn mod_list(app: &mut App, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
         .into_iter()
         .enumerate()
         .filter(|(_, m)| app.filter_field.matches(&app.filter, &m.manifest))
-        .filter(|(_, m)| app.mod_shown.admits(app.enabled().contains(&m.manifest.id)))
+        .filter(|(_, m)| {
+            app.mod_shown
+                .admits(app.session.enabled().contains(&m.manifest.id))
+        })
         .collect();
     let keys: Vec<String> = shown.iter().map(|(_, m)| m.entry_name()).collect();
     if let Some(on) = selection_bar(ui, &mut app.mod_selection, &keys, true) {
@@ -1257,7 +1276,7 @@ fn mod_list(app: &mut App, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
 
     let rivals = conflict::rivals(app.game_conflicts());
     // A copy, because the rows below also change the selection.
-    let enabled = app.enabled().clone();
+    let enabled = app.session.enabled().clone();
     let mut missing = deploy::missing_for(&app.mods, &enabled);
     // They are all ticked.
     missing.retain(|_| app.mod_shown.admits(true));
@@ -1343,7 +1362,7 @@ fn mod_list(app: &mut App, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
                     ui,
                     cols.added,
                     y,
-                    app.added.as_ref().map(|a| &a.mods),
+                    app.session.added.as_ref().map(|a| &a.mods),
                     &mf.id,
                     sub,
                 );
@@ -1464,7 +1483,7 @@ fn mod_list(app: &mut App, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
                     &resp,
                     app.mod_selection.len(),
                     text::delete_mods_menu,
-                    app.config.mod_editor.then_some(can_edit),
+                    app.session.config.mod_editor.then_some(can_edit),
                     None,
                     None,
                 ) {
@@ -1522,14 +1541,14 @@ fn side_pane(app: &App, ui: &mut egui::Ui) {
                 .mods
                 .iter()
                 .filter(|m| {
-                    app.enabled().contains(&m.manifest.id)
+                    app.session.enabled().contains(&m.manifest.id)
                         && !linked.contains(m.manifest.id.as_str())
                 })
                 .collect();
             let live = app
                 .deployed
                 .iter()
-                .filter(|(n, _)| app.enabled().contains(game::entry_id(n)))
+                .filter(|(n, _)| app.session.enabled().contains(game::entry_id(n)))
                 .count();
             section_header(ui, text::in_game_folder(), &text::linked_count(live));
             if app.deployed.is_empty() && to_add.is_empty() {
@@ -1540,7 +1559,7 @@ fn side_pane(app: &App, ui: &mut egui::Ui) {
             let mut i = 0;
             let mut linked_no = 0;
             for (name, kind) in &app.deployed {
-                let on = app.enabled().contains(game::entry_id(name));
+                let on = app.session.enabled().contains(game::entry_id(name));
                 let (rect, resp) = row(ui, i);
                 i += 1;
                 let p = ui.painter();
@@ -1766,7 +1785,7 @@ mod tests {
         let mut app = App::new(AppPaths::in_dir(tmp.path()), tmp.path());
         let ids: Vec<String> = ["a", "b", "c", "d"].map(String::from).into();
         for id in &ids {
-            app.profiles.as_mut().unwrap().set(id, true);
+            app.session.profiles.as_mut().unwrap().set(id, true);
         }
         app.refresh();
 

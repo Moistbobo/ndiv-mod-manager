@@ -3,10 +3,13 @@ name = "ndiv_mod_manager"
 version = "0.5.0"
 edition = "2024"
 license = "MIT"
+# The window. `ndivmm-cli` is the command line.
+default-run = "ndiv_mod_manager"
 
 [dependencies]
 ab_glyph = "0.2.33"
 chrono = { version = "0.4.46", default-features = false, features = ["clock"] }
+clap = { version = "4", features = ["derive", "env"] }
 eframe = "0.38.0"
 epaint_default_fonts = "0.38.0"
 glam = "0.34.3"
@@ -15,6 +18,7 @@ image = { version = "0.25.10", default-features = false, features = ["png", "jpe
 junction = "2.1.0"
 log = "0.4.35"
 notify-debouncer-mini = "0.8.0"
+pollster = "1.0.3"
 rfd = "0.18.0"
 rodio = { version = "0.23.0", default-features = false, features = ["playback"] }
 serde = { version = "1.0.230", features = ["derive"] }
@@ -28,8 +32,9 @@ thiserror = "2.0.21"
 winapi-util = "0.1.11"
 zip = { version = "9.9.0", default-features = false, features = ["deflate"] }
 
-[dev-dependencies]
-pollster = "1.0.3"
+# Where the permission for `ndivmm-cli` is kept. The library also builds on Linux, to be fuzzed.
+[target.'cfg(windows)'.dependencies]
+winreg = "0.56.0"
 
 [build-dependencies]
 ico = "0.6.0"

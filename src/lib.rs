@@ -1,4 +1,5 @@
 pub mod added;
+pub mod agent;
 mod archive;
 pub(crate) mod bounded;
 pub mod config;
@@ -19,9 +20,11 @@ pub mod patch;
 pub mod picture;
 pub mod pilots;
 pub mod profiles;
+pub mod render;
 pub mod requires;
 pub mod reveal;
 pub mod score;
+pub mod session;
 pub mod sound;
 pub mod store;
 pub mod text;

@@ -100,7 +100,7 @@ pub fn show(app: &mut App, root: &egui::Ui, actions: &mut Vec<Action>) {
         model: model_name,
         path: m.path.clone(),
         written: std::fs::metadata(&m.path).and_then(|d| d.modified()).ok(),
-        game_dir: app.config.game_dir.clone(),
+        game_dir: app.session.config.game_dir.clone(),
     };
     let window = &mut app.model_window;
     if window.found.as_ref().is_none_or(|(w, _)| *w != wanted) {
