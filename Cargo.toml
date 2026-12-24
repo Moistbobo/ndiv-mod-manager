@@ -30,8 +30,11 @@ sysinfo = { version = "0.40.5", default-features = false, features = ["system"] 
 tempfile = "3.27.0"
 thiserror = "2.0.21"
 winapi-util = "0.1.11"
-winreg = "0.56.0"
 zip = { version = "9.9.0", default-features = false, features = ["deflate"] }
+
+# Where the permission for `ndiv-cli` is kept. The library also builds on Linux, to be fuzzed.
+[target.'cfg(windows)'.dependencies]
+winreg = "0.56.0"
 
 [build-dependencies]
 ico = "0.6.0"

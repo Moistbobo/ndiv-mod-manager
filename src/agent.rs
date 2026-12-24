@@ -8,9 +8,6 @@
 use std::io;
 use std::path::Path;
 
-use winreg::RegKey;
-use winreg::enums::{HKEY_CURRENT_USER, KEY_SET_VALUE};
-
 const KEY: &str = r"Software\NDIVModManager\AgentAccess";
 
 /// The registry key, under the current user, that holds one value per allowed manager folder.
@@ -45,10 +42,7 @@ impl Access {
     }
 
     fn game_of(&self, app_dir: &Path) -> Option<String> {
-        RegKey::predef(HKEY_CURRENT_USER)
-            .open_subkey(&self.key)
-            .and_then(|key| key.get_value(folder(app_dir)))
-            .ok()
+        registry::get(&self.key, &folder(app_dir))
     }
 
     /// Whether anything is allowed for this manager folder.
@@ -62,17 +56,61 @@ impl Access {
     }
 
     pub fn allow(&self, app_dir: &Path, game_dir: &Path) -> io::Result<()> {
-        let (key, _) = RegKey::predef(HKEY_CURRENT_USER).create_subkey(&self.key)?;
-        key.set_value(folder(app_dir), &folder(game_dir))
+        registry::set(&self.key, &folder(app_dir), &folder(game_dir))
     }
 
     pub fn revoke(&self, app_dir: &Path) -> io::Result<()> {
-        let done = RegKey::predef(HKEY_CURRENT_USER)
-            .open_subkey_with_flags(&self.key, KEY_SET_VALUE)
-            .and_then(|key| key.delete_value(folder(app_dir)));
+        registry::delete(&self.key, &folder(app_dir))
+    }
+}
+
+/// Values of one key under the current user.
+#[cfg(windows)]
+mod registry {
+    use std::io;
+
+    use winreg::RegKey;
+    use winreg::enums::{HKEY_CURRENT_USER, KEY_SET_VALUE};
+
+    fn user() -> RegKey {
+        RegKey::predef(HKEY_CURRENT_USER)
+    }
+
+    pub fn get(key: &str, name: &str) -> Option<String> {
+        user().open_subkey(key).and_then(|k| k.get_value(name)).ok()
+    }
+
+    pub fn set(key: &str, name: &str, value: &str) -> io::Result<()> {
+        let (key, _) = user().create_subkey(key)?;
+        key.set_value(name, &value)
+    }
+
+    /// A value that is not there is already gone.
+    pub fn delete(key: &str, name: &str) -> io::Result<()> {
+        let done = user()
+            .open_subkey_with_flags(key, KEY_SET_VALUE)
+            .and_then(|k| k.delete_value(name));
         match done {
             Err(e) if e.kind() == io::ErrorKind::NotFound => Ok(()),
             done => done,
         }
+    }
+}
+
+/// There is no registry to keep a permission in, so nothing is ever allowed.
+#[cfg(not(windows))]
+mod registry {
+    use std::io;
+
+    pub fn get(_key: &str, _name: &str) -> Option<String> {
+        None
+    }
+
+    pub fn set(_key: &str, _name: &str, _value: &str) -> io::Result<()> {
+        Err(io::ErrorKind::Unsupported.into())
+    }
+
+    pub fn delete(_key: &str, _name: &str) -> io::Result<()> {
+        Ok(())
     }
 }
