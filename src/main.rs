@@ -1300,6 +1300,26 @@ impl App {
         }
     }
 
+    /// Opens the delete dialog for one version of a mod.
+    fn ask_delete_version(&mut self, id: &str, path: &Path) {
+        self.errors.clear();
+        if self.game_running() {
+            return self.fail(text::close_before_delete());
+        }
+        let Some(m) = self.installed(id).into_iter().find(|m| m.path == path) else {
+            return;
+        };
+        self.pending_delete = Some(PendingDelete {
+            tab: Tab::Mods,
+            file_kind: None,
+            items: vec![DeleteItem {
+                key: m.manifest.id,
+                name: format!("{} {}", m.manifest.name, m.manifest.version),
+                paths: vec![m.path],
+            }],
+        });
+    }
+
     /// The dialog's Delete button.
     fn confirm_delete(&mut self) {
         let Some(pending) = self.pending_delete.take() else {
@@ -1689,6 +1709,8 @@ impl App {
                 }
             }
             Action::AskDelete(tab, keys) => self.ask_delete(tab, keys),
+            Action::AskDeleteVersion(id, path) => self.ask_delete_version(&id, &path),
+            Action::UseVersion(id, version) => self.use_version(id, version),
             Action::ConfirmDelete => self.confirm_delete(),
             Action::CancelDelete => self.pending_delete = None,
             Action::SelectPilot(key) => {
@@ -2247,6 +2269,15 @@ mod tests {
         write(&dir.join("mod.json"), json.as_bytes());
     }
 
+    fn write_zip_version(path: &Path, id: &str, version: &str) {
+        let json = format!(r#"{{"id":"{id}","name":"Mod {id}","version":"{version}"}}"#);
+        let mut zip = zip::ZipWriter::new(std::fs::File::create(path).unwrap());
+        zip.start_file("mod.json", zip::write::SimpleFileOptions::default())
+            .unwrap();
+        std::io::Write::write_all(&mut zip, json.as_bytes()).unwrap();
+        zip.finish().unwrap();
+    }
+
     /// Drops version `version` of the mod `a` on the window.
     fn drop_version(app: &mut App, version: &str) {
         let from = app.exe_dir.join("dropped").join(version).join("a");
@@ -2360,6 +2391,7 @@ mod tests {
 
     fn delete(app: &mut App, keys: &[&str]) {
         app.ask_delete(Tab::Mods, keys.iter().map(|k| k.to_string()).collect());
+        assert!(app.pending_delete.is_some());
         app.confirm_delete();
     }
 
@@ -2404,5 +2436,114 @@ mod tests {
         assert!(app.errors.is_empty(), "{:?}", app.errors);
         assert_eq!(std::fs::read_dir(&app.paths.store).unwrap().count(), 0);
         assert_eq!(app.messages.last(), Some(&text::deleted_mods(2, "s")));
+    }
+
+    fn delete_version(app: &mut App, version: &str) {
+        let versions = app.installed("a");
+        let m = versions.iter().find(|m| m.is_version(version)).unwrap();
+        app.ask_delete_version("a", &m.path);
+        app.confirm_delete();
+    }
+
+    #[test]
+    fn deleting_the_version_in_use_leaves_the_other_in_use_and_ticked() {
+        let tmp = tempfile::tempdir().unwrap();
+        let dir = tmp.path();
+        let mut app = app_with_versions(dir, &["0.1.0", "0.2.0"]);
+        app.set_mods(vec!["a".into()], true);
+        assert!(app.sync_now());
+        app.added.as_mut().unwrap().mods.insert("a".into(), 1);
+
+        let path = app.paths.store.join("a (0.2.0)");
+        app.ask_delete_version("a", &path);
+        let asked = &app.pending_delete.as_ref().unwrap().items;
+        assert_eq!(asked.len(), 1);
+        assert_eq!(asked[0].name, "Mod a 0.2.0");
+        assert_eq!(asked[0].paths, std::slice::from_ref(&path));
+        app.confirm_delete();
+
+        assert!(app.errors.is_empty(), "{:?}", app.errors);
+        assert!(!path.exists());
+        assert!(app.paths.store.join("a/mod.json").is_file());
+        assert_eq!(in_use(&app, "a"), "0.1.0");
+        assert!(app.versions.is_empty(), "no list for one version");
+        assert_eq!(on(&app), ["a"]);
+        assert_eq!(app.added.as_ref().unwrap().mods["a"], 1);
+        assert_eq!(in_game(dir), [], "its link would have nothing behind it");
+        let said = text::deleted_version("Mod a", "0.2.0");
+        assert_eq!(app.messages.last(), Some(&said));
+        // The choice went with it, so an update put there by hand is used.
+        let saved = config::load::<Config>(&app.paths.config).unwrap();
+        assert!(saved.mod_versions.is_empty());
+        assert!(app.sync_now());
+        assert_eq!(in_game(dir), [entry("a", "0.1.0")]);
+    }
+
+    #[test]
+    fn deleting_a_version_unlinks_it_only_when_it_is_the_one_in_the_game() {
+        let tmp = tempfile::tempdir().unwrap();
+        let dir = tmp.path();
+        let mut app = app_with_versions(dir, &["0.1.0", "0.2.0", "0.3.0"]);
+        app.set_mods(vec!["a".into()], true);
+        assert!(app.sync_now());
+        delete_version(&mut app, "0.1.0");
+        assert_eq!(in_game(dir), [entry("a", "0.3.0")]);
+        assert_eq!(app.config.mod_versions["a"], "0.3.0");
+        // Switched, but not launched since: the game still has the one that goes.
+        app.use_version("a".into(), "0.2.0".into());
+        delete_version(&mut app, "0.3.0");
+        assert!(app.errors.is_empty(), "{:?}", app.errors);
+        assert_eq!(in_game(dir), []);
+        assert_eq!(in_use(&app, "a"), "0.2.0");
+    }
+
+    #[test]
+    fn a_linked_zip_version_is_unlinked_after_a_switch_to_a_folder() {
+        let tmp = tempfile::tempdir().unwrap();
+        let dir = tmp.path();
+        let mut app = app_with_versions(dir, &["0.1.0"]);
+        let zip = app.paths.store.join("a-2.zip");
+        write_zip_version(&zip, "a", "0.2.0");
+        app.set_mods(vec!["a".into()], true);
+        assert!(app.sync_now());
+        assert_eq!(in_game(dir), [entry("a.zip", "0.2.0")]);
+        app.use_version("a".into(), "0.1.0".into());
+        delete_version(&mut app, "0.2.0");
+        assert_eq!(in_game(dir), [], "a hard link would outlive the file");
+        assert!(!zip.exists());
+
+        write_zip_version(&zip, "a", "0.2.0");
+        app.refresh();
+        app.use_version("a".into(), "0.2.0".into());
+        assert!(app.sync_now());
+        app.use_version("a".into(), "0.1.0".into());
+        delete(&mut app, &["a"]);
+        assert!(app.errors.is_empty(), "{:?}", app.errors);
+        assert_eq!(in_game(dir), []);
+    }
+
+    #[test]
+    fn a_version_that_cannot_be_deleted_keeps_the_mod() {
+        let tmp = tempfile::tempdir().unwrap();
+        let mut app = app_with_versions(tmp.path(), &["0.1.0"]);
+        let zip = app.paths.store.join("a-2.zip");
+        write_zip_version(&zip, "a", "0.2.0");
+        app.set_mods(vec!["a".into()], true);
+        // Open without sharing, as a program that is still using it would.
+        use std::os::windows::fs::OpenOptionsExt;
+        const FILE_SHARE_READ: u32 = 1;
+        let held = std::fs::OpenOptions::new()
+            .read(true)
+            .share_mode(FILE_SHARE_READ)
+            .open(&zip)
+            .unwrap();
+        delete(&mut app, &["a.zip"]);
+        drop(held);
+        assert_eq!(app.errors.len(), 1);
+        assert!(zip.is_file());
+        assert_eq!(in_use(&app, "a"), "0.2.0");
+        assert_eq!(on(&app), ["a"]);
+        let said = text::deleted_version("Mod a", "0.1.0");
+        assert_eq!(app.messages.last(), Some(&said));
     }
 }

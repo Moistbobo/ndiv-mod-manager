@@ -1447,6 +1447,15 @@ filled! {
     delete_one(name: &str): "Delete {name}?", "删除 {name}？", "刪除 {name}？", "{name} を削除しますか？", "{name}을(를) 삭제할까요?",
         "¿Eliminar {name}?", "Удалить {name}?", "Excluir {name}?", "Διαγραφή του {name};",
         "{name} löschen?", "Supprimer {name} ?", "Supprimer {name}?", "Usunąć {name}?", "Видалити {name}?";
+    version_of(name: &str): "Version of {name}", "{name} 的版本", "{name} 的版本", "{name} のバージョン", "{name}의 버전",
+        "Versión de {name}", "Версия {name}", "Versão de {name}", "Έκδοση του {name}",
+        "Version von {name}", "Version de {name}", "Version de {name}", "Wersja {name}", "Версія {name}";
+    delete_version(version: &str): "Delete version {version}", "删除版本 {version}", "刪除版本 {version}", "バージョン {version} を削除", "버전 {version} 삭제",
+        "Eliminar la versión {version}", "Удалить версию {version}", "Excluir a versão {version}", "Διαγραφή της έκδοσης {version}",
+        "Version {version} löschen", "Supprimer la version {version}", "Supprimer la version {version}", "Usuń wersję {version}", "Видалити версію {version}";
+    for_game(version: &str): "game {version}", "游戏 {version}", "遊戲 {version}", "ゲーム {version}", "게임 {version}",
+        "juego {version}", "игра {version}", "jogo {version}", "παιχνίδι {version}",
+        "Spiel {version}", "jeu {version}", "jeu {version}", "gra {version}", "гра {version}";
     mod_versions(name: &str, n: usize): "{name} ({n} versions)", "{name}（{n} 个版本）", "{name}（{n} 個版本）", "{name}（{n} 個のバージョン）", "{name} (버전 {n}개)",
         "{name} (versiones: {n})", "{name} (версий: {n})", "{name} (versões: {n})", "{name} (εκδόσεις: {n})",
         "{name} (Versionen: {n})", "{name} (versions : {n})", "{name} (versions : {n})", "{name} (wersje: {n})", "{name} (версій: {n})";
