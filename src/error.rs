@@ -41,8 +41,8 @@ pub enum Error {
     },
     #[error("{}", text::err_bad_version(.file.display().to_string()))]
     BadVersion { file: PathBuf },
-    #[error("{}", text::err_already_stored(.0.to_string()))]
-    AlreadyInStore(String),
+    #[error("{}", text::err_already_stored(.id.to_string(), .version.to_string()))]
+    AlreadyInStore { id: String, version: String },
     #[error("{}", text::err_not_ours(.path.display().to_string()))]
     NotOurs { path: PathBuf },
     #[error("{}", text::err_link(.kind.to_string(), .reason.to_string()))]

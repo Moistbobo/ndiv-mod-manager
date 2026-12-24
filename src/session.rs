@@ -21,7 +21,7 @@ use crate::manifest::ModManifest;
 use crate::pilots::{PilotState, Pilots};
 use crate::profiles::Profiles;
 use crate::requires;
-use crate::store::{self, Store, StoreMod};
+use crate::store::{self, Scan, Store, StoreMod};
 use crate::text;
 
 pub struct Session {
@@ -148,10 +148,19 @@ pub struct Ticked {
     pub saved: Result<()>,
 }
 
+#[derive(Debug)]
+pub struct AddedMod {
+    pub added: StoreMod,
+    /// Whether the version it is to use could be saved.
+    pub saved: Result<()>,
+}
+
 #[derive(Debug, Default)]
 pub struct DeletedMods {
     /// Ids of the mods that are gone.
     pub ids: Vec<String>,
+    /// Deleted versions of mods that still have another.
+    pub versions: Vec<ModManifest>,
     /// Entry names kept because they could not be taken out of the game, and why.
     pub kept: Vec<(String, String)>,
     pub errors: Vec<Error>,
@@ -357,6 +366,13 @@ impl Session {
         }
     }
 
+    /// The mods folder as it is now, with the versions the player chose in use.
+    pub fn scan(&self) -> Result<Scan> {
+        let mut scan = self.store.scan()?;
+        scan.choose(&self.config.mod_versions);
+        Ok(scan)
+    }
+
     /// The mods ticked in the active profile.
     pub fn enabled(&self) -> &BTreeSet<String> {
         static NONE: BTreeSet<String> = BTreeSet::new();
@@ -545,33 +561,103 @@ impl Locked<'_> {
         dep.sync_enabled(mods, self.enabled())
     }
 
+    /// Saves the chosen versions, but not over a config.json that cannot be read.
+    fn save_choices(&self) -> Result<()> {
+        config::load::<Config>(&self.paths.config)?;
+        self.save_config()
+    }
+
+    /// Copies a mod into the mods folder. Another version of one already there becomes the one in
+    /// use.
+    pub fn add_mod(&mut self, path: &Path) -> Result<AddedMod> {
+        let added = self.store.add(path)?;
+        let ModManifest { id, version, .. } = &added.manifest;
+        log::info!("added {id}");
+        // The only version is not a choice, or an update put there by hand would not be used.
+        let saved = self.store.scan().and_then(|scan| {
+            let changed = if scan.versions.contains_key(id) {
+                self.config.mod_versions.insert(id.clone(), version.clone());
+                true
+            } else {
+                self.config.mod_versions.remove(id).is_some()
+            };
+            if changed { self.save_choices() } else { Ok(()) }
+        });
+        Ok(AddedMod { added, saved })
+    }
+
+    /// Deletes these versions. What the manager keeps about a mod goes with its last version.
     pub fn delete_mods(&mut self, targets: &[StoreMod]) -> Result<DeletedMods> {
         self.refuse_while_running(text::close_before_delete())?;
+        let scan = self.scan()?;
+        let mut going: BTreeMap<&str, Vec<&StoreMod>> = BTreeMap::new();
+        for m in targets {
+            going.entry(&m.manifest.id).or_default().push(m);
+        }
+        let staying = |id: &str, going: &[&StoreMod]| {
+            let installed = store::installed(&scan.mods, &scan.versions, id).iter();
+            let stays = |m: &&StoreMod| going.iter().all(|g| g.path != m.path);
+            installed.filter(stays).count()
+        };
         let mut report = DeletedMods::default();
         // Out of the game first: a hard link or a copy would outlive the mod.
         let mut kept = BTreeSet::new();
         if let Some(dep) = self.deployment() {
-            let names = targets.iter().map(StoreMod::entry_name).collect();
+            let mut names = BTreeSet::new();
+            for (id, going) in &going {
+                if staying(id, going) == 0 {
+                    names.extend(going.iter().map(|m| m.entry_name()));
+                    continue;
+                }
+                // The versions share a name in the game, so go by which one is linked.
+                let paths: Vec<&Path> = going.iter().map(|m| m.path.as_path()).collect();
+                names.extend(dep.made_from(&paths)?);
+            }
             let unlinked = dep.unlink(&names)?;
             for (name, why) in unlinked.refused.into_iter().chain(unlinked.failed) {
-                kept.insert(name.clone());
+                kept.insert(game::entry_id(&name).to_owned());
                 report.kept.push((name, why));
             }
         }
-        for m in targets.iter().filter(|m| !kept.contains(&m.entry_name())) {
-            if let Err(e) = self.store.delete(m) {
-                report.errors.push(e);
+        let mut choice_gone = false;
+        for (id, going) in going {
+            if kept.contains(id) {
                 continue;
             }
-            let id = &m.manifest.id;
-            log::info!("deleted {}", m.path.display());
+            let mut left = staying(id, &going);
+            let mut gone = Vec::new();
+            for m in going {
+                if let Err(e) = self.store.delete(m) {
+                    report.errors.push(e);
+                    left += 1;
+                    continue;
+                }
+                log::info!("deleted {}", m.path.display());
+                gone.push(m);
+            }
+            if gone.is_empty() {
+                continue;
+            }
+            let chosen = self.config.mod_versions.get(id);
+            if chosen.is_some_and(|v| left < 2 || gone.iter().any(|m| m.is_version(v))) {
+                self.config.mod_versions.remove(id);
+                choice_gone = true;
+            }
+            if left > 0 {
+                let manifests = gone.into_iter().map(|m| m.manifest.clone());
+                report.versions.extend(manifests);
+                continue;
+            }
             if let Some(profiles) = &mut self.profiles {
                 profiles.forget_mod(id);
             }
             if let Some(added) = &mut self.added {
                 added.mods.remove(id);
             }
-            report.ids.push(id.clone());
+            report.ids.push(id.to_owned());
+        }
+        if choice_gone {
+            report.errors.extend(self.save_choices().err());
         }
         report.errors.extend(self.save_profiles().err());
         report.errors.extend(self.save_added().err());

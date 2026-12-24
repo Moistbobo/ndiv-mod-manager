@@ -20,9 +20,9 @@ use ndiv_mod_manager::model::Source;
 use ndiv_mod_manager::notice;
 use ndiv_mod_manager::pilots::Pilot;
 use ndiv_mod_manager::profiles::Profiles;
-use ndiv_mod_manager::session::{Restore, Session};
+use ndiv_mod_manager::session::{AddedMod, Restore, Session};
 use ndiv_mod_manager::sound;
-use ndiv_mod_manager::store::{Store, StoreMod};
+use ndiv_mod_manager::store::{self, Store, StoreMod};
 use ndiv_mod_manager::text;
 use ndiv_mod_manager::watch::{self, ReadyMod, WatchEvent, Watcher};
 use ndiv_mod_manager::{game, logger};
@@ -57,10 +57,10 @@ struct PendingDelete {
 }
 
 struct DeleteItem {
-    /// A mod's entry name, or a pilot's or user file's lower case name.
+    /// A mod's id, or a pilot's or user file's lower case name.
     key: String,
     name: String,
-    /// What will be removed from disk, for the user to read.
+    /// What will be removed from disk, for the user to read. A mod has one for each version.
     paths: Vec<PathBuf>,
 }
 
@@ -137,7 +137,10 @@ struct App {
     profile_dialog: Option<ProfileDialog>,
     /// The active profile when the dialog was opened.
     profile_dialog_for: String,
+    /// One per id: the version in use.
     mods: Vec<StoreMod>,
+    /// Every version of the mods that have more than one, highest first, by mod id.
+    versions: BTreeMap<String, Vec<StoreMod>>,
     conflicts: Vec<Conflict>,
     conflicts_open: bool,
     /// Mod ids in the order the game loads them, as far as its MODS list has them.
@@ -220,6 +223,7 @@ impl App {
             profile_dialog: None,
             profile_dialog_for: String::new(),
             mods: Vec::new(),
+            versions: BTreeMap::new(),
             conflicts: Vec::new(),
             conflicts_open: false,
             load_order: Vec::new(),
@@ -433,9 +437,10 @@ impl App {
     }
 
     fn refresh(&mut self) {
-        match self.session.store.scan() {
+        match self.session.scan() {
             Ok(scan) => {
                 self.mods = scan.mods;
+                self.versions = scan.versions;
                 for p in scan.problems {
                     log::warn!("store: {p}");
                 }
@@ -1029,6 +1034,19 @@ impl App {
         }
     }
 
+    /// Every installed version of a mod, highest first.
+    fn installed(&self, id: &str) -> &[StoreMod] {
+        store::installed(&self.mods, &self.versions, id)
+    }
+
+    /// Puts one version of a mod in use. The game gets it the next time the mods are linked.
+    fn use_version(&mut self, id: String, version: String) {
+        self.change_config(|config| {
+            config.mod_versions.insert(id, version);
+        });
+        self.refresh();
+    }
+
     fn set_pilots(&mut self, names: &[String], on: bool) {
         self.errors.clear();
         self.restore_links();
@@ -1060,12 +1078,12 @@ impl App {
         match tab {
             Tab::Mods => {
                 for m in &self.mods {
-                    let key = m.entry_name();
-                    if keys.contains(&key) {
+                    if keys.contains(&m.entry_name()) {
+                        let versions = self.installed(&m.manifest.id);
                         items.push(DeleteItem {
-                            key,
+                            key: m.manifest.id.clone(),
                             name: m.manifest.name.clone(),
-                            paths: vec![m.path.clone()],
+                            paths: versions.iter().map(|v| v.path.clone()).collect(),
                         });
                     }
                 }
@@ -1127,6 +1145,26 @@ impl App {
         }
     }
 
+    /// Opens the delete dialog for one version of a mod.
+    fn ask_delete_version(&mut self, id: &str, path: &Path) {
+        self.errors.clear();
+        if self.session.game_running() {
+            return self.fail(text::close_before_delete());
+        }
+        let Some(m) = self.installed(id).iter().find(|m| m.path == path) else {
+            return;
+        };
+        self.pending_delete = Some(PendingDelete {
+            tab: Tab::Mods,
+            file_kind: None,
+            items: vec![DeleteItem {
+                key: m.manifest.id.clone(),
+                name: format!("{} {}", m.manifest.name, m.manifest.version),
+                paths: vec![m.path.clone()],
+            }],
+        });
+    }
+
     /// The dialog's Delete button.
     fn confirm_delete(&mut self) {
         let Some(pending) = self.pending_delete.take() else {
@@ -1142,11 +1180,14 @@ impl App {
         }
     }
 
+    /// Deletes the versions whose paths the items have.
     fn delete_mods(&mut self, items: &[DeleteItem]) {
-        let targets: Vec<StoreMod> = self
-            .mods
+        let targets: Vec<StoreMod> = items
             .iter()
-            .filter(|m| items.iter().any(|i| i.key == m.entry_name()))
+            .flat_map(|item| {
+                let versions = self.installed(&item.key).iter();
+                versions.filter(|m| item.paths.contains(&m.path))
+            })
             .cloned()
             .collect();
         let report = match self
@@ -1168,6 +1209,9 @@ impl App {
             self.editor.forget_mod(id);
         }
         self.refresh();
+        for m in &report.versions {
+            self.note(text::deleted_version(&m.name, &m.version));
+        }
         let deleted = report.ids.len();
         if deleted > 0 {
             let s = if deleted == 1 { "" } else { "s" };
@@ -1263,11 +1307,12 @@ impl App {
             }
             return self.refresh_pilots();
         }
-        let added = self.session.lock().and_then(|s| s.store.add(path));
-        match added {
-            Ok(m) => {
-                self.messages.push(text::added_mod(&m.manifest.name));
-                log::info!("added {}", m.manifest.id);
+        match self.session.lock().and_then(|mut s| s.add_mod(path)) {
+            Ok(AddedMod { added, saved }) => {
+                self.messages.push(text::added_mod(&added.manifest.name));
+                if let Err(e) = saved {
+                    self.fail(e);
+                }
             }
             Err(e) => self.fail(e),
         }
@@ -1284,7 +1329,9 @@ impl App {
 
     /// recover -> plan -> apply, the same for Launch and for a finished build.
     fn sync_now(&mut self) -> bool {
-        match self.session.lock().and_then(|s| s.sync(&self.mods)) {
+        // Read under the lock, so that a version another process has just chosen is linked.
+        let synced = self.session.lock().and_then(|s| s.sync(&s.scan()?.mods));
+        match synced {
             Ok(report) => {
                 self.waiting.clear();
                 for n in &report.rolled_back {
@@ -1462,6 +1509,8 @@ impl App {
                 }
             }
             Action::AskDelete(tab, keys) => self.ask_delete(tab, keys),
+            Action::AskDeleteVersion(id, path) => self.ask_delete_version(&id, &path),
+            Action::UseVersion(id, version) => self.use_version(id, version),
             Action::ConfirmDelete => self.confirm_delete(),
             Action::CancelDelete => self.pending_delete = None,
             Action::SelectPilot(key) => {
@@ -2062,5 +2111,328 @@ mod tests {
         app.restore_links();
         assert_eq!(in_new(dir), (true, true), "{:?}", app.errors);
         assert_eq!(app.session.config.linked_game_dir, Some(dir.join("new")));
+    }
+
+    /// Writes version `version` of the mod `id` to `dir`, as a folder mod.
+    fn write_version(dir: &Path, id: &str, version: &str) {
+        let json = format!(r#"{{"id":"{id}","name":"Mod {id}","version":"{version}"}}"#);
+        write(&dir.join("mod.json"), json.as_bytes());
+    }
+
+    fn write_zip_version(path: &Path, id: &str, version: &str) {
+        let json = format!(r#"{{"id":"{id}","name":"Mod {id}","version":"{version}"}}"#);
+        let mut zip = zip::ZipWriter::new(std::fs::File::create(path).unwrap());
+        zip.start_file("mod.json", zip::write::SimpleFileOptions::default())
+            .unwrap();
+        std::io::Write::write_all(&mut zip, json.as_bytes()).unwrap();
+        zip.finish().unwrap();
+    }
+
+    /// Drops version `version` of the mod `a` on the window.
+    fn drop_version(app: &mut App, version: &str) {
+        let from = app.session.exe_dir.join("dropped").join(version).join("a");
+        write_version(&from, "a", version);
+        app.add_dropped(&from);
+    }
+
+    /// An app with `b` at one version, and `a` at each of `versions`, dropped in that order.
+    fn app_with_versions(dir: &Path, versions: &[&str]) -> App {
+        let mut app = app_with_mods(dir, &[("b", "[]")]);
+        for version in versions {
+            drop_version(&mut app, version);
+        }
+        assert!(app.errors.is_empty(), "{:?}", app.errors);
+        app
+    }
+
+    fn installed<'a>(app: &'a App, id: &str) -> Vec<&'a str> {
+        let versions = app.versions.get(id).into_iter().flatten();
+        versions.map(|m| m.manifest.version.as_str()).collect()
+    }
+
+    fn in_use<'a>(app: &'a App, id: &str) -> &'a str {
+        let m = app.mods.iter().find(|m| m.manifest.id == id).unwrap();
+        &m.manifest.version
+    }
+
+    /// The mods in the game's folder, each with its version.
+    fn in_game(dir: &Path) -> Vec<(String, String)> {
+        let entries = std::fs::read_dir(game::mods_dir(&dir.join("game")));
+        let mut mods: Vec<_> = entries
+            .into_iter()
+            .flatten()
+            .map(|e| {
+                let e = e.unwrap();
+                let (manifest, _) = store::read_manifest(&e.path()).unwrap();
+                (e.file_name().into_string().unwrap(), manifest.version)
+            })
+            .collect();
+        mods.sort();
+        mods
+    }
+
+    fn entry(name: &str, version: &str) -> (String, String) {
+        (name.into(), version.into())
+    }
+
+    #[test]
+    fn a_dropped_version_joins_its_mod_and_is_the_one_in_use() {
+        let tmp = tempfile::tempdir().unwrap();
+        let mut app = app_with_versions(tmp.path(), &["0.1.0", "0.2.0"]);
+        assert_eq!(app.mods.len(), 2);
+        assert_eq!(installed(&app, "a"), ["0.2.0", "0.1.0"]);
+        assert_eq!(in_use(&app, "a"), "0.2.0");
+        assert!(installed(&app, "b").is_empty());
+        // An older one too, as it was asked for.
+        drop_version(&mut app, "0.0.9");
+        assert_eq!(in_use(&app, "a"), "0.0.9");
+    }
+
+    #[test]
+    fn the_chosen_version_is_the_one_linked_and_outlives_a_restart() {
+        let tmp = tempfile::tempdir().unwrap();
+        let dir = tmp.path();
+        let mut app = app_with_versions(dir, &["0.1.0", "0.2.0"]);
+        app.set_mods(vec!["a".into()], true);
+        assert!(app.sync_now());
+        assert_eq!(in_game(dir), [entry("a", "0.2.0")]);
+
+        app.use_version("a".into(), "0.1.0".into());
+        assert_eq!(in_game(dir), [entry("a", "0.2.0")], "until the next launch");
+        assert!(app.sync_now());
+        assert_eq!(in_game(dir), [entry("a", "0.1.0")]);
+        assert_eq!(on(&app), ["a"]);
+
+        let app = App::new(AppPaths::in_dir(dir), dir);
+        assert_eq!(in_use(&app, "a"), "0.1.0");
+        assert_eq!(on(&app), ["a"]);
+    }
+
+    #[test]
+    fn a_version_put_there_by_hand_is_used_only_when_none_was_chosen() {
+        let tmp = tempfile::tempdir().unwrap();
+        let mut app = app_with_versions(tmp.path(), &["0.1.0"]);
+        write_version(&app.session.paths.store.join("by hand"), "a", "0.2.0");
+        app.refresh();
+        assert_eq!(in_use(&app, "a"), "0.2.0");
+        app.use_version("a".into(), "0.1.0".into());
+        write_version(&app.session.paths.store.join("newer"), "a", "0.3.0");
+        app.refresh();
+        assert_eq!(in_use(&app, "a"), "0.1.0");
+        // The chosen one is gone, so the highest is used.
+        std::fs::remove_dir_all(app.session.paths.store.join("a")).unwrap();
+        app.refresh();
+        assert_eq!(in_use(&app, "a"), "0.3.0");
+    }
+
+    #[test]
+    fn a_version_that_is_installed_is_refused_and_its_file_kept() {
+        let tmp = tempfile::tempdir().unwrap();
+        let mut app = app_with_versions(tmp.path(), &["0.1.0"]);
+        let marker = app.session.paths.store.join("a/marker");
+        write(&marker, b"mine");
+        drop_version(&mut app, "0.1.0");
+        let refused = text::err_already_stored("a".into(), "0.1.0".into());
+        assert_eq!(app.errors, [refused]);
+        assert_eq!(std::fs::read(&marker).unwrap(), b"mine");
+        assert!(installed(&app, "a").is_empty());
+        assert_eq!(
+            std::fs::read_dir(&app.session.paths.store).unwrap().count(),
+            2
+        );
+    }
+
+    #[test]
+    fn a_version_chosen_by_another_process_is_linked_and_shown() {
+        let tmp = tempfile::tempdir().unwrap();
+        let dir = tmp.path();
+        let mut app = app_with_versions(dir, &["0.1.0", "0.2.0"]);
+        app.set_mods(vec!["a".into()], true);
+        let (mut other, errors) = Session::open(AppPaths::in_dir(dir), dir);
+        assert!(errors.is_empty(), "{errors:?}");
+        let older = dir.join("dropped/0.0.9/a");
+        write_version(&older, "a", "0.0.9");
+        assert!(other.lock().unwrap().add_mod(&older).unwrap().saved.is_ok());
+        // Before the window has read its lists again.
+        assert!(app.sync_now());
+        assert_eq!(in_game(dir), [entry("a", "0.0.9")]);
+        app.follow_outside_changes(&egui::Context::default());
+        assert_eq!(in_use(&app, "a"), "0.0.9");
+        // And the other way, over another change of its own.
+        app.use_version("a".into(), "0.2.0".into());
+        assert!(other.lock().unwrap().save_config().is_ok());
+        assert_eq!(other.scan().unwrap().mods[0].manifest.version, "0.2.0");
+    }
+
+    fn delete(app: &mut App, keys: &[&str]) {
+        app.ask_delete(Tab::Mods, keys.iter().map(|k| k.to_string()).collect());
+        assert!(app.pending_delete.is_some());
+        app.confirm_delete();
+    }
+
+    #[test]
+    fn deleting_a_mod_lists_and_removes_every_version() {
+        let tmp = tempfile::tempdir().unwrap();
+        let dir = tmp.path();
+        let mut app = app_with_versions(dir, &["0.1.0", "0.2.0", "0.3.0"]);
+        app.set_mods(vec!["a".into(), "b".into()], true);
+        app.session
+            .profiles
+            .as_mut()
+            .unwrap()
+            .create("Second")
+            .unwrap();
+        app.set_mods(vec!["a".into()], true);
+        assert!(app.sync_now());
+
+        app.ask_delete(Tab::Mods, vec!["a".into()]);
+        let store = app.session.paths.store.clone();
+        let asked = &app.pending_delete.as_ref().unwrap().items;
+        assert_eq!(asked.len(), 1);
+        assert_eq!(asked[0].name, "Mod a");
+        let files = ["a (0.3.0)", "a (0.2.0)", "a"].map(|name| store.join(name));
+        assert_eq!(asked[0].paths, files);
+
+        app.confirm_delete();
+        assert!(app.errors.is_empty(), "{:?}", app.errors);
+        assert!(files.iter().all(|f| !f.exists()));
+        assert!(app.mods.iter().all(|m| m.manifest.id != "a"));
+        assert!(in_game(dir).iter().all(|(name, _)| name != "a"));
+        assert!(!app.session.added.as_ref().unwrap().mods.contains_key("a"));
+        assert!(app.session.config.mod_versions.is_empty());
+        for profile in ["Second", "Default"] {
+            app.select_profile(profile);
+            assert!(!on(&app).contains(&"a"), "{profile}");
+        }
+    }
+
+    #[test]
+    fn deleting_several_mods_takes_every_version_of_each() {
+        let tmp = tempfile::tempdir().unwrap();
+        let mut app = app_with_versions(tmp.path(), &["0.1.0", "0.2.0"]);
+        write_version(&app.session.paths.store.join("b2"), "b", "2");
+        app.refresh();
+        delete(&mut app, &["a", "b"]);
+        assert!(app.errors.is_empty(), "{:?}", app.errors);
+        assert_eq!(
+            std::fs::read_dir(&app.session.paths.store).unwrap().count(),
+            0
+        );
+        assert_eq!(app.messages.last(), Some(&text::deleted_mods(2, "s")));
+    }
+
+    fn delete_version(app: &mut App, version: &str) {
+        let mut versions = app.installed("a").iter();
+        let m = versions.find(|m| m.is_version(version)).unwrap();
+        let path = m.path.clone();
+        app.ask_delete_version("a", &path);
+        app.confirm_delete();
+    }
+
+    #[test]
+    fn deleting_the_version_in_use_leaves_the_other_in_use_and_ticked() {
+        let tmp = tempfile::tempdir().unwrap();
+        let dir = tmp.path();
+        let mut app = app_with_versions(dir, &["0.1.0", "0.2.0"]);
+        app.set_mods(vec!["a".into()], true);
+        assert!(app.sync_now());
+        app.session
+            .added
+            .as_mut()
+            .unwrap()
+            .mods
+            .insert("a".into(), 1);
+
+        let path = app.session.paths.store.join("a (0.2.0)");
+        app.ask_delete_version("a", &path);
+        let asked = &app.pending_delete.as_ref().unwrap().items;
+        assert_eq!(asked.len(), 1);
+        assert_eq!(asked[0].name, "Mod a 0.2.0");
+        assert_eq!(asked[0].paths, std::slice::from_ref(&path));
+        app.confirm_delete();
+
+        assert!(app.errors.is_empty(), "{:?}", app.errors);
+        assert!(!path.exists());
+        assert!(app.session.paths.store.join("a/mod.json").is_file());
+        assert_eq!(in_use(&app, "a"), "0.1.0");
+        assert!(app.versions.is_empty(), "no list for one version");
+        assert_eq!(on(&app), ["a"]);
+        assert_eq!(app.session.added.as_ref().unwrap().mods["a"], 1);
+        assert_eq!(in_game(dir), [], "its link would have nothing behind it");
+        let said = text::deleted_version("Mod a", "0.2.0");
+        assert_eq!(app.messages.last(), Some(&said));
+        // The choice went with it, so an update put there by hand is used.
+        let saved = config::load::<Config>(&app.session.paths.config).unwrap();
+        assert!(saved.mod_versions.is_empty());
+        assert!(app.sync_now());
+        assert_eq!(in_game(dir), [entry("a", "0.1.0")]);
+    }
+
+    #[test]
+    fn deleting_a_version_unlinks_it_only_when_it_is_the_one_in_the_game() {
+        let tmp = tempfile::tempdir().unwrap();
+        let dir = tmp.path();
+        let mut app = app_with_versions(dir, &["0.1.0", "0.2.0", "0.3.0"]);
+        app.set_mods(vec!["a".into()], true);
+        assert!(app.sync_now());
+        delete_version(&mut app, "0.1.0");
+        assert_eq!(in_game(dir), [entry("a", "0.3.0")]);
+        assert_eq!(app.session.config.mod_versions["a"], "0.3.0");
+        // Switched, but not launched since: the game still has the one that goes.
+        app.use_version("a".into(), "0.2.0".into());
+        delete_version(&mut app, "0.3.0");
+        assert!(app.errors.is_empty(), "{:?}", app.errors);
+        assert_eq!(in_game(dir), []);
+        assert_eq!(in_use(&app, "a"), "0.2.0");
+    }
+
+    #[test]
+    fn a_linked_zip_version_is_unlinked_after_a_switch_to_a_folder() {
+        let tmp = tempfile::tempdir().unwrap();
+        let dir = tmp.path();
+        let mut app = app_with_versions(dir, &["0.1.0"]);
+        let zip = app.session.paths.store.join("a-2.zip");
+        write_zip_version(&zip, "a", "0.2.0");
+        app.set_mods(vec!["a".into()], true);
+        assert!(app.sync_now());
+        assert_eq!(in_game(dir), [entry("a.zip", "0.2.0")]);
+        app.use_version("a".into(), "0.1.0".into());
+        delete_version(&mut app, "0.2.0");
+        assert_eq!(in_game(dir), [], "a hard link would outlive the file");
+        assert!(!zip.exists());
+
+        write_zip_version(&zip, "a", "0.2.0");
+        app.refresh();
+        app.use_version("a".into(), "0.2.0".into());
+        assert!(app.sync_now());
+        app.use_version("a".into(), "0.1.0".into());
+        delete(&mut app, &["a"]);
+        assert!(app.errors.is_empty(), "{:?}", app.errors);
+        assert_eq!(in_game(dir), []);
+    }
+
+    #[test]
+    fn a_version_that_cannot_be_deleted_keeps_the_mod() {
+        let tmp = tempfile::tempdir().unwrap();
+        let mut app = app_with_versions(tmp.path(), &["0.1.0"]);
+        let zip = app.session.paths.store.join("a-2.zip");
+        write_zip_version(&zip, "a", "0.2.0");
+        app.set_mods(vec!["a".into()], true);
+        // Open without sharing, as a program that is still using it would.
+        use std::os::windows::fs::OpenOptionsExt;
+        const FILE_SHARE_READ: u32 = 1;
+        let held = std::fs::OpenOptions::new()
+            .read(true)
+            .share_mode(FILE_SHARE_READ)
+            .open(&zip)
+            .unwrap();
+        delete(&mut app, &["a.zip"]);
+        drop(held);
+        assert_eq!(app.errors.len(), 1);
+        assert!(zip.is_file());
+        assert_eq!(in_use(&app, "a"), "0.2.0");
+        assert_eq!(on(&app), ["a"]);
+        let said = text::deleted_version("Mod a", "0.1.0");
+        assert_eq!(app.messages.last(), Some(&said));
     }
 }

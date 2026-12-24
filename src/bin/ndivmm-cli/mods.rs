@@ -1,18 +1,20 @@
 use std::path::PathBuf;
 
 use clap::Subcommand;
-use ndiv_mod_manager::game;
-use ndiv_mod_manager::session::Session;
-use ndiv_mod_manager::store::StoreMod;
+use ndiv_mod_manager::session::{AddedMod, Session};
+use ndiv_mod_manager::store::{self, Scan, StoreMod};
+use ndiv_mod_manager::{game, text};
 use serde_json::{Value, json};
 
 use crate::{Failure, MAX_NAME_CHARS, Output, cut, prepare};
 
 #[derive(Subcommand)]
 pub enum Mods {
-    /// Every mod in the mods folder
+    /// Every mod in the mods folder. `version` and `path` are of the version in use, and `versions`
+    /// names all of them when there are several
     List,
-    /// Copy a mod zip or folder into the mods folder
+    /// Copy a mod zip or folder into the mods folder. Another version of a mod already there is
+    /// kept beside it and becomes the one in use
     Add { path: PathBuf },
     /// Tick mods in the active profile, and the mods they need. `sync` or `launch` links them
     Enable {
@@ -24,7 +26,7 @@ pub enum Mods {
         #[arg(required = true)]
         ids: Vec<String>,
     },
-    /// Delete mods' files for good
+    /// Delete mods' files for good, every version of them
     Delete {
         #[arg(required = true)]
         ids: Vec<String>,
@@ -56,10 +58,15 @@ pub enum Profile {
     },
 }
 
+fn scan_versions(session: &Session, warnings: &mut Vec<String>) -> Result<Scan, Failure> {
+    let mut scan = session.scan()?;
+    warnings.append(&mut scan.problems);
+    Ok(scan)
+}
+
+/// The mods, each at the version in use.
 pub fn scan(session: &Session, warnings: &mut Vec<String>) -> Result<Vec<StoreMod>, Failure> {
-    let scan = session.store.scan()?;
-    warnings.extend(scan.problems.iter().map(ToString::to_string));
-    Ok(scan.mods)
+    Ok(scan_versions(session, warnings)?.mods)
 }
 
 /// The mods of these ids, or an error naming the ones there are none of.
@@ -83,7 +90,7 @@ pub fn find<'a>(mods: &'a [StoreMod], ids: &[String]) -> Result<Vec<&'a StoreMod
 }
 
 fn list(session: &Session, warnings: &mut Vec<String>) -> Output {
-    let mods = scan(session, warnings)?;
+    let Scan { mods, versions, .. } = scan_versions(session, warnings)?;
     let deployed = session.deployed()?;
     let unmet = session.unmet(&mods, &deployed);
     let listed: Vec<Value> = mods
@@ -91,10 +98,15 @@ fn list(session: &Session, warnings: &mut Vec<String>) -> Output {
         .map(|m| {
             let manifest = &m.manifest;
             let name = m.entry_name();
+            let versions = versions.get(&manifest.id).map(|all| {
+                let all = all.iter().map(|v| cut(&v.manifest.version, MAX_NAME_CHARS));
+                all.collect::<Vec<_>>()
+            });
             json!({
                 "id": manifest.id,
                 "name": cut(&manifest.name, MAX_NAME_CHARS),
                 "version": cut(&manifest.version, MAX_NAME_CHARS),
+                "versions": versions,
                 "author": cut(&manifest.author, MAX_NAME_CHARS),
                 "game_version": cut(&manifest.game_version, MAX_NAME_CHARS),
                 "requires": manifest.requires,
@@ -127,16 +139,21 @@ pub fn run(session: &mut Session, command: Mods, warnings: &mut Vec<String>) -> 
     match command {
         Mods::List => list(session, warnings),
         Mods::Add { path } => {
-            let locked = prepare(session, warnings)?;
-            let added = locked.store.add(&path)?;
-            Ok(json!({ "added": added.manifest.id, "path": added.path }))
+            let mut locked = prepare(session, warnings)?;
+            let AddedMod { added, saved } = locked.add_mod(&path)?;
+            let errors: Vec<String> = saved.err().iter().map(ToString::to_string).collect();
+            Ok(json!({ "added": added.manifest.id, "path": added.path, "errors": errors }))
         }
         Mods::Enable { ids } => tick(session, ids, true, warnings),
         Mods::Disable { ids } => tick(session, ids, false, warnings),
         Mods::Delete { ids, yes } => {
             let mut locked = prepare(session, warnings)?;
-            let mods = scan(&locked, warnings)?;
-            let targets: Vec<StoreMod> = find(&mods, &ids)?.into_iter().cloned().collect();
+            let Scan { mods, versions, .. } = scan_versions(&locked, warnings)?;
+            let targets: Vec<StoreMod> = find(&mods, &ids)?
+                .into_iter()
+                .flat_map(|m| store::installed(&mods, &versions, &m.manifest.id))
+                .cloned()
+                .collect();
             if !yes {
                 let paths: Vec<&PathBuf> = targets.iter().map(|m| &m.path).collect();
                 return Err(Failure::with(
@@ -146,6 +163,9 @@ pub fn run(session: &mut Session, command: Mods, warnings: &mut Vec<String>) -> 
                 ));
             }
             let report = locked.delete_mods(&targets)?;
+            // Only when another version could not be deleted, which is in `errors`.
+            let versions = report.versions.iter();
+            warnings.extend(versions.map(|m| text::deleted_version(&m.name, &m.version)));
             let errors: Vec<String> = report
                 .kept
                 .iter()

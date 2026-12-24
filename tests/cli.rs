@@ -124,6 +124,94 @@ fn delete_needs_yes() {
     assert!(!store.exists());
 }
 
+/// Adds version `version` of the mod `core`, with one gun named after it.
+fn add_version(dir: &Path, version: &str) -> Value {
+    let from = dir.join("sources").join(version).join("core");
+    let manifest = json!({ "id": "core", "name": "Core", "version": version });
+    write(&from.join("mod.json"), manifest.to_string().as_bytes());
+    let gun = json!({ "name": format!("Rifle {version}") });
+    write(
+        &from.join("data/equipment/guns/rifle.json"),
+        gun.to_string().as_bytes(),
+    );
+    ok(dir, &["mods", "add", &from.display().to_string()])
+}
+
+#[test]
+fn deleting_a_mod_deletes_every_version_of_it() {
+    let tmp = setup(&[("other", "[]")]);
+    let dir = tmp.path();
+    for version in ["1", "3", "2"] {
+        add_version(dir, version);
+    }
+    ok(dir, &["mods", "enable", "core", "other"]);
+    ok(dir, &["sync"]);
+    let store = dir.join("app").join("store");
+    let files = ["core (3)", "core (2)", "core"].map(|name| store.join(name));
+    let error = refused(dir, &["mods", "delete", "core"]);
+    assert_eq!(error["would_delete"], json!(files));
+    assert!(files.iter().all(|f| f.exists()));
+
+    let deleted = ok(dir, &["mods", "delete", "core", "--yes"]);
+    assert_eq!(deleted["deleted"], json!(["core"]));
+    assert!(files.iter().all(|f| !f.exists()));
+    assert!(!dir.join("mods/core").exists());
+    let listed = ok(dir, &["mods", "list"]);
+    assert_eq!(listed["mods"].as_array().unwrap().len(), 1);
+    assert_eq!(ok(dir, &["status"])["ticked"], json!(["other"]));
+}
+
+#[test]
+fn the_chosen_version_is_the_one_listed_linked_and_edited() {
+    let tmp = setup(&[]);
+    let dir = tmp.path();
+    add_version(dir, "2");
+    // Older, so it is used only because it was added last.
+    let added = add_version(dir, "1");
+    let in_use = |version: &str, path: &Path| {
+        let listed = ok(dir, &["mods", "list"]);
+        assert_eq!(listed["mods"].as_array().unwrap().len(), 1);
+        assert_eq!(listed["mods"][0]["version"], version);
+        assert_eq!(listed["mods"][0]["versions"], json!(["2", "1"]));
+        assert_eq!(listed["mods"][0]["path"], json!(path));
+        let items = ok(dir, &["items", "list", "core"]);
+        assert_eq!(items["items"][0]["name"], format!("Rifle {version}"));
+        ok(dir, &["sync"]);
+        let linked = std::fs::read(dir.join("mods/core/mod.json")).unwrap();
+        assert_eq!(linked, std::fs::read(path.join("mod.json")).unwrap());
+    };
+    let store = dir.join("app").join("store");
+    assert_eq!(added["path"], json!(store.join("core (1)")));
+    ok(dir, &["mods", "enable", "core"]);
+    in_use("1", &store.join("core (1)"));
+
+    // As the window saves another choice.
+    let config = dir.join("app/config.json");
+    let mut saved: Value = serde_json::from_slice(&std::fs::read(&config).unwrap()).unwrap();
+    assert_eq!(saved["mod_versions"], json!({ "core": "1" }));
+    saved["mod_versions"]["core"] = json!("2");
+    write(&config, saved.to_string().as_bytes());
+    in_use("2", &store.join("core"));
+    ok(dir, &["items", "set", "core", "rifle", "name=New"]);
+    let edited = std::fs::read_to_string(dir.join(GUN)).unwrap();
+    assert!(edited.contains("New"), "{edited}");
+}
+
+#[test]
+fn a_config_that_cannot_be_read_is_not_written_over_by_an_added_version() {
+    let tmp = setup(&[]);
+    let dir = tmp.path();
+    add_version(dir, "1");
+    let config = dir.join("app/config.json");
+    write(&config, b"{ mine");
+    let from = dir.join("sources/2/core");
+    let manifest = json!({ "id": "core", "name": "Core", "version": "2" });
+    write(&from.join("mod.json"), manifest.to_string().as_bytes());
+    let added = refused(dir, &["mods", "add", &from.display().to_string()]);
+    assert_eq!(added["errors"].as_array().unwrap().len(), 1);
+    assert_eq!(std::fs::read(&config).unwrap(), b"{ mine");
+}
+
 #[test]
 fn profiles_keep_their_own_ticks() {
     let tmp = setup(&[("core", "[]")]);

@@ -1456,6 +1456,18 @@ filled! {
     delete_one(name: &str): "Delete {name}?", "删除 {name}？", "刪除 {name}？", "{name} を削除しますか？", "{name}을(를) 삭제할까요?",
         "¿Eliminar {name}?", "Удалить {name}?", "Excluir {name}?", "Διαγραφή του {name};",
         "{name} löschen?", "Supprimer {name} ?", "Supprimer {name}?", "Usunąć {name}?", "Видалити {name}?";
+    version_of(name: &str): "Version of {name}", "{name} 的版本", "{name} 的版本", "{name} のバージョン", "{name}의 버전",
+        "Versión de {name}", "Версия {name}", "Versão de {name}", "Έκδοση του {name}",
+        "Version von {name}", "Version de {name}", "Version de {name}", "Wersja {name}", "Версія {name}";
+    delete_version(version: &str): "Delete version {version}", "删除版本 {version}", "刪除版本 {version}", "バージョン {version} を削除", "버전 {version} 삭제",
+        "Eliminar la versión {version}", "Удалить версию {version}", "Excluir a versão {version}", "Διαγραφή της έκδοσης {version}",
+        "Version {version} löschen", "Supprimer la version {version}", "Supprimer la version {version}", "Usuń wersję {version}", "Видалити версію {version}";
+    for_game(version: &str): "game {version}", "游戏 {version}", "遊戲 {version}", "ゲーム {version}", "게임 {version}",
+        "juego {version}", "игра {version}", "jogo {version}", "παιχνίδι {version}",
+        "Spiel {version}", "jeu {version}", "jeu {version}", "gra {version}", "гра {version}";
+    mod_versions(name: &str, n: usize): "{name} ({n} versions)", "{name}（{n} 个版本）", "{name}（{n} 個版本）", "{name}（{n} 個のバージョン）", "{name} (버전 {n}개)",
+        "{name} (versiones: {n})", "{name} (версий: {n})", "{name} (versões: {n})", "{name} (εκδόσεις: {n})",
+        "{name} (Versionen: {n})", "{name} (versions : {n})", "{name} (versions : {n})", "{name} (wersje: {n})", "{name} (версій: {n})";
     delete_mods_q(n: usize): "Delete {n} mods?", "删除 {n} 个模组？", "刪除 {n} 個模組？", "{n} 個のMODを削除しますか？", "모드 {n}개를 삭제할까요?",
         "¿Eliminar mods ({n})?", "Удалить моды ({n})?", "Excluir mods ({n})?", "Διαγραφή mod ({n});",
         "Mods löschen ({n})?", "Supprimer des mods ({n}) ?", "Supprimer des mods ({n})?", "Usunąć mody ({n})?", "Видалити моди ({n})?";
@@ -1600,6 +1612,9 @@ filled! {
     deleted_mods(n: usize, s: &str): "Deleted {n} mod{s}.", "已删除 {n} 个模组。", "已刪除 {n} 個模組。", "MODを {n} 件削除しました。", "모드 {n}개를 삭제했습니다.",
         "Mods eliminados: {n}.", "Удалено модов: {n}.", "Mods excluídos: {n}.", "Mod που διαγράφηκαν: {n}.",
         "Gelöschte Mods: {n}.", "Mods supprimés : {n}.", "Mods supprimés : {n}.", "Usunięte mody: {n}.", "Видалено модів: {n}.";
+    deleted_version(name: &str, version: &str): "Deleted {name} {version}.", "已删除 {name} {version}。", "已刪除 {name} {version}。", "{name} {version} を削除しました。", "{name} {version}을(를) 삭제했습니다.",
+        "Se eliminó {name} {version}.", "Удалено: {name} {version}.", "{name} {version} foi excluído.", "Διαγράφηκε: {name} {version}.",
+        "{name} {version} gelöscht.", "{name} {version} supprimé.", "{name} {version} supprimé.", "Usunięto {name} {version}.", "Видалено: {name} {version}.";
     deleted_pilots(n: usize, s: &str): "Deleted {n} pilot{s}.", "已删除 {n} 名驾驶员。", "已刪除 {n} 名駕駛員。", "パイロットを {n} 人削除しました。", "파일럿 {n}명을 삭제했습니다.",
         "Pilotos eliminados: {n}.", "Удалено пилотов: {n}.", "Pilotos excluídos: {n}.", "Πιλότοι που διαγράφηκαν: {n}.",
         "Gelöschte Piloten: {n}.", "Pilotes supprimés : {n}.", "Pilotes supprimés : {n}.", "Usunięci piloci: {n}.", "Видалено пілотів: {n}.";
@@ -1651,9 +1666,9 @@ filled! {
     in_both(name: &str): "{name} is in both the game and the pilots folder; rename or remove one", "{name} 同时存在于游戏和驾驶员文件夹中，请重命名或删除其中一个", "{name} 同時存在於遊戲和駕駛員資料夾中，請重新命名或刪除其中一個", "{name} がゲームとパイロットフォルダーの両方にあります。どちらかの名前を変えるか削除してください", "{name}이(가) 게임과 파일럿 폴더 양쪽에 있습니다. 이름을 바꾸거나 하나를 제거하세요",
         "{name} está tanto en el juego como en la carpeta de pilotos; renombra o quita uno", "{name} есть и в игре, и в папке пилотов; переименуйте или удалите один из них", "{name} está no jogo e também na pasta de pilotos; renomeie ou remova um", "Το {name} υπάρχει και στο παιχνίδι και στον φάκελο πιλότων· μετονομάστε ή αφαιρέστε ένα",
         "{name} ist im Spiel und im Pilotenordner; benenne eines um oder entferne es", "{name} est à la fois dans le jeu et dans le dossier des pilotes ; renommez-en un ou retirez-le", "{name} est à la fois dans le jeu et dans le dossier des pilotes; renommez-en un ou retirez-le", "{name} jest i w grze, i w folderze pilotów; zmień nazwę lub usuń jeden", "{name} є і в грі, і в теці пілотів; перейменуйте або приберіть один із них";
-    same_id(extra: &dyn Display, kept: &dyn Display): "{extra}: same mod id as {kept}, which is used instead", "{extra}：与 {kept} 的模组 id 相同，改用后者", "{extra}：與 {kept} 的模組 id 相同，改用後者", "{extra}：{kept} と同じMOD idのため、そちらを使います", "{extra}: {kept}와(과) 모드 id가 같아 {kept}을(를) 대신 사용합니다",
-        "{extra}: mismo id de mod que {kept}, que se usa en su lugar", "{extra}: тот же id мода, что у {kept}; используется он", "{extra}: mesmo id de mod que {kept}, que é usado no lugar", "{extra}: ίδιο id mod με το {kept}, που χρησιμοποιείται αντί αυτού",
-        "{extra}: gleiche Mod-ID wie {kept}, das stattdessen verwendet wird", "{extra} : même id de mod que {kept}, utilisé à la place", "{extra} : même id de mod que {kept}, utilisé à la place", "{extra}: to samo id moda co {kept}, który jest używany zamiast niego", "{extra}: той самий id мода, що й у {kept}, використовується він";
+    same_id(extra: &dyn Display, kept: &dyn Display): "{extra}: same mod id and version as {kept}, which is listed instead", "{extra}：与 {kept} 的模组 id 和版本相同，只列出后者", "{extra}：與 {kept} 的模組 id 和版本相同，只列出後者", "{extra}：{kept} とMOD idもバージョンも同じため、そちらだけを表示します", "{extra}: {kept}와(과) 모드 id와 버전이 같아 {kept}만 표시합니다",
+        "{extra}: mismo id y versión de mod que {kept}, que se muestra en su lugar", "{extra}: тот же id и та же версия мода, что у {kept}; показан он", "{extra}: mesmo id e versão de mod que {kept}, que é listado no lugar", "{extra}: ίδιο id και έκδοση mod με το {kept}, που εμφανίζεται αντί αυτού",
+        "{extra}: gleiche Mod-ID und Version wie {kept}, das stattdessen aufgeführt wird", "{extra} : même id et même version de mod que {kept}, affiché à la place", "{extra} : même id et même version de mod que {kept}, affiché à la place", "{extra}: to samo id i ta sama wersja moda co {kept}, który jest wyświetlany zamiast niego", "{extra}: ті самі id та версія мода, що й у {kept}, показано його";
     bad_mod_id(id: &str): "id \"{id}\" must use only lower case letters, digits, - and _", "id“{id}”只能使用小写字母、数字、- 和 _", "id「{id}」只能使用小寫字母、數字、- 和 _", "id「{id}」に使えるのは英小文字、数字、- と _ だけです", "id '{id}'에는 소문자, 숫자, - 및 _만 사용할 수 있습니다",
         "el id «{id}» solo puede usar minúsculas, dígitos, - y _", "id «{id}» может содержать только строчные латинские буквы, цифры, - и _", "o id “{id}” só pode usar letras minúsculas, dígitos, - e _", "το id «{id}» πρέπει να έχει μόνο πεζά λατινικά, ψηφία, - και _",
         "id „{id}“ darf nur Kleinbuchstaben, Ziffern, - und _ verwenden", "l'id « {id} » ne doit contenir que des minuscules, des chiffres, - et _", "l'id « {id} » ne doit contenir que des minuscules, des chiffres, - et _", "id „{id}” może zawierać tylko małe litery, cyfry, - i _", "id «{id}» може містити лише малі латинські літери, цифри, - та _";
@@ -1714,9 +1729,9 @@ filled! {
     err_bad_version(file: String): "{file}: missing or invalid \"version\" field", "{file}：缺少或无效的 \"version\" 字段", "{file}：缺少或無效的 \"version\" 欄位", "{file}：\"version\" フィールドがないか不正です", "{file}: \"version\" 필드가 없거나 잘못되었습니다",
         "{file}: campo \"version\" ausente o no válido", "{file}: поле \"version\" отсутствует или неверно", "{file}: campo \"version\" ausente ou inválido", "{file}: λείπει ή δεν είναι έγκυρο το πεδίο \"version\"",
         "{file}: Feld \"version\" fehlt oder ist ungültig", "{file} : champ \"version\" absent ou invalide", "{file} : champ \"version\" absent ou invalide", "{file}: brak pola \"version\" lub jest nieprawidłowe", "{file}: поле \"version\" відсутнє або некоректне";
-    err_already_stored(id: String): "a mod with id \"{id}\" is already in the store", "模组库中已有 id 为“{id}”的模组", "模組庫中已有 id 為「{id}」的模組", "id「{id}」のMODはすでにあります", "id '{id}'인 모드가 이미 저장소에 있습니다",
-        "ya hay en el almacén un mod con id «{id}»", "мод с id «{id}» уже есть в хранилище", "já existe no repositório um mod com id “{id}”", "υπάρχει ήδη στην αποθήκη mod με id «{id}»",
-        "ein Mod mit id „{id}“ liegt schon im Speicher", "un mod d'id « {id} » est déjà dans le dépôt", "un mod d'id « {id} » est déjà dans le dépôt", "mod o id „{id}” jest już w magazynie", "мод з id «{id}» вже є у сховищі";
+    err_already_stored(id: String, version: String): "version {version} of the mod with id \"{id}\" is already in the store", "模组库中已有 id 为“{id}”的模组的 {version} 版本", "模組庫中已有 id 為「{id}」的模組的 {version} 版本", "id「{id}」のMODのバージョン {version} はすでにあります", "id '{id}'인 모드의 버전 {version}이(가) 이미 저장소에 있습니다",
+        "ya está en el almacén la versión {version} del mod con id «{id}»", "версия {version} мода с id «{id}» уже есть в хранилище", "já existe no repositório a versão {version} do mod com id “{id}”", "υπάρχει ήδη στην αποθήκη η έκδοση {version} του mod με id «{id}»",
+        "Version {version} des Mods mit id „{id}“ liegt schon im Speicher", "la version {version} du mod d'id « {id} » est déjà dans le dépôt", "la version {version} du mod d'id « {id} » est déjà dans le dépôt", "wersja {version} moda o id „{id}” jest już w magazynie", "версія {version} мода з id «{id}» вже є у сховищі";
     err_not_ours(path: String): "{path} is not ours (it does not match the store), so it was left alone", "{path} 不是本管理器的内容（与模组库不符），因此未做改动", "{path} 不是本管理器的內容（與模組庫不符），因此未做變更", "{path} は管理対象外（保管内容と一致しない）のため、そのままにしました", "{path}은(는) 이 매니저의 것이 아니어서(저장소와 일치하지 않음) 그대로 두었습니다",
         "{path} no es nuestro (no coincide con el almacén), así que no se tocó", "{path} не наш (не совпадает с хранилищем), поэтому не тронут", "{path} não é nosso (não corresponde ao repositório), então foi mantido", "Το {path} δεν είναι δικό μας (δεν ταιριάζει με την αποθήκη), οπότε δεν πειράχτηκε",
         "{path} gehört nicht uns (passt nicht zum Speicher) und blieb unangetastet", "{path} n'est pas à nous (ne correspond pas au dépôt) : il n'a pas été touché", "{path} n'est pas à nous (ne correspond pas au dépôt) : il n'a pas été touché", "{path} nie jest nasz (nie zgadza się z magazynem), więc go nie ruszono", "{path} не наш (не збігається зі сховищем), тому його не чіпали";

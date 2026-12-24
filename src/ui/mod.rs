@@ -16,6 +16,7 @@ mod profiles;
 mod selection;
 mod sheet_queue;
 pub mod theme;
+mod versions;
 mod widgets;
 
 use std::collections::BTreeMap;
@@ -64,8 +65,12 @@ pub enum Action {
     OpenLocation(PathBuf),
     /// Mod entry names, or pilot or translation keys, on the given page.
     AskDelete(Tab, Vec<String>),
+    /// One version of the mod with this id, by its path.
+    AskDeleteVersion(String, PathBuf),
     ConfirmDelete,
     CancelDelete,
+    /// A mod's id, and which of its versions to use.
+    UseVersion(String, String),
     SelectPilot(String),
     SelectItem(ItemRef),
     /// Open or close the window that shows the selected item's model.
@@ -683,7 +688,13 @@ fn delete_dialog(app: &App, root: &egui::Ui, actions: &mut Vec<Action>) {
                 .show(ui, |ui| {
                     ui.set_width(ui.available_width());
                     for item in &pending.items {
-                        ui.label(RichText::new(&item.name).strong());
+                        let versions = item.paths.len();
+                        let heading = if pending.tab == Tab::Mods && versions > 1 {
+                            text::mod_versions(&item.name, versions)
+                        } else {
+                            item.name.clone()
+                        };
+                        ui.label(RichText::new(heading).strong());
                         for path in &item.paths {
                             let text = RichText::new(path.display().to_string())
                                 .monospace()
@@ -1375,17 +1386,20 @@ fn mod_list(app: &mut App, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
                         sub
                     },
                 );
-                p.with_clip_rect(egui::Rect::from_x_y_ranges(
-                    cols.name_end..=cols.game - 8.0,
-                    rect.y_range(),
-                ))
-                .text(
-                    egui::pos2(cols.version_right, y),
-                    Align2::RIGHT_CENTER,
-                    &mf.version,
-                    FontId::monospace(12.0),
-                    text,
-                );
+                let several = app.versions.get(&mf.id);
+                if several.is_none() {
+                    p.with_clip_rect(egui::Rect::from_x_y_ranges(
+                        cols.name_end..=cols.game - 8.0,
+                        rect.y_range(),
+                    ))
+                    .text(
+                        egui::pos2(cols.version_right, y),
+                        Align2::RIGHT_CENTER,
+                        &mf.version,
+                        FontId::monospace(12.0),
+                        text,
+                    );
+                }
                 p.with_clip_rect(egui::Rect::from_x_y_ranges(
                     rect.left()..=cols.name_end - 8.0,
                     rect.y_range(),
@@ -1435,7 +1449,17 @@ fn mod_list(app: &mut App, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
                     hover.push_str(&text::mod_rivals(&names.join(", ")));
                 }
                 let tick = tick_box(ui, rect, cols.name, key);
-                if resp.hovered() || tick.hovered() {
+                let picker = several.map(|versions| {
+                    let cell = egui::Rect::from_x_y_ranges(
+                        cols.name_end - 6.0..=cols.version_right + 8.0,
+                        rect.y_range(),
+                    );
+                    versions::picker(ui, cell, m, versions, text, actions)
+                });
+                if resp.hovered()
+                    || tick.hovered()
+                    || picker.as_ref().is_some_and(egui::Response::hovered)
+                {
                     hovered_rivals = clashes_with;
                 }
                 if tick.clicked() {
@@ -1447,7 +1471,10 @@ fn mod_list(app: &mut App, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
                     app.mod_selection
                         .click(key, &keys, held.shift, held.command);
                 }
-                let resp = resp | tick;
+                let mut resp = resp | tick;
+                if let Some(picker) = picker {
+                    resp |= picker;
+                }
                 if resp.secondary_clicked() {
                     app.mod_selection.context(key);
                 }
