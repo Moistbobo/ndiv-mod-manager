@@ -313,6 +313,13 @@ fixed! {
     badge_patch: "PATCH", "补丁", "修補檔", "パッチ", "패치";
     beta_classes: "BETA classes", "BETA 种类", "BETA 種類", "BETA の種類", "BETA 종류";
     no_form: "The editor has no form for this file yet.", "编辑器暂时没有此文件的编辑表单。", "編輯器暫時沒有此檔案的編輯表單。", "エディターには、このファイルの編集フォームはまだありません。", "편집기에는 아직 이 파일의 편집 양식이 없습니다.";
+    add_more: "Add…", "添加…", "新增…", "追加…", "추가…";
+    add_guns: "Guns", "枪械", "槍械", "銃", "총기";
+    add_shields: "Shields", "盾牌", "盾牌", "シールド", "방패";
+    new_mod_more: "New mod…", "新建模组…", "新增模組…", "新規MOD…", "새 모드…";
+    new_mod_title: "New mod", "新建模组", "新增模組", "新規MOD", "새 모드";
+    mod_name: "Mod name", "模组名称", "模組名稱", "MOD名", "모드 이름";
+    empty_patch: "This patch changes nothing yet.", "此补丁尚未做任何更改。", "此修補檔尚未做任何變更。", "このパッチはまだ何も変更しません。", "이 패치는 아직 아무것도 변경하지 않습니다.";
     skipped_patch: "The game skips this patch, as it cannot read it as one.", "游戏无法将此文件作为补丁读取，因此会跳过它。", "遊戲無法將此檔案當作修補檔讀取，因此會略過它。", "ゲームはこのファイルをパッチとして読み取れないため、読み飛ばします。", "게임이 이 파일을 패치로 읽을 수 없어 건너뜁니다.";
     no_items: "No installed mod has a file the editor lists.", "已安装的模组中没有编辑器可列出的文件。", "已安裝的模組中沒有編輯器可列出的檔案。", "インストール済みのMODに、エディターで一覧表示できるファイルはありません。", "설치된 모드에 편집기가 표시할 수 있는 파일이 없습니다.";
     nothing_matches: "Nothing matches the filter.", "没有符合筛选条件的项目。", "沒有符合篩選條件的項目。", "条件に合うものはありません。", "필터와 일치하는 항목이 없습니다.";
@@ -562,6 +569,10 @@ filled! {
     plates_range(min: i64, max: i64): "Charges, {min} to {max}. Only for the plates style.", "可用次数，{min} 到 {max}。仅用于反应装甲类型。", "可用次數，{min} 到 {max}。僅用於反應裝甲類型。", "使用回数（{min}～{max}）。リアクティブ装甲タイプのみ。", "충전 횟수, {min}에서 {max}까지. 반응 장갑 유형에만 해당합니다.";
     no_kit(path: &dyn Display): "Couldn't read the modding kit's limits from {path}. Nothing here is checked, so a value may be outside the game's range.", "无法从 {path} 读取模组工具包的限制。此处的数值未经检查，可能超出游戏允许的范围。", "無法從 {path} 讀取模組工具包的限制。此處的數值未經檢查，可能超出遊戲允許的範圍。", "{path} からモッディングキットの制限を読み込めませんでした。値は確認されないため、ゲームの範囲外になる可能性があります。", "{path}에서 모딩 키트의 제한을 읽을 수 없습니다. 여기서는 아무것도 검사하지 않으므로 값이 게임 범위를 벗어날 수 있습니다.";
     stat_help(help: &str, min: f64, max: f64, default: f64): "{help}\n{min} to {max}. The game's own: {default}.", "{help}\n范围 {min} 到 {max}。游戏默认：{default}。", "{help}\n範圍 {min} 到 {max}。遊戲預設：{default}。", "{help}\n範囲 {min}～{max}。ゲーム標準：{default}。", "{help}\n{min}에서 {max}까지. 게임 기본값: {default}.";
+    game_value(value: &str): "game: {value}", "游戏：{value}", "遊戲：{value}", "ゲーム：{value}", "게임: {value}";
+    mod_id(id: &str): "Id: {id}", "ID：{id}", "ID：{id}", "ID：{id}", "ID: {id}";
+    id_reserved(id: &str): "The game keeps the name \"{id}\" for itself.", "名称“{id}”由游戏保留。", "名稱「{id}」由遊戲保留。", "「{id}」という名前はゲームが使っています。", "\"{id}\" 이름은 게임이 사용합니다.";
+    no_game_files(path: &dyn Display): "Found no game guns or shields in {path}.", "在 {path} 中未找到游戏的枪械或盾牌。", "在 {path} 中找不到遊戲的槍械或盾牌。", "{path} にゲームの銃やシールドがありません。", "{path}에서 게임의 총기나 방패를 찾지 못했습니다.";
     uses(value: &str): "uses {value}", "实际 {value}", "實際 {value}", "実際 {value}", "실제 {value}";
     old_game(version: &str, since: &str): "The game is {version}. Pellets, round speed, reload, sounds, scope and the handling numbers need {since} or newer.", "当前游戏为 {version}。弹丸数、弹速、装填、音效、瞄准镜和操控数值需要 {since} 或更新版本。", "目前遊戲為 {version}。彈丸數、彈速、裝填、音效、瞄準鏡和操控數值需要 {since} 或更新版本。", "ゲームは {version} です。ペレット数、弾速、リロード、サウンド、スコープ、操作性の値には {since} 以降が必要です。", "게임은 {version}입니다. 탄환 수, 탄속, 재장전, 사운드, 조준경 및 조작성 수치에는 {since} 이상이 필요합니다.";
     patch_note(target: &str): "A patch: it changes only the keys it names in {target}. The editor has no form for it yet.", "这是补丁：它只更改 {target} 中它列出的键。编辑器暂时没有它的编辑表单。", "這是修補檔：它只變更 {target} 中它列出的鍵。編輯器暫時沒有它的編輯表單。", "これはパッチです。{target} のうち、指定したキーだけを変更します。エディターに編集フォームはまだありません。", "패치입니다. {target}에서 지정한 키만 변경합니다. 편집기에는 아직 편집 양식이 없습니다.";

@@ -5,6 +5,7 @@ use std::path::Path;
 use std::rc::Rc;
 
 use ndiv_mod_manager::Error;
+use ndiv_mod_manager::conflict;
 use ndiv_mod_manager::deploy::Deployment;
 use ndiv_mod_manager::equipment::{
     self, Backup, Backups, Document, ItemRef, Kind, PendingSounds, STATS,
@@ -1213,4 +1214,238 @@ fn unsafe_pending_sound_paths_are_not_written() {
     assert!(!f.tmp.path().join("escaped.wav").exists());
     assert!(!f.store.root().join("escaped.wav").exists());
     assert_eq!(equipment::read(&m, GUN).unwrap(), edited);
+}
+
+const GAME_GUN: &str = "data/equipment/guns/ak.json";
+const GAME_GUN_PATCH: &str = "patches/foldermod/data/equipment/guns/ak.json";
+
+/// A game folder whose modding kit has one gun.
+fn game_with_kit(f: &Fixture, gun: &str) -> std::path::PathBuf {
+    let game_dir = f.tmp.path().join("game");
+    let file = game::modding_kit_files(&game_dir).join(GAME_GUN);
+    fs::create_dir_all(file.parent().unwrap()).unwrap();
+    fs::write(file, gun).unwrap();
+    game_dir
+}
+
+const KIT_GUN: &str = r#"{"name":"AK","model":"res://a.glb","points":{"muzzle":[0,1,-6],"muzzle2":[0,0,-5],"two_hand":true},"stats":{"rate":10}}"#;
+
+fn open_patch(game_dir: &Path, m: &StoreMod, item: &ItemRef) -> (Vec<u8>, Document) {
+    let game = equipment::game_files(game_dir)[item.target()].clone();
+    let bytes = equipment::read(m, &item.rel).unwrap();
+    let doc = Document::patched(game, &bytes).unwrap();
+    (bytes, doc)
+}
+
+fn saved_json(f: &Fixture, m: &StoreMod, item: &ItemRef, opened: &[u8], doc: &Document) -> String {
+    f.backups
+        .save(m, item, opened, &doc.to_bytes(), &none())
+        .unwrap();
+    let bytes = equipment::read(m, &item.rel).unwrap();
+    serde_json::from_slice::<serde_json::Value>(&bytes)
+        .unwrap()
+        .to_string()
+}
+
+fn stat(key: &str) -> &'static equipment::StatSpec {
+    STATS.iter().find(|s| s.key == key).unwrap()
+}
+
+#[test]
+fn a_patch_holds_only_what_differs_from_the_games_file_on_folder_and_zip_mods() {
+    let f = fixture();
+    let game_dir = game_with_kit(&f, KIT_GUN);
+    for id in ["foldermod", "zipmod"] {
+        let (m, _) = f.get(id);
+        let item = equipment::add_patch(&m, GAME_GUN).unwrap();
+        assert!(item.is_patch());
+        assert_eq!(item.kind, Kind::Gun);
+        let (opened, mut doc) = open_patch(&game_dir, &m, &item);
+        assert!(doc.changes_nothing());
+        assert_eq!(doc.text("name"), "AK");
+
+        doc.set_stat(stat("dmg"), Some(1.8));
+        assert_eq!(
+            saved_json(&f, &m, &item, &opened, &doc),
+            r#"{"stats":{"dmg":1.8}}"#
+        );
+
+        let (opened, mut doc) = open_patch(&game_dir, &m, &item);
+        assert!(doc.is_set(&["stats", "dmg"]));
+        assert_eq!(doc.stat("rate"), Some(10.0));
+        doc.reset(&["stats", "dmg"]);
+        assert_eq!(saved_json(&f, &m, &item, &opened, &doc), "{}");
+    }
+}
+
+#[test]
+fn a_value_set_back_to_the_games_leaves_the_patch() {
+    let f = fixture();
+    let game_dir = game_with_kit(&f, KIT_GUN);
+    let (m, _) = f.get("foldermod");
+    let item = equipment::add_patch(&m, GAME_GUN).unwrap();
+    let (_, mut doc) = open_patch(&game_dir, &m, &item);
+
+    doc.set_stat(stat("rate"), Some(12.0));
+    doc.set_stat(stat("rate"), Some(10.0));
+    doc.set_two_hand(false);
+    doc.set_two_hand(true);
+    doc.set_point("muzzle2", Some([1.0, 0.0, 0.0]));
+    doc.set_point("muzzle2", Some([0.0, 0.0, -5.0]));
+    assert!(doc.changes_nothing());
+
+    // The game's file leaves `dmg` out, so the game's value is the default of the kit.
+    doc.set_stat(stat("dmg"), Some(1.8));
+    doc.drop_default(&["stats", "dmg"], |_| 2.0);
+    assert!(doc.is_set(&["stats", "dmg"]));
+    doc.set_stat(stat("dmg"), Some(2.0));
+    doc.drop_default(&["stats", "dmg"], |_| 2.0);
+    assert!(doc.changes_nothing());
+}
+
+#[test]
+fn switching_off_what_the_games_file_has_writes_null_and_reset_takes_it_back() {
+    let f = fixture();
+    let game_dir = game_with_kit(&f, KIT_GUN);
+    let (m, _) = f.get("foldermod");
+    let item = equipment::add_patch(&m, GAME_GUN).unwrap();
+    let (opened, mut doc) = open_patch(&game_dir, &m, &item);
+
+    doc.set_point("muzzle2", None);
+    doc.set_two_hand(false);
+    assert!(!doc.has_cannon());
+    assert!(!doc.two_hand());
+    assert_eq!(
+        saved_json(&f, &m, &item, &opened, &doc),
+        r#"{"points":{"muzzle2":null,"two_hand":false}}"#
+    );
+
+    doc.reset(&["points", "muzzle2"]);
+    doc.reset(&["points", "two_hand"]);
+    assert!(doc.has_cannon());
+    assert!(doc.changes_nothing());
+}
+
+#[test]
+fn a_patch_keeps_the_keys_the_editor_does_not_know() {
+    let f = fixture();
+    let game_dir = game_with_kit(&f, KIT_GUN);
+    let (m, _) = f.get("foldermod");
+    let file = m.path.join(GAME_GUN_PATCH);
+    fs::create_dir_all(file.parent().unwrap()).unwrap();
+    fs::write(
+        &file,
+        r#"{"future":{"x":null},"about":null,"stats":{"new":3}}"#,
+    )
+    .unwrap();
+    let item = equipment::add_patch(&m, GAME_GUN).unwrap();
+    let (opened, mut doc) = open_patch(&game_dir, &m, &item);
+
+    doc.set_stat(stat("dmg"), Some(3.0));
+    assert_eq!(
+        saved_json(&f, &m, &item, &opened, &doc),
+        r#"{"future":{"x":null},"about":null,"stats":{"new":3,"dmg":3.0}}"#
+    );
+}
+
+#[test]
+fn adding_a_patch_the_mod_has_keeps_it() {
+    let f = fixture();
+    let (m, _) = f.get("foldermod");
+    let file = m.path.join(GAME_GUN_PATCH);
+    fs::create_dir_all(file.parent().unwrap()).unwrap();
+    fs::write(&file, r#"{"name":"mine"}"#).unwrap();
+    for target in [GAME_GUN, "data/equipment/guns/AK.json"] {
+        let item = equipment::add_patch(&m, target).unwrap();
+        assert_eq!(item.rel, GAME_GUN_PATCH);
+    }
+    assert_eq!(fs::read_to_string(file).unwrap(), r#"{"name":"mine"}"#);
+    assert!(equipment::add_patch(&m, "data/../../x.json").is_err());
+}
+
+#[test]
+fn a_patch_that_merges_records_by_id_is_read_as_a_plain_file() {
+    let f = fixture();
+    let game_dir = game_with_kit(&f, KIT_GUN);
+    let game = equipment::game_files(&game_dir)[GAME_GUN].clone();
+    let doc = Document::patched(game, br#"{"x":{"__merge_by_id":[]}}"#).unwrap();
+    assert!(!doc.is_patch());
+}
+
+#[test]
+fn only_the_guns_and_shields_in_the_kit_are_listed() {
+    let f = fixture();
+    let game_dir = game_with_kit(&f, KIT_GUN);
+    let kit = game::modding_kit_files(&game_dir);
+    for (rel, text) in [
+        ("data/equipment/shields/s.json", "{}"),
+        ("data/equipment/guns/broken.json", "not json"),
+        ("data/equipment/guns/notes.txt", "{}"),
+        ("data/equipment/racks/r.json", "{}"),
+    ] {
+        fs::create_dir_all(kit.join(rel).parent().unwrap()).unwrap();
+        fs::write(kit.join(rel), text).unwrap();
+    }
+    let listed: Vec<String> = equipment::game_files(&game_dir).into_keys().collect();
+    assert_eq!(listed, [GAME_GUN, "data/equipment/shields/s.json"]);
+}
+
+#[test]
+fn a_new_mod_is_listed_and_a_taken_name_is_refused() {
+    let f = fixture();
+    let made = f.store.create(" My Gun! ").unwrap();
+    assert_eq!(made.manifest.id, "my_gun");
+    assert_eq!(made.manifest.name, "My Gun!");
+    assert_eq!(made.manifest.game_version, "0.7");
+    let listed = f.store.scan().unwrap().mods;
+    assert!(listed.iter().any(|m| m.manifest.id == "my_gun"));
+
+    for taken in ["my gun", "zipmod", "Modding_Kit", "  "] {
+        assert!(f.store.create(taken).is_err(), "{taken:?}");
+    }
+    assert_eq!(f.store.create("銃").unwrap().manifest.id, "mod");
+    assert_eq!(f.store.create("총").unwrap().manifest.id, "mod_2");
+}
+
+#[test]
+fn two_mods_that_patch_the_same_key_are_reported_as_a_conflict() {
+    let f = fixture();
+    let game_dir = game_with_kit(&f, KIT_GUN);
+    for (id, dmg) in [("foldermod", 1.8), ("zipmod", 3.0)] {
+        let (m, _) = f.get(id);
+        let item = equipment::add_patch(&m, GAME_GUN).unwrap();
+        let (opened, mut doc) = open_patch(&game_dir, &m, &item);
+        doc.set_stat(stat("dmg"), Some(dmg));
+        saved_json(&f, &m, &item, &opened, &doc);
+    }
+    let mods = f.store.scan().unwrap().mods;
+    let on: Vec<&StoreMod> = mods.iter().collect();
+    let found = conflict::analyze(&on).unwrap();
+    let shown = format!("{found:?}");
+    assert!(
+        shown.contains("dmg") && shown.contains("ak.json"),
+        "{shown}"
+    );
+}
+
+#[test]
+fn a_default_that_depends_on_the_hands_stays_in_the_patch() {
+    let f = fixture();
+    let game_dir = game_with_kit(&f, r#"{"name":"AK"}"#);
+    let (m, _) = f.get("foldermod");
+    let item = equipment::add_patch(&m, GAME_GUN).unwrap();
+    let (_, mut doc) = open_patch(&game_dir, &m, &item);
+
+    // The kit's default is 1.5 in one hand and 2.0 in two.
+    let dmg = |two_hand: bool| if two_hand { 2.0 } else { 1.5 };
+    doc.set_stat(stat("dmg"), Some(1.5));
+    doc.drop_default(&["stats", "dmg"], dmg);
+    let modes = equipment::Document::default_modes_for(false, None);
+    doc.set_modes(Some(modes.clone()));
+    doc.drop_default(&["modes"], |two_hand| {
+        equipment::Document::default_modes_for(two_hand, None)
+    });
+    doc.set_two_hand(true);
+    assert_eq!(doc.stat("dmg"), Some(1.5));
+    assert_eq!(doc.modes(), Some(modes));
 }

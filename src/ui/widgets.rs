@@ -28,6 +28,11 @@ pub fn paint_badge(ui: &egui::Ui, right_center: egui::Pos2, text: &str, color: C
 
 /// `INSTALLED ........ 3/5` header across the full width.
 pub fn section_header(ui: &mut egui::Ui, title: &str, right: &str) {
+    header_with_room(ui, title, right, 0.0);
+}
+
+/// A section header that keeps `room` free at its right end, and returns that area.
+pub fn header_with_room(ui: &mut egui::Ui, title: &str, right: &str, room: f32) -> Rect {
     let pal = Palette::of(ui);
     let (rect, _) = ui.allocate_exact_size(vec2(ui.available_width(), 24.0), Sense::hover());
     let p = ui.painter();
@@ -40,19 +45,20 @@ pub fn section_header(ui: &mut egui::Ui, title: &str, right: &str) {
     let right_w = galley(ui, right, FontId::monospace(11.0), pal.dim).size().x;
     let g = ui.painter().layout_job(caps_job(title, 10.5, pal.dim));
     // A long title stops short of the text on the right.
-    let room = rect.with_max_x(rect.right() - right_w - 18.0);
-    p.with_clip_rect(room).galley(
+    let title_room = rect.with_max_x(rect.right() - room - right_w - 18.0);
+    p.with_clip_rect(title_room).galley(
         rect.left_center() + vec2(10.0, -g.size().y / 2.0),
         g,
         pal.dim,
     );
     p.text(
-        rect.right_center() - vec2(10.0, 0.0),
+        rect.right_center() - vec2(10.0 + room, 0.0),
         Align2::RIGHT_CENTER,
         right,
         FontId::monospace(11.0),
         pal.dim,
     );
+    rect.with_min_x(rect.right() - room)
 }
 
 /// Small caps label in the top bar, like `PROFILE`.

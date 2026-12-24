@@ -208,18 +208,57 @@ pub const MUZZLE2_FALLBACK: [f64; 3] = [0.0, 1.0, -4.0];
 /// The largest item file the editor reads.
 pub const MAX_ITEM_BYTES: u64 = 1024 * 1024;
 
-/// A parsed item file.
+/// A parsed item file, or a game file with a patch on it. A key is named by its path, one or two
+/// keys long, such as `["stats", "dmg"]`.
 #[derive(Debug, Clone, PartialEq)]
-pub struct Document(Map<String, Value>);
+pub struct Document {
+    /// What is read: the file, or the game's file with the patch on it.
+    values: Map<String, Value>,
+    /// `None` for a whole file.
+    patched: Option<Patched>,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+struct Patched {
+    /// The kit's copy of the game's file.
+    game: Rc<Map<String, Value>>,
+    /// What a save writes. Keys the editor does not know stay as they were read.
+    patch: Map<String, Value>,
+}
 
 impl Document {
     pub fn parse(bytes: &[u8]) -> std::result::Result<Self, String> {
+        Ok(Self {
+            values: Self::object(bytes)?,
+            patched: None,
+        })
+    }
+
+    /// The patch in `bytes` on the game's file. A patch that merges records by id is read as a
+    /// plain file instead, as the editor cannot change one.
+    pub fn patched(
+        game: Rc<Map<String, Value>>,
+        bytes: &[u8],
+    ) -> std::result::Result<Self, String> {
+        let patch = Self::object(bytes)?;
+        if patch::merges_by_id(&patch) {
+            return Self::parse(bytes);
+        }
+        let mut doc = Self {
+            values: Map::new(),
+            patched: Some(Patched { game, patch }),
+        };
+        doc.lay();
+        Ok(doc)
+    }
+
+    fn object(bytes: &[u8]) -> std::result::Result<Map<String, Value>, String> {
         if bytes.len() as u64 > MAX_ITEM_BYTES {
             return Err(text::file_too_large(MAX_ITEM_BYTES));
         }
         let bytes = bytes.strip_prefix(b"\xef\xbb\xbf").unwrap_or(bytes);
         match serde_json::from_slice(bytes) {
-            Ok(Value::Object(map)) => Ok(Self(map)),
+            Ok(Value::Object(map)) => Ok(map),
             Ok(_) => Err(text::not_json_object().into()),
             Err(e) => Err(e.to_string()),
         }
@@ -230,23 +269,90 @@ impl Document {
         let mut out = Vec::new();
         let tabs = serde_json::ser::PrettyFormatter::with_indent(b"\t");
         let mut ser = serde_json::Serializer::with_formatter(&mut out, tabs);
-        self.0
+        self.patched
+            .as_ref()
+            .map_or(&self.values, |p| &p.patch)
             .serialize(&mut ser)
             .expect("a JSON map always serialises");
         out.push(b'\n');
         out
     }
 
+    /// Whether this is a patch on a game file.
+    pub fn is_patch(&self) -> bool {
+        self.patched.is_some()
+    }
+
+    /// The game's file that the patch is on.
+    pub fn game(&self) -> Option<&Rc<Map<String, Value>>> {
+        self.patched.as_ref().map(|p| &p.game)
+    }
+
+    /// Whether this is a patch with no keys.
+    pub fn changes_nothing(&self) -> bool {
+        self.patched.as_ref().is_some_and(|p| p.patch.is_empty())
+    }
+
+    /// Whether the file, or the patch, has the key.
+    pub fn is_set(&self, path: &[&str]) -> bool {
+        match &self.patched {
+            // A patch that replaces or removes the outer key changes all that was in it.
+            Some(p) => match path {
+                [outer, key] => match p.patch.get(*outer) {
+                    Some(Value::Object(inner)) => inner.contains_key(*key),
+                    other => other.is_some(),
+                },
+                _ => lookup(&p.patch, path).is_some(),
+            },
+            None => lookup(&self.values, path).is_some(),
+        }
+    }
+
+    /// What the game's file says at the key; `None` for a whole file.
+    pub fn game_value(&self, path: &[&str]) -> Option<&Value> {
+        lookup(&self.patched.as_ref()?.game, path)
+    }
+
+    /// Takes the key out, so that the game's value applies.
+    pub fn reset(&mut self, path: &[&str]) {
+        match &mut self.patched {
+            Some(p) => {
+                unpatch(&mut p.patch, path);
+                self.lay();
+            }
+            None => remove_path(&mut self.values, path),
+        }
+    }
+
+    /// For a key the game's file leaves out: takes it from the patch when it is set to the
+    /// default that the game then uses. `default_for` is asked for one hand and for two, and a
+    /// value stays unless both match, so that changing hands does not change it.
+    pub fn drop_default<V: Into<Value>>(&mut self, path: &[&str], default_for: impl Fn(bool) -> V) {
+        let Some(p) = &self.patched else {
+            return;
+        };
+        if lookup(&p.game, path).is_none()
+            && lookup(&p.patch, path).is_some_and(|set| {
+                [false, true]
+                    .into_iter()
+                    .all(|two_hand| patch::same(set, &default_for(two_hand).into()))
+            })
+        {
+            self.reset(path);
+        }
+    }
+
     pub fn text(&self, key: &str) -> &str {
-        self.0.get(key).and_then(Value::as_str).unwrap_or("")
+        self.values.get(key).and_then(Value::as_str).unwrap_or("")
     }
 
     pub fn set_text(&mut self, key: &str, text: &str) {
-        self.0.insert(key.into(), text.into());
+        let empty = text.is_empty() && self.is_patch() && self.game_value(&[key]).is_none();
+        self.set(&[key], (!empty).then(|| text.into()));
     }
 
     pub fn two_hand(&self) -> bool {
-        self.0
+        self.values
             .get("points")
             .and_then(|p| p.get("two_hand"))
             .and_then(Value::as_bool)
@@ -261,19 +367,32 @@ impl Document {
 
     /// Whether it has a second barrel, which gives it alternate fire.
     pub fn has_cannon(&self) -> bool {
-        self.0.get("points").and_then(|p| p.get(MUZZLE2)).is_some()
+        self.values
+            .get("points")
+            .and_then(|p| p.get(MUZZLE2))
+            .is_some()
     }
 
     /// Writes `points.two_hand`. One hand is the game's default, so it is left out.
     pub fn set_two_hand(&mut self, two_hand: bool) {
-        if two_hand != self.two_hand() {
-            self.set_nested("points", "two_hand", two_hand.then_some(Value::Bool(true)));
+        const PATH: &[&str] = &["points", "two_hand"];
+        if two_hand == self.two_hand() {
+            return;
+        }
+        if !self.is_patch() {
+            return self.set(PATH, two_hand.then_some(Value::Bool(true)));
+        }
+        let games = self.game_value(PATH).and_then(Value::as_bool);
+        if two_hand == games.unwrap_or(false) {
+            self.reset(PATH);
+        } else {
+            self.set(PATH, Some(Value::Bool(two_hand)));
         }
     }
 
     /// The calibre the LORE HUD shows (0.7.8): a number such as 57, or up to eight characters.
     pub fn calibre(&self) -> Option<String> {
-        match self.0.get("calibre")? {
+        match self.values.get("calibre")? {
             Value::String(s) => Some(s.clone()),
             Value::Number(n) => Some(n.to_string()),
             _ => None,
@@ -291,12 +410,12 @@ impl Document {
         } else {
             Some(Value::from(calibre))
         };
-        self.set("calibre", value);
+        self.set(&["calibre"], value);
     }
 
     /// A three-number entry of `points`; `None` when the file leaves it to the game.
     pub fn point(&self, key: &str) -> Option<[f64; 3]> {
-        let list = self.0.get("points")?.get(key)?.as_array()?;
+        let list = self.values.get("points")?.get(key)?.as_array()?;
         match list.as_slice() {
             [x, y, z] => Some([x.as_f64()?, y.as_f64()?, z.as_f64()?]),
             _ => None,
@@ -307,24 +426,27 @@ impl Document {
     pub fn set_point(&mut self, key: &str, point: Option<[f64; 3]>) {
         let value =
             point.map(|p| Value::Array(p.iter().map(|v| number(*v, POINT_DECIMALS)).collect()));
-        self.set_nested("points", key, value);
+        self.set(&["points", key], value);
     }
 
     /// Whether the file says where the left hand and the shoulder butt go on a two-handed gun.
     /// The left hand is placed by `two_support` or, from 0.7.8, `two_palm`.
     pub fn places_second_hand(&self) -> bool {
-        let has = |key| self.0.get("points").and_then(|p| p.get(key)).is_some();
+        let has = |key| self.values.get("points").and_then(|p| p.get(key)).is_some();
         (has("two_support") || has("two_palm")) && has("two_butt")
     }
 
     /// `None` when the file leaves the stat to the game.
     pub fn stat(&self, key: &str) -> Option<f64> {
-        self.0.get("stats")?.get(key)?.as_f64()
+        self.values.get("stats")?.get(key)?.as_f64()
     }
 
     /// `None` removes the stat, so the game's own value applies.
     pub fn set_stat(&mut self, spec: &StatSpec, value: Option<f64>) {
-        self.set_nested("stats", spec.key, value.map(|v| number(v, spec.decimals)));
+        self.set(
+            &["stats", spec.key],
+            value.map(|v| number(v, spec.decimals)),
+        );
     }
 
     /// What the game will use: the file's number or its default, after the range and, for the
@@ -348,7 +470,7 @@ impl Document {
 
     /// The fire selector's positions, `None` for the game's default.
     pub fn modes(&self) -> Option<Vec<String>> {
-        let list = self.0.get("modes")?.as_array()?;
+        let list = self.values.get("modes")?.as_array()?;
         Some(
             list.iter()
                 .filter_map(|v| v.as_str().map(str::to_owned))
@@ -358,82 +480,143 @@ impl Document {
 
     /// The positions of a file that names none.
     pub fn default_modes(&self, limits: Option<&Limits>) -> Vec<String> {
+        Self::default_modes_for(self.two_hand(), limits)
+    }
+
+    pub fn default_modes_for(two_hand: bool, limits: Option<&Limits>) -> Vec<String> {
         let own = |modes: &[&str]| modes.iter().map(|m| (*m).to_owned()).collect();
         match limits {
-            _ if self.two_hand() => own(&MODES[..2]),
+            _ if two_hand => own(&MODES[..2]),
             Some(l) => l.default_modes.clone(),
             None => own(&MODES),
         }
     }
 
     pub fn set_modes(&mut self, modes: Option<Vec<String>>) {
-        self.set("modes", modes.map(Value::from));
+        self.set(&["modes"], modes.map(Value::from));
     }
 
     pub fn scope(&self) -> Option<Vec<f64>> {
-        let list = self.0.get("scope")?.as_array()?;
+        let list = self.values.get("scope")?.as_array()?;
         Some(list.iter().filter_map(Value::as_f64).collect())
     }
 
     pub fn set_scope(&mut self, levels: Option<Vec<f64>>) {
         let value = levels.map(|l| Value::Array(l.into_iter().map(|v| number(v, 1)).collect()));
-        self.set("scope", value);
+        self.set(&["scope"], value);
     }
 
     pub fn sound(&self, key: &str) -> Option<&str> {
-        self.0.get("sounds")?.get(key)?.as_str()
+        self.values.get("sounds")?.get(key)?.as_str()
     }
 
     /// An empty name removes the sound.
     pub fn set_sound(&mut self, key: &str, sound: &str) {
         let value = (!sound.is_empty()).then(|| Value::from(sound));
-        self.set_nested("sounds", key, value);
+        self.set(&["sounds", key], value);
     }
 
     pub fn integer(&self, key: &str) -> Option<i64> {
-        let v = self.0.get(key)?;
+        let v = self.values.get(key)?;
         v.as_i64().or_else(|| v.as_f64().map(|f| f.round() as i64))
     }
 
     pub fn float(&self, key: &str) -> Option<f64> {
-        self.0.get(key)?.as_f64()
+        self.values.get(key)?.as_f64()
     }
 
     pub fn set_integer(&mut self, key: &str, value: i64) {
-        self.0.insert(key.into(), value.into());
+        self.set(&[key], Some(value.into()));
     }
 
     pub fn set_float(&mut self, key: &str, value: f64) {
-        self.0.insert(key.into(), number(value, 2));
+        self.set(&[key], Some(number(value, 2)));
     }
 
-    fn set(&mut self, key: &str, value: Option<Value>) {
-        match value {
-            Some(v) => {
-                self.0.insert(key.into(), v);
+    /// Writes a value, or with `None` removes it. In a patch, the game's own value is left out,
+    /// and removing what the game's file has takes a `null`.
+    fn set(&mut self, path: &[&str], value: Option<Value>) {
+        let Some(p) = &mut self.patched else {
+            match value {
+                Some(value) => insert_path(&mut self.values, path, value),
+                None => remove_path(&mut self.values, path),
             }
-            None => {
-                self.0.shift_remove(key);
-            }
-        }
-    }
-
-    /// Sets `outer.key`, and drops `outer` once it is empty.
-    fn set_nested(&mut self, outer: &str, key: &str, value: Option<Value>) {
-        let mut inner = match self.0.get(outer) {
-            Some(Value::Object(m)) => m.clone(),
-            _ if value.is_none() => return,
-            _ => Map::new(),
+            return;
         };
+        let games = lookup(&p.game, path);
         match value {
-            Some(v) => {
-                inner.insert(key.into(), v);
+            Some(value) if games.is_some_and(|g| patch::same(g, &value)) => {
+                unpatch(&mut p.patch, path)
             }
-            None => {
-                inner.shift_remove(key);
+            Some(value) => insert_path(&mut p.patch, path, value),
+            None if games.is_some() => insert_path(&mut p.patch, path, Value::Null),
+            None => unpatch(&mut p.patch, path),
+        }
+        self.lay();
+    }
+
+    /// Reads the patch on the game's file again, after a change to it.
+    fn lay(&mut self) {
+        if let Some(p) = &self.patched {
+            self.values = (*p.game).clone();
+            patch::merge(&mut self.values, &p.patch);
+        }
+    }
+}
+
+fn lookup<'a>(map: &'a Map<String, Value>, path: &[&str]) -> Option<&'a Value> {
+    let (first, rest) = path.split_first()?;
+    rest.iter()
+        .try_fold(map.get(*first)?, |value, key| value.get(key))
+}
+
+/// Inserts at a path of one or two keys.
+fn insert_path(map: &mut Map<String, Value>, path: &[&str], value: Value) {
+    match path {
+        [key] => {
+            map.insert((*key).into(), value);
+        }
+        [outer, key] => {
+            let entry = map.entry(*outer).or_insert(Value::Null);
+            if !entry.is_object() {
+                *entry = Value::Object(Map::new());
+            }
+            if let Value::Object(inner) = entry {
+                inner.insert((*key).into(), value);
             }
         }
-        self.set(outer, (!inner.is_empty()).then_some(Value::Object(inner)));
+        _ => unreachable!("a key path is one or two keys"),
+    }
+}
+
+/// Takes a key out of a patch. An outer key that replaces or removes the game's goes as a whole.
+fn unpatch(patch: &mut Map<String, Value>, path: &[&str]) {
+    match path {
+        [outer, _] if patch.get(*outer).is_some_and(|v| !v.is_object()) => {
+            patch.shift_remove(*outer);
+        }
+        _ => remove_path(patch, path),
+    }
+}
+
+/// Removes at a path of one or two keys, and drops the outer key once it is empty.
+fn remove_path(map: &mut Map<String, Value>, path: &[&str]) {
+    match path {
+        [key] => {
+            map.shift_remove(*key);
+        }
+        [outer, key] => {
+            let emptied = match map.get_mut(*outer) {
+                Some(Value::Object(inner)) => {
+                    inner.shift_remove(*key).is_some() && inner.is_empty()
+                }
+                _ => false,
+            };
+            if emptied {
+                map.shift_remove(*outer);
+            }
+        }
+        _ => unreachable!("a key path is one or two keys"),
     }
 }
 
@@ -446,6 +629,59 @@ fn number(value: f64, decimals: u8) -> Value {
     } else {
         Value::from(rounded)
     }
+}
+
+/// The game's gun and shield files, as the modding kit has them, by their path `data/...`. The
+/// kit leaves some of the game's files out; the editor has no values to show for those.
+pub fn game_files(game_dir: &Path) -> BTreeMap<String, Rc<Map<String, Value>>> {
+    let kit = game::modding_kit_files(game_dir);
+    let mut found = BTreeMap::new();
+    for folder in ["data/equipment/guns", "data/equipment/shields"] {
+        let Ok(entries) = fs::read_dir(kit.join(folder)) else {
+            continue;
+        };
+        for entry in entries.flatten() {
+            let Ok(name) = entry.file_name().into_string() else {
+                continue;
+            };
+            if !link::is_plain_name(&name) || !name.ends_with(".json") {
+                continue;
+            }
+            let file = bounded::read_file(&entry.path(), MAX_ITEM_BYTES)
+                .ok()
+                .and_then(|bytes| Document::parse(&bytes).ok());
+            if let Some(doc) = file {
+                found.insert(format!("{folder}/{name}"), Rc::new(doc.values));
+            }
+        }
+    }
+    found
+}
+
+/// Adds an empty patch of the game file `target` to the mod. A patch that is there is kept.
+pub fn add_patch(m: &StoreMod, target: &str) -> Result<ItemRef> {
+    let rel = format!("patches/{}/{target}", m.manifest.id);
+    if !link::is_safe_rel(&rel) || patch::target(&m.manifest.id, &rel).is_none() {
+        return Err(link::unsafe_path(&m.path, &rel));
+    }
+    let item = |rel: String| ItemRef {
+        mod_id: m.manifest.id.clone(),
+        kind: Kind::of(target).unwrap_or(Kind::Other),
+        rel,
+    };
+    // Windows takes two cases of a name for one file.
+    if let Some(there) = m
+        .list_files()?
+        .into_iter()
+        .find(|file| file.eq_ignore_ascii_case(&rel))
+    {
+        return Ok(item(there));
+    }
+    let empty = Document::parse(b"{}").map_err(Error::Manifest)?;
+    let mut changes = Changes::default();
+    changes.put.insert(rel.clone(), empty.to_bytes());
+    apply(m, &changes, &rel)?;
+    Ok(item(rel))
 }
 
 /// The item file's bytes as they are in the mod now.

@@ -109,8 +109,23 @@ The list shows these files under each mod:
 - **Patches:** every `.json` under `patches/<mod id>/data`, marked **PATCH** and named after the game
   file it changes
 
-Only whole gun and shield files have a form. The page of any other file, patches included, says what
-it is and lets you set the mod's author. Racks and patches need game version 0.7.10.
+Whole gun and shield files have a form, and so do patches of the game's guns and shields. The page of
+any other file says what it is and lets you set the mod's author. Racks and patches need game version
+0.7.10.
+
+### Change a game gun or shield
+
+A patch holds only the values you change, so you don't copy the whole game file.
+
+1. Press **New mod…** below the list and type a name, or use a mod you already have.
+2. Press **Add…** on the mod's header and pick a gun or a shield.
+3. Change the values and press **Save**.
+
+Each row of a patch's form shows the game's value. **Reset** takes your change out of the patch.
+
+**Add…** lists only the files that the modding kit in your game folder includes. The form shows the
+kit's file with this mod's patch on it, and not what other mods change in the same file. Tick the mod
+on the **Mods** tab to use it in the game.
 
 You can change:
 

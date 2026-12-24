@@ -70,6 +70,12 @@ pub enum Action {
     CancelDelete,
     SelectPilot(String),
     SelectItem(ItemRef),
+    /// Add a patch of the game file to the mod with this id.
+    AddPatch(String, String),
+    AskNewMod,
+    /// The new mod dialog's Create button.
+    ConfirmNewMod,
+    CancelNewMod,
     /// Open or close the window that shows the selected item's model.
     ShowModel(bool),
     /// Open the model preview with the alternate fire point tool active.
@@ -166,6 +172,7 @@ pub fn draw(app: &mut App, root: &mut egui::Ui) -> Vec<Action> {
         launch_warning(root, &mut actions);
     }
     profiles::dialog(app, root, &mut actions);
+    editor::new_mod_dialog(app, root, &mut actions);
     status_bar(app, root);
     let page = egui::Frame::new().fill(root.visuals().panel_fill);
     match app.tab {
