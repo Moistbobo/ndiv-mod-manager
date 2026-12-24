@@ -881,6 +881,7 @@ mod tests {
 
     use super::super::headless_gpu;
     use super::test_models::*;
+    use crate::pylon::{KitFiles, Mounted, Placement};
     use super::*;
 
     #[test]
@@ -971,6 +972,61 @@ mod tests {
         };
         let result = generate(device, queue, &request, |_| {}, || true);
         assert!(matches!(result, Err(GenerateError::Cancelled)));
+    }
+
+    /// Draws a kit gun on the kit's pylon to PNGs, for a person to look at.
+    #[test]
+    #[ignore = "needs NDIV_KIT (the modding kit folder) and NDIV_EVIDENCE (where to write)"]
+    fn pylon_render() {
+        let kit = PathBuf::from(std::env::var_os("NDIV_KIT").expect("NDIV_KIT"));
+        let out = PathBuf::from(std::env::var_os("NDIV_EVIDENCE").expect("NDIV_EVIDENCE"));
+        let (device, queue) = headless_gpu().expect("a wgpu adapter");
+        let game = kit.parent().and_then(std::path::Path::parent).unwrap();
+        let files = KitFiles::find(game).expect("the kit's pylon");
+        let tuned = Placement {
+            offset: [0.0, 1.5, -2.0],
+            rot: [20.0, 0.0, 0.0],
+            scale: 0.7,
+        };
+        std::fs::create_dir_all(&out).unwrap();
+        for name in ["v3_type87", "v3_amws21h"] {
+            let gun = Source::File(kit.join(format!("game_files/assets/tsf/v3/{name}.glb")));
+            let mut mounted = Mounted::load(&gun, &files).unwrap();
+            let mut shots = Vec::new();
+            for (set, placement) in [("default", Placement::default()), ("tuned", tuned)] {
+                mounted.place(placement);
+                shots.push((set, mounted.model().clone()));
+            }
+            // One frame for both, so that the two pictures compare.
+            let (mut min, mut max) = (Vec3::INFINITY, Vec3::NEG_INFINITY);
+            for (_, model) in &shots {
+                min = min.min(Vec3::from(model.min));
+                max = max.max(Vec3::from(model.max));
+            }
+            for (set, model) in &shots {
+                let gpu = GpuModel::new(&device, &queue, model).unwrap();
+                for (view, yaw) in [
+                    ("side", -std::f32::consts::FRAC_PI_2),
+                    ("front", std::f32::consts::PI),
+                ] {
+                    let rgba = gpu
+                        .render(
+                            &device,
+                            &queue,
+                            &model.vertices,
+                            &model.indices,
+                            &shot(yaw),
+                            (min + max) / 2.0,
+                            (max - min) / 2.0,
+                        )
+                        .unwrap();
+                    image::RgbaImage::from_raw(TILE, TILE, rgba)
+                        .unwrap()
+                        .save(out.join(format!("{name}-{set}-{view}.png")))
+                        .unwrap();
+                }
+            }
+        }
     }
 
     #[test]

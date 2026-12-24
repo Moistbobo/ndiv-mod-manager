@@ -5,17 +5,25 @@ use std::time::SystemTime;
 
 use eframe::egui::{self, Align2, RichText, vec2};
 use ndiv_mod_manager::equipment::{ItemRef, Kind, MUZZLE2};
-use ndiv_mod_manager::model::Source;
+use ndiv_mod_manager::pylon::KitFiles;
 use ndiv_mod_manager::text;
 
 use super::Action;
 use super::editor::{self, Draft, EditorPane};
-use super::preview::{Camera, Preview};
+use super::preview::{Camera, Content, Preview};
 use super::theme::Palette;
 use crate::App;
 
 /// The points the 3D tool may move. Only the alternate fire point is exposed for now.
 const EDITABLE_POINTS: &[&str] = &[MUZZLE2];
+
+#[derive(Clone, Copy, PartialEq)]
+enum Tool {
+    /// Moves a point of the gun.
+    Point(&'static str),
+    /// Moves the gun on the back pylon.
+    Pylon,
+}
 
 /// What a model was looked up for. Finding one in a zip reads its file list, so it is done again
 /// only when one of these changes.
@@ -27,15 +35,16 @@ struct Wanted {
     path: PathBuf,
     written: Option<SystemTime>,
     game_dir: Option<PathBuf>,
+    /// The kit's pylon, while the gun is shown on it.
+    pylon: Option<KitFiles>,
 }
 
 #[derive(Default)]
 pub struct ModelWindow {
     pub open: bool,
     pub preview: Preview,
-    found: Option<(Wanted, Option<Source>)>,
-    /// The point key the 3D tool is moving, if it is on.
-    tool: Option<&'static str>,
+    found: Option<(Wanted, Option<Content>)>,
+    tool: Option<Tool>,
     /// The draft from before the current drag, so the whole drag is one undo step.
     drag_before: Option<(ItemRef, Draft)>,
 }
@@ -43,7 +52,11 @@ pub struct ModelWindow {
 impl ModelWindow {
     /// Opens the point tool for the same point the Alternate fire control edits.
     pub fn adjust_cannon(&mut self) {
-        self.tool = EDITABLE_POINTS.first().copied();
+        self.tool = EDITABLE_POINTS.first().copied().map(Tool::Point);
+    }
+
+    pub fn adjust_pylon(&mut self) {
+        self.tool = Some(Tool::Pylon);
     }
 
     pub fn stop_tool(&mut self) {
@@ -87,10 +100,11 @@ pub fn show(app: &mut App, root: &egui::Ui, actions: &mut Vec<Action>) {
         return;
     };
     let model_name = open.doc.text("model").to_owned();
-    let tool_missing = app
-        .model_window
-        .tool
-        .is_some_and(|key| open.doc.point(key).is_none());
+    let kit = app.session.config.game_dir.as_deref().and_then(KitFiles::find);
+    let tool_missing = app.model_window.tool.is_some_and(|tool| match tool {
+        Tool::Point(key) => open.doc.point(key).is_none(),
+        Tool::Pylon => !open.doc.pylon_on() || kit.is_none(),
+    });
     if tool_missing {
         app.model_window.finish_drag(&mut app.editor);
         app.model_window.stop_tool();
@@ -101,6 +115,7 @@ pub fn show(app: &mut App, root: &egui::Ui, actions: &mut Vec<Action>) {
         path: m.path.clone(),
         written: std::fs::metadata(&m.path).and_then(|d| d.modified()).ok(),
         game_dir: app.session.config.game_dir.clone(),
+        pylon: kit.filter(|_| app.model_window.tool == Some(Tool::Pylon)),
     };
     let window = &mut app.model_window;
     if window.found.as_ref().is_none_or(|(w, _)| *w != wanted) {
@@ -118,14 +133,19 @@ pub fn show(app: &mut App, root: &egui::Ui, actions: &mut Vec<Action>) {
                 log::warn!("editor: {e}");
                 None
             });
-        window.found = Some((wanted, source));
+        let content = source.map(|source| match wanted.pylon.clone() {
+            Some(kit) => Content::Mounted(source, kit),
+            None => Content::Model(source),
+        });
+        window.found = Some((wanted, content));
     }
-    let source = window.found.as_ref().and_then(|(_, s)| s.clone());
-    window.preview.sync(source, root.ctx());
+    let content = window.found.as_ref().and_then(|(_, c)| c.clone());
+    window.preview.sync_content(content, root.ctx());
 
     let title = editor::item_name(app, &item).to_owned();
     let pal = Palette::of(root);
     let mut shown = true;
+    let offset_range = editor::pylon_offset_range(app.limits.as_ref());
     let window = &mut app.model_window;
     let editor_pane = &mut app.editor;
     egui::Window::new(title)
@@ -139,25 +159,50 @@ pub fn show(app: &mut App, root: &egui::Ui, actions: &mut Vec<Action>) {
         .default_pos(root.ctx().content_rect().right_bottom() - vec2(24.0, 84.0))
         .show(root.ctx(), |ui| {
             let tool = window.tool;
-            let point = tool.and_then(|key| editor_pane.get(&item)?.doc.point(key));
-            let hint = 18.0;
-            let size = ui.available_size() - vec2(0.0, hint);
-            let edit = window
-                .preview
-                .show_point_tool(ui, size, text::no_weapon_model(), point);
+            let doc = editor_pane.get(&item).map(|open| &open.doc);
+            let lines = if tool == Some(Tool::Pylon) { 2.0 } else { 1.0 };
+            let size = ui.available_size() - vec2(0.0, 18.0 * lines);
+            let missing = text::no_weapon_model();
+            let (edit, has_point) = match (tool, doc) {
+                (Some(Tool::Pylon), Some(doc)) => {
+                    let placement = doc.pylon_placement();
+                    let edit = window.preview.show_pylon_tool(ui, size, missing, placement);
+                    (edit, true)
+                }
+                _ => {
+                    let point = match (tool, doc) {
+                        (Some(Tool::Point(key)), Some(doc)) => doc.point(key),
+                        _ => None,
+                    };
+                    let edit = window.preview.show_point_tool(ui, size, missing, point);
+                    (edit, point.is_some())
+                }
+            };
             if let Some(edit) = edit {
-                if let Some(key) = tool
-                    && let Some(open) = editor_pane.get(&item)
-                    && open.doc.point(key) != Some(edit.point)
-                {
+                let moved = tool.zip(editor_pane.get(&item)).and_then(|(tool, open)| {
+                    let (now, to) = match tool {
+                        Tool::Point(key) => (open.doc.point(key), edit.point),
+                        Tool::Pylon => (
+                            Some(open.doc.pylon_placement().offset),
+                            edit.point
+                                .map(|v| v.clamp(*offset_range.start(), *offset_range.end())),
+                        ),
+                    };
+                    (now != Some(to)).then_some((tool, to))
+                });
+                if let Some((tool, to)) = moved {
                     if window.drag_before.is_none() {
                         window.drag_before = editor_pane
                             .draft(&item)
                             .map(|before| (item.clone(), before));
                     }
                     if let Some(open) = editor_pane.get_mut(&item) {
-                        open.doc.set_point(key, Some(edit.point));
+                        match tool {
+                            Tool::Point(key) => open.doc.set_point(key, Some(to)),
+                            Tool::Pylon => open.doc.set_pylon_offset(to),
+                        }
                     }
+                    ui.ctx().request_repaint();
                 }
                 if edit.finished
                     && let Some((drag_item, before)) = window.drag_before.take()
@@ -165,15 +210,19 @@ pub fn show(app: &mut App, root: &egui::Ui, actions: &mut Vec<Action>) {
                     editor_pane.record_change(&drag_item, before);
                 }
             }
-            let controls = if tool.is_some() && point.is_some() {
-                text::point_tool_controls()
-            } else {
-                text::preview_controls()
+            let controls = match tool {
+                Some(Tool::Pylon) => text::pylon_tool_controls(),
+                Some(Tool::Point(_)) if has_point => text::point_tool_controls(),
+                _ => text::preview_controls(),
             };
-            let controls = RichText::new(controls.trim_start())
-                .size(11.0)
-                .color(pal.faint);
-            ui.add(egui::Label::new(controls).truncate());
+            let line = |ui: &mut egui::Ui, words: &str, color| {
+                let words = RichText::new(words.trim_start()).size(11.0).color(color);
+                ui.add(egui::Label::new(words).truncate());
+            };
+            if tool == Some(Tool::Pylon) {
+                line(ui, text::pylon_approximate(), pal.warn);
+            }
+            line(ui, controls, pal.faint);
         });
     if !shown {
         app.model_window.finish_drag(&mut app.editor);

@@ -3,6 +3,8 @@
 //! the keys the editor knows are ever changed, so model points, heat glow and anything a game
 //! update adds survive a save.
 
+mod pylon;
+
 use crate::text;
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;

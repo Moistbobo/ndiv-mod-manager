@@ -14,6 +14,7 @@ use eframe::wgpu::util::DeviceExt;
 use glam::camera::rh::{proj, view};
 use glam::{Mat4, Quat, Vec3, Vec4};
 use ndiv_mod_manager::model::{self, Model, Source, Texture};
+use ndiv_mod_manager::pylon::{KitFiles, Mounted, Placement};
 use ndiv_mod_manager::render::{COLOR, DEPTH, FOV_Y, Pipeline, SAMPLES, VERTEX_FLOATS};
 
 use super::theme::Palette;
@@ -95,9 +96,37 @@ struct Gizmo {
     tips: [Pos2; 3],
 }
 
+/// What the view is asked to show.
+#[derive(Clone, PartialEq)]
+pub enum Content {
+    Model(Source),
+    /// A gun on the back pylon.
+    Mounted(Source, KitFiles),
+}
+
+impl Content {
+    fn source(&self) -> &Source {
+        match self {
+            Self::Model(source) | Self::Mounted(source, _) => source,
+        }
+    }
+
+    fn load(&self) -> Result<Loaded, String> {
+        match self {
+            Self::Model(source) => model::load(source).map(Loaded::Model),
+            Self::Mounted(gun, kit) => Mounted::load(gun, kit).map(Loaded::Mounted),
+        }
+    }
+}
+
+enum Loaded {
+    Model(Model),
+    Mounted(Mounted),
+}
+
 enum State {
     Empty,
-    Loading(Receiver<Result<Model, String>>),
+    Loading(Receiver<Result<Loaded, String>>),
     Ready(Box<Scene>),
     Failed(String),
 }
@@ -109,6 +138,8 @@ struct Scene {
     parts: Vec<(u32, u32, wgpu::BindGroup)>,
     center: Vec3,
     half: Vec3,
+    /// Set for a gun on the pylon, whose vertices are written again when it moves.
+    mounted: Option<Mounted>,
 }
 
 struct Target {
@@ -123,7 +154,7 @@ pub struct Preview {
     /// Set once the window exists; `None` leaves the view blank.
     pub render_state: Option<RenderState>,
     /// The model on show and when its file was written, so a rebuilt model loads again.
-    file: Option<(Source, Option<SystemTime>)>,
+    file: Option<(Content, Option<SystemTime>)>,
     state: State,
     camera: Camera,
     /// Where a reset puts the camera.
@@ -169,8 +200,14 @@ impl Preview {
 
     /// Starts loading `file` unless it is already the one on show.
     pub fn sync(&mut self, file: Option<Source>, ctx: &egui::Context) {
+        self.sync_content(file.map(Content::Model), ctx);
+    }
+
+    pub fn sync_content(&mut self, file: Option<Content>, ctx: &egui::Context) {
         let file = file.map(|f| {
-            let written = std::fs::metadata(f.file()).and_then(|m| m.modified()).ok();
+            let written = std::fs::metadata(f.source().file())
+                .and_then(|m| m.modified())
+                .ok();
             (f, written)
         });
         if file == self.file {
@@ -179,7 +216,7 @@ impl Preview {
         self.file = file;
         self.drawn = None;
         self.gizmo_drag = None;
-        let Some((source, _)) = self.file.clone() else {
+        let Some((content, _)) = self.file.clone() else {
             self.state = State::Empty;
             return;
         };
@@ -188,7 +225,7 @@ impl Preview {
         self.state = State::Loading(rx);
         let ctx = ctx.clone();
         std::thread::spawn(move || {
-            let _ = tx.send(model::load(&source));
+            let _ = tx.send(content.load());
             ctx.request_repaint();
         });
     }
@@ -208,7 +245,15 @@ impl Preview {
         let pipeline = self
             .pipeline
             .get_or_insert_with(|| Pipeline::new(&rs.device));
-        self.state = match loaded.and_then(|m| Scene::new(&rs, pipeline, &m)) {
+        let scene = loaded.and_then(|loaded| match loaded {
+            Loaded::Model(model) => Scene::new(&rs, pipeline, &model),
+            Loaded::Mounted(mounted) => {
+                let mut scene = Scene::new(&rs, pipeline, mounted.model())?;
+                scene.mounted = Some(mounted);
+                Ok(scene)
+            }
+        });
+        self.state = match scene {
             Ok(scene) => State::Ready(Box::new(scene)),
             Err(e) => State::Failed(e),
         };
@@ -218,7 +263,7 @@ impl Preview {
     /// Fills `size` with the view and handles the camera: drag to rotate, scroll to zoom,
     /// right-drag to pan, double-click to reset.
     pub fn show(&mut self, ui: &mut egui::Ui, size: Vec2, missing: &str) {
-        let _ = self.show_impl(ui, size, missing, None);
+        let _ = self.show_impl(ui, size, missing, None, false);
     }
 
     /// The same view with an optional editable point: its RGB axis arrows can be dragged to
@@ -235,7 +280,41 @@ impl Preview {
         if point.is_none() {
             self.gizmo_drag = None;
         }
-        self.show_impl(ui, size, missing, point)
+        self.show_impl(ui, size, missing, point, true)
+    }
+
+    /// The point tool's view of a gun on the pylon: the arrows sit at the gun's offset and the
+    /// gun is drawn where `placement` puts it.
+    pub fn show_pylon_tool(
+        &mut self,
+        ui: &mut egui::Ui,
+        size: Vec2,
+        missing: &str,
+        placement: Placement,
+    ) -> Option<PointEdit> {
+        self.receive();
+        self.place(placement);
+        self.show_impl(ui, size, missing, Some(placement.offset), false)
+    }
+
+    /// Moves the gun of a mounted view. The camera keeps its frame while an arrow is dragged.
+    fn place(&mut self, placement: Placement) {
+        let (State::Ready(scene), Some(rs)) = (&mut self.state, &self.render_state) else {
+            return;
+        };
+        let Some(mounted) = &mut scene.mounted else {
+            return;
+        };
+        if !mounted.place(placement) {
+            return;
+        }
+        let model = mounted.model();
+        rs.queue
+            .write_buffer(&scene.vertices, 0, &vertex_data(model));
+        if self.gizmo_drag.is_none() {
+            (scene.center, scene.half) = frame(model);
+        }
+        self.drawn = None;
     }
 
     fn show_impl(
@@ -244,6 +323,7 @@ impl Preview {
         size: Vec2,
         missing: &str,
         point: Option<[f64; 3]>,
+        fire_arrow: bool,
     ) -> Option<PointEdit> {
         let pal = Palette::of(ui);
         self.receive();
@@ -385,7 +465,7 @@ impl Preview {
         if let Some(point) = edit.map_or(point, |e| Some(e.point)) {
             let (view_proj, turn) = scene.view_proj(aspect, self.camera);
             // The firing arrow sits under the handles so the drag arrows stay easy to grab.
-            if let Some((origin, tip)) = fire_direction(view_proj, rect, point) {
+            if fire_arrow && let Some((origin, tip)) = fire_direction(view_proj, rect, point) {
                 draw_fire_direction(ui.painter(), origin, tip, text::alternate_fire());
             }
             if let Some(gizmo) = gizmo_at(view_proj, turn, rect, point) {
@@ -407,6 +487,25 @@ impl Preview {
 
 fn floats(values: impl IntoIterator<Item = f32>) -> Vec<u8> {
     values.into_iter().flat_map(f32::to_le_bytes).collect()
+}
+
+fn vertex_data(model: &Model) -> Vec<u8> {
+    floats(model.vertices.iter().flat_map(|v| {
+        v.position
+            .into_iter()
+            .chain(v.normal)
+            .chain(v.uv)
+            .chain(v.color)
+    }))
+}
+
+/// The middle of the model and half its size, which the camera frames.
+fn frame(model: &Model) -> (Vec3, Vec3) {
+    let (min, max) = (Vec3::from(model.min), Vec3::from(model.max));
+    (
+        (min + max) / 2.0,
+        ((max - min) / 2.0).max(Vec3::splat(1e-3)),
+    )
 }
 
 /// Each level half the one before, so a large texture does not shimmer when drawn small.
@@ -483,13 +582,7 @@ impl Scene {
                     usage,
                 })
         };
-        let vertices = floats(model.vertices.iter().flat_map(|v| {
-            v.position
-                .into_iter()
-                .chain(v.normal)
-                .chain(v.uv)
-                .chain(v.color)
-        }));
+        let vertices = vertex_data(model);
         let indices: Vec<u8> = model.indices.iter().flat_map(|i| i.to_le_bytes()).collect();
 
         let white = upload(
@@ -543,13 +636,17 @@ impl Scene {
             })
             .collect();
 
-        let (min, max) = (Vec3::from(model.min), Vec3::from(model.max));
+        let (center, half) = frame(model);
         Ok(Self {
-            vertices: buffer(&vertices, wgpu::BufferUsages::VERTEX),
+            vertices: buffer(
+                &vertices,
+                wgpu::BufferUsages::VERTEX | wgpu::BufferUsages::COPY_DST,
+            ),
             indices: buffer(&indices, wgpu::BufferUsages::INDEX),
             parts,
-            center: (min + max) / 2.0,
-            half: ((max - min) / 2.0).max(Vec3::splat(1e-3)),
+            center,
+            half,
+            mounted: None,
         })
     }
 

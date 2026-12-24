@@ -1,6 +1,8 @@
 //! The Mod Editor page: the files of the installed mods that it lists, and a page for the one
 //! selected. Whole gun and shield files have a form there.
 
+mod pylon;
+
 use std::collections::BTreeMap;
 use std::path::Path;
 use std::rc::Rc;
@@ -14,6 +16,7 @@ use ndiv_mod_manager::game;
 use ndiv_mod_manager::item_name;
 use ndiv_mod_manager::model::Source;
 use ndiv_mod_manager::patch::Patch;
+use ndiv_mod_manager::pylon::KitFiles;
 use ndiv_mod_manager::store::StoreMod;
 use ndiv_mod_manager::text;
 use serde_json::{Map, Value};
@@ -27,6 +30,8 @@ use super::theme::Palette;
 use super::widgets::{self, caps_label, paint_badge};
 use super::{Action, Shown, keyed_row, paint_selected, shown_switch};
 use crate::{App, Confirm};
+
+pub(super) use pylon::offset_range as pylon_offset_range;
 
 /// The unsaved state Ctrl+Z returns to: the item's edits and the mod's author draft.
 #[derive(Clone)]
@@ -820,6 +825,16 @@ fn form(app: &mut App, ui: &mut egui::Ui, actions: &mut Vec<Action>, item: &Item
         .game_version
         .clone()
         .filter(|v| game::is_older(v, game::PATCHES_SINCE));
+    let before_pylon = app
+        .game_version
+        .clone()
+        .filter(|v| game::is_older(v, game::PYLON_SINCE));
+    let has_pylon_kit = app
+        .session.config
+        .game_dir
+        .as_deref()
+        .and_then(KitFiles::find)
+        .is_some();
     let formed = app
         .editor
         .get(item)
@@ -920,6 +935,12 @@ fn form(app: &mut App, ui: &mut egui::Ui, actions: &mut Vec<Action>, item: &Item
                                 game_version: game_version.as_deref(),
                             };
                             gun_cards(ui, open, firing, playing, has_model, actions);
+                            let can_adjust = pylon::Adjust {
+                                has_model,
+                                has_kit: has_pylon_kit,
+                            };
+                            let old = before_pylon.as_deref();
+                            pylon::show(ui, &mut open.doc, limits, old, can_adjust, actions);
                         }
                         Kind::Shield => {
                             score_card(ui, &open.doc, Kind::Shield, limits);

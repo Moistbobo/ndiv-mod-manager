@@ -61,6 +61,9 @@ pub struct Limits {
     pub block_lift: Option<RangeInclusive<f64>>,
     /// Where a point of a gun may be, on each axis.
     pub point: Option<RangeInclusive<f64>>,
+    pub pylon_offset: Option<RangeInclusive<f64>>,
+    pub pylon_rot: Option<RangeInclusive<f64>>,
+    pub pylon_scale: Option<RangeInclusive<f64>>,
     /// The fire selector's positions.
     pub modes: Vec<String>,
     /// The game's own positions for a one-handed gun.
@@ -125,6 +128,15 @@ impl Limits {
         if let Some(said) = reference.key(GUN_FILE, &format!("points.{MUZZLE2}")) {
             self.point = stated(said).or(self.point.take());
         }
+        for (range, key) in [
+            (&mut self.pylon_offset, "pylon.offset"),
+            (&mut self.pylon_rot, "pylon.rot"),
+            (&mut self.pylon_scale, "pylon.scale"),
+        ] {
+            if let Some(said) = reference.key(GUN_FILE, key) {
+                *range = stated(said).or(range.take());
+            }
+        }
         if let Some(said) = reference.key(GUN_FILE, "modes") {
             if let Some(modes) = words(&said.choices) {
                 self.modes = modes;
@@ -175,6 +187,9 @@ impl Limits {
             plates_default: 0,
             block_lift: None,
             point: None,
+            pylon_offset: None,
+            pylon_rot: None,
+            pylon_scale: None,
             modes: MODES.map(str::to_owned).to_vec(),
             default_modes: MODES.map(str::to_owned).to_vec(),
             styles: STYLES.map(str::to_owned).to_vec(),
