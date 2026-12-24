@@ -131,7 +131,7 @@ pub enum Action {
     /// The answers to the dialog that enables the Mod Editor.
     EnableModEditor,
     CancelModEditor,
-    /// Whether `ndiv-cli` may be used here.
+    /// Whether `ndivmm-cli` may be used here.
     SetAgentAccess(bool),
     /// The popup that shows what each conflict overwrites.
     OpenConflicts,

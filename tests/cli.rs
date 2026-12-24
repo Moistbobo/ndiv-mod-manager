@@ -1,4 +1,4 @@
-//! `ndiv-cli` as a script sees it: its JSON, its exit code and what it leaves on disk.
+//! `ndivmm-cli` as a script sees it: its JSON, its exit code and what it leaves on disk.
 
 use std::path::Path;
 use std::process::Command;
@@ -59,7 +59,7 @@ fn unallowed(mods: &[(&str, &str)]) -> Sandbox {
 
 /// Whether the command succeeded, and what it printed.
 fn cli(dir: &Path, args: &[&str]) -> (bool, Value) {
-    let output = Command::new(env!("CARGO_BIN_EXE_ndiv-cli"))
+    let output = Command::new(env!("CARGO_BIN_EXE_ndivmm-cli"))
         .arg("--app-dir")
         .arg(dir.join("app"))
         .args(args)

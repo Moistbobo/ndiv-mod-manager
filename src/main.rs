@@ -199,7 +199,7 @@ struct App {
     /// Presses on the version text since the settings were opened. At `UNLOCK_PRESSES` the dialog
     /// that enables the Mod Editor is open.
     version_presses: u8,
-    /// Where the permission for `ndiv-cli` is kept.
+    /// Where the permission for `ndivmm-cli` is kept.
     agent_access: Access,
     /// Whether files in the game folder load outside the MODS list, such as an `override.cfg`
     /// autoload. The Mods tab then shows a caution; nothing is changed.
@@ -333,7 +333,7 @@ impl App {
         }
     }
 
-    /// Whether `ndiv-cli` may be used on this manager folder and the game folder in use.
+    /// Whether `ndivmm-cli` may be used on this manager folder and the game folder in use.
     fn agents_allowed(&self) -> bool {
         let session = &self.session;
         self.agent_access

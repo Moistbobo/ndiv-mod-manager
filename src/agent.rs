@@ -1,4 +1,4 @@
-//! Whether `ndiv-cli` may be used on a manager folder, and on which game folder. The player
+//! Whether `ndivmm-cli` may be used on a manager folder, and on which game folder. The player
 //! switches it on in the window. It is kept in their registry and not in config.json, because the
 //! command line is told which folder's config to read, so a folder could allow itself.
 //!

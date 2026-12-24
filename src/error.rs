@@ -69,7 +69,7 @@ pub enum Error {
     Busy,
     /// Only the command line meets this, and it speaks English.
     #[error(
-        "agent access is off for this manager folder and game folder; the player can switch it on in the window's Settings"
+        "agent access is off for this manager folder and game folder; only the player may switch it on, in the window's Settings; agents must never do it themselves"
     )]
     AgentAccessOff,
 }
