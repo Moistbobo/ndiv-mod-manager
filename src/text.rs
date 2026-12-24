@@ -298,6 +298,20 @@ fixed! {
     adjust_in_3d: "Adjust in 3D", "在 3D 中调整", "在 3D 中調整", "3D で調整", "3D로 조정";
     adjust_in_3d_help: "Open the model preview and drag the colored arrows to place the alternate fire point.", "打开模型预览，拖动彩色箭头放置副武器发射点。", "開啟模型預覽，拖曳彩色箭頭放置副武器發射點。", "モデルプレビューを開き、色付きの矢印をドラッグして副兵装の発射点を置きます。", "모델 미리 보기를 열고 색깔 있는 화살표를 끌어 보조 사격 지점을 배치합니다.";
     point_tool_controls: "  Drag a colored arrow to move the point · drag elsewhere to rotate · right-drag to pan · scroll to zoom", "  拖动彩色箭头移动发射点 · 拖动其他位置旋转 · 右键拖动平移 · 滚轮缩放", "  拖曳彩色箭頭移動發射點 · 拖曳其他位置旋轉 · 右鍵拖曳平移 · 滾輪縮放", "  色付きの矢印をドラッグして点を移動 · 他をドラッグで回転 · 右ドラッグで移動 · スクロールで拡大縮小", "  색깔 있는 화살표를 끌어 지점 이동 · 다른 곳을 끌어 회전 · 오른쪽 끌기로 이동 · 스크롤로 확대/축소";
+    pylon_card: "Back pylon", "背部挂架", "背部掛架", "背部パイロン", "후방 파일런";
+    pylon_switch: "Can ride a back pylon", "可挂载在背部挂架上", "可掛載在背部掛架上", "背部パイロンに装備可能", "후방 파일런에 장착 가능";
+    pylon_switch_help: "The hangar offers this gun on each back pylon, after the AC Type 87-P.", "机库会在每个背部挂架上提供这把枪，排在 AC 87-P 之后。", "機庫會在每個背部掛架上提供這把槍，排在 AC 87-P 之後。", "ハンガーの左右の背部パイロンで、AC 87式-P の次にこの銃を選べます。", "격납고의 각 후방 파일런에서 AC 87식-P 다음에 이 총을 선택할 수 있습니다.";
+    pylon_offset: "Offset", "位置偏移", "位置偏移", "位置のずれ", "위치 오프셋";
+    pylon_offset_help: "Moves the gun from where the Type 87 sits on the pylon, in the model's own units.", "以模型自身的单位，把枪从 87 式在挂架上的位置移开。", "以模型自身的單位，把槍從 87 式在掛架上的位置移開。", "パイロン上の87式の位置から銃をずらします。単位はモデル自身のものです。", "파일런에서 87식이 놓이는 위치로부터 총을 옮깁니다. 단위는 모델 자체 단위입니다.";
+    pylon_rot: "Rotation", "旋转", "旋轉", "回転", "회전";
+    pylon_rot_help: "Turns the gun on the pylon, in degrees about x, y and z.", "在挂架上旋转枪，单位为度，分别绕 x、y、z 轴。", "在掛架上旋轉槍，單位為度，分別繞 x、y、z 軸。", "パイロン上で銃を回転します（x、y、z 軸、度）。", "파일런에서 총을 x, y, z 축 기준으로 돌립니다(도).";
+    pylon_scale: "Scale", "缩放", "縮放", "拡大率", "크기";
+    pylon_scale_help: "Times the model's size on the pylon.", "模型在挂架上的尺寸倍数。", "模型在掛架上的尺寸倍數。", "パイロン上でのモデルの大きさの倍率です。", "파일런에서의 모델 크기 배율입니다.";
+    pylon_adjust_help: "Open the model preview with the gun against the pylon, and drag the colored arrows to move it.", "打开模型预览查看枪与挂架的位置，拖动彩色箭头移动枪。", "開啟模型預覽查看槍與掛架的位置，拖曳彩色箭頭移動槍。", "パイロンに付けた状態でモデルプレビューを開き、色付きの矢印をドラッグして銃を動かします。", "파일런에 붙인 모습으로 모델 미리 보기를 열고, 색깔 있는 화살표를 끌어 총을 옮깁니다.";
+    pylon_needs_kit: "Needs the pylon model from the modding kit in the game folder.", "需要游戏文件夹中模组工具包里的挂架模型。", "需要遊戲資料夾中模組工具包裡的掛架模型。", "ゲームフォルダーの MOD キットにあるパイロンのモデルが必要です。", "게임 폴더의 모딩 키트에 있는 파일런 모델이 필요합니다.";
+    pylon_tool_controls: "Drag a colored arrow to move the gun · drag elsewhere to rotate · right-drag to pan · scroll to zoom", "拖动彩色箭头移动枪 · 拖动其他位置旋转 · 右键拖动平移 · 滚轮缩放", "拖曳彩色箭頭移動槍 · 拖曳其他位置旋轉 · 右鍵拖曳平移 · 滾輪縮放", "色付きの矢印をドラッグして銃を移動 · 他をドラッグで回転 · 右ドラッグで移動 · スクロールで拡大縮小", "색깔 있는 화살표를 끌어 총 이동 · 다른 곳을 끌어 회전 · 오른쪽 끌기로 이동 · 스크롤로 확대/축소";
+    pylon_approximate: "This placement is approximate. Check it in the game.", "此摆放位置仅为近似，请在游戏中确认。", "此擺放位置僅為近似，請在遊戲中確認。", "この配置は目安です。ゲーム内で確認してください。", "이 배치는 근사치입니다. 게임에서 확인하세요.";
+    pylon_pivots_unreadable: "the kit's pylon pivots could not be read", "无法读取工具包中的挂架枢轴数据", "無法讀取工具包中的掛架樞軸資料", "キットのパイロンの軸データを読み込めませんでした", "키트의 파일런 축 데이터를 읽을 수 없습니다";
     no_weapon_model: "No .glb to show. The mod may ship only Godot's imported model.", "没有可显示的 .glb。此模组可能只包含 Godot 导入后的模型。", "沒有可顯示的 .glb。此模組可能只包含 Godot 匯入後的模型。", "表示できる .glb がありません。このMODには Godot でインポート済みのモデルしかない可能性があります。", "표시할 .glb가 없습니다. 이 모드는 Godot로 가져온 모델만 포함할 수 있습니다.";
     play: "Play", "播放", "播放", "再生", "재생";
     stop: "Stop", "停止", "停止", "停止", "정지";
@@ -617,6 +631,7 @@ filled! {
     no_game_files(path: &dyn Display): "Found no game guns or shields in {path}.", "在 {path} 中未找到游戏的枪械或盾牌。", "在 {path} 中找不到遊戲的槍械或盾牌。", "{path} にゲームの銃やシールドがありません。", "{path}에서 게임의 총기나 방패를 찾지 못했습니다.";
     uses(value: &str): "uses {value}", "实际 {value}", "實際 {value}", "実際 {value}", "실제 {value}";
     old_game(version: &str, since: &str): "The game is {version}. Pellets, round speed, reload, sounds, scope and the handling numbers need {since} or newer.", "当前游戏为 {version}。弹丸数、弹速、装填、音效、瞄准镜和操控数值需要 {since} 或更新版本。", "目前遊戲為 {version}。彈丸數、彈速、裝填、音效、瞄準鏡和操控數值需要 {since} 或更新版本。", "ゲームは {version} です。ペレット数、弾速、リロード、サウンド、スコープ、操作性の値には {since} 以降が必要です。", "게임은 {version}입니다. 탄환 수, 탄속, 재장전, 사운드, 조준경 및 조작성 수치에는 {since} 이상이 필요합니다.";
+    pylon_old_game(version: &str, since: &str): "The game is {version}. It offers a gun on a back pylon from {since}.", "当前游戏为 {version}。从 {since} 起才能在背部挂架上装备枪械。", "目前遊戲為 {version}。從 {since} 起才能在背部掛架上裝備槍械。", "ゲームは {version} です。背部パイロンへの銃の装備は {since} 以降です。", "게임은 {version}입니다. 후방 파일런에 총을 장착하는 기능은 {since}부터입니다.";
     patch_note(target: &str): "A patch: it changes only the keys it names in {target}. The editor has no form for it yet.", "这是补丁：它只更改 {target} 中它列出的键。编辑器暂时没有它的编辑表单。", "這是修補檔：它只變更 {target} 中它列出的鍵。編輯器暫時沒有它的編輯表單。", "これはパッチです。{target} のうち、指定したキーだけを変更します。エディターに編集フォームはまだありません。", "패치입니다. {target}에서 지정한 키만 변경합니다. 편집기에는 아직 편집 양식이 없습니다.";
     old_projectile(version: &str, since: &str): "The game is {version}. Projectile settings need {since} or newer.", "当前游戏为 {version}。弹体设置需要 {since} 或更新版本。", "目前遊戲為 {version}。彈體設定需要 {since} 或更新版本。", "ゲームは {version} です。弾体の設定には {since} 以降が必要です。", "게임은 {version}입니다. 발사체 설정에는 {since} 이상이 필요합니다.";
     unknown_projectile_kind(kind: &str): "The file's kind, {kind}, is not one the manager knows. It is kept until you pick one.", "文件中的类型 {kind} 无法识别。在您选择类型之前会保持原样。", "檔案中的類型 {kind} 無法辨識。在您選擇類型之前會保持原樣。", "ファイルの種類 {kind} は未対応です。種類を選ぶまでそのまま保持します。", "파일의 종류 {kind}은(는) 매니저가 모르는 값입니다. 종류를 고를 때까지 그대로 둡니다.";

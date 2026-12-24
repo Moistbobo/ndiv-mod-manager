@@ -131,8 +131,8 @@ You can change:
 
 - **The mod:** author
 - **Guns:** name, description, the 13 `stats`, fire modes, scope zoom, alternate fire, fire and
-  reload sounds, whether it's held with one hand or two, and what it fires (rounds, explosive
-  shells, beams or missiles, game 0.7.10) with its tracer
+  reload sounds, whether it's held with one hand or two, whether it can ride a back pylon, and
+  what it fires (rounds, explosive shells, beams or missiles, game 0.7.10) with its tracer
 - **Shields:** name, description, style, plates, and block lift
 
 **Balance score.** Each gun and shield gets a score from 0.0 to 10.0, to show when one is too strong.
@@ -161,6 +161,10 @@ Good to know:
   rotate the view. An orange arrow from the point shows the direction alternate fire travels (out
   of the barrel, along the model's -Z). **Save** writes the result into the item file; the `.glb`
   is not changed.
+- **Back pylon** on a gun's page adds or removes its `pylon` block, which lets the gun ride a back
+  pylon from game 0.7.10. You can set its offset, rotation and scale there. **Adjust in 3D** shows
+  the gun against the F-4 pylon from the modding kit, and dragging an arrow moves the offset. That
+  view is approximate, so check the placement in the game.
 - **Generate Contact Sheet** is in the right-click menu of every item in the Mod Editor's list. It
   renders the same nine-view JPG as a pilot's sheet, previews it in the contact sheet window, and
   suggests `<item> contact sheet.jpg` when saving. It needs the same `.glb` as **Preview model**.

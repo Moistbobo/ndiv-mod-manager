@@ -20,6 +20,7 @@ pub mod picture;
 pub mod pilots;
 pub mod profiles;
 pub mod projectile;
+pub mod pylon;
 pub mod reference;
 pub mod requires;
 pub mod reveal;

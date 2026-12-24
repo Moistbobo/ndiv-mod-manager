@@ -167,7 +167,15 @@ pub fn load_asset(source: &Source) -> Result<Asset, String> {
 }
 
 pub fn parse_bytes(bytes: &[u8]) -> Result<Asset, String> {
-    parse(bytes)
+    parse(bytes, None)
+}
+
+/// Only the meshes of the nodes whose name starts with `prefix`.
+pub fn load_nodes(source: &Source, prefix: &str) -> Result<Model, String> {
+    let bytes = source.read()?;
+    std::panic::catch_unwind(|| parse(&bytes, Some(prefix)))
+        .unwrap_or_else(|_| Err(text::model_damaged().into()))
+        .map(|asset| asset.model)
 }
 
 pub fn parse_library_bytes(bytes: &[u8]) -> Result<AnimationLibrary, String> {
@@ -944,7 +952,7 @@ fn lerp(a: [f32; 4], b: [f32; 4], t: f32) -> [f32; 4] {
     out
 }
 
-fn parse(bytes: &[u8]) -> Result<Asset, String> {
+fn parse(bytes: &[u8], prefix: Option<&str>) -> Result<Asset, String> {
     if bytes.len() as u64 > MAX_MODEL_BYTES {
         return Err(text::model_too_large().into());
     }
@@ -994,6 +1002,9 @@ fn parse(bytes: &[u8]) -> Result<Asset, String> {
     let mut used = vec![None; images.len()];
     for node in shown {
         let Some(mesh) = node.mesh() else { continue };
+        if prefix.is_some_and(|p| !node.name().is_some_and(|name| name.starts_with(p))) {
+            continue;
+        }
         let global = globals[node.index()].unwrap_or(Mat4::IDENTITY);
         if let Some(skin) = node.skin() {
             skin_ids.insert(skin.index());

@@ -1703,6 +1703,11 @@ impl App {
                 self.model_window.open = true;
                 self.model_window.adjust_cannon();
             }
+            Action::AdjustPylon => {
+                self.model_window.finish_drag(&mut self.editor);
+                self.model_window.open = true;
+                self.model_window.adjust_pylon();
+            }
             Action::SaveItem => {
                 self.write_item(ItemWrite::Draft);
             }
