@@ -155,7 +155,11 @@ You can change:
 **Balance score.** Each gun and shield gets a score from 0.0 to 10.0, to show when one is too strong.
 The game's own gun or shield of the same kind is 5. The colour goes from grey (weak) through green to
 red (overpowered). It updates as you edit. It is the manager's estimate, not a number the game uses.
-Edged shields always score 5, as their files hold nothing to compare.
+Edged shields always score 5, as their files hold nothing to compare. Racks have no score, as the game
+has no rack of its own to compare with.
+
+A gun's score also counts what it fires: its blast, pierce and homing. It shows a dash when the
+manager doesn't know what the gun fires, or the radius or damage of its blast.
 
 ![A weapon's 3D model in the preview window, with its balance score](docs/screenshots/model-preview.png)
 

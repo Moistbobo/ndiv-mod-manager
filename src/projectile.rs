@@ -189,6 +189,32 @@ impl Document {
         lookup(&self.values, &spec.path())?.as_f64()
     }
 
+    /// What the game will use for a number under "projectile": the file's or the kit's default,
+    /// held to the kit's range. `None` when neither states one.
+    pub fn projectile_effective(&self, key: &str, limits: &Limits) -> Option<f64> {
+        let limit = limits.projectile(key);
+        let asked = lookup(&self.values, &[BLOCK, key])
+            .and_then(Value::as_f64)
+            .or_else(|| limit?.default.as_ref()?.as_f64())?;
+        Some(match limit.and_then(|l| l.range.as_ref()) {
+            Some(range) => asked.clamp(*range.start(), *range.end()),
+            None => asked,
+        })
+    }
+
+    /// How fast the current kind flies: the block's own speed, or else a missile's usual one or
+    /// the gun's. A beam arrives at once, so it counts as the top speed.
+    pub fn projectile_speed(&self, limits: &Limits) -> Option<f64> {
+        let top = self.projectile_top_speed(Some(limits));
+        let own = lookup(&self.values, &[BLOCK, "speed"]).and_then(Value::as_f64);
+        let speed = match self.projectile_kind()? {
+            Beam => top,
+            Missile => own.unwrap_or(MISSILE_SPEED),
+            Round | Explosive => own.or_else(|| self.effective("speed", Some(limits)))?,
+        };
+        Some(speed.min(top))
+    }
+
     /// The fastest the current kind flies.
     pub fn projectile_top_speed(&self, limits: Option<&Limits>) -> f64 {
         let top = limits
