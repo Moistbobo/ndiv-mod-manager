@@ -493,7 +493,6 @@ fn the_references_values_replace_the_readmes() {
 fn the_references_hangar_ranges_and_defaults_are_read() {
     let json = reference(
         r#"{"key":"drag","default":0,"min":0,"max":0.3},
-           {"key":"order","default":100,"min":-1000,"max":1000},
            {"key":"issued","default":true}"#,
         "",
     );
@@ -501,7 +500,6 @@ fn the_references_hangar_ranges_and_defaults_are_read() {
     let limits = Limits::for_game(dir.path()).unwrap();
     let range = |key| limits.projectile(key).unwrap().range.clone();
     assert_eq!(range("drag"), Some(0.0..=0.3));
-    assert_eq!(range("order"), Some(-1000.0..=1000.0));
     let issued = limits.projectile("issued").unwrap().default.clone();
     assert_eq!(issued, Some(true.into()));
 }
@@ -540,7 +538,6 @@ fn set_hangar(doc: &mut Document, limits: &Limits) {
     for spec in HANGAR_FIELDS {
         match spec.key {
             "drag" => doc.set_field_number(spec, 0.04, Some(limits)),
-            "order" => doc.set_field_number(spec, -5.0, Some(limits)),
             _ => doc.set_field_flag(spec, false),
         }
     }
@@ -551,7 +548,7 @@ fn hangar_settings_reach_a_whole_file_and_a_patch_and_reset_takes_them_out() {
     let dir = kit(None);
     let limits = Limits::for_game(dir.path()).unwrap();
     let set: serde_json::Value = serde_json::from_str(
-        r#"{"picker":"blade","requires_tech":"ex_carbine","drag":0.04,"order":-5,"issued":false}"#,
+        r#"{"picker":"blade","requires_tech":"ex_carbine","drag":0.04,"issued":false}"#,
     )
     .unwrap();
     let game = Rc::new(serde_json::from_str(r#"{"name":"G","order":10}"#).unwrap());
@@ -565,7 +562,7 @@ fn hangar_settings_reach_a_whole_file_and_a_patch_and_reset_takes_them_out() {
         }
         let saved: serde_json::Value = serde_json::from_slice(&doc.to_bytes()).unwrap();
         assert_eq!(saved, wanted);
-        for key in ["picker", "requires_tech", "drag", "order", "issued"] {
+        for key in ["picker", "requires_tech", "drag", "issued"] {
             doc.reset(&[key]);
         }
         let saved: serde_json::Value = serde_json::from_slice(&doc.to_bytes()).unwrap();

@@ -183,7 +183,6 @@ pub const RACK_FIELDS: &[FieldSpec] = fields! {
 /// What a gun's, shield's or rack's file says of its place in the hangar, in keys of its own.
 pub const HANGAR_FIELDS: &[FieldSpec] = fields! {
     TOP "drag" hangar_drag hangar_drag_help Control::Number(2), "", 0.0 0.3, &ProjectileKind::ALL;
-    TOP "order" hangar_order hangar_order_help Control::Number(0), "", -1000.0 1000.0, &ProjectileKind::ALL;
     TOP "issued" hangar_issued hangar_issued_help Control::Checkbox, "", 0.0 1.0, &ProjectileKind::ALL;
 };
 

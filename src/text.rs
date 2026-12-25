@@ -559,8 +559,6 @@ fixed! {
     unlocked_by: "Unlocked by", "解锁条件", "解鎖條件", "解禁条件", "해금 조건";
     unlocked_by_help: "Research that must be done before the hangar offers it.", "完成这项研发后，机库才会提供它。", "完成這項研發後，機庫才會提供它。", "この研究が終わるまで格納庫には出ません。", "이 연구를 마쳐야 격납고에 나옵니다.";
     unlock_nothing: "Nothing", "无", "無", "なし", "없음";
-    hangar_order: "Order", "顺序", "順序", "並び順", "순서";
-    hangar_order_help: "Its place in the game's own list of items, lower first. The hangar's picker lists by name.", "它在游戏内部装备列表中的位置，数值小的在前。机库选择窗口按名称排列。", "它在遊戲內部裝備清單中的位置，數值小的在前。機庫選擇視窗按名稱排列。", "ゲーム内部の装備一覧での位置で、小さいほど先です。格納庫の装備選択は名前順です。", "게임 내부 장비 목록에서의 위치이며 낮을수록 앞입니다. 격납고 선택 창은 이름순입니다.";
     hangar_issued: "In the hangar", "机库中提供", "機庫中提供", "格納庫に表示", "격납고에 표시";
     hangar_issued_help: "Unticked, the hangar doesn't offer it.", "取消勾选后，机库不再提供它。", "取消勾選後，機庫不再提供它。", "チェックを外すと格納庫に出ません。", "체크를 해제하면 격납고에 나오지 않습니다.";
     rack_card: "RACK", "挂架", "掛架", "ラック", "랙";
@@ -806,6 +804,7 @@ fixed! {
     drag_fwd: "Drag, nose first", "机首向前阻力", "機首向前阻力", "前進時の抗力", "전진 항력";
     drag_side: "Drag, sideways slide", "侧滑阻力", "側滑阻力", "横滑りの抗力", "옆미끄럼 항력";
     drag_trial_note: "Drag works only with AIR DRAG (TRIAL) on in the game.", "阻力仅在游戏中开启 AIR DRAG (TRIAL) 时生效。", "阻力僅在遊戲中開啟 AIR DRAG (TRIAL) 時生效。", "抗力はゲームで AIR DRAG (TRIAL) をオンにしたときだけ働きます。", "항력은 게임에서 AIR DRAG (TRIAL)을 켰을 때만 적용됩니다.";
+    rack_drag_note: "The game doesn't count a rack's drag yet.", "游戏目前尚未计算挂架的阻力。", "遊戲目前尚未計算掛架的阻力。", "ゲームはラックの空気抵抗をまだ計算しません。", "게임은 아직 랙의 공기 저항을 계산하지 않습니다.";
     no_kit_drag: "The kit has no file for this machine, so the game's own drag for it is unknown.", "工具包中没有此机体的文件，因此无法得知游戏为它设定的阻力。", "工具包中沒有此機體的檔案，因此無法得知遊戲為它設定的阻力。", "キットにこの機体のファイルがないため、ゲーム側の抗力は不明です。", "키트에 이 기체의 파일이 없어 게임의 항력 값은 알 수 없습니다.";
     players_only: "Only players' machines use these values. AI wingmen keep the standard ones.", "只有玩家的机体使用这些数值。AI 僚机保持标准值。", "只有玩家的機體使用這些數值。AI 僚機維持標準值。", "これらの値を使うのはプレイヤーの機体だけです。AI僚機は標準値のままです。", "이 값은 플레이어의 기체에만 적용됩니다. AI 윙맨은 표준값을 유지합니다.";
     add_machines: "Machines", "机体", "機體", "機体", "기체";

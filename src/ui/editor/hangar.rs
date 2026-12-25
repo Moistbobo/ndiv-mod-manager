@@ -1,8 +1,8 @@
-//! The card for where the hangar puts a gun, shield or rack, and what it takes to get it.
+//! The cards for how the hangar offers a gun, shield or rack, and the drag it adds in flight.
 
 use std::collections::BTreeSet;
 
-use eframe::egui;
+use eframe::egui::{self, RichText};
 use ndiv_mod_manager::equipment::{Document, Kind};
 use ndiv_mod_manager::game;
 use ndiv_mod_manager::limits::Limits;
@@ -59,14 +59,10 @@ pub(super) fn card(
     }
     super::card(ui, text::hangar_card(), |ui| {
         picker_row(ui, doc, kind);
+        research_row(ui, doc, research);
         for spec in HANGAR_FIELDS {
-            if spec.key == "order" {
-                research_row(ui, doc, research);
-            }
-            match spec.control {
-                Control::Checkbox => flag_row(ui, doc, spec, limits),
-                Control::Number(places) => number_row(ui, doc, spec, 1.0, places, limits),
-                Control::Percent => number_row(ui, doc, spec, 100.0, 0, limits),
+            if matches!(spec.control, Control::Checkbox) {
+                flag_row(ui, doc, spec, limits);
             }
         }
     });
@@ -74,6 +70,19 @@ pub(super) fn card(
     if !wanted.is_empty() && !research.contains(wanted) {
         note(ui, &text::research_missing(wanted), pal.warn);
     }
+    super::card(ui, text::drag_card(), |ui| {
+        let counted = if kind == Kind::Rack {
+            text::rack_drag_note()
+        } else {
+            text::drag_trial_note()
+        };
+        ui.label(RichText::new(counted).color(pal.warn));
+        for spec in HANGAR_FIELDS {
+            if let Control::Number(places) = spec.control {
+                number_row(ui, doc, spec, 1.0, places, limits);
+            }
+        }
+    });
 }
 
 fn picker_row(ui: &mut egui::Ui, doc: &mut Document, kind: Kind) {
@@ -212,6 +221,12 @@ mod tests {
         page.click("ex_carbine");
         page.click(text::unlock_nothing());
         assert!(saved(&page).get("requires_tech").is_none());
+    }
+
+    #[test]
+    fn drag_says_when_the_game_counts_it() {
+        assert!(page(Kind::Gun, "{}", None).shows(text::drag_trial_note()));
+        assert!(page(Kind::Rack, "{}", None).shows(text::rack_drag_note()));
     }
 
     #[test]
