@@ -1,5 +1,6 @@
 pub mod added;
 mod archive;
+pub mod body;
 pub(crate) mod bounded;
 pub mod config;
 pub mod conflict;

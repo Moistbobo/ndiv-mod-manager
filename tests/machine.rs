@@ -2,7 +2,7 @@ use std::fs;
 use std::rc::Rc;
 
 use ndiv_mod_manager::equipment::{
-    ARMOUR, ARMOUR_PAIRS, DRAG, Document, MOVEMENT, MachineSpec, game_files,
+    ARMOUR, ARMOUR_PAIRS, DRAG, Document, MOVEMENT, MachineSpec, RackMount, Side, game_files,
 };
 use ndiv_mod_manager::game;
 use ndiv_mod_manager::limits::Limits;
@@ -141,5 +141,59 @@ fn the_kits_machines_are_listed_with_the_s94_it_lacks() {
             "data/tsf_stats/f4.json",
             "data/tsf_stats/s94.json",
         ]
+    );
+}
+
+#[test]
+fn a_shoulder_switched_on_saves_a_mount_and_off_removes_it() {
+    for mut doc in [
+        Document::parse(b"{}").unwrap(),
+        patched(json!({}), json!({})),
+    ] {
+        doc.set_rack_mount_on(Side::Right, true);
+        let mount = json!({"side": "right", "offset": [0, 0, 0], "rot": [0, 0, 0]});
+        assert_eq!(saved(&doc), json!({"pauldron_mounts": [mount]}));
+        doc.set_rack_mount_on(Side::Right, false);
+        assert_eq!(saved(&doc), json!({}));
+    }
+}
+
+#[test]
+fn mirroring_gives_the_other_side_the_mirror_image_either_way() {
+    for from in Side::ALL {
+        let mut doc = patched(json!({}), json!({}));
+        doc.set_rack_mount_on(from, true);
+        doc.set_rack_offset(from, [0.9, 1.3, 0.4]);
+        doc.set_rack_rot(from, [8.0, 5.0, 0.0]);
+        doc.mirror_rack_mount(from);
+        let mirrored = RackMount {
+            offset: [-0.9, 1.3, 0.4],
+            rot: [8.0, -5.0, 0.0],
+        };
+        assert_eq!(doc.rack_mount(from.other()), Some(mirrored));
+        assert!(!saved(&doc).to_string().contains("-0.0,"));
+    }
+}
+
+#[test]
+fn editing_a_mount_keeps_what_the_editor_does_not_know() {
+    let games = json!({"armour": {"torso": 150}});
+    let patch = json!({
+        "pauldron_mounts": [{"side": "top"}, {"side": "left", "note": "a"}],
+        "move": {"extra": 2},
+    });
+    let mut doc = patched(games, patch);
+    doc.set_rack_offset(Side::Left, [1.234, 0.0, 0.0]);
+    doc.set_rack_mount_on(Side::Right, true);
+    doc.set_rack_mount_on(Side::Right, false);
+    assert_eq!(
+        saved(&doc),
+        json!({
+            "pauldron_mounts": [
+                {"side": "top"},
+                {"side": "left", "note": "a", "offset": [1.23, 0.0, 0.0]},
+            ],
+            "move": {"extra": 2},
+        })
     );
 }

@@ -1996,6 +1996,15 @@ fn rack_mounts_come_from_a_machine_file_a_patch_or_a_custom_machine() {
                 r#"{"pauldron_mounts":[{"side":"top"}]}"#,
             ),
             ("data/tsf_stats/c.json", "not json"),
+            // Mounts the game leaves out.
+            (
+                "data/tsf_stats/d.json",
+                r#"{"pauldron_mounts":[{"side":"left","offset":[10.5,0,0]}]}"#,
+            ),
+            (
+                "data/tsf_stats/e.json",
+                r#"{"pauldron_mounts":[{"side":"left","rot":[0,0]}]}"#,
+            ),
             ("data/equipment/racks/r.json", mounts),
             ("tsf/tsf.json", mounts),
         ],

@@ -12,21 +12,35 @@ use super::{
     POINT_W, Palette, TWO_COLUMNS_FROM, card, game_shown, lock, note, projectile, row_end,
     row_label,
 };
+use crate::ui::Action;
 
-/// `mounted` is whether a ticked mod gives a machine rack mounts.
+/// Whether the racks have a shoulder to hang from.
+pub(super) struct Shoulders {
+    /// A ticked mod gives a machine rack mounts.
+    pub mounted: bool,
+    /// What takes the user to where this mod can give one.
+    pub add: Option<Action>,
+}
+
 pub(super) fn cards(
     ui: &mut egui::Ui,
     doc: &mut Document,
     limits: Option<&Limits>,
     game_version: Option<&str>,
-    mounted: bool,
+    shoulders: Shoulders,
+    actions: &mut Vec<Action>,
 ) {
     let pal = Palette::of(ui);
     if let Some(v) = game_version.filter(|v| game::is_older(v, game::RACK_SINCE)) {
         note(ui, &text::old_racks(v, game::RACK_SINCE), pal.warn);
     }
-    if !mounted {
+    if !shoulders.mounted {
         note(ui, text::no_rack_mounts(), pal.warn);
+        if let Some(add) = shoulders.add
+            && ui.link(text::add_mounts()).clicked()
+        {
+            actions.push(add);
+        }
     }
     if ui.available_width() < TWO_COLUMNS_FROM {
         firing_cards(ui, doc, limits);
@@ -95,12 +109,41 @@ fn launch_point_row(ui: &mut egui::Ui, doc: &mut Document, limits: Option<&Limit
 
 #[cfg(test)]
 mod tests {
+    use std::cell::RefCell;
+    use std::rc::Rc;
+
     use super::super::test_page::Page;
     use super::*;
 
     fn page(json: &str, old_game: Option<&'static str>, mounted: bool) -> Page {
+        linked(json, old_game, mounted, Rc::default())
+    }
+
+    fn linked(
+        json: &str,
+        old_game: Option<&'static str>,
+        mounted: bool,
+        actions: Rc<RefCell<Vec<Action>>>,
+    ) -> Page {
         let doc = Document::parse_rack(json.as_bytes()).unwrap();
-        Page::new(doc, move |ui, doc| cards(ui, doc, None, old_game, mounted))
+        Page::new(doc, move |ui, doc| {
+            let add = Some(Action::AddPatch("m".into(), "f4".into()));
+            let shoulders = Shoulders { mounted, add };
+            let mut actions = actions.borrow_mut();
+            cards(ui, doc, None, old_game, shoulders, &mut actions);
+        })
+    }
+
+    #[test]
+    fn the_warning_links_to_where_the_mod_can_add_mounts() {
+        let actions = Rc::default();
+        let mut page = linked("{}", None, false, Rc::clone(&actions));
+        page.click(text::add_mounts());
+        assert!(matches!(
+            actions.borrow().as_slice(),
+            [Action::AddPatch(id, target)] if id == "m" && target == "f4"
+        ));
+        assert!(!self::page("{}", None, true).shows(text::add_mounts()));
     }
 
     #[test]

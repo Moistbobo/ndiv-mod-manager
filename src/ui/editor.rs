@@ -15,6 +15,7 @@ use std::path::Path;
 use std::rc::Rc;
 
 use eframe::egui::{self, Align, Align2, FontId, Layout, RichText, Stroke, vec2};
+use ndiv_mod_manager::body::{BodyFiles, F4_FILE};
 use ndiv_mod_manager::equipment::{
     self, Backup, Backups, CALIBRE_CHARS, Document, Group, HOLD_POINTS, ItemRef, Kind, MODES,
     POINT_DECIMALS, PendingSounds, STATS, STYLES, StatSpec,
@@ -41,6 +42,7 @@ use super::widgets::{self, caps_label, paint_badge};
 use super::{Action, Shown, keyed_row, paint_selected, shown_switch};
 use crate::{App, Confirm};
 
+pub(super) use machine::offset_range as mount_offset_range;
 pub(super) use pylon::offset_range as pylon_offset_range;
 
 /// The unsaved state Ctrl+Z returns to: the item's edits and those to the mod's mod.json.
@@ -318,6 +320,21 @@ impl EditorPane {
         self.items
             .iter()
             .any(|i| i.mod_id == mod_id && i.target().eq_ignore_ascii_case(target))
+    }
+
+    /// What gives the mod's F-4 rack mounts: its file or patch of the F-4, or a new patch when
+    /// the modding kit has the game's file.
+    fn mounts_target(&self, mod_id: &str) -> Option<Action> {
+        let own = self
+            .items
+            .iter()
+            .find(|i| i.mod_id == mod_id && i.target().eq_ignore_ascii_case(F4_FILE));
+        if let Some(item) = own {
+            return Some(Action::SelectItem(item.clone()));
+        }
+        self.game_files
+            .contains_key(F4_FILE)
+            .then(|| Action::AddPatch(mod_id.to_owned(), F4_FILE.to_owned()))
     }
 
     /// Whether the mod has anything for this page to show.
@@ -895,6 +912,13 @@ fn form(app: &mut App, ui: &mut egui::Ui, actions: &mut Vec<Action>, item: &Item
         .clone()
         .filter(|v| game::is_older(v, game::PYLON_SINCE));
     let mounted = app.editor.has_rack_mounts(app.enabled());
+    let has_body_kit = app
+        .config
+        .game_dir
+        .as_deref()
+        .and_then(BodyFiles::find)
+        .is_some();
+    let add_mounts = app.editor.mounts_target(&item.mod_id);
     let has_pylon_kit = app
         .config
         .game_dir
@@ -952,11 +976,12 @@ fn form(app: &mut App, ui: &mut egui::Ui, actions: &mut Vec<Action>, item: &Item
             egui::Frame::new()
                 .inner_margin(egui::Margin::symmetric(16, 12))
                 .show(ui, |ui| {
-                    let room = if formed && matches!(item.kind, Kind::Gun | Kind::Rack) {
-                        PAGE_MAX_W
-                    } else {
-                        SHORT_PAGE_MAX_W
-                    };
+                    let room =
+                        if formed && matches!(item.kind, Kind::Gun | Kind::Rack | Kind::Machine) {
+                            PAGE_MAX_W
+                        } else {
+                            SHORT_PAGE_MAX_W
+                        };
                     ui.set_max_width(ui.available_width().min(room));
                     ui.spacing_mut().item_spacing.y = 8.0;
                     if let Some(text) = &no_kit
@@ -1024,9 +1049,23 @@ fn form(app: &mut App, ui: &mut egui::Ui, actions: &mut Vec<Action>, item: &Item
                         }
                         Kind::Rack => {
                             let game_version = game_version.as_deref();
-                            rack::cards(ui, &mut open.doc, limits, game_version, mounted);
+                            let shoulders = rack::Shoulders {
+                                mounted,
+                                add: add_mounts,
+                            };
+                            rack::cards(
+                                ui,
+                                &mut open.doc,
+                                limits,
+                                game_version,
+                                shoulders,
+                                actions,
+                            );
                         }
-                        Kind::Machine => machine::cards(ui, item, &mut open.doc, limits),
+                        Kind::Machine => {
+                            let doc = &mut open.doc;
+                            machine::cards(ui, item, doc, limits, has_body_kit, actions);
+                        }
                         Kind::Beta | Kind::Other => {}
                     }
                     if formed && matches!(item.kind, Kind::Gun | Kind::Shield | Kind::Rack) {
