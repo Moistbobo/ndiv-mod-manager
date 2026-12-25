@@ -220,7 +220,7 @@ pub struct Document {
     pub(crate) values: Map<String, Value>,
     /// `None` for a whole file.
     patched: Option<Patched>,
-    /// Projectile settings the picked kind does not use, by their key under "projectile". A save
+    /// Projectile and lock settings the picked kind does not use, by their dotted path. A save
     /// leaves them out; they come back if their kind is picked again.
     pub(crate) aside: Map<String, Value>,
 }
@@ -631,7 +631,7 @@ fn unpatch(patch: &mut Map<String, Value>, path: &[&str]) {
 }
 
 /// Removes at a path, and drops each outer key that this empties. Returns whether it was there.
-fn remove_path(map: &mut Map<String, Value>, path: &[&str]) -> bool {
+pub(crate) fn remove_path(map: &mut Map<String, Value>, path: &[&str]) -> bool {
     match path {
         [] => false,
         [key] => map.shift_remove(*key).is_some(),

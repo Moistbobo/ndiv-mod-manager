@@ -3,13 +3,19 @@
 
 use serde_json::Value;
 
-use crate::equipment::{Document, insert_path, lookup, number};
+use crate::equipment::{Document, insert_path, lookup, number, remove_path};
 use crate::limits::Limits;
 use crate::text;
 
 const BLOCK: &str = "projectile";
+/// A launcher's seeker settings, a block at the top of its file.
+const LOCK: &str = "lock";
 const KIND: &[&str] = &[BLOCK, "kind"];
 pub const TRACER_COLOR: &[&str] = &[BLOCK, "tracer", "color"];
+/// The classes a seeker locks first, as a list.
+pub const PRIORITY: &[&str] = &[LOCK, "priority"];
+/// The classes in the order the game takes them when the file says nothing.
+pub const TARGET_CLASSES: [&str; 6] = ["tsf", "destroyer", "grappler", "laser", "tank", "warrior"];
 
 /// The top speeds and the missile's own speed, which the kit states only in prose. A
 /// `mod_reference.json` maximum replaces `TOP_SPEED`.
@@ -64,11 +70,15 @@ pub enum Control {
 }
 
 pub struct FieldSpec {
-    /// The path under "projectile", its parts joined by `.`.
+    /// The top-level block that holds it.
+    pub block: &'static str,
+    /// The path under `block`, its parts joined by `.`.
     pub key: &'static str,
     pub label: fn() -> &'static str,
     pub help: fn() -> &'static str,
     pub control: Control,
+    /// What follows a number that is shown as written.
+    pub unit: &'static str,
     /// Where the slider ends when the kit states no range. It limits nothing that is typed.
     pub slider: (f64, f64),
     /// The kinds that use it.
@@ -77,7 +87,9 @@ pub struct FieldSpec {
 
 impl FieldSpec {
     pub fn path(&self) -> Vec<&'static str> {
-        std::iter::once(BLOCK).chain(self.key.split('.')).collect()
+        std::iter::once(self.block)
+            .chain(self.key.split('.'))
+            .collect()
     }
 }
 
@@ -87,12 +99,14 @@ const FLYING: &[ProjectileKind] = &[Round, Explosive, Missile];
 const BURSTING: &[ProjectileKind] = &[Explosive, Missile];
 
 macro_rules! fields {
-    ($($key:literal $label:ident $help:ident $control:expr, $min:literal $max:literal, $kinds:expr;)*) => {
+    ($($block:ident $key:literal $label:ident $help:ident $control:expr, $unit:literal, $min:literal $max:literal, $kinds:expr;)*) => {
         &[$(FieldSpec {
+            block: $block,
             key: $key,
             label: text::$label,
             help: text::$help,
             control: $control,
+            unit: $unit,
             slider: ($min, $max),
             kinds: $kinds,
         }),*]
@@ -100,22 +114,34 @@ macro_rules! fields {
 }
 
 pub const FIELDS: &[FieldSpec] = fields! {
-    "speed" shot_speed shot_speed_help Control::Number(0), 30.0 1600.0, FLYING;
-    "gravity" shot_gravity shot_gravity_help Control::Number(2), 0.0 3.0, FLYING;
-    "pierce" shot_pierce shot_pierce_help Control::Number(0), 0.0 20.0, &ProjectileKind::ALL;
-    "radius" burst_radius burst_radius_help Control::Number(1), 1.0 60.0, BURSTING;
-    "damage" burst_damage burst_damage_help Control::Number(1), 0.0 500.0, BURSTING;
-    "falloff" burst_falloff burst_falloff_help Control::Percent, 0.0 1.0, BURSTING;
-    "range" beam_range beam_range_help Control::Number(0), 50.0 1600.0, &[Beam];
-    "width" beam_width beam_width_help Control::Number(2), 0.1 6.0, &[Beam];
-    "accel" missile_accel missile_accel_help Control::Number(0), 10.0 1000.0, &[Missile];
-    "launch_speed" missile_launch_speed missile_launch_speed_help Control::Number(0), 10.0 200.0, &[Missile];
-    "turn" missile_turn missile_turn_help Control::Number(0), 10.0 720.0, &[Missile];
-    "fuel" missile_fuel missile_fuel_help Control::Number(1), 0.5 20.0, &[Missile];
-    "arm" missile_arm missile_arm_help Control::Number(0), 0.0 500.0, &[Missile];
-    "smoke" missile_smoke missile_smoke_help Control::Checkbox, 0.0 1.0, &[Missile];
-    "tracer.width" tracer_width tracer_width_help Control::Number(2), 0.2 5.0, &ProjectileKind::ALL;
-    "tracer.length" tracer_length tracer_length_help Control::Number(2), 0.2 10.0, &ProjectileKind::ALL;
+    BLOCK "speed" shot_speed shot_speed_help Control::Number(0), "", 30.0 1600.0, FLYING;
+    BLOCK "gravity" shot_gravity shot_gravity_help Control::Number(2), "", 0.0 3.0, FLYING;
+    BLOCK "pierce" shot_pierce shot_pierce_help Control::Number(0), "", 0.0 20.0, &ProjectileKind::ALL;
+    BLOCK "radius" burst_radius burst_radius_help Control::Number(1), "", 1.0 60.0, BURSTING;
+    BLOCK "damage" burst_damage burst_damage_help Control::Number(1), "", 0.0 500.0, BURSTING;
+    BLOCK "falloff" burst_falloff burst_falloff_help Control::Percent, "", 0.0 1.0, BURSTING;
+    BLOCK "range" beam_range beam_range_help Control::Number(0), "", 50.0 1600.0, &[Beam];
+    BLOCK "width" beam_width beam_width_help Control::Number(2), "", 0.1 6.0, &[Beam];
+    BLOCK "accel" missile_accel missile_accel_help Control::Number(0), "", 10.0 1000.0, &[Missile];
+    BLOCK "launch_speed" missile_launch_speed missile_launch_speed_help Control::Number(0), "", 10.0 200.0, &[Missile];
+    BLOCK "turn" missile_turn missile_turn_help Control::Number(0), "", 10.0 720.0, &[Missile];
+    BLOCK "fuel" missile_fuel missile_fuel_help Control::Number(1), "", 0.5 20.0, &[Missile];
+    BLOCK "arm" missile_arm missile_arm_help Control::Number(0), "", 0.0 500.0, &[Missile];
+    BLOCK "smoke" missile_smoke missile_smoke_help Control::Checkbox, "", 0.0 1.0, &[Missile];
+    BLOCK "tracer.width" tracer_width tracer_width_help Control::Number(2), "", 0.2 5.0, &ProjectileKind::ALL;
+    BLOCK "tracer.length" tracer_length tracer_length_help Control::Number(2), "", 0.2 10.0, &ProjectileKind::ALL;
+};
+
+/// A missile launcher's seeker, in the order the card shows it. The kit's ranges for a rack are the
+/// same as for a gun.
+pub const LOCK_FIELDS: &[FieldSpec] = fields! {
+    LOCK "time_s" lock_time lock_time_help Control::Number(2), " s", 0.05 5.0, &[Missile];
+    BLOCK "lock_range" lock_range lock_range_help Control::Number(0), " m", 100.0 3000.0, &[Missile];
+    BLOCK "lock_cone" lock_cone lock_cone_help Control::Number(1), "°", 1.0 45.0, &[Missile];
+    LOCK "max_locks" max_locks max_locks_help Control::Number(0), "", 0.0 12.0, &[Missile];
+    LOCK "per_target" locks_per_target locks_per_target_help Control::Number(0), "", 1.0 12.0, &[Missile];
+    LOCK "drop_s" lock_drop lock_drop_help Control::Number(2), " s", 0.0 3.0, &[Missile];
+    LOCK "tones" lock_tones lock_tones_help Control::Checkbox, "", 0.0 1.0, &[Missile];
 };
 
 impl Document {
@@ -163,30 +189,49 @@ impl Document {
         let Some(kind) = self.projectile_kind() else {
             return;
         };
-        for spec in FIELDS {
-            if spec.kinds.contains(&kind) {
-                if let Some(value) = self.aside.shift_remove(spec.key) {
-                    insert_path(self.saved_mut(), &spec.path(), value);
+        let fields = FIELDS.iter().chain(LOCK_FIELDS);
+        let settings = fields
+            .map(|spec| (spec.path(), spec.kinds))
+            .chain([(PRIORITY.to_vec(), [Missile].as_slice())]);
+        for (path, kinds) in settings {
+            let key = path.join(".");
+            if kinds.contains(&kind) {
+                if let Some(value) = self.aside.shift_remove(&key) {
+                    insert_path(self.saved_mut(), &path, value);
                 }
-            } else if let Some(Value::Object(block)) = self.saved_mut().get_mut(BLOCK)
-                && let Some(value) = block.shift_remove(spec.key)
-            {
-                self.aside.insert(spec.key.into(), value);
+            } else if let Some(value) = lookup(self.saved_mut(), &path).cloned() {
+                remove_path(self.saved_mut(), &path);
+                self.aside.insert(key, value);
             }
-        }
-        let saved = self.saved_mut();
-        if saved
-            .get(BLOCK)
-            .and_then(Value::as_object)
-            .is_some_and(|block| block.is_empty())
-        {
-            saved.shift_remove(BLOCK);
         }
         self.lay();
     }
 
-    pub fn projectile_number(&self, spec: &FieldSpec) -> Option<f64> {
+    pub fn field_number(&self, spec: &FieldSpec) -> Option<f64> {
         lookup(&self.values, &spec.path())?.as_f64()
+    }
+
+    /// The file's target order, with the classes it leaves out after those it names, as the game
+    /// reads it. Entries the editor does not know keep their place.
+    pub fn target_order(&self) -> Vec<Value> {
+        let mut order = lookup(&self.values, PRIORITY)
+            .and_then(Value::as_array)
+            .cloned()
+            .unwrap_or_default();
+        for class in TARGET_CLASSES {
+            if !order.iter().any(|named| named.as_str() == Some(class)) {
+                order.push(class.into());
+            }
+        }
+        order
+    }
+
+    /// Swaps two places of `target_order` and writes the whole list.
+    pub fn move_target(&mut self, from: usize, to: usize) {
+        let mut order = self.target_order();
+        order.swap(from, to);
+        self.set(PRIORITY, Some(order.into()));
+        self.drop_default(PRIORITY, |_| TARGET_CLASSES.to_vec());
     }
 
     /// What the game will use for a number under "projectile": the file's or the kit's default,
@@ -229,7 +274,7 @@ impl Document {
     }
 
     /// A speed is held to the kind's top speed; other numbers are written as given.
-    pub fn set_projectile_number(&mut self, spec: &FieldSpec, value: f64, limits: Option<&Limits>) {
+    pub fn set_field_number(&mut self, spec: &FieldSpec, value: f64, limits: Option<&Limits>) {
         let value = match spec.key {
             "speed" => value.min(self.projectile_top_speed(limits)),
             _ => value,
@@ -241,11 +286,11 @@ impl Document {
         self.set(&spec.path(), Some(number(value, places)));
     }
 
-    pub fn projectile_flag(&self, spec: &FieldSpec) -> Option<bool> {
+    pub fn field_flag(&self, spec: &FieldSpec) -> Option<bool> {
         lookup(&self.values, &spec.path())?.as_bool()
     }
 
-    pub fn set_projectile_flag(&mut self, spec: &FieldSpec, on: bool) {
+    pub fn set_field_flag(&mut self, spec: &FieldSpec, on: bool) {
         self.set(&spec.path(), Some(on.into()));
     }
 

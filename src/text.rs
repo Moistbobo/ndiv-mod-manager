@@ -1036,6 +1036,87 @@ fixed! {
     score_help: "0 to 10. The game's own gun or shield of the same kind is 5. This is the manager's estimate, not a game number.", "0 到 10 分。游戏自带的同类枪或盾为 5 分。这是管理器的估算，并非游戏数值。", "0 到 10 分。遊戲內建的同類槍或盾為 5 分。這是管理器的估算，並非遊戲數值。", "0〜10。ゲーム標準の同じ種類の銃や盾が5です。マネージャーによる目安で、ゲームの数値ではありません。", "0에서 10까지. 같은 종류의 게임 기본 총기나 방패는 5입니다. 이는 매니저의 추정치이며 게임 수치가 아닙니다.",
         "De 0 a 10. El arma o escudo propio del juego del mismo tipo es un 5. Es una estimación del gestor, no un número del juego.", "От 0 до 10. Стандартное оружие или щит игры того же типа — это 5. Это оценка менеджера, а не число из игры.", "De 0 a 10. A arma ou o escudo do próprio jogo do mesmo tipo vale 5. É uma estimativa do gerenciador, não um número do jogo.", "Από 0 έως 10. Το όπλο ή η ασπίδα του ίδιου τύπου από το παιχνίδι είναι 5. Είναι εκτίμηση του διαχειριστή, όχι τιμή του παιχνιδιού.",
         "0 bis 10. Die spieleigene Waffe oder der Schild derselben Art ist eine 5. Das ist die Schätzung des Managers, keine Zahl des Spiels.", "De 0 à 10. L'arme ou le bouclier du jeu de même type vaut 5. C'est une estimation du gestionnaire, pas une valeur du jeu.", "De 0 à 10. L'arme ou le bouclier du jeu de même type vaut 5. C'est une estimation du gestionnaire, pas une valeur du jeu.", "Od 0 do 10. Broń lub tarcza z gry tego samego rodzaju to 5. To ocena menedżera, nie liczba z gry.", "Від 0 до 10. Зброя чи щит гри того самого типу — це 5. Це оцінка менеджера, а не число з гри.";
+    lock_card: "LOCK-ON", "锁定", "鎖定", "ロックオン", "록온",
+        "LOCK-ON", "LOCK-ON", "LOCK-ON", "LOCK-ON",
+        "LOCK-ON", "LOCK-ON", "LOCK-ON", "LOCK-ON", "LOCK-ON";
+    lock_time: "Lock time", "锁定时间", "鎖定時間", "ロック時間", "록온 시간",
+        "Lock time", "Lock time", "Lock time", "Lock time",
+        "Lock time", "Lock time", "Lock time", "Lock time", "Lock time";
+    lock_time_help: "Seconds for each lock.", "每次锁定所需的秒数。", "每次鎖定所需的秒數。", "1ロックにかかる秒数です。", "록온 한 번에 걸리는 시간(초)입니다.",
+        "Seconds for each lock.", "Seconds for each lock.", "Seconds for each lock.", "Seconds for each lock.",
+        "Seconds for each lock.", "Seconds for each lock.", "Seconds for each lock.", "Seconds for each lock.", "Seconds for each lock.";
+    lock_range: "Lock range", "锁定距离", "鎖定距離", "ロック距離", "록온 거리",
+        "Lock range", "Lock range", "Lock range", "Lock range",
+        "Lock range", "Lock range", "Lock range", "Lock range", "Lock range";
+    lock_range_help: "How far the seeker looks for targets and holds its locks, in metres.", "搜索目标和保持锁定的距离（米）。", "搜尋目標與保持鎖定的距離（公尺）。", "目標を探してロックを保つ距離（メートル）です。", "목표를 찾고 록온을 유지하는 거리(미터)입니다.",
+        "How far the seeker looks for targets and holds its locks, in metres.", "How far the seeker looks for targets and holds its locks, in metres.", "How far the seeker looks for targets and holds its locks, in metres.", "How far the seeker looks for targets and holds its locks, in metres.",
+        "How far the seeker looks for targets and holds its locks, in metres.", "How far the seeker looks for targets and holds its locks, in metres.", "How far the seeker looks for targets and holds its locks, in metres.", "How far the seeker looks for targets and holds its locks, in metres.", "How far the seeker looks for targets and holds its locks, in metres.";
+    lock_cone: "Lock cone", "锁定角度", "鎖定角度", "ロック角度", "록온 각도",
+        "Lock cone", "Lock cone", "Lock cone", "Lock cone",
+        "Lock cone", "Lock cone", "Lock cone", "Lock cone", "Lock cone";
+    lock_cone_help: "Degrees off the reticle the seeker looks. The HUD's dashed circle is this wide.", "导引头从准星向外搜索的角度。HUD 虚线圆的大小与之一致。", "尋標器從準星向外搜尋的角度。HUD 虛線圓的大小與之一致。", "照準からシーカーが探す角度です。HUD の破線の円はこの広さになります。", "조준점에서 시커가 탐색하는 각도입니다. HUD의 점선 원이 이 크기입니다.",
+        "Degrees off the reticle the seeker looks. The HUD's dashed circle is this wide.", "Degrees off the reticle the seeker looks. The HUD's dashed circle is this wide.", "Degrees off the reticle the seeker looks. The HUD's dashed circle is this wide.", "Degrees off the reticle the seeker looks. The HUD's dashed circle is this wide.",
+        "Degrees off the reticle the seeker looks. The HUD's dashed circle is this wide.", "Degrees off the reticle the seeker looks. The HUD's dashed circle is this wide.", "Degrees off the reticle the seeker looks. The HUD's dashed circle is this wide.", "Degrees off the reticle the seeker looks. The HUD's dashed circle is this wide.", "Degrees off the reticle the seeker looks. The HUD's dashed circle is this wide.";
+    max_locks: "Most locks", "最多锁定数", "最多鎖定數", "最大ロック数", "최대 록온 수",
+        "Most locks", "Most locks", "Most locks", "Most locks",
+        "Most locks", "Most locks", "Most locks", "Most locks", "Most locks";
+    max_locks_help: "The most locks at once.", "同时锁定的最大数量。", "同時鎖定的最大數量。", "同時にロックできる最大数です。", "동시에 록온할 수 있는 최대 수입니다.",
+        "The most locks at once.", "The most locks at once.", "The most locks at once.", "The most locks at once.",
+        "The most locks at once.", "The most locks at once.", "The most locks at once.", "The most locks at once.", "The most locks at once.";
+    max_locks_gun: "0 means the rounds loaded.", "0 表示按装填的弹数。", "0 表示按裝填的彈數。", "0 は装填している弾数です。", "0은 장전된 탄 수를 뜻합니다.",
+        "0 means the rounds loaded.", "0 means the rounds loaded.", "0 means the rounds loaded.", "0 means the rounds loaded.",
+        "0 means the rounds loaded.", "0 means the rounds loaded.", "0 means the rounds loaded.", "0 means the rounds loaded.", "0 means the rounds loaded.";
+    max_locks_rack: "0 means the salvo.", "0 表示按齐射数。", "0 表示按齊射數。", "0 は一斉射の数です。", "0은 일제 사격 수를 뜻합니다.",
+        "0 means the salvo.", "0 means the salvo.", "0 means the salvo.", "0 means the salvo.",
+        "0 means the salvo.", "0 means the salvo.", "0 means the salvo.", "0 means the salvo.", "0 means the salvo.";
+    locks_per_target: "Per target", "单目标锁定", "單目標鎖定", "目標ごと", "목표당",
+        "Per target", "Per target", "Per target", "Per target",
+        "Per target", "Per target", "Per target", "Per target", "Per target";
+    locks_per_target_help: "The most locks on one target, when there are fewer targets than locks.", "目标少于锁定数时，单个目标的最大锁定数。", "目標少於鎖定數時，單一目標的最大鎖定數。", "目標がロック数より少ないとき、1つの目標に重ねる最大数です。", "목표가 록온 수보다 적을 때 한 목표에 겹치는 최대 수입니다.",
+        "The most locks on one target, when there are fewer targets than locks.", "The most locks on one target, when there are fewer targets than locks.", "The most locks on one target, when there are fewer targets than locks.", "The most locks on one target, when there are fewer targets than locks.",
+        "The most locks on one target, when there are fewer targets than locks.", "The most locks on one target, when there are fewer targets than locks.", "The most locks on one target, when there are fewer targets than locks.", "The most locks on one target, when there are fewer targets than locks.", "The most locks on one target, when there are fewer targets than locks.";
+    lock_drop: "Drop time", "脱锁时间", "脫鎖時間", "ロック解除時間", "록온 해제 시간",
+        "Drop time", "Drop time", "Drop time", "Drop time",
+        "Drop time", "Drop time", "Drop time", "Drop time", "Drop time";
+    lock_drop_help: "Seconds a locked target may stay out of the circle or the range before its lock drops.", "已锁定目标离开圆圈或超出距离后，经过多少秒解除锁定。", "已鎖定目標離開圓圈或超出距離後，經過多少秒解除鎖定。", "ロックした目標が円や距離の外に出てから、ロックが外れるまでの秒数です。", "록온한 목표가 원이나 거리를 벗어난 뒤 록온이 풀리기까지의 시간(초)입니다.",
+        "Seconds a locked target may stay out of the circle or the range before its lock drops.", "Seconds a locked target may stay out of the circle or the range before its lock drops.", "Seconds a locked target may stay out of the circle or the range before its lock drops.", "Seconds a locked target may stay out of the circle or the range before its lock drops.",
+        "Seconds a locked target may stay out of the circle or the range before its lock drops.", "Seconds a locked target may stay out of the circle or the range before its lock drops.", "Seconds a locked target may stay out of the circle or the range before its lock drops.", "Seconds a locked target may stay out of the circle or the range before its lock drops.", "Seconds a locked target may stay out of the circle or the range before its lock drops.";
+    lock_tones: "Tones", "提示音", "提示音", "ロック音", "록온 신호음",
+        "Tones", "Tones", "Tones", "Tones",
+        "Tones", "Tones", "Tones", "Tones", "Tones";
+    lock_tones_help: "A short tone each lock and a steady tone at full lock.", "每次锁定发出短音，全部锁定后发出长音。", "每次鎖定發出短音，全部鎖定後發出長音。", "ロックするたびに短い音、すべてロックすると連続音が鳴ります。", "록온할 때마다 짧은 음, 모두 록온하면 연속음이 납니다.",
+        "A short tone each lock and a steady tone at full lock.", "A short tone each lock and a steady tone at full lock.", "A short tone each lock and a steady tone at full lock.", "A short tone each lock and a steady tone at full lock.",
+        "A short tone each lock and a steady tone at full lock.", "A short tone each lock and a steady tone at full lock.", "A short tone each lock and a steady tone at full lock.", "A short tone each lock and a steady tone at full lock.", "A short tone each lock and a steady tone at full lock.";
+    target_order: "Target order", "目标顺序", "目標順序", "目標の順序", "목표 순서",
+        "Target order", "Target order", "Target order", "Target order",
+        "Target order", "Target order", "Target order", "Target order", "Target order";
+    target_order_help: "Which classes lock first. The nearest goes first within a class.", "优先锁定的种类。同一种类中先锁定最近的。", "優先鎖定的種類。同一種類中先鎖定最近的。", "先にロックする種類の順です。同じ種類では近いものが先です。", "먼저 록온할 종류의 순서입니다. 같은 종류에서는 가까운 것이 먼저입니다.",
+        "Which classes lock first. The nearest goes first within a class.", "Which classes lock first. The nearest goes first within a class.", "Which classes lock first. The nearest goes first within a class.", "Which classes lock first. The nearest goes first within a class.",
+        "Which classes lock first. The nearest goes first within a class.", "Which classes lock first. The nearest goes first within a class.", "Which classes lock first. The nearest goes first within a class.", "Which classes lock first. The nearest goes first within a class.", "Which classes lock first. The nearest goes first within a class.";
+    class_tsf: "Rival TSF", "敌方战术机", "敵方戰術機", "対戦相手の戦術機", "상대 전술기",
+        "Rival TSF", "Rival TSF", "Rival TSF", "Rival TSF",
+        "Rival TSF", "Rival TSF", "Rival TSF", "Rival TSF", "Rival TSF";
+    class_destroyer: "Destroyer-class", "突击级", "突擊級", "突撃級", "돌격급",
+        "Destroyer-class", "Destroyer-class", "Destroyer-class", "Destroyer-class",
+        "Destroyer-class", "Destroyer-class", "Destroyer-class", "Destroyer-class", "Destroyer-class";
+    class_grappler: "Grappler-class", "要击级", "要擊級", "要撃級", "요격급",
+        "Grappler-class", "Grappler-class", "Grappler-class", "Grappler-class",
+        "Grappler-class", "Grappler-class", "Grappler-class", "Grappler-class", "Grappler-class";
+    class_laser: "Laser-class", "光线级", "光線級", "光線級", "광선급",
+        "Laser-class", "Laser-class", "Laser-class", "Laser-class",
+        "Laser-class", "Laser-class", "Laser-class", "Laser-class", "Laser-class";
+    class_tank: "Tank-class", "战车级", "戰車級", "戦車級", "전차급",
+        "Tank-class", "Tank-class", "Tank-class", "Tank-class",
+        "Tank-class", "Tank-class", "Tank-class", "Tank-class", "Tank-class";
+    class_soldier: "Soldier-class", "士兵级", "士兵級", "兵士級", "병사급",
+        "Soldier-class", "Soldier-class", "Soldier-class", "Soldier-class",
+        "Soldier-class", "Soldier-class", "Soldier-class", "Soldier-class", "Soldier-class";
+    move_up: "Move up", "上移", "上移", "上へ移動", "위로 이동",
+        "Move up", "Move up", "Move up", "Move up",
+        "Move up", "Move up", "Move up", "Move up", "Move up";
+    move_down: "Move down", "下移", "下移", "下へ移動", "아래로 이동",
+        "Move down", "Move down", "Move down", "Move down",
+        "Move down", "Move down", "Move down", "Move down", "Move down";
     projectile_card: "PROJECTILE", "弹体", "彈體", "弾体", "발사체",
         "PROJECTILE", "PROJECTILE", "PROJECTILE", "PROJECTILE",
         "PROJECTILE", "PROJECTILE", "PROJECTILE", "PROJECTILE", "PROJECTILE";
@@ -1842,6 +1923,12 @@ filled! {
     unknown_projectile_kind(kind: &str): "The file's kind, {kind}, is not one the manager knows. It is kept until you pick one.", "文件中的类型 {kind} 无法识别。在您选择类型之前会保持原样。", "檔案中的類型 {kind} 無法辨識。在您選擇類型之前會保持原樣。", "ファイルの種類 {kind} は未対応です。種類を選ぶまでそのまま保持します。", "파일의 종류 {kind}은(는) 매니저가 모르는 값입니다. 종류를 고를 때까지 그대로 둡니다.",
         "The file's kind, {kind}, is not one the manager knows. It is kept until you pick one.", "The file's kind, {kind}, is not one the manager knows. It is kept until you pick one.", "The file's kind, {kind}, is not one the manager knows. It is kept until you pick one.", "The file's kind, {kind}, is not one the manager knows. It is kept until you pick one.",
         "The file's kind, {kind}, is not one the manager knows. It is kept until you pick one.", "The file's kind, {kind}, is not one the manager knows. It is kept until you pick one.", "The file's kind, {kind}, is not one the manager knows. It is kept until you pick one.", "The file's kind, {kind}, is not one the manager knows. It is kept until you pick one.", "The file's kind, {kind}, is not one the manager knows. It is kept until you pick one.";
+    old_lock_on(version: &str, since: &str): "The game is {version}. Lock-on settings need {since} or newer.", "当前游戏为 {version}。锁定设置需要 {since} 或更新版本。", "目前遊戲為 {version}。鎖定設定需要 {since} 或更新版本。", "ゲームは {version} です。ロックオンの設定には {since} 以降が必要です。", "게임은 {version}입니다. 록온 설정에는 {since} 이상이 필요합니다.",
+        "The game is {version}. Lock-on settings need {since} or newer.", "The game is {version}. Lock-on settings need {since} or newer.", "The game is {version}. Lock-on settings need {since} or newer.", "The game is {version}. Lock-on settings need {since} or newer.",
+        "The game is {version}. Lock-on settings need {since} or newer.", "The game is {version}. Lock-on settings need {since} or newer.", "The game is {version}. Lock-on settings need {since} or newer.", "The game is {version}. Lock-on settings need {since} or newer.", "The game is {version}. Lock-on settings need {since} or newer.";
+    unknown_target_class(name: &str): "{name} (unknown)", "{name}（未知）", "{name}（未知）", "{name}（不明）", "{name} (알 수 없음)",
+        "{name} (unknown)", "{name} (unknown)", "{name} (unknown)", "{name} (unknown)",
+        "{name} (unknown)", "{name} (unknown)", "{name} (unknown)", "{name} (unknown)", "{name} (unknown)";
     old_game_files(version: &str, since: &str): "The game is {version}. This file needs {since} or newer.", "当前游戏为 {version}。此文件需要 {since} 或更新版本。", "目前遊戲為 {version}。此檔案需要 {since} 或更新版本。", "ゲームは {version} です。このファイルには {since} 以降が必要です。", "게임은 {version}입니다. 이 파일에는 {since} 이상이 필요합니다.",
         "The game is {version}. This file needs {since} or newer.", "The game is {version}. This file needs {since} or newer.", "The game is {version}. This file needs {since} or newer.", "The game is {version}. This file needs {since} or newer.",
         "The game is {version}. This file needs {since} or newer.", "The game is {version}. This file needs {since} or newer.", "The game is {version}. This file needs {since} or newer.", "The game is {version}. This file needs {since} or newer.", "The game is {version}. This file needs {since} or newer.";

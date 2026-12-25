@@ -14,7 +14,9 @@ use ndiv_mod_manager::game;
 use ndiv_mod_manager::limits::{Limits, StatLimit};
 use ndiv_mod_manager::manifest::ManifestEdit;
 use ndiv_mod_manager::model::Source;
-use ndiv_mod_manager::projectile::{FIELDS, FieldSpec, ProjectileKind};
+use ndiv_mod_manager::projectile::{
+    FIELDS, FieldSpec, LOCK_FIELDS, PRIORITY, ProjectileKind, TARGET_CLASSES,
+};
 use ndiv_mod_manager::reference::MAX_REFERENCE_BYTES;
 use ndiv_mod_manager::score::score;
 use ndiv_mod_manager::sound;
@@ -1535,7 +1537,7 @@ fn picking_a_kind_writes_the_block_and_round_with_nothing_set_leaves_none() {
 fn settings_of_another_kind_leave_the_save_and_come_back_with_their_kind() {
     for mut doc in [gun("{}"), gun_patch(r#"{"name":"G"}"#, "{}")] {
         doc.set_projectile_kind(ProjectileKind::Explosive);
-        doc.set_projectile_number(field("radius"), 12.0, None);
+        doc.set_field_number(field("radius"), 12.0, None);
         let typed = written(&doc);
         for away in [ProjectileKind::Beam, ProjectileKind::Round] {
             doc.set_projectile_kind(away);
@@ -1554,10 +1556,10 @@ fn a_typed_speed_is_held_to_the_kinds_top_and_a_carried_one_is_kept() {
         (ProjectileKind::Explosive, 1600),
     ] {
         doc.set_projectile_kind(kind);
-        doc.set_projectile_number(field("speed"), 2000.0, None);
+        doc.set_field_number(field("speed"), 2000.0, None);
         assert_eq!(written(&doc)["projectile"]["speed"], held);
     }
-    doc.set_projectile_number(field("speed"), 1200.0, None);
+    doc.set_field_number(field("speed"), 1200.0, None);
     doc.set_projectile_kind(ProjectileKind::Missile);
     assert_eq!(written(&doc)["projectile"]["speed"], 1200);
 }
@@ -1648,6 +1650,119 @@ fn a_patch_over_a_games_kind_writes_null_for_round_and_reset_returns_the_games()
     assert_eq!(doc.projectile_kind(), Some(ProjectileKind::Beam));
 }
 
+fn lock_field(key: &str) -> &'static FieldSpec {
+    LOCK_FIELDS.iter().find(|spec| spec.key == key).unwrap()
+}
+
+fn set_every_lock_setting(doc: &mut Document) {
+    for (key, value) in [
+        ("time_s", 0.75),
+        ("lock_range", 2000.0),
+        ("lock_cone", 20.0),
+        ("max_locks", 8.0),
+        ("per_target", 3.0),
+        ("drop_s", 1.5),
+    ] {
+        doc.set_field_number(lock_field(key), value, None);
+    }
+    doc.set_field_flag(lock_field("tones"), false);
+    doc.move_target(0, 1);
+}
+
+#[test]
+fn lock_settings_are_saved_in_the_lock_block_and_range_and_cone_in_projectile() {
+    let mut doc = gun(r#"{"projectile":{"kind":"missile"}}"#);
+    set_every_lock_setting(&mut doc);
+    let saved = String::from_utf8(doc.to_bytes()).unwrap();
+    assert!(saved.contains("\"max_locks\": 8,"), "{saved}");
+    assert_eq!(
+        written(&doc),
+        serde_json::json!({
+            "projectile": {"kind": "missile", "lock_range": 2000, "lock_cone": 20.0},
+            "lock": {
+                "time_s": 0.75, "max_locks": 8, "per_target": 3, "drop_s": 1.5, "tones": false,
+                "priority": ["destroyer", "tsf", "grappler", "laser", "tank", "warrior"]
+            }
+        })
+    );
+}
+
+#[test]
+fn moving_a_target_writes_the_whole_order_and_keeps_an_unknown_class() {
+    let mut doc = gun(r#"{"lock":{"priority":["fort","laser"]}}"#);
+    doc.move_target(0, 1);
+    assert_eq!(
+        written(&doc)["lock"]["priority"],
+        serde_json::json!([
+            "laser",
+            "fort",
+            "tsf",
+            "destroyer",
+            "grappler",
+            "tank",
+            "warrior"
+        ])
+    );
+}
+
+#[test]
+fn lock_settings_leave_the_save_of_another_kind_and_come_back_with_missile() {
+    let missile = r#"{"projectile":{"kind":"missile"}}"#;
+    for mut doc in [gun(missile), gun_patch(missile, "{}")] {
+        set_every_lock_setting(&mut doc);
+        let typed = doc.to_bytes();
+        doc.set_projectile_kind(ProjectileKind::Explosive);
+        let away = written(&doc);
+        assert_eq!(away.get("lock"), None);
+        assert_eq!(away["projectile"], serde_json::json!({"kind":"explosive"}));
+        doc.set_projectile_kind(ProjectileKind::Missile);
+        assert_eq!(doc.to_bytes(), typed);
+    }
+}
+
+#[test]
+fn an_unknown_lock_key_survives_a_save_and_a_kind_switch() {
+    let mut doc = gun(r#"{"projectile":{"kind":"missile"},"lock":{"time_s":1,"future":2}}"#);
+    doc.set_projectile_kind(ProjectileKind::Round);
+    assert_eq!(written(&doc)["lock"], serde_json::json!({"future":2}));
+    doc.set_projectile_kind(ProjectileKind::Missile);
+    assert_eq!(
+        written(&doc)["lock"],
+        serde_json::json!({"future":2,"time_s":1})
+    );
+}
+
+#[test]
+fn a_patch_writes_only_the_changed_lock_key_and_the_default_order_leaves_it() {
+    let game = r#"{"projectile":{"kind":"missile"}}"#;
+    let mut doc = gun_patch(game, "{}");
+    doc.set_field_number(lock_field("drop_s"), 2.0, None);
+    assert_eq!(written(&doc), serde_json::json!({"lock":{"drop_s":2.0}}));
+    doc.reset(&lock_field("drop_s").path());
+    assert_eq!(written(&doc), serde_json::json!({}));
+    doc.move_target(0, 1);
+    assert!(doc.is_set(PRIORITY));
+    doc.move_target(0, 1);
+    assert_eq!(doc.target_order(), TARGET_CLASSES);
+    assert_eq!(written(&doc), serde_json::json!({}));
+}
+
+#[test]
+fn the_references_lock_ranges_and_defaults_are_used() {
+    let stated = reference(
+        r#"{"key":"lock.time_s","min":0.05,"max":5,"default":0.4},
+           {"key":"projectile.lock_range","min":100,"max":3000,"default":1500}"#,
+        "",
+    );
+    let game_dir = kit(Some(&stated));
+    let limits = Limits::for_game(game_dir.path()).unwrap();
+    let time = limits.projectile("time_s").unwrap();
+    assert_eq!(time.range, Some(0.05..=5.0));
+    assert_eq!(time.default, Some(0.4.into()));
+    let range = limits.projectile("lock_range").unwrap();
+    assert_eq!(range.range, Some(100.0..=3000.0));
+}
+
 #[test]
 fn the_references_projectile_ranges_and_defaults_are_used() {
     let stated = reference(
@@ -1661,7 +1776,7 @@ fn the_references_projectile_ranges_and_defaults_are_used() {
     assert_eq!(width.range, Some(0.2..=5.0));
     assert_eq!(width.default, Some(1.into()));
     let mut doc = gun("{}");
-    doc.set_projectile_number(field("speed"), 2000.0, Some(&limits));
+    doc.set_field_number(field("speed"), 2000.0, Some(&limits));
     assert_eq!(written(&doc)["projectile"]["speed"], 900);
 }
 
