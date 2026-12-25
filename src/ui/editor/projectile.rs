@@ -69,7 +69,7 @@ fn kind_row(ui: &mut egui::Ui, doc: &mut Document) {
 }
 
 /// `scale` is what one of the file's units is in the shown one.
-fn number_row(
+pub(super) fn number_row(
     ui: &mut egui::Ui,
     doc: &mut Document,
     spec: &FieldSpec,
@@ -93,7 +93,7 @@ fn number_row(
         (true, _) => doc.effective("speed", limits),
         (false, _) => default,
     };
-    let set = doc.projectile_number(spec);
+    let set = doc.field_number(spec);
     let shown = set.or(unset);
     let mut value = shown.map_or(0.0, |v| v * scale);
     let decimals = if scale == 1.0 { usize::from(places) } else { 0 };
@@ -116,7 +116,11 @@ fn number_row(
             .clamp_existing_to_range(false)
             .max_decimals(decimals)
             .speed((high - low) / 400.0)
-            .suffix(if scale == 1.0 { "" } else { " %" });
+            .suffix(match (shown, scale == 1.0) {
+                (None, _) => "",
+                (Some(_), true) => spec.unit,
+                (Some(_), false) => " %",
+            });
         if shown.is_none() {
             drag = drag
                 .custom_formatter(|_, _| "—".to_owned())
@@ -127,12 +131,12 @@ fn number_row(
             .on_hover_text((spec.help)())
             .changed();
         if slid || typed {
-            doc.set_projectile_number(spec, value / scale, limits);
+            doc.set_field_number(spec, value / scale, limits);
             if let Some(default) = default {
                 doc.drop_default(&path, |_| default);
             }
         }
-        if let Some(asked) = doc.projectile_number(spec) {
+        if let Some(asked) = doc.field_number(spec) {
             let used = asked.max(min.unwrap_or(f64::MIN));
             let used = used.min(if is_speed {
                 doc.projectile_top_speed(limits)
@@ -153,20 +157,25 @@ fn number_row(
     });
 }
 
-fn flag_row(ui: &mut egui::Ui, doc: &mut Document, spec: &FieldSpec, limits: Option<&Limits>) {
+pub(super) fn flag_row(
+    ui: &mut egui::Ui,
+    doc: &mut Document,
+    spec: &FieldSpec,
+    limits: Option<&Limits>,
+) {
     let default = limits
         .and_then(|l| l.projectile(spec.key)?.default.as_ref()?.as_bool())
         .unwrap_or(true);
     let path = spec.path();
     ui.horizontal(|ui| {
         row_label(ui, (spec.label)(), (spec.help)());
-        let mut on = doc.projectile_flag(spec).unwrap_or(default);
+        let mut on = doc.field_flag(spec).unwrap_or(default);
         if ui
             .checkbox(&mut on, "")
             .on_hover_text((spec.help)())
             .changed()
         {
-            doc.set_projectile_flag(spec, on);
+            doc.set_field_flag(spec, on);
             doc.drop_default(&path, |_| default);
         }
         if row_end(ui, doc, &path, game_shown(doc, &path)) {
