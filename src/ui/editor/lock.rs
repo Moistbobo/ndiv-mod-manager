@@ -1,22 +1,20 @@
 //! The card for how a missile launcher locks on.
 
 use eframe::egui::{self, Align, Layout, RichText};
-use ndiv_mod_manager::equipment::{Document, Kind};
+use ndiv_mod_manager::equipment::Document;
 use ndiv_mod_manager::game;
 use ndiv_mod_manager::limits::Limits;
-use ndiv_mod_manager::projectile::{Control, LOCK_FIELDS, PRIORITY, TARGET_CLASSES};
+use ndiv_mod_manager::projectile::{Control, LOCK_FIELDS, Launcher, PRIORITY, TARGET_CLASSES};
 use ndiv_mod_manager::text;
 use serde_json::Value;
 
 use super::projectile::{flag_row, number_row};
 use super::{Palette, note, row_end, row_label, shown_value};
 
-/// Shown for a missile launcher only, which the caller decides: a rack and a gun say it
-/// differently.
+/// Shown for a missile launcher only, which the caller decides.
 pub(super) fn rows(
     ui: &mut egui::Ui,
     doc: &mut Document,
-    launcher: Kind,
     limits: Option<&Limits>,
     game_version: Option<&str>,
 ) {
@@ -31,9 +29,9 @@ pub(super) fn rows(
             Control::Percent => number_row(ui, doc, spec, 100.0, 0, limits),
         }
         if spec.key == "max_locks" {
-            let hint = match launcher {
-                Kind::Rack => text::max_locks_rack(),
-                _ => text::max_locks_gun(),
+            let hint = match doc.launcher() {
+                Launcher::Rack => text::max_locks_rack(),
+                Launcher::Gun => text::max_locks_gun(),
             };
             ui.label(RichText::new(hint).color(pal.faint).size(12.0));
         }
@@ -104,89 +102,34 @@ fn class_name(class: &Value) -> Option<&'static str> {
 
 #[cfg(test)]
 mod tests {
+    use super::super::test_page::Page;
     use super::super::{Firing, firing_cards};
     use super::*;
 
-    /// The gun page's left column, with each piece of text and where it is.
-    struct Page {
-        ctx: egui::Context,
-        doc: Document,
-        old_game: Option<&'static str>,
-    }
-
-    impl Page {
-        fn new(json: &str, old_game: Option<&'static str>) -> Self {
-            let ctx = egui::Context::default();
-            ctx.enable_accesskit();
-            Self {
-                ctx,
-                doc: Document::parse(json.as_bytes()).unwrap(),
-                old_game,
-            }
-        }
-
-        fn frame(&mut self, events: Vec<egui::Event>) -> Vec<(String, egui::Pos2)> {
-            let input = egui::RawInput {
-                events,
-                screen_rect: Some(egui::Rect::from_min_size(
-                    egui::Pos2::ZERO,
-                    egui::vec2(700.0, 3000.0),
-                )),
-                ..Default::default()
+    /// The gun page's left column.
+    fn page(json: &str, old_game: Option<&'static str>) -> Page {
+        let doc = Document::parse(json.as_bytes()).unwrap();
+        Page::new(doc, move |ui, doc| {
+            let firing = Firing {
+                rpm: false,
+                limits: None,
+                game_version: old_game,
             };
-            let mut out = self.ctx.run_ui(input, |ui| {
-                let firing = Firing {
-                    rpm: false,
-                    limits: None,
-                    game_version: self.old_game,
-                };
-                firing_cards(ui, &mut self.doc, firing, &mut Vec::new());
-            });
-            out.textures_delta.clear();
-            let update = out.platform_output.accesskit_update.unwrap();
-            update
-                .nodes
-                .iter()
-                .filter_map(|(_, node)| {
-                    let words = node.label().or_else(|| node.value())?;
-                    let at = node.bounds()?;
-                    let middle =
-                        egui::pos2((at.x0 + at.x1) as f32 / 2.0, (at.y0 + at.y1) as f32 / 2.0);
-                    Some((words.to_owned(), middle))
-                })
-                .collect()
-        }
-
-        fn shows(&mut self, words: &str) -> bool {
-            self.frame(vec![]).iter().any(|(w, _)| w == words)
-        }
-
-        fn click(&mut self, words: &str) {
-            self.frame(vec![]);
-            let found = self.frame(vec![]);
-            let (_, pos) = found.iter().find(|(w, _)| w == words).expect(words);
-            let button = |pressed| egui::Event::PointerButton {
-                pos: *pos,
-                button: egui::PointerButton::Primary,
-                pressed,
-                modifiers: egui::Modifiers::NONE,
-            };
-            self.frame(vec![egui::Event::PointerMoved(*pos), button(true)]);
-            self.frame(vec![button(false)]);
-        }
+            firing_cards(ui, doc, firing, &mut Vec::new());
+        })
     }
 
     const MISSILE: &str = r#"{"projectile":{"kind":"missile"}}"#;
 
     #[test]
     fn only_a_missile_gun_has_the_card() {
-        assert!(!Page::new("{}", None).shows(text::lock_card()));
-        assert!(Page::new(MISSILE, None).shows(text::lock_card()));
+        assert!(!page("{}", None).shows(text::lock_card()));
+        assert!(page(MISSILE, None).shows(text::lock_card()));
     }
 
     #[test]
     fn an_arrow_moves_a_class_down_the_order() {
-        let mut page = Page::new(MISSILE, None);
+        let mut page = page(MISSILE, None);
         page.click(&format!("{} 1", text::move_down()));
         assert_eq!(page.doc.target_order()[..2], ["destroyer", "tsf"]);
     }
@@ -194,7 +137,7 @@ mod tests {
     #[test]
     fn an_old_game_is_named() {
         let note = text::old_lock_on("0.7.9", game::LOCK_SINCE);
-        assert!(Page::new(MISSILE, Some("0.7.9")).shows(&note));
-        assert!(!Page::new(MISSILE, None).shows(&note));
+        assert!(page(MISSILE, Some("0.7.9")).shows(&note));
+        assert!(!page(MISSILE, None).shows(&note));
     }
 }
