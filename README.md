@@ -47,7 +47,7 @@ Each release also attaches `ndiv_mod_manager.cdx.json`, a CycloneDX SBOM listing
 | **Mods** | Turn mods on and off, and keep profiles |
 | **Custom Pilots** | Turn `.glb` pilot models on and off, preview them, and edit their background |
 | **User files** | Install `.po` translations and your own music (`.mp3`, `.ogg`, `.wav`) into the game's `user-dropbox` folder |
-| **Mod Editor** | Change the stats of a mod's guns, shields and pauldron racks, preview their models, and check the balance score of guns and shields. It also lists a mod's machines, BETA numbers and patches. Hidden until you [enable it](#mod-editor) |
+| **Mod Editor** | Change the stats of a mod's guns, shields, pauldron racks and machines, preview the models of guns, shields and racks, and check the balance score of guns and shields. It also lists a mod's BETA numbers and patches. Hidden until you [enable it](#mod-editor) |
 
 The gear button holds the settings: folders, theme, and language. The manager is available in
 English, 简体中文, 繁體中文, 日本語, 한국어, Español, Русский, Português (Brasil), Ελληνικά, Deutsch,
@@ -126,9 +126,10 @@ The list shows these files under each mod:
 - **Patches:** every `.json` under `patches/<mod id>/data`, marked **PATCH** and named after the game
   file it changes
 
-Whole gun, shield and rack files have a form, and so do patches of the game's guns and shields. A
-rack patch has none, as the game has no rack to read it on. The page of any other file says what it is
-and lets you set the mod's author. Racks and patches need game version 0.7.10.
+Whole gun, shield, rack and machine files have a form, and so do patches of the game's guns, shields
+and machines. A machine's page sets its armour, movement and drag. A rack patch has none, as the game
+has no rack to read it on. The page of any other file says what it is and lets you set the mod's
+author. Racks and patches need game version 0.7.10.
 
 ### Replace a texture or sound
 

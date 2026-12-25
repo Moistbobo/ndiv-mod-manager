@@ -1740,6 +1740,181 @@ fixed! {
     wav_not_radio: "a radio call clip must be 16-bit mono 24000 Hz PCM", "无线电呼叫片段必须是 16 位单声道 24000 Hz PCM", "無線電呼叫片段必須是 16 位元單聲道 24000 Hz PCM", "無線の呼び出し音声は 16 ビット、モノラル、24000 Hz の PCM である必要があります", "무전 호출 클립은 16비트 모노 24000 Hz PCM이어야 합니다",
         "a radio call clip must be 16-bit mono 24000 Hz PCM", "a radio call clip must be 16-bit mono 24000 Hz PCM", "a radio call clip must be 16-bit mono 24000 Hz PCM", "a radio call clip must be 16-bit mono 24000 Hz PCM",
         "a radio call clip must be 16-bit mono 24000 Hz PCM", "a radio call clip must be 16-bit mono 24000 Hz PCM", "a radio call clip must be 16-bit mono 24000 Hz PCM", "a radio call clip must be 16-bit mono 24000 Hz PCM", "a radio call clip must be 16-bit mono 24000 Hz PCM";
+    // A machine's page.
+    armour_card: "Armour", "装甲", "裝甲", "装甲", "장갑",
+        "Armour", "Armour", "Armour", "Armour",
+        "Armour", "Armour", "Armour", "Armour", "Armour";
+    movement_card: "Movement", "机动", "機動", "機動", "기동",
+        "Movement", "Movement", "Movement", "Movement",
+        "Movement", "Movement", "Movement", "Movement", "Movement";
+    drag_card: "Drag", "阻力", "阻力", "抗力", "항력",
+        "Drag", "Drag", "Drag", "Drag",
+        "Drag", "Drag", "Drag", "Drag", "Drag";
+    same_sides: "Same both sides", "左右相同", "左右相同", "左右同じ", "좌우 동일",
+        "Same both sides", "Same both sides", "Same both sides", "Same both sides",
+        "Same both sides", "Same both sides", "Same both sides", "Same both sides", "Same both sides";
+    separate_sides: "Separate", "分别设置", "分別設定", "左右別々", "좌우 개별",
+        "Separate", "Separate", "Separate", "Separate",
+        "Separate", "Separate", "Separate", "Separate", "Separate";
+    armour_torso: "Torso", "躯干", "軀幹", "胴体", "동체",
+        "Torso", "Torso", "Torso", "Torso",
+        "Torso", "Torso", "Torso", "Torso", "Torso";
+    armour_head: "Head", "头部", "頭部", "頭部", "머리",
+        "Head", "Head", "Head", "Head",
+        "Head", "Head", "Head", "Head", "Head";
+    armour_back: "Back plate", "背部装甲板", "背部裝甲板", "背部装甲板", "후면 장갑판",
+        "Back plate", "Back plate", "Back plate", "Back plate",
+        "Back plate", "Back plate", "Back plate", "Back plate", "Back plate";
+    armour_arms: "Arms", "双臂", "雙臂", "両腕", "양팔",
+        "Arms", "Arms", "Arms", "Arms",
+        "Arms", "Arms", "Arms", "Arms", "Arms";
+    armour_l_arm: "Left arm", "左臂", "左臂", "左腕", "왼팔",
+        "Left arm", "Left arm", "Left arm", "Left arm",
+        "Left arm", "Left arm", "Left arm", "Left arm", "Left arm";
+    armour_r_arm: "Right arm", "右臂", "右臂", "右腕", "오른팔",
+        "Right arm", "Right arm", "Right arm", "Right arm",
+        "Right arm", "Right arm", "Right arm", "Right arm", "Right arm";
+    armour_legs: "Legs", "双腿", "雙腿", "両脚", "양다리",
+        "Legs", "Legs", "Legs", "Legs",
+        "Legs", "Legs", "Legs", "Legs", "Legs";
+    armour_l_leg: "Left leg", "左腿", "左腿", "左脚", "왼다리",
+        "Left leg", "Left leg", "Left leg", "Left leg",
+        "Left leg", "Left leg", "Left leg", "Left leg", "Left leg";
+    armour_r_leg: "Right leg", "右腿", "右腿", "右脚", "오른다리",
+        "Right leg", "Right leg", "Right leg", "Right leg",
+        "Right leg", "Right leg", "Right leg", "Right leg", "Right leg";
+    armour_jumps: "Jump units", "跳跃单元", "跳躍單元", "跳躍ユニット", "도약 유닛",
+        "Jump units", "Jump units", "Jump units", "Jump units",
+        "Jump units", "Jump units", "Jump units", "Jump units", "Jump units";
+    armour_l_jump: "Left jump unit", "左跳跃单元", "左跳躍單元", "左跳躍ユニット", "왼쪽 도약 유닛",
+        "Left jump unit", "Left jump unit", "Left jump unit", "Left jump unit",
+        "Left jump unit", "Left jump unit", "Left jump unit", "Left jump unit", "Left jump unit";
+    armour_r_jump: "Right jump unit", "右跳跃单元", "右跳躍單元", "右跳躍ユニット", "오른쪽 도약 유닛",
+        "Right jump unit", "Right jump unit", "Right jump unit", "Right jump unit",
+        "Right jump unit", "Right jump unit", "Right jump unit", "Right jump unit", "Right jump unit";
+    armour_pintles: "Pylon mounts", "挂架基座", "掛架基座", "パイロン基部", "파일런 마운트",
+        "Pylon mounts", "Pylon mounts", "Pylon mounts", "Pylon mounts",
+        "Pylon mounts", "Pylon mounts", "Pylon mounts", "Pylon mounts", "Pylon mounts";
+    armour_l_pintle: "Left pylon mount", "左挂架基座", "左掛架基座", "左パイロン基部", "왼쪽 파일런 마운트",
+        "Left pylon mount", "Left pylon mount", "Left pylon mount", "Left pylon mount",
+        "Left pylon mount", "Left pylon mount", "Left pylon mount", "Left pylon mount", "Left pylon mount";
+    armour_r_pintle: "Right pylon mount", "右挂架基座", "右掛架基座", "右パイロン基部", "오른쪽 파일런 마운트",
+        "Right pylon mount", "Right pylon mount", "Right pylon mount", "Right pylon mount",
+        "Right pylon mount", "Right pylon mount", "Right pylon mount", "Right pylon mount", "Right pylon mount";
+    move_on_foot: "On foot", "步行", "步行", "歩行", "보행",
+        "On foot", "On foot", "On foot", "On foot",
+        "On foot", "On foot", "On foot", "On foot", "On foot";
+    move_skim: "Skim", "贴地滑行", "貼地滑行", "地表滑走", "지면 활주",
+        "Skim", "Skim", "Skim", "Skim",
+        "Skim", "Skim", "Skim", "Skim", "Skim";
+    move_jump_mode: "Jump mode", "跳跃模式", "跳躍模式", "ジャンプモード", "점프 모드",
+        "Jump mode", "Jump mode", "Jump mode", "Jump mode",
+        "Jump mode", "Jump mode", "Jump mode", "Jump mode", "Jump mode";
+    move_noe: "NOE", "NOE", "NOE", "NOE", "NOE",
+        "NOE", "NOE", "NOE", "NOE",
+        "NOE", "NOE", "NOE", "NOE", "NOE";
+    move_dash_heat: "Dash and heat", "冲刺与热量", "衝刺與熱量", "ダッシュと熱", "대시와 열",
+        "Dash and heat", "Dash and heat", "Dash and heat", "Dash and heat",
+        "Dash and heat", "Dash and heat", "Dash and heat", "Dash and heat", "Dash and heat";
+    walk_speed: "Walk speed", "步行速度", "步行速度", "歩行速度", "걷기 속도",
+        "Walk speed", "Walk speed", "Walk speed", "Walk speed",
+        "Walk speed", "Walk speed", "Walk speed", "Walk speed", "Walk speed";
+    run_speed: "Run speed", "奔跑速度", "奔跑速度", "走行速度", "달리기 속도",
+        "Run speed", "Run speed", "Run speed", "Run speed",
+        "Run speed", "Run speed", "Run speed", "Run speed", "Run speed";
+    ground_accel: "Acceleration", "加速", "加速", "加速", "가속",
+        "Acceleration", "Acceleration", "Acceleration", "Acceleration",
+        "Acceleration", "Acceleration", "Acceleration", "Acceleration", "Acceleration";
+    turn: "Turn", "转向", "轉向", "旋回", "선회",
+        "Turn", "Turn", "Turn", "Turn",
+        "Turn", "Turn", "Turn", "Turn", "Turn";
+    jump: "Jump", "跳跃", "跳躍", "ジャンプ", "점프",
+        "Jump", "Jump", "Jump", "Jump",
+        "Jump", "Jump", "Jump", "Jump", "Jump";
+    hop: "Sidestep hop", "侧向跳步", "側向跳步", "サイドステップ", "사이드스텝",
+        "Sidestep hop", "Sidestep hop", "Sidestep hop", "Sidestep hop",
+        "Sidestep hop", "Sidestep hop", "Sidestep hop", "Sidestep hop", "Sidestep hop";
+    skim_speed: "Skim speed", "滑行速度", "滑行速度", "滑走速度", "활주 속도",
+        "Skim speed", "Skim speed", "Skim speed", "Skim speed",
+        "Skim speed", "Skim speed", "Skim speed", "Skim speed", "Skim speed";
+    skim_accel: "Skim acceleration", "滑行加速", "滑行加速", "滑走加速", "활주 가속",
+        "Skim acceleration", "Skim acceleration", "Skim acceleration", "Skim acceleration",
+        "Skim acceleration", "Skim acceleration", "Skim acceleration", "Skim acceleration", "Skim acceleration";
+    hover_speed: "Speed", "速度", "速度", "速度", "속도",
+        "Speed", "Speed", "Speed", "Speed",
+        "Speed", "Speed", "Speed", "Speed", "Speed";
+    hover_top: "Speed with Shift", "按住 Shift 速度", "按住 Shift 速度", "Shift時の速度", "Shift 속도",
+        "Speed with Shift", "Speed with Shift", "Speed with Shift", "Speed with Shift",
+        "Speed with Shift", "Speed with Shift", "Speed with Shift", "Speed with Shift", "Speed with Shift";
+    hover_accel: "Acceleration", "加速", "加速", "加速", "가속",
+        "Acceleration", "Acceleration", "Acceleration", "Acceleration",
+        "Acceleration", "Acceleration", "Acceleration", "Acceleration", "Acceleration";
+    hover_boost: "Shift push", "Shift 推力", "Shift 推力", "Shiftの推力", "Shift 추진력",
+        "Shift push", "Shift push", "Shift push", "Shift push",
+        "Shift push", "Shift push", "Shift push", "Shift push", "Shift push";
+    hover_brake: "Brake", "制动", "制動", "ブレーキ", "제동",
+        "Brake", "Brake", "Brake", "Brake",
+        "Brake", "Brake", "Brake", "Brake", "Brake";
+    climb: "Climb", "爬升", "爬升", "上昇", "상승",
+        "Climb", "Climb", "Climb", "Climb",
+        "Climb", "Climb", "Climb", "Climb", "Climb";
+    jink: "Jet jink", "喷射急闪", "噴射急閃", "噴射回避", "분사 회피",
+        "Jet jink", "Jet jink", "Jet jink", "Jet jink",
+        "Jet jink", "Jet jink", "Jet jink", "Jet jink", "Jet jink";
+    noe_speed: "Top speed", "最高速度", "最高速度", "最高速度", "최고 속도",
+        "Top speed", "Top speed", "Top speed", "Top speed",
+        "Top speed", "Top speed", "Top speed", "Top speed", "Top speed";
+    noe_accel: "Thrust", "推力", "推力", "推力", "추력",
+        "Thrust", "Thrust", "Thrust", "Thrust",
+        "Thrust", "Thrust", "Thrust", "Thrust", "Thrust";
+    noe_turn: "Turn", "转向", "轉向", "旋回", "선회",
+        "Turn", "Turn", "Turn", "Turn",
+        "Turn", "Turn", "Turn", "Turn", "Turn";
+    noe_carve: "Path follows nose", "航迹跟随机首", "航跡跟隨機首", "機首への追従", "기수 추종",
+        "Path follows nose", "Path follows nose", "Path follows nose", "Path follows nose",
+        "Path follows nose", "Path follows nose", "Path follows nose", "Path follows nose", "Path follows nose";
+    noe_strafe: "Strafe", "横移", "橫移", "横移動", "좌우 이동",
+        "Strafe", "Strafe", "Strafe", "Strafe",
+        "Strafe", "Strafe", "Strafe", "Strafe", "Strafe";
+    noe_brake: "Brake", "制动", "制動", "ブレーキ", "제동",
+        "Brake", "Brake", "Brake", "Brake",
+        "Brake", "Brake", "Brake", "Brake", "Brake";
+    roll_rate: "Roll", "滚转", "滾轉", "ロール", "롤",
+        "Roll", "Roll", "Roll", "Roll",
+        "Roll", "Roll", "Roll", "Roll", "Roll";
+    dash: "Dash reach", "冲刺距离", "衝刺距離", "ダッシュ距離", "대시 거리",
+        "Dash reach", "Dash reach", "Dash reach", "Dash reach",
+        "Dash reach", "Dash reach", "Dash reach", "Dash reach", "Dash reach";
+    dash_heat: "Dash heat", "冲刺热量", "衝刺熱量", "ダッシュの発熱", "대시 발열",
+        "Dash heat", "Dash heat", "Dash heat", "Dash heat",
+        "Dash heat", "Dash heat", "Dash heat", "Dash heat", "Dash heat";
+    burn: "Propellant use", "推进剂消耗", "推進劑消耗", "推進剤消費", "추진제 소모",
+        "Propellant use", "Propellant use", "Propellant use", "Propellant use",
+        "Propellant use", "Propellant use", "Propellant use", "Propellant use", "Propellant use";
+    heat: "Boost heating", "加力升温", "加力升溫", "ブーストの加熱", "부스트 가열",
+        "Boost heating", "Boost heating", "Boost heating", "Boost heating",
+        "Boost heating", "Boost heating", "Boost heating", "Boost heating", "Boost heating";
+    cool: "Cooling", "冷却", "冷卻", "冷却", "냉각",
+        "Cooling", "Cooling", "Cooling", "Cooling",
+        "Cooling", "Cooling", "Cooling", "Cooling", "Cooling";
+    drag_fwd: "Drag, nose first", "机首向前阻力", "機首向前阻力", "前進時の抗力", "전진 항력",
+        "Drag, nose first", "Drag, nose first", "Drag, nose first", "Drag, nose first",
+        "Drag, nose first", "Drag, nose first", "Drag, nose first", "Drag, nose first", "Drag, nose first";
+    drag_side: "Drag, sideways slide", "侧滑阻力", "側滑阻力", "横滑りの抗力", "옆미끄럼 항력",
+        "Drag, sideways slide", "Drag, sideways slide", "Drag, sideways slide", "Drag, sideways slide",
+        "Drag, sideways slide", "Drag, sideways slide", "Drag, sideways slide", "Drag, sideways slide", "Drag, sideways slide";
+    drag_trial_note: "Drag works only with AIR DRAG (TRIAL) on in the game.", "阻力仅在游戏中开启 AIR DRAG (TRIAL) 时生效。", "阻力僅在遊戲中開啟 AIR DRAG (TRIAL) 時生效。", "抗力はゲームで AIR DRAG (TRIAL) をオンにしたときだけ働きます。", "항력은 게임에서 AIR DRAG (TRIAL)을 켰을 때만 적용됩니다.",
+        "Drag works only with AIR DRAG (TRIAL) on in the game.", "Drag works only with AIR DRAG (TRIAL) on in the game.", "Drag works only with AIR DRAG (TRIAL) on in the game.", "Drag works only with AIR DRAG (TRIAL) on in the game.",
+        "Drag works only with AIR DRAG (TRIAL) on in the game.", "Drag works only with AIR DRAG (TRIAL) on in the game.", "Drag works only with AIR DRAG (TRIAL) on in the game.", "Drag works only with AIR DRAG (TRIAL) on in the game.", "Drag works only with AIR DRAG (TRIAL) on in the game.";
+    no_kit_drag: "The kit has no file for this machine, so the game's own drag for it is unknown.", "工具包中没有此机体的文件，因此无法得知游戏为它设定的阻力。", "工具包中沒有此機體的檔案，因此無法得知遊戲為它設定的阻力。", "キットにこの機体のファイルがないため、ゲーム側の抗力は不明です。", "키트에 이 기체의 파일이 없어 게임의 항력 값은 알 수 없습니다.",
+        "The kit has no file for this machine, so the game's own drag for it is unknown.", "The kit has no file for this machine, so the game's own drag for it is unknown.", "The kit has no file for this machine, so the game's own drag for it is unknown.", "The kit has no file for this machine, so the game's own drag for it is unknown.",
+        "The kit has no file for this machine, so the game's own drag for it is unknown.", "The kit has no file for this machine, so the game's own drag for it is unknown.", "The kit has no file for this machine, so the game's own drag for it is unknown.", "The kit has no file for this machine, so the game's own drag for it is unknown.", "The kit has no file for this machine, so the game's own drag for it is unknown.";
+    players_only: "Only players' machines use these values. AI wingmen keep the standard ones.", "只有玩家的机体使用这些数值。AI 僚机保持标准值。", "只有玩家的機體使用這些數值。AI 僚機維持標準值。", "これらの値を使うのはプレイヤーの機体だけです。AI僚機は標準値のままです。", "이 값은 플레이어의 기체에만 적용됩니다. AI 윙맨은 표준값을 유지합니다.",
+        "Only players' machines use these values. AI wingmen keep the standard ones.", "Only players' machines use these values. AI wingmen keep the standard ones.", "Only players' machines use these values. AI wingmen keep the standard ones.", "Only players' machines use these values. AI wingmen keep the standard ones.",
+        "Only players' machines use these values. AI wingmen keep the standard ones.", "Only players' machines use these values. AI wingmen keep the standard ones.", "Only players' machines use these values. AI wingmen keep the standard ones.", "Only players' machines use these values. AI wingmen keep the standard ones.", "Only players' machines use these values. AI wingmen keep the standard ones.";
+    add_machines: "Machines", "机体", "機體", "機体", "기체",
+        "Machines", "Machines", "Machines", "Machines",
+        "Machines", "Machines", "Machines", "Machines", "Machines";
 }
 
 filled! {
@@ -2238,6 +2413,12 @@ filled! {
     sheet_preview_failed(why: String): "The finished sheet could not be shown: {why}", "无法显示已完成的联系表：{why}", "無法顯示已完成的聯絡表：{why}", "完成したシートを表示できません：{why}", "완성된 시트를 표시할 수 없습니다: {why}",
         "No se pudo mostrar la hoja terminada: {why}", "Не удалось показать готовый лист: {why}", "Não foi possível mostrar a folha pronta: {why}", "Δεν εμφανίστηκε το έτοιμο φύλλο: {why}",
         "Der fertige Bogen konnte nicht angezeigt werden: {why}", "Impossible d'afficher la planche terminée : {why}", "Impossible d'afficher la planche terminée : {why}", "Nie można wyświetlić gotowego arkusza: {why}", "Не вдалося показати готовий аркуш: {why}";
+    standard_value(value: &str): "standard {value}", "标准：{value}", "標準：{value}", "標準：{value}", "표준: {value}",
+        "standard {value}", "standard {value}", "standard {value}", "standard {value}",
+        "standard {value}", "standard {value}", "standard {value}", "standard {value}", "standard {value}";
+    machine_range(min: f64, max: f64): "{min} to {max}. The game uses the nearest value in range.", "范围 {min} 到 {max}。超出时游戏使用最接近的值。", "範圍 {min} 到 {max}。超出時遊戲使用最接近的值。", "範囲 {min}～{max}。範囲外は最も近い値になります。", "{min}에서 {max}까지. 범위를 벗어나면 가장 가까운 값을 사용합니다.",
+        "{min} to {max}. The game uses the nearest value in range.", "{min} to {max}. The game uses the nearest value in range.", "{min} to {max}. The game uses the nearest value in range.", "{min} to {max}. The game uses the nearest value in range.",
+        "{min} to {max}. The game uses the nearest value in range.", "{min} to {max}. The game uses the nearest value in range.", "{min} to {max}. The game uses the nearest value in range.", "{min} to {max}. The game uses the nearest value in range.", "{min} to {max}. The game uses the nearest value in range.";
 }
 
 #[cfg(test)]

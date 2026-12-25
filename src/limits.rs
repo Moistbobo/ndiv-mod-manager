@@ -1,4 +1,4 @@
-//! The ranges and defaults of a mod's guns and shields, read from the modding kit in the game
+//! The ranges and defaults of a mod's guns, shields and machines, read from the modding kit in the game
 //! folder, so that the kit is the only place they are written down. The README (section 4d) gives
 //! all of them; from 0.7.10, what `mod_reference.json` states replaces the README's.
 //!
@@ -12,7 +12,7 @@ use std::path::Path;
 
 use serde_json::Value;
 
-use crate::equipment::{MODES, MUZZLE2, STATS, STYLES};
+use crate::equipment::{MODES, MUZZLE2, STATS, STYLES, machine_specs};
 use crate::game;
 use crate::projectile;
 use crate::reference::{KeyRef, Reference};
@@ -20,6 +20,7 @@ use crate::reference::{KeyRef, Reference};
 const GUN_FILE: &str = "data/equipment/guns/<id>.json";
 const SHIELD_FILE: &str = "data/equipment/shields/<id>.json";
 const RACK_FILE: &str = "data/equipment/racks/<id>.json";
+const MACHINE_FILE: &str = "data/tsf_stats/<id>.json";
 
 /// One row of the kit's table of a gun's numbers.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -42,7 +43,8 @@ impl StatLimit {
     }
 }
 
-/// What `mod_reference.json` says of one key of a gun's "projectile" or "lock", or of a rack.
+/// What `mod_reference.json` says of one key of a gun's "projectile" or "lock", of a rack or of a
+/// machine.
 #[derive(Debug, Clone, PartialEq)]
 pub struct ProjectileLimit {
     /// An end it leaves out is open.
@@ -54,6 +56,7 @@ pub struct ProjectileLimit {
 pub struct Limits {
     stats: BTreeMap<&'static str, StatLimit>,
     projectile: BTreeMap<&'static str, ProjectileLimit>,
+    machine: BTreeMap<&'static str, ProjectileLimit>,
     /// Pellets times rate.
     pub projectiles_per_second: f64,
     pub plates: RangeInclusive<i64>,
@@ -119,6 +122,15 @@ impl Limits {
         }
         if let Some(said) = reference.key(RACK_FILE, "muzzle") {
             self.muzzle = stated(said).or(self.muzzle.take());
+        }
+        for spec in machine_specs() {
+            if let Some(said) = reference.key(MACHINE_FILE, spec.key) {
+                let limit = ProjectileLimit {
+                    range: stated(said),
+                    default: said.default.clone(),
+                };
+                self.machine.insert(spec.key, limit);
+            }
         }
         if let Some(said) = reference.key(SHIELD_FILE, "plates") {
             let readme = *self.plates.start() as f64..=*self.plates.end() as f64;
@@ -191,6 +203,7 @@ impl Limits {
         Some(Self {
             stats,
             projectile: BTreeMap::new(),
+            machine: BTreeMap::new(),
             projectiles_per_second: number(after(readme, "Pellets x rate can't be more than ")?)?,
             plates: number(low)?..=number(high)?,
             plates_default: 0,
@@ -219,6 +232,11 @@ impl Limits {
     /// `None` without a `mod_reference.json` that has the key.
     pub fn projectile(&self, key: &str) -> Option<&ProjectileLimit> {
         self.projectile.get(key)
+    }
+
+    /// `None` without a `mod_reference.json` that has the key, such as `armour.torso`.
+    pub fn machine(&self, key: &str) -> Option<&ProjectileLimit> {
+        self.machine.get(key)
     }
 }
 

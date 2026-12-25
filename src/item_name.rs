@@ -20,6 +20,12 @@ const MACHINES: &[(&str, &str)] = &[
     ("data/tsf_stats/t94.json", "TYPE-94 SHIRANUI"),
 ];
 
+/// The name of a machine the game ships, when its file is `path`.
+pub fn machine_name(path: &str) -> Option<&'static str> {
+    let machine = MACHINES.iter().find(|(file, _)| *file == path);
+    machine.map(|(_, name)| *name)
+}
+
 /// The name of each of `paths`, in the same order; `None` for one that has no known name. The
 /// game's own name comes first, then the name in a mod's version of the file, then the title in
 /// the kit's reference.
@@ -27,9 +33,8 @@ pub fn names(paths: &[&str], mods: &[&StoreMod], game_dir: Option<&Path>) -> Vec
     let mut found: Vec<Option<String>> = paths
         .iter()
         .map(|path| {
-            let machine = MACHINES.iter().find(|(file, _)| file == path);
-            machine
-                .map(|(_, name)| name.to_string())
+            machine_name(path)
+                .map(str::to_owned)
                 .or_else(|| from_kit(path, game_dir))
                 .or_else(|| from_mods(path, mods))
         })

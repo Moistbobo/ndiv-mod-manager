@@ -3,9 +3,11 @@
 //! the keys the editor knows are ever changed, so model points, heat glow and anything a game
 //! update adds survive a save.
 
+mod machine;
 mod mounts;
 mod pylon;
 
+pub use machine::{ARMOUR, ARMOUR_PAIRS, DRAG, MOVEMENT, MachineSpec, SidePair, machine_specs};
 pub use mounts::gives_rack_mounts;
 
 use crate::text;
@@ -693,12 +695,17 @@ pub(crate) fn number(value: f64, decimals: u8) -> Value {
     }
 }
 
-/// The game's gun and shield files, as the modding kit has them, by their path `data/...`. The
-/// kit leaves some of the game's files out; the editor has no values to show for those.
+/// The game's gun, shield and machine files, as the modding kit has them, by their path
+/// `data/...`. The kit leaves some of the game's files out; the editor has no values to show for
+/// those, except the s94, which gets an empty one.
 pub fn game_files(game_dir: &Path) -> BTreeMap<String, Rc<Map<String, Value>>> {
     let kit = game::modding_kit_files(game_dir);
     let mut found = BTreeMap::new();
-    for folder in ["data/equipment/guns", "data/equipment/shields"] {
+    for folder in [
+        "data/equipment/guns",
+        "data/equipment/shields",
+        "data/tsf_stats",
+    ] {
         let Ok(entries) = fs::read_dir(kit.join(folder)) else {
             continue;
         };
@@ -716,6 +723,12 @@ pub fn game_files(game_dir: &Path) -> BTreeMap<String, Rc<Map<String, Value>>> {
                 found.insert(format!("{folder}/{name}"), Rc::new(doc.values));
             }
         }
+    }
+    // MODDING.txt: the game ships s94.json, so it can be patched, but the kit has no copy.
+    if found.keys().any(|path| path.starts_with("data/tsf_stats/")) {
+        found
+            .entry("data/tsf_stats/s94.json".to_owned())
+            .or_default();
     }
     found
 }

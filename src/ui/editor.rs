@@ -1,7 +1,8 @@
 //! The Mod Editor page: the files of the installed mods that it lists, and a page for the one
-//! selected. Whole gun, shield and rack files have a form there.
+//! selected. Whole gun, shield, rack and machine files have a form there.
 
 mod lock;
+mod machine;
 mod needs;
 mod pylon;
 mod rack;
@@ -74,7 +75,10 @@ enum Gesture {
 /// Whether the item's page has a form. A patch has one only when it was read on the game's file,
 /// as without that the form would show defaults where the patched item has its own values.
 fn has_form(item: &ItemRef, doc: &Document) -> bool {
-    matches!(item.kind, Kind::Gun | Kind::Shield | Kind::Rack) && item.is_patch() == doc.is_patch()
+    matches!(
+        item.kind,
+        Kind::Gun | Kind::Shield | Kind::Rack | Kind::Machine
+    ) && item.is_patch() == doc.is_patch()
 }
 
 /// A rack whose model is a Godot scene, which the preview can't read.
@@ -267,9 +271,9 @@ impl EditorPane {
         equipment::model_source(m, &model, game_dir).map_err(|e| e.to_string())
     }
 
-    /// The game file a gun or shield patch is on, when the modding kit has it.
+    /// The game file a gun, shield or machine patch is on, when the modding kit has it.
     fn game_file(&self, item: &ItemRef) -> Option<&Rc<Map<String, Value>>> {
-        (item.is_patch() && matches!(item.kind, Kind::Gun | Kind::Shield))
+        (item.is_patch() && matches!(item.kind, Kind::Gun | Kind::Shield | Kind::Machine))
             .then(|| self.game_files.get(item.target()))?
     }
 
@@ -747,7 +751,8 @@ pub fn list(app: &mut App, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
 
 const ADD_W: f32 = 64.0;
 
-/// The `Add…` menu on a mod's header: the game's guns and shields that the mod has no file for.
+/// The `Add…` menu on a mod's header: the game's guns, shields and machines that the mod has no
+/// file for.
 fn add_menu(
     app: &App,
     ui: &mut egui::Ui,
@@ -787,6 +792,7 @@ fn add_menu(
         for (label, folder) in [
             (text::add_guns(), "data/equipment/guns/"),
             (text::add_shields(), "data/equipment/shields/"),
+            (text::add_machines(), "data/tsf_stats/"),
         ] {
             let mut missing: Vec<(&str, &String)> = app
                 .editor
@@ -795,7 +801,8 @@ fn add_menu(
                 .filter(|(target, _)| target.starts_with(folder))
                 .filter(|(target, _)| !app.editor.has_target(&m.manifest.id, target))
                 .map(|(target, file)| {
-                    let name = file.get("name").and_then(Value::as_str);
+                    let name = item_name::machine_name(target)
+                        .or_else(|| file.get("name").and_then(Value::as_str));
                     let id = target.trim_start_matches(folder).trim_end_matches(".json");
                     (name.filter(|n| !n.is_empty()).unwrap_or(id), target)
                 })
@@ -931,7 +938,8 @@ fn form(app: &mut App, ui: &mut egui::Ui, actions: &mut Vec<Action>, item: &Item
         None => return,
     };
 
-    let preview = formed.then(|| {
+    let has_model_button = formed && item.kind != Kind::Machine;
+    let preview = has_model_button.then(|| {
         if has_scene_model(item, &open.doc) {
             Preview::Scene
         } else {
@@ -963,7 +971,15 @@ fn form(app: &mut App, ui: &mut egui::Ui, actions: &mut Vec<Action>, item: &Item
                     if formed {
                         if item.is_patch() {
                             patch_form_notes(ui, &open.disk, before_patches.as_deref());
+                        } else if item.kind == Kind::Machine
+                            && let Some(v) = &before_patches
+                        {
+                            let text = text::old_game_files(v, game::PATCHES_SINCE);
+                            note(ui, &text, pal.warn);
                         }
+                    }
+                    // A machine's file has no name or description to type.
+                    if formed && item.kind != Kind::Machine {
                         header(ui, open, item, &mod_name, limits);
                     } else {
                         ui.label(RichText::new(&heading).size(20.0).strong());
@@ -1014,7 +1030,8 @@ fn form(app: &mut App, ui: &mut egui::Ui, actions: &mut Vec<Action>, item: &Item
                             let game_version = game_version.as_deref();
                             rack::cards(ui, &mut open.doc, limits, game_version, mounted);
                         }
-                        Kind::Machine | Kind::Beta | Kind::Other => {}
+                        Kind::Machine => machine::cards(ui, item, &mut open.doc, limits),
+                        Kind::Beta | Kind::Other => {}
                     }
                     ui.label(
                         RichText::new(text::multiplayer())
@@ -1554,13 +1571,18 @@ fn score_card(ui: &mut egui::Ui, doc: &Document, kind: Kind, limits: Option<&Lim
 }
 
 fn row_label(ui: &mut egui::Ui, text: &str, help: &str) {
+    label_cell(ui, ROW_LABEL_W, text).on_hover_text(help);
+}
+
+fn label_cell(ui: &mut egui::Ui, width: f32, text: &str) -> egui::Response {
     let pal = Palette::of(ui);
-    column_label(ui, text, 13.0, pal.text, 0.0).on_hover_text(help);
+    column_label(ui, width, text, 13.0, pal.text, 0.0)
 }
 
 /// Text in the label column of the stat rows. A long one takes a second line.
 fn column_label(
     ui: &mut egui::Ui,
+    width: f32,
     text: &str,
     size: f32,
     color: egui::Color32,
@@ -1570,10 +1592,10 @@ fn column_label(
         text.to_owned(),
         FontId::proportional(size),
         color,
-        ROW_LABEL_W - indent,
+        width - indent,
     );
     let height = galley.size().y.max(20.0);
-    let (rect, resp) = ui.allocate_exact_size(vec2(ROW_LABEL_W, height), egui::Sense::hover());
+    let (rect, resp) = ui.allocate_exact_size(vec2(width, height), egui::Sense::hover());
     let top = rect.center().y - galley.size().y / 2.0;
     ui.painter()
         .galley(egui::pos2(rect.left() + indent, top), galley, color);
@@ -1855,7 +1877,7 @@ fn unit_switch(ui: &mut egui::Ui, rpm: bool, actions: &mut Vec<Action>) {
     let pal = Palette::of(ui);
     let help = text::input_unit_hover();
     ui.horizontal(|ui| {
-        column_label(ui, text::input_unit(), 12.0, pal.dim, 12.0).on_hover_text(help);
+        column_label(ui, ROW_LABEL_W, text::input_unit(), 12.0, pal.dim, 12.0).on_hover_text(help);
         if let Some(choice) = either_or(ui, rpm, [text::per_second(), "RPM"]) {
             actions.push(Action::SetRpm(choice));
         }
