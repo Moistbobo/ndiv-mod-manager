@@ -991,6 +991,21 @@ fixed! {
     author_hover: "For the whole mod. Saved into its mod.json.", "适用于整个模组，保存在其 mod.json 中。", "適用於整個模組，儲存在其 mod.json 中。", "MOD全体の設定です。mod.json に保存されます。", "모드 전체에 적용됩니다. mod.json에 저장됩니다.",
         "Para todo el mod. Se guarda en su mod.json.", "Для всего мода. Сохраняется в его mod.json.", "Para o mod inteiro. Salvo no mod.json dele.", "Για όλο το mod. Αποθηκεύεται στο mod.json του.",
         "Für den ganzen Mod. Wird in seiner mod.json gespeichert.", "Pour tout le mod. Enregistré dans son mod.json.", "Pour tout le mod. Enregistré dans son mod.json.", "Dla całego moda. Zapisywane w jego mod.json.", "Для всього мода. Зберігається в його mod.json.";
+    needs: "Needs", "依赖", "相依模組", "必要なMOD", "필요한 모드",
+        "Needs", "Needs", "Needs", "Needs",
+        "Needs", "Needs", "Needs", "Needs", "Needs";
+    needs_hover: "The mods this one needs, for the whole mod. Saved into its mod.json.", "本模组需要的模组，适用于整个模组，保存在其 mod.json 中。", "本模組需要的模組，適用於整個模組，儲存在其 mod.json 中。", "このMODに必要なMODです。MOD全体の設定で、mod.json に保存されます。", "이 모드에 필요한 모드입니다. 모드 전체에 적용되며 mod.json에 저장됩니다.",
+        "The mods this one needs, for the whole mod. Saved into its mod.json.", "The mods this one needs, for the whole mod. Saved into its mod.json.", "The mods this one needs, for the whole mod. Saved into its mod.json.", "The mods this one needs, for the whole mod. Saved into its mod.json.",
+        "The mods this one needs, for the whole mod. Saved into its mod.json.", "The mods this one needs, for the whole mod. Saved into its mod.json.", "The mods this one needs, for the whole mod. Saved into its mod.json.", "The mods this one needs, for the whole mod. Saved into its mod.json.", "The mods this one needs, for the whole mod. Saved into its mod.json.";
+    not_installed: "not installed", "未安装", "未安裝", "未インストール", "설치되지 않음",
+        "not installed", "not installed", "not installed", "not installed",
+        "not installed", "not installed", "not installed", "not installed", "not installed";
+    no_other_mods: "No other mods to add.", "没有可添加的其他模组。", "沒有可加入的其他模組。", "追加できるMODはありません。", "추가할 다른 모드가 없습니다.",
+        "No other mods to add.", "No other mods to add.", "No other mods to add.", "No other mods to add.",
+        "No other mods to add.", "No other mods to add.", "No other mods to add.", "No other mods to add.", "No other mods to add.";
+    needs_loop: "Two mods that need each other, directly or through others, never load.", "直接或间接互相依赖的两个模组都无法加载。", "直接或間接互相相依的兩個模組都無法載入。", "直接または他のMODを介して互いを必要とするMODは、どちらも読み込まれません。", "직접 또는 다른 모드를 거쳐 서로를 필요로 하는 두 모드는 모두 불러오지 못합니다.",
+        "Two mods that need each other, directly or through others, never load.", "Two mods that need each other, directly or through others, never load.", "Two mods that need each other, directly or through others, never load.", "Two mods that need each other, directly or through others, never load.",
+        "Two mods that need each other, directly or through others, never load.", "Two mods that need each other, directly or through others, never load.", "Two mods that need each other, directly or through others, never load.", "Two mods that need each other, directly or through others, never load.", "Two mods that need each other, directly or through others, never load.";
     rounds_a_minute: "ROUNDS A MINUTE", "每分钟射速", "每分鐘射速", "毎分発射数", "분당 발사 수",
         "DISPAROS POR MINUTO", "ВЫСТРЕЛОВ В МИНУТУ", "TIROS POR MINUTO", "ΒΟΛΕΣ ΑΝΑ ΛΕΠΤΟ",
         "SCHUSS PRO MINUTE", "COUPS PAR MINUTE", "COUPS PAR MINUTE", "STRZAŁY NA MINUTĘ", "ПОСТРІЛІВ ЗА ХВИЛИНУ";
@@ -1875,12 +1890,18 @@ filled! {
     restored_item(what: &str, name: &str): "Restored {what} in {name}.", "已在 {name} 中恢复 {what}。", "已在 {name} 中復原 {what}。", "{name} の {what} を元に戻しました。", "{name}의 {what}을(를) 복원했습니다.",
         "Se restauró {what} en {name}.", "Восстановлено: {what} в {name}.", "{what} restaurado em {name}.", "Έγινε επαναφορά του {what} στο {name}.",
         "{what} in {name} wiederhergestellt.", "{what} restauré dans {name}.", "{what} restauré dans {name}.", "Przywrócono {what} w {name}.", "Відновлено: {what} у {name}.";
-    saved_author(name: &str): "Saved the author in {name}.", "已保存 {name} 的作者。", "已儲存 {name} 的作者。", "{name} の作者を保存しました。", "{name}의 제작자를 저장했습니다.",
-        "Se guardó el autor en {name}.", "Автор сохранён в {name}.", "Autor salvo em {name}.", "Αποθηκεύτηκε ο δημιουργός στο {name}.",
-        "Autor in {name} gespeichert.", "Auteur enregistré dans {name}.", "Auteur enregistré dans {name}.", "Zapisano autora w {name}.", "Автора збережено в {name}.";
-    item_and_author(id: &str): "{id} and the author", "{id} 和作者", "{id} 和作者", "{id} と作者", "{id} 및 제작자",
-        "{id} y el autor", "{id} и автор", "{id} e o autor", "{id} και ο δημιουργός",
-        "{id} und der Autor", "{id} et l'auteur", "{id} et l'auteur", "{id} i autor", "{id} і автор";
+    saved_manifest(name: &str): "Saved mod.json in {name}.", "已保存 {name} 的 mod.json。", "已儲存 {name} 的 mod.json。", "{name} の mod.json を保存しました。", "{name}의 mod.json을 저장했습니다.",
+        "Saved mod.json in {name}.", "Saved mod.json in {name}.", "Saved mod.json in {name}.", "Saved mod.json in {name}.",
+        "Saved mod.json in {name}.", "Saved mod.json in {name}.", "Saved mod.json in {name}.", "Saved mod.json in {name}.", "Saved mod.json in {name}.";
+    item_and_manifest(id: &str): "{id} and mod.json", "{id} 和 mod.json", "{id} 和 mod.json", "{id} と mod.json", "{id} 및 mod.json",
+        "{id} and mod.json", "{id} and mod.json", "{id} and mod.json", "{id} and mod.json",
+        "{id} and mod.json", "{id} and mod.json", "{id} and mod.json", "{id} and mod.json", "{id} and mod.json";
+    needs_full(max: usize): "A mod can need at most {max} mods.", "一个模组最多只能依赖 {max} 个模组。", "一個模組最多只能相依 {max} 個模組。", "必要なMODは {max} 件までです。", "필요한 모드는 최대 {max}개까지입니다.",
+        "A mod can need at most {max} mods.", "A mod can need at most {max} mods.", "A mod can need at most {max} mods.", "A mod can need at most {max} mods.",
+        "A mod can need at most {max} mods.", "A mod can need at most {max} mods.", "A mod can need at most {max} mods.", "A mod can need at most {max} mods.", "A mod can need at most {max} mods.";
+    needs_old_game(version: &str, since: &str): "The game is {version}. It reads the mods a mod needs from {since}.", "当前游戏为 {version}。从 {since} 起才会读取模组的依赖。", "目前遊戲為 {version}。從 {since} 起才會讀取模組的相依模組。", "ゲームは {version} です。必要なMODの指定は {since} 以降で読み込まれます。", "게임은 {version}입니다. 필요한 모드는 {since}부터 읽습니다.",
+        "The game is {version}. It reads the mods a mod needs from {since}.", "The game is {version}. It reads the mods a mod needs from {since}.", "The game is {version}. It reads the mods a mod needs from {since}.", "The game is {version}. It reads the mods a mod needs from {since}.",
+        "The game is {version}. It reads the mods a mod needs from {since}.", "The game is {version}. It reads the mods a mod needs from {since}.", "The game is {version}. It reads the mods a mod needs from {since}.", "The game is {version}. It reads the mods a mod needs from {since}.", "The game is {version}. It reads the mods a mod needs from {since}.";
     sound_refused(name: &str, why: &str): "{name} was not added: {why}.", "未添加 {name}：{why}。", "未加入 {name}：{why}。", "{name} は追加されませんでした：{why}。", "{name}을(를) 추가하지 않았습니다: {why}.",
         "No se añadió {name}: {why}.", "{name} не добавлен: {why}.", "{name} não foi adicionado: {why}.", "Το {name} δεν προστέθηκε: {why}.",
         "{name} wurde nicht hinzugefügt: {why}.", "{name} n'a pas été ajouté : {why}.", "{name} n'a pas été ajouté : {why}.", "Nie dodano {name}: {why}.", "{name} не додано: {why}.";

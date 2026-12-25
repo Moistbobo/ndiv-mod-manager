@@ -21,6 +21,7 @@ use crate::error::{Error, Result};
 use crate::game;
 use crate::limits::Limits;
 use crate::link;
+use crate::manifest::{ManifestEdit, ModManifest};
 use crate::model::Source;
 use crate::patch;
 use crate::replacement;
@@ -1208,17 +1209,30 @@ impl Backups {
         Ok(())
     }
 
-    /// Writes the mod's author into its mod.json, keeping the first one found beside the other
+    /// Writes the edit into the mod's mod.json, keeping the first one found beside the other
     /// backups. Leaves the file alone when it already says that.
-    pub fn set_author(&self, m: &StoreMod, author: &str) -> Result<()> {
+    pub fn set_manifest(&self, m: &StoreMod, edit: &ManifestEdit) -> Result<()> {
         let rel = game::MANIFEST_FILE;
         let old = read(m, rel)?;
         let mut doc = Document::parse(&old)
             .map_err(|e| Error::Manifest(format!("{}: {e}", m.path.display())))?;
-        if doc.text("author") == author {
+        let mut changed = false;
+        if let Some(author) = edit.author.as_deref().map(str::trim)
+            && doc.text("author") != author
+        {
+            doc.set_text("author", author);
+            changed = true;
+        }
+        if let Some(requires) = &edit.requires
+            && ModManifest::parse(&old)?.requires != *requires
+        {
+            let listed = (!requires.is_empty()).then(|| requires.clone().into());
+            doc.set(&["requires"], listed);
+            changed = true;
+        }
+        if !changed {
             return Ok(());
         }
-        doc.set_text("author", author);
         let original = self.path_for(&m.manifest.id, rel, "orig")?;
         if !original.exists() {
             self.write_backup(&m.manifest.id, rel, "orig", &old)?;

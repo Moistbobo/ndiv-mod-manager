@@ -18,6 +18,7 @@ use crate::equipment::{Backups, ItemRef, PendingSounds};
 use crate::error::{Error, Result};
 use crate::game::{self, MusicPlace};
 use crate::link::LinkKind;
+use crate::manifest::ManifestEdit;
 use crate::manifest::ModManifest;
 use crate::pilots::{PilotState, Pilots};
 use crate::profiles::Profiles;
@@ -873,21 +874,21 @@ impl Locked<'_> {
         Ok((place, outcome))
     }
 
-    /// Writes an item file, as `(bytes it was read as, new bytes, sounds to add)`, and the mod's
-    /// author.
+    /// Writes an item file, as `(bytes it was read as, new bytes, sounds to add)`, and what was
+    /// changed in the mod's mod.json.
     pub fn write_item(
         &self,
         m: &StoreMod,
         item: &ItemRef,
         file: Option<(&[u8], &[u8], &PendingSounds)>,
-        author: Option<&str>,
+        edit: Option<&ManifestEdit>,
     ) -> Result<()> {
         self.refuse_while_running(text::close_before_mod())?;
         if let Some((opened, new, sounds)) = file {
             self.backups().save(m, item, opened, new, sounds)?;
         }
-        if let Some(author) = author {
-            self.backups().set_author(m, author.trim())?;
+        if let Some(edit) = edit {
+            self.backups().set_manifest(m, edit)?;
         }
         Ok(())
     }

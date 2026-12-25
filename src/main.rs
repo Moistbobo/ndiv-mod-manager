@@ -17,13 +17,15 @@ use ndiv_mod_manager::equipment::{self, Backup, ItemRef};
 use ndiv_mod_manager::game::MusicPlace;
 use ndiv_mod_manager::limits::Limits;
 use ndiv_mod_manager::link::LinkKind;
+use ndiv_mod_manager::manifest::ModManifest;
 use ndiv_mod_manager::model::Source;
 use ndiv_mod_manager::notice;
 use ndiv_mod_manager::package::{self, Package};
 use ndiv_mod_manager::pilots::Pilot;
 use ndiv_mod_manager::profiles::Profiles;
-use ndiv_mod_manager::session::{AddedMod, AddedMods, Restore, Session};
 use ndiv_mod_manager::replacement;
+use ndiv_mod_manager::requires::{self, Refusal};
+use ndiv_mod_manager::session::{AddedMod, AddedMods, Restore, Session};
 use ndiv_mod_manager::sound;
 use ndiv_mod_manager::store::{self, Store, StoreMod};
 use ndiv_mod_manager::text;
@@ -844,8 +846,11 @@ impl App {
 
     fn sync_editor(&mut self) {
         let backups = self.session.backups();
-        self.editor
-            .sync(&self.mods, &backups, self.session.config.game_dir.as_deref());
+        self.editor.sync(
+            &self.mods,
+            &backups,
+            self.session.config.game_dir.as_deref(),
+        );
     }
 
     /// Ctrl+Z and redo belong to the Mod Editor only, and not while a dialog is over it. A focused
@@ -883,7 +888,7 @@ impl App {
             return;
         };
         let unsaved = self.editor.get(&item).is_some_and(|open| open.dirty())
-            || self.editor.author_draft(&item.mod_id).is_some();
+            || self.editor.manifest_edit(&item.mod_id).is_some();
         if unsaved && !self.write_item(ItemWrite::Draft) {
             return;
         }
@@ -920,31 +925,44 @@ impl App {
                 _ => return false,
             },
         };
+        let edit = match what {
+            ItemWrite::Draft => self.editor.manifest_edit(&item.mod_id).cloned(),
+            ItemWrite::Original => None,
+        };
         let Some(m) = self.mods.iter().find(|m| m.manifest.id == item.mod_id) else {
             self.fail(text::not_in_folder_now(&item.mod_id));
             return false;
         };
+        // Checked before anything is written: an unsaved change to another mod may have made
+        // what was picked a loop.
+        if let Some(after) = edit.as_ref().and_then(|e| e.requires.as_ref()) {
+            let mods: Vec<&ModManifest> = self.mods.iter().map(|m| &m.manifest).collect();
+            let before = &m.manifest.requires;
+            if let Some(refused) = requires::refusal(&mods, &item.mod_id, before, after) {
+                self.fail(match refused {
+                    Refusal::Loop => text::needs_loop().into(),
+                    Refusal::Full => text::needs_full(requires::MAX_REQUIRES),
+                });
+                return false;
+            }
+        }
         let name = m.manifest.name.clone();
-        let author = match what {
-            ItemWrite::Draft => self.editor.author_draft(&item.mod_id).map(str::to_owned),
-            ItemWrite::Original => None,
-        };
         let file = write_file.then_some((opened.as_slice(), new.as_slice(), &sounds));
         let written = self
             .session
             .lock()
-            .and_then(|s| s.write_item(m, &item, file, author.as_deref()));
+            .and_then(|s| s.write_item(m, &item, file, edit.as_ref()));
         let done = written.is_ok();
         match written {
             Ok(()) => {
                 self.editor.forget(&item);
-                if author.is_some() {
-                    self.editor.discard_author(&item.mod_id);
+                if edit.is_some() {
+                    self.editor.discard_manifest_edit(&item.mod_id);
                 }
-                let message = match (what, write_file, author.is_some()) {
-                    (_, false, _) => text::saved_author(&name),
+                let message = match (what, write_file, edit.is_some()) {
+                    (_, false, _) => text::saved_manifest(&name),
                     (ItemWrite::Draft, true, true) => {
-                        text::saved_item(&text::item_and_author(item.id()), &name)
+                        text::saved_item(&text::item_and_manifest(item.id()), &name)
                     }
                     (ItemWrite::Draft, true, false) => text::saved_item(item.id(), &name),
                     (ItemWrite::Original, ..) => text::restored_item(item.id(), &name),
@@ -958,8 +976,9 @@ impl App {
             }
             Err(e) => self.fail(e),
         }
-        // The mod list shows the author, so read the mods again rather than wait for the watcher.
-        if author.is_some() {
+        // The mod list shows what mod.json says, so read the mods again rather than wait for the
+        // watcher.
+        if edit.is_some() {
             self.refresh();
         } else {
             self.sync_editor();
@@ -1795,7 +1814,7 @@ impl App {
             Action::DiscardItem => {
                 if let Some(item) = self.editor.selected.clone() {
                     self.editor.forget(&item);
-                    self.editor.discard_author(&item.mod_id);
+                    self.editor.discard_manifest_edit(&item.mod_id);
                     self.sync_editor();
                 }
             }
@@ -2092,6 +2111,8 @@ mod tests {
     use super::*;
     use ndiv_mod_manager::config;
     use ndiv_mod_manager::dropbox::FileState;
+    use ndiv_mod_manager::equipment::Kind;
+    use ndiv_mod_manager::manifest::ManifestEdit;
     use ndiv_mod_manager::pilots::PilotState;
 
     fn write(path: &Path, bytes: &[u8]) {
@@ -2421,6 +2442,39 @@ mod tests {
         assert!(app.pending_packages.is_empty());
         assert_eq!(app.errors.len(), 1, "{:?}", app.errors);
         assert!(app.errors[0].contains(text::no_mod_json_folder()));
+    }
+
+    #[test]
+    fn a_save_that_would_leave_two_mods_needing_each_other_writes_nothing() {
+        let tmp = tempfile::tempdir().unwrap();
+        let mut app = app_with_mods(tmp.path(), &[("a", r#"["b"]"#), ("b", "[]")]);
+        write(
+            &app.session
+                .paths
+                .store
+                .join("b/data/equipment/racks/r.json"),
+            br#"{"name":"R"}"#,
+        );
+        app.refresh();
+        let item = ItemRef {
+            mod_id: "b".into(),
+            kind: Kind::Rack,
+            rel: "data/equipment/racks/r.json".into(),
+        };
+        let backups = app.session.backups();
+        app.editor.select(item, &app.mods, &backups);
+        let manifest = app.session.paths.store.join("b/mod.json");
+        let saved = std::fs::read(&manifest).unwrap();
+        let edit = ManifestEdit {
+            author: Some("me".into()),
+            requires: Some(vec!["a".into()]),
+        };
+        app.editor.set_edit("b", edit.clone());
+
+        assert!(!app.write_item(ItemWrite::Draft));
+        assert_eq!(app.errors, [text::needs_loop()]);
+        assert_eq!(std::fs::read(&manifest).unwrap(), saved);
+        assert_eq!(app.editor.manifest_edit("b"), Some(&edit));
     }
 
     /// An app on `game` with one pilot and one translation switched on, and a second, empty

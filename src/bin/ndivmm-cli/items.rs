@@ -9,6 +9,7 @@ use ndiv_mod_manager::equipment::{
 };
 use ndiv_mod_manager::game;
 use ndiv_mod_manager::limits::Limits;
+use ndiv_mod_manager::manifest::ManifestEdit;
 use ndiv_mod_manager::score;
 use ndiv_mod_manager::session::Session;
 use ndiv_mod_manager::store::StoreMod;
@@ -327,7 +328,11 @@ pub fn run(session: &mut Session, command: Command, warnings: &mut Vec<String>) 
             let new = doc.to_bytes();
             let sounds = Default::default();
             let file = Some((opened.as_slice(), new.as_slice(), &sounds));
-            locked.write_item(&m, &item, file, author.as_deref())?;
+            let edit = author.map(|author| ManifestEdit {
+                author: Some(author),
+                requires: None,
+            });
+            locked.write_item(&m, &item, file, edit.as_ref())?;
             show(&locked, &m, &item)
         }
         Command::Restore { id, item } => {

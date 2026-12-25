@@ -881,8 +881,8 @@ mod tests {
 
     use super::super::headless_gpu;
     use super::test_models::*;
-    use crate::pylon::{KitFiles, Mounted, Placement};
     use super::*;
+    use crate::pylon::{KitFiles, Mounted, Placement};
 
     #[test]
     fn a_sheet_is_rendered_in_order_and_has_the_promised_size() {

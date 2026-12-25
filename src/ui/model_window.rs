@@ -100,7 +100,12 @@ pub fn show(app: &mut App, root: &egui::Ui, actions: &mut Vec<Action>) {
         return;
     };
     let model_name = open.doc.text("model").to_owned();
-    let kit = app.session.config.game_dir.as_deref().and_then(KitFiles::find);
+    let kit = app
+        .session
+        .config
+        .game_dir
+        .as_deref()
+        .and_then(KitFiles::find);
     let tool_missing = app.model_window.tool.is_some_and(|tool| match tool {
         Tool::Point(key) => open.doc.point(key).is_none(),
         Tool::Pylon => !open.doc.pylon_on() || kit.is_none(),
