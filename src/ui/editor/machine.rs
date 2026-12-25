@@ -1,6 +1,9 @@
-//! The cards of a machine's page: armour, movement and drag.
+//! The cards of a machine's page: armour, movement, drag and rack mounts.
+
+mod mounts;
 
 use eframe::egui::{self, RichText, vec2};
+use ndiv_mod_manager::body::F4_FILE;
 use ndiv_mod_manager::equipment::{
     ARMOUR, ARMOUR_PAIRS, DRAG, Document, ItemRef, MOVEMENT, MachineSpec,
 };
@@ -9,6 +12,9 @@ use ndiv_mod_manager::text;
 use serde_json::{Map, Value};
 
 use super::{Palette, VALUE_W, card, either_or, label_cell, trimmed};
+use crate::ui::Action;
+
+pub(in crate::ui) use mounts::offset_range;
 
 /// Wider than a gun's, for names such as "Right pylon mount".
 const LABEL_W: f32 = 170.0;
@@ -20,6 +26,8 @@ pub(super) fn cards(
     item: &ItemRef,
     doc: &mut Document,
     limits: Option<&Limits>,
+    has_body_kit: bool,
+    actions: &mut Vec<Action>,
 ) {
     let pal = Palette::of(ui);
     ui.label(
@@ -46,6 +54,11 @@ pub(super) fn cards(
             row(ui, doc, (spec.label)(), std::slice::from_ref(spec), limits);
         }
     });
+    let can_adjust = item
+        .target()
+        .eq_ignore_ascii_case(F4_FILE)
+        .then_some(has_body_kit);
+    mounts::show(ui, doc, limits, can_adjust, actions);
 }
 
 /// One row a pair while both sides are the same, so that no row hides a second value.

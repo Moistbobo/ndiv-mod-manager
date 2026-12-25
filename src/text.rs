@@ -751,6 +751,22 @@ fixed! {
     // A machine's page.
     armour_card: "Armour", "装甲", "裝甲", "装甲", "장갑";
     movement_card: "Movement", "机动", "機動", "機動", "기동";
+    mounts_card: "Rack mounts", "挂架安装点", "掛架安裝點", "ラックのマウント", "랙 마운트";
+    mount_left: "Left shoulder", "左肩", "左肩", "左肩", "왼쪽 어깨";
+    mount_right: "Right shoulder", "右肩", "右肩", "右肩", "오른쪽 어깨";
+    mount_switch: "Mount a rack", "安装挂架", "安裝掛架", "ラックを取り付ける", "랙 장착";
+    mount_switch_help: "Lets the hangar offer a pauldron rack on this shoulder, from game 0.7.10.", "让机库可在此肩部提供肩甲挂架（游戏 0.7.10 起）。", "讓機庫可在此肩部提供肩甲掛架（遊戲 0.7.10 起）。", "格納庫でこの肩に肩部ラックを選べるようにします（ゲーム 0.7.10 以降）。", "격납고에서 이 어깨에 어깨 랙을 고를 수 있게 합니다(게임 0.7.10부터).";
+    mount_offset: "Offset x, y, z", "偏移 x、y、z", "偏移 x、y、z", "位置のずれ x、y、z", "오프셋 x, y, z";
+    mount_offset_help: "Metres from the pauldron's pivot. x is to the machine's right, y is up and the machine faces -z. The mount swings with the arm.", "距肩甲枢轴的米数。x 朝机体右侧，y 向上，机体朝向 -z。安装点随手臂摆动。", "距肩甲樞軸的公尺數。x 朝機體右側，y 向上，機體朝向 -z。安裝點隨手臂擺動。", "肩部装甲の軸からのメートル。x は機体の右、y は上で、機体は -z を向きます。マウントは腕と一緒に動きます。", "어깨 장갑 축에서의 거리(m)입니다. x는 기체의 오른쪽, y는 위이며 기체는 -z를 향합니다. 마운트는 팔과 함께 움직입니다.";
+    mount_rot_help: "Degrees about x, y and z. Missiles leave along the rack's own -z.", "绕 x、y、z 轴的度数。导弹沿挂架自身的 -z 方向飞出。", "繞 x、y、z 軸的度數。飛彈沿掛架自身的 -z 方向飛出。", "x、y、z 軸まわりの角度。ミサイルはラック自身の -z 方向へ飛びます。", "x, y, z 축 기준 각도입니다. 미사일은 랙 자체의 -z 방향으로 나갑니다.";
+    mount_copy: "Copy to other side", "复制到另一侧", "複製到另一側", "反対側にコピー", "반대쪽에 복사";
+    mount_copy_help: "Gives the other shoulder the mirror image of this mount.", "让另一肩使用此安装点的镜像。", "讓另一肩使用此安裝點的鏡像。", "反対の肩にこのマウントを左右反転して設定します。", "다른 어깨에 이 마운트를 좌우 대칭으로 설정합니다.";
+    mount_dropped: "The game drops this mount. Each offset must be within -10 to 10 and each rotation within -360 to 360.", "游戏会丢弃此安装点。偏移须在 -10 到 10 之间，旋转须在 -360 到 360 之间。", "遊戲會捨棄此安裝點。偏移須在 -10 到 10 之間，旋轉須在 -360 到 360 之間。", "ゲームはこのマウントを無視します。位置は -10～10、回転は -360～360 にしてください。", "게임이 이 마운트를 버립니다. 오프셋은 -10~10, 회전은 -360~360 안이어야 합니다.";
+    mount_adjust_help: "Show this mount on the F-4 and drag the colored arrows to move it.", "在 F-4 上显示此安装点，拖动彩色箭头移动它。", "在 F-4 上顯示此安裝點，拖曳彩色箭頭移動它。", "F-4 上にこのマウントを表示し、色付きの矢印をドラッグして動かします。", "F-4에 이 마운트를 표시하고 색깔 있는 화살표를 끌어 옮깁니다.";
+    mount_needs_kit: "Needs the F-4 body model from the modding kit in the game folder.", "需要游戏文件夹中模组工具包里的 F-4 机体模型。", "需要遊戲資料夾中模組工具包裡的 F-4 機體模型。", "ゲームフォルダーの MOD キットにある F-4 の機体モデルが必要です。", "게임 폴더의 모딩 키트에 있는 F-4 기체 모델이 필요합니다.";
+    mount_fire: "Missiles", "导弹", "飛彈", "ミサイル", "미사일";
+    add_mounts: "Add mounts to a machine…", "为机体添加安装点…", "為機體新增安裝點…", "機体にマウントを追加…", "기체에 마운트 추가…";
+    body_skeleton_unreadable: "the kit's F-4 skeleton could not be read", "无法读取工具包中的 F-4 骨架", "無法讀取工具包中的 F-4 骨架", "キットの F-4 の骨格を読み込めませんでした", "키트의 F-4 골격을 읽을 수 없습니다";
     drag_card: "Drag", "阻力", "阻力", "抗力", "항력";
     same_sides: "Same both sides", "左右相同", "左右相同", "左右同じ", "좌우 동일";
     separate_sides: "Separate", "分别设置", "分別設定", "左右別々", "좌우 개별";
