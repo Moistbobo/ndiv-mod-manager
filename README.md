@@ -146,6 +146,9 @@ You can change:
 - **Pauldron racks:** name, description, missiles, salvo size and gap, launch point, what it fires
   (missiles or explosive rockets), and how missiles lock on. The page warns when no ticked mod gives
   a machine rack mounts. **Preview model** reads `.glb` models, not `.tscn` scenes
+- **In the hangar, for guns, shields and racks:** drag, list order, and whether it is offered. From
+  game 0.7.10 also the picker tab it goes under and the research that unlocks it. The page warns when
+  no mod has that research
 
 **Balance score.** Each gun and shield gets a score from 0.0 to 10.0, to show when one is too strong.
 The game's own gun or shield of the same kind is 5. The colour goes from grey (weak) through green to

@@ -15,7 +15,8 @@ use ndiv_mod_manager::limits::{Limits, StatLimit};
 use ndiv_mod_manager::manifest::ManifestEdit;
 use ndiv_mod_manager::model::Source;
 use ndiv_mod_manager::projectile::{
-    FIELDS, FieldSpec, LOCK_FIELDS, PRIORITY, ProjectileKind, RACK_FIELDS, TARGET_CLASSES,
+    FIELDS, FieldSpec, HANGAR_FIELDS, LOCK_FIELDS, PRIORITY, ProjectileKind, RACK_FIELDS,
+    TARGET_CLASSES,
 };
 use ndiv_mod_manager::reference::MAX_REFERENCE_BYTES;
 use ndiv_mod_manager::score::score;
@@ -486,6 +487,92 @@ fn the_references_values_replace_the_readmes() {
     assert_eq!(two.default_modes(Some(&limits)), ["AUTO", "SEMI"]);
     let shield = |limits: &Limits| score(&one, Kind::Shield, Some(limits));
     assert_eq!(shield(&limits), Some(5.0));
+}
+
+#[test]
+fn the_references_hangar_ranges_and_defaults_are_read() {
+    let json = reference(
+        r#"{"key":"drag","default":0,"min":0,"max":0.3},
+           {"key":"order","default":100,"min":-1000,"max":1000},
+           {"key":"issued","default":true}"#,
+        "",
+    );
+    let dir = kit(Some(&json));
+    let limits = Limits::for_game(dir.path()).unwrap();
+    let range = |key| limits.projectile(key).unwrap().range.clone();
+    assert_eq!(range("drag"), Some(0.0..=0.3));
+    assert_eq!(range("order"), Some(-1000.0..=1000.0));
+    let issued = limits.projectile("issued").unwrap().default.clone();
+    assert_eq!(issued, Some(true.into()));
+}
+
+#[test]
+fn research_ids_come_from_a_mods_trees_and_its_patch_of_the_games() {
+    let files = [
+        (
+            "data/research/rnd.json",
+            r#"{"nodes":[{"id":"a","unlocks":"a_one"},{"id":"b","unlocks":["b_one","b_two"]},{"name":"none"}]}"#,
+        ),
+        (
+            "patches/kinds/data/research/base.json",
+            "\u{feff}{\"nodes\":{\"__merge_by_id\":[{\"id\":\"c\"}]}}",
+        ),
+        ("data/research/broken.json", "not json"),
+        ("data/research/deeper/x.json", r#"{"nodes":[{"id":"x"}]}"#),
+        (
+            "patches/other/data/research/base.json",
+            r#"{"nodes":[{"id":"y"}]}"#,
+        ),
+    ];
+    let t = tempfile::tempdir().unwrap();
+    for zipped in [false, true] {
+        let m = kinds_mod(&t.path().join(zipped.to_string()), zipped, &files);
+        let found: BTreeSet<String> = equipment::research_unlocks(&m).into_iter().collect();
+        let wanted = ["a", "a_one", "b", "b_one", "b_two", "c"].map(str::to_owned);
+        assert_eq!(found, BTreeSet::from(wanted), "zipped: {zipped}");
+    }
+}
+
+/// Sets all of the card's settings, as the page does.
+fn set_hangar(doc: &mut Document, limits: &Limits) {
+    doc.set_text("picker", "blade");
+    doc.set_text("requires_tech", "ex_carbine");
+    for spec in HANGAR_FIELDS {
+        match spec.key {
+            "drag" => doc.set_field_number(spec, 0.04, Some(limits)),
+            "order" => doc.set_field_number(spec, -5.0, Some(limits)),
+            _ => doc.set_field_flag(spec, false),
+        }
+    }
+}
+
+#[test]
+fn hangar_settings_reach_a_whole_file_and_a_patch_and_reset_takes_them_out() {
+    let dir = kit(None);
+    let limits = Limits::for_game(dir.path()).unwrap();
+    let set: serde_json::Value = serde_json::from_str(
+        r#"{"picker":"blade","requires_tech":"ex_carbine","drag":0.04,"order":-5,"issued":false}"#,
+    )
+    .unwrap();
+    let game = Rc::new(serde_json::from_str(r#"{"name":"G","order":10}"#).unwrap());
+    let whole = Document::parse(br#"{"name":"G"}"#).unwrap();
+    let patch = Document::patched(game, b"{}").unwrap();
+    for (mut doc, kept) in [(whole, Some("G")), (patch, None)] {
+        set_hangar(&mut doc, &limits);
+        let mut wanted = set.clone();
+        if let Some(name) = kept {
+            wanted["name"] = name.into();
+        }
+        let saved: serde_json::Value = serde_json::from_slice(&doc.to_bytes()).unwrap();
+        assert_eq!(saved, wanted);
+        for key in ["picker", "requires_tech", "drag", "order", "issued"] {
+            doc.reset(&[key]);
+        }
+        let saved: serde_json::Value = serde_json::from_slice(&doc.to_bytes()).unwrap();
+        for key in set.as_object().unwrap().keys() {
+            assert!(saved.get(key).is_none(), "{key}");
+        }
+    }
 }
 
 #[test]

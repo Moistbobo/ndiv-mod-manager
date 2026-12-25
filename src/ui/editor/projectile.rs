@@ -127,7 +127,8 @@ pub(super) fn number_row(
             .clamping(egui::SliderClamping::Edits)
             .max_decimals(decimals);
         let slid = ui.add(slider).changed();
-        let typed_range = min.map_or(0.0, |v| v * scale)..=max.map_or(f64::MAX, |v| v * scale);
+        let typed_low = min.unwrap_or(spec.slider.0.min(0.0)) * scale;
+        let typed_range = typed_low..=max.map_or(f64::MAX, |v| v * scale);
         let mut drag = egui::DragValue::new(&mut value)
             .range(typed_range)
             .clamp_existing_to_range(false)
