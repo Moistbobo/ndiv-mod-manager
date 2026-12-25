@@ -22,6 +22,7 @@ use crate::deploy::{Deployment, DesiredLink, Journal, JournalEntry, SyncReport};
 use crate::error::{Error, Result};
 use crate::game;
 use crate::link::{self, LinkKind};
+use crate::pilot_style::{self, Edits};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum PilotState {
@@ -61,21 +62,16 @@ impl Pilot {
             .then(|| self.path.join(game::PILOT_PORTRAIT))
     }
 
-    /// The persona text in the pilot's record; empty when there is no record yet.
-    pub fn background(&self) -> Result<String> {
+    /// The pilot's record; empty when there is none yet.
+    pub fn record(&self) -> Result<Map<String, Value>> {
         if !self.path.is_dir() {
-            return Ok(String::new());
+            return Ok(Map::new());
         }
         let path = self.path.join(game::PILOT_RECORD);
         if !path.exists() {
-            return Ok(String::new());
+            return Ok(Map::new());
         }
-        let record = read_record(&path)?;
-        Ok(record
-            .get("background")
-            .and_then(Value::as_str)
-            .unwrap_or_default()
-            .to_owned())
+        read_record(&path)
     }
 }
 
@@ -435,9 +431,9 @@ impl Pilots {
         files.iter().try_for_each(|p| link::delete_path(p))
     }
 
-    /// Changes only the background in the pilot's record. A loose model is wrapped into a folder
+    /// Changes only the edited keys of the pilot's record. A loose model is wrapped into a folder
     /// first, as when it is switched on.
-    pub fn set_background(&self, name: &str, text: &str) -> Result<()> {
+    pub fn save(&self, name: &str, edits: &Edits) -> Result<()> {
         let _ = link::child(&self.library, name)?;
         let pilot = self
             .list()?
@@ -459,7 +455,7 @@ impl Pilots {
         let path = link::confined_rel(&folder, game::PILOT_RECORD)?;
         ensure_record(&path, &pilot.name)?;
         let mut record = read_record(&path)?;
-        record.insert("background".into(), text.into());
+        pilot_style::apply(&mut record, edits);
         write_record(&path, &record)
     }
 

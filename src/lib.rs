@@ -17,6 +17,7 @@ pub mod model;
 pub mod notice;
 pub mod patch;
 pub mod picture;
+pub mod pilot_style;
 pub mod pilots;
 pub mod profiles;
 pub mod projectile;
