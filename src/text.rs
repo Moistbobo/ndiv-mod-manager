@@ -626,6 +626,65 @@ fixed! {
     damaged_picture: "the picture is damaged", "图片已损坏", "圖片已損毀", "画像が壊れています", "그림이 손상되었습니다";
     wav_not_pcm: "a .wav must be PCM", ".wav 必须是 PCM 格式", ".wav 必須是 PCM 格式", ".wav は PCM である必要があります", ".wav는 PCM이어야 합니다";
     wav_not_radio: "a radio call clip must be 16-bit mono 24000 Hz PCM", "无线电呼叫片段必须是 16 位单声道 24000 Hz PCM", "無線電呼叫片段必須是 16 位元單聲道 24000 Hz PCM", "無線の呼び出し音声は 16 ビット、モノラル、24000 Hz の PCM である必要があります", "무전 호출 클립은 16비트 모노 24000 Hz PCM이어야 합니다";
+    // A machine's page.
+    armour_card: "Armour", "装甲", "裝甲", "装甲", "장갑";
+    movement_card: "Movement", "机动", "機動", "機動", "기동";
+    drag_card: "Drag", "阻力", "阻力", "抗力", "항력";
+    same_sides: "Same both sides", "左右相同", "左右相同", "左右同じ", "좌우 동일";
+    separate_sides: "Separate", "分别设置", "分別設定", "左右別々", "좌우 개별";
+    armour_torso: "Torso", "躯干", "軀幹", "胴体", "동체";
+    armour_head: "Head", "头部", "頭部", "頭部", "머리";
+    armour_back: "Back plate", "背部装甲板", "背部裝甲板", "背部装甲板", "후면 장갑판";
+    armour_arms: "Arms", "双臂", "雙臂", "両腕", "양팔";
+    armour_l_arm: "Left arm", "左臂", "左臂", "左腕", "왼팔";
+    armour_r_arm: "Right arm", "右臂", "右臂", "右腕", "오른팔";
+    armour_legs: "Legs", "双腿", "雙腿", "両脚", "양다리";
+    armour_l_leg: "Left leg", "左腿", "左腿", "左脚", "왼다리";
+    armour_r_leg: "Right leg", "右腿", "右腿", "右脚", "오른다리";
+    armour_jumps: "Jump units", "跳跃单元", "跳躍單元", "跳躍ユニット", "도약 유닛";
+    armour_l_jump: "Left jump unit", "左跳跃单元", "左跳躍單元", "左跳躍ユニット", "왼쪽 도약 유닛";
+    armour_r_jump: "Right jump unit", "右跳跃单元", "右跳躍單元", "右跳躍ユニット", "오른쪽 도약 유닛";
+    armour_pintles: "Pylon mounts", "挂架基座", "掛架基座", "パイロン基部", "파일런 마운트";
+    armour_l_pintle: "Left pylon mount", "左挂架基座", "左掛架基座", "左パイロン基部", "왼쪽 파일런 마운트";
+    armour_r_pintle: "Right pylon mount", "右挂架基座", "右掛架基座", "右パイロン基部", "오른쪽 파일런 마운트";
+    move_on_foot: "On foot", "步行", "步行", "歩行", "보행";
+    move_skim: "Skim", "贴地滑行", "貼地滑行", "地表滑走", "지면 활주";
+    move_jump_mode: "Jump mode", "跳跃模式", "跳躍模式", "ジャンプモード", "점프 모드";
+    move_noe: "NOE", "NOE", "NOE", "NOE", "NOE";
+    move_dash_heat: "Dash and heat", "冲刺与热量", "衝刺與熱量", "ダッシュと熱", "대시와 열";
+    walk_speed: "Walk speed", "步行速度", "步行速度", "歩行速度", "걷기 속도";
+    run_speed: "Run speed", "奔跑速度", "奔跑速度", "走行速度", "달리기 속도";
+    ground_accel: "Acceleration", "加速", "加速", "加速", "가속";
+    turn: "Turn", "转向", "轉向", "旋回", "선회";
+    jump: "Jump", "跳跃", "跳躍", "ジャンプ", "점프";
+    hop: "Sidestep hop", "侧向跳步", "側向跳步", "サイドステップ", "사이드스텝";
+    skim_speed: "Skim speed", "滑行速度", "滑行速度", "滑走速度", "활주 속도";
+    skim_accel: "Skim acceleration", "滑行加速", "滑行加速", "滑走加速", "활주 가속";
+    hover_speed: "Speed", "速度", "速度", "速度", "속도";
+    hover_top: "Speed with Shift", "按住 Shift 速度", "按住 Shift 速度", "Shift時の速度", "Shift 속도";
+    hover_accel: "Acceleration", "加速", "加速", "加速", "가속";
+    hover_boost: "Shift push", "Shift 推力", "Shift 推力", "Shiftの推力", "Shift 추진력";
+    hover_brake: "Brake", "制动", "制動", "ブレーキ", "제동";
+    climb: "Climb", "爬升", "爬升", "上昇", "상승";
+    jink: "Jet jink", "喷射急闪", "噴射急閃", "噴射回避", "분사 회피";
+    noe_speed: "Top speed", "最高速度", "最高速度", "最高速度", "최고 속도";
+    noe_accel: "Thrust", "推力", "推力", "推力", "추력";
+    noe_turn: "Turn", "转向", "轉向", "旋回", "선회";
+    noe_carve: "Path follows nose", "航迹跟随机首", "航跡跟隨機首", "機首への追従", "기수 추종";
+    noe_strafe: "Strafe", "横移", "橫移", "横移動", "좌우 이동";
+    noe_brake: "Brake", "制动", "制動", "ブレーキ", "제동";
+    roll_rate: "Roll", "滚转", "滾轉", "ロール", "롤";
+    dash: "Dash reach", "冲刺距离", "衝刺距離", "ダッシュ距離", "대시 거리";
+    dash_heat: "Dash heat", "冲刺热量", "衝刺熱量", "ダッシュの発熱", "대시 발열";
+    burn: "Propellant use", "推进剂消耗", "推進劑消耗", "推進剤消費", "추진제 소모";
+    heat: "Boost heating", "加力升温", "加力升溫", "ブーストの加熱", "부스트 가열";
+    cool: "Cooling", "冷却", "冷卻", "冷却", "냉각";
+    drag_fwd: "Drag, nose first", "机首向前阻力", "機首向前阻力", "前進時の抗力", "전진 항력";
+    drag_side: "Drag, sideways slide", "侧滑阻力", "側滑阻力", "横滑りの抗力", "옆미끄럼 항력";
+    drag_trial_note: "Drag works only with AIR DRAG (TRIAL) on in the game.", "阻力仅在游戏中开启 AIR DRAG (TRIAL) 时生效。", "阻力僅在遊戲中開啟 AIR DRAG (TRIAL) 時生效。", "抗力はゲームで AIR DRAG (TRIAL) をオンにしたときだけ働きます。", "항력은 게임에서 AIR DRAG (TRIAL)을 켰을 때만 적용됩니다.";
+    no_kit_drag: "The kit has no file for this machine, so the game's own drag for it is unknown.", "工具包中没有此机体的文件，因此无法得知游戏为它设定的阻力。", "工具包中沒有此機體的檔案，因此無法得知遊戲為它設定的阻力。", "キットにこの機体のファイルがないため、ゲーム側の抗力は不明です。", "키트에 이 기체의 파일이 없어 게임의 항력 값은 알 수 없습니다.";
+    players_only: "Only players' machines use these values. AI wingmen keep the standard ones.", "只有玩家的机体使用这些数值。AI 僚机保持标准值。", "只有玩家的機體使用這些數值。AI 僚機維持標準值。", "これらの値を使うのはプレイヤーの機体だけです。AI僚機は標準値のままです。", "이 값은 플레이어의 기체에만 적용됩니다. AI 윙맨은 표준값을 유지합니다.";
+    add_machines: "Machines", "机体", "機體", "機体", "기체";
 }
 
 filled! {
@@ -785,6 +844,8 @@ filled! {
     sheet_export_failed(why: &dyn Display): "The contact sheet could not be saved: {why}", "无法保存联系表：{why}", "無法儲存聯絡表：{why}", "コンタクトシートを保存できません：{why}", "콘택트 시트를 저장할 수 없습니다: {why}";
     sheet_export_name(pilot: &str): "{pilot} contact sheet.jpg", "{pilot} 联系表.jpg", "{pilot} 聯絡表.jpg", "{pilot} コンタクトシート.jpg", "{pilot} 콘택트 시트.jpg";
     sheet_preview_failed(why: String): "The finished sheet could not be shown: {why}", "无法显示已完成的联系表：{why}", "無法顯示已完成的聯絡表：{why}", "完成したシートを表示できません：{why}", "완성된 시트를 표시할 수 없습니다: {why}";
+    standard_value(value: &str): "standard {value}", "标准：{value}", "標準：{value}", "標準：{value}", "표준: {value}";
+    machine_range(min: f64, max: f64): "{min} to {max}. The game uses the nearest value in range.", "范围 {min} 到 {max}。超出时游戏使用最接近的值。", "範圍 {min} 到 {max}。超出時遊戲使用最接近的值。", "範囲 {min}～{max}。範囲外は最も近い値になります。", "{min}에서 {max}까지. 범위를 벗어나면 가장 가까운 값을 사용합니다.";
 }
 
 #[cfg(test)]

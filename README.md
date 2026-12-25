@@ -109,9 +109,10 @@ The list shows these files under each mod:
 - **Patches:** every `.json` under `patches/<mod id>/data`, marked **PATCH** and named after the game
   file it changes
 
-Whole gun, shield and rack files have a form, and so do patches of the game's guns and shields. A
-rack patch has none, as the game has no rack to read it on. The page of any other file says what it is
-and lets you set the mod's author. Racks and patches need game version 0.7.10.
+Whole gun, shield, rack and machine files have a form, and so do patches of the game's guns, shields
+and machines. A machine's page sets its armour, movement and drag. A rack patch has none, as the game
+has no rack to read it on. The page of any other file says what it is and lets you set the mod's
+author. Racks and patches need game version 0.7.10.
 
 ### Replace a texture or sound
 
