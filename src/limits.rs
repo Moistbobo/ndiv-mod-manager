@@ -41,7 +41,7 @@ impl StatLimit {
     }
 }
 
-/// What `mod_reference.json` says of one key of a gun's "projectile".
+/// What `mod_reference.json` says of one key of a gun's "projectile" or "lock".
 #[derive(Debug, Clone, PartialEq)]
 pub struct ProjectileLimit {
     /// An end it leaves out is open.
@@ -102,8 +102,8 @@ impl Limits {
                 stat.one_hand = default;
             }
         }
-        for spec in projectile::FIELDS {
-            if let Some(said) = reference.key(GUN_FILE, &format!("projectile.{}", spec.key)) {
+        for spec in projectile::FIELDS.iter().chain(projectile::LOCK_FIELDS) {
+            if let Some(said) = reference.key(GUN_FILE, &format!("{}.{}", spec.block, spec.key)) {
                 let limit = ProjectileLimit {
                     range: stated(said),
                     default: said.default.clone(),

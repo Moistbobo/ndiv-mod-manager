@@ -1,6 +1,7 @@
 //! The Mod Editor page: the files of the installed mods that it lists, and a page for the one
 //! selected. Whole gun and shield files have a form there.
 
+mod lock;
 mod needs;
 mod pylon;
 
@@ -18,6 +19,7 @@ use ndiv_mod_manager::item_name;
 use ndiv_mod_manager::manifest::{ManifestEdit, ModManifest};
 use ndiv_mod_manager::model::Source;
 use ndiv_mod_manager::patch::Patch;
+use ndiv_mod_manager::projectile::ProjectileKind;
 use ndiv_mod_manager::pylon::KitFiles;
 use ndiv_mod_manager::store::StoreMod;
 use ndiv_mod_manager::text;
@@ -1061,6 +1063,11 @@ fn firing_cards(ui: &mut egui::Ui, doc: &mut Document, firing: Firing, actions: 
     card(ui, text::projectile_card(), |ui| {
         projectile::rows(ui, doc, limits, game_version)
     });
+    if doc.projectile_kind() == Some(ProjectileKind::Missile) {
+        card(ui, text::lock_card(), |ui| {
+            lock::rows(ui, doc, Kind::Gun, limits, game_version)
+        });
+    }
     card(ui, text::ammo(), |ui| {
         stat_rows(ui, doc, Group::Ammo, limits)
     });
