@@ -1617,3 +1617,31 @@ fn the_references_projectile_ranges_and_defaults_are_used() {
     doc.set_projectile_number(field("speed"), 2000.0, Some(&limits));
     assert_eq!(written(&doc)["projectile"]["speed"], 900);
 }
+
+#[test]
+fn a_replacement_goes_into_folder_and_zip_mods_and_keeps_the_first_original() {
+    let f = fixture();
+    for id in ["foldermod", "zipmod"] {
+        let (m, item) = f.get(id);
+        let rel = "assets/textures/a.png";
+        for bytes in [&b"first"[..], b"second", b"third"] {
+            equipment::replace_file(&m, rel, bytes.to_vec(), &f.backups).unwrap();
+        }
+        assert_eq!(equipment::read_media(&m, rel).unwrap(), b"third", "{id}");
+        assert_eq!(equipment::read(&m, &item.rel).unwrap(), ORIGINAL, "{id}");
+        let original = f.tmp.path().join(format!("backups/{id}/{rel}.orig"));
+        assert_eq!(fs::read(original).unwrap(), b"first", "{id}");
+    }
+}
+
+#[test]
+fn a_plain_file_is_refused_where_the_mod_has_a_godot_export() {
+    let f = fixture();
+    let (m, _) = f.get("foldermod");
+    let export = m.path.join("assets/a.png.import");
+    fs::create_dir_all(export.parent().unwrap()).unwrap();
+    fs::write(export, b"[remap]").unwrap();
+    let refused = equipment::replace_file(&m, "assets/a.png", b"png".to_vec(), &f.backups);
+    assert!(refused.is_err());
+    assert!(!m.path.join("assets/a.png").exists());
+}

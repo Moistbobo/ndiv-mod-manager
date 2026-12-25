@@ -23,6 +23,7 @@ use ndiv_mod_manager::package::{self, Package};
 use ndiv_mod_manager::pilots::Pilot;
 use ndiv_mod_manager::profiles::Profiles;
 use ndiv_mod_manager::session::{AddedMod, AddedMods, Restore, Session};
+use ndiv_mod_manager::replacement;
 use ndiv_mod_manager::sound;
 use ndiv_mod_manager::store::{self, Store, StoreMod};
 use ndiv_mod_manager::text;
@@ -30,7 +31,7 @@ use ndiv_mod_manager::watch::{self, ReadyMod, WatchEvent, Watcher};
 use ndiv_mod_manager::{game, logger};
 
 mod ui;
-use ui::{Action, SheetKey};
+use ui::{Action, SheetKey, SoundSource};
 
 /// Which page the window shows.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -858,6 +859,7 @@ impl App {
             && !self.pending_launch
             && self.profile_dialog.is_none()
             && self.new_mod.is_none()
+            && self.editor.replace.dialog.is_none()
             && !self.settings_open
             && !self.conflicts_open
     }
@@ -990,6 +992,75 @@ impl App {
         }
     }
 
+    /// Opens the replace dialog on the game's list as it is now.
+    fn ask_replace(&mut self, mod_id: String) {
+        self.sync_editor();
+        self.editor.replace.ask(mod_id);
+    }
+
+    fn pick_replacement(&mut self) {
+        let Some((mod_id, target)) = self.editor.replace.picked() else {
+            return;
+        };
+        let Some(path) = rfd::FileDialog::new()
+            .set_title(text::replace_menu())
+            .add_filter(&target, replacement::extensions(&target))
+            .pick_file()
+        else {
+            return;
+        };
+        self.editor.replace.dialog = None;
+        self.add_replacement(&mod_id, &target, &path);
+    }
+
+    /// Checks the file and copies it into the mod at the game path `target`.
+    fn add_replacement(&mut self, mod_id: &str, target: &str, path: &Path) {
+        self.errors.clear();
+        if self.session.game_running() {
+            return self.fail(text::close_before_mod());
+        }
+        let Some(m) = self.mods.iter().find(|m| m.manifest.id == mod_id) else {
+            return self.fail(text::not_in_folder_now(mod_id));
+        };
+        let name = m.manifest.name.clone();
+        let file = path
+            .file_name()
+            .map_or_else(Default::default, |n| n.to_string_lossy().into_owned());
+        let bytes = match replacement::load(path, target) {
+            Ok(bytes) => bytes,
+            Err(why) => return self.fail(text::sound_refused(&file, &why)),
+        };
+        if let Err(e) = equipment::replace_file(m, target, bytes, &self.session.backups()) {
+            return self.fail(e);
+        }
+        log::info!("editor: replaced {target} in {name}");
+        self.player.stop();
+        self.note(text::replacement_added(target, &name));
+        self.refresh();
+        self.editor.show_replacements(mod_id);
+    }
+
+    fn play_replacement(&mut self, mod_id: String, rel: String) {
+        self.errors.clear();
+        let Some(m) = self.mods.iter().find(|m| m.manifest.id == mod_id) else {
+            return self.fail(text::not_in_folder_now(&mod_id));
+        };
+        let max_megabytes = Some(replacement::MAX_FILE_BYTES / (1024 * 1024));
+        let played = equipment::read_media(m, &rel)
+            .map_err(|e| e.to_string())
+            .and_then(|bytes| sound::read(&rel.to_ascii_lowercase(), &bytes, max_megabytes))
+            .and_then(|pcm| {
+                let source = SoundSource::File {
+                    mod_id,
+                    rel: rel.clone(),
+                };
+                self.player.play(source, rel.clone(), pcm)
+            });
+        if let Err(why) = played {
+            self.fail(format!("{rel}: {why}"));
+        }
+    }
+
     fn create_mod(&mut self) {
         let Some(name) = self.new_mod.take() else {
             return;
@@ -1062,7 +1133,10 @@ impl App {
             .map_err(|e| e.to_string())
             .and_then(|bytes| bytes.ok_or_else(|| text::sound_missing().to_owned()))
             .and_then(|bytes| sound::read(&name.to_ascii_lowercase(), &bytes, max_megabytes))
-            .and_then(|pcm| self.player.play(item, key, name.clone(), pcm));
+            .and_then(|pcm| {
+                let source = SoundSource::Row { item, key };
+                self.player.play(source, name.clone(), pcm)
+            });
         if let Err(why) = played {
             self.fail(text::sound_refused(&name, &why));
         }
@@ -1656,6 +1730,15 @@ impl App {
             Action::AskNewMod => self.new_mod = Some(String::new()),
             Action::ConfirmNewMod => self.create_mod(),
             Action::CancelNewMod => self.new_mod = None,
+            Action::AskReplace(mod_id) => self.ask_replace(mod_id),
+            Action::PickReplacement => self.pick_replacement(),
+            Action::CancelReplace => self.editor.replace.dialog = None,
+            Action::ShowReplacements(mod_id) => {
+                self.model_window.finish_drag(&mut self.editor);
+                self.model_window.stop_tool();
+                self.editor.show_replacements(&mod_id);
+            }
+            Action::PlayReplacement(mod_id, rel) => self.play_replacement(mod_id, rel),
             Action::SaveBackground => self.save_background(),
             Action::EditMod(id) => {
                 self.model_window.finish_drag(&mut self.editor);
@@ -1988,14 +2071,15 @@ impl eframe::App for App {
             self.act(action, ui.ctx());
         }
         // A sound belongs to its row, so it ends when the row goes or names another file.
-        let selected = self
-            .editor
-            .selected
-            .as_ref()
-            .filter(|_| self.tab == Tab::Editor);
-        let named = |key: &str| {
-            let open = self.editor.get(selected?)?;
-            Some((selected?, open.doc.sound(key)?))
+        let editor = &self.editor;
+        let shown = self.tab == Tab::Editor;
+        let named = |source: &SoundSource| match source {
+            _ if !shown => None,
+            SoundSource::Row { item, key } => {
+                let selected = editor.selected.as_ref().filter(|s| *s == item)?;
+                editor.get(selected)?.doc.sound(key)
+            }
+            SoundSource::File { mod_id, rel } => editor.replace.on_page(mod_id, rel),
         };
         if self.player.update(named) {
             ui.request_repaint_after(Duration::from_millis(100));
@@ -2031,6 +2115,41 @@ mod tests {
 
     fn on(app: &App) -> Vec<&str> {
         app.session.enabled().iter().map(String::as_str).collect()
+    }
+
+    #[test]
+    fn a_good_file_is_added_at_the_games_path_and_listed() {
+        let tmp = tempfile::tempdir().unwrap();
+        let dir = tmp.path();
+        let mut app = app_with_mods(dir, &[("skin", "[]")]);
+        write(
+            &dir.join("game/mods/game_files.txt"),
+            b"res://assets/a.png\n",
+        );
+        let picked = dir.join("mine.png");
+        image::RgbaImage::new(2, 2).save(&picked).unwrap();
+        app.add_replacement("skin", "assets/a.png", &picked);
+        assert!(app.errors.is_empty(), "{:?}", app.errors);
+        assert_eq!(
+            std::fs::read(app.session.paths.store.join("skin/assets/a.png")).unwrap(),
+            std::fs::read(&picked).unwrap()
+        );
+        assert_eq!(app.editor.replace.of("skin").unwrap(), ["assets/a.png"]);
+        assert_eq!(app.editor.replace.shown.as_deref(), Some("skin"));
+        assert!(app.editor.selected.is_none());
+    }
+
+    #[test]
+    fn a_refused_file_leaves_the_mod_alone() {
+        let tmp = tempfile::tempdir().unwrap();
+        let dir = tmp.path();
+        let mut app = app_with_mods(dir, &[("skin", "[]")]);
+        let picked = dir.join("mine.png");
+        write(&picked, b"not a picture");
+        app.add_replacement("skin", "assets/a.png", &picked);
+        let why = text::not_that_picture("png");
+        assert_eq!(app.errors, [text::sound_refused("mine.png", &why)]);
+        assert!(!app.session.paths.store.join("skin/assets").exists());
     }
 
     #[test]

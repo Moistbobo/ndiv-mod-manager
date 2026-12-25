@@ -23,6 +23,7 @@ use crate::limits::Limits;
 use crate::link;
 use crate::model::Source;
 use crate::patch;
+use crate::replacement;
 use crate::sound;
 use crate::store::{ModKind, StoreMod};
 
@@ -708,6 +709,40 @@ pub fn add_patch(m: &StoreMod, target: &str) -> Result<ItemRef> {
     changes.put.insert(rel.clone(), empty.to_bytes());
     apply(m, &changes, &rel)?;
     Ok(item(rel))
+}
+
+/// The bytes of a picture or sound that replaces one of the game's.
+pub fn read_media(m: &StoreMod, rel: &str) -> Result<Vec<u8>> {
+    if !link::is_safe_rel(rel) {
+        return Err(link::unsafe_path(&m.path, rel));
+    }
+    let max_bytes = replacement::MAX_FILE_BYTES;
+    read_bounded(m, rel, max_bytes, |path| Error::TooLarge {
+        path: path.to_path_buf(),
+        max_bytes,
+    })
+}
+
+/// Puts a plain file into the mod at the game path `rel` it replaces. The first file it
+/// overwrites there is kept in the backups.
+pub fn replace_file(m: &StoreMod, rel: &str, bytes: Vec<u8>, backups: &Backups) -> Result<()> {
+    if !link::is_safe_rel(rel) {
+        return Err(link::unsafe_path(&m.path, rel));
+    }
+    let files = m.list_files()?;
+    let export = format!("{rel}.import");
+    if files.iter().any(|f| f.eq_ignore_ascii_case(&export)) {
+        return Err(Error::UserFile(text::replacement_has_export(rel)));
+    }
+    if let Some(there) = files.iter().find(|f| f.eq_ignore_ascii_case(rel)) {
+        let original = backups.path_for(&m.manifest.id, rel, "orig")?;
+        if !original.exists() {
+            backups.write_backup(&m.manifest.id, rel, "orig", &read_media(m, there)?)?;
+        }
+    }
+    let mut changes = Changes::default();
+    changes.put.insert(rel.into(), bytes);
+    apply(m, &changes, rel)
 }
 
 /// The item file's bytes as they are in the mod now.

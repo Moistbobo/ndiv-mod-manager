@@ -25,6 +25,7 @@ use ndiv_mod_manager::limits::Limits;
 use ndiv_mod_manager::score::{self, Band};
 
 mod projectile;
+pub(super) mod replace;
 
 use super::theme::Palette;
 use super::widgets::{self, caps_label, paint_badge};
@@ -202,6 +203,9 @@ pub struct EditorPane {
     reveal: bool,
     /// The game's guns and shields, which a patch is read on.
     game_files: BTreeMap<String, Rc<Map<String, Value>>>,
+    /// The game's textures and sounds that mods replace. At most one of `selected` and its page
+    /// is shown.
+    pub replace: replace::State,
 }
 
 impl EditorPane {
@@ -291,7 +295,7 @@ impl EditorPane {
 
     /// Whether the mod has anything for this page to show.
     pub fn has_items(&self, mod_id: &str) -> bool {
-        self.items.iter().any(|i| i.mod_id == mod_id)
+        self.items.iter().any(|i| i.mod_id == mod_id) || self.replace.of(mod_id).is_some()
     }
 
     /// Selects one of the mod's items, keeping the selected one if it is the mod's, and brings it
@@ -303,7 +307,16 @@ impl EditorPane {
             .cloned();
         if let Some(item) = item {
             self.show(item, mods, backups);
+        } else if self.replace.of(mod_id).is_some() {
+            self.show_all();
+            self.show_replacements(mod_id);
         }
+    }
+
+    /// Shows the page of the mod's replacements in place of an item's.
+    pub fn show_replacements(&mut self, mod_id: &str) {
+        self.selected = None;
+        self.replace.shown = Some(mod_id.to_owned());
     }
 
     /// Selects the item and brings it into view.
@@ -442,6 +455,7 @@ impl EditorPane {
     pub fn forget_mod(&mut self, id: &str) {
         self.open.retain(|item, _| item.mod_id != id);
         self.authors.remove(id);
+        self.replace.forget_mod(id);
         if self.selected.as_ref().is_some_and(|s| s.mod_id == id) {
             self.selected = None;
         }
@@ -459,6 +473,7 @@ impl EditorPane {
                 })
             })
             .collect();
+        self.replace.sync(mods, game_dir);
         let patched: Vec<&str> = self
             .items
             .iter()
@@ -508,6 +523,7 @@ impl EditorPane {
 
     pub fn select(&mut self, item: ItemRef, mods: &[StoreMod], backups: &Backups) {
         self.load(&item, mods, backups);
+        self.replace.shown = None;
         self.selected = Some(item);
     }
 
@@ -623,7 +639,13 @@ pub fn list(app: &mut App, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
                     .filter(|i| i.mod_id == m.manifest.id)
                     .filter(|i| mod_matches || item_name(app, i).to_lowercase().contains(&filter))
                     .collect();
-                if items.is_empty() && !mod_matches {
+                let replaced = app
+                    .editor
+                    .replace
+                    .of(&m.manifest.id)
+                    .filter(|files| mod_matches || replace::matches(files, &filter))
+                    .map(<[String]>::len);
+                if items.is_empty() && replaced.is_none() && !mod_matches {
                     continue;
                 }
                 any = true;
@@ -685,6 +707,9 @@ pub fn list(app: &mut App, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
                         actions.push(Action::ItemContactSheet(item));
                     }
                 }
+                if let Some(count) = replaced {
+                    replace::list_row(app, ui, &m.manifest.id, count, actions);
+                }
             }
             if !any {
                 ui.add_space(12.0);
@@ -718,6 +743,11 @@ fn add_menu(
     ui.spacing_mut().interact_size.y = slot.height() - 4.0;
     ui.menu_button(text::add_more(), |ui| {
         let pal = Palette::of(ui);
+        if ui.button(text::replace_menu()).clicked() {
+            actions.push(Action::AskReplace(m.manifest.id.clone()));
+            ui.close();
+        }
+        ui.separator();
         if let Some(v) = app
             .game_version
             .as_deref()
@@ -784,6 +814,9 @@ fn kind_badge(kind: Kind) -> Option<&'static str> {
 /// The centre: the page of the selected item, over its Save bar.
 pub fn page(app: &mut App, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
     let pal = Palette::of(ui);
+    if let Some(mod_id) = app.editor.replace.shown.clone() {
+        return replace::page(app, ui, &mod_id, actions);
+    }
     let Some(item) = app.editor.selected.clone() else {
         ui.centered_and_justified(|ui| {
             ui.label(RichText::new(text::pick_item()).color(pal.dim));
