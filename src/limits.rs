@@ -108,7 +108,10 @@ impl Limits {
                 stat.one_hand = default;
             }
         }
-        let gun = projectile::FIELDS.iter().chain(projectile::LOCK_FIELDS);
+        let gun = projectile::FIELDS
+            .iter()
+            .chain(projectile::LOCK_FIELDS)
+            .chain(projectile::HANGAR_FIELDS);
         let gun = gun.map(|spec| (spec, GUN_FILE));
         let rack = projectile::RACK_FIELDS.iter().map(|spec| (spec, RACK_FILE));
         for (spec, file) in gun.chain(rack) {

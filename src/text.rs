@@ -1512,6 +1512,51 @@ fixed! {
     missile_accel: "Acceleration", "加速度", "加速度", "加速度", "가속도",
         "Acceleration", "Acceleration", "Acceleration", "Acceleration",
         "Acceleration", "Acceleration", "Acceleration", "Acceleration", "Acceleration";
+    hangar_card: "HANGAR", "机库", "機庫", "格納庫", "격납고",
+        "HANGAR", "HANGAR", "HANGAR", "HANGAR",
+        "HANGAR", "HANGAR", "HANGAR", "HANGAR", "HANGAR";
+    hangar_tab: "Hangar tab", "机库分类", "機庫分類", "格納庫のタブ", "격납고 탭",
+        "Hangar tab", "Hangar tab", "Hangar tab", "Hangar tab",
+        "Hangar tab", "Hangar tab", "Hangar tab", "Hangar tab", "Hangar tab";
+    hangar_tab_help: "The tab it goes under in the hangar's equipment picker.", "它在机库装备选择窗口中所在的分类页。", "它在機庫裝備選擇視窗中所在的分類頁。", "格納庫の装備選択でこれが入るタブです。", "격납고 장비 선택 창에서 들어가는 탭입니다.",
+        "The tab it goes under in the hangar's equipment picker.", "The tab it goes under in the hangar's equipment picker.", "The tab it goes under in the hangar's equipment picker.", "The tab it goes under in the hangar's equipment picker.",
+        "The tab it goes under in the hangar's equipment picker.", "The tab it goes under in the hangar's equipment picker.", "The tab it goes under in the hangar's equipment picker.", "The tab it goes under in the hangar's equipment picker.", "The tab it goes under in the hangar's equipment picker.";
+    tab_one_handed: "One-handed", "单手", "單手", "片手持ち", "한 손",
+        "One-handed", "One-handed", "One-handed", "One-handed",
+        "One-handed", "One-handed", "One-handed", "One-handed", "One-handed";
+    tab_two_handed: "Two-handed", "双手", "雙手", "両手持ち", "양손",
+        "Two-handed", "Two-handed", "Two-handed", "Two-handed",
+        "Two-handed", "Two-handed", "Two-handed", "Two-handed", "Two-handed";
+    tab_blade: "Blade", "刀剑", "刀劍", "ブレード", "도검",
+        "Blade", "Blade", "Blade", "Blade",
+        "Blade", "Blade", "Blade", "Blade", "Blade";
+    tab_shield: "Shield", "盾牌", "盾牌", "シールド", "방패",
+        "Shield", "Shield", "Shield", "Shield",
+        "Shield", "Shield", "Shield", "Shield", "Shield";
+    tab_other: "Other", "其他", "其他", "その他", "기타",
+        "Other", "Other", "Other", "Other",
+        "Other", "Other", "Other", "Other", "Other";
+    hangar_drag: "Drag", "阻力", "阻力", "空気抵抗", "공기 저항",
+        "Drag", "Drag", "Drag", "Drag",
+        "Drag", "Drag", "Drag", "Drag", "Drag";
+    hangar_drag_help: "What carrying it adds to the machine's air drag: 0.04 is 4 % more.", "携带它给机体增加的空气阻力：0.04 表示增加 4%。", "攜帶它給機體增加的空氣阻力：0.04 表示增加 4%。", "装備すると機体の空気抵抗が増える量です。0.04 で 4% 増えます。", "장비하면 기체의 공기 저항이 늘어나는 양입니다. 0.04는 4% 증가입니다.",
+        "What carrying it adds to the machine's air drag: 0.04 is 4 % more.", "What carrying it adds to the machine's air drag: 0.04 is 4 % more.", "What carrying it adds to the machine's air drag: 0.04 is 4 % more.", "What carrying it adds to the machine's air drag: 0.04 is 4 % more.",
+        "What carrying it adds to the machine's air drag: 0.04 is 4 % more.", "What carrying it adds to the machine's air drag: 0.04 is 4 % more.", "What carrying it adds to the machine's air drag: 0.04 is 4 % more.", "What carrying it adds to the machine's air drag: 0.04 is 4 % more.", "What carrying it adds to the machine's air drag: 0.04 is 4 % more.";
+    unlocked_by: "Unlocked by", "解锁条件", "解鎖條件", "解禁条件", "해금 조건",
+        "Unlocked by", "Unlocked by", "Unlocked by", "Unlocked by",
+        "Unlocked by", "Unlocked by", "Unlocked by", "Unlocked by", "Unlocked by";
+    unlocked_by_help: "Research that must be done before the hangar offers it.", "完成这项研发后，机库才会提供它。", "完成這項研發後，機庫才會提供它。", "この研究が終わるまで格納庫には出ません。", "이 연구를 마쳐야 격납고에 나옵니다.",
+        "Research that must be done before the hangar offers it.", "Research that must be done before the hangar offers it.", "Research that must be done before the hangar offers it.", "Research that must be done before the hangar offers it.",
+        "Research that must be done before the hangar offers it.", "Research that must be done before the hangar offers it.", "Research that must be done before the hangar offers it.", "Research that must be done before the hangar offers it.", "Research that must be done before the hangar offers it.";
+    unlock_nothing: "Nothing", "无", "無", "なし", "없음",
+        "Nothing", "Nothing", "Nothing", "Nothing",
+        "Nothing", "Nothing", "Nothing", "Nothing", "Nothing";
+    hangar_issued: "In the hangar", "机库中提供", "機庫中提供", "格納庫に表示", "격납고에 표시",
+        "In the hangar", "In the hangar", "In the hangar", "In the hangar",
+        "In the hangar", "In the hangar", "In the hangar", "In the hangar", "In the hangar";
+    hangar_issued_help: "Unticked, the hangar doesn't offer it.", "取消勾选后，机库不再提供它。", "取消勾選後，機庫不再提供它。", "チェックを外すと格納庫に出ません。", "체크를 해제하면 격납고에 나오지 않습니다.",
+        "Unticked, the hangar doesn't offer it.", "Unticked, the hangar doesn't offer it.", "Unticked, the hangar doesn't offer it.", "Unticked, the hangar doesn't offer it.",
+        "Unticked, the hangar doesn't offer it.", "Unticked, the hangar doesn't offer it.", "Unticked, the hangar doesn't offer it.", "Unticked, the hangar doesn't offer it.", "Unticked, the hangar doesn't offer it.";
     rack_card: "RACK", "挂架", "掛架", "ラック", "랙",
         "RACK", "RACK", "RACK", "RACK",
         "RACK", "RACK", "RACK", "RACK", "RACK";
@@ -2223,6 +2268,9 @@ fixed! {
     drag_trial_note: "Drag works only with AIR DRAG (TRIAL) on in the game.", "阻力仅在游戏中开启 AIR DRAG (TRIAL) 时生效。", "阻力僅在遊戲中開啟 AIR DRAG (TRIAL) 時生效。", "抗力はゲームで AIR DRAG (TRIAL) をオンにしたときだけ働きます。", "항력은 게임에서 AIR DRAG (TRIAL)을 켰을 때만 적용됩니다.",
         "Drag works only with AIR DRAG (TRIAL) on in the game.", "Drag works only with AIR DRAG (TRIAL) on in the game.", "Drag works only with AIR DRAG (TRIAL) on in the game.", "Drag works only with AIR DRAG (TRIAL) on in the game.",
         "Drag works only with AIR DRAG (TRIAL) on in the game.", "Drag works only with AIR DRAG (TRIAL) on in the game.", "Drag works only with AIR DRAG (TRIAL) on in the game.", "Drag works only with AIR DRAG (TRIAL) on in the game.", "Drag works only with AIR DRAG (TRIAL) on in the game.";
+    rack_drag_note: "The game doesn't count a rack's drag yet.", "游戏目前尚未计算挂架的阻力。", "遊戲目前尚未計算掛架的阻力。", "ゲームはラックの空気抵抗をまだ計算しません。", "게임은 아직 랙의 공기 저항을 계산하지 않습니다.",
+        "The game doesn't count a rack's drag yet.", "The game doesn't count a rack's drag yet.", "The game doesn't count a rack's drag yet.", "The game doesn't count a rack's drag yet.",
+        "The game doesn't count a rack's drag yet.", "The game doesn't count a rack's drag yet.", "The game doesn't count a rack's drag yet.", "The game doesn't count a rack's drag yet.", "The game doesn't count a rack's drag yet.";
     no_kit_drag: "The kit has no file for this machine, so the game's own drag for it is unknown.", "工具包中没有此机体的文件，因此无法得知游戏为它设定的阻力。", "工具包中沒有此機體的檔案，因此無法得知遊戲為它設定的阻力。", "キットにこの機体のファイルがないため、ゲーム側の抗力は不明です。", "키트에 이 기체의 파일이 없어 게임의 항력 값은 알 수 없습니다.",
         "The kit has no file for this machine, so the game's own drag for it is unknown.", "The kit has no file for this machine, so the game's own drag for it is unknown.", "The kit has no file for this machine, so the game's own drag for it is unknown.", "The kit has no file for this machine, so the game's own drag for it is unknown.",
         "The kit has no file for this machine, so the game's own drag for it is unknown.", "The kit has no file for this machine, so the game's own drag for it is unknown.", "The kit has no file for this machine, so the game's own drag for it is unknown.", "The kit has no file for this machine, so the game's own drag for it is unknown.", "The kit has no file for this machine, so the game's own drag for it is unknown.";
@@ -2454,6 +2502,12 @@ filled! {
     old_projectile(version: &str, since: &str): "The game is {version}. Projectile settings need {since} or newer.", "当前游戏为 {version}。弹体设置需要 {since} 或更新版本。", "目前遊戲為 {version}。彈體設定需要 {since} 或更新版本。", "ゲームは {version} です。弾体の設定には {since} 以降が必要です。", "게임은 {version}입니다. 발사체 설정에는 {since} 이상이 필요합니다.",
         "The game is {version}. Projectile settings need {since} or newer.", "The game is {version}. Projectile settings need {since} or newer.", "The game is {version}. Projectile settings need {since} or newer.", "The game is {version}. Projectile settings need {since} or newer.",
         "The game is {version}. Projectile settings need {since} or newer.", "The game is {version}. Projectile settings need {since} or newer.", "The game is {version}. Projectile settings need {since} or newer.", "The game is {version}. Projectile settings need {since} or newer.", "The game is {version}. Projectile settings need {since} or newer.";
+    old_hangar(version: &str, since: &str): "The game is {version}. The hangar tab, research locks and drag need {since} or newer.", "当前游戏为 {version}。机库分类、研发解锁和阻力需要 {since} 或更新版本。", "目前遊戲為 {version}。機庫分類、研發解鎖和阻力需要 {since} 或更新版本。", "ゲームは {version} です。格納庫のタブ、研究による解禁、空気抵抗には {since} 以降が必要です。", "게임은 {version}입니다. 격납고 탭, 연구 해금, 공기 저항에는 {since} 이상이 필요합니다.",
+        "The game is {version}. The hangar tab, research locks and drag need {since} or newer.", "The game is {version}. The hangar tab, research locks and drag need {since} or newer.", "The game is {version}. The hangar tab, research locks and drag need {since} or newer.", "The game is {version}. The hangar tab, research locks and drag need {since} or newer.",
+        "The game is {version}. The hangar tab, research locks and drag need {since} or newer.", "The game is {version}. The hangar tab, research locks and drag need {since} or newer.", "The game is {version}. The hangar tab, research locks and drag need {since} or newer.", "The game is {version}. The hangar tab, research locks and drag need {since} or newer.", "The game is {version}. The hangar tab, research locks and drag need {since} or newer.";
+    research_missing(id: &str): "No installed mod has research named {id}, so this item stays locked.", "已安装的模组中没有名为 {id} 的研发项目，因此此装备会一直处于锁定状态。", "已安裝的模組中沒有名為 {id} 的研發項目，因此此裝備會一直處於鎖定狀態。", "インストール済みのMODに {id} という研究がないため、この装備は解禁されません。", "설치된 모드에 {id}라는 연구가 없으므로 이 장비는 계속 잠겨 있습니다.",
+        "No installed mod has research named {id}, so this item stays locked.", "No installed mod has research named {id}, so this item stays locked.", "No installed mod has research named {id}, so this item stays locked.", "No installed mod has research named {id}, so this item stays locked.",
+        "No installed mod has research named {id}, so this item stays locked.", "No installed mod has research named {id}, so this item stays locked.", "No installed mod has research named {id}, so this item stays locked.", "No installed mod has research named {id}, so this item stays locked.", "No installed mod has research named {id}, so this item stays locked.";
     old_racks(version: &str, since: &str): "The game is {version}. Racks need {since} or newer.", "当前游戏为 {version}。挂架需要 {since} 或更新版本。", "目前遊戲為 {version}。掛架需要 {since} 或更新版本。", "ゲームは {version} です。ラックには {since} 以降が必要です。", "게임은 {version}입니다. 랙에는 {since} 이상이 필요합니다.",
         "The game is {version}. Racks need {since} or newer.", "The game is {version}. Racks need {since} or newer.", "The game is {version}. Racks need {since} or newer.", "The game is {version}. Racks need {since} or newer.",
         "The game is {version}. Racks need {since} or newer.", "The game is {version}. Racks need {since} or newer.", "The game is {version}. Racks need {since} or newer.", "The game is {version}. Racks need {since} or newer.", "The game is {version}. Racks need {since} or newer.";

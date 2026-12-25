@@ -6,9 +6,11 @@
 mod machine;
 mod mounts;
 mod pylon;
+mod research;
 
 pub use machine::{ARMOUR, ARMOUR_PAIRS, DRAG, MOVEMENT, MachineSpec, SidePair, machine_specs};
 pub use mounts::gives_rack_mounts;
+pub use research::research_unlocks;
 
 use crate::text;
 use std::collections::{BTreeMap, BTreeSet};

@@ -1,6 +1,7 @@
 //! The Mod Editor page: the files of the installed mods that it lists, and a page for the one
 //! selected. Whole gun, shield, rack and machine files have a form there.
 
+mod hangar;
 mod lock;
 mod machine;
 mod needs;
@@ -221,6 +222,8 @@ pub struct EditorPane {
     game_files: BTreeMap<String, Rc<Map<String, Value>>>,
     /// The mods that give a machine pauldron mounts, by id.
     mounting: BTreeSet<String>,
+    /// The research every mod's trees give, by node and unlock id.
+    research: BTreeSet<String>,
     /// The game's textures and sounds that mods replace. At most one of `selected` and its page
     /// is shown.
     pub replace: replace::State,
@@ -496,6 +499,7 @@ impl EditorPane {
             .filter(|m| equipment::gives_rack_mounts(m))
             .map(|m| m.manifest.id.clone())
             .collect();
+        self.research = mods.iter().flat_map(equipment::research_unlocks).collect();
         let patched: Vec<&str> = self
             .items
             .iter()
@@ -1032,6 +1036,14 @@ fn form(app: &mut App, ui: &mut egui::Ui, actions: &mut Vec<Action>, item: &Item
                         }
                         Kind::Machine => machine::cards(ui, item, &mut open.doc, limits),
                         Kind::Beta | Kind::Other => {}
+                    }
+                    if formed && matches!(item.kind, Kind::Gun | Kind::Shield | Kind::Rack) {
+                        // A rack's page has already named an old game.
+                        let game_version =
+                            game_version.as_deref().filter(|_| item.kind != Kind::Rack);
+                        let research = &app.editor.research;
+                        let doc = &mut open.doc;
+                        hangar::card(ui, doc, item.kind, limits, game_version, research);
                     }
                     ui.label(
                         RichText::new(text::multiplayer())
