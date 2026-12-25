@@ -11,15 +11,15 @@ use ndiv_mod_manager::limits::Limits;
 use ndiv_mod_manager::text;
 use serde_json::{Map, Value};
 
-use super::{Palette, VALUE_W, card, either_or, label_cell, trimmed};
+use super::{Palette, TWO_COLUMNS_FROM, VALUE_W, card, either_or, label_cell, trimmed};
 use crate::ui::Action;
 
 pub(in crate::ui) use mounts::offset_range;
 
 /// Wider than a gun's, for names such as "Right pylon mount".
-const LABEL_W: f32 = 170.0;
-/// The "uses" warning, the baseline and Reset.
-const END_W: f32 = 210.0;
+const LABEL_W: f32 = 140.0;
+/// The baseline or the "uses" warning, and Reset, sized so that a row fits one of two columns.
+const END_W: f32 = 150.0;
 
 pub(super) fn cards(
     ui: &mut egui::Ui,
@@ -35,7 +35,31 @@ pub(super) fn cards(
             .color(pal.faint)
             .size(12.0),
     );
-    card(ui, text::armour_card(), |ui| armour(ui, item, doc, limits));
+    let can_adjust = item
+        .target()
+        .eq_ignore_ascii_case(F4_FILE)
+        .then_some(has_body_kit);
+    if ui.available_width() < TWO_COLUMNS_FROM {
+        card(ui, text::armour_card(), |ui| armour(ui, item, doc, limits));
+        movement_card(ui, doc, limits);
+        drag_card(ui, doc, limits);
+        mounts::show(ui, doc, limits, can_adjust, actions);
+        return;
+    }
+    // Movement is about as tall as the other three together.
+    ui.columns(2, |columns| {
+        let left = &mut columns[0];
+        card(left, text::armour_card(), |ui| {
+            armour(ui, item, doc, limits)
+        });
+        drag_card(left, doc, limits);
+        mounts::show(left, doc, limits, can_adjust, actions);
+        movement_card(&mut columns[1], doc, limits);
+    });
+}
+
+fn movement_card(ui: &mut egui::Ui, doc: &mut Document, limits: Option<&Limits>) {
+    let pal = Palette::of(ui);
     card(ui, text::movement_card(), |ui| {
         for (group, specs) in MOVEMENT {
             ui.label(RichText::new(group()).color(pal.dim).strong().size(12.0));
@@ -44,6 +68,10 @@ pub(super) fn cards(
             }
         }
     });
+}
+
+fn drag_card(ui: &mut egui::Ui, doc: &mut Document, limits: Option<&Limits>) {
+    let pal = Palette::of(ui);
     card(ui, text::drag_card(), |ui| {
         ui.label(RichText::new(text::drag_trial_note()).color(pal.warn));
         // Only a file the kit lacks is patched on an empty one.
@@ -54,11 +82,6 @@ pub(super) fn cards(
             row(ui, doc, (spec.label)(), std::slice::from_ref(spec), limits);
         }
     });
-    let can_adjust = item
-        .target()
-        .eq_ignore_ascii_case(F4_FILE)
-        .then_some(has_body_kit);
-    mounts::show(ui, doc, limits, can_adjust, actions);
 }
 
 /// One row a pair while both sides are the same, so that no row hides a second value.
@@ -112,7 +135,7 @@ fn row(
         if let Some(range) = &range {
             name.on_hover_text(text::machine_range(*range.start(), *range.end()));
         }
-        ui.spacing_mut().slider_width = (ui.available_width() - VALUE_W - END_W - 24.0).max(80.0);
+        ui.spacing_mut().slider_width = (ui.available_width() - VALUE_W - END_W - 24.0).max(60.0);
         let slid = range.clone().is_some_and(|range| {
             let slider = egui::Slider::new(&mut value, range)
                 .show_value(false)
@@ -140,14 +163,6 @@ fn row(
         if slid || typed {
             doc.set_machine(specs, value, limits);
         }
-        if let Some((asked, range)) = doc.machine(spec).zip(range.as_ref()) {
-            let used = asked.clamp(*range.start(), *range.end());
-            if used != asked {
-                let used = text::uses(&trimmed(used, decimals));
-                ui.label(RichText::new(used).color(pal.warn).size(12.0))
-                    .on_hover_text(text::outside_range());
-            }
-        }
         // Reset returns a patch to the game's file, and everything else to the standard.
         let baseline = match doc.game_value(&path).and_then(Value::as_f64) {
             Some(games) => text::game_value(&trimmed(games, decimals)),
@@ -156,7 +171,23 @@ fn row(
                 text::standard_value(standard.as_deref().unwrap_or("—"))
             }
         };
-        ui.label(RichText::new(baseline).color(pal.faint).size(12.0));
+        let used = doc
+            .machine(spec)
+            .zip(range.as_ref())
+            .and_then(|(asked, range)| {
+                let used = asked.clamp(*range.start(), *range.end());
+                (used != asked).then(|| text::uses(&trimmed(used, decimals)))
+            });
+        // One of the two, so that the row fits a column.
+        match used {
+            Some(used) => {
+                ui.label(RichText::new(used).color(pal.warn).size(12.0))
+                    .on_hover_text(format!("{}\n{baseline}", text::outside_range()));
+            }
+            None => {
+                ui.label(RichText::new(baseline).color(pal.faint).size(12.0));
+            }
+        }
         if specs.iter().any(|spec| doc.is_set(&spec.path()))
             && ui
                 .small_button(text::reset())

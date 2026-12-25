@@ -976,11 +976,12 @@ fn form(app: &mut App, ui: &mut egui::Ui, actions: &mut Vec<Action>, item: &Item
             egui::Frame::new()
                 .inner_margin(egui::Margin::symmetric(16, 12))
                 .show(ui, |ui| {
-                    let room = if formed && matches!(item.kind, Kind::Gun | Kind::Rack) {
-                        PAGE_MAX_W
-                    } else {
-                        SHORT_PAGE_MAX_W
-                    };
+                    let room =
+                        if formed && matches!(item.kind, Kind::Gun | Kind::Rack | Kind::Machine) {
+                            PAGE_MAX_W
+                        } else {
+                            SHORT_PAGE_MAX_W
+                        };
                     ui.set_max_width(ui.available_width().min(room));
                     ui.spacing_mut().item_spacing.y = 8.0;
                     if let Some(text) = &no_kit
