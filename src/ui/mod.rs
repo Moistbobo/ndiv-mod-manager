@@ -31,7 +31,7 @@ use ndiv_mod_manager::config::{LanguageChoice, ThemeChoice};
 use ndiv_mod_manager::conflict::{self, Conflict, ConflictKind};
 use ndiv_mod_manager::deploy;
 use ndiv_mod_manager::dropbox::{FileKind, FileState};
-use ndiv_mod_manager::equipment::ItemRef;
+use ndiv_mod_manager::equipment::{ItemRef, Side};
 use ndiv_mod_manager::game;
 use ndiv_mod_manager::game::MusicPlace;
 use ndiv_mod_manager::link::LinkKind;
@@ -104,6 +104,8 @@ pub enum Action {
     /// Open the model preview with the alternate fire point tool active.
     AdjustCannonPoint,
     AdjustPylon,
+    /// Open the model preview with a shoulder's rack mount on the F-4's body.
+    AdjustRackMount(Side),
     /// Open the mod with this id in the mod editor.
     EditMod(String),
     /// The selected item in the mod editor.

@@ -71,7 +71,12 @@ impl Page {
     pub(super) fn click(&mut self, words: &str) {
         self.frame(vec![]);
         let found = self.frame(vec![]);
-        let (_, pos) = found.iter().find(|(w, _)| w == words).expect(words);
+        // The nodes come in no set order, so of two with the same words the upper one is picked.
+        let (_, pos) = found
+            .iter()
+            .filter(|(w, _)| w == words)
+            .min_by(|a, b| a.1.y.total_cmp(&b.1.y))
+            .expect(words);
         let button = |pressed| egui::Event::PointerButton {
             pos: *pos,
             button: egui::PointerButton::Primary,

@@ -127,7 +127,7 @@ The list shows these files under each mod:
   file it changes
 
 Whole gun, shield, rack and machine files have a form, and so do patches of the game's guns, shields
-and machines. A machine's page sets its armour, movement and drag. A rack patch has none, as the game
+and machines. A machine's page sets its armour, movement, drag and rack mounts. A rack patch has none, as the game
 has no rack to read it on. The page of any other file says what it is and lets you set the mod's
 author. Racks and patches need game version 0.7.10.
 
@@ -162,7 +162,10 @@ You can change:
 - **Shields:** name, description, style, plates, and block lift
 - **Pauldron racks:** name, description, missiles, salvo size and gap, launch point, what it fires
   (missiles or explosive rockets), and how missiles lock on. The page warns when no ticked mod gives
-  a machine rack mounts. **Preview model** reads `.glb` models, not `.tscn` scenes
+  a machine rack mounts, and links to the F-4 in the rack's mod. **Preview model** reads `.glb`
+  models, not `.tscn` scenes
+- **Machines:** armour, movement, drag, and a rack mount on each shoulder with its offset and
+  rotation (game 0.7.10)
 - **In the hangar, for guns, shields and racks:** whether it is offered. From game 0.7.10 also the
   picker tab it goes under and the research that unlocks it. The page warns when no mod has that
   research
@@ -203,6 +206,10 @@ Good to know:
   pylon from game 0.7.10. You can set its offset, rotation and scale there. **Adjust in 3D** shows
   the gun against the F-4 pylon from the modding kit, and dragging an arrow moves the offset. That
   view is approximate, so check the placement in the game.
+- **Rack mounts** on a machine's page adds or removes its `pauldron_mounts`, without which the
+  hangar offers no pauldron rack. **Copy to other side** mirrors a mount. On the F-4, **Adjust in
+  3D** shows the body from the modding kit, and dragging an arrow moves the offset. The rack itself
+  is not drawn, and the view is approximate, so check the placement in the game.
 - **Generate Contact Sheet** is in the right-click menu of every item in the Mod Editor's list. It
   renders the same nine-view JPG as a pilot's sheet, previews it in the contact sheet window, and
   suggests `<item> contact sheet.jpg` when saving. It needs the same `.glb` as **Preview model**.

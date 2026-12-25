@@ -1,6 +1,7 @@
 pub mod added;
 pub mod agent;
 mod archive;
+pub mod body;
 pub(crate) mod bounded;
 pub mod collection;
 pub mod config;

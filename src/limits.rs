@@ -70,6 +70,8 @@ pub struct Limits {
     pub pylon_offset: Option<RangeInclusive<f64>>,
     pub pylon_rot: Option<RangeInclusive<f64>>,
     pub pylon_scale: Option<RangeInclusive<f64>>,
+    pub mount_offset: Option<RangeInclusive<f64>>,
+    pub mount_rot: Option<RangeInclusive<f64>>,
     /// The fire selector's positions.
     pub modes: Vec<String>,
     /// The game's own positions for a one-handed gun.
@@ -161,6 +163,14 @@ impl Limits {
                 *range = stated(said).or(range.take());
             }
         }
+        for (range, key) in [
+            (&mut self.mount_offset, "pauldron_mounts[].offset"),
+            (&mut self.mount_rot, "pauldron_mounts[].rot"),
+        ] {
+            if let Some(said) = reference.key(MACHINE_FILE, key) {
+                *range = stated(said).or(range.take());
+            }
+        }
         if let Some(said) = reference.key(GUN_FILE, "modes") {
             if let Some(modes) = words(&said.choices) {
                 self.modes = modes;
@@ -216,6 +226,8 @@ impl Limits {
             pylon_offset: None,
             pylon_rot: None,
             pylon_scale: None,
+            mount_offset: None,
+            mount_rot: None,
             modes: MODES.map(str::to_owned).to_vec(),
             default_modes: MODES.map(str::to_owned).to_vec(),
             styles: STYLES.map(str::to_owned).to_vec(),

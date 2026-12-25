@@ -9,7 +9,9 @@ mod pylon;
 mod research;
 
 pub use machine::{ARMOUR, ARMOUR_PAIRS, DRAG, MOVEMENT, MachineSpec, SidePair, machine_specs};
-pub use mounts::gives_rack_mounts;
+pub use mounts::{
+    MOUNT_OFFSET_RANGE, MOUNT_ROT_RANGE, PAULDRON_MOUNTS, RackMount, Side, gives_rack_mounts,
+};
 pub use research::research_unlocks;
 
 use crate::text;

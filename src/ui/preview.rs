@@ -13,6 +13,8 @@ use eframe::wgpu;
 use eframe::wgpu::util::DeviceExt;
 use glam::camera::rh::{proj, view};
 use glam::{Mat4, Quat, Vec3, Vec4};
+use ndiv_mod_manager::body::{Body, BodyFiles};
+use ndiv_mod_manager::equipment::{RackMount, Side};
 use ndiv_mod_manager::model::{self, Model, Source, Texture};
 use ndiv_mod_manager::pylon::{KitFiles, Mounted, Placement};
 use ndiv_mod_manager::render::{COLOR, DEPTH, FOV_Y, Pipeline, SAMPLES, VERTEX_FLOATS};
@@ -43,6 +45,21 @@ impl Camera {
         zoom: 1.0,
         pan: Vec2::ZERO,
     };
+
+    /// A machine faces -Z, so this looks at one shoulder, a little from the side, and frames the
+    /// upper body.
+    pub fn shoulder(side: Side) -> Self {
+        let yaw = match side {
+            Side::Left => -2.6,
+            Side::Right => 2.6,
+        };
+        Self {
+            yaw,
+            pitch: 0.2,
+            zoom: 0.6,
+            pan: vec2(0.0, 4.0),
+        }
+    }
 }
 
 impl Default for Camera {
@@ -64,8 +81,37 @@ pub struct PointEdit {
     pub finished: bool,
 }
 
+/// Where the drag arrows go: `point`, measured from `base`.
+#[derive(Clone, Copy)]
+struct Handle {
+    point: [f64; 3],
+    base: Vec3,
+}
+
+impl Handle {
+    /// A point of the model's own frame.
+    fn own(point: [f64; 3]) -> Self {
+        Self {
+            point,
+            base: Vec3::ZERO,
+        }
+    }
+
+    fn world(self) -> [f64; 3] {
+        std::array::from_fn(|i| self.point[i] + f64::from(self.base[i]))
+    }
+}
+
+/// An arrow from the drag arrows that shows which way shots fly.
+#[derive(Clone, Copy)]
+struct Arrow {
+    direction: Vec3,
+    label: &'static str,
+}
+
 struct GizmoDrag {
     axis: usize,
+    base: Vec3,
     start: [f64; 3],
     /// Plane through the axis that faces the camera when the drag starts.
     normal: Vec3,
@@ -86,8 +132,7 @@ const AXIS_COLORS: [Color32; 3] = [
     Color32::from_rgb(86, 200, 104),
     Color32::from_rgb(84, 142, 245),
 ];
-/// The arrow showing where alternate fire flies: from the point out along the barrel, which is
-/// -Z in the model's frame.
+/// The arrow showing where shots fly.
 const FIRE_COLOR: Color32 = Color32::from_rgb(255, 178, 66);
 const FIRE_PX: f32 = 128.0;
 
@@ -102,12 +147,16 @@ pub enum Content {
     Model(Source),
     /// A gun on the back pylon.
     Mounted(Source, KitFiles),
+    /// The F-4's body.
+    Body(BodyFiles),
 }
 
 impl Content {
-    fn source(&self) -> &Source {
+    /// The file whose writing time says the view is out of date.
+    fn file(&self) -> &std::path::Path {
         match self {
-            Self::Model(source) | Self::Mounted(source, _) => source,
+            Self::Model(source) | Self::Mounted(source, _) => source.file(),
+            Self::Body(files) => &files.torso,
         }
     }
 
@@ -115,6 +164,7 @@ impl Content {
         match self {
             Self::Model(source) => model::load(source).map(Loaded::Model),
             Self::Mounted(gun, kit) => Mounted::load(gun, kit).map(Loaded::Mounted),
+            Self::Body(files) => Body::load(files).map(Loaded::Body),
         }
     }
 }
@@ -122,6 +172,7 @@ impl Content {
 enum Loaded {
     Model(Model),
     Mounted(Mounted),
+    Body(Body),
 }
 
 enum State {
@@ -140,6 +191,8 @@ struct Scene {
     half: Vec3,
     /// Set for a gun on the pylon, whose vertices are written again when it moves.
     mounted: Option<Mounted>,
+    /// Set for a machine's body.
+    body: Option<Body>,
 }
 
 struct Target {
@@ -205,9 +258,7 @@ impl Preview {
 
     pub fn sync_content(&mut self, file: Option<Content>, ctx: &egui::Context) {
         let file = file.map(|f| {
-            let written = std::fs::metadata(f.source().file())
-                .and_then(|m| m.modified())
-                .ok();
+            let written = std::fs::metadata(f.file()).and_then(|m| m.modified()).ok();
             (f, written)
         });
         if file == self.file {
@@ -252,6 +303,11 @@ impl Preview {
                 scene.mounted = Some(mounted);
                 Ok(scene)
             }
+            Loaded::Body(body) => {
+                let mut scene = Scene::new(&rs, pipeline, &body.model)?;
+                scene.body = Some(body);
+                Ok(scene)
+            }
         });
         self.state = match scene {
             Ok(scene) => State::Ready(Box::new(scene)),
@@ -263,7 +319,7 @@ impl Preview {
     /// Fills `size` with the view and handles the camera: drag to rotate, scroll to zoom,
     /// right-drag to pan, double-click to reset.
     pub fn show(&mut self, ui: &mut egui::Ui, size: Vec2, missing: &str) {
-        let _ = self.show_impl(ui, size, missing, None, false);
+        let _ = self.show_impl(ui, size, missing, None, None);
     }
 
     /// The same view with an optional editable point: its RGB axis arrows can be dragged to
@@ -280,7 +336,11 @@ impl Preview {
         if point.is_none() {
             self.gizmo_drag = None;
         }
-        self.show_impl(ui, size, missing, point, true)
+        let arrow = Arrow {
+            direction: Vec3::NEG_Z,
+            label: text::alternate_fire(),
+        };
+        self.show_impl(ui, size, missing, point.map(Handle::own), Some(arrow))
     }
 
     /// The point tool's view of a gun on the pylon: the arrows sit at the gun's offset and the
@@ -294,7 +354,38 @@ impl Preview {
     ) -> Option<PointEdit> {
         self.receive();
         self.place(placement);
-        self.show_impl(ui, size, missing, Some(placement.offset), false)
+        let handle = Handle::own(placement.offset);
+        self.show_impl(ui, size, missing, Some(handle), None)
+    }
+
+    /// The point tool's view of a rack mount on the F-4's body: the arrows sit `mount.offset` from
+    /// the shoulder's pivot, and the points returned are offsets from it too.
+    pub fn show_mount_tool(
+        &mut self,
+        ui: &mut egui::Ui,
+        size: Vec2,
+        missing: &str,
+        side: Side,
+        mount: RackMount,
+    ) -> Option<PointEdit> {
+        self.receive();
+        let base = match &self.state {
+            State::Ready(scene) => scene.body.as_ref().map(|body| body.pivot(side)),
+            _ => None,
+        };
+        let handle = base.map(|base| Handle {
+            point: mount.offset,
+            base,
+        });
+        let turn = Placement {
+            rot: mount.rot,
+            ..Placement::default()
+        };
+        let arrow = Arrow {
+            direction: turn.matrix().transform_vector3(Vec3::NEG_Z),
+            label: text::mount_fire(),
+        };
+        self.show_impl(ui, size, missing, handle, Some(arrow))
     }
 
     /// Moves the gun of a mounted view. The camera keeps its frame while an arrow is dragged.
@@ -322,8 +413,8 @@ impl Preview {
         ui: &mut egui::Ui,
         size: Vec2,
         missing: &str,
-        point: Option<[f64; 3]>,
-        fire_arrow: bool,
+        point: Option<Handle>,
+        arrow: Option<Arrow>,
     ) -> Option<PointEdit> {
         let pal = Palette::of(ui);
         self.receive();
@@ -366,9 +457,10 @@ impl Preview {
         // Test the arrows against the camera before this frame's camera input changes it.
         let mut hovered_axis = None;
         let mut grabbed = self.gizmo_drag.is_some();
-        if let Some(start) = point {
+        if let Some(handle) = point {
+            let at = handle.world();
             let (view_proj, turn) = scene.view_proj(aspect, self.camera);
-            if let Some(gizmo) = gizmo_at(view_proj, turn, rect, start)
+            if let Some(gizmo) = gizmo_at(view_proj, turn, rect, at)
                 && self.gizmo_drag.is_none()
             {
                 if resp.hovered()
@@ -381,15 +473,15 @@ impl Preview {
                     && resp.hovered()
                     && let Some(pos) = pointer
                     && let Some(axis) = hit_axis(pos, &gizmo)
-                    && let Some((normal, start_s)) =
-                        axis_drag_start(view_proj, rect, pos, start, axis)
+                    && let Some((normal, start_s)) = axis_drag_start(view_proj, rect, pos, at, axis)
                 {
                     self.gizmo_drag = Some(GizmoDrag {
                         axis,
-                        start,
+                        base: handle.base,
+                        start: handle.point,
                         normal,
                         start_s,
-                        current: start,
+                        current: handle.point,
                     });
                     grabbed = true;
                 }
@@ -421,7 +513,7 @@ impl Preview {
         if let Some(drag) = &mut self.gizmo_drag {
             if let Some(pos) = ui.input(|i| i.pointer.latest_pos()) {
                 let (view_proj, _) = scene.view_proj(aspect, self.camera);
-                let start = vec3(drag.start);
+                let start = vec3(drag.start) + drag.base;
                 if let Some((origin, dir)) = cursor_ray(view_proj, rect, pos)
                     && let Some(hit) = plane_hit(origin, dir, start, drag.normal)
                 {
@@ -462,13 +554,19 @@ impl Preview {
         let uv = egui::Rect::from_min_max(pos2(0.0, 0.0), pos2(1.0, 1.0));
         ui.painter().image(target.id, rect, uv, Color32::WHITE);
 
-        if let Some(point) = edit.map_or(point, |e| Some(e.point)) {
+        let moved = |handle: Handle| Handle {
+            point: edit.map_or(handle.point, |e| e.point),
+            ..handle
+        };
+        if let Some(at) = point.map(|handle| moved(handle).world()) {
             let (view_proj, turn) = scene.view_proj(aspect, self.camera);
             // The firing arrow sits under the handles so the drag arrows stay easy to grab.
-            if fire_arrow && let Some((origin, tip)) = fire_direction(view_proj, rect, point) {
-                draw_fire_direction(ui.painter(), origin, tip, text::alternate_fire());
+            if let Some(arrow) = arrow
+                && let Some((origin, tip)) = fire_direction(view_proj, rect, at, arrow.direction)
+            {
+                draw_fire_direction(ui.painter(), origin, tip, arrow.label);
             }
-            if let Some(gizmo) = gizmo_at(view_proj, turn, rect, point) {
+            if let Some(gizmo) = gizmo_at(view_proj, turn, rect, at) {
                 let active = self.gizmo_drag.as_ref().map(|d| d.axis);
                 draw_gizmo(ui.painter(), &gizmo, hovered_axis, active);
             }
@@ -647,6 +745,7 @@ impl Scene {
             center,
             half,
             mounted: None,
+            body: None,
         })
     }
 
@@ -822,12 +921,17 @@ fn hit_axis(pointer: Pos2, gizmo: &Gizmo) -> Option<usize> {
         .map(|(i, _)| i)
 }
 
-/// The firing arrow from `point` along the model's -Z, kept a constant length on screen and
+/// The firing arrow from `point` along `direction`, kept a constant length on screen and
 /// shortened near the window edge so its head stays visible.
-fn fire_direction(view_proj: Mat4, rect: Rect, point: [f64; 3]) -> Option<(Pos2, Pos2)> {
+fn fire_direction(
+    view_proj: Mat4,
+    rect: Rect,
+    point: [f64; 3],
+    direction: Vec3,
+) -> Option<(Pos2, Pos2)> {
     let p = vec3(point);
     let origin = project(view_proj, rect, p)?;
-    let ahead = project(view_proj, rect, p - Vec3::Z)?;
+    let ahead = project(view_proj, rect, p + direction)?;
     let delta = ahead - origin;
     let length = delta.length();
     if !length.is_finite() || length < 1e-3 {
@@ -1053,7 +1157,7 @@ mod tests {
         // Look from the gun's right side, so -Z runs left to right on screen.
         let side = proj::directx::perspective(FOV_Y, rect.aspect_ratio(), 0.1, 100.0)
             * view::look_at_mat4(Vec3::new(10.0, 0.0, 0.0), Vec3::ZERO, Vec3::Y);
-        let (origin, tip) = fire_direction(side, rect, [0.0, 0.0, 0.0]).unwrap();
+        let (origin, tip) = fire_direction(side, rect, [0.0, 0.0, 0.0], Vec3::NEG_Z).unwrap();
         let delta = tip - origin;
         assert!((delta.length() - FIRE_PX).abs() < 0.1, "{delta:?}");
         assert!(delta.x > 0.0 && delta.y.abs() < 0.01, "{delta:?}");
@@ -1061,7 +1165,10 @@ mod tests {
         let back = project(side, rect, Vec3::Z).unwrap() - origin;
         assert!(delta.normalized().dot(back.normalized()) < -0.99);
         // Looking straight down the barrel leaves no screen direction to show.
-        assert_eq!(fire_direction(view(rect), rect, [0.0, 0.0, 0.0]), None);
+        assert_eq!(
+            fire_direction(view(rect), rect, [0.0; 3], Vec3::NEG_Z),
+            None
+        );
     }
 
     #[test]
@@ -1070,7 +1177,7 @@ mod tests {
         let side = proj::directx::perspective(FOV_Y, rect.aspect_ratio(), 0.1, 100.0)
             * view::look_at_mat4(Vec3::new(10.0, 0.0, 0.0), Vec3::ZERO, Vec3::Y);
         // At z = -3 the point projects near the right edge, with under 128 px left of it.
-        let (origin, tip) = fire_direction(side, rect, [0.0, 0.0, -3.0]).unwrap();
+        let (origin, tip) = fire_direction(side, rect, [0.0, 0.0, -3.0], Vec3::NEG_Z).unwrap();
         assert!(origin.x > 700.0 && origin.x < 780.0, "{origin:?}");
         let length = (tip - origin).length();
         assert!((16.0..FIRE_PX).contains(&length), "{length}");

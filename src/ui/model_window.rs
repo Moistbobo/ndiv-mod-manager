@@ -4,7 +4,8 @@ use std::path::PathBuf;
 use std::time::SystemTime;
 
 use eframe::egui::{self, Align2, RichText, vec2};
-use ndiv_mod_manager::equipment::{ItemRef, Kind, MUZZLE2};
+use ndiv_mod_manager::body::{BodyFiles, F4_FILE};
+use ndiv_mod_manager::equipment::{ItemRef, Kind, MUZZLE2, Side};
 use ndiv_mod_manager::pylon::KitFiles;
 use ndiv_mod_manager::text;
 
@@ -23,6 +24,8 @@ enum Tool {
     Point(&'static str),
     /// Moves the gun on the back pylon.
     Pylon,
+    /// Moves a shoulder's rack mount on the F-4's body.
+    Rack(Side),
 }
 
 /// What a model was looked up for. Finding one in a zip reads its file list, so it is done again
@@ -37,6 +40,8 @@ struct Wanted {
     game_dir: Option<PathBuf>,
     /// The kit's pylon, while the gun is shown on it.
     pylon: Option<KitFiles>,
+    /// The kit's F-4 body, and the shoulder whose mount is moved on it.
+    body: Option<(BodyFiles, Side)>,
 }
 
 #[derive(Default)]
@@ -57,6 +62,10 @@ impl ModelWindow {
 
     pub fn adjust_pylon(&mut self) {
         self.tool = Some(Tool::Pylon);
+    }
+
+    pub fn adjust_rack(&mut self, side: Side) {
+        self.tool = Some(Tool::Rack(side));
     }
 
     pub fn stop_tool(&mut self) {
@@ -106,14 +115,33 @@ pub fn show(app: &mut App, root: &egui::Ui, actions: &mut Vec<Action>) {
         .game_dir
         .as_deref()
         .and_then(KitFiles::find);
+    let body_kit = app
+        .session
+        .config
+        .game_dir
+        .as_deref()
+        .and_then(BodyFiles::find);
     let tool_missing = app.model_window.tool.is_some_and(|tool| match tool {
         Tool::Point(key) => open.doc.point(key).is_none(),
         Tool::Pylon => !open.doc.pylon_on() || kit.is_none(),
+        Tool::Rack(side) => {
+            !item.target().eq_ignore_ascii_case(F4_FILE)
+                || open.doc.rack_mount(side).is_none()
+                || body_kit.is_none()
+        }
     });
     if tool_missing {
         app.model_window.finish_drag(&mut app.editor);
         app.model_window.stop_tool();
+        // A machine has no model of its own to go back to.
+        if item.kind == Kind::Machine {
+            actions.push(Action::ShowModel(false));
+        }
     }
+    let body = match app.model_window.tool {
+        Some(Tool::Rack(side)) => body_kit.map(|files| (files, side)),
+        _ => None,
+    };
     let wanted = Wanted {
         item: item.clone(),
         model: model_name,
@@ -121,15 +149,24 @@ pub fn show(app: &mut App, root: &egui::Ui, actions: &mut Vec<Action>) {
         written: std::fs::metadata(&m.path).and_then(|d| d.modified()).ok(),
         game_dir: app.session.config.game_dir.clone(),
         pylon: kit.filter(|_| app.model_window.tool == Some(Tool::Pylon)),
+        body,
     };
     let window = &mut app.model_window;
     if window.found.as_ref().is_none_or(|(w, _)| *w != wanted) {
         window.finish_drag(&mut app.editor);
-        if window.found.as_ref().is_none_or(|(w, _)| w.item != item) {
-            window.preview.set_home(match item.kind {
-                Kind::Shield => Camera::SHIELD,
-                _ => Camera::GUN,
-            });
+        let shoulder = |w: &Wanted| w.body.as_ref().map(|(_, side)| *side);
+        if window
+            .found
+            .as_ref()
+            .is_none_or(|(w, _)| w.item != item || shoulder(w) != shoulder(&wanted))
+        {
+            window
+                .preview
+                .set_home(match (shoulder(&wanted), item.kind) {
+                    (Some(side), _) => Camera::shoulder(side),
+                    (None, Kind::Shield) => Camera::SHIELD,
+                    (None, _) => Camera::GUN,
+                });
         }
         let source = app
             .editor
@@ -138,10 +175,13 @@ pub fn show(app: &mut App, root: &egui::Ui, actions: &mut Vec<Action>) {
                 log::warn!("editor: {e}");
                 None
             });
-        let content = source.map(|source| match wanted.pylon.clone() {
-            Some(kit) => Content::Mounted(source, kit),
-            None => Content::Model(source),
-        });
+        let content = match &wanted.body {
+            Some((files, _)) => Some(Content::Body(files.clone())),
+            None => source.map(|source| match wanted.pylon.clone() {
+                Some(kit) => Content::Mounted(source, kit),
+                None => Content::Model(source),
+            }),
+        };
         window.found = Some((wanted, content));
     }
     let content = window.found.as_ref().and_then(|(_, c)| c.clone());
@@ -151,6 +191,7 @@ pub fn show(app: &mut App, root: &egui::Ui, actions: &mut Vec<Action>) {
     let pal = Palette::of(root);
     let mut shown = true;
     let offset_range = editor::pylon_offset_range(app.limits.as_ref());
+    let mount_range = editor::mount_offset_range(app.limits.as_ref());
     let window = &mut app.model_window;
     let editor_pane = &mut app.editor;
     egui::Window::new(title)
@@ -165,13 +206,21 @@ pub fn show(app: &mut App, root: &egui::Ui, actions: &mut Vec<Action>) {
         .show(root.ctx(), |ui| {
             let tool = window.tool;
             let doc = editor_pane.get(&item).map(|open| &open.doc);
-            let lines = if tool == Some(Tool::Pylon) { 2.0 } else { 1.0 };
+            let approximate = matches!(tool, Some(Tool::Pylon | Tool::Rack(_)));
+            let lines = if approximate { 2.0 } else { 1.0 };
             let size = ui.available_size() - vec2(0.0, 18.0 * lines);
             let missing = text::no_weapon_model();
             let (edit, has_point) = match (tool, doc) {
                 (Some(Tool::Pylon), Some(doc)) => {
                     let placement = doc.pylon_placement();
                     let edit = window.preview.show_pylon_tool(ui, size, missing, placement);
+                    (edit, true)
+                }
+                (Some(Tool::Rack(side)), Some(doc)) => {
+                    let mount = doc.rack_mount(side).unwrap_or_default();
+                    let edit = window
+                        .preview
+                        .show_mount_tool(ui, size, missing, side, mount);
                     (edit, true)
                 }
                 _ => {
@@ -192,6 +241,13 @@ pub fn show(app: &mut App, root: &egui::Ui, actions: &mut Vec<Action>) {
                             edit.point
                                 .map(|v| v.clamp(*offset_range.start(), *offset_range.end())),
                         ),
+                        Tool::Rack(side) => {
+                            let now = open.doc.rack_mount(side).map(|mount| mount.offset);
+                            let held = edit
+                                .point
+                                .map(|v| v.clamp(*mount_range.start(), *mount_range.end()));
+                            (now, held)
+                        }
                     };
                     (now != Some(to)).then_some((tool, to))
                 });
@@ -205,6 +261,7 @@ pub fn show(app: &mut App, root: &egui::Ui, actions: &mut Vec<Action>) {
                         match tool {
                             Tool::Point(key) => open.doc.set_point(key, Some(to)),
                             Tool::Pylon => open.doc.set_pylon_offset(to),
+                            Tool::Rack(side) => open.doc.set_rack_offset(side, to),
                         }
                     }
                     ui.ctx().request_repaint();
@@ -217,14 +274,14 @@ pub fn show(app: &mut App, root: &egui::Ui, actions: &mut Vec<Action>) {
             }
             let controls = match tool {
                 Some(Tool::Pylon) => text::pylon_tool_controls(),
-                Some(Tool::Point(_)) if has_point => text::point_tool_controls(),
+                Some(Tool::Point(_) | Tool::Rack(_)) if has_point => text::point_tool_controls(),
                 _ => text::preview_controls(),
             };
             let line = |ui: &mut egui::Ui, words: &str, color| {
                 let words = RichText::new(words.trim_start()).size(11.0).color(color);
                 ui.add(egui::Label::new(words).truncate());
             };
-            if tool == Some(Tool::Pylon) {
+            if approximate {
                 line(ui, text::pylon_approximate(), pal.warn);
             }
             line(ui, controls, pal.faint);
