@@ -113,6 +113,13 @@ Whole gun and shield files have a form, and so do patches of the game's guns and
 any other file says what it is and lets you set the mod's author. Racks and patches need game version
 0.7.10.
 
+### Replace a texture or sound
+
+On game version 0.7.10 or newer, choose **Add… > Replace a texture or sound** on a mod. Pick one of
+the game's paths and then your file with the same ending. The manager checks the file, copies it into
+the mod, and lists it under **Replacements**. The list of paths is `mods\game_files.txt`, which the
+game writes when you start it once with `NDIV.exe -- --mods-list-files`.
+
 ### Change a game gun or shield
 
 A patch holds only the values you change, so you don't copy the whole game file.

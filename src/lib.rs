@@ -22,6 +22,7 @@ pub mod profiles;
 pub mod projectile;
 pub mod pylon;
 pub mod reference;
+pub mod replacement;
 pub mod requires;
 pub mod reveal;
 pub mod score;

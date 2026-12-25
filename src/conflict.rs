@@ -12,6 +12,7 @@ use crate::game;
 use crate::item_name;
 use crate::manifest::ModManifest;
 use crate::patch::{self, Change, KeyPath, Patch};
+use crate::replacement;
 use crate::requires;
 use crate::store::StoreMod;
 
@@ -97,13 +98,24 @@ pub struct Conflict {
     pub keys: Vec<KeyClash>,
 }
 
+/// The path a mod's file replaces in the game. A Godot export of a picture or sound replaces the
+/// same one as a plain file does.
+fn replaced_path(file: &str) -> &str {
+    file.strip_suffix(".import")
+        .filter(|path| replacement::media(path).is_some())
+        .unwrap_or(file)
+}
+
 /// `mods` is (mod id, file list). Pure; the caller lists files.
 pub fn find_conflicts(mods: &[(String, Vec<String>)]) -> Vec<Conflict> {
     let mut by_path: BTreeMap<&str, Vec<&str>> = BTreeMap::new();
     for (id, files) in mods {
         for f in files {
             if !game::is_conflict_ignored(f) {
-                by_path.entry(f).or_default().push(id);
+                let ids = by_path.entry(replaced_path(f)).or_default();
+                if ids.last() != Some(&id.as_str()) {
+                    ids.push(id);
+                }
             }
         }
     }
@@ -270,6 +282,32 @@ mod tests {
         assert_eq!(found[0].path, "data/x.json");
         assert_eq!(found[0].kind, ConflictKind::GameFile);
         assert_eq!(found[0].mod_ids, ["a", "b"]);
+    }
+
+    #[test]
+    fn a_plain_file_clashes_with_a_godot_export_of_the_same_path() {
+        let found = find_conflicts(&[
+            ("a".into(), files(&["assets/x.png"])),
+            ("b".into(), files(&["assets/x.png.import"])),
+        ]);
+        assert_eq!(found.len(), 1);
+        assert_eq!(found[0].path, "assets/x.png");
+        assert_eq!(found[0].mod_ids, ["a", "b"]);
+    }
+
+    #[test]
+    fn a_mod_with_a_file_and_its_export_counts_once() {
+        let both = files(&["assets/x.png", "assets/x.png.import", "m.glb.import"]);
+        assert!(find_conflicts(&[("a".into(), both.clone())]).is_empty());
+        let found = find_conflicts(&[
+            ("a".into(), both),
+            ("b".into(), files(&["assets/x.png", "m.glb.import"])),
+        ]);
+        let paths: Vec<_> = found
+            .iter()
+            .map(|c| (c.path.as_str(), c.mod_ids.len()))
+            .collect();
+        assert_eq!(paths, [("assets/x.png", 2), ("m.glb.import", 2)]);
     }
 
     #[test]
