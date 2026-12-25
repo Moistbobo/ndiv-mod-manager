@@ -371,6 +371,11 @@ fixed! {
     author: "Author", "作者", "作者", "作者", "제작자";
     author_hint: "Who made the mod", "模组作者", "模組作者", "このMODの作者", "모드를 만든 사람";
     author_hover: "For the whole mod. Saved into its mod.json.", "适用于整个模组，保存在其 mod.json 中。", "適用於整個模組，儲存在其 mod.json 中。", "MOD全体の設定です。mod.json に保存されます。", "모드 전체에 적용됩니다. mod.json에 저장됩니다.";
+    needs: "Needs", "依赖", "相依模組", "必要なMOD", "필요한 모드";
+    needs_hover: "The mods this one needs, for the whole mod. Saved into its mod.json.", "本模组需要的模组，适用于整个模组，保存在其 mod.json 中。", "本模組需要的模組，適用於整個模組，儲存在其 mod.json 中。", "このMODに必要なMODです。MOD全体の設定で、mod.json に保存されます。", "이 모드에 필요한 모드입니다. 모드 전체에 적용되며 mod.json에 저장됩니다.";
+    not_installed: "not installed", "未安装", "未安裝", "未インストール", "설치되지 않음";
+    no_other_mods: "No other mods to add.", "没有可添加的其他模组。", "沒有可加入的其他模組。", "追加できるMODはありません。", "추가할 다른 모드가 없습니다.";
+    needs_loop: "Two mods that need each other, directly or through others, never load.", "直接或间接互相依赖的两个模组都无法加载。", "直接或間接互相相依的兩個模組都無法載入。", "直接または他のMODを介して互いを必要とするMODは、どちらも読み込まれません。", "직접 또는 다른 모드를 거쳐 서로를 필요로 하는 두 모드는 모두 불러오지 못합니다.";
     rounds_a_minute: "ROUNDS A MINUTE", "每分钟射速", "每分鐘射速", "毎分発射数", "분당 발사 수";
     damage_per_shot: "DAMAGE PER SHOT", "单发伤害", "單發傷害", "1発のダメージ", "발당 피해량";
     damage_per_second: "DAMAGE PER SECOND", "每秒伤害", "每秒傷害", "毎秒ダメージ", "초당 피해량";
@@ -661,8 +666,10 @@ filled! {
     overwrite_q(name: &str): "Overwrite the defaults for {name}?", "要覆盖 {name} 的默认值吗？", "要覆蓋 {name} 的預設值嗎？", "{name} のデフォルトを上書きしますか？", "{name}의 기본값을 덮어쓸까요?";
     defaults_overwritten(what: &str): "Saved the current values of {what} as its new default.", "已将 {what} 的当前数值保存为新的默认值。", "已將 {what} 的目前數值儲存為新的預設值。", "{what} の現在の値を新しいデフォルトとして保存しました。", "{what}의 현재 값을 새 기본값으로 저장했습니다.";
     restored_item(what: &str, name: &str): "Restored {what} in {name}.", "已在 {name} 中恢复 {what}。", "已在 {name} 中復原 {what}。", "{name} の {what} を元に戻しました。", "{name}의 {what}을(를) 복원했습니다.";
-    saved_author(name: &str): "Saved the author in {name}.", "已保存 {name} 的作者。", "已儲存 {name} 的作者。", "{name} の作者を保存しました。", "{name}의 제작자를 저장했습니다.";
-    item_and_author(id: &str): "{id} and the author", "{id} 和作者", "{id} 和作者", "{id} と作者", "{id} 및 제작자";
+    saved_manifest(name: &str): "Saved mod.json in {name}.", "已保存 {name} 的 mod.json。", "已儲存 {name} 的 mod.json。", "{name} の mod.json を保存しました。", "{name}의 mod.json을 저장했습니다.";
+    item_and_manifest(id: &str): "{id} and mod.json", "{id} 和 mod.json", "{id} 和 mod.json", "{id} と mod.json", "{id} 및 mod.json";
+    needs_full(max: usize): "A mod can need at most {max} mods.", "一个模组最多只能依赖 {max} 个模组。", "一個模組最多只能相依 {max} 個模組。", "必要なMODは {max} 件までです。", "필요한 모드는 최대 {max}개까지입니다.";
+    needs_old_game(version: &str, since: &str): "The game is {version}. It reads the mods a mod needs from {since}.", "当前游戏为 {version}。从 {since} 起才会读取模组的依赖。", "目前遊戲為 {version}。從 {since} 起才會讀取模組的相依模組。", "ゲームは {version} です。必要なMODの指定は {since} 以降で読み込まれます。", "게임은 {version}입니다. 필요한 모드는 {since}부터 읽습니다.";
     sound_refused(name: &str, why: &str): "{name} was not added: {why}.", "未添加 {name}：{why}。", "未加入 {name}：{why}。", "{name} は追加されませんでした：{why}。", "{name}을(를) 추가하지 않았습니다: {why}.";
     sound_added(name: &str, seconds: f64): "{name} ({seconds:.1} s) is added to the mod when you save.", "{name}（{seconds:.1} 秒）将在保存时添加到模组。", "{name}（{seconds:.1} 秒）將在儲存時加入模組。", "{name}（{seconds:.1} 秒）は保存時にMODに追加されます。", "{name}({seconds:.1}초)이(가) 저장할 때 모드에 추가됩니다.";
     pilot_in(name: &str): "Pilot {name} is in the game.", "驾驶员 {name} 已加入游戏。", "駕駛員 {name} 已加入遊戲。", "パイロット {name} をゲームに入れました。", "파일럿 {name}이(가) 게임에 들어갔습니다.";

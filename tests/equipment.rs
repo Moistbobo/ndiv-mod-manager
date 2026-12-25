@@ -12,6 +12,7 @@ use ndiv_mod_manager::equipment::{
 };
 use ndiv_mod_manager::game;
 use ndiv_mod_manager::limits::{Limits, StatLimit};
+use ndiv_mod_manager::manifest::ManifestEdit;
 use ndiv_mod_manager::model::Source;
 use ndiv_mod_manager::projectile::{FIELDS, FieldSpec, ProjectileKind};
 use ndiv_mod_manager::reference::MAX_REFERENCE_BYTES;
@@ -80,6 +81,13 @@ fn with_rate(bytes: &[u8], rate: f64) -> Vec<u8> {
     let mut doc = Document::parse(bytes).unwrap();
     doc.set_stat(&STATS[0], Some(rate));
     doc.to_bytes()
+}
+
+fn authored(author: &str) -> ManifestEdit {
+    ManifestEdit {
+        author: Some(author.into()),
+        ..Default::default()
+    }
 }
 
 #[test]
@@ -687,7 +695,7 @@ fn the_author_is_written_into_mod_json_and_nothing_else_changes() {
     let f = fixture();
     for id in ["zipmod", "foldermod"] {
         let (m, item) = f.get(id);
-        f.backups.set_author(&m, "Someone").unwrap();
+        f.backups.set_manifest(&m, &authored("Someone")).unwrap();
         let (m, _) = f.get(id);
         assert_eq!(m.manifest.author, "Someone");
         assert_eq!(m.manifest.game_version, "0.7.1");
@@ -698,9 +706,48 @@ fn the_author_is_written_into_mod_json_and_nothing_else_changes() {
 
         let written = fs::read(&m.path).ok();
         let modified = fs::metadata(&m.path).unwrap().modified().unwrap();
-        f.backups.set_author(&m, "Someone").unwrap();
+        f.backups.set_manifest(&m, &authored("Someone")).unwrap();
         assert_eq!(fs::read(&m.path).ok(), written);
         assert_eq!(fs::metadata(&m.path).unwrap().modified().unwrap(), modified);
+    }
+}
+
+#[test]
+fn needs_are_written_into_mod_json_beside_the_author_and_unknown_keys_stay() {
+    let f = fixture();
+    for id in ["zipmod", "foldermod"] {
+        let (m, _) = f.get(id);
+        let needs = |ids: &[&str]| ManifestEdit {
+            requires: Some(ids.iter().map(|s| s.to_string()).collect()),
+            ..Default::default()
+        };
+        let edit = ManifestEdit {
+            author: Some(" Someone ".into()),
+            ..needs(&["core", "Not Installed"])
+        };
+        f.backups.set_manifest(&m, &edit).unwrap();
+        let (m, _) = f.get(id);
+        assert_eq!(m.manifest.author, "Someone");
+        assert_eq!(m.manifest.requires, ["core", "Not Installed"]);
+        assert_eq!(m.manifest.game_version, "0.7.1");
+        let kept = f.tmp.path().join("backups").join(id).join("mod.json.orig");
+        assert_eq!(fs::read_to_string(&kept).unwrap(), manifest(id));
+
+        let written = fs::read(&m.path).ok();
+        f.backups.set_manifest(&m, &edit).unwrap();
+        f.backups
+            .set_manifest(&m, &ManifestEdit::default())
+            .unwrap();
+        assert_eq!(fs::read(&m.path).ok(), written);
+
+        f.backups.set_manifest(&m, &needs(&[])).unwrap();
+        let (m, _) = f.get(id);
+        assert_eq!(m.manifest.requires, Vec::<String>::new());
+        assert_eq!(m.manifest.author, "Someone");
+        let json = equipment::read(&m, "mod.json").unwrap();
+        let json: serde_json::Value = serde_json::from_slice(&json).unwrap();
+        assert!(json.get("requires").is_none(), "{json}");
+        assert_eq!(fs::read_to_string(&kept).unwrap(), manifest(id));
     }
 }
 
@@ -1146,7 +1193,7 @@ fn backup_writes_and_deletes_never_pass_through_a_junction() {
     let edited = with_rate(ORIGINAL, 21.0);
     assert!(backups.save(&m, &item, ORIGINAL, &edited, &none()).is_err());
     assert!(backups.make_default(&item).is_err());
-    assert!(backups.set_author(&m, "Someone").is_err());
+    assert!(backups.set_manifest(&m, &authored("Someone")).is_err());
     assert_eq!(
         fs::read_to_string(outside.join("data/equipment/guns/g.json.orig")).unwrap(),
         "outside orig"
@@ -1162,7 +1209,7 @@ fn backup_writes_and_deletes_never_pass_through_a_junction() {
     let backups = Backups::new(&root_link);
     assert!(backups.save(&m, &item, ORIGINAL, &edited, &none()).is_err());
     assert!(backups.make_default(&item).is_err());
-    assert!(backups.set_author(&m, "Someone").is_err());
+    assert!(backups.set_manifest(&m, &authored("Someone")).is_err());
     assert_eq!(
         fs::read_to_string(outside.join("data/equipment/guns/g.json.orig")).unwrap(),
         "outside orig"
