@@ -45,7 +45,7 @@ Each release also attaches `ndiv_mod_manager.cdx.json`, a CycloneDX SBOM listing
 | Tab | What you do there |
 |---|---|
 | **Mods** | Turn mods on and off, and keep profiles |
-| **Custom Pilots** | Turn `.glb` pilot models on and off, preview them, and edit their background |
+| **Custom Pilots** | Turn `.glb` pilot models on and off, preview them, and edit their background and fighting style |
 | **User files** | Install `.po` translations and your own music (`.mp3`, `.ogg`, `.wav`) into the game's `user-dropbox` folder |
 | **Mod Editor** | Change the stats of a mod's guns, shields, pauldron racks and machines, preview the models of guns, shields and racks, and check the balance score of guns and shields. It also lists a mod's BETA numbers and patches. Hidden until you [enable it](#mod-editor) |
 
@@ -229,7 +229,11 @@ Click a pilot to open the side panel:
 - **Profile image** shows `portrait.png` from the pilot's folder.
 - **Model** is a 3D preview. Drag to rotate, scroll to zoom, right-drag to move, and double-click to
   reset.
-- **Background** is the text the game's AI chat reads. **Save** needs the game closed.
+- **Background** is the text the game's AI chat reads.
+- **Fighting style** sets the pilot's name and height, how far from the BETA it fights, and how
+  readily it takes up the sword. **Advanced** holds its flying, shooting and sword values. A value
+  you never set is left to the pilot's class. Needs game version 0.7.10 or newer.
+- **Save** writes the background and style to `pilot.json`, and needs the game closed.
 
 Right-click the pilot row and choose **Generate Contact Sheet** (Mod Editor items have the same
 entry in their list's right-click menu):
@@ -482,6 +486,7 @@ the last release as notes, if that version has no release yet.
 | `package.rs` | Finding the mods in a dropped folder |
 | `deploy.rs`, `link.rs` | Planning and making junctions, hard links, and copies |
 | `pilots.rs` | Custom pilots |
+| `pilot_style.rs` | A custom pilot's flying and fighting values |
 | `dropbox.rs` | Translations and music in the game's `user-dropbox` folder |
 | `equipment.rs` | Reading and saving gun and shield files |
 | `limits.rs` | Reading ranges and defaults from the modding kit |

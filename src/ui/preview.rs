@@ -409,7 +409,7 @@ impl Preview {
             self.camera.pan += vec2(-moved.x, moved.y);
         }
         if resp.hovered() && !camera_locked {
-            let scroll = ui.input(|i| i.smooth_scroll_delta().y);
+            let scroll = ui.input_mut(|i| std::mem::take(&mut i.smooth_scroll_delta).y);
             self.camera.zoom = (self.camera.zoom * (-scroll * 0.002).exp()).clamp(0.08, 3.0);
         }
         if resp.double_clicked() && hovered_axis.is_none() {

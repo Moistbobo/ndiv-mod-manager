@@ -8,6 +8,7 @@ pub mod fonts;
 pub mod icon;
 mod model_window;
 mod pilot_pane;
+mod pilot_style;
 mod pilots;
 mod player;
 mod portrait;
@@ -125,8 +126,8 @@ pub enum Action {
     CancelConfirm,
     RestoreItem,
     OverwriteDefaults,
-    SaveBackground,
-    RevertBackground,
+    SavePilot,
+    RevertPilot,
     /// Open the contact sheet window and queue this pilot's sheet so it can be previewed.
     ContactSheet(String),
     /// Open the contact sheet window and queue this Mod Editor item's sheet.

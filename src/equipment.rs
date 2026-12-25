@@ -685,7 +685,7 @@ pub(crate) fn remove_path(map: &mut Map<String, Value>, path: &[&str]) -> bool {
 }
 
 /// Rounded to `decimals`, and written as a whole number when there are none.
-pub(crate) fn number(value: f64, decimals: u8) -> Value {
+pub fn number(value: f64, decimals: u8) -> Value {
     let scale = 10f64.powi(decimals.into());
     let rounded = (value * scale).round() / scale;
     if decimals == 0 {

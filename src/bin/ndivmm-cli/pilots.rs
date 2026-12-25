@@ -2,9 +2,10 @@ use std::io::Read;
 use std::path::{Path, PathBuf};
 
 use clap::Subcommand;
+use ndiv_mod_manager::pilot_style::Edits;
 use ndiv_mod_manager::pilots::{MAX_RECORD_BYTES, Pilot, PilotState, Pilots};
 use ndiv_mod_manager::session::{Outcome, Session};
-use serde_json::{Value, json};
+use serde_json::{Map, Value, json};
 
 use crate::{Failure, Output, prepare};
 
@@ -126,6 +127,11 @@ fn set(session: &mut Session, names: &[String], on: bool, warnings: &mut Vec<Str
     Ok(result("changed", locked.set_pilots(&names, on)?))
 }
 
+fn background(record: &Map<String, Value>) -> String {
+    let text = record.get("background").and_then(Value::as_str);
+    text.unwrap_or_default().to_owned()
+}
+
 pub fn run(session: &mut Session, command: Command, warnings: &mut Vec<String>) -> Output {
     match command {
         Command::List => list(session),
@@ -161,11 +167,14 @@ pub fn run(session: &mut Session, command: Command, warnings: &mut Vec<String>) 
             };
             let Some(new) = new else {
                 let pilot = find(session, &[name])?.remove(0);
-                return Ok(json!({ "name": pilot.name, "background": pilot.background()? }));
+                let background = background(&pilot.record()?);
+                return Ok(json!({ "name": pilot.name, "background": background }));
             };
             let locked = prepare(session, warnings)?;
             let pilot = find(&locked, &[name])?.remove(0);
-            locked.set_background(&pilot.name, &pilot.background()?, &new)?;
+            let mut edits = Edits::default();
+            edits.insert("background", Some(new.as_str().into()));
+            locked.set_pilot(&pilot.name, &pilot.record()?, &edits)?;
             Ok(json!({ "name": pilot.name, "background": new }))
         }
     }

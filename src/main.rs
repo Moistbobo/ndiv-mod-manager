@@ -816,23 +816,23 @@ impl App {
         }
     }
 
-    fn save_background(&mut self) {
+    fn save_pilot(&mut self) {
         self.errors.clear();
         let Some(key) = self.pane.selected.clone() else {
             return;
         };
-        let Some((opened, text)) = self.pane.draft(&key) else {
+        let Some((opened, edits)) = self.pane.draft(&key) else {
             return;
         };
-        let (opened, text) = (opened.to_owned(), text.to_owned());
+        let (opened, edits) = (opened.clone(), edits.clone());
         let saved = self
             .session
             .lock()
-            .and_then(|s| s.set_background(&key, &opened, &text));
+            .and_then(|s| s.set_pilot(&key, &opened, &edits));
         match saved {
             Ok(()) => {
                 self.pane.discard_draft(&key);
-                self.note(text::saved_background(&key));
+                self.note(text::saved_pilot(&key));
             }
             Err(e @ ndiv_mod_manager::Error::ChangedOnDisk { .. }) => {
                 self.fail(format!("{e}\n{}", text::read_again()));
@@ -1758,7 +1758,7 @@ impl App {
                 self.editor.show_replacements(&mod_id);
             }
             Action::PlayReplacement(mod_id, rel) => self.play_replacement(mod_id, rel),
-            Action::SaveBackground => self.save_background(),
+            Action::SavePilot => self.save_pilot(),
             Action::EditMod(id) => {
                 self.model_window.finish_drag(&mut self.editor);
                 self.model_window.stop_tool();
@@ -1820,7 +1820,7 @@ impl App {
             }
             Action::Undo => self.undo_item(),
             Action::Redo => self.redo_item(),
-            Action::RevertBackground => {
+            Action::RevertPilot => {
                 if let Some(key) = self.pane.selected.clone() {
                     self.pane.discard_draft(&key);
                 }

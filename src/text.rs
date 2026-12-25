@@ -208,9 +208,9 @@ fixed! {
     unsaved_launch_q: "Launch the game with unsaved changes?", "有未保存的修改，仍要启动游戏吗？", "有未儲存的修改，仍要啟動遊戲嗎？", "未保存の変更があります。ゲームを起動しますか？", "저장하지 않은 변경 사항이 있습니다. 그래도 게임을 실행할까요?",
         "¿Iniciar el juego con cambios sin guardar?", "Запустить игру с несохранёнными изменениями?", "Iniciar o jogo com alterações não salvas?", "Εκκίνηση του παιχνιδιού με μη αποθηκευμένες αλλαγές;",
         "Spiel mit ungespeicherten Änderungen starten?", "Lancer le jeu avec des modifications non enregistrées ?", "Lancer le jeu avec des modifications non enregistrées?", "Uruchomić grę z niezapisanymi zmianami?", "Запустити гру з незбереженими змінами?";
-    unsaved_launch_warning: "Unsaved changes in the Mod Editor or a pilot's background are not included in this run. Save or discard them first to use them.", "未保存的模组编辑或驾驶员背景修改不会包含在本次游戏中。如果要让它们生效，请先保存或放弃修改。", "未儲存的模組編輯或駕駛員背景修改不會包含在本次遊戲中。如果要讓它們生效，請先儲存或捨棄修改。", "MODエディターやパイロットの背景の未保存の変更は、今回の起動には反映されません。反映するには、先に保存するか変更を破棄してください。", "모드 편집기 또는 파일럿 배경의 저장하지 않은 변경 사항은 이번 실행에 포함되지 않습니다. 적용하려면 먼저 저장하거나 변경 사항을 버리세요.",
-        "Los cambios sin guardar en el Editor de mods o en la historia de un piloto no se incluyen en esta partida. Guárdalos o descártalos primero para usarlos.", "Несохранённые изменения в редакторе модов или в биографии пилота не попадут в этот запуск. Чтобы они применились, сначала сохраните или отмените их.", "Alterações não salvas no Editor de mods ou no histórico de um piloto não entram nesta execução. Salve-as ou descarte-as antes para usá-las.", "Οι μη αποθηκευμένες αλλαγές στον Επεξεργαστή mod ή στο ιστορικό ενός πιλότου δεν περιλαμβάνονται σε αυτή την εκτέλεση. Αποθηκεύστε ή απορρίψτε τις πρώτα.",
-        "Ungespeicherte Änderungen im Mod-Editor oder am Hintergrund eines Piloten sind in diesem Lauf nicht enthalten. Speichere oder verwirf sie zuerst.", "Les modifications non enregistrées dans l'éditeur de mods ou l'histoire d'un pilote ne sont pas prises en compte. Enregistrez-les ou annulez-les d'abord.", "Les modifications non enregistrées dans l'éditeur de mods ou l'histoire d'un pilote ne sont pas prises en compte. Enregistrez-les ou annulez-les d'abord.", "Niezapisane zmiany w edytorze modów lub w tle postaci pilota nie zostaną użyte. Najpierw je zapisz lub odrzuć.", "Незбережені зміни в редакторі модів або в передісторії пілота не потраплять у цей запуск. Спершу збережіть або відкиньте їх.";
+    unsaved_launch_warning: "Unsaved changes in the Mod Editor or a pilot's settings are not included in this run. Save or discard them first to use them.", "未保存的模组编辑或驾驶员设置修改不会包含在本次游戏中。如果要让它们生效，请先保存或放弃修改。", "未儲存的模組編輯或駕駛員設定修改不會包含在本次遊戲中。如果要讓它們生效，請先儲存或捨棄修改。", "MODエディターやパイロット設定の未保存の変更は、今回の起動には反映されません。反映するには、先に保存するか変更を破棄してください。", "모드 편집기 또는 파일럿 설정의 저장하지 않은 변경 사항은 이번 실행에 포함되지 않습니다. 적용하려면 먼저 저장하거나 변경 사항을 버리세요.",
+        "Unsaved changes in the Mod Editor or a pilot's settings are not included in this run. Save or discard them first to use them.", "Unsaved changes in the Mod Editor or a pilot's settings are not included in this run. Save or discard them first to use them.", "Unsaved changes in the Mod Editor or a pilot's settings are not included in this run. Save or discard them first to use them.", "Unsaved changes in the Mod Editor or a pilot's settings are not included in this run. Save or discard them first to use them.",
+        "Unsaved changes in the Mod Editor or a pilot's settings are not included in this run. Save or discard them first to use them.", "Unsaved changes in the Mod Editor or a pilot's settings are not included in this run. Save or discard them first to use them.", "Unsaved changes in the Mod Editor or a pilot's settings are not included in this run. Save or discard them first to use them.", "Unsaved changes in the Mod Editor or a pilot's settings are not included in this run. Save or discard them first to use them.", "Unsaved changes in the Mod Editor or a pilot's settings are not included in this run. Save or discard them first to use them.";
     launch_anyway: "Launch anyway", "仍然启动", "仍然啟動", "このまま起動", "그대로 실행",
         "Iniciar igualmente", "Всё равно запустить", "Iniciar mesmo assim", "Εκκίνηση παρ' όλα αυτά",
         "Trotzdem starten", "Lancer quand même", "Démarrer quand même", "Uruchom mimo to", "Усе одно запустити";
@@ -696,18 +696,335 @@ fixed! {
     background_hint: "Who this pilot is and how they talk, for the game's AI chat.", "这位驾驶员是谁、说话方式如何，供游戏的 AI 聊天使用。", "這位駕駛員是誰、說話方式如何，供遊戲的 AI 聊天使用。", "このパイロットの人物像や話し方。ゲームのAIチャットで使われます。", "이 파일럿의 인물상과 말투로, 게임의 AI 채팅에 사용됩니다.",
         "Quién es este piloto y cómo habla, para el chat con IA del juego.", "Кто этот пилот и как он говорит — для ИИ-чата игры.", "Quem é este piloto e como fala, para o chat com IA do jogo.", "Ποιος είναι αυτός ο πιλότος και πώς μιλά, για τη συνομιλία AI του παιχνιδιού.",
         "Wer dieser Pilot ist und wie er spricht, für den KI-Chat des Spiels.", "Qui est ce pilote et comment il parle, pour le chat IA du jeu.", "Qui est ce pilote et comment il parle, pour le chat IA du jeu.", "Kim jest ten pilot i jak mówi – dla czatu SI w grze.", "Хто цей пілот і як він говорить — для ШІ-чату гри.";
+
+    // A custom pilot's flying and fighting style.
+    fighting_style: "FIGHTING STYLE", "战斗风格", "戰鬥風格", "戦闘スタイル", "전투 스타일",
+        "FIGHTING STYLE", "FIGHTING STYLE", "FIGHTING STYLE", "FIGHTING STYLE",
+        "FIGHTING STYLE", "FIGHTING STYLE", "FIGHTING STYLE", "FIGHTING STYLE", "FIGHTING STYLE";
+    pilot_style_applies: "Applies to the recruit this pilot replaces. In multiplayer, the host's file decides.", "适用于此驾驶员所替换的新兵。多人游戏中以房主的文件为准。", "適用於此駕駛員所取代的新兵。多人遊戲中以房主的檔案為準。", "このパイロットが置き換える新兵に適用されます。マルチプレイではホストのファイルが優先されます。", "이 파일럿이 대체하는 신병에게 적용됩니다. 멀티플레이에서는 호스트의 파일을 따릅니다.",
+        "Applies to the recruit this pilot replaces. In multiplayer, the host's file decides.", "Applies to the recruit this pilot replaces. In multiplayer, the host's file decides.", "Applies to the recruit this pilot replaces. In multiplayer, the host's file decides.", "Applies to the recruit this pilot replaces. In multiplayer, the host's file decides.",
+        "Applies to the recruit this pilot replaces. In multiplayer, the host's file decides.", "Applies to the recruit this pilot replaces. In multiplayer, the host's file decides.", "Applies to the recruit this pilot replaces. In multiplayer, the host's file decides.", "Applies to the recruit this pilot replaces. In multiplayer, the host's file decides.", "Applies to the recruit this pilot replaces. In multiplayer, the host's file decides.";
+    pilot_name: "Name", "名称", "名稱", "名前", "이름",
+        "Name", "Name", "Name", "Name",
+        "Name", "Name", "Name", "Name", "Name";
+    pilot_height: "Height", "身高", "身高", "身長", "키",
+        "Height", "Height", "Height", "Height",
+        "Height", "Height", "Height", "Height", "Height";
+    fights_at: "Fights at", "交战距离", "交戰距離", "戦う距離", "교전 거리",
+        "Fights at", "Fights at", "Fights at", "Fights at",
+        "Fights at", "Fights at", "Fights at", "Fights at", "Fights at";
+    range_class: "Class", "按职级", "依職級", "クラス準拠", "등급 기본",
+        "Class", "Class", "Class", "Class",
+        "Class", "Class", "Class", "Class", "Class";
+    range_close: "Close", "近距离", "近距離", "近距離", "근거리",
+        "Close", "Close", "Close", "Close",
+        "Close", "Close", "Close", "Close", "Close";
+    range_mid: "Mid", "中距离", "中距離", "中距離", "중거리",
+        "Mid", "Mid", "Mid", "Mid",
+        "Mid", "Mid", "Mid", "Mid", "Mid";
+    range_long: "Long", "远距离", "遠距離", "遠距離", "원거리",
+        "Long", "Long", "Long", "Long",
+        "Long", "Long", "Long", "Long", "Long";
+    takes_up_sword: "Takes up the sword", "拔刀几率", "拔刀機率", "剣を抜く確率", "검을 뽑을 확률",
+        "Takes up the sword", "Takes up the sword", "Takes up the sword", "Takes up the sword",
+        "Takes up the sword", "Takes up the sword", "Takes up the sword", "Takes up the sword", "Takes up the sword";
+    class_default: "Class default", "职级默认", "職級預設", "クラスの既定値", "등급 기본값",
+        "Class default", "Class default", "Class default", "Class default",
+        "Class default", "Class default", "Class default", "Class default", "Class default";
+    leave_to_class: "Leave this to the pilot's class", "交给驾驶员职级决定", "交給駕駛員職級決定", "パイロットのクラスに任せます", "파일럿 등급에 맡깁니다",
+        "Leave this to the pilot's class", "Leave this to the pilot's class", "Leave this to the pilot's class", "Leave this to the pilot's class",
+        "Leave this to the pilot's class", "Leave this to the pilot's class", "Leave this to the pilot's class", "Leave this to the pilot's class", "Leave this to the pilot's class";
+    advanced: "Advanced", "高级", "進階", "詳細設定", "고급",
+        "Advanced", "Advanced", "Advanced", "Advanced",
+        "Advanced", "Advanced", "Advanced", "Advanced", "Advanced";
+    flying_and_shooting: "Flying and shooting", "飞行与射击", "飛行與射擊", "飛行と射撃", "비행과 사격",
+        "Flying and shooting", "Flying and shooting", "Flying and shooting", "Flying and shooting",
+        "Flying and shooting", "Flying and shooting", "Flying and shooting", "Flying and shooting", "Flying and shooting";
+    sword_values: "Sword", "剑术", "劍術", "剣", "검술",
+        "Sword", "Sword", "Sword", "Sword",
+        "Sword", "Sword", "Sword", "Sword", "Sword";
+    lower_is_better: "Lower is better", "越低越好", "越低越好", "低いほど良い", "낮을수록 좋음",
+        "Lower is better", "Lower is better", "Lower is better", "Lower is better",
+        "Lower is better", "Lower is better", "Lower is better", "Lower is better", "Lower is better";
+    higher_is_better: "Higher is better", "越高越好", "越高越好", "高いほど良い", "높을수록 좋음",
+        "Higher is better", "Higher is better", "Higher is better", "Higher is better",
+        "Higher is better", "Higher is better", "Higher is better", "Higher is better", "Higher is better";
+    span_shortest: "Shortest", "最短", "最短", "最短", "최단",
+        "Shortest", "Shortest", "Shortest", "Shortest",
+        "Shortest", "Shortest", "Shortest", "Shortest", "Shortest";
+    span_longest: "Longest", "最长", "最長", "最長", "최장",
+        "Longest", "Longest", "Longest", "Longest",
+        "Longest", "Longest", "Longest", "Longest", "Longest";
+    ai_react: "Reaction time", "反应时间", "反應時間", "反応時間", "반응 시간",
+        "Reaction time", "Reaction time", "Reaction time", "Reaction time",
+        "Reaction time", "Reaction time", "Reaction time", "Reaction time", "Reaction time";
+    ai_react_help: "Multiplies its reaction times: firing on a new target, reading a charge, raising the shield.", "反应时间的倍率：向新目标开火、识破冲锋、举盾。", "反應時間的倍率：向新目標開火、看破衝鋒、舉盾。", "反応時間の倍率です。新しい目標への射撃、突撃の察知、盾を構える動作に効きます。", "반응 시간 배율입니다. 새 목표 사격, 돌진 간파, 방패 들기에 적용됩니다.",
+        "Multiplies its reaction times: firing on a new target, reading a charge, raising the shield.", "Multiplies its reaction times: firing on a new target, reading a charge, raising the shield.", "Multiplies its reaction times: firing on a new target, reading a charge, raising the shield.", "Multiplies its reaction times: firing on a new target, reading a charge, raising the shield.",
+        "Multiplies its reaction times: firing on a new target, reading a charge, raising the shield.", "Multiplies its reaction times: firing on a new target, reading a charge, raising the shield.", "Multiplies its reaction times: firing on a new target, reading a charge, raising the shield.", "Multiplies its reaction times: firing on a new target, reading a charge, raising the shield.", "Multiplies its reaction times: firing on a new target, reading a charge, raising the shield.";
+    ai_aim_turn: "Aim speed", "瞄准速度", "瞄準速度", "照準速度", "조준 속도",
+        "Aim speed", "Aim speed", "Aim speed", "Aim speed",
+        "Aim speed", "Aim speed", "Aim speed", "Aim speed", "Aim speed";
+    ai_aim_turn_help: "Multiplies how fast its aim swings onto a target (110 degrees a second at 1).", "瞄准转向目标的速度倍率（1 时为每秒 110 度）。", "瞄準轉向目標的速度倍率（1 時為每秒 110 度）。", "照準が目標へ向く速さの倍率です（1 で毎秒 110 度）。", "조준이 목표로 돌아가는 속도 배율입니다(1일 때 초당 110도).",
+        "Multiplies how fast its aim swings onto a target (110 degrees a second at 1).", "Multiplies how fast its aim swings onto a target (110 degrees a second at 1).", "Multiplies how fast its aim swings onto a target (110 degrees a second at 1).", "Multiplies how fast its aim swings onto a target (110 degrees a second at 1).",
+        "Multiplies how fast its aim swings onto a target (110 degrees a second at 1).", "Multiplies how fast its aim swings onto a target (110 degrees a second at 1).", "Multiplies how fast its aim swings onto a target (110 degrees a second at 1).", "Multiplies how fast its aim swings onto a target (110 degrees a second at 1).", "Multiplies how fast its aim swings onto a target (110 degrees a second at 1).";
+    ai_wobble: "Aim tremor", "瞄准抖动", "瞄準晃動", "照準のぶれ", "조준 떨림",
+        "Aim tremor", "Aim tremor", "Aim tremor", "Aim tremor",
+        "Aim tremor", "Aim tremor", "Aim tremor", "Aim tremor", "Aim tremor";
+    ai_wobble_help: "Multiplies the aim's tremor (1.1 degrees at 1).", "瞄准抖动的倍率（1 时为 1.1 度）。", "瞄準晃動的倍率（1 時為 1.1 度）。", "照準の震えの倍率です（1 で 1.1 度）。", "조준 떨림 배율입니다(1일 때 1.1도).",
+        "Multiplies the aim's tremor (1.1 degrees at 1).", "Multiplies the aim's tremor (1.1 degrees at 1).", "Multiplies the aim's tremor (1.1 degrees at 1).", "Multiplies the aim's tremor (1.1 degrees at 1).",
+        "Multiplies the aim's tremor (1.1 degrees at 1).", "Multiplies the aim's tremor (1.1 degrees at 1).", "Multiplies the aim's tremor (1.1 degrees at 1).", "Multiplies the aim's tremor (1.1 degrees at 1).", "Multiplies the aim's tremor (1.1 degrees at 1).";
+    ai_spread: "Extra spread", "额外散布", "額外散布", "追加の拡散", "추가 탄퍼짐",
+        "Extra spread", "Extra spread", "Extra spread", "Extra spread",
+        "Extra spread", "Extra spread", "Extra spread", "Extra spread", "Extra spread";
+    ai_spread_help: "Extra spread on every shot, in radians, on top of the gun's own.", "每次射击在枪械自身之外增加的散布（弧度）。", "每次射擊在槍械本身之外增加的散布（弧度）。", "銃本来の拡散に加えて、1発ごとに足される拡散（ラジアン）です。", "총 자체의 탄퍼짐에 더해 매 발에 추가되는 탄퍼짐(라디안)입니다.",
+        "Extra spread on every shot, in radians, on top of the gun's own.", "Extra spread on every shot, in radians, on top of the gun's own.", "Extra spread on every shot, in radians, on top of the gun's own.", "Extra spread on every shot, in radians, on top of the gun's own.",
+        "Extra spread on every shot, in radians, on top of the gun's own.", "Extra spread on every shot, in radians, on top of the gun's own.", "Extra spread on every shot, in radians, on top of the gun's own.", "Extra spread on every shot, in radians, on top of the gun's own.", "Extra spread on every shot, in radians, on top of the gun's own.";
+    ai_lead_err: "Lead error", "提前量误差", "前置量誤差", "偏差射撃の誤差", "예측 사격 오차",
+        "Lead error", "Lead error", "Lead error", "Lead error",
+        "Lead error", "Lead error", "Lead error", "Lead error", "Lead error";
+    ai_lead_err_help: "A per-target aim error, in radians: leading a target badly.", "每个目标的瞄准误差（弧度）：提前量打得差。", "每個目標的瞄準誤差（弧度）：前置量抓得差。", "目標ごとの照準誤差（ラジアン）です。偏差射撃が下手になります。", "목표마다 생기는 조준 오차(라디안)로, 예측 사격이 서툴러집니다.",
+        "A per-target aim error, in radians: leading a target badly.", "A per-target aim error, in radians: leading a target badly.", "A per-target aim error, in radians: leading a target badly.", "A per-target aim error, in radians: leading a target badly.",
+        "A per-target aim error, in radians: leading a target badly.", "A per-target aim error, in radians: leading a target badly.", "A per-target aim error, in radians: leading a target badly.", "A per-target aim error, in radians: leading a target badly.", "A per-target aim error, in radians: leading a target badly.";
+    ai_fire_cone: "Fire cone", "开火角度", "開火角度", "射撃許容角", "사격 허용각",
+        "Fire cone", "Fire cone", "Fire cone", "Fire cone",
+        "Fire cone", "Fire cone", "Fire cone", "Fire cone", "Fire cone";
+    ai_fire_cone_help: "Degrees its aim may be off the target before it fires. Lower wastes fewer rounds.", "开火时瞄准允许偏离目标的角度。越低浪费弹药越少。", "開火時瞄準容許偏離目標的角度。越低浪費彈藥越少。", "照準が目標からこの角度以内なら撃ちます。小さいほど無駄弾が減ります。", "조준이 목표에서 이 각도 안이면 발사합니다. 낮을수록 낭비되는 탄이 적습니다.",
+        "Degrees its aim may be off the target before it fires. Lower wastes fewer rounds.", "Degrees its aim may be off the target before it fires. Lower wastes fewer rounds.", "Degrees its aim may be off the target before it fires. Lower wastes fewer rounds.", "Degrees its aim may be off the target before it fires. Lower wastes fewer rounds.",
+        "Degrees its aim may be off the target before it fires. Lower wastes fewer rounds.", "Degrees its aim may be off the target before it fires. Lower wastes fewer rounds.", "Degrees its aim may be off the target before it fires. Lower wastes fewer rounds.", "Degrees its aim may be off the target before it fires. Lower wastes fewer rounds.", "Degrees its aim may be off the target before it fires. Lower wastes fewer rounds.";
+    ai_poor_pick: "Poor target pick", "误选目标", "誤選目標", "目標の選び損ね", "목표 선정 실수",
+        "Poor target pick", "Poor target pick", "Poor target pick", "Poor target pick",
+        "Poor target pick", "Poor target pick", "Poor target pick", "Poor target pick", "Poor target pick";
+    ai_poor_pick_help: "Chance a new target is just whatever is nearby, not the best one.", "新目标只是附近任意一个而非最佳目标的几率。", "新目標只是附近任意一個而非最佳目標的機率。", "最適な目標ではなく、近くのものを適当に狙う確率です。", "가장 좋은 목표가 아니라 근처의 아무 목표나 고를 확률입니다.",
+        "Chance a new target is just whatever is nearby, not the best one.", "Chance a new target is just whatever is nearby, not the best one.", "Chance a new target is just whatever is nearby, not the best one.", "Chance a new target is just whatever is nearby, not the best one.",
+        "Chance a new target is just whatever is nearby, not the best one.", "Chance a new target is just whatever is nearby, not the best one.", "Chance a new target is just whatever is nearby, not the best one.", "Chance a new target is just whatever is nearby, not the best one.", "Chance a new target is just whatever is nearby, not the best one.";
+    ai_steer: "Formation pull", "编队归位", "編隊歸位", "編隊への復帰力", "편대 복귀력",
+        "Formation pull", "Formation pull", "Formation pull", "Formation pull",
+        "Formation pull", "Formation pull", "Formation pull", "Formation pull", "Formation pull";
+    ai_steer_help: "Multiplies the pull back to its place in formation.", "返回编队位置的力度倍率。", "返回編隊位置的力度倍率。", "編隊の定位置へ戻る力の倍率です。", "편대 내 자기 위치로 돌아가는 힘의 배율입니다.",
+        "Multiplies the pull back to its place in formation.", "Multiplies the pull back to its place in formation.", "Multiplies the pull back to its place in formation.", "Multiplies the pull back to its place in formation.",
+        "Multiplies the pull back to its place in formation.", "Multiplies the pull back to its place in formation.", "Multiplies the pull back to its place in formation.", "Multiplies the pull back to its place in formation.", "Multiplies the pull back to its place in formation.";
+    ai_damp: "Formation damping", "编队阻尼", "編隊阻尼", "編隊の減衰", "편대 감쇠",
+        "Formation damping", "Formation damping", "Formation damping", "Formation damping",
+        "Formation damping", "Formation damping", "Formation damping", "Formation damping", "Formation damping";
+    ai_damp_help: "Multiplies formation damping: under 1 it overshoots its place.", "编队阻尼倍率：低于 1 会冲过自己的位置。", "編隊阻尼倍率：低於 1 會衝過自己的位置。", "編隊の減衰の倍率です。1 未満では定位置を行き過ぎます。", "편대 감쇠 배율입니다. 1 미만이면 자기 위치를 지나칩니다.",
+        "Multiplies formation damping: under 1 it overshoots its place.", "Multiplies formation damping: under 1 it overshoots its place.", "Multiplies formation damping: under 1 it overshoots its place.", "Multiplies formation damping: under 1 it overshoots its place.",
+        "Multiplies formation damping: under 1 it overshoots its place.", "Multiplies formation damping: under 1 it overshoots its place.", "Multiplies formation damping: under 1 it overshoots its place.", "Multiplies formation damping: under 1 it overshoots its place.", "Multiplies formation damping: under 1 it overshoots its place.";
+    ai_drift: "Wander", "游移", "游移", "ふらつき", "배회",
+        "Wander", "Wander", "Wander", "Wander",
+        "Wander", "Wander", "Wander", "Wander", "Wander";
+    ai_drift_help: "Multiplies its wander round its place, and how far it strays from its fight spot.", "在自身位置周围游移以及偏离交战点距离的倍率。", "在自身位置周圍游移以及偏離交戰點距離的倍率。", "定位置まわりのふらつきと、戦闘位置から離れる距離の倍率です。", "제자리 주변의 배회와 전투 위치에서 벗어나는 거리의 배율입니다.",
+        "Multiplies its wander round its place, and how far it strays from its fight spot.", "Multiplies its wander round its place, and how far it strays from its fight spot.", "Multiplies its wander round its place, and how far it strays from its fight spot.", "Multiplies its wander round its place, and how far it strays from its fight spot.",
+        "Multiplies its wander round its place, and how far it strays from its fight spot.", "Multiplies its wander round its place, and how far it strays from its fight spot.", "Multiplies its wander round its place, and how far it strays from its fight spot.", "Multiplies its wander round its place, and how far it strays from its fight spot.", "Multiplies its wander round its place, and how far it strays from its fight spot.";
+    ai_fight_accel: "Combat acceleration", "交战加速度", "交戰加速度", "戦闘中の加速", "전투 가속",
+        "Combat acceleration", "Combat acceleration", "Combat acceleration", "Combat acceleration",
+        "Combat acceleration", "Combat acceleration", "Combat acceleration", "Combat acceleration", "Combat acceleration";
+    ai_fight_accel_help: "Multiplies its acceleration moving about the fight.", "战斗中移动加速度的倍率。", "戰鬥中移動加速度的倍率。", "戦闘中に動き回る際の加速度の倍率です。", "전투 중 이동 가속도 배율입니다.",
+        "Multiplies its acceleration moving about the fight.", "Multiplies its acceleration moving about the fight.", "Multiplies its acceleration moving about the fight.", "Multiplies its acceleration moving about the fight.",
+        "Multiplies its acceleration moving about the fight.", "Multiplies its acceleration moving about the fight.", "Multiplies its acceleration moving about the fight.", "Multiplies its acceleration moving about the fight.", "Multiplies its acceleration moving about the fight.";
+    ai_order_lag: "Order lag", "跟令延迟", "跟令延遲", "指示への遅れ", "지시 지연",
+        "Order lag", "Order lag", "Order lag", "Order lag",
+        "Order lag", "Order lag", "Order lag", "Order lag", "Order lag";
+    ai_order_lag_help: "Seconds before it follows the lead's change of movement mode.", "长机切换移动模式后，跟随前的延迟秒数。", "長機切換移動模式後，跟隨前的延遲秒數。", "隊長が移動モードを変えてから従うまでの秒数です。", "편대장이 이동 모드를 바꾼 뒤 따르기까지 걸리는 시간(초)입니다.",
+        "Seconds before it follows the lead's change of movement mode.", "Seconds before it follows the lead's change of movement mode.", "Seconds before it follows the lead's change of movement mode.", "Seconds before it follows the lead's change of movement mode.",
+        "Seconds before it follows the lead's change of movement mode.", "Seconds before it follows the lead's change of movement mode.", "Seconds before it follows the lead's change of movement mode.", "Seconds before it follows the lead's change of movement mode.", "Seconds before it follows the lead's change of movement mode.";
+    ai_hesitate: "Hesitation", "迟疑", "遲疑", "ためらい", "망설임",
+        "Hesitation", "Hesitation", "Hesitation", "Hesitation",
+        "Hesitation", "Hesitation", "Hesitation", "Hesitation", "Hesitation";
+    ai_hesitate_help: "Chance a second, while fighting, of a muddled 0.6-1.6 s stall.", "战斗中每秒发生 0.6-1.6 秒慌乱停滞的几率。", "戰鬥中每秒發生 0.6-1.6 秒慌亂停滯的機率。", "戦闘中、毎秒この確率で 0.6-1.6 秒まごつきます。", "전투 중 초당 이 확률로 0.6-1.6초 동안 허둥댑니다.",
+        "Chance a second, while fighting, of a muddled 0.6-1.6 s stall.", "Chance a second, while fighting, of a muddled 0.6-1.6 s stall.", "Chance a second, while fighting, of a muddled 0.6-1.6 s stall.", "Chance a second, while fighting, of a muddled 0.6-1.6 s stall.",
+        "Chance a second, while fighting, of a muddled 0.6-1.6 s stall.", "Chance a second, while fighting, of a muddled 0.6-1.6 s stall.", "Chance a second, while fighting, of a muddled 0.6-1.6 s stall.", "Chance a second, while fighting, of a muddled 0.6-1.6 s stall.", "Chance a second, while fighting, of a muddled 0.6-1.6 s stall.";
+    ai_freeze: "Grappler freeze", "抓击级面前僵直", "抓擊級面前僵直", "要撃級への硬直", "요격급 앞 경직",
+        "Grappler freeze", "Grappler freeze", "Grappler freeze", "Grappler freeze",
+        "Grappler freeze", "Grappler freeze", "Grappler freeze", "Grappler freeze", "Grappler freeze";
+    ai_freeze_help: "The same stall chance while a Grappler-class is near its target.", "目标附近有要击级时发生同样停滞的几率。", "目標附近有要擊級時發生同樣停滯的機率。", "目標の近くに要撃級がいるときの硬直確率です。", "목표 근처에 요격급이 있을 때 같은 경직이 일어날 확률입니다.",
+        "The same stall chance while a Grappler-class is near its target.", "The same stall chance while a Grappler-class is near its target.", "The same stall chance while a Grappler-class is near its target.", "The same stall chance while a Grappler-class is near its target.",
+        "The same stall chance while a Grappler-class is near its target.", "The same stall chance while a Grappler-class is near its target.", "The same stall chance while a Grappler-class is near its target.", "The same stall chance while a Grappler-class is near its target.", "The same stall chance while a Grappler-class is near its target.";
+    ai_fidget: "Weaving", "蛇行机动", "蛇行機動", "蛇行", "위빙",
+        "Weaving", "Weaving", "Weaving", "Weaving",
+        "Weaving", "Weaving", "Weaving", "Weaving", "Weaving";
+    ai_fidget_help: "Multiplies the weave round its flank spot (scripted story pilots only). Style, not skill.", "围绕侧翼位置蛇行的倍率（仅限剧情脚本驾驶员）。属于风格，并非技术。", "圍繞側翼位置蛇行的倍率（僅限劇情腳本駕駛員）。屬於風格，並非技術。", "側面位置まわりの蛇行の倍率です（ストーリーの脚本パイロットのみ）。腕ではなく癖です。", "측면 위치 주변의 위빙 배율입니다(스토리 연출 파일럿만 해당). 실력이 아닌 스타일입니다.",
+        "Multiplies the weave round its flank spot (scripted story pilots only). Style, not skill.", "Multiplies the weave round its flank spot (scripted story pilots only). Style, not skill.", "Multiplies the weave round its flank spot (scripted story pilots only). Style, not skill.", "Multiplies the weave round its flank spot (scripted story pilots only). Style, not skill.",
+        "Multiplies the weave round its flank spot (scripted story pilots only). Style, not skill.", "Multiplies the weave round its flank spot (scripted story pilots only). Style, not skill.", "Multiplies the weave round its flank spot (scripted story pilots only). Style, not skill.", "Multiplies the weave round its flank spot (scripted story pilots only). Style, not skill.", "Multiplies the weave round its flank spot (scripted story pilots only). Style, not skill.";
+    ai_dash: "Charge dodge", "闪避冲锋", "閃避衝鋒", "突撃回避", "돌진 회피",
+        "Charge dodge", "Charge dodge", "Charge dodge", "Charge dodge",
+        "Charge dodge", "Charge dodge", "Charge dodge", "Charge dodge", "Charge dodge";
+    ai_dash_help: "Chance it dashes out of a Destroyer-class charge it has read.", "识破突击级冲锋后冲刺躲开的几率。", "看破突擊級衝鋒後衝刺躲開的機率。", "察知した突撃級の突撃をダッシュで避ける確率です。", "간파한 돌격급 돌진을 대시로 피할 확률입니다.",
+        "Chance it dashes out of a Destroyer-class charge it has read.", "Chance it dashes out of a Destroyer-class charge it has read.", "Chance it dashes out of a Destroyer-class charge it has read.", "Chance it dashes out of a Destroyer-class charge it has read.",
+        "Chance it dashes out of a Destroyer-class charge it has read.", "Chance it dashes out of a Destroyer-class charge it has read.", "Chance it dashes out of a Destroyer-class charge it has read.", "Chance it dashes out of a Destroyer-class charge it has read.", "Chance it dashes out of a Destroyer-class charge it has read.";
+    ai_qd_chain: "Dash chain", "连续瞬冲", "連續瞬衝", "クイックダッシュ連続数", "퀵 대시 연속",
+        "Dash chain", "Dash chain", "Dash chain", "Dash chain",
+        "Dash chain", "Dash chain", "Dash chain", "Dash chain", "Dash chain";
+    ai_qd_chain_help: "Quick dashes chained in one evasion.", "一次回避中连续发动的快速冲刺次数。", "一次迴避中連續發動的快速衝刺次數。", "1回の回避でつなぐクイックダッシュの数です。", "한 번의 회피에서 이어서 쓰는 퀵 대시 횟수입니다.",
+        "Quick dashes chained in one evasion.", "Quick dashes chained in one evasion.", "Quick dashes chained in one evasion.", "Quick dashes chained in one evasion.",
+        "Quick dashes chained in one evasion.", "Quick dashes chained in one evasion.", "Quick dashes chained in one evasion.", "Quick dashes chained in one evasion.", "Quick dashes chained in one evasion.";
+    ai_qd_combat: "Combat dashes", "战斗侧冲", "戰鬥側衝", "戦闘中の横ダッシュ", "전투 측면 대시",
+        "Combat dashes", "Combat dashes", "Combat dashes", "Combat dashes",
+        "Combat dashes", "Combat dashes", "Combat dashes", "Combat dashes", "Combat dashes";
+    ai_qd_combat_help: "Sideways quick-dashes a second with BETA within 110 m. Each costs propellant.", "BETA 在 110 米内时每秒的侧向快速冲刺次数。每次消耗推进剂。", "BETA 在 110 公尺內時每秒的側向快速衝刺次數。每次消耗推進劑。", "110 m 以内に BETA がいるときの毎秒の横クイックダッシュ回数です。推進剤を消費します。", "110m 안에 BETA가 있을 때 초당 측면 퀵 대시 횟수입니다. 추진제를 소모합니다.",
+        "Sideways quick-dashes a second with BETA within 110 m. Each costs propellant.", "Sideways quick-dashes a second with BETA within 110 m. Each costs propellant.", "Sideways quick-dashes a second with BETA within 110 m. Each costs propellant.", "Sideways quick-dashes a second with BETA within 110 m. Each costs propellant.",
+        "Sideways quick-dashes a second with BETA within 110 m. Each costs propellant.", "Sideways quick-dashes a second with BETA within 110 m. Each costs propellant.", "Sideways quick-dashes a second with BETA within 110 m. Each costs propellant.", "Sideways quick-dashes a second with BETA within 110 m. Each costs propellant.", "Sideways quick-dashes a second with BETA within 110 m. Each costs propellant.";
+    ai_jink: "Slam dodge", "闪避重击", "閃避重擊", "叩きつけ回避", "내려치기 회피",
+        "Slam dodge", "Slam dodge", "Slam dodge", "Slam dodge",
+        "Slam dodge", "Slam dodge", "Slam dodge", "Slam dodge", "Slam dodge";
+    ai_jink_help: "Multiplies its chance of reading a Grappler-class slam and jinking clear.", "识破要击级砸击并闪开的几率倍率。", "看破要擊級砸擊並閃開的機率倍率。", "要撃級の叩きつけを読んで避ける確率の倍率です。", "요격급의 내려치기를 읽고 피할 확률의 배율입니다.",
+        "Multiplies its chance of reading a Grappler-class slam and jinking clear.", "Multiplies its chance of reading a Grappler-class slam and jinking clear.", "Multiplies its chance of reading a Grappler-class slam and jinking clear.", "Multiplies its chance of reading a Grappler-class slam and jinking clear.",
+        "Multiplies its chance of reading a Grappler-class slam and jinking clear.", "Multiplies its chance of reading a Grappler-class slam and jinking clear.", "Multiplies its chance of reading a Grappler-class slam and jinking clear.", "Multiplies its chance of reading a Grappler-class slam and jinking clear.", "Multiplies its chance of reading a Grappler-class slam and jinking clear.";
+    ai_chaff_at: "Chaff delay", "箔条时机", "干擾絲時機", "チャフの遅れ", "채프 지연",
+        "Chaff delay", "Chaff delay", "Chaff delay", "Chaff delay",
+        "Chaff delay", "Chaff delay", "Chaff delay", "Chaff delay", "Chaff delay";
+    ai_chaff_at_help: "Seconds a Laser-class charges on it before it fires chaff.", "被光线级蓄能瞄准后，发射箔条前经过的秒数。", "被光線級蓄能瞄準後，發射干擾絲前經過的秒數。", "光線級の照射準備を受けてからチャフを撒くまでの秒数です。", "광선급이 조준 충전을 시작한 뒤 채프를 쏘기까지의 시간(초)입니다.",
+        "Seconds a Laser-class charges on it before it fires chaff.", "Seconds a Laser-class charges on it before it fires chaff.", "Seconds a Laser-class charges on it before it fires chaff.", "Seconds a Laser-class charges on it before it fires chaff.",
+        "Seconds a Laser-class charges on it before it fires chaff.", "Seconds a Laser-class charges on it before it fires chaff.", "Seconds a Laser-class charges on it before it fires chaff.", "Seconds a Laser-class charges on it before it fires chaff.", "Seconds a Laser-class charges on it before it fires chaff.";
+    ai_flank: "Flanking", "侧翼进攻", "側翼進攻", "側面攻撃", "측면 공격",
+        "Flanking", "Flanking", "Flanking", "Flanking",
+        "Flanking", "Flanking", "Flanking", "Flanking", "Flanking";
+    ai_flank_help: "Aggressive flanking: its spot wider and further forward (scripted story pilots only). Higher is bolder.", "积极侧翼进攻：站位更宽更靠前（仅限剧情脚本驾驶员）。越高越大胆。", "積極側翼進攻：站位更寬更靠前（僅限劇情腳本駕駛員）。越高越大膽。", "積極的な回り込みで、位置がより広く前になります（ストーリーの脚本パイロットのみ）。高いほど大胆です。", "적극적인 측면 공격으로 위치가 더 넓고 앞쪽이 됩니다(스토리 연출 파일럿만 해당). 높을수록 대담합니다.",
+        "Aggressive flanking: its spot wider and further forward (scripted story pilots only). Higher is bolder.", "Aggressive flanking: its spot wider and further forward (scripted story pilots only). Higher is bolder.", "Aggressive flanking: its spot wider and further forward (scripted story pilots only). Higher is bolder.", "Aggressive flanking: its spot wider and further forward (scripted story pilots only). Higher is bolder.",
+        "Aggressive flanking: its spot wider and further forward (scripted story pilots only). Higher is bolder.", "Aggressive flanking: its spot wider and further forward (scripted story pilots only). Higher is bolder.", "Aggressive flanking: its spot wider and further forward (scripted story pilots only). Higher is bolder.", "Aggressive flanking: its spot wider and further forward (scripted story pilots only). Higher is bolder.", "Aggressive flanking: its spot wider and further forward (scripted story pilots only). Higher is bolder.";
+    ai_shake: "Shake-off interval", "甩脱间隔", "甩脫間隔", "振り払いの間隔", "떨쳐내기 간격",
+        "Shake-off interval", "Shake-off interval", "Shake-off interval", "Shake-off interval",
+        "Shake-off interval", "Shake-off interval", "Shake-off interval", "Shake-off interval", "Shake-off interval";
+    ai_shake_help: "Multiplies the time between the dodges that shake off clinging Tank-class.", "甩掉缠身战车级的闪避动作间隔倍率。", "甩掉纏身戰車級的閃避動作間隔倍率。", "取り付いた戦車級を振り払う回避の間隔の倍率です。", "달라붙은 전차급을 떨쳐내는 회피 동작 사이 시간의 배율입니다.",
+        "Multiplies the time between the dodges that shake off clinging Tank-class.", "Multiplies the time between the dodges that shake off clinging Tank-class.", "Multiplies the time between the dodges that shake off clinging Tank-class.", "Multiplies the time between the dodges that shake off clinging Tank-class.",
+        "Multiplies the time between the dodges that shake off clinging Tank-class.", "Multiplies the time between the dodges that shake off clinging Tank-class.", "Multiplies the time between the dodges that shake off clinging Tank-class.", "Multiplies the time between the dodges that shake off clinging Tank-class.", "Multiplies the time between the dodges that shake off clinging Tank-class.";
+    ai_guard: "Covering fire", "掩护射击", "掩護射擊", "援護射撃", "엄호 사격",
+        "Covering fire", "Covering fire", "Covering fire", "Covering fire",
+        "Covering fire", "Covering fire", "Covering fire", "Covering fire", "Covering fire";
+    ai_guard_help: "Shots a second it spends shooting Tank-class off a flight mate they cling to.", "每秒用于射掉缠住队友的战车级的射击次数。", "每秒用於射掉纏住隊友的戰車級的射擊次數。", "僚機に取り付いた戦車級を撃ち落とすための毎秒の射撃数です。", "아군에게 달라붙은 전차급을 떼어내기 위한 초당 사격 수입니다.",
+        "Shots a second it spends shooting Tank-class off a flight mate they cling to.", "Shots a second it spends shooting Tank-class off a flight mate they cling to.", "Shots a second it spends shooting Tank-class off a flight mate they cling to.", "Shots a second it spends shooting Tank-class off a flight mate they cling to.",
+        "Shots a second it spends shooting Tank-class off a flight mate they cling to.", "Shots a second it spends shooting Tank-class off a flight mate they cling to.", "Shots a second it spends shooting Tank-class off a flight mate they cling to.", "Shots a second it spends shooting Tank-class off a flight mate they cling to.", "Shots a second it spends shooting Tank-class off a flight mate they cling to.";
+    ai_hd: "Hard dash skill", "强力冲刺技巧", "強力衝刺技巧", "ハードダッシュの巧さ", "하드 대시 숙련",
+        "Hard dash skill", "Hard dash skill", "Hard dash skill", "Hard dash skill",
+        "Hard dash skill", "Hard dash skill", "Hard dash skill", "Hard dash skill", "Hard dash skill";
+    ai_hd_help: "How well it uses the HARD DASH: at the right moments, with fuel kept back.", "运用 HARD DASH 的熟练度：时机恰当并保留燃料。", "運用 HARD DASH 的熟練度：時機恰當並保留燃料。", "HARD DASH の使いこなしです。好機に使い、燃料を残します。", "HARD DASH를 얼마나 잘 쓰는지입니다. 알맞은 때에 쓰고 연료를 남깁니다.",
+        "How well it uses the HARD DASH: at the right moments, with fuel kept back.", "How well it uses the HARD DASH: at the right moments, with fuel kept back.", "How well it uses the HARD DASH: at the right moments, with fuel kept back.", "How well it uses the HARD DASH: at the right moments, with fuel kept back.",
+        "How well it uses the HARD DASH: at the right moments, with fuel kept back.", "How well it uses the HARD DASH: at the right moments, with fuel kept back.", "How well it uses the HARD DASH: at the right moments, with fuel kept back.", "How well it uses the HARD DASH: at the right moments, with fuel kept back.", "How well it uses the HARD DASH: at the right moments, with fuel kept back.";
+    ai_reverse: "Reverse firing", "倒飞射击", "倒飛射擊", "後ろ向き射撃", "후진 사격",
+        "Reverse firing", "Reverse firing", "Reverse firing", "Reverse firing",
+        "Reverse firing", "Reverse firing", "Reverse firing", "Reverse firing", "Reverse firing";
+    ai_reverse_help: "Chance a look that, on a strike pass with BETA behind it, it turns and flies on backwards, firing.", "掠袭时 BETA 在身后，每次判断时转身倒飞射击的几率。", "掠襲時 BETA 在身後，每次判斷時轉身倒飛射擊的機率。", "一撃離脱で背後に BETA がいるとき、反転して後ろ向きに飛びながら撃つ確率です。", "타격 비행 중 뒤에 BETA가 있을 때 몸을 돌려 뒤로 날며 사격할 확률입니다.",
+        "Chance a look that, on a strike pass with BETA behind it, it turns and flies on backwards, firing.", "Chance a look that, on a strike pass with BETA behind it, it turns and flies on backwards, firing.", "Chance a look that, on a strike pass with BETA behind it, it turns and flies on backwards, firing.", "Chance a look that, on a strike pass with BETA behind it, it turns and flies on backwards, firing.",
+        "Chance a look that, on a strike pass with BETA behind it, it turns and flies on backwards, firing.", "Chance a look that, on a strike pass with BETA behind it, it turns and flies on backwards, firing.", "Chance a look that, on a strike pass with BETA behind it, it turns and flies on backwards, firing.", "Chance a look that, on a strike pass with BETA behind it, it turns and flies on backwards, firing.", "Chance a look that, on a strike pass with BETA behind it, it turns and flies on backwards, firing.";
+    ai_blind: "Blind turn", "盲目转身", "盲目轉身", "確認なしの反転", "무확인 선회",
+        "Blind turn", "Blind turn", "Blind turn", "Blind turn",
+        "Blind turn", "Blind turn", "Blind turn", "Blind turn", "Blind turn";
+    ai_blind_help: "Chance it turns round without checking what's ahead.", "不确认前方情况就转身的几率。", "不確認前方情況就轉身的機率。", "前方を確かめずに反転する確率です。", "앞을 확인하지 않고 돌아설 확률입니다.",
+        "Chance it turns round without checking what's ahead.", "Chance it turns round without checking what's ahead.", "Chance it turns round without checking what's ahead.", "Chance it turns round without checking what's ahead.",
+        "Chance it turns round without checking what's ahead.", "Chance it turns round without checking what's ahead.", "Chance it turns round without checking what's ahead.", "Chance it turns round without checking what's ahead.", "Chance it turns round without checking what's ahead.";
+    ai_read: "Read delay", "应对延迟", "應對延遲", "見切りの遅れ", "대응 지연",
+        "Read delay", "Read delay", "Read delay", "Read delay",
+        "Read delay", "Read delay", "Read delay", "Read delay", "Read delay";
+    ai_read_help: "Seconds to act on a blow it has read. Also how soon it sees an opening and takes up the blade.", "识破攻击后做出反应的秒数。也决定发现破绽和拔刀的快慢。", "看破攻擊後做出反應的秒數。也決定發現破綻和拔刀的快慢。", "読んだ一撃に対応するまでの秒数です。隙を見つけて剣を抜く速さにも効きます。", "읽은 공격에 대응하기까지의 시간(초)입니다. 빈틈을 보고 검을 뽑는 속도에도 영향을 줍니다.",
+        "Seconds to act on a blow it has read. Also how soon it sees an opening and takes up the blade.", "Seconds to act on a blow it has read. Also how soon it sees an opening and takes up the blade.", "Seconds to act on a blow it has read. Also how soon it sees an opening and takes up the blade.", "Seconds to act on a blow it has read. Also how soon it sees an opening and takes up the blade.",
+        "Seconds to act on a blow it has read. Also how soon it sees an opening and takes up the blade.", "Seconds to act on a blow it has read. Also how soon it sees an opening and takes up the blade.", "Seconds to act on a blow it has read. Also how soon it sees an opening and takes up the blade.", "Seconds to act on a blow it has read. Also how soon it sees an opening and takes up the blade.", "Seconds to act on a blow it has read. Also how soon it sees an opening and takes up the blade.";
+    ai_read_p: "Read chance", "识破几率", "看破機率", "見切り確率", "간파 확률",
+        "Read chance", "Read chance", "Read chance", "Read chance",
+        "Read chance", "Read chance", "Read chance", "Read chance", "Read chance";
+    ai_read_p_help: "Chance it reads a blow coming at all.", "能识破来袭攻击的几率。", "能看破來襲攻擊的機率。", "来る一撃を読める確率です。", "날아오는 공격을 읽어낼 확률입니다.",
+        "Chance it reads a blow coming at all.", "Chance it reads a blow coming at all.", "Chance it reads a blow coming at all.", "Chance it reads a blow coming at all.",
+        "Chance it reads a blow coming at all.", "Chance it reads a blow coming at all.", "Chance it reads a blow coming at all.", "Chance it reads a blow coming at all.", "Chance it reads a blow coming at all.";
+    ai_parry: "Parry chance", "招架几率", "格擋機率", "受け流し確率", "쳐내기 확률",
+        "Parry chance", "Parry chance", "Parry chance", "Parry chance",
+        "Parry chance", "Parry chance", "Parry chance", "Parry chance", "Parry chance";
+    ai_parry_help: "Chance it parries a blow it read, rather than guarding or dodging.", "对识破的攻击进行招架（而非格挡或闪避）的几率。", "對看破的攻擊進行格擋（而非防禦或閃避）的機率。", "読んだ一撃を、防御や回避ではなく受け流す確率です。", "읽은 공격을 막거나 피하지 않고 쳐낼 확률입니다.",
+        "Chance it parries a blow it read, rather than guarding or dodging.", "Chance it parries a blow it read, rather than guarding or dodging.", "Chance it parries a blow it read, rather than guarding or dodging.", "Chance it parries a blow it read, rather than guarding or dodging.",
+        "Chance it parries a blow it read, rather than guarding or dodging.", "Chance it parries a blow it read, rather than guarding or dodging.", "Chance it parries a blow it read, rather than guarding or dodging.", "Chance it parries a blow it read, rather than guarding or dodging.", "Chance it parries a blow it read, rather than guarding or dodging.";
+    ai_timing: "Timing error", "时机误差", "時機誤差", "タイミング誤差", "타이밍 오차",
+        "Timing error", "Timing error", "Timing error", "Timing error",
+        "Timing error", "Timing error", "Timing error", "Timing error", "Timing error";
+    ai_timing_help: "Seconds of error in the timing of its parries, dodges and cuts.", "招架、闪避和斩击时机的误差秒数。", "格擋、閃避和斬擊時機的誤差秒數。", "受け流し、回避、斬撃のタイミングのずれ（秒）です。", "쳐내기, 회피, 베기 타이밍의 오차(초)입니다.",
+        "Seconds of error in the timing of its parries, dodges and cuts.", "Seconds of error in the timing of its parries, dodges and cuts.", "Seconds of error in the timing of its parries, dodges and cuts.", "Seconds of error in the timing of its parries, dodges and cuts.",
+        "Seconds of error in the timing of its parries, dodges and cuts.", "Seconds of error in the timing of its parries, dodges and cuts.", "Seconds of error in the timing of its parries, dodges and cuts.", "Seconds of error in the timing of its parries, dodges and cuts.", "Seconds of error in the timing of its parries, dodges and cuts.";
+    ai_whiff: "Misjudged swing", "挥空几率", "揮空機率", "空振り確率", "헛스윙 확률",
+        "Misjudged swing", "Misjudged swing", "Misjudged swing", "Misjudged swing",
+        "Misjudged swing", "Misjudged swing", "Misjudged swing", "Misjudged swing", "Misjudged swing";
+    ai_whiff_help: "Chance a second it misjudges the distance and swings from out of reach.", "每秒误判距离、在够不着处挥剑的几率。", "每秒誤判距離、在搆不著處揮劍的機率。", "毎秒この確率で間合いを誤り、届かない位置で振ります。", "초당 이 확률로 거리를 잘못 재 닿지 않는 곳에서 휘두릅니다.",
+        "Chance a second it misjudges the distance and swings from out of reach.", "Chance a second it misjudges the distance and swings from out of reach.", "Chance a second it misjudges the distance and swings from out of reach.", "Chance a second it misjudges the distance and swings from out of reach.",
+        "Chance a second it misjudges the distance and swings from out of reach.", "Chance a second it misjudges the distance and swings from out of reach.", "Chance a second it misjudges the distance and swings from out of reach.", "Chance a second it misjudges the distance and swings from out of reach.", "Chance a second it misjudges the distance and swings from out of reach.";
+    ai_space: "Spacing error", "间距误差", "間距誤差", "間合いの誤差", "간격 오차",
+        "Spacing error", "Spacing error", "Spacing error", "Spacing error",
+        "Spacing error", "Spacing error", "Spacing error", "Spacing error", "Spacing error";
+    ai_space_help: "Metres of error in the distance it keeps from its foe and in its landings.", "与敌人保持的距离及落点的误差（米）。", "與敵人保持的距離及落點的誤差（公尺）。", "敵との間合いと着地点の誤差（メートル）です。", "적과 유지하는 거리와 착지 지점의 오차(미터)입니다.",
+        "Metres of error in the distance it keeps from its foe and in its landings.", "Metres of error in the distance it keeps from its foe and in its landings.", "Metres of error in the distance it keeps from its foe and in its landings.", "Metres of error in the distance it keeps from its foe and in its landings.",
+        "Metres of error in the distance it keeps from its foe and in its landings.", "Metres of error in the distance it keeps from its foe and in its landings.", "Metres of error in the distance it keeps from its foe and in its landings.", "Metres of error in the distance it keeps from its foe and in its landings.", "Metres of error in the distance it keeps from its foe and in its landings.";
+    ai_tell: "Wind-up", "起手时间", "起手時間", "予備動作", "예비 동작",
+        "Wind-up", "Wind-up", "Wind-up", "Wind-up",
+        "Wind-up", "Wind-up", "Wind-up", "Wind-up", "Wind-up";
+    ai_tell_help: "Seconds of wind-up before a cut: what a foe reads.", "斩击前的蓄势秒数，也是敌人能识破的部分。", "斬擊前的蓄勢秒數，也是敵人能看破的部分。", "斬る前の予備動作の秒数で、敵に読まれる部分です。", "베기 전 예비 동작 시간(초)으로, 적이 읽어내는 부분입니다.",
+        "Seconds of wind-up before a cut: what a foe reads.", "Seconds of wind-up before a cut: what a foe reads.", "Seconds of wind-up before a cut: what a foe reads.", "Seconds of wind-up before a cut: what a foe reads.",
+        "Seconds of wind-up before a cut: what a foe reads.", "Seconds of wind-up before a cut: what a foe reads.", "Seconds of wind-up before a cut: what a foe reads.", "Seconds of wind-up before a cut: what a foe reads.", "Seconds of wind-up before a cut: what a foe reads.";
+    ai_vary: "Angle variety", "出招变化", "出招變化", "太刀筋の変化", "공격 각도 변화",
+        "Angle variety", "Angle variety", "Angle variety", "Angle variety",
+        "Angle variety", "Angle variety", "Angle variety", "Angle variety", "Angle variety";
+    ai_vary_help: "Chance a cut comes from another angle than straight down, and how much it circles.", "斩击不从正上方劈下的几率，以及绕行的程度。", "斬擊不從正上方劈下的機率，以及繞行的程度。", "真上以外の角度から斬る確率と、回り込む度合いです。", "바로 위가 아닌 다른 각도에서 벨 확률과 맴도는 정도입니다.",
+        "Chance a cut comes from another angle than straight down, and how much it circles.", "Chance a cut comes from another angle than straight down, and how much it circles.", "Chance a cut comes from another angle than straight down, and how much it circles.", "Chance a cut comes from another angle than straight down, and how much it circles.",
+        "Chance a cut comes from another angle than straight down, and how much it circles.", "Chance a cut comes from another angle than straight down, and how much it circles.", "Chance a cut comes from another angle than straight down, and how much it circles.", "Chance a cut comes from another angle than straight down, and how much it circles.", "Chance a cut comes from another angle than straight down, and how much it circles.";
+    ai_tempo: "Time between attacks", "攻击间隔", "攻擊間隔", "攻撃の間隔", "공격 간격",
+        "Time between attacks", "Time between attacks", "Time between attacks", "Time between attacks",
+        "Time between attacks", "Time between attacks", "Time between attacks", "Time between attacks", "Time between attacks";
+    ai_tempo_help: "Seconds between its attacks, shortest and longest. Lower means more pressure.", "两次攻击之间的最短和最长秒数。越低压迫越强。", "兩次攻擊之間的最短和最長秒數。越低壓迫越強。", "攻撃の間隔の最短と最長（秒）です。短いほど圧力が増します。", "공격 사이의 최단·최장 시간(초)입니다. 짧을수록 압박이 강해집니다.",
+        "Seconds between its attacks, shortest and longest. Lower means more pressure.", "Seconds between its attacks, shortest and longest. Lower means more pressure.", "Seconds between its attacks, shortest and longest. Lower means more pressure.", "Seconds between its attacks, shortest and longest. Lower means more pressure.",
+        "Seconds between its attacks, shortest and longest. Lower means more pressure.", "Seconds between its attacks, shortest and longest. Lower means more pressure.", "Seconds between its attacks, shortest and longest. Lower means more pressure.", "Seconds between its attacks, shortest and longest. Lower means more pressure.", "Seconds between its attacks, shortest and longest. Lower means more pressure.";
+    ai_recover: "Recovery time", "硬直恢复", "硬直恢復", "硬直時間", "회복 시간",
+        "Recovery time", "Recovery time", "Recovery time", "Recovery time",
+        "Recovery time", "Recovery time", "Recovery time", "Recovery time", "Recovery time";
+    ai_recover_help: "Multiplies its recovery after a cut, a parry stun or a hit.", "斩击、被招架硬直或受击后的恢复时间倍率。", "斬擊、被格擋硬直或受擊後的恢復時間倍率。", "斬撃後、受け流された硬直、被弾からの立て直し時間の倍率です。", "베기, 쳐내기 경직, 피격 후 회복 시간의 배율입니다.",
+        "Multiplies its recovery after a cut, a parry stun or a hit.", "Multiplies its recovery after a cut, a parry stun or a hit.", "Multiplies its recovery after a cut, a parry stun or a hit.", "Multiplies its recovery after a cut, a parry stun or a hit.",
+        "Multiplies its recovery after a cut, a parry stun or a hit.", "Multiplies its recovery after a cut, a parry stun or a hit.", "Multiplies its recovery after a cut, a parry stun or a hit.", "Multiplies its recovery after a cut, a parry stun or a hit.", "Multiplies its recovery after a cut, a parry stun or a hit.";
+    ai_panic: "Panic", "慌乱", "慌亂", "パニック", "공황",
+        "Panic", "Panic", "Panic", "Panic",
+        "Panic", "Panic", "Panic", "Panic", "Panic";
+    ai_panic_help: "Chance a second under pressure that it panics: wild swings, or it bolts.", "受压时每秒陷入慌乱的几率：乱挥剑或逃跑。", "受壓時每秒陷入慌亂的機率：亂揮劍或逃跑。", "追い込まれた状態で毎秒この確率でパニックになり、剣を振り回すか逃げ出します。", "압박받는 동안 초당 이 확률로 공황에 빠져 마구 휘두르거나 달아납니다.",
+        "Chance a second under pressure that it panics: wild swings, or it bolts.", "Chance a second under pressure that it panics: wild swings, or it bolts.", "Chance a second under pressure that it panics: wild swings, or it bolts.", "Chance a second under pressure that it panics: wild swings, or it bolts.",
+        "Chance a second under pressure that it panics: wild swings, or it bolts.", "Chance a second under pressure that it panics: wild swings, or it bolts.", "Chance a second under pressure that it panics: wild swings, or it bolts.", "Chance a second under pressure that it panics: wild swings, or it bolts.", "Chance a second under pressure that it panics: wild swings, or it bolts.";
+    ai_counter: "Counter chance", "反击几率", "反擊機率", "反撃確率", "반격 확률",
+        "Counter chance", "Counter chance", "Counter chance", "Counter chance",
+        "Counter chance", "Counter chance", "Counter chance", "Counter chance", "Counter chance";
+    ai_counter_help: "Chance it cuts straight back after a parry.", "招架后立刻回斩的几率。", "格擋後立刻回斬的機率。", "受け流した直後に斬り返す確率です。", "쳐낸 직후 바로 베어 되받을 확률입니다.",
+        "Chance it cuts straight back after a parry.", "Chance it cuts straight back after a parry.", "Chance it cuts straight back after a parry.", "Chance it cuts straight back after a parry.",
+        "Chance it cuts straight back after a parry.", "Chance it cuts straight back after a parry.", "Chance it cuts straight back after a parry.", "Chance it cuts straight back after a parry.", "Chance it cuts straight back after a parry.";
+    ai_tactics: "Fight sense", "战斗直觉", "戰鬥直覺", "戦闘勘", "전투 감각",
+        "Fight sense", "Fight sense", "Fight sense", "Fight sense",
+        "Fight sense", "Fight sense", "Fight sense", "Fight sense", "Fight sense";
+    ai_tactics_help: "Choosing its foe and mode. At 75% or more it waits out of a Fort-class's reach for its moment.", "选择敌人和打法的能力。75% 以上会在要塞级攻击范围外等待时机。", "選擇敵人和打法的能力。75% 以上會在要塞級攻擊範圍外等待時機。", "敵と戦い方を選ぶ力です。75% 以上では要塞級の間合いの外で好機を待ちます。", "적과 싸우는 방식을 고르는 능력입니다. 75% 이상이면 요새급의 사거리 밖에서 기회를 기다립니다.",
+        "Choosing its foe and mode. At 75% or more it waits out of a Fort-class's reach for its moment.", "Choosing its foe and mode. At 75% or more it waits out of a Fort-class's reach for its moment.", "Choosing its foe and mode. At 75% or more it waits out of a Fort-class's reach for its moment.", "Choosing its foe and mode. At 75% or more it waits out of a Fort-class's reach for its moment.",
+        "Choosing its foe and mode. At 75% or more it waits out of a Fort-class's reach for its moment.", "Choosing its foe and mode. At 75% or more it waits out of a Fort-class's reach for its moment.", "Choosing its foe and mode. At 75% or more it waits out of a Fort-class's reach for its moment.", "Choosing its foe and mode. At 75% or more it waits out of a Fort-class's reach for its moment.", "Choosing its foe and mode. At 75% or more it waits out of a Fort-class's reach for its moment.";
+    ai_pass_err: "Drive-by error", "掠袭误差", "掠襲誤差", "すれ違いの誤差", "통과 베기 오차",
+        "Drive-by error", "Drive-by error", "Drive-by error", "Drive-by error",
+        "Drive-by error", "Drive-by error", "Drive-by error", "Drive-by error", "Drive-by error";
+    ai_pass_err_help: "Metres of error in a drive-by's line and height.", "掠过斩击时路线和高度的误差（米）。", "掠過斬擊時路線和高度的誤差（公尺）。", "すれ違いざまの斬撃の進路と高さの誤差（メートル）です。", "지나가며 베는 경로와 높이의 오차(미터)입니다.",
+        "Metres of error in a drive-by's line and height.", "Metres of error in a drive-by's line and height.", "Metres of error in a drive-by's line and height.", "Metres of error in a drive-by's line and height.",
+        "Metres of error in a drive-by's line and height.", "Metres of error in a drive-by's line and height.", "Metres of error in a drive-by's line and height.", "Metres of error in a drive-by's line and height.", "Metres of error in a drive-by's line and height.";
+    ai_lunge: "Lunge chance", "突进几率", "突進機率", "踏み込み確率", "돌진 베기 확률",
+        "Lunge chance", "Lunge chance", "Lunge chance", "Lunge chance",
+        "Lunge chance", "Lunge chance", "Lunge chance", "Lunge chance", "Lunge chance";
+    ai_lunge_help: "Chance it boosts in over the last metres. Higher is more aggressive.", "最后几米喷射突进的几率。越高越具攻击性。", "最後幾公尺噴射突進的機率。越高越具攻擊性。", "最後の数メートルをブーストで詰める確率です。高いほど攻撃的です。", "마지막 몇 미터를 부스트로 파고들 확률입니다. 높을수록 공격적입니다.",
+        "Chance it boosts in over the last metres. Higher is more aggressive.", "Chance it boosts in over the last metres. Higher is more aggressive.", "Chance it boosts in over the last metres. Higher is more aggressive.", "Chance it boosts in over the last metres. Higher is more aggressive.",
+        "Chance it boosts in over the last metres. Higher is more aggressive.", "Chance it boosts in over the last metres. Higher is more aggressive.", "Chance it boosts in over the last metres. Higher is more aggressive.", "Chance it boosts in over the last metres. Higher is more aggressive.", "Chance it boosts in over the last metres. Higher is more aggressive.";
+    ai_feint: "Feint chance", "佯攻几率", "佯攻機率", "フェイント確率", "속임 동작 확률",
+        "Feint chance", "Feint chance", "Feint chance", "Feint chance",
+        "Feint chance", "Feint chance", "Feint chance", "Feint chance", "Feint chance";
+    ai_feint_help: "Chance a wind-up is a feint.", "起手动作是虚招的几率。", "起手動作是虛招的機率。", "予備動作がフェイントになる確率です。", "예비 동작이 속임수일 확률입니다.",
+        "Chance a wind-up is a feint.", "Chance a wind-up is a feint.", "Chance a wind-up is a feint.", "Chance a wind-up is a feint.",
+        "Chance a wind-up is a feint.", "Chance a wind-up is a feint.", "Chance a wind-up is a feint.", "Chance a wind-up is a feint.", "Chance a wind-up is a feint.";
+    ai_draw: "Draw time", "拔刀时间", "拔刀時間", "抜刀時間", "발도 시간",
+        "Draw time", "Draw time", "Draw time", "Draw time",
+        "Draw time", "Draw time", "Draw time", "Draw time", "Draw time";
+    ai_draw_help: "Multiplies the time to draw the blade.", "拔刀所需时间的倍率。", "拔刀所需時間的倍率。", "剣を抜くのにかかる時間の倍率です。", "검을 뽑는 데 걸리는 시간의 배율입니다.",
+        "Multiplies the time to draw the blade.", "Multiplies the time to draw the blade.", "Multiplies the time to draw the blade.", "Multiplies the time to draw the blade.",
+        "Multiplies the time to draw the blade.", "Multiplies the time to draw the blade.", "Multiplies the time to draw the blade.", "Multiplies the time to draw the blade.", "Multiplies the time to draw the blade.";
     save: "Save", "保存", "儲存", "保存", "저장",
         "Guardar", "Сохранить", "Salvar", "Αποθήκευση",
         "Speichern", "Enregistrer", "Enregistrer", "Zapisz", "Зберегти";
-    save_background_hover: "Write this text into the pilot's pilot.json", "将此文本写入驾驶员的 pilot.json", "將此文字寫入駕駛員的 pilot.json", "この文章をパイロットの pilot.json に書き込みます", "이 텍스트를 파일럿의 pilot.json에 씁니다",
-        "Escribir este texto en el pilot.json del piloto", "Записать этот текст в pilot.json пилота", "Gravar este texto no pilot.json do piloto", "Εγγραφή του κειμένου στο pilot.json του πιλότου",
-        "Diesen Text in die pilot.json des Piloten schreiben", "Écrire ce texte dans le pilot.json du pilote", "Écrire ce texte dans le pilot.json du pilote", "Zapisz ten tekst w pilot.json pilota", "Записати цей текст у pilot.json пілота";
+    save_pilot_hover: "Write these settings into the pilot's pilot.json", "将这些设置写入驾驶员的 pilot.json", "將這些設定寫入駕駛員的 pilot.json", "この設定をパイロットの pilot.json に書き込みます", "이 설정을 파일럿의 pilot.json에 씁니다",
+        "Write these settings into the pilot's pilot.json", "Write these settings into the pilot's pilot.json", "Write these settings into the pilot's pilot.json", "Write these settings into the pilot's pilot.json",
+        "Write these settings into the pilot's pilot.json", "Write these settings into the pilot's pilot.json", "Write these settings into the pilot's pilot.json", "Write these settings into the pilot's pilot.json", "Write these settings into the pilot's pilot.json";
     revert: "Revert", "还原", "還原", "元に戻す", "되돌리기",
         "Revertir", "Вернуть", "Reverter", "Αναίρεση",
         "Zurücknehmen", "Rétablir", "Rétablir", "Przywróć", "Повернути";
-    revert_hover: "Go back to the saved text", "恢复为已保存的文本", "回復為已儲存的文字", "保存済みの文章に戻します", "저장된 텍스트로 되돌립니다",
-        "Volver al texto guardado", "Вернуться к сохранённому тексту", "Voltar ao texto salvo", "Επιστροφή στο αποθηκευμένο κείμενο",
-        "Zum gespeicherten Text zurückkehren", "Revenir au texte enregistré", "Revenir au texte enregistré", "Wróć do zapisanego tekstu", "Повернутися до збереженого тексту";
+    revert_hover: "Go back to the saved settings", "恢复为已保存的设置", "回復為已儲存的設定", "保存済みの設定に戻します", "저장된 설정으로 되돌립니다",
+        "Go back to the saved settings", "Go back to the saved settings", "Go back to the saved settings", "Go back to the saved settings",
+        "Go back to the saved settings", "Go back to the saved settings", "Go back to the saved settings", "Go back to the saved settings", "Go back to the saved settings";
     close_game_to_save: "Close the game to save.", "关闭游戏后才能保存。", "關閉遊戲後才能儲存。", "保存するにはゲームを閉じてください。", "저장하려면 게임을 닫으세요.",
         "Cierra el juego para guardar.", "Закройте игру, чтобы сохранить.", "Feche o jogo para salvar.", "Κλείστε το παιχνίδι για αποθήκευση.",
         "Schließe das Spiel, um zu speichern.", "Fermez le jeu pour enregistrer.", "Fermez le jeu pour enregistrer.", "Zamknij grę, aby zapisać.", "Закрийте гру, щоб зберегти.";
@@ -1505,9 +1822,9 @@ fixed! {
     choose_game_dialog: "Choose the Never Die in Vain folder", "选择 Never Die in Vain 文件夹", "選擇 Never Die in Vain 資料夾", "Never Die in Vain のフォルダーを選択", "Never Die in Vain 폴더 선택",
         "Elige la carpeta de Never Die in Vain", "Выберите папку Never Die in Vain", "Escolha a pasta do Never Die in Vain", "Επιλέξτε τον φάκελο του Never Die in Vain",
         "Wähle den Ordner von Never Die in Vain", "Choisissez le dossier de Never Die in Vain", "Choisissez le dossier de Never Die in Vain", "Wybierz folder Never Die in Vain", "Виберіть теку Never Die in Vain";
-    close_before_background: "Close the game before saving a pilot's background.", "保存驾驶员背景设定前请先关闭游戏。", "儲存駕駛員背景設定前請先關閉遊戲。", "背景設定を保存する前にゲームを閉じてください。", "파일럿 배경 설정을 저장하기 전에 게임을 닫으세요.",
-        "Cierra el juego antes de guardar la historia de un piloto.", "Закройте игру, прежде чем сохранять биографию пилота.", "Feche o jogo antes de salvar o histórico de um piloto.", "Κλείστε το παιχνίδι πριν αποθηκεύσετε το ιστορικό πιλότου.",
-        "Schließe das Spiel, bevor du den Hintergrund eines Piloten speicherst.", "Fermez le jeu avant d'enregistrer l'histoire d'un pilote.", "Fermez le jeu avant d'enregistrer l'histoire d'un pilote.", "Zamknij grę przed zapisaniem tła postaci pilota.", "Закрийте гру, перш ніж зберігати передісторію пілота.";
+    close_before_pilot_save: "Close the game before saving a pilot.", "保存驾驶员设置前请先关闭游戏。", "儲存駕駛員設定前請先關閉遊戲。", "パイロットの設定を保存する前にゲームを閉じてください。", "파일럿 설정을 저장하기 전에 게임을 닫으세요.",
+        "Close the game before saving a pilot.", "Close the game before saving a pilot.", "Close the game before saving a pilot.", "Close the game before saving a pilot.",
+        "Close the game before saving a pilot.", "Close the game before saving a pilot.", "Close the game before saving a pilot.", "Close the game before saving a pilot.", "Close the game before saving a pilot.";
     close_before_mod: "Close the game before changing a mod.", "修改模组前请先关闭游戏。", "修改模組前請先關閉遊戲。", "MODを変更する前にゲームを閉じてください。", "모드를 변경하기 전에 게임을 닫으세요.",
         "Cierra el juego antes de cambiar un mod.", "Закройте игру, прежде чем изменять мод.", "Feche o jogo antes de alterar um mod.", "Κλείστε το παιχνίδι πριν αλλάξετε ένα mod.",
         "Schließe das Spiel, bevor du einen Mod änderst.", "Fermez le jeu avant de modifier un mod.", "Fermez le jeu avant de modifier un mod.", "Zamknij grę przed zmianą moda.", "Закрийте гру, перш ніж змінювати мод.";
@@ -2146,6 +2463,9 @@ filled! {
     unknown_projectile_kind(kind: &str): "The file's kind, {kind}, is not one the manager knows. It is kept until you pick one.", "文件中的类型 {kind} 无法识别。在您选择类型之前会保持原样。", "檔案中的類型 {kind} 無法辨識。在您選擇類型之前會保持原樣。", "ファイルの種類 {kind} は未対応です。種類を選ぶまでそのまま保持します。", "파일의 종류 {kind}은(는) 매니저가 모르는 값입니다. 종류를 고를 때까지 그대로 둡니다.",
         "The file's kind, {kind}, is not one the manager knows. It is kept until you pick one.", "The file's kind, {kind}, is not one the manager knows. It is kept until you pick one.", "The file's kind, {kind}, is not one the manager knows. It is kept until you pick one.", "The file's kind, {kind}, is not one the manager knows. It is kept until you pick one.",
         "The file's kind, {kind}, is not one the manager knows. It is kept until you pick one.", "The file's kind, {kind}, is not one the manager knows. It is kept until you pick one.", "The file's kind, {kind}, is not one the manager knows. It is kept until you pick one.", "The file's kind, {kind}, is not one the manager knows. It is kept until you pick one.", "The file's kind, {kind}, is not one the manager knows. It is kept until you pick one.";
+    old_pilot_style(version: &str, since: &str): "The game is {version}. Fighting style needs {since} or newer.", "当前游戏为 {version}。战斗风格需要 {since} 或更新版本。", "目前遊戲為 {version}。戰鬥風格需要 {since} 或更新版本。", "ゲームは {version} です。戦闘スタイルには {since} 以降が必要です。", "게임은 {version}입니다. 전투 스타일에는 {since} 이상이 필요합니다.",
+        "The game is {version}. Fighting style needs {since} or newer.", "The game is {version}. Fighting style needs {since} or newer.", "The game is {version}. Fighting style needs {since} or newer.", "The game is {version}. Fighting style needs {since} or newer.",
+        "The game is {version}. Fighting style needs {since} or newer.", "The game is {version}. Fighting style needs {since} or newer.", "The game is {version}. Fighting style needs {since} or newer.", "The game is {version}. Fighting style needs {since} or newer.", "The game is {version}. Fighting style needs {since} or newer.";
     old_lock_on(version: &str, since: &str): "The game is {version}. Lock-on settings need {since} or newer.", "当前游戏为 {version}。锁定设置需要 {since} 或更新版本。", "目前遊戲為 {version}。鎖定設定需要 {since} 或更新版本。", "ゲームは {version} です。ロックオンの設定には {since} 以降が必要です。", "게임은 {version}입니다. 록온 설정에는 {since} 이상이 필요합니다.",
         "The game is {version}. Lock-on settings need {since} or newer.", "The game is {version}. Lock-on settings need {since} or newer.", "The game is {version}. Lock-on settings need {since} or newer.", "The game is {version}. Lock-on settings need {since} or newer.",
         "The game is {version}. Lock-on settings need {since} or newer.", "The game is {version}. Lock-on settings need {since} or newer.", "The game is {version}. Lock-on settings need {since} or newer.", "The game is {version}. Lock-on settings need {since} or newer.", "The game is {version}. Lock-on settings need {since} or newer.";
@@ -2179,9 +2499,9 @@ filled! {
     refreshed(mods: usize, linked: usize, pilots: usize): "Refreshed: {mods} mods, {linked} linked, {pilots} pilots.", "已刷新：{mods} 个模组，{linked} 个已链接，{pilots} 名驾驶员。", "已重新整理：{mods} 個模組，{linked} 個已連結，{pilots} 名駕駛員。", "更新しました：MOD {mods} 件、リンク {linked} 件、パイロット {pilots} 人。", "새로고침됨: 모드 {mods}개, 링크됨 {linked}개, 파일럿 {pilots}명.",
         "Actualizado. Mods: {mods}; enlazados: {linked}; pilotos: {pilots}.", "Обновлено. Модов: {mods}; подключено: {linked}; пилотов: {pilots}.", "Atualizado. Mods: {mods}; vinculados: {linked}; pilotos: {pilots}.", "Ανανεώθηκε. Mod: {mods}· συνδεδεμένα: {linked}· πιλότοι: {pilots}.",
         "Aktualisiert. Mods: {mods}; verknüpft: {linked}; Piloten: {pilots}.", "Actualisé. Mods : {mods} ; liés : {linked} ; pilotes : {pilots}.", "Actualisé. Mods : {mods}; liés : {linked}; pilotes : {pilots}.", "Odświeżono. Mody: {mods}; podłączone: {linked}; piloci: {pilots}.", "Оновлено. Модів: {mods}; підключено: {linked}; пілотів: {pilots}.";
-    saved_background(name: &str): "Saved the background of {name}.", "已保存 {name} 的背景设定。", "已儲存 {name} 的背景設定。", "{name} の背景設定を保存しました。", "{name}의 배경 설정을 저장했습니다.",
-        "Se guardó la historia de {name}.", "Биография {name} сохранена.", "Histórico de {name} salvo.", "Αποθηκεύτηκε το ιστορικό του {name}.",
-        "Hintergrund von {name} gespeichert.", "Histoire de {name} enregistrée.", "Histoire de {name} enregistrée.", "Zapisano tło postaci {name}.", "Збережено передісторію {name}.";
+    saved_pilot(name: &str): "Saved {name}.", "已保存 {name}。", "已儲存 {name}。", "{name} を保存しました。", "{name}을(를) 저장했습니다.",
+        "Saved {name}.", "Saved {name}.", "Saved {name}.", "Saved {name}.",
+        "Saved {name}.", "Saved {name}.", "Saved {name}.", "Saved {name}.", "Saved {name}.";
     not_in_folder_now(id: &str): "{id} is not in the mods folder right now", "{id} 目前不在模组文件夹中", "{id} 目前不在模組資料夾中", "{id} は現在MODフォルダーにありません", "{id}이(가) 지금 모드 폴더에 없습니다",
         "{id} no está ahora mismo en la carpeta de mods", "{id} сейчас отсутствует в папке модов", "{id} não está na pasta de mods no momento", "Το {id} δεν βρίσκεται τώρα στον φάκελο mod",
         "{id} ist gerade nicht im Mod-Ordner", "{id} n'est pas dans le dossier des mods pour le moment", "{id} n'est pas dans le dossier des mods pour le moment", "{id} nie ma teraz w folderze modów", "{id} зараз немає в теці модів";

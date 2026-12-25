@@ -20,11 +20,13 @@ use crate::game::{self, MusicPlace};
 use crate::link::LinkKind;
 use crate::manifest::ManifestEdit;
 use crate::manifest::ModManifest;
+use crate::pilot_style::Edits;
 use crate::pilots::{PilotState, Pilots};
 use crate::profiles::Profiles;
 use crate::requires;
 use crate::store::{self, Scan, Store, StoreMod};
 use crate::text;
+use serde_json::{Map, Value};
 
 pub struct Session {
     pub paths: AppPaths,
@@ -760,22 +762,22 @@ impl Locked<'_> {
         Ok(outcome)
     }
 
-    /// `opened` is the background the new one was edited from.
-    pub fn set_background(&self, pilot: &str, opened: &str, background: &str) -> Result<()> {
-        self.refuse_while_running(text::close_before_background())?;
+    /// `opened` is the pilot's record as it was when the edits began.
+    pub fn set_pilot(&self, pilot: &str, opened: &Map<String, Value>, edits: &Edits) -> Result<()> {
+        self.refuse_while_running(text::close_before_pilot_save())?;
         let pilots = self.pilots().ok_or(Error::GameNotFound)?;
         let listed = pilots.list()?;
         if let Some(found) = listed
             .iter()
             .find(|p| p.name.to_lowercase() == pilot.to_lowercase())
-            && found.background()? != opened
+            && found.record()? != *opened
         {
             return Err(Error::ChangedOnDisk {
                 path: found.path.clone(),
                 file: game::PILOT_RECORD.into(),
             });
         }
-        pilots.set_background(pilot, background)
+        pilots.save(pilot, edits)
     }
 
     /// Switches on or off those of `files` that are not already there.

@@ -1381,7 +1381,7 @@ pub fn new_mod_dialog(app: &mut App, root: &egui::Ui, actions: &mut Vec<Action>)
 
 const MOD_NAME_CHARS: usize = 64;
 
-fn note(ui: &mut egui::Ui, text: &str, color: egui::Color32) {
+pub(super) fn note(ui: &mut egui::Ui, text: &str, color: egui::Color32) {
     egui::Frame::new()
         .fill(color.gamma_multiply(0.12))
         .stroke(Stroke::new(1.0, color.gamma_multiply(0.6)))
