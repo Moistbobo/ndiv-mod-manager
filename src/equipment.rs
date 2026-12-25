@@ -3,7 +3,10 @@
 //! the keys the editor knows are ever changed, so model points, heat glow and anything a game
 //! update adds survive a save.
 
+mod mounts;
 mod pylon;
+
+pub use mounts::gives_rack_mounts;
 
 use crate::text;
 use std::collections::{BTreeMap, BTreeSet};
@@ -24,6 +27,7 @@ use crate::link;
 use crate::manifest::{ManifestEdit, ModManifest};
 use crate::model::Source;
 use crate::patch;
+use crate::projectile::Launcher;
 use crate::replacement;
 use crate::sound;
 use crate::store::{ModKind, StoreMod};
@@ -223,6 +227,7 @@ pub struct Document {
     /// Projectile and lock settings the picked kind does not use, by their dotted path. A save
     /// leaves them out; they come back if their kind is picked again.
     pub(crate) aside: Map<String, Value>,
+    launcher: Launcher,
 }
 
 /// Equal when a save would write the same, so what is set aside does not count.
@@ -246,7 +251,20 @@ impl Document {
             values: Self::object(bytes)?,
             patched: None,
             aside: Map::new(),
+            launcher: Launcher::Gun,
         })
+    }
+
+    /// A pauldron rack's file, which fires a missile when it does not say.
+    pub fn parse_rack(bytes: &[u8]) -> std::result::Result<Self, String> {
+        Ok(Self {
+            launcher: Launcher::Rack,
+            ..Self::parse(bytes)?
+        })
+    }
+
+    pub fn launcher(&self) -> Launcher {
+        self.launcher
     }
 
     /// The patch in `bytes` on the game's file. A patch that merges records by id is read as a
@@ -263,6 +281,7 @@ impl Document {
             values: Map::new(),
             patched: Some(Patched { game, patch }),
             aside: Map::new(),
+            launcher: Launcher::Gun,
         };
         doc.lay();
         Ok(doc)
@@ -427,18 +446,21 @@ impl Document {
 
     /// A three-number entry of `points`; `None` when the file leaves it to the game.
     pub fn point(&self, key: &str) -> Option<[f64; 3]> {
-        let list = self.values.get("points")?.get(key)?.as_array()?;
-        match list.as_slice() {
-            [x, y, z] => Some([x.as_f64()?, y.as_f64()?, z.as_f64()?]),
-            _ => None,
-        }
+        three(self.values.get("points")?.get(key)?)
     }
 
     /// `None` removes the entry, so the game's own hold applies.
     pub fn set_point(&mut self, key: &str, point: Option<[f64; 3]>) {
-        let value =
-            point.map(|p| Value::Array(p.iter().map(|v| number(*v, POINT_DECIMALS)).collect()));
-        self.set(&["points", key], value);
+        self.set(&["points", key], point.map(point_value));
+    }
+
+    /// Where a rack's missiles leave; `None` when the file leaves it to the game.
+    pub fn muzzle(&self) -> Option<[f64; 3]> {
+        three(self.values.get("muzzle")?)
+    }
+
+    pub fn set_muzzle(&mut self, muzzle: Option<[f64; 3]>) {
+        self.set(&["muzzle"], muzzle.map(point_value));
     }
 
     /// Whether the file says where the left hand and the shoulder butt go on a two-handed gun.
@@ -593,6 +615,18 @@ impl Document {
             patch::merge(&mut self.values, &p.patch);
         }
     }
+}
+
+/// Three numbers, as a point is written.
+fn three(value: &Value) -> Option<[f64; 3]> {
+    match value.as_array()?.as_slice() {
+        [x, y, z] => Some([x.as_f64()?, y.as_f64()?, z.as_f64()?]),
+        _ => None,
+    }
+}
+
+fn point_value(point: [f64; 3]) -> Value {
+    Value::Array(point.iter().map(|v| number(*v, POINT_DECIMALS)).collect())
 }
 
 pub(crate) fn lookup<'a>(map: &'a Map<String, Value>, path: &[&str]) -> Option<&'a Value> {

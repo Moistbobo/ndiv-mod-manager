@@ -763,6 +763,9 @@ fixed! {
     preview_model: "Preview model", "预览模型", "預覽模型", "モデルをプレビュー", "모델 미리 보기",
         "Ver modelo", "Просмотр модели", "Ver modelo", "Προεπισκόπηση μοντέλου",
         "Modellvorschau", "Aperçu du modèle", "Aperçu du modèle", "Podgląd modelu", "Перегляд моделі";
+    preview_glb_only: "Preview reads .glb models only.", "只能预览 .glb 模型。", "只能預覽 .glb 模型。", "プレビューできるのは .glb モデルだけです。", "미리 보기는 .glb 모델만 읽습니다.",
+        "Preview reads .glb models only.", "Preview reads .glb models only.", "Preview reads .glb models only.", "Preview reads .glb models only.",
+        "Preview reads .glb models only.", "Preview reads .glb models only.", "Preview reads .glb models only.", "Preview reads .glb models only.", "Preview reads .glb models only.";
     adjust_in_3d: "Adjust in 3D", "在 3D 中调整", "在 3D 中調整", "3D で調整", "3D로 조정",
         "Ajustar en 3D", "Настроить в 3D", "Ajustar em 3D", "Ρύθμιση σε 3D",
         "In 3D anpassen", "Ajuster en 3D", "Ajuster en 3D", "Dostosuj w 3D", "Налаштувати в 3D";
@@ -1192,6 +1195,45 @@ fixed! {
     missile_accel: "Acceleration", "加速度", "加速度", "加速度", "가속도",
         "Acceleration", "Acceleration", "Acceleration", "Acceleration",
         "Acceleration", "Acceleration", "Acceleration", "Acceleration", "Acceleration";
+    rack_card: "RACK", "挂架", "掛架", "ラック", "랙",
+        "RACK", "RACK", "RACK", "RACK",
+        "RACK", "RACK", "RACK", "RACK", "RACK";
+    rack_missiles: "Missiles", "导弹数", "飛彈數", "ミサイル数", "미사일 수",
+        "Missiles", "Missiles", "Missiles", "Missiles",
+        "Missiles", "Missiles", "Missiles", "Missiles", "Missiles";
+    rack_missiles_help: "How many each rack holds.", "每个挂架装载的数量。", "每個掛架裝載的數量。", "ラック1基の搭載数です。", "랙 하나에 싣는 수입니다.",
+        "How many each rack holds.", "How many each rack holds.", "How many each rack holds.", "How many each rack holds.",
+        "How many each rack holds.", "How many each rack holds.", "How many each rack holds.", "How many each rack holds.", "How many each rack holds.";
+    rack_salvo: "Salvo size", "齐射数", "齊射數", "一斉射の数", "일제 사격 수",
+        "Salvo size", "Salvo size", "Salvo size", "Salvo size",
+        "Salvo size", "Salvo size", "Salvo size", "Salvo size", "Salvo size";
+    rack_salvo_help: "Missiles one press fires.", "按一次发射的导弹数。", "按一次發射的飛彈數。", "1回の操作で撃つミサイルの数です。", "한 번 눌러 발사하는 미사일 수입니다.",
+        "Missiles one press fires.", "Missiles one press fires.", "Missiles one press fires.", "Missiles one press fires.",
+        "Missiles one press fires.", "Missiles one press fires.", "Missiles one press fires.", "Missiles one press fires.", "Missiles one press fires.";
+    rack_salvo_gap: "Salvo gap", "齐射间隔", "齊射間隔", "発射間隔", "발사 간격",
+        "Salvo gap", "Salvo gap", "Salvo gap", "Salvo gap",
+        "Salvo gap", "Salvo gap", "Salvo gap", "Salvo gap", "Salvo gap";
+    rack_salvo_gap_help: "Seconds between the missiles of a salvo.", "同一次齐射中两枚导弹的间隔（秒）。", "同一次齊射中兩枚飛彈的間隔（秒）。", "一斉射のミサイルの間隔（秒）です。", "일제 사격에서 미사일 사이의 간격(초)입니다.",
+        "Seconds between the missiles of a salvo.", "Seconds between the missiles of a salvo.", "Seconds between the missiles of a salvo.", "Seconds between the missiles of a salvo.",
+        "Seconds between the missiles of a salvo.", "Seconds between the missiles of a salvo.", "Seconds between the missiles of a salvo.", "Seconds between the missiles of a salvo.", "Seconds between the missiles of a salvo.";
+    launch_point: "Launch point", "发射点", "發射點", "発射位置", "발사 위치",
+        "Launch point", "Launch point", "Launch point", "Launch point",
+        "Launch point", "Launch point", "Launch point", "Launch point", "Launch point";
+    launch_point_help: "Where the missiles leave from, in metres in the model's frame. A model with its own missiles launches from those.", "导弹飞出的位置，以模型坐标计（米）。模型自带导弹时从各导弹处发射。", "飛彈飛出的位置，以模型座標計（公尺）。模型自帶飛彈時從各飛彈處發射。", "ミサイルが出る位置です。モデル座標のメートル単位です。ミサイルを持つモデルは各ミサイルの位置から撃ちます。", "미사일이 나가는 위치로, 모델 좌표의 미터 단위입니다. 미사일이 있는 모델은 각 미사일 위치에서 발사합니다.",
+        "Where the missiles leave from, in metres in the model's frame. A model with its own missiles launches from those.", "Where the missiles leave from, in metres in the model's frame. A model with its own missiles launches from those.", "Where the missiles leave from, in metres in the model's frame. A model with its own missiles launches from those.", "Where the missiles leave from, in metres in the model's frame. A model with its own missiles launches from those.",
+        "Where the missiles leave from, in metres in the model's frame. A model with its own missiles launches from those.", "Where the missiles leave from, in metres in the model's frame. A model with its own missiles launches from those.", "Where the missiles leave from, in metres in the model's frame. A model with its own missiles launches from those.", "Where the missiles leave from, in metres in the model's frame. A model with its own missiles launches from those.", "Where the missiles leave from, in metres in the model's frame. A model with its own missiles launches from those.";
+    no_rack_mounts: "No ticked mod gives a machine rack mounts, so the hangar won't offer this rack.", "已勾选的模组都没有给任何机体提供挂架安装点，机库不会提供此挂架。", "已勾選的模組都沒有給任何機體提供掛架安裝點，機庫不會提供此掛架。", "チェックしたMODには機体にラックのマウントを与えるものがないため、格納庫にこのラックは出ません。", "선택한 모드 중 기체에 랙 마운트를 주는 것이 없어 격납고에 이 랙이 나오지 않습니다.",
+        "No ticked mod gives a machine rack mounts, so the hangar won't offer this rack.", "No ticked mod gives a machine rack mounts, so the hangar won't offer this rack.", "No ticked mod gives a machine rack mounts, so the hangar won't offer this rack.", "No ticked mod gives a machine rack mounts, so the hangar won't offer this rack.",
+        "No ticked mod gives a machine rack mounts, so the hangar won't offer this rack.", "No ticked mod gives a machine rack mounts, so the hangar won't offer this rack.", "No ticked mod gives a machine rack mounts, so the hangar won't offer this rack.", "No ticked mod gives a machine rack mounts, so the hangar won't offer this rack.", "No ticked mod gives a machine rack mounts, so the hangar won't offer this rack.";
+    rack_kind_help: "What the rack fires.", "挂架发射什么。", "掛架發射什麼。", "ラックが撃つものです。", "랙이 발사하는 것입니다.",
+        "What the rack fires.", "What the rack fires.", "What the rack fires.", "What the rack fires.",
+        "What the rack fires.", "What the rack fires.", "What the rack fires.", "What the rack fires.", "What the rack fires.";
+    rack_speed_help: "Metres a second; for a missile, its top speed. Left alone, 250.", "米/秒；导弹为最高速度。不设置时为 250。", "公尺/秒；飛彈為最高速度。不設定時為 250。", "メートル毎秒。ミサイルは最高速度です。未設定なら 250 です。", "초당 미터. 미사일은 최고 속도입니다. 설정하지 않으면 250입니다.",
+        "Metres a second; for a missile, its top speed. Left alone, 250.", "Metres a second; for a missile, its top speed. Left alone, 250.", "Metres a second; for a missile, its top speed. Left alone, 250.", "Metres a second; for a missile, its top speed. Left alone, 250.",
+        "Metres a second; for a missile, its top speed. Left alone, 250.", "Metres a second; for a missile, its top speed. Left alone, 250.", "Metres a second; for a missile, its top speed. Left alone, 250.", "Metres a second; for a missile, its top speed. Left alone, 250.", "Metres a second; for a missile, its top speed. Left alone, 250.";
+    rack_burst_damage_help: "Damage at the middle of the burst. A rack's shot does no other damage.", "爆炸中心的伤害。挂架的弹体没有其他伤害。", "爆炸中心的傷害。掛架的彈體沒有其他傷害。", "爆発の中心でのダメージです。ラックの弾にはほかのダメージはありません。", "폭발 중심의 피해량입니다. 랙의 발사체는 다른 피해를 주지 않습니다.",
+        "Damage at the middle of the burst. A rack's shot does no other damage.", "Damage at the middle of the burst. A rack's shot does no other damage.", "Damage at the middle of the burst. A rack's shot does no other damage.", "Damage at the middle of the burst. A rack's shot does no other damage.",
+        "Damage at the middle of the burst. A rack's shot does no other damage.", "Damage at the middle of the burst. A rack's shot does no other damage.", "Damage at the middle of the burst. A rack's shot does no other damage.", "Damage at the middle of the burst. A rack's shot does no other damage.", "Damage at the middle of the burst. A rack's shot does no other damage.";
     missile_accel_help: "Metres a second, each second, up to its top speed.", "每秒增加的速度（米/秒），直到最高速度。", "每秒增加的速度（公尺/秒），直到最高速度。", "最高速度まで1秒ごとに増える速度（m/s）です。", "최고 속도까지 매초 늘어나는 속도(m/s)입니다.",
         "Metres a second, each second, up to its top speed.", "Metres a second, each second, up to its top speed.", "Metres a second, each second, up to its top speed.", "Metres a second, each second, up to its top speed.",
         "Metres a second, each second, up to its top speed.", "Metres a second, each second, up to its top speed.", "Metres a second, each second, up to its top speed.", "Metres a second, each second, up to its top speed.", "Metres a second, each second, up to its top speed.";
@@ -1920,6 +1962,12 @@ filled! {
     old_projectile(version: &str, since: &str): "The game is {version}. Projectile settings need {since} or newer.", "当前游戏为 {version}。弹体设置需要 {since} 或更新版本。", "目前遊戲為 {version}。彈體設定需要 {since} 或更新版本。", "ゲームは {version} です。弾体の設定には {since} 以降が必要です。", "게임은 {version}입니다. 발사체 설정에는 {since} 이상이 필요합니다.",
         "The game is {version}. Projectile settings need {since} or newer.", "The game is {version}. Projectile settings need {since} or newer.", "The game is {version}. Projectile settings need {since} or newer.", "The game is {version}. Projectile settings need {since} or newer.",
         "The game is {version}. Projectile settings need {since} or newer.", "The game is {version}. Projectile settings need {since} or newer.", "The game is {version}. Projectile settings need {since} or newer.", "The game is {version}. Projectile settings need {since} or newer.", "The game is {version}. Projectile settings need {since} or newer.";
+    old_racks(version: &str, since: &str): "The game is {version}. Racks need {since} or newer.", "当前游戏为 {version}。挂架需要 {since} 或更新版本。", "目前遊戲為 {version}。掛架需要 {since} 或更新版本。", "ゲームは {version} です。ラックには {since} 以降が必要です。", "게임은 {version}입니다. 랙에는 {since} 이상이 필요합니다.",
+        "The game is {version}. Racks need {since} or newer.", "The game is {version}. Racks need {since} or newer.", "The game is {version}. Racks need {since} or newer.", "The game is {version}. Racks need {since} or newer.",
+        "The game is {version}. Racks need {since} or newer.", "The game is {version}. Racks need {since} or newer.", "The game is {version}. Racks need {since} or newer.", "The game is {version}. Racks need {since} or newer.", "The game is {version}. Racks need {since} or newer.";
+    rack_cannot_fire(kind: &str): "A rack can't fire {kind}. The game skips this rack. Pick Missile or Explosive.", "挂架无法发射 {kind}。游戏会跳过此挂架。请选择导弹或爆炸弹。", "掛架無法發射 {kind}。遊戲會略過此掛架。請選擇飛彈或爆炸彈。", "ラックは {kind} を撃てません。ゲームはこのラックを読み飛ばします。ミサイルか炸裂弾を選んでください。", "랙은 {kind}을(를) 발사할 수 없습니다. 게임이 이 랙을 건너뜁니다. 미사일이나 폭발탄을 고르세요.",
+        "A rack can't fire {kind}. The game skips this rack. Pick Missile or Explosive.", "A rack can't fire {kind}. The game skips this rack. Pick Missile or Explosive.", "A rack can't fire {kind}. The game skips this rack. Pick Missile or Explosive.", "A rack can't fire {kind}. The game skips this rack. Pick Missile or Explosive.",
+        "A rack can't fire {kind}. The game skips this rack. Pick Missile or Explosive.", "A rack can't fire {kind}. The game skips this rack. Pick Missile or Explosive.", "A rack can't fire {kind}. The game skips this rack. Pick Missile or Explosive.", "A rack can't fire {kind}. The game skips this rack. Pick Missile or Explosive.", "A rack can't fire {kind}. The game skips this rack. Pick Missile or Explosive.";
     unknown_projectile_kind(kind: &str): "The file's kind, {kind}, is not one the manager knows. It is kept until you pick one.", "文件中的类型 {kind} 无法识别。在您选择类型之前会保持原样。", "檔案中的類型 {kind} 無法辨識。在您選擇類型之前會保持原樣。", "ファイルの種類 {kind} は未対応です。種類を選ぶまでそのまま保持します。", "파일의 종류 {kind}은(는) 매니저가 모르는 값입니다. 종류를 고를 때까지 그대로 둡니다.",
         "The file's kind, {kind}, is not one the manager knows. It is kept until you pick one.", "The file's kind, {kind}, is not one the manager knows. It is kept until you pick one.", "The file's kind, {kind}, is not one the manager knows. It is kept until you pick one.", "The file's kind, {kind}, is not one the manager knows. It is kept until you pick one.",
         "The file's kind, {kind}, is not one the manager knows. It is kept until you pick one.", "The file's kind, {kind}, is not one the manager knows. It is kept until you pick one.", "The file's kind, {kind}, is not one the manager knows. It is kept until you pick one.", "The file's kind, {kind}, is not one the manager knows. It is kept until you pick one.", "The file's kind, {kind}, is not one the manager knows. It is kept until you pick one.";

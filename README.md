@@ -47,7 +47,7 @@ Each release also attaches `ndiv_mod_manager.cdx.json`, a CycloneDX SBOM listing
 | **Mods** | Turn mods on and off, and keep profiles |
 | **Custom Pilots** | Turn `.glb` pilot models on and off, preview them, and edit their background |
 | **User files** | Install `.po` translations and your own music (`.mp3`, `.ogg`, `.wav`) into the game's `user-dropbox` folder |
-| **Mod Editor** | Change the stats of a mod's guns and shields, preview their models, and check their balance score. It also lists a mod's racks, machines, BETA numbers and patches. Hidden until you [enable it](#mod-editor) |
+| **Mod Editor** | Change the stats of a mod's guns, shields and pauldron racks, preview their models, and check the balance score of guns and shields. It also lists a mod's machines, BETA numbers and patches. Hidden until you [enable it](#mod-editor) |
 
 The gear button holds the settings: folders, theme, and language. The manager is available in
 English, 简体中文, 繁體中文, 日本語, 한국어, Español, Русский, Português (Brasil), Ελληνικά, Deutsch,
@@ -126,9 +126,9 @@ The list shows these files under each mod:
 - **Patches:** every `.json` under `patches/<mod id>/data`, marked **PATCH** and named after the game
   file it changes
 
-Whole gun and shield files have a form, and so do patches of the game's guns and shields. The page of
-any other file says what it is and lets you set the mod's author. Racks and patches need game version
-0.7.10.
+Whole gun, shield and rack files have a form, and so do patches of the game's guns and shields. A
+rack patch has none, as the game has no rack to read it on. The page of any other file says what it is
+and lets you set the mod's author. Racks and patches need game version 0.7.10.
 
 ### Replace a texture or sound
 
@@ -159,6 +159,9 @@ You can change:
   what it fires (rounds, explosive shells, beams or missiles, game 0.7.10) with its tracer, and how a
   missile gun locks on
 - **Shields:** name, description, style, plates, and block lift
+- **Pauldron racks:** name, description, missiles, salvo size and gap, launch point, what it fires
+  (missiles or explosive rockets), and how missiles lock on. The page warns when no ticked mod gives
+  a machine rack mounts. **Preview model** reads `.glb` models, not `.tscn` scenes
 
 **Balance score.** Each gun and shield gets a score from 0.0 to 10.0, to show when one is too strong.
 The game's own gun or shield of the same kind is 5. The colour goes from grey (weak) through green to

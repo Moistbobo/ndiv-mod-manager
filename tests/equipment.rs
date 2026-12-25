@@ -15,7 +15,7 @@ use ndiv_mod_manager::limits::{Limits, StatLimit};
 use ndiv_mod_manager::manifest::ManifestEdit;
 use ndiv_mod_manager::model::Source;
 use ndiv_mod_manager::projectile::{
-    FIELDS, FieldSpec, LOCK_FIELDS, PRIORITY, ProjectileKind, TARGET_CLASSES,
+    FIELDS, FieldSpec, LOCK_FIELDS, PRIORITY, ProjectileKind, RACK_FIELDS, TARGET_CLASSES,
 };
 use ndiv_mod_manager::reference::MAX_REFERENCE_BYTES;
 use ndiv_mod_manager::score::score;
@@ -1806,4 +1806,115 @@ fn a_plain_file_is_refused_where_the_mod_has_a_godot_export() {
     let refused = equipment::replace_file(&m, "assets/a.png", b"png".to_vec(), &f.backups);
     assert!(refused.is_err());
     assert!(!m.path.join("assets/a.png").exists());
+}
+
+fn spec(fields: &'static [FieldSpec], key: &str) -> &'static FieldSpec {
+    fields.iter().find(|spec| spec.key == key).unwrap()
+}
+
+fn saved(doc: &Document) -> serde_json::Value {
+    serde_json::from_slice(&doc.to_bytes()).unwrap()
+}
+
+#[test]
+fn a_racks_values_land_at_their_keys_and_unknown_keys_stay() {
+    let file = br#"{"name":"R","future":{"x":1},"projectile":{"trail":2},"lock":{"tones":true}}"#;
+    let mut doc = Document::parse_rack(file).unwrap();
+    for (key, value) in [("missiles", 8.0), ("salvo", 3.0), ("salvo_gap", 0.5)] {
+        doc.set_field_number(spec(RACK_FIELDS, key), value, None);
+    }
+    doc.set_muzzle(Some([0.0, 0.25, -1.7]));
+    doc.set_field_number(spec(FIELDS, "turn"), 90.0, None);
+    doc.set_field_number(spec(LOCK_FIELDS, "time_s"), 0.8, None);
+
+    assert_eq!(
+        saved(&doc),
+        serde_json::json!({
+            "name": "R",
+            "future": {"x": 1},
+            "missiles": 8,
+            "salvo": 3,
+            "salvo_gap": 0.5,
+            "muzzle": [0.0, 0.25, -1.7],
+            "projectile": {"trail": 2, "turn": 90},
+            "lock": {"tones": true, "time_s": 0.8},
+        })
+    );
+    assert_eq!(doc.muzzle(), Some([0.0, 0.25, -1.7]));
+}
+
+#[test]
+fn a_rack_that_names_no_kind_fires_missiles_and_gets_its_lock_back_from_rockets() {
+    let file = br#"{"name":"R","lock":{"time_s":0.8}}"#;
+    let mut doc = Document::parse_rack(file).unwrap();
+    doc.set_field_number(spec(LOCK_FIELDS, "lock_range"), 900.0, None);
+    doc.set_field_number(spec(LOCK_FIELDS, "lock_cone"), 5.0, None);
+    assert_eq!(doc.projectile_kind(), Some(ProjectileKind::Missile));
+    let missile = doc.to_bytes();
+
+    doc.set_projectile_kind(ProjectileKind::Explosive);
+    assert_eq!(
+        saved(&doc),
+        serde_json::json!({"name": "R", "projectile": {"kind": "explosive"}})
+    );
+    doc.set_projectile_kind(ProjectileKind::Missile);
+    assert_eq!(
+        saved(&doc),
+        serde_json::from_slice::<serde_json::Value>(&missile).unwrap()
+    );
+    assert!(!String::from_utf8(doc.to_bytes()).unwrap().contains("kind"));
+}
+
+#[test]
+fn a_kind_a_rack_cannot_fire_is_unknown_until_one_is_picked() {
+    let mut doc = Document::parse_rack(br#"{"projectile":{"kind":"beam"}}"#).unwrap();
+    assert_eq!(doc.projectile_kind(), None);
+    assert_eq!(doc.projectile_kind_word(), "beam");
+    doc.set_projectile_kind(ProjectileKind::Missile);
+    assert_eq!(saved(&doc), serde_json::json!({}));
+}
+
+#[test]
+fn a_racks_limits_come_from_the_reference() {
+    let json = r#"{"format":1,"files":[{"path":"data/equipment/racks/<id>.json","title":"Racks","keys":[
+        {"key":"missiles","default":4,"min":1,"max":24},
+        {"key":"muzzle","min":-50,"max":50}]}]}"#;
+    let dir = kit(Some(json));
+    let limits = Limits::for_game(dir.path()).unwrap();
+    let missiles = limits.projectile("missiles").unwrap();
+    assert_eq!(missiles.range, Some(1.0..=24.0));
+    assert_eq!(missiles.default, Some(4.into()));
+    assert_eq!(limits.muzzle, Some(-50.0..=50.0));
+}
+
+#[test]
+fn rack_mounts_come_from_a_machine_file_a_patch_or_a_custom_machine() {
+    let mounts = r#"{"pauldron_mounts":[{"side":"right","offset":[0.9,1.3,0.4]}]}"#;
+    for rel in [
+        "data/tsf_stats/f4.json",
+        "patches/kinds/data/tsf_stats/f4.json",
+        "tsf/mine/tsf.json",
+    ] {
+        for zipped in [false, true] {
+            let t = tempfile::tempdir().unwrap();
+            let m = kinds_mod(t.path(), zipped, &[(rel, mounts)]);
+            assert!(equipment::gives_rack_mounts(&m), "{rel} zipped={zipped}");
+        }
+    }
+    let t = tempfile::tempdir().unwrap();
+    let none = kinds_mod(
+        t.path(),
+        false,
+        &[
+            ("data/tsf_stats/a.json", r#"{"pauldron_mounts":[]}"#),
+            (
+                "data/tsf_stats/b.json",
+                r#"{"pauldron_mounts":[{"side":"top"}]}"#,
+            ),
+            ("data/tsf_stats/c.json", "not json"),
+            ("data/equipment/racks/r.json", mounts),
+            ("tsf/tsf.json", mounts),
+        ],
+    );
+    assert!(!equipment::gives_rack_mounts(&none));
 }

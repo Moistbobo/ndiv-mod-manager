@@ -1,0 +1,70 @@
+//! Draws part of an item's page without a window, to find and click its text.
+
+use eframe::egui;
+use ndiv_mod_manager::equipment::Document;
+
+type Draw = Box<dyn FnMut(&mut egui::Ui, &mut Document)>;
+
+pub(super) struct Page {
+    ctx: egui::Context,
+    pub(super) doc: Document,
+    draw: Draw,
+}
+
+impl Page {
+    pub(super) fn new(
+        doc: Document,
+        draw: impl FnMut(&mut egui::Ui, &mut Document) + 'static,
+    ) -> Self {
+        let ctx = egui::Context::default();
+        ctx.enable_accesskit();
+        Self {
+            ctx,
+            doc,
+            draw: Box::new(draw),
+        }
+    }
+
+    /// Each piece of text on the page, and where it is.
+    pub(super) fn frame(&mut self, events: Vec<egui::Event>) -> Vec<(String, egui::Pos2)> {
+        let input = egui::RawInput {
+            events,
+            screen_rect: Some(egui::Rect::from_min_size(
+                egui::Pos2::ZERO,
+                egui::vec2(700.0, 3000.0),
+            )),
+            ..Default::default()
+        };
+        let mut out = self.ctx.run_ui(input, |ui| (self.draw)(ui, &mut self.doc));
+        out.textures_delta.clear();
+        let update = out.platform_output.accesskit_update.unwrap();
+        update
+            .nodes
+            .iter()
+            .filter_map(|(_, node)| {
+                let words = node.label().or_else(|| node.value())?;
+                let at = node.bounds()?;
+                let middle = egui::pos2((at.x0 + at.x1) as f32 / 2.0, (at.y0 + at.y1) as f32 / 2.0);
+                Some((words.to_owned(), middle))
+            })
+            .collect()
+    }
+
+    pub(super) fn shows(&mut self, words: &str) -> bool {
+        self.frame(vec![]).iter().any(|(w, _)| w == words)
+    }
+
+    pub(super) fn click(&mut self, words: &str) {
+        self.frame(vec![]);
+        let found = self.frame(vec![]);
+        let (_, pos) = found.iter().find(|(w, _)| w == words).expect(words);
+        let button = |pressed| egui::Event::PointerButton {
+            pos: *pos,
+            button: egui::PointerButton::Primary,
+            pressed,
+            modifiers: egui::Modifiers::NONE,
+        };
+        self.frame(vec![egui::Event::PointerMoved(*pos), button(true)]);
+        self.frame(vec![button(false)]);
+    }
+}
