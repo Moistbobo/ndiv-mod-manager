@@ -85,6 +85,8 @@ pub const USER_FILES_SINCE: &str = "0.7.6";
 pub const MUSIC_FOLDERS_SINCE: &str = "0.7.10";
 /// 0.7.10 (MODDING.txt "A gun's projectile"): a gun's "projectile" block.
 pub const PROJECTILE_SINCE: &str = "0.7.10";
+/// The first version that reads a pilot's own `skill`, `melee` and `style`.
+pub const PILOT_AI_SINCE: &str = "0.7.10";
 /// The first version with missile lock-on.
 pub const LOCK_SINCE: &str = "0.7.10";
 /// The first version with pauldron racks.

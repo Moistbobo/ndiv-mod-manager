@@ -928,24 +928,24 @@ impl App {
         }
     }
 
-    fn save_background(&mut self) {
+    fn save_pilot(&mut self) {
         self.errors.clear();
         if self.game_running() {
-            return self.fail(text::close_before_background());
+            return self.fail(text::close_before_pilot_save());
         }
         let Some(key) = self.pane.selected.clone() else {
             return;
         };
-        let Some(text) = self.pane.draft(&key).map(str::to_owned) else {
+        let Some(edits) = self.pane.edits(&key).cloned() else {
             return;
         };
         let Some(pilots) = self.pilots() else {
             return self.fail(ndiv_mod_manager::Error::GameNotFound);
         };
-        match pilots.set_background(&key, &text) {
+        match pilots.save(&key, &edits) {
             Ok(()) => {
                 self.pane.discard_draft(&key);
-                self.note(text::saved_background(&key));
+                self.note(text::saved_pilot(&key));
             }
             Err(e) => self.fail(e),
         }
@@ -1772,7 +1772,7 @@ impl App {
                 self.editor.show_replacements(&mod_id);
             }
             Action::PlayReplacement(mod_id, rel) => self.play_replacement(mod_id, rel),
-            Action::SaveBackground => self.save_background(),
+            Action::SavePilot => self.save_pilot(),
             Action::EditMod(id) => {
                 self.model_window.finish_drag(&mut self.editor);
                 self.model_window.stop_tool();
@@ -1835,7 +1835,7 @@ impl App {
             }
             Action::Undo => self.undo_item(),
             Action::Redo => self.redo_item(),
-            Action::RevertBackground => {
+            Action::RevertPilot => {
                 if let Some(key) = self.pane.selected.clone() {
                     self.pane.discard_draft(&key);
                 }
