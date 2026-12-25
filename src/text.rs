@@ -546,6 +546,21 @@ fixed! {
     beam_width: "Beam width", "光束宽度", "光束寬度", "ビームの幅", "빔 너비";
     beam_width_help: "Metres.", "单位为米。", "單位為公尺。", "単位はメートルです。", "단위는 미터입니다.";
     missile_accel: "Acceleration", "加速度", "加速度", "加速度", "가속도";
+    hangar_card: "HANGAR", "机库", "機庫", "格納庫", "격납고";
+    hangar_tab: "Hangar tab", "机库分类", "機庫分類", "格納庫のタブ", "격납고 탭";
+    hangar_tab_help: "The tab it goes under in the hangar's equipment picker.", "它在机库装备选择窗口中所在的分类页。", "它在機庫裝備選擇視窗中所在的分類頁。", "格納庫の装備選択でこれが入るタブです。", "격납고 장비 선택 창에서 들어가는 탭입니다.";
+    tab_one_handed: "One-handed", "单手", "單手", "片手持ち", "한 손";
+    tab_two_handed: "Two-handed", "双手", "雙手", "両手持ち", "양손";
+    tab_blade: "Blade", "刀剑", "刀劍", "ブレード", "도검";
+    tab_shield: "Shield", "盾牌", "盾牌", "シールド", "방패";
+    tab_other: "Other", "其他", "其他", "その他", "기타";
+    hangar_drag: "Drag", "阻力", "阻力", "空気抵抗", "공기 저항";
+    hangar_drag_help: "What carrying it adds to the machine's air drag: 0.04 is 4 % more.", "携带它给机体增加的空气阻力：0.04 表示增加 4%。", "攜帶它給機體增加的空氣阻力：0.04 表示增加 4%。", "装備すると機体の空気抵抗が増える量です。0.04 で 4% 増えます。", "장비하면 기체의 공기 저항이 늘어나는 양입니다. 0.04는 4% 증가입니다.";
+    unlocked_by: "Unlocked by", "解锁条件", "解鎖條件", "解禁条件", "해금 조건";
+    unlocked_by_help: "Research that must be done before the hangar offers it.", "完成这项研发后，机库才会提供它。", "完成這項研發後，機庫才會提供它。", "この研究が終わるまで格納庫には出ません。", "이 연구를 마쳐야 격납고에 나옵니다.";
+    unlock_nothing: "Nothing", "无", "無", "なし", "없음";
+    hangar_issued: "In the hangar", "机库中提供", "機庫中提供", "格納庫に表示", "격납고에 표시";
+    hangar_issued_help: "Unticked, the hangar doesn't offer it.", "取消勾选后，机库不再提供它。", "取消勾選後，機庫不再提供它。", "チェックを外すと格納庫に出ません。", "체크를 해제하면 격납고에 나오지 않습니다.";
     rack_card: "RACK", "挂架", "掛架", "ラック", "랙";
     rack_missiles: "Missiles", "导弹数", "飛彈數", "ミサイル数", "미사일 수";
     rack_missiles_help: "How many each rack holds.", "每个挂架装载的数量。", "每個掛架裝載的數量。", "ラック1基の搭載数です。", "랙 하나에 싣는 수입니다.";
@@ -789,6 +804,7 @@ fixed! {
     drag_fwd: "Drag, nose first", "机首向前阻力", "機首向前阻力", "前進時の抗力", "전진 항력";
     drag_side: "Drag, sideways slide", "侧滑阻力", "側滑阻力", "横滑りの抗力", "옆미끄럼 항력";
     drag_trial_note: "Drag works only with AIR DRAG (TRIAL) on in the game.", "阻力仅在游戏中开启 AIR DRAG (TRIAL) 时生效。", "阻力僅在遊戲中開啟 AIR DRAG (TRIAL) 時生效。", "抗力はゲームで AIR DRAG (TRIAL) をオンにしたときだけ働きます。", "항력은 게임에서 AIR DRAG (TRIAL)을 켰을 때만 적용됩니다.";
+    rack_drag_note: "The game doesn't count a rack's drag yet.", "游戏目前尚未计算挂架的阻力。", "遊戲目前尚未計算掛架的阻力。", "ゲームはラックの空気抵抗をまだ計算しません。", "게임은 아직 랙의 공기 저항을 계산하지 않습니다.";
     no_kit_drag: "The kit has no file for this machine, so the game's own drag for it is unknown.", "工具包中没有此机体的文件，因此无法得知游戏为它设定的阻力。", "工具包中沒有此機體的檔案，因此無法得知遊戲為它設定的阻力。", "キットにこの機体のファイルがないため、ゲーム側の抗力は不明です。", "키트에 이 기체의 파일이 없어 게임의 항력 값은 알 수 없습니다.";
     players_only: "Only players' machines use these values. AI wingmen keep the standard ones.", "只有玩家的机体使用这些数值。AI 僚机保持标准值。", "只有玩家的機體使用這些數值。AI 僚機維持標準值。", "これらの値を使うのはプレイヤーの機体だけです。AI僚機は標準値のままです。", "이 값은 플레이어의 기체에만 적용됩니다. AI 윙맨은 표준값을 유지합니다.";
     add_machines: "Machines", "机体", "機體", "機体", "기체";
@@ -856,6 +872,8 @@ filled! {
     pylon_old_game(version: &str, since: &str): "The game is {version}. It offers a gun on a back pylon from {since}.", "当前游戏为 {version}。从 {since} 起才能在背部挂架上装备枪械。", "目前遊戲為 {version}。從 {since} 起才能在背部掛架上裝備槍械。", "ゲームは {version} です。背部パイロンへの銃の装備は {since} 以降です。", "게임은 {version}입니다. 후방 파일런에 총을 장착하는 기능은 {since}부터입니다.";
     patch_note(target: &str): "A patch: it changes only the keys it names in {target}. The editor has no form for it yet.", "这是补丁：它只更改 {target} 中它列出的键。编辑器暂时没有它的编辑表单。", "這是修補檔：它只變更 {target} 中它列出的鍵。編輯器暫時沒有它的編輯表單。", "これはパッチです。{target} のうち、指定したキーだけを変更します。エディターに編集フォームはまだありません。", "패치입니다. {target}에서 지정한 키만 변경합니다. 편집기에는 아직 편집 양식이 없습니다.";
     old_projectile(version: &str, since: &str): "The game is {version}. Projectile settings need {since} or newer.", "当前游戏为 {version}。弹体设置需要 {since} 或更新版本。", "目前遊戲為 {version}。彈體設定需要 {since} 或更新版本。", "ゲームは {version} です。弾体の設定には {since} 以降が必要です。", "게임은 {version}입니다. 발사체 설정에는 {since} 이상이 필요합니다.";
+    old_hangar(version: &str, since: &str): "The game is {version}. The hangar tab, research locks and drag need {since} or newer.", "当前游戏为 {version}。机库分类、研发解锁和阻力需要 {since} 或更新版本。", "目前遊戲為 {version}。機庫分類、研發解鎖和阻力需要 {since} 或更新版本。", "ゲームは {version} です。格納庫のタブ、研究による解禁、空気抵抗には {since} 以降が必要です。", "게임은 {version}입니다. 격납고 탭, 연구 해금, 공기 저항에는 {since} 이상이 필요합니다.";
+    research_missing(id: &str): "No installed mod has research named {id}, so this item stays locked.", "已安装的模组中没有名为 {id} 的研发项目，因此此装备会一直处于锁定状态。", "已安裝的模組中沒有名為 {id} 的研發項目，因此此裝備會一直處於鎖定狀態。", "インストール済みのMODに {id} という研究がないため、この装備は解禁されません。", "설치된 모드에 {id}라는 연구가 없으므로 이 장비는 계속 잠겨 있습니다.";
     old_racks(version: &str, since: &str): "The game is {version}. Racks need {since} or newer.", "当前游戏为 {version}。挂架需要 {since} 或更新版本。", "目前遊戲為 {version}。掛架需要 {since} 或更新版本。", "ゲームは {version} です。ラックには {since} 以降が必要です。", "게임은 {version}입니다. 랙에는 {since} 이상이 필요합니다.";
     rack_cannot_fire(kind: &str): "A rack can't fire {kind}. The game skips this rack. Pick Missile or Explosive.", "挂架无法发射 {kind}。游戏会跳过此挂架。请选择导弹或爆炸弹。", "掛架無法發射 {kind}。遊戲會略過此掛架。請選擇飛彈或爆炸彈。", "ラックは {kind} を撃てません。ゲームはこのラックを読み飛ばします。ミサイルか炸裂弾を選んでください。", "랙은 {kind}을(를) 발사할 수 없습니다. 게임이 이 랙을 건너뜁니다. 미사일이나 폭발탄을 고르세요.";
     unknown_projectile_kind(kind: &str): "The file's kind, {kind}, is not one the manager knows. It is kept until you pick one.", "文件中的类型 {kind} 无法识别。在您选择类型之前会保持原样。", "檔案中的類型 {kind} 無法辨識。在您選擇類型之前會保持原樣。", "ファイルの種類 {kind} は未対応です。種類を選ぶまでそのまま保持します。", "파일의 종류 {kind}은(는) 매니저가 모르는 값입니다. 종류를 고를 때까지 그대로 둡니다.";

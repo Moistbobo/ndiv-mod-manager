@@ -25,8 +25,7 @@ impl Page {
         }
     }
 
-    /// Each piece of text on the page, and where it is.
-    pub(super) fn frame(&mut self, events: Vec<egui::Event>) -> Vec<(String, egui::Pos2)> {
+    fn run(&mut self, events: Vec<egui::Event>) -> egui::accesskit::TreeUpdate {
         let input = egui::RawInput {
             events,
             screen_rect: Some(egui::Rect::from_min_size(
@@ -37,8 +36,12 @@ impl Page {
         };
         let mut out = self.ctx.run_ui(input, |ui| (self.draw)(ui, &mut self.doc));
         out.textures_delta.clear();
-        let update = out.platform_output.accesskit_update.unwrap();
-        update
+        out.platform_output.accesskit_update.unwrap()
+    }
+
+    /// Each piece of text on the page, and where it is.
+    pub(super) fn frame(&mut self, events: Vec<egui::Event>) -> Vec<(String, egui::Pos2)> {
+        self.run(events)
             .nodes
             .iter()
             .filter_map(|(_, node)| {
@@ -52,6 +55,17 @@ impl Page {
 
     pub(super) fn shows(&mut self, words: &str) -> bool {
         self.frame(vec![]).iter().any(|(w, _)| w == words)
+    }
+
+    /// The text of each choice that is highlighted.
+    pub(super) fn chosen(&mut self) -> Vec<String> {
+        self.run(vec![])
+            .nodes
+            .iter()
+            .filter(|(_, node)| node.toggled() == Some(egui::accesskit::Toggled::True))
+            .filter_map(|(_, node)| Some(node.label().or_else(|| node.value())?.to_owned()))
+            .filter(|words| !words.is_empty())
+            .collect()
     }
 
     pub(super) fn click(&mut self, words: &str) {
