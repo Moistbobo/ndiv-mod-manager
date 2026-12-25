@@ -1,11 +1,14 @@
 //! The Mod Editor page: the files of the installed mods that it lists, and a page for the one
-//! selected. Whole gun and shield files have a form there.
+//! selected. Whole gun, shield and rack files have a form there.
 
 mod lock;
 mod needs;
 mod pylon;
+mod rack;
+#[cfg(test)]
+mod test_page;
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 use std::rc::Rc;
 
@@ -71,7 +74,12 @@ enum Gesture {
 /// Whether the item's page has a form. A patch has one only when it was read on the game's file,
 /// as without that the form would show defaults where the patched item has its own values.
 fn has_form(item: &ItemRef, doc: &Document) -> bool {
-    matches!(item.kind, Kind::Gun | Kind::Shield) && item.is_patch() == doc.is_patch()
+    matches!(item.kind, Kind::Gun | Kind::Shield | Kind::Rack) && item.is_patch() == doc.is_patch()
+}
+
+/// A rack whose model is a Godot scene, which the preview can't read.
+fn has_scene_model(item: &ItemRef, doc: &Document) -> bool {
+    item.kind == Kind::Rack && !doc.text("model").to_ascii_lowercase().ends_with(".glb")
 }
 
 /// How many edits one item's undo stack keeps.
@@ -207,6 +215,8 @@ pub struct EditorPane {
     reveal: bool,
     /// The game's guns and shields, which a patch is read on.
     game_files: BTreeMap<String, Rc<Map<String, Value>>>,
+    /// The mods that give a machine pauldron mounts, by id.
+    mounting: BTreeSet<String>,
     /// The game's textures and sounds that mods replace. At most one of `selected` and its page
     /// is shown.
     pub replace: replace::State,
@@ -238,7 +248,7 @@ impl EditorPane {
         let Some(m) = mods.iter().find(|m| m.manifest.id == item.mod_id) else {
             return Ok(None);
         };
-        if !matches!(item.kind, Kind::Gun | Kind::Shield) {
+        if !matches!(item.kind, Kind::Gun | Kind::Shield | Kind::Rack) {
             return Ok(None);
         }
         let read;
@@ -250,7 +260,7 @@ impl EditorPane {
                 &read
             }
         };
-        if !has_form(item, doc) {
+        if !has_form(item, doc) || has_scene_model(item, doc) {
             return Ok(None);
         }
         let model = doc.text("model").to_owned();
@@ -266,8 +276,14 @@ impl EditorPane {
     fn read_doc(&self, item: &ItemRef, bytes: &[u8]) -> Result<Document, String> {
         match self.game_file(item) {
             Some(game) => Document::patched(game.clone(), bytes),
+            None if item.kind == Kind::Rack => Document::parse_rack(bytes),
             None => Document::parse(bytes),
         }
+    }
+
+    /// Whether one of the `ticked` mods gives a machine pauldron mounts.
+    pub fn has_rack_mounts(&self, ticked: &BTreeSet<String>) -> bool {
+        !self.mounting.is_disjoint(ticked)
     }
 
     pub fn get(&self, item: &ItemRef) -> Option<&Open> {
@@ -471,6 +487,11 @@ impl EditorPane {
             })
             .collect();
         self.replace.sync(mods, game_dir);
+        self.mounting = mods
+            .iter()
+            .filter(|m| equipment::gives_rack_mounts(m))
+            .map(|m| m.manifest.id.clone())
+            .collect();
         let patched: Vec<&str> = self
             .items
             .iter()
@@ -571,7 +592,8 @@ const POINT_W: f32 = 64.0;
 /// give the result the kit describes. Turn this on to try again with a later game version.
 const SHOW_POSITIONING: bool = false;
 const SOUND_NAME_CHARS: usize = 11;
-/// A gun's cards go side by side from this width; under it, each column would crush its sliders.
+/// A gun's or a rack's cards go side by side from this width; under it, each column would crush its
+/// sliders.
 const TWO_COLUMNS_FROM: f32 = 900.0;
 /// Wider than this, the sliders only get harder to use.
 const PAGE_MAX_W: f32 = 1400.0;
@@ -861,6 +883,7 @@ fn form(app: &mut App, ui: &mut egui::Ui, actions: &mut Vec<Action>, item: &Item
         .game_version
         .clone()
         .filter(|v| game::is_older(v, game::PYLON_SINCE));
+    let mounted = app.editor.has_rack_mounts(app.enabled());
     let has_pylon_kit = app
         .config
         .game_dir
@@ -900,8 +923,16 @@ fn form(app: &mut App, ui: &mut egui::Ui, actions: &mut Vec<Action>, item: &Item
         None => return,
     };
 
-    let model_shown = formed.then_some(app.model_window.open);
-    bar(ui, open, manifest_dirty, model_shown, actions);
+    let preview = formed.then(|| {
+        if has_scene_model(item, &open.doc) {
+            Preview::Scene
+        } else {
+            Preview::Model {
+                shown: app.model_window.open,
+            }
+        }
+    });
+    bar(ui, open, manifest_dirty, preview, actions);
     egui::ScrollArea::vertical()
         .id_salt(item)
         .auto_shrink(false)
@@ -909,7 +940,7 @@ fn form(app: &mut App, ui: &mut egui::Ui, actions: &mut Vec<Action>, item: &Item
             egui::Frame::new()
                 .inner_margin(egui::Margin::symmetric(16, 12))
                 .show(ui, |ui| {
-                    let room = if formed && item.kind == Kind::Gun {
+                    let room = if formed && matches!(item.kind, Kind::Gun | Kind::Rack) {
                         PAGE_MAX_W
                     } else {
                         SHORT_PAGE_MAX_W
@@ -971,7 +1002,11 @@ fn form(app: &mut App, ui: &mut egui::Ui, actions: &mut Vec<Action>, item: &Item
                                 shield(ui, &mut open.doc, limits)
                             });
                         }
-                        Kind::Rack | Kind::Machine | Kind::Beta | Kind::Other => {}
+                        Kind::Rack => {
+                            let game_version = game_version.as_deref();
+                            rack::cards(ui, &mut open.doc, limits, game_version, mounted);
+                        }
+                        Kind::Machine | Kind::Beta | Kind::Other => {}
                     }
                     ui.label(
                         RichText::new(text::multiplayer())
@@ -1065,7 +1100,7 @@ fn firing_cards(ui: &mut egui::Ui, doc: &mut Document, firing: Firing, actions: 
     });
     if doc.projectile_kind() == Some(ProjectileKind::Missile) {
         card(ui, text::lock_card(), |ui| {
-            lock::rows(ui, doc, Kind::Gun, limits, game_version)
+            lock::rows(ui, doc, limits, game_version)
         });
     }
     card(ui, text::ammo(), |ui| {
@@ -1098,11 +1133,18 @@ fn feel_cards(
     });
 }
 
+/// The bar's model button, on a page with a form.
+#[derive(Clone, Copy)]
+enum Preview {
+    Model { shown: bool },
+    Scene,
+}
+
 fn bar(
     ui: &mut egui::Ui,
     open: &Open,
     manifest_dirty: bool,
-    model_shown: Option<bool>,
+    preview: Option<Preview>,
     actions: &mut Vec<Action>,
 ) {
     let dirty = open.dirty() || manifest_dirty;
@@ -1128,10 +1170,19 @@ fn bar(
                 {
                     actions.push(Action::DiscardItem);
                 }
-                if let Some(shown) = model_shown {
+                if let Some(preview) = preview {
                     ui.separator();
-                    if ui.selectable_label(shown, text::preview_model()).clicked() {
-                        actions.push(Action::ShowModel(!shown));
+                    match preview {
+                        Preview::Model { shown } => {
+                            if ui.selectable_label(shown, text::preview_model()).clicked() {
+                                actions.push(Action::ShowModel(!shown));
+                            }
+                        }
+                        Preview::Scene => {
+                            let button = egui::Button::new(text::preview_model());
+                            ui.add_enabled(false, button)
+                                .on_disabled_hover_text(text::preview_glb_only());
+                        }
                     }
                 }
                 ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
@@ -1754,10 +1805,10 @@ fn either_or(ui: &mut egui::Ui, second: bool, labels: [&str; 2]) -> Option<bool>
 }
 
 /// `either_or` for any number of choices, with `None` for none of them on.
-fn one_of<const N: usize>(
+fn one_of<'a>(
     ui: &mut egui::Ui,
     on: Option<usize>,
-    labels: [&str; N],
+    labels: impl IntoIterator<Item = &'a str>,
 ) -> Option<usize> {
     let pal = Palette::of(ui);
     let mut picked = None;
@@ -2267,13 +2318,55 @@ mod tests {
     }
 
     #[test]
+    fn only_a_ticked_mod_with_mounts_offers_the_racks_a_place() {
+        let t = tempfile::tempdir().unwrap();
+        let mounts = r#"{"pauldron_mounts":[{"side":"left"}]}"#;
+        let mods = scanned(t.path(), &[(RACK, "{}"), (F4_PATCH, mounts)]);
+        let backups = Backups::new(t.path().join("backups"));
+        let mut pane = EditorPane::default();
+        pane.sync(&mods, &backups, None);
+
+        assert!(pane.has_rack_mounts(&BTreeSet::from(["m".to_owned()])));
+        assert!(!pane.has_rack_mounts(&BTreeSet::from(["other".to_owned()])));
+        assert!(!pane.has_rack_mounts(&BTreeSet::new()));
+    }
+
+    #[test]
+    fn a_racks_scene_model_is_not_previewed() {
+        let t = tempfile::tempdir().unwrap();
+        let glb = "data/equipment/racks/g.json";
+        let mods = scanned(
+            t.path(),
+            &[
+                (RACK, r#"{"model":"res://assets/a.tscn"}"#),
+                (glb, r#"{"model":"res://assets/a.glb"}"#),
+                ("assets/a.tscn", "x"),
+                ("assets/a.glb", "x"),
+            ],
+        );
+        let backups = Backups::new(t.path().join("backups"));
+        let mut pane = EditorPane::default();
+        pane.sync(&mods, &backups, None);
+
+        for item in pane.items.clone() {
+            pane.select(item.clone(), &mods, &backups);
+            let found = pane.model_source(&item, &mods, None).unwrap();
+            assert_eq!(found.is_some(), item.rel == glb, "{}", item.rel);
+        }
+    }
+
+    #[test]
     fn an_item_without_a_form_undoes_the_author_and_has_no_model() {
         let t = tempfile::tempdir().unwrap();
         let gun_patch = "patches/m/data/equipment/guns/g.json";
         let model = r#"{"model":"res://assets/a.glb"}"#;
         let mods = scanned(
             t.path(),
-            &[(RACK, model), (gun_patch, model), ("assets/a.glb", "x")],
+            &[
+                ("data/tsf_stats/m.json", model),
+                (gun_patch, model),
+                ("assets/a.glb", "x"),
+            ],
         );
         let backups = Backups::new(t.path().join("backups"));
         let mut pane = EditorPane::default();

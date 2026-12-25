@@ -8,6 +8,8 @@ use crate::limits::Limits;
 use crate::text;
 
 const BLOCK: &str = "projectile";
+/// No block: a key of the file itself.
+const TOP: &str = "";
 /// A launcher's seeker settings, a block at the top of its file.
 const LOCK: &str = "lock";
 const KIND: &[&str] = &[BLOCK, "kind"];
@@ -60,6 +62,32 @@ impl ProjectileKind {
     }
 }
 
+/// What a file with a "projectile" block is fired from.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum Launcher {
+    #[default]
+    Gun,
+    Rack,
+}
+
+impl Launcher {
+    /// What it fires when its file does not say.
+    pub fn unset_kind(self) -> ProjectileKind {
+        match self {
+            Self::Gun => ProjectileKind::Round,
+            Self::Rack => ProjectileKind::Missile,
+        }
+    }
+
+    /// The kinds the game lets it fire.
+    pub fn kinds(self) -> &'static [ProjectileKind] {
+        match self {
+            Self::Gun => &ProjectileKind::ALL,
+            Self::Rack => &[ProjectileKind::Missile, ProjectileKind::Explosive],
+        }
+    }
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Control {
     /// A number with this many decimal places; 0 is a whole number.
@@ -70,7 +98,7 @@ pub enum Control {
 }
 
 pub struct FieldSpec {
-    /// The top-level block that holds it.
+    /// The top-level block that holds it; empty for a key of the file itself.
     pub block: &'static str,
     /// The path under `block`, its parts joined by `.`.
     pub key: &'static str,
@@ -88,6 +116,7 @@ pub struct FieldSpec {
 impl FieldSpec {
     pub fn path(&self) -> Vec<&'static str> {
         std::iter::once(self.block)
+            .filter(|block| !block.is_empty())
             .chain(self.key.split('.'))
             .collect()
     }
@@ -144,16 +173,26 @@ pub const LOCK_FIELDS: &[FieldSpec] = fields! {
     LOCK "tones" lock_tones lock_tones_help Control::Checkbox, "", 0.0 1.0, &[Missile];
 };
 
+/// A pauldron rack's own numbers, which are keys of the file itself.
+pub const RACK_FIELDS: &[FieldSpec] = fields! {
+    TOP "missiles" rack_missiles rack_missiles_help Control::Number(0), "", 1.0 24.0, &ProjectileKind::ALL;
+    TOP "salvo" rack_salvo rack_salvo_help Control::Number(0), "", 1.0 24.0, &ProjectileKind::ALL;
+    TOP "salvo_gap" rack_salvo_gap rack_salvo_gap_help Control::Number(2), " s", 0.05 2.0, &ProjectileKind::ALL;
+};
+
 impl Document {
-    /// What the gun fires; a file that does not say fires rounds. `None` for a block or a kind
-    /// the editor does not know.
+    /// What the gun or rack fires; a file that does not say fires its launcher's usual kind.
+    /// `None` for a block, or for a kind the editor does not know or the launcher can't fire.
     pub fn projectile_kind(&self) -> Option<ProjectileKind> {
+        let launcher = self.launcher();
         let Some(block) = self.values.get(BLOCK) else {
-            return Some(Round);
+            return Some(launcher.unset_kind());
         };
         match block.as_object()?.get("kind") {
-            None => Some(Round),
-            Some(kind) => ProjectileKind::parse(kind.as_str()?),
+            None => Some(launcher.unset_kind()),
+            Some(kind) => {
+                ProjectileKind::parse(kind.as_str()?).filter(|kind| launcher.kinds().contains(kind))
+            }
         }
     }
 
@@ -174,7 +213,8 @@ impl Document {
             self.saved_mut().shift_remove(BLOCK);
         }
         let games = self.game_value(KIND).and_then(Value::as_str);
-        let word = (kind != Round || games == Some(Round.key())).then(|| kind.key().into());
+        let unset = self.launcher().unset_kind();
+        let word = (kind != unset || games == Some(unset.key())).then(|| kind.key().into());
         self.set(KIND, word);
         self.set_other_kinds_aside();
     }

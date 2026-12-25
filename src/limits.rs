@@ -19,6 +19,7 @@ use crate::reference::{KeyRef, Reference};
 
 const GUN_FILE: &str = "data/equipment/guns/<id>.json";
 const SHIELD_FILE: &str = "data/equipment/shields/<id>.json";
+const RACK_FILE: &str = "data/equipment/racks/<id>.json";
 
 /// One row of the kit's table of a gun's numbers.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -41,7 +42,7 @@ impl StatLimit {
     }
 }
 
-/// What `mod_reference.json` says of one key of a gun's "projectile" or "lock".
+/// What `mod_reference.json` says of one key of a gun's "projectile" or "lock", or of a rack.
 #[derive(Debug, Clone, PartialEq)]
 pub struct ProjectileLimit {
     /// An end it leaves out is open.
@@ -61,6 +62,8 @@ pub struct Limits {
     pub block_lift: Option<RangeInclusive<f64>>,
     /// Where a point of a gun may be, on each axis.
     pub point: Option<RangeInclusive<f64>>,
+    /// Where a rack's missiles may leave from, on each axis.
+    pub muzzle: Option<RangeInclusive<f64>>,
     pub pylon_offset: Option<RangeInclusive<f64>>,
     pub pylon_rot: Option<RangeInclusive<f64>>,
     pub pylon_scale: Option<RangeInclusive<f64>>,
@@ -102,14 +105,20 @@ impl Limits {
                 stat.one_hand = default;
             }
         }
-        for spec in projectile::FIELDS.iter().chain(projectile::LOCK_FIELDS) {
-            if let Some(said) = reference.key(GUN_FILE, &format!("{}.{}", spec.block, spec.key)) {
+        let gun = projectile::FIELDS.iter().chain(projectile::LOCK_FIELDS);
+        let gun = gun.map(|spec| (spec, GUN_FILE));
+        let rack = projectile::RACK_FIELDS.iter().map(|spec| (spec, RACK_FILE));
+        for (spec, file) in gun.chain(rack) {
+            if let Some(said) = reference.key(file, &spec.path().join(".")) {
                 let limit = ProjectileLimit {
                     range: stated(said),
                     default: said.default.clone(),
                 };
                 self.projectile.insert(spec.key, limit);
             }
+        }
+        if let Some(said) = reference.key(RACK_FILE, "muzzle") {
+            self.muzzle = stated(said).or(self.muzzle.take());
         }
         if let Some(said) = reference.key(SHIELD_FILE, "plates") {
             let readme = *self.plates.start() as f64..=*self.plates.end() as f64;
@@ -187,6 +196,7 @@ impl Limits {
             plates_default: 0,
             block_lift: None,
             point: None,
+            muzzle: None,
             pylon_offset: None,
             pylon_rot: None,
             pylon_scale: None,

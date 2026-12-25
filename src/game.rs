@@ -87,6 +87,8 @@ pub const MUSIC_FOLDERS_SINCE: &str = "0.7.10";
 pub const PROJECTILE_SINCE: &str = "0.7.10";
 /// The first version with missile lock-on.
 pub const LOCK_SINCE: &str = "0.7.10";
+/// The first version with pauldron racks.
+pub const RACK_SINCE: &str = "0.7.10";
 
 /// Where the game plays a song. 0.7.10 (CHANGELOG.txt): "put songs in user-dropbox/menu, base or
 /// combat to give the title screen, the base and sorties their own music. Loose songs still play
