@@ -47,7 +47,7 @@ Each release also attaches `ndiv_mod_manager.cdx.json`, a CycloneDX SBOM listing
 | **Mods** | Turn mods on and off, and keep profiles |
 | **Custom Pilots** | Turn `.glb` pilot models on and off, preview them, and edit their background |
 | **User files** | Install `.po` translations and your own music (`.mp3`, `.ogg`, `.wav`) into the game's `user-dropbox` folder |
-| **Mod Editor** | Change the stats of a mod's guns, shields and pauldron racks, preview their models, and check the balance score of guns and shields. It also lists a mod's machines, BETA numbers and patches. Hidden until you [enable it](#mod-editor) |
+| **Mod Editor** | Change the stats of a mod's guns, shields, pauldron racks and machines, preview the models of guns, shields and racks, and check the balance score of guns and shields. It also lists a mod's BETA numbers and patches. Hidden until you [enable it](#mod-editor) |
 
 The gear button holds the settings: folders, theme, and language. The manager is available in
 English, 简体中文, 繁體中文, 日本語, and 한국어. It follows the Windows language unless you pick one.
