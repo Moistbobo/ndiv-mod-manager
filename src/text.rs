@@ -432,6 +432,10 @@ fixed! {
     badge_rack: "RACK", "挂架", "掛架", "ラック", "랙";
     badge_machine: "MACHINE", "机体", "機體", "機体", "기체";
     badge_beta: "BETA", "BETA", "BETA", "BETA", "BETA";
+    badge_pilots: "PILOTS", "驾驶员", "駕駛員", "パイロット", "파일럿";
+    pilot_classes: "Pilot classes", "驾驶员职级", "駕駛員職級", "パイロットのクラス", "파일럿 등급";
+    set_value: "Set", "设置", "設定", "設定", "설정";
+    ace_style_note: "An ACE's blade style (ace_styles) can override these sword values.", "ACE 的剑术风格（ace_styles）可能覆盖这些剑术数值。", "ACE 的劍術風格（ace_styles）可能覆蓋這些劍術數值。", "ACE の剣のスタイル（ace_styles）が、これらの剣の値を上書きすることがあります。", "ACE의 검술 스타일(ace_styles)이 이 검술 값을 덮어쓸 수 있습니다.";
     badge_patch: "PATCH", "补丁", "修補檔", "パッチ", "패치";
     beta_classes: "BETA classes", "BETA 种类", "BETA 種類", "BETA の種類", "BETA 종류";
     no_form: "The editor has no form for this file yet.", "编辑器暂时没有此文件的编辑表单。", "編輯器暫時沒有此檔案的編輯表單。", "エディターには、このファイルの編集フォームはまだありません。", "편집기에는 아직 이 파일의 편집 양식이 없습니다.";
