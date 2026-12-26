@@ -73,6 +73,8 @@ pub enum Action {
     SelectItem(ItemRef),
     /// Add a patch of the game file to the mod with this id.
     AddPatch(String, String),
+    /// Adds a research tree to the mod.
+    AddResearch(String),
     AskNewMod,
     /// The new mod dialog's Create button.
     ConfirmNewMod,

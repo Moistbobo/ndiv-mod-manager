@@ -7,6 +7,7 @@ mod machine;
 mod needs;
 mod pylon;
 mod rack;
+mod research;
 #[cfg(test)]
 mod test_page;
 
@@ -17,8 +18,8 @@ use std::rc::Rc;
 use eframe::egui::{self, Align, Align2, FontId, Layout, RichText, Stroke, vec2};
 use ndiv_mod_manager::body::{BodyFiles, F4_FILE};
 use ndiv_mod_manager::equipment::{
-    self, Backup, Backups, CALIBRE_CHARS, Document, Group, HOLD_POINTS, ItemRef, Kind, MODES,
-    POINT_DECIMALS, PendingSounds, STATS, STYLES, StatSpec,
+    self, Backup, Backups, CALIBRE_CHARS, Document, Group, HOLD_POINTS, ItemRef, Kind, Lockable,
+    Locks, MODES, POINT_DECIMALS, PendingSounds, STATS, STYLES, StatSpec, Tree,
 };
 use ndiv_mod_manager::game;
 use ndiv_mod_manager::item_name;
@@ -51,6 +52,7 @@ pub(crate) struct Draft {
     doc: Document,
     sounds: PendingSounds,
     edit: ManifestEdit,
+    locks: Locks,
 }
 
 impl Draft {
@@ -58,6 +60,7 @@ impl Draft {
     fn same(&self, other: &Draft) -> bool {
         self.doc == other.doc
             && self.edit == other.edit
+            && self.locks == other.locks
             && self.sounds.len() == other.sounds.len()
             && self
                 .sounds
@@ -80,7 +83,7 @@ enum Gesture {
 fn has_form(item: &ItemRef, doc: &Document) -> bool {
     matches!(
         item.kind,
-        Kind::Gun | Kind::Shield | Kind::Rack | Kind::Machine
+        Kind::Research | Kind::Gun | Kind::Shield | Kind::Rack | Kind::Machine
     ) && item.is_patch() == doc.is_patch()
 }
 
@@ -196,12 +199,30 @@ pub struct Open {
     pub backup: Backup,
     /// Sound files picked and not yet saved, by their path in the mod.
     pub sounds: PendingSounds,
+    /// What a research tree's page unlocks or locks in other files, not yet saved.
+    pub locks: Locks,
     history: History,
 }
 
 impl Open {
     pub fn dirty(&self) -> bool {
-        self.doc != self.disk
+        self.doc != self.disk || !self.locks.is_empty()
+    }
+
+    fn draft(&self, edit: ManifestEdit) -> Draft {
+        Draft {
+            doc: self.doc.clone(),
+            sounds: self.sounds.clone(),
+            edit,
+            locks: self.locks.clone(),
+        }
+    }
+
+    fn restore(&mut self, draft: Draft) -> ManifestEdit {
+        self.doc = draft.doc;
+        self.sounds = draft.sounds;
+        self.locks = draft.locks;
+        draft.edit
     }
 }
 
@@ -226,6 +247,10 @@ pub struct EditorPane {
     mounting: BTreeSet<String>,
     /// The research every mod's trees give, by node and unlock id.
     research: BTreeSet<String>,
+    /// Every mod's research tree files.
+    trees: Vec<Tree>,
+    /// What each mod with a tree can lock, by mod id.
+    lockables: BTreeMap<String, Vec<Lockable>>,
     /// The game's textures and sounds that mods replace. At most one of `selected` and its page
     /// is shown.
     pub replace: replace::State,
@@ -376,7 +401,16 @@ impl EditorPane {
         self.shown = Shown::All;
     }
 
-    fn is_unsaved(&self, item: &ItemRef) -> bool {
+    /// The listed items whose files `locks` writes to.
+    pub(crate) fn items_at(&self, mod_id: &str, locks: &Locks) -> Vec<ItemRef> {
+        self.items
+            .iter()
+            .filter(|i| i.mod_id == mod_id && locks.keys().any(|target| target.rel == i.rel))
+            .cloned()
+            .collect()
+    }
+
+    pub(crate) fn is_unsaved(&self, item: &ItemRef) -> bool {
         self.get(item).is_some_and(Open::dirty)
     }
 
@@ -387,12 +421,7 @@ impl EditorPane {
 
     /// The item's unsaved state, for the undo history. `None` when it can't be edited.
     pub(crate) fn draft(&self, item: &ItemRef) -> Option<Draft> {
-        let open = self.get(item)?;
-        Some(Draft {
-            doc: open.doc.clone(),
-            sounds: open.sounds.clone(),
-            edit: self.edit_of(&item.mod_id),
-        })
+        Some(self.get(item)?.draft(self.edit_of(&item.mod_id)))
     }
 
     fn edit_of(&self, mod_id: &str) -> ManifestEdit {
@@ -406,11 +435,7 @@ impl EditorPane {
         let Some(Ok(open)) = self.open.get_mut(item) else {
             return;
         };
-        let current = Draft {
-            doc: open.doc.clone(),
-            sounds: open.sounds.clone(),
-            edit,
-        };
+        let current = open.draft(edit);
         if !before.same(&current) {
             open.history.record(before, &current, ctx);
         }
@@ -423,11 +448,7 @@ impl EditorPane {
         let Some(Ok(open)) = self.open.get_mut(item) else {
             return;
         };
-        let current = Draft {
-            doc: open.doc.clone(),
-            sounds: open.sounds.clone(),
-            edit,
-        };
+        let current = open.draft(edit);
         if !before.same(&current) {
             open.history.record_discrete(before, &current);
         }
@@ -439,16 +460,11 @@ impl EditorPane {
         let Some(Ok(open)) = self.open.get_mut(item) else {
             return false;
         };
-        let current = Draft {
-            doc: open.doc.clone(),
-            sounds: open.sounds.clone(),
-            edit,
-        };
-        let Some(Draft { doc, sounds, edit }) = open.history.undo(current) else {
+        let current = open.draft(edit);
+        let Some(previous) = open.history.undo(current) else {
             return false;
         };
-        open.doc = doc;
-        open.sounds = sounds;
+        let edit = open.restore(previous);
         self.set_edit(&item.mod_id, edit);
         true
     }
@@ -459,16 +475,11 @@ impl EditorPane {
         let Some(Ok(open)) = self.open.get_mut(item) else {
             return false;
         };
-        let current = Draft {
-            doc: open.doc.clone(),
-            sounds: open.sounds.clone(),
-            edit,
-        };
-        let Some(Draft { doc, sounds, edit }) = open.history.redo(current) else {
+        let current = open.draft(edit);
+        let Some(next) = open.history.redo(current) else {
             return false;
         };
-        open.doc = doc;
-        open.sounds = sounds;
+        let edit = open.restore(next);
         self.set_edit(&item.mod_id, edit);
         true
     }
@@ -525,6 +536,7 @@ impl EditorPane {
             .collect();
         let all: Vec<&StoreMod> = mods.iter().collect();
         let mut patch_names = item_name::names(&patched, &all, game_dir).into_iter();
+        self.trees = mods.iter().flat_map(equipment::trees).collect();
         self.names = self
             .items
             .iter()
@@ -535,6 +547,21 @@ impl EditorPane {
                 let m = mods.iter().find(|m| m.manifest.id == item.mod_id)?;
                 let doc = Document::parse(&equipment::read(m, &item.rel).ok()?).ok()?;
                 Some((item.clone(), doc.text("name").to_owned()))
+            })
+            .collect();
+        self.lockables = mods
+            .iter()
+            .filter(|m| {
+                self.items
+                    .iter()
+                    .any(|i| i.kind == Kind::Research && i.mod_id == m.manifest.id)
+            })
+            .map(|m| {
+                let lockables = equipment::lockables(m, &self.names).unwrap_or_else(|e| {
+                    log::warn!("editor: {e}");
+                    Vec::new()
+                });
+                (m.manifest.id.clone(), lockables)
             })
             .collect();
         self.edits.retain(|id, edit| {
@@ -599,6 +626,7 @@ impl EditorPane {
             bytes,
             backup,
             sounds: PendingSounds::new(),
+            locks: Locks::new(),
             history: History::default(),
         });
         self.open.insert(item.clone(), read);
@@ -791,6 +819,15 @@ fn add_menu(
             actions.push(Action::AskReplace(m.manifest.id.clone()));
             ui.close();
         }
+        let has_tree = app
+            .editor
+            .items
+            .iter()
+            .any(|i| i.kind == Kind::Research && i.mod_id == m.manifest.id);
+        if !has_tree && ui.button(text::add_research()).clicked() {
+            actions.push(Action::AddResearch(m.manifest.id.clone()));
+            ui.close();
+        }
         ui.separator();
         if let Some(v) = app
             .game_version
@@ -848,6 +885,7 @@ fn add_menu(
 
 fn kind_badge(kind: Kind) -> Option<&'static str> {
     match kind {
+        Kind::Research => Some(text::badge_research()),
         Kind::Gun => Some(text::badge_gun()),
         Kind::Shield => Some(text::badge_shield()),
         Kind::Rack => Some(text::badge_rack()),
@@ -958,7 +996,7 @@ fn form(app: &mut App, ui: &mut egui::Ui, actions: &mut Vec<Action>, item: &Item
         None => return,
     };
 
-    let has_model_button = formed && item.kind != Kind::Machine;
+    let has_model_button = formed && !matches!(item.kind, Kind::Research | Kind::Machine);
     let preview = has_model_button.then(|| {
         if has_scene_model(item, &open.doc) {
             Preview::Scene
@@ -976,12 +1014,15 @@ fn form(app: &mut App, ui: &mut egui::Ui, actions: &mut Vec<Action>, item: &Item
             egui::Frame::new()
                 .inner_margin(egui::Margin::symmetric(16, 12))
                 .show(ui, |ui| {
-                    let room =
-                        if formed && matches!(item.kind, Kind::Gun | Kind::Rack | Kind::Machine) {
-                            PAGE_MAX_W
-                        } else {
-                            SHORT_PAGE_MAX_W
-                        };
+                    let wide = matches!(
+                        item.kind,
+                        Kind::Research | Kind::Gun | Kind::Rack | Kind::Machine
+                    );
+                    let room = if formed && wide {
+                        PAGE_MAX_W
+                    } else {
+                        SHORT_PAGE_MAX_W
+                    };
                     ui.set_max_width(ui.available_width().min(room));
                     ui.spacing_mut().item_spacing.y = 8.0;
                     if let Some(text) = &no_kit
@@ -1000,7 +1041,10 @@ fn form(app: &mut App, ui: &mut egui::Ui, actions: &mut Vec<Action>, item: &Item
                         }
                     }
                     // A machine's file has no name or description to type.
-                    if formed && item.kind != Kind::Machine {
+                    if formed && item.kind == Kind::Research {
+                        research::header(ui, &mut open.doc);
+                        file_line(ui, item, &mod_name);
+                    } else if formed && item.kind != Kind::Machine {
                         header(ui, open, item, &mod_name, limits);
                     } else {
                         ui.label(RichText::new(&heading).size(20.0).strong());
@@ -1020,6 +1064,19 @@ fn form(app: &mut App, ui: &mut egui::Ui, actions: &mut Vec<Action>, item: &Item
                     match item.kind {
                         _ if !formed => {
                             file_notes(ui, item, &open.bytes, before_patches.as_deref())
+                        }
+                        Kind::Research => {
+                            let lockables = app.editor.lockables.get(&item.mod_id);
+                            let shared = research::Shared {
+                                item,
+                                trees: &app.editor.trees,
+                                lockables: lockables.map_or(&[], Vec::as_slice),
+                                mods: &manifests,
+                                saved,
+                            };
+                            let version = game_version.as_deref();
+                            let (doc, locks) = (&mut open.doc, &mut open.locks);
+                            edited |= research::cards(ui, &shared, doc, locks, &mut edit, version);
                         }
                         Kind::Gun => {
                             if let Some(v) = &old_game {
@@ -1076,11 +1133,14 @@ fn form(app: &mut App, ui: &mut egui::Ui, actions: &mut Vec<Action>, item: &Item
                         let doc = &mut open.doc;
                         hangar::card(ui, doc, item.kind, limits, game_version, research);
                     }
-                    ui.label(
-                        RichText::new(text::multiplayer())
-                            .color(pal.faint)
-                            .size(12.0),
-                    );
+                    // A tree is not part of the multiplayer check, and its page says so.
+                    if !(formed && item.kind == Kind::Research) {
+                        ui.label(
+                            RichText::new(text::multiplayer())
+                                .color(pal.faint)
+                                .size(12.0),
+                        );
+                    }
                 });
         });
     if edited {
@@ -2325,6 +2385,7 @@ mod tests {
             doc: doc(name),
             sounds: PendingSounds::new(),
             edit: ManifestEdit::default(),
+            locks: Locks::new(),
         }
     }
 
@@ -2564,12 +2625,50 @@ mod tests {
     }
 
     #[test]
+    fn undo_reverts_an_unlock_pick() {
+        let item = item();
+        let mut pane = EditorPane::default();
+        pane.open.insert(
+            item.clone(),
+            Ok(Open {
+                bytes: b"{}".to_vec(),
+                disk: doc("a"),
+                doc: doc("a"),
+                backup: Backup::Untouched,
+                sounds: PendingSounds::new(),
+                locks: Locks::new(),
+                history: History::default(),
+            }),
+        );
+        let before = pane.draft(&item).unwrap();
+        let target = equipment::LockTarget {
+            rel: "data/equipment/guns/g.json".into(),
+            key: vec!["requires_tech".into()],
+        };
+        pane.get_mut(&item)
+            .unwrap()
+            .locks
+            .insert(target.clone(), Some("n".into()));
+        pane.record_change(&item, before);
+        assert!(pane.get(&item).unwrap().dirty());
+
+        assert!(pane.undo(&item));
+        assert!(!pane.get(&item).unwrap().dirty());
+        assert!(pane.redo(&item));
+        assert_eq!(
+            pane.get(&item).unwrap().locks.get(&target),
+            Some(&Some("n".into()))
+        );
+    }
+
+    #[test]
     fn undo_restores_the_document_sounds_and_mod_json() {
         let item = item();
         let before = Draft {
             doc: doc("a"),
             sounds: PendingSounds::from([("a.wav".into(), Rc::new(vec![1, 2, 3]))]),
             edit: ManifestEdit::default(),
+            locks: Locks::new(),
         };
         let edit = ManifestEdit {
             requires: Some(vec!["core".into()]),
@@ -2579,6 +2678,7 @@ mod tests {
             doc: doc("b"),
             sounds: PendingSounds::new(),
             edit: edit.clone(),
+            locks: Locks::new(),
         };
         let mut history = History::default();
         history.record_with(before.clone(), &after, Gesture::Other);
@@ -2592,6 +2692,7 @@ mod tests {
                 doc: after.doc.clone(),
                 backup: Backup::Untouched,
                 sounds: after.sounds.clone(),
+                locks: Locks::new(),
                 history,
             }),
         );

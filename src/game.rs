@@ -241,6 +241,8 @@ pub const PYLON_SINCE: &str = "0.7.10";
 
 /// The hangar's picker tabs, research locks and carried drag. `order` and `issued` are older.
 pub const HANGAR_SINCE: &str = "0.7.10";
+/// The first version with research trees.
+pub const RESEARCH_SINCE: &str = "0.7.10";
 
 /// From 0.7.8 a two-handed gun may leave out `two_support`, `two_palm` and `two_butt`: it is then
 /// held the way the Type 87 Support is.
