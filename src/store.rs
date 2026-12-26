@@ -3,6 +3,7 @@
 
 use crate::text;
 use std::cmp::Reverse;
+use std::collections::BTreeSet;
 use std::fs;
 use std::io::{Cursor, Read, Seek};
 use std::path::{Path, PathBuf};
@@ -184,6 +185,8 @@ pub struct Scan {
     pub mods: Vec<StoreMod>,
     /// Entries in the store that could not be used, with the reason.
     pub problems: Vec<String>,
+    /// The ids that more than one entry has.
+    pub duplicates: BTreeSet<String>,
 }
 
 pub struct Store {
@@ -203,6 +206,7 @@ impl Store {
         let mut scan = Scan {
             mods: Vec::new(),
             problems: Vec::new(),
+            duplicates: BTreeSet::new(),
         };
         if !self.root.is_dir() {
             return Ok(scan);
@@ -232,10 +236,12 @@ impl Store {
             )
         });
         let problems = &mut scan.problems;
+        let duplicates = &mut scan.duplicates;
         scan.mods.dedup_by(|extra, kept| {
             let same = extra.manifest.id == kept.manifest.id;
             if same {
                 problems.push(text::same_id(&extra.path.display(), &kept.path.display()));
+                duplicates.insert(kept.manifest.id.clone());
             }
             same
         });
