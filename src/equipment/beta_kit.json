@@ -1,0 +1,143 @@
+{
+	"kinds": {
+		"tank": {
+			"hp": 7.0,
+			"speed": 17.5,
+			"size": 1.35,
+			"turn": 111.0,
+			"attack": {
+				"wind_min": 0.11,
+				"wind_max": 0.99,
+				"leap_cd_min": 2.5,
+				"leap_cd_max": 9.5,
+				"ram_dmg": 7.5,
+				"ram_dmg_v": 0.17
+			},
+			"armour": {
+				"slug_cost": 0.15,
+				"ap_cost": 0.45,
+				"soak": 0.75,
+				"soak_floor": 0.0325,
+				"front": {
+					"rifle": 1.2345,
+					"heavy": 1.1125
+				},
+				"flank": {
+					"rifle": 1.1375,
+					"heavy": 1.2625
+				},
+				"back": {
+					"rifle": 1.3125,
+					"heavy": 1.4375
+				},
+				"legs": {
+					"rifle": 1.0875,
+					"heavy": 1.1625
+				}
+			}
+		},
+		"warrior": {
+			"hp": 1.5,
+			"attack": {
+				"bite": 3.5
+			},
+			"armour": {
+				"front": {
+					"rifle": 0.9,
+					"heavy": 0.8
+				}
+			}
+		},
+		"grappler": {
+			"hp": 8.5,
+			"attack": {
+				"slam_torso": 41.0,
+				"slam_down_torso": 43.0,
+				"slam_leg": 29.0,
+				"slam_pintle": 13.0,
+				"swipe_arm": 47.0,
+				"swipe_torso": 19.0,
+				"swipe_head": 27.0,
+				"swipe_pintle": 21.0,
+				"pounce_pin": 11.0,
+				"ally_slam": 135.0,
+				"ally_swipe": 85.0
+			},
+			"armour": {
+				"claw_hp": 17.0,
+				"front": {
+					"rifle": 0.7,
+					"heavy": 0.6
+				}
+			}
+		},
+		"destroyer": {
+			"hp": 75.0,
+			"speed": 44.5,
+			"size": 1.15,
+			"accel": 21.5,
+			"accel_top": 8.5,
+			"brake": 6.5,
+			"turn": 7.5,
+			"turn_slow": 33.5,
+			"attack": {
+				"trample_v": 12.5
+			},
+			"armour": {
+				"crest": {
+					"rifle": 0.0375,
+					"heavy": 0.0625
+				},
+				"crest_slug_square": 0.375,
+				"flank": {
+					"rifle": 0.2875,
+					"heavy": 1.125
+				},
+				"back": {
+					"rifle": 1.0625,
+					"heavy": 1.75
+				},
+				"legs": {
+					"rifle": 0.4375,
+					"heavy": 0.9375
+				},
+				"belly": {
+					"rifle": 0.8125,
+					"heavy": 1.1875
+				},
+				"side_back_ttk": 0.65,
+				"slug_cost": 0.55,
+				"ap_cost": 7.5,
+				"soak": 0.25,
+				"soak_floor": 0.0125
+			}
+		},
+		"laser": {
+			"hp": 4.5,
+			"armour": {
+				"flank": {
+					"rifle": 0.6,
+					"heavy": 0.5
+				}
+			}
+		},
+		"fort": {
+			"hp": 1750.0,
+			"attack": {
+				"slam": 31.5
+			},
+			"armour": {
+				"knee_hp": 135.0,
+				"hide_k": 0.45,
+				"leg_k": 0.3
+			}
+		},
+		"heavy_laser": {
+			"hp": 650.0,
+			"armour": {
+				"eye_k": 6.5,
+				"heavy_dmg": 7.0
+			}
+		}
+	}
+}

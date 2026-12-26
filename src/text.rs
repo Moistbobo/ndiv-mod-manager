@@ -1455,6 +1455,249 @@ fixed! {
     beta_classes: "BETA classes", "BETA 种类", "BETA 種類", "BETA の種類", "BETA 종류",
         "BETA classes", "BETA classes", "BETA classes", "BETA classes",
         "BETA classes", "BETA classes", "BETA classes", "BETA classes", "BETA classes";
+    beta_body_card: "Health and movement", "生命与机动", "生命與機動", "耐久力と機動", "체력과 기동",
+        "Health and movement", "Health and movement", "Health and movement", "Health and movement",
+        "Health and movement", "Health and movement", "Health and movement", "Health and movement", "Health and movement";
+    beta_attack_card: "Attacks", "攻击", "攻擊", "攻撃", "공격",
+        "Attacks", "Attacks", "Attacks", "Attacks",
+        "Attacks", "Attacks", "Attacks", "Attacks", "Attacks";
+    beta_multiplayer: "The host runs the BETA. In multiplayer everyone needs the same files, so share your edited mod with the people you play with.", "BETA 由房主运行。多人游戏要求所有人的文件一致，请把修改后的模组分享给一起玩的人。", "BETA 由房主運行。多人遊戲要求所有人的檔案一致，請把修改後的模組分享給一起玩的人。", "BETA はホストが動かします。マルチプレイでは全員が同じファイルを必要とするため、編集したMODは一緒に遊ぶ人と共有してください。", "BETA는 호스트가 구동합니다. 멀티플레이에서는 모두 같은 파일이 필요하므로 편집한 모드를 함께 플레이하는 사람들과 공유하세요.",
+        "The host runs the BETA. In multiplayer everyone needs the same files, so share your edited mod with the people you play with.", "The host runs the BETA. In multiplayer everyone needs the same files, so share your edited mod with the people you play with.", "The host runs the BETA. In multiplayer everyone needs the same files, so share your edited mod with the people you play with.", "The host runs the BETA. In multiplayer everyone needs the same files, so share your edited mod with the people you play with.",
+        "The host runs the BETA. In multiplayer everyone needs the same files, so share your edited mod with the people you play with.", "The host runs the BETA. In multiplayer everyone needs the same files, so share your edited mod with the people you play with.", "The host runs the BETA. In multiplayer everyone needs the same files, so share your edited mod with the people you play with.", "The host runs the BETA. In multiplayer everyone needs the same files, so share your edited mod with the people you play with.", "The host runs the BETA. In multiplayer everyone needs the same files, so share your edited mod with the people you play with.";
+    beta_light_rounds: "Light rounds", "轻型弹药", "輕型彈藥", "軽い弾", "경량탄",
+        "Light rounds", "Light rounds", "Light rounds", "Light rounds",
+        "Light rounds", "Light rounds", "Light rounds", "Light rounds", "Light rounds";
+    beta_heavy_rounds: "Heavy rounds", "重型弹药", "重型彈藥", "重い弾", "중량탄",
+        "Heavy rounds", "Heavy rounds", "Heavy rounds", "Heavy rounds",
+        "Heavy rounds", "Heavy rounds", "Heavy rounds", "Heavy rounds", "Heavy rounds";
+    beta_crest: "Crest", "甲壳冠", "甲殼冠", "外殻冠", "외각 볏",
+        "Crest", "Crest", "Crest", "Crest",
+        "Crest", "Crest", "Crest", "Crest", "Crest";
+    beta_front: "Front", "正面", "正面", "正面", "정면",
+        "Front", "Front", "Front", "Front",
+        "Front", "Front", "Front", "Front", "Front";
+    beta_flank: "Flank", "侧面", "側面", "側面", "측면",
+        "Flank", "Flank", "Flank", "Flank",
+        "Flank", "Flank", "Flank", "Flank", "Flank";
+    beta_back: "Back", "背面", "背面", "背面", "후면",
+        "Back", "Back", "Back", "Back",
+        "Back", "Back", "Back", "Back", "Back";
+    beta_legs: "Legs", "腿部", "腿部", "脚部", "다리",
+        "Legs", "Legs", "Legs", "Legs",
+        "Legs", "Legs", "Legs", "Legs", "Legs";
+    beta_belly: "Belly", "腹部", "腹部", "腹部", "배",
+        "Belly", "Belly", "Belly", "Belly",
+        "Belly", "Belly", "Belly", "Belly", "Belly";
+    beta_hp: "Health", "生命值", "生命值", "耐久力", "체력",
+        "Health", "Health", "Health", "Health",
+        "Health", "Health", "Health", "Health", "Health";
+    beta_hp_help: "Hit points. Each one still varies a little around it.", "耐久值。每只个体仍会略有浮动。", "耐久值。每隻個體仍會略有浮動。", "耐久力。個体ごとに少し差があります。", "내구도. 개체마다 조금씩 차이가 납니다.",
+        "Hit points. Each one still varies a little around it.", "Hit points. Each one still varies a little around it.", "Hit points. Each one still varies a little around it.", "Hit points. Each one still varies a little around it.",
+        "Hit points. Each one still varies a little around it.", "Hit points. Each one still varies a little around it.", "Hit points. Each one still varies a little around it.", "Hit points. Each one still varies a little around it.", "Hit points. Each one still varies a little around it.";
+    beta_speed: "Speed", "移动速度", "移動速度", "移動速度", "이동 속도",
+        "Speed", "Speed", "Speed", "Speed",
+        "Speed", "Speed", "Speed", "Speed", "Speed";
+    beta_speed_help: "How fast it runs.", "奔跑的速度。", "奔跑的速度。", "走る速さです。", "달리는 속도입니다.",
+        "How fast it runs.", "How fast it runs.", "How fast it runs.", "How fast it runs.",
+        "How fast it runs.", "How fast it runs.", "How fast it runs.", "How fast it runs.", "How fast it runs.";
+    beta_size: "Size", "体型", "體型", "大きさ", "크기",
+        "Size", "Size", "Size", "Size",
+        "Size", "Size", "Size", "Size", "Size";
+    beta_size_help: "Times its model. Its hit volumes and reach follow.", "模型的倍数。受击范围和攻击距离随之改变。", "模型的倍數。受擊範圍和攻擊距離隨之改變。", "モデルの倍率です。当たり判定と攻撃の届く距離も変わります。", "모델의 배율입니다. 피격 범위와 공격 거리도 함께 바뀝니다.",
+        "Times its model. Its hit volumes and reach follow.", "Times its model. Its hit volumes and reach follow.", "Times its model. Its hit volumes and reach follow.", "Times its model. Its hit volumes and reach follow.",
+        "Times its model. Its hit volumes and reach follow.", "Times its model. Its hit volumes and reach follow.", "Times its model. Its hit volumes and reach follow.", "Times its model. Its hit volumes and reach follow.", "Times its model. Its hit volumes and reach follow.";
+    beta_turn: "Turn", "转向", "轉向", "旋回", "선회",
+        "Turn", "Turn", "Turn", "Turn",
+        "Turn", "Turn", "Turn", "Turn", "Turn";
+    beta_turn_help: "Degrees a second it swings round.", "每秒转向的角度。", "每秒轉向的角度。", "1秒間に向きを変える角度（度）です。", "초당 방향을 바꾸는 각도(도)입니다.",
+        "Degrees a second it swings round.", "Degrees a second it swings round.", "Degrees a second it swings round.", "Degrees a second it swings round.",
+        "Degrees a second it swings round.", "Degrees a second it swings round.", "Degrees a second it swings round.", "Degrees a second it swings round.", "Degrees a second it swings round.";
+    beta_turn_slow: "Turn when slow", "低速转向", "低速轉向", "低速時の旋回", "저속 선회",
+        "Turn when slow", "Turn when slow", "Turn when slow", "Turn when slow",
+        "Turn when slow", "Turn when slow", "Turn when slow", "Turn when slow", "Turn when slow";
+    beta_turn_slow_help: "Degrees a second its charge turns at a crawl.", "冲锋低速时每秒转向的角度。", "衝鋒低速時每秒轉向的角度。", "突撃が低速のときの1秒あたりの旋回角度です。", "돌격이 느릴 때 초당 선회 각도입니다.",
+        "Degrees a second its charge turns at a crawl.", "Degrees a second its charge turns at a crawl.", "Degrees a second its charge turns at a crawl.", "Degrees a second its charge turns at a crawl.",
+        "Degrees a second its charge turns at a crawl.", "Degrees a second its charge turns at a crawl.", "Degrees a second its charge turns at a crawl.", "Degrees a second its charge turns at a crawl.", "Degrees a second its charge turns at a crawl.";
+    beta_accel: "Acceleration", "加速度", "加速度", "加速度", "가속도",
+        "Acceleration", "Acceleration", "Acceleration", "Acceleration",
+        "Acceleration", "Acceleration", "Acceleration", "Acceleration", "Acceleration";
+    beta_accel_help: "Speed gained off the mark, in m/s².", "起步时的加速度（m/s²）。", "起步時的加速度（m/s²）。", "走り出しの加速度（m/s²）です。", "출발할 때의 가속도(m/s²)입니다.",
+        "Speed gained off the mark, in m/s².", "Speed gained off the mark, in m/s².", "Speed gained off the mark, in m/s².", "Speed gained off the mark, in m/s².",
+        "Speed gained off the mark, in m/s².", "Speed gained off the mark, in m/s².", "Speed gained off the mark, in m/s².", "Speed gained off the mark, in m/s².", "Speed gained off the mark, in m/s².";
+    beta_accel_top: "Acceleration near top speed", "接近极速时的加速度", "接近極速時的加速度", "最高速付近の加速度", "최고 속도 부근 가속도",
+        "Acceleration near top speed", "Acceleration near top speed", "Acceleration near top speed", "Acceleration near top speed",
+        "Acceleration near top speed", "Acceleration near top speed", "Acceleration near top speed", "Acceleration near top speed", "Acceleration near top speed";
+    beta_accel_top_help: "What its acceleration eases to, in m/s².", "加速度最终降到的数值（m/s²）。", "加速度最終降到的數值（m/s²）。", "加速度が落ち着く値（m/s²）です。", "가속도가 줄어 도달하는 값(m/s²)입니다.",
+        "What its acceleration eases to, in m/s².", "What its acceleration eases to, in m/s².", "What its acceleration eases to, in m/s².", "What its acceleration eases to, in m/s².",
+        "What its acceleration eases to, in m/s².", "What its acceleration eases to, in m/s².", "What its acceleration eases to, in m/s².", "What its acceleration eases to, in m/s².", "What its acceleration eases to, in m/s².";
+    beta_brake: "Braking", "减速度", "減速度", "減速度", "감속도",
+        "Braking", "Braking", "Braking", "Braking",
+        "Braking", "Braking", "Braking", "Braking", "Braking";
+    beta_brake_help: "Speed lost after it overshoots, in m/s².", "冲过目标后的减速度（m/s²）。", "衝過目標後的減速度（m/s²）。", "通り過ぎた後の減速度（m/s²）です。", "지나친 뒤의 감속도(m/s²)입니다.",
+        "Speed lost after it overshoots, in m/s².", "Speed lost after it overshoots, in m/s².", "Speed lost after it overshoots, in m/s².", "Speed lost after it overshoots, in m/s².",
+        "Speed lost after it overshoots, in m/s².", "Speed lost after it overshoots, in m/s².", "Speed lost after it overshoots, in m/s².", "Speed lost after it overshoots, in m/s².", "Speed lost after it overshoots, in m/s².";
+    beta_wind_min: "Wind-up, shortest", "蓄力时间（最短）", "蓄力時間（最短）", "予備動作（最短）", "준비 동작(최단)",
+        "Wind-up, shortest", "Wind-up, shortest", "Wind-up, shortest", "Wind-up, shortest",
+        "Wind-up, shortest", "Wind-up, shortest", "Wind-up, shortest", "Wind-up, shortest", "Wind-up, shortest";
+    beta_wind_max: "Wind-up, longest", "蓄力时间（最长）", "蓄力時間（最長）", "予備動作（最長）", "준비 동작(최장)",
+        "Wind-up, longest", "Wind-up, longest", "Wind-up, longest", "Wind-up, longest",
+        "Wind-up, longest", "Wind-up, longest", "Wind-up, longest", "Wind-up, longest", "Wind-up, longest";
+    beta_wind_help: "Seconds it crouches before a leap, which warns of it.", "扑击前下蹲的秒数，是扑击的预兆。", "撲擊前下蹲的秒數，是撲擊的預兆。", "跳びかかる前にかがむ秒数で、予兆になります。", "도약 전에 웅크리는 시간(초)이며 예고가 됩니다.",
+        "Seconds it crouches before a leap, which warns of it.", "Seconds it crouches before a leap, which warns of it.", "Seconds it crouches before a leap, which warns of it.", "Seconds it crouches before a leap, which warns of it.",
+        "Seconds it crouches before a leap, which warns of it.", "Seconds it crouches before a leap, which warns of it.", "Seconds it crouches before a leap, which warns of it.", "Seconds it crouches before a leap, which warns of it.", "Seconds it crouches before a leap, which warns of it.";
+    beta_leap_cd_min: "Leap wait, shortest", "扑击间隔（最短）", "撲擊間隔（最短）", "跳躍の待ち（最短）", "도약 대기(최단)",
+        "Leap wait, shortest", "Leap wait, shortest", "Leap wait, shortest", "Leap wait, shortest",
+        "Leap wait, shortest", "Leap wait, shortest", "Leap wait, shortest", "Leap wait, shortest", "Leap wait, shortest";
+    beta_leap_cd_max: "Leap wait, longest", "扑击间隔（最长）", "撲擊間隔（最長）", "跳躍の待ち（最長）", "도약 대기(최장)",
+        "Leap wait, longest", "Leap wait, longest", "Leap wait, longest", "Leap wait, longest",
+        "Leap wait, longest", "Leap wait, longest", "Leap wait, longest", "Leap wait, longest", "Leap wait, longest";
+    beta_leap_cd_help: "Seconds it waits after a leap that missed.", "扑击落空后的等待秒数。", "撲擊落空後的等待秒數。", "跳びかかりを外した後の待ち時間（秒）です。", "도약이 빗나간 뒤 기다리는 시간(초)입니다.",
+        "Seconds it waits after a leap that missed.", "Seconds it waits after a leap that missed.", "Seconds it waits after a leap that missed.", "Seconds it waits after a leap that missed.",
+        "Seconds it waits after a leap that missed.", "Seconds it waits after a leap that missed.", "Seconds it waits after a leap that missed.", "Seconds it waits after a leap that missed.", "Seconds it waits after a leap that missed.";
+    beta_ram_dmg: "Ram damage", "冲撞伤害", "衝撞傷害", "体当たりダメージ", "충돌 피해",
+        "Ram damage", "Ram damage", "Ram damage", "Ram damage",
+        "Ram damage", "Ram damage", "Ram damage", "Ram damage", "Ram damage";
+    beta_ram_dmg_help: "What a TSF's legs take ramming through one.", "战术机撞开它时腿部受到的伤害。", "戰術機撞開它時腿部受到的傷害。", "戦術機が突き抜けるときに脚が受けるダメージです。", "전술기가 들이받고 지나갈 때 다리가 받는 피해입니다.",
+        "What a TSF's legs take ramming through one.", "What a TSF's legs take ramming through one.", "What a TSF's legs take ramming through one.", "What a TSF's legs take ramming through one.",
+        "What a TSF's legs take ramming through one.", "What a TSF's legs take ramming through one.", "What a TSF's legs take ramming through one.", "What a TSF's legs take ramming through one.", "What a TSF's legs take ramming through one.";
+    beta_ram_dmg_v: "Ram damage by speed", "随速度增加的冲撞伤害", "隨速度增加的衝撞傷害", "速度による体当たりダメージ", "속도 비례 충돌 피해",
+        "Ram damage by speed", "Ram damage by speed", "Ram damage by speed", "Ram damage by speed",
+        "Ram damage by speed", "Ram damage by speed", "Ram damage by speed", "Ram damage by speed", "Ram damage by speed";
+    beta_ram_dmg_v_help: "Added to the ram damage, times the speed.", "乘以速度后加到冲撞伤害上。", "乘以速度後加到衝撞傷害上。", "速度を掛けて体当たりダメージに加えます。", "속도를 곱해 충돌 피해에 더합니다.",
+        "Added to the ram damage, times the speed.", "Added to the ram damage, times the speed.", "Added to the ram damage, times the speed.", "Added to the ram damage, times the speed.",
+        "Added to the ram damage, times the speed.", "Added to the ram damage, times the speed.", "Added to the ram damage, times the speed.", "Added to the ram damage, times the speed.", "Added to the ram damage, times the speed.";
+    beta_bite: "Bite", "啃咬", "啃咬", "噛みつき", "물기",
+        "Bite", "Bite", "Bite", "Bite",
+        "Bite", "Bite", "Bite", "Bite", "Bite";
+    beta_bite_help: "Damage to a pilot on foot or an allied unit.", "对徒步驾驶员或友军单位的伤害。", "對徒步駕駛員或友軍單位的傷害。", "徒歩の衛士や味方ユニットへのダメージです。", "도보 중인 위사나 아군 유닛에게 주는 피해입니다.",
+        "Damage to a pilot on foot or an allied unit.", "Damage to a pilot on foot or an allied unit.", "Damage to a pilot on foot or an allied unit.", "Damage to a pilot on foot or an allied unit.",
+        "Damage to a pilot on foot or an allied unit.", "Damage to a pilot on foot or an allied unit.", "Damage to a pilot on foot or an allied unit.", "Damage to a pilot on foot or an allied unit.", "Damage to a pilot on foot or an allied unit.";
+    beta_slam_torso: "Slam, torso", "重击（躯干）", "重擊（軀幹）", "叩きつけ（胴体）", "내려치기(동체)",
+        "Slam, torso", "Slam, torso", "Slam, torso", "Slam, torso",
+        "Slam, torso", "Slam, torso", "Slam, torso", "Slam, torso", "Slam, torso";
+    beta_slam_down_torso: "Slam on a downed machine", "对倒地机体的重击", "對倒地機體的重擊", "倒れた機体への叩きつけ", "쓰러진 기체 내려치기",
+        "Slam on a downed machine", "Slam on a downed machine", "Slam on a downed machine", "Slam on a downed machine",
+        "Slam on a downed machine", "Slam on a downed machine", "Slam on a downed machine", "Slam on a downed machine", "Slam on a downed machine";
+    beta_slam_leg: "Slam, each leg", "重击（每条腿）", "重擊（每條腿）", "叩きつけ（脚ごと）", "내려치기(다리마다)",
+        "Slam, each leg", "Slam, each leg", "Slam, each leg", "Slam, each leg",
+        "Slam, each leg", "Slam, each leg", "Slam, each leg", "Slam, each leg", "Slam, each leg";
+    beta_slam_pintle: "Slam, each pylon mount", "重击（每个挂架基座）", "重擊（每個掛架基座）", "叩きつけ（パイロン基部ごと）", "내려치기(파일런 마운트마다)",
+        "Slam, each pylon mount", "Slam, each pylon mount", "Slam, each pylon mount", "Slam, each pylon mount",
+        "Slam, each pylon mount", "Slam, each pylon mount", "Slam, each pylon mount", "Slam, each pylon mount", "Slam, each pylon mount";
+    beta_swipe_arm: "Swipe, arm", "横扫（手臂）", "橫掃（手臂）", "薙ぎ払い（腕）", "후려치기(팔)",
+        "Swipe, arm", "Swipe, arm", "Swipe, arm", "Swipe, arm",
+        "Swipe, arm", "Swipe, arm", "Swipe, arm", "Swipe, arm", "Swipe, arm";
+    beta_swipe_torso: "Swipe, torso", "横扫（躯干）", "橫掃（軀幹）", "薙ぎ払い（胴体）", "후려치기(동체)",
+        "Swipe, torso", "Swipe, torso", "Swipe, torso", "Swipe, torso",
+        "Swipe, torso", "Swipe, torso", "Swipe, torso", "Swipe, torso", "Swipe, torso";
+    beta_swipe_head: "Swipe, head", "横扫（头部）", "橫掃（頭部）", "薙ぎ払い（頭部）", "후려치기(머리)",
+        "Swipe, head", "Swipe, head", "Swipe, head", "Swipe, head",
+        "Swipe, head", "Swipe, head", "Swipe, head", "Swipe, head", "Swipe, head";
+    beta_swipe_pintle: "Swipe, pylon mount", "横扫（挂架基座）", "橫掃（掛架基座）", "薙ぎ払い（パイロン基部）", "후려치기(파일런 마운트)",
+        "Swipe, pylon mount", "Swipe, pylon mount", "Swipe, pylon mount", "Swipe, pylon mount",
+        "Swipe, pylon mount", "Swipe, pylon mount", "Swipe, pylon mount", "Swipe, pylon mount", "Swipe, pylon mount";
+    beta_damage_help: "Damage to a TSF's part: the torso has 150, the head, arms and legs 100, a pylon mount 60.", "对战术机部位的伤害：躯干 150，头、臂、腿各 100，挂架基座 60。", "對戰術機部位的傷害：軀幹 150，頭、臂、腿各 100，掛架基座 60。", "戦術機の部位へのダメージです。胴体は150、頭・腕・脚は100、パイロン基部は60です。", "전술기 부위에 주는 피해입니다. 동체 150, 머리·팔·다리 100, 파일런 마운트 60입니다.",
+        "Damage to a TSF's part: the torso has 150, the head, arms and legs 100, a pylon mount 60.", "Damage to a TSF's part: the torso has 150, the head, arms and legs 100, a pylon mount 60.", "Damage to a TSF's part: the torso has 150, the head, arms and legs 100, a pylon mount 60.", "Damage to a TSF's part: the torso has 150, the head, arms and legs 100, a pylon mount 60.",
+        "Damage to a TSF's part: the torso has 150, the head, arms and legs 100, a pylon mount 60.", "Damage to a TSF's part: the torso has 150, the head, arms and legs 100, a pylon mount 60.", "Damage to a TSF's part: the torso has 150, the head, arms and legs 100, a pylon mount 60.", "Damage to a TSF's part: the torso has 150, the head, arms and legs 100, a pylon mount 60.", "Damage to a TSF's part: the torso has 150, the head, arms and legs 100, a pylon mount 60.";
+    beta_pounce_pin: "Pounce pin, torso", "扑倒压制（躯干）", "撲倒壓制（軀幹）", "飛びつき拘束（胴体）", "덮치기 제압(동체)",
+        "Pounce pin, torso", "Pounce pin, torso", "Pounce pin, torso", "Pounce pin, torso",
+        "Pounce pin, torso", "Pounce pin, torso", "Pounce pin, torso", "Pounce pin, torso", "Pounce pin, torso";
+    beta_pounce_pin_help: "Damage to the torso when a pounce drags a machine down.", "扑击把机体拖倒时对躯干的伤害。", "撲擊把機體拖倒時對軀幹的傷害。", "飛びついて機体を引き倒すときの胴体へのダメージです。", "덮쳐 기체를 쓰러뜨릴 때 동체에 주는 피해입니다.",
+        "Damage to the torso when a pounce drags a machine down.", "Damage to the torso when a pounce drags a machine down.", "Damage to the torso when a pounce drags a machine down.", "Damage to the torso when a pounce drags a machine down.",
+        "Damage to the torso when a pounce drags a machine down.", "Damage to the torso when a pounce drags a machine down.", "Damage to the torso when a pounce drags a machine down.", "Damage to the torso when a pounce drags a machine down.", "Damage to the torso when a pounce drags a machine down.";
+    beta_ally_slam: "Slam on an ally", "对友军的重击", "對友軍的重擊", "味方への叩きつけ", "아군 내려치기",
+        "Slam on an ally", "Slam on an ally", "Slam on an ally", "Slam on an ally",
+        "Slam on an ally", "Slam on an ally", "Slam on an ally", "Slam on an ally", "Slam on an ally";
+    beta_ally_swipe: "Swipe on an ally", "对友军的横扫", "對友軍的橫掃", "味方への薙ぎ払い", "아군 후려치기",
+        "Swipe on an ally", "Swipe on an ally", "Swipe on an ally", "Swipe on an ally",
+        "Swipe on an ally", "Swipe on an ally", "Swipe on an ally", "Swipe on an ally", "Swipe on an ally";
+    beta_ally_help: "One blow on an allied vehicle or a defence.", "对友军载具或防御设施的单次伤害。", "對友軍載具或防禦設施的單次傷害。", "味方車両や防衛設備への一撃のダメージです。", "아군 차량이나 방어 시설에 가하는 한 번의 피해입니다.",
+        "One blow on an allied vehicle or a defence.", "One blow on an allied vehicle or a defence.", "One blow on an allied vehicle or a defence.", "One blow on an allied vehicle or a defence.",
+        "One blow on an allied vehicle or a defence.", "One blow on an allied vehicle or a defence.", "One blow on an allied vehicle or a defence.", "One blow on an allied vehicle or a defence.", "One blow on an allied vehicle or a defence.";
+    beta_trample_v: "Trample speed", "践踏速度", "踐踏速度", "踏みつぶし速度", "짓밟기 속도",
+        "Trample speed", "Trample speed", "Trample speed", "Trample speed",
+        "Trample speed", "Trample speed", "Trample speed", "Trample speed", "Trample speed";
+    beta_trample_v_help: "Above this speed it tramples a machine in its path instead of shoving it.", "超过此速度时，它会践踏挡路的机体而不是推开。", "超過此速度時，它會踐踏擋路的機體而不是推開。", "この速度を超えると、進路上の機体を押しのけず踏みつぶします。", "이 속도를 넘으면 앞을 막는 기체를 밀치지 않고 짓밟습니다.",
+        "Above this speed it tramples a machine in its path instead of shoving it.", "Above this speed it tramples a machine in its path instead of shoving it.", "Above this speed it tramples a machine in its path instead of shoving it.", "Above this speed it tramples a machine in its path instead of shoving it.",
+        "Above this speed it tramples a machine in its path instead of shoving it.", "Above this speed it tramples a machine in its path instead of shoving it.", "Above this speed it tramples a machine in its path instead of shoving it.", "Above this speed it tramples a machine in its path instead of shoving it.", "Above this speed it tramples a machine in its path instead of shoving it.";
+    beta_cord_slam: "Cord slam", "触手重击", "觸手重擊", "触手の叩きつけ", "촉수 내려치기",
+        "Cord slam", "Cord slam", "Cord slam", "Cord slam",
+        "Cord slam", "Cord slam", "Cord slam", "Cord slam", "Cord slam";
+    beta_cord_slam_help: "Damage of the cord's slam on the torso.", "触手重击对躯干的伤害。", "觸手重擊對軀幹的傷害。", "触手の叩きつけが胴体に与えるダメージです。", "촉수 내려치기가 동체에 주는 피해입니다.",
+        "Damage of the cord's slam on the torso.", "Damage of the cord's slam on the torso.", "Damage of the cord's slam on the torso.", "Damage of the cord's slam on the torso.",
+        "Damage of the cord's slam on the torso.", "Damage of the cord's slam on the torso.", "Damage of the cord's slam on the torso.", "Damage of the cord's slam on the torso.", "Damage of the cord's slam on the torso.";
+    beta_soak: "Taken off each hit", "每次命中减伤", "每次命中減傷", "命中ごとの軽減", "명중당 감쇄",
+        "Taken off each hit", "Taken off each hit", "Taken off each hit", "Taken off each hit",
+        "Taken off each hit", "Taken off each hit", "Taken off each hit", "Taken off each hit", "Taken off each hit";
+    beta_soak_help: "A flat amount off each hit on its health. A 36 mm round does 1.5.", "每次命中生命值时固定减少的伤害。36 mm 弹造成 1.5。", "每次命中生命值時固定減少的傷害。36 mm 彈造成 1.5。", "耐久力への命中ごとに一定量を差し引きます。36 mm弾は1.5です。", "체력에 명중할 때마다 일정량을 뺍니다. 36 mm 탄은 1.5입니다.",
+        "A flat amount off each hit on its health. A 36 mm round does 1.5.", "A flat amount off each hit on its health. A 36 mm round does 1.5.", "A flat amount off each hit on its health. A 36 mm round does 1.5.", "A flat amount off each hit on its health. A 36 mm round does 1.5.",
+        "A flat amount off each hit on its health. A 36 mm round does 1.5.", "A flat amount off each hit on its health. A 36 mm round does 1.5.", "A flat amount off each hit on its health. A 36 mm round does 1.5.", "A flat amount off each hit on its health. A 36 mm round does 1.5.", "A flat amount off each hit on its health. A 36 mm round does 1.5.";
+    beta_soak_floor: "Always gets through", "保底穿透比例", "保底穿透比例", "必ず通る割合", "최소 관통 비율",
+        "Always gets through", "Always gets through", "Always gets through", "Always gets through",
+        "Always gets through", "Always gets through", "Always gets through", "Always gets through", "Always gets through";
+    beta_soak_floor_help: "The share of a hit that gets through however big the soak.", "无论减伤多大都会生效的伤害比例。", "無論減傷多大都會生效的傷害比例。", "軽減がいくら大きくても通るダメージの割合です。", "감쇄가 아무리 커도 들어가는 피해 비율입니다.",
+        "The share of a hit that gets through however big the soak.", "The share of a hit that gets through however big the soak.", "The share of a hit that gets through however big the soak.", "The share of a hit that gets through however big the soak.",
+        "The share of a hit that gets through however big the soak.", "The share of a hit that gets through however big the soak.", "The share of a hit that gets through however big the soak.", "The share of a hit that gets through however big the soak.", "The share of a hit that gets through however big the soak.";
+    beta_slug_cost: "Slug pierce cost", "独头弹穿透损耗", "獨頭彈穿透損耗", "スラグ弾の貫通消費", "슬러그탄 관통 소모",
+        "Slug pierce cost", "Slug pierce cost", "Slug pierce cost", "Slug pierce cost",
+        "Slug pierce cost", "Slug pierce cost", "Slug pierce cost", "Slug pierce cost", "Slug pierce cost";
+    beta_slug_cost_help: "The share of the hand gun's 120 mm slug spent going through one.", "手持枪械的 120 mm 独头弹穿过一只时消耗的能量比例。", "手持槍械的 120 mm 獨頭彈穿過一隻時消耗的能量比例。", "手持ち火器の120 mmスラグ弾が1体を貫くときに失う割合です。", "휴대 화기의 120 mm 슬러그탄이 한 개체를 관통할 때 소모하는 비율입니다.",
+        "The share of the hand gun's 120 mm slug spent going through one.", "The share of the hand gun's 120 mm slug spent going through one.", "The share of the hand gun's 120 mm slug spent going through one.", "The share of the hand gun's 120 mm slug spent going through one.",
+        "The share of the hand gun's 120 mm slug spent going through one.", "The share of the hand gun's 120 mm slug spent going through one.", "The share of the hand gun's 120 mm slug spent going through one.", "The share of the hand gun's 120 mm slug spent going through one.", "The share of the hand gun's 120 mm slug spent going through one.";
+    beta_ap_cost: "AP pierce cost", "穿甲弹穿透损耗", "穿甲彈穿透損耗", "徹甲弾の貫通消費", "철갑탄 관통 소모",
+        "AP pierce cost", "AP pierce cost", "AP pierce cost", "AP pierce cost",
+        "AP pierce cost", "AP pierce cost", "AP pierce cost", "AP pierce cost", "AP pierce cost";
+    beta_ap_cost_help: "The same for the 120 mm and 57 mm AP rounds of the pylon cannons.", "挂架机炮的 120 mm 和 57 mm 穿甲弹的同类数值。", "掛架機砲的 120 mm 和 57 mm 穿甲彈的同類數值。", "パイロン砲の120 mmと57 mm徹甲弾についての同じ値です。", "파일런 기관포의 120 mm 및 57 mm 철갑탄에 대한 같은 값입니다.",
+        "The same for the 120 mm and 57 mm AP rounds of the pylon cannons.", "The same for the 120 mm and 57 mm AP rounds of the pylon cannons.", "The same for the 120 mm and 57 mm AP rounds of the pylon cannons.", "The same for the 120 mm and 57 mm AP rounds of the pylon cannons.",
+        "The same for the 120 mm and 57 mm AP rounds of the pylon cannons.", "The same for the 120 mm and 57 mm AP rounds of the pylon cannons.", "The same for the 120 mm and 57 mm AP rounds of the pylon cannons.", "The same for the 120 mm and 57 mm AP rounds of the pylon cannons.", "The same for the 120 mm and 57 mm AP rounds of the pylon cannons.";
+    beta_claw_hp: "Claw health", "钳爪生命值", "鉗爪生命值", "爪の耐久力", "집게 체력",
+        "Claw health", "Claw health", "Claw health", "Claw health",
+        "Claw health", "Claw health", "Claw health", "Claw health", "Claw health";
+    beta_claw_hp_help: "Hit points of each claw.", "每只钳爪的耐久值。", "每隻鉗爪的耐久值。", "爪1本ごとの耐久力です。", "집게 하나의 내구도입니다.",
+        "Hit points of each claw.", "Hit points of each claw.", "Hit points of each claw.", "Hit points of each claw.",
+        "Hit points of each claw.", "Hit points of each claw.", "Hit points of each claw.", "Hit points of each claw.", "Hit points of each claw.";
+    beta_crest_square: "Square slug on the crest", "正中甲壳冠的独头弹", "正中甲殼冠的獨頭彈", "外殻冠に直角のスラグ弾", "볏에 직각으로 맞은 슬러그탄",
+        "Square slug on the crest", "Square slug on the crest", "Square slug on the crest", "Square slug on the crest",
+        "Square slug on the crest", "Square slug on the crest", "Square slug on the crest", "Square slug on the crest", "Square slug on the crest";
+    beta_crest_square_help: "The share of a 120 mm round that strikes the crest square.", "垂直命中甲壳冠的 120 mm 弹的伤害比例。", "垂直命中甲殼冠的 120 mm 彈的傷害比例。", "外殻冠に直角に当たった120 mm弾が通る割合です。", "볏에 직각으로 맞은 120 mm 탄이 통하는 비율입니다.",
+        "The share of a 120 mm round that strikes the crest square.", "The share of a 120 mm round that strikes the crest square.", "The share of a 120 mm round that strikes the crest square.", "The share of a 120 mm round that strikes the crest square.",
+        "The share of a 120 mm round that strikes the crest square.", "The share of a 120 mm round that strikes the crest square.", "The share of a 120 mm round that strikes the crest square.", "The share of a 120 mm round that strikes the crest square.", "The share of a 120 mm round that strikes the crest square.";
+    beta_side_back: "Flank and back kill time", "侧背击杀时间", "側背擊殺時間", "側背面の撃破時間", "측후면 처치 시간",
+        "Flank and back kill time", "Flank and back kill time", "Flank and back kill time", "Flank and back kill time",
+        "Flank and back kill time", "Flank and back kill time", "Flank and back kill time", "Flank and back kill time", "Flank and back kill time";
+    beta_side_back_help: "The time to kill from the flank and back, against what the zones alone would give.", "从侧面和背面击杀所需时间，相对于仅按部位计算的倍数。", "從側面和背面擊殺所需時間，相對於僅按部位計算的倍數。", "側面や背面から倒すのにかかる時間の、部位の値だけの場合に対する倍率です。", "측면과 후면에서 처치하는 시간이 부위 값만 적용할 때의 몇 배인지입니다.",
+        "The time to kill from the flank and back, against what the zones alone would give.", "The time to kill from the flank and back, against what the zones alone would give.", "The time to kill from the flank and back, against what the zones alone would give.", "The time to kill from the flank and back, against what the zones alone would give.",
+        "The time to kill from the flank and back, against what the zones alone would give.", "The time to kill from the flank and back, against what the zones alone would give.", "The time to kill from the flank and back, against what the zones alone would give.", "The time to kill from the flank and back, against what the zones alone would give.", "The time to kill from the flank and back, against what the zones alone would give.";
+    beta_knee_hp: "Knee health", "膝部生命值", "膝部生命值", "膝の耐久力", "무릎 체력",
+        "Knee health", "Knee health", "Knee health", "Knee health",
+        "Knee health", "Knee health", "Knee health", "Knee health", "Knee health";
+    beta_knee_hp_help: "Hit points of each knee.", "每个膝部的耐久值。", "每個膝部的耐久值。", "膝1つごとの耐久力です。", "무릎 하나의 내구도입니다.",
+        "Hit points of each knee.", "Hit points of each knee.", "Hit points of each knee.", "Hit points of each knee.",
+        "Hit points of each knee.", "Hit points of each knee.", "Hit points of each knee.", "Hit points of each knee.", "Hit points of each knee.";
+    beta_hide_k: "Damage through the hide", "外皮透伤比例", "外皮透傷比例", "表皮を通る割合", "외피 관통 비율",
+        "Damage through the hide", "Damage through the hide", "Damage through the hide", "Damage through the hide",
+        "Damage through the hide", "Damage through the hide", "Damage through the hide", "Damage through the hide", "Damage through the hide";
+    beta_hide_k_help: "The share of a hit on its hide that counts.", "命中外皮时生效的伤害比例。", "命中外皮時生效的傷害比例。", "表皮への命中で有効になるダメージの割合です。", "외피에 명중했을 때 적용되는 피해 비율입니다.",
+        "The share of a hit on its hide that counts.", "The share of a hit on its hide that counts.", "The share of a hit on its hide that counts.", "The share of a hit on its hide that counts.",
+        "The share of a hit on its hide that counts.", "The share of a hit on its hide that counts.", "The share of a hit on its hide that counts.", "The share of a hit on its hide that counts.", "The share of a hit on its hide that counts.";
+    beta_leg_k: "Leg hit to the knee", "腿部命中传至膝部", "腿部命中傳至膝部", "脚への命中が膝に届く割合", "다리 명중의 무릎 전달",
+        "Leg hit to the knee", "Leg hit to the knee", "Leg hit to the knee", "Leg hit to the knee",
+        "Leg hit to the knee", "Leg hit to the knee", "Leg hit to the knee", "Leg hit to the knee", "Leg hit to the knee";
+    beta_leg_k_help: "The share of a hit on a leg that reaches its knee.", "命中腿部的伤害传到膝部的比例。", "命中腿部的傷害傳到膝部的比例。", "脚への命中のうち膝に届く割合です。", "다리에 명중한 피해 중 무릎에 전달되는 비율입니다.",
+        "The share of a hit on a leg that reaches its knee.", "The share of a hit on a leg that reaches its knee.", "The share of a hit on a leg that reaches its knee.", "The share of a hit on a leg that reaches its knee.",
+        "The share of a hit on a leg that reaches its knee.", "The share of a hit on a leg that reaches its knee.", "The share of a hit on a leg that reaches its knee.", "The share of a hit on a leg that reaches its knee.", "The share of a hit on a leg that reaches its knee.";
+    beta_eye_k: "Eye hits", "眼部命中倍率", "眼部命中倍率", "目への命中倍率", "눈 명중 배율",
+        "Eye hits", "Eye hits", "Eye hits", "Eye hits",
+        "Eye hits", "Eye hits", "Eye hits", "Eye hits", "Eye hits";
+    beta_eye_k_help: "Times a round in its eye.", "命中眼部时的伤害倍数。", "命中眼部時的傷害倍數。", "目に当たった弾の倍率です。", "눈에 맞은 탄의 배율입니다.",
+        "Times a round in its eye.", "Times a round in its eye.", "Times a round in its eye.", "Times a round in its eye.",
+        "Times a round in its eye.", "Times a round in its eye.", "Times a round in its eye.", "Times a round in its eye.", "Times a round in its eye.";
+    beta_heavy_dmg: "Counts in full from", "全额生效的伤害", "全額生效的傷害", "全て通るダメージ", "전부 적용되는 피해",
+        "Counts in full from", "Counts in full from", "Counts in full from", "Counts in full from",
+        "Counts in full from", "Counts in full from", "Counts in full from", "Counts in full from", "Counts in full from";
+    beta_heavy_dmg_help: "A round this hard or harder is not reduced by the hide.", "达到或超过此伤害的弹药不受外皮减免。", "達到或超過此傷害的彈藥不受外皮減免。", "この威力以上の弾は表皮で軽減されません。", "이 위력 이상의 탄은 외피에 감쇄되지 않습니다.",
+        "A round this hard or harder is not reduced by the hide.", "A round this hard or harder is not reduced by the hide.", "A round this hard or harder is not reduced by the hide.", "A round this hard or harder is not reduced by the hide.",
+        "A round this hard or harder is not reduced by the hide.", "A round this hard or harder is not reduced by the hide.", "A round this hard or harder is not reduced by the hide.", "A round this hard or harder is not reduced by the hide.", "A round this hard or harder is not reduced by the hide.";
     no_form: "The editor has no form for this file yet.", "编辑器暂时没有此文件的编辑表单。", "編輯器暫時沒有此檔案的編輯表單。", "エディターには、このファイルの編集フォームはまだありません。", "편집기에는 아직 이 파일의 편집 양식이 없습니다.",
         "The editor has no form for this file yet.", "The editor has no form for this file yet.", "The editor has no form for this file yet.", "The editor has no form for this file yet.",
         "The editor has no form for this file yet.", "The editor has no form for this file yet.", "The editor has no form for this file yet.", "The editor has no form for this file yet.", "The editor has no form for this file yet.";
