@@ -57,6 +57,32 @@ impl Page {
         self.frame(vec![]).iter().any(|(w, _)| w == words)
     }
 
+    /// The words of each label, once, without the text runs that egui adds for selecting them.
+    pub(super) fn labels(&mut self) -> Vec<String> {
+        self.run(vec![]);
+        self.run(vec![])
+            .nodes
+            .iter()
+            .filter(|(_, node)| node.role() == egui::accesskit::Role::Label)
+            .filter_map(|(_, node)| Some(node.label().or_else(|| node.value())?.to_owned()))
+            .collect()
+    }
+
+    /// The number in each number box, and where the box is.
+    pub(super) fn numbers(&mut self) -> Vec<(f64, egui::Pos2)> {
+        self.run(vec![]);
+        self.run(vec![])
+            .nodes
+            .iter()
+            .filter(|(_, node)| node.role() == egui::accesskit::Role::SpinButton)
+            .filter_map(|(_, node)| {
+                let at = node.bounds()?;
+                let middle = egui::pos2((at.x0 + at.x1) as f32 / 2.0, (at.y0 + at.y1) as f32 / 2.0);
+                Some((node.numeric_value()?, middle))
+            })
+            .collect()
+    }
+
     /// The text of each choice that is highlighted.
     pub(super) fn chosen(&mut self) -> Vec<String> {
         self.run(vec![])
@@ -90,13 +116,17 @@ impl Page {
             same.min_by(by_height)
         }
         .expect(words);
+        self.click_at(*pos);
+    }
+
+    pub(super) fn click_at(&mut self, pos: egui::Pos2) {
         let button = |pressed| egui::Event::PointerButton {
-            pos: *pos,
+            pos,
             button: egui::PointerButton::Primary,
             pressed,
             modifiers: egui::Modifiers::NONE,
         };
-        self.frame(vec![egui::Event::PointerMoved(*pos), button(true)]);
+        self.frame(vec![egui::Event::PointerMoved(pos), button(true)]);
         self.frame(vec![button(false)]);
     }
 }

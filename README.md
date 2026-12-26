@@ -132,6 +132,11 @@ Pick one for a machine or for one of its extra arms on the machine's page.
 ACE (game 0.7.10). The modding kit does not include the game's file of these, so only the VETERAN
 sword values are shown before you set them.
 
+**Add… > BETA classes** patches the health, movement, attacks and armour of the 7 BETA classes
+(game 0.7.10). Each class shows the settings it has, with the game's value beside each, and a saved
+patch holds only what you changed. It needs the modding kit's `beta_kinds.json`. A mod's whole
+`beta_kinds.json` has no form, and the `fire` settings of 0.7.12 are kept but not edited.
+
 ### Replace a texture or sound
 
 On game version 0.7.10 or newer, choose **Add… > Replace a texture or sound** on a mod. Pick one of
