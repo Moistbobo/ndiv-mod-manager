@@ -44,6 +44,8 @@ impl Page {
         self.run(events)
             .nodes
             .iter()
+            // A label's text runs repeat its words.
+            .filter(|(_, node)| node.role() != egui::accesskit::Role::TextRun)
             .filter_map(|(_, node)| {
                 let words = node.label().or_else(|| node.value())?;
                 let at = node.bounds()?;

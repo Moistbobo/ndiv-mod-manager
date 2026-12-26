@@ -66,6 +66,7 @@ pub fn score(doc: &Document, kind: Kind, limits: Option<&Limits>) -> Option<f64>
         | Kind::Fcs
         | Kind::Beta
         | Kind::Pilots
+        | Kind::Strain
         | Kind::Other => {
             return None;
         }

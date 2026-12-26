@@ -1740,6 +1740,138 @@ fixed! {
     multiplayer: "In multiplayer everyone needs the same files, so share your edited mod with the people you play with.", "多人游戏要求所有人的文件一致，请把修改后的模组分享给一起玩的人。", "多人遊戲要求所有人的檔案一致，請把修改後的模組分享給一起玩的人。", "マルチプレイでは全員が同じファイルを必要とします。編集したMODは一緒に遊ぶ人と共有してください。", "멀티플레이에서는 모두 같은 파일이 필요하므로 편집한 모드를 함께 플레이하는 사람들과 공유하세요.",
         "En multijugador todos necesitan los mismos archivos, así que comparte tu mod editado con quienes juegues.", "В сетевой игре у всех должны быть одинаковые файлы, поэтому поделитесь изменённым модом с теми, с кем играете.", "No multijogador todos precisam dos mesmos arquivos, então compartilhe o mod editado com quem joga com você.", "Στο multiplayer όλοι χρειάζονται τα ίδια αρχεία, γι' αυτό μοιραστείτε το τροποποιημένο mod με τους συμπαίκτες σας.",
         "Im Mehrspielermodus braucht jeder dieselben Dateien, teile deinen bearbeiteten Mod also mit deinen Mitspielern.", "En multijoueur, tout le monde doit avoir les mêmes fichiers : partagez votre mod modifié avec vos coéquipiers.", "En multijoueur, tout le monde doit avoir les mêmes fichiers : partagez votre mod modifié avec vos coéquipiers.", "W grze wieloosobowej wszyscy muszą mieć te same pliki, więc udostępnij zmieniony mod współgraczom.", "У мережевій грі всім потрібні однакові файли, тож поділіться зміненим модом із тими, з ким граєте.";
+    servo_strain: "Servo strain", "伺服负荷", "伺服負荷", "サーボ負荷", "서보 부하",
+        "Servo strain", "Servo strain", "Servo strain", "Servo strain",
+        "Servo strain", "Servo strain", "Servo strain", "Servo strain", "Servo strain";
+    badge_strain: "STRAIN", "负荷", "負荷", "負荷", "부하",
+        "STRAIN", "STRAIN", "STRAIN", "STRAIN",
+        "STRAIN", "STRAIN", "STRAIN", "STRAIN", "STRAIN";
+    strain_bar_card: "BAR", "负荷槽", "負荷槽", "ゲージ", "게이지",
+        "BAR", "BAR", "BAR", "BAR",
+        "BAR", "BAR", "BAR", "BAR", "BAR";
+    strain_moves_card: "MOVES", "招式", "招式", "技", "기술",
+        "MOVES", "MOVES", "MOVES", "MOVES",
+        "MOVES", "MOVES", "MOVES", "MOVES", "MOVES";
+    strain_move: "Move", "招式", "招式", "技", "기술",
+        "Move", "Move", "Move", "Move",
+        "Move", "Move", "Move", "Move", "Move";
+    strain_cost: "Cost", "消耗", "消耗", "コスト", "소모량",
+        "Cost", "Cost", "Cost", "Cost",
+        "Cost", "Cost", "Cost", "Cost", "Cost";
+    strain_joints: "Joints", "关节", "關節", "関節", "관절",
+        "Joints", "Joints", "Joints", "Joints",
+        "Joints", "Joints", "Joints", "Joints", "Joints";
+    strain_rest: "Wait before draining", "下降前等待", "下降前等待", "回復までの待ち時間", "감소 전 대기",
+        "Wait before draining", "Wait before draining", "Wait before draining", "Wait before draining",
+        "Wait before draining", "Wait before draining", "Wait before draining", "Wait before draining", "Wait before draining";
+    strain_rest_help: "Seconds after a special move before the bar drains.", "特殊招式后，负荷槽开始下降前的秒数。", "特殊招式後，負荷槽開始下降前的秒數。", "特殊技の後、ゲージが下がり始めるまでの秒数。", "특수 기술 후 게이지가 줄기 시작할 때까지의 초.",
+        "Seconds after a special move before the bar drains.", "Seconds after a special move before the bar drains.", "Seconds after a special move before the bar drains.", "Seconds after a special move before the bar drains.",
+        "Seconds after a special move before the bar drains.", "Seconds after a special move before the bar drains.", "Seconds after a special move before the bar drains.", "Seconds after a special move before the bar drains.", "Seconds after a special move before the bar drains.";
+    strain_drain: "Drain a second", "每秒下降", "每秒下降", "毎秒の回復量", "초당 감소량",
+        "Drain a second", "Drain a second", "Drain a second", "Drain a second",
+        "Drain a second", "Drain a second", "Drain a second", "Drain a second", "Drain a second";
+    strain_drain_help: "How much of the bar drains each second.", "负荷槽每秒下降的比例。", "負荷槽每秒下降的比例。", "ゲージが1秒ごとに下がる割合。", "게이지가 초마다 줄어드는 비율.",
+        "How much of the bar drains each second.", "How much of the bar drains each second.", "How much of the bar drains each second.", "How much of the bar drains each second.",
+        "How much of the bar drains each second.", "How much of the bar drains each second.", "How much of the bar drains each second.", "How much of the bar drains each second.", "How much of the bar drains each second.";
+    strain_unlock: "Unlocks at", "解锁阈值", "解鎖門檻", "ロック解除値", "잠금 해제 기준",
+        "Unlocks at", "Unlocks at", "Unlocks at", "Unlocks at",
+        "Unlocks at", "Unlocks at", "Unlocks at", "Unlocks at", "Unlocks at";
+    strain_unlock_help: "After the bar is full, special moves come back once it drains to this.", "负荷槽满后，降到此值时特殊招式恢复可用。", "負荷槽滿後，降到此值時特殊招式恢復可用。", "ゲージが満杯になった後、この値まで下がると特殊技が使えるようになります。", "게이지가 가득 찬 뒤 이 값까지 줄면 특수 기술을 다시 쓸 수 있습니다.",
+        "After the bar is full, special moves come back once it drains to this.", "After the bar is full, special moves come back once it drains to this.", "After the bar is full, special moves come back once it drains to this.", "After the bar is full, special moves come back once it drains to this.",
+        "After the bar is full, special moves come back once it drains to this.", "After the bar is full, special moves come back once it drains to this.", "After the bar is full, special moves come back once it drains to this.", "After the bar is full, special moves come back once it drains to this.", "After the bar is full, special moves come back once it drains to this.";
+    strain_chip_hp: "Joint damage", "关节损伤", "關節損傷", "関節ダメージ", "관절 피해",
+        "Joint damage", "Joint damage", "Joint damage", "Joint damage",
+        "Joint damage", "Joint damage", "Joint damage", "Joint damage", "Joint damage";
+    strain_chip_hp_help: "HP lost by each joint that the move filling the bar used.", "使负荷槽满的招式所用的每个关节损失的 HP。", "使負荷槽滿的招式所用的每個關節損失的 HP。", "ゲージを満杯にした技が使った各関節の失う HP。", "게이지를 가득 채운 기술이 사용한 각 관절이 잃는 HP.",
+        "HP lost by each joint that the move filling the bar used.", "HP lost by each joint that the move filling the bar used.", "HP lost by each joint that the move filling the bar used.", "HP lost by each joint that the move filling the bar used.",
+        "HP lost by each joint that the move filling the bar used.", "HP lost by each joint that the move filling the bar used.", "HP lost by each joint that the move filling the bar used.", "HP lost by each joint that the move filling the bar used.", "HP lost by each joint that the move filling the bar used.";
+    strain_chip_floor: "Joint floor", "关节下限", "關節下限", "関節の下限", "관절 하한",
+        "Joint floor", "Joint floor", "Joint floor", "Joint floor",
+        "Joint floor", "Joint floor", "Joint floor", "Joint floor", "Joint floor";
+    strain_chip_floor_help: "The share of a joint's full HP that this damage never takes it below.", "此损伤不会让关节 HP 低于其上限的这一比例。", "此損傷不會讓關節 HP 低於其上限的這一比例。", "このダメージで関節の HP が最大値のこの割合を下回ることはありません。", "이 피해로 관절 HP가 최대치의 이 비율 아래로 내려가지 않습니다.",
+        "The share of a joint's full HP that this damage never takes it below.", "The share of a joint's full HP that this damage never takes it below.", "The share of a joint's full HP that this damage never takes it below.", "The share of a joint's full HP that this damage never takes it below.",
+        "The share of a joint's full HP that this damage never takes it below.", "The share of a joint's full HP that this damage never takes it below.", "The share of a joint's full HP that this damage never takes it below.", "The share of a joint's full HP that this damage never takes it below.", "The share of a joint's full HP that this damage never takes it below.";
+    move_lunge: "Lunge", "突刺", "突刺", "突進斬り", "돌진 베기",
+        "Lunge", "Lunge", "Lunge", "Lunge",
+        "Lunge", "Lunge", "Lunge", "Lunge", "Lunge";
+    move_lunge_input: "double tap + sword", "双击方向 + 剑", "雙擊方向 + 劍", "方向2度押し + 剣", "방향 두 번 + 검",
+        "double tap + sword", "double tap + sword", "double tap + sword", "double tap + sword",
+        "double tap + sword", "double tap + sword", "double tap + sword", "double tap + sword", "double tap + sword";
+    move_noe_pivot_cut: "NOE pivot cut", "NOE 回身斩", "NOE 迴身斬", "NOE ピボット斬り", "NOE 피벗 베기",
+        "NOE pivot cut", "NOE pivot cut", "NOE pivot cut", "NOE pivot cut",
+        "NOE pivot cut", "NOE pivot cut", "NOE pivot cut", "NOE pivot cut", "NOE pivot cut";
+    move_noe_pivot_cut_input: "NOE Q+D / A+E + sword", "NOE 中 Q+D / A+E + 剑", "NOE 中 Q+D / A+E + 劍", "NOE 中に Q+D / A+E + 剣", "NOE 중 Q+D / A+E + 검",
+        "NOE Q+D / A+E + sword", "NOE Q+D / A+E + sword", "NOE Q+D / A+E + sword", "NOE Q+D / A+E + sword",
+        "NOE Q+D / A+E + sword", "NOE Q+D / A+E + sword", "NOE Q+D / A+E + sword", "NOE Q+D / A+E + sword", "NOE Q+D / A+E + sword";
+    move_slash_360: "360 slash", "360 度斩", "360 度斬", "360度斬り", "360도 베기",
+        "360 slash", "360 slash", "360 slash", "360 slash",
+        "360 slash", "360 slash", "360 slash", "360 slash", "360 slash";
+    move_slash_360_input: "Q+E on the feet", "地面上 Q+E", "地面上 Q+E", "地上で Q+E", "지상에서 Q+E",
+        "Q+E on the feet", "Q+E on the feet", "Q+E on the feet", "Q+E on the feet",
+        "Q+E on the feet", "Q+E on the feet", "Q+E on the feet", "Q+E on the feet", "Q+E on the feet";
+    move_vault_ground: "Ground vault", "地面翻越斩", "地面翻越斬", "地上ヴォルト", "지상 도약 베기",
+        "Ground vault", "Ground vault", "Ground vault", "Ground vault",
+        "Ground vault", "Ground vault", "Ground vault", "Ground vault", "Ground vault";
+    move_vault_ground_input: "Q+D / A+E on the ground", "地面上 Q+D / A+E", "地面上 Q+D / A+E", "地上で Q+D / A+E", "지상에서 Q+D / A+E",
+        "Q+D / A+E on the ground", "Q+D / A+E on the ground", "Q+D / A+E on the ground", "Q+D / A+E on the ground",
+        "Q+D / A+E on the ground", "Q+D / A+E on the ground", "Q+D / A+E on the ground", "Q+D / A+E on the ground", "Q+D / A+E on the ground";
+    move_vault: "Vault", "翻越斩", "翻越斬", "ヴォルト", "도약 베기",
+        "Vault", "Vault", "Vault", "Vault",
+        "Vault", "Vault", "Vault", "Vault", "Vault";
+    move_vault_input: "Q+D / A+E off NOE", "非 NOE 时 Q+D / A+E", "非 NOE 時 Q+D / A+E", "NOE 以外で Q+D / A+E", "NOE가 아닐 때 Q+D / A+E",
+        "Q+D / A+E off NOE", "Q+D / A+E off NOE", "Q+D / A+E off NOE", "Q+D / A+E off NOE",
+        "Q+D / A+E off NOE", "Q+D / A+E off NOE", "Q+D / A+E off NOE", "Q+D / A+E off NOE", "Q+D / A+E off NOE";
+    move_vault_air_input: "Q+D / A+E off the feet", "空中 Q+D / A+E", "空中 Q+D / A+E", "空中で Q+D / A+E", "공중에서 Q+D / A+E",
+        "Q+D / A+E off the feet", "Q+D / A+E off the feet", "Q+D / A+E off the feet", "Q+D / A+E off the feet",
+        "Q+D / A+E off the feet", "Q+D / A+E off the feet", "Q+D / A+E off the feet", "Q+D / A+E off the feet", "Q+D / A+E off the feet";
+    move_flurry: "Flurry", "乱舞", "亂舞", "乱舞", "난무",
+        "Flurry", "Flurry", "Flurry", "Flurry",
+        "Flurry", "Flurry", "Flurry", "Flurry", "Flurry";
+    move_flurry_input: "Q Q / E E + sword", "Q Q / E E + 剑", "Q Q / E E + 劍", "Q Q / E E + 剣", "Q Q / E E + 검",
+        "Q Q / E E + sword", "Q Q / E E + sword", "Q Q / E E + sword", "Q Q / E E + sword",
+        "Q Q / E E + sword", "Q Q / E E + sword", "Q Q / E E + sword", "Q Q / E E + sword", "Q Q / E E + sword";
+    move_spin: "Spin", "回旋斩", "迴旋斬", "回転斬り", "회전 베기",
+        "Spin", "Spin", "Spin", "Spin",
+        "Spin", "Spin", "Spin", "Spin", "Spin";
+    move_spin_input: "Q+E off the feet or in NOE", "空中或 NOE 中 Q+E", "空中或 NOE 中 Q+E", "空中か NOE 中に Q+E", "공중 또는 NOE 중 Q+E",
+        "Q+E off the feet or in NOE", "Q+E off the feet or in NOE", "Q+E off the feet or in NOE", "Q+E off the feet or in NOE",
+        "Q+E off the feet or in NOE", "Q+E off the feet or in NOE", "Q+E off the feet or in NOE", "Q+E off the feet or in NOE", "Q+E off the feet or in NOE";
+    move_spin_air_input: "Q+E off the feet", "空中 Q+E", "空中 Q+E", "空中で Q+E", "공중에서 Q+E",
+        "Q+E off the feet", "Q+E off the feet", "Q+E off the feet", "Q+E off the feet",
+        "Q+E off the feet", "Q+E off the feet", "Q+E off the feet", "Q+E off the feet", "Q+E off the feet";
+    move_plunge: "Plunge", "下刺", "下刺", "急降下突き", "급강하 찌르기",
+        "Plunge", "Plunge", "Plunge", "Plunge",
+        "Plunge", "Plunge", "Plunge", "Plunge", "Plunge";
+    move_plunge_input: "Alt+C from jump", "跳跃中 Alt+C", "跳躍中 Alt+C", "ジャンプ中に Alt+C", "점프 중 Alt+C",
+        "Alt+C from jump", "Alt+C from jump", "Alt+C from jump", "Alt+C from jump",
+        "Alt+C from jump", "Alt+C from jump", "Alt+C from jump", "Alt+C from jump", "Alt+C from jump";
+    move_noe_spin: "NOE spin", "NOE 回旋斩", "NOE 迴旋斬", "NOE 回転斬り", "NOE 회전 베기",
+        "NOE spin", "NOE spin", "NOE spin", "NOE spin",
+        "NOE spin", "NOE spin", "NOE spin", "NOE spin", "NOE spin";
+    move_noe_spin_input: "Q+E in NOE", "NOE 中 Q+E", "NOE 中 Q+E", "NOE 中に Q+E", "NOE 중 Q+E",
+        "Q+E in NOE", "Q+E in NOE", "Q+E in NOE", "Q+E in NOE",
+        "Q+E in NOE", "Q+E in NOE", "Q+E in NOE", "Q+E in NOE", "Q+E in NOE";
+    move_drill: "Drill", "钻斩", "鑽斬", "ドリル", "드릴",
+        "Drill", "Drill", "Drill", "Drill",
+        "Drill", "Drill", "Drill", "Drill", "Drill";
+    move_drill_input: "--old-spin only", "仅限 --old-spin", "僅限 --old-spin", "--old-spin のみ", "--old-spin 전용",
+        "--old-spin only", "--old-spin only", "--old-spin only", "--old-spin only",
+        "--old-spin only", "--old-spin only", "--old-spin only", "--old-spin only", "--old-spin only";
+    joints_arms: "Arms", "手臂", "手臂", "腕", "팔",
+        "Arms", "Arms", "Arms", "Arms",
+        "Arms", "Arms", "Arms", "Arms", "Arms";
+    joints_legs: "Legs", "腿部", "腿部", "脚", "다리",
+        "Legs", "Legs", "Legs", "Legs",
+        "Legs", "Legs", "Legs", "Legs", "Legs";
+    joints_both: "Both", "两者", "兩者", "両方", "둘 다",
+        "Both", "Both", "Both", "Both",
+        "Both", "Both", "Both", "Both", "Both";
+    joints_none: "None", "无", "無", "なし", "없음",
+        "None", "None", "None", "None",
+        "None", "None", "None", "None", "None";
+    strain_footer: "Only what you change is saved. Only your own machine uses these values.", "只保存你修改的内容。这些数值只用于你自己的机体。", "只儲存你修改的內容。這些數值只用於你自己的機體。", "変更した内容だけが保存されます。この値は自分の機体にだけ使われます。", "변경한 값만 저장됩니다. 이 값은 자신의 기체에만 적용됩니다.",
+        "Only what you change is saved. Only your own machine uses these values.", "Only what you change is saved. Only your own machine uses these values.", "Only what you change is saved. Only your own machine uses these values.", "Only what you change is saved. Only your own machine uses these values.",
+        "Only what you change is saved. Only your own machine uses these values.", "Only what you change is saved. Only your own machine uses these values.", "Only what you change is saved. Only your own machine uses these values.", "Only what you change is saved. Only your own machine uses these values.", "Only what you change is saved. Only your own machine uses these values.";
     shield_card: "SHIELD", "盾牌", "盾牌", "シールド", "방패",
         "ESCUDO", "ЩИТ", "ESCUDO", "ΑΣΠΙΔΑ",
         "SCHILD", "BOUCLIER", "BOUCLIER", "TARCZA", "ЩИТ";
@@ -3312,6 +3444,9 @@ filled! {
     stat_help(help: &str, min: f64, max: f64, default: f64): "{help}\n{min} to {max}. The game's own: {default}.", "{help}\n范围 {min} 到 {max}。游戏默认：{default}。", "{help}\n範圍 {min} 到 {max}。遊戲預設：{default}。", "{help}\n範囲 {min}～{max}。ゲーム標準：{default}。", "{help}\n{min}에서 {max}까지. 게임 기본값: {default}.",
         "{help}\nDe {min} a {max}. Valor del juego: {default}.", "{help}\nОт {min} до {max}. В игре: {default}.", "{help}\nDe {min} a {max}. Valor do jogo: {default}.", "{help}\n{min} έως {max}. Του παιχνιδιού: {default}.",
         "{help}\n{min} bis {max}. Im Spiel: {default}.", "{help}\nDe {min} à {max}. Valeur du jeu : {default}.", "{help}\nDe {min} à {max}. Valeur du jeu : {default}.", "{help}\nOd {min} do {max}. W grze: {default}.", "{help}\nВід {min} до {max}. У грі: {default}.";
+    strain_follows(leader: &str): "Follows {leader} until you set it", "设置前跟随{leader}", "設定前跟隨{leader}", "設定するまで{leader}に従います", "설정하기 전까지 {leader}을(를) 따릅니다",
+        "Follows {leader} until you set it", "Follows {leader} until you set it", "Follows {leader} until you set it", "Follows {leader} until you set it",
+        "Follows {leader} until you set it", "Follows {leader} until you set it", "Follows {leader} until you set it", "Follows {leader} until you set it", "Follows {leader} until you set it";
     game_value(value: &str): "game: {value}", "游戏：{value}", "遊戲：{value}", "ゲーム：{value}", "게임: {value}",
         "game: {value}", "game: {value}", "game: {value}", "game: {value}",
         "game: {value}", "game: {value}", "game: {value}", "game: {value}", "game: {value}";

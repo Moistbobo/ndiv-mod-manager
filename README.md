@@ -47,7 +47,7 @@ Each release also attaches `ndiv_mod_manager.cdx.json`, a CycloneDX SBOM listing
 | **Mods** | Turn mods on and off, and keep profiles |
 | **Custom Pilots** | Turn `.glb` pilot models on and off, preview them, and edit their background and fighting style |
 | **User files** | Install `.po` translations and your own music (`.mp3`, `.ogg`, `.wav`) into the game's `user-dropbox` folder |
-| **Mod Editor** | Change the stats of a mod's guns, shields, pauldron racks, machines, custom TSFs and aim profiles, edit its research tree and pilot classes, preview models, and check the balance score of guns and shields. It also lists a mod's BETA numbers and patches. Hidden until you [enable it](#mod-editor) |
+| **Mod Editor** | Change the stats of a mod's guns, shields, pauldron racks, machines, custom TSFs and aim profiles, edit its research tree, pilot classes and servo strain, preview models, and check the balance score of guns and shields. It also lists a mod's BETA numbers and patches. Hidden until you [enable it](#mod-editor) |
 
 The gear button holds the settings: folders, theme, and language. The manager is available in
 English, 简体中文, 繁體中文, 日本語, 한국어, Español, Русский, Português (Brasil), Ελληνικά, Deutsch,
@@ -148,6 +148,11 @@ Pick one for a machine or for one of its extra arms on the machine's page.
 **Add… > Pilot classes** patches the flying, shooting and sword values of ROOKIE, PILOT, VETERAN and
 ACE (game 0.7.10). The modding kit does not include the game's file of these, so only the VETERAN
 sword values are shown before you set them.
+
+**Add… > Servo strain** patches what the special sword moves cost: the bar's numbers, and each move's
+cost and joints (game 0.7.10). The values shown as the game's come from the modding kit's
+`MODDING.txt` and `mod_reference.json`, so the moves listed match your game version. Only the values
+you change are saved.
 
 **Add… > BETA classes** patches the health, movement, attacks and armour of the 7 BETA classes
 (game 0.7.10). Each class shows the settings it has, with the game's value beside each, and a saved
@@ -536,7 +541,7 @@ the last release as notes, if that version has no release yet.
 | `pilots.rs` | Custom pilots |
 | `pilot_style.rs` | The flying and fighting values of a custom pilot or a pilot class |
 | `dropbox.rs` | Translations and music in the game's `user-dropbox` folder |
-| `equipment.rs` | Reading and saving gun and shield files |
+| `equipment.rs` | Reading and saving the files the Mod Editor edits, servo strain among them |
 | `limits.rs` | Reading ranges and defaults from the modding kit |
 | `reference.rs` | Reading the modding kit's `mod_reference.json` |
 | `sound.rs` | Checking sound files |
