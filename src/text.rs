@@ -149,6 +149,118 @@ macro_rules! filled {
 }
 
 fixed! {
+    // The research tree page.
+    badge_research: "RESEARCH", "研发", "研發", "研究", "연구",
+        "RESEARCH", "RESEARCH", "RESEARCH", "RESEARCH",
+        "RESEARCH", "RESEARCH", "RESEARCH", "RESEARCH", "RESEARCH";
+    add_research: "Research tree", "研发树", "研發樹", "研究ツリー", "연구 트리",
+        "Research tree", "Research tree", "Research tree", "Research tree",
+        "Research tree", "Research tree", "Research tree", "Research tree", "Research tree";
+    points_card: "POINTS", "点数", "點數", "ポイント", "포인트",
+        "POINTS", "POINTS", "POINTS", "POINTS",
+        "POINTS", "POINTS", "POINTS", "POINTS", "POINTS";
+    earn_card: "EARNED FROM SORTIES", "出击所得", "出擊所得", "出撃で獲得", "출격 보상",
+        "EARNED FROM SORTIES", "EARNED FROM SORTIES", "EARNED FROM SORTIES", "EARNED FROM SORTIES",
+        "EARNED FROM SORTIES", "EARNED FROM SORTIES", "EARNED FROM SORTIES", "EARNED FROM SORTIES", "EARNED FROM SORTIES";
+    nodes_card: "RESEARCH NODES", "研发节点", "研發節點", "研究ノード", "연구 노드",
+        "RESEARCH NODES", "RESEARCH NODES", "RESEARCH NODES", "RESEARCH NODES",
+        "RESEARCH NODES", "RESEARCH NODES", "RESEARCH NODES", "RESEARCH NODES", "RESEARCH NODES";
+    points_own: "These points are this mod's own. The game has none.", "这些点数属于本模组。游戏本身没有任何点数。", "這些點數屬於本模組。遊戲本身沒有任何點數。", "これらのポイントはこのMOD独自のものです。ゲーム本体にはありません。", "이 포인트는 이 모드의 것입니다. 게임 자체에는 포인트가 없습니다.",
+        "These points are this mod's own. The game has none.", "These points are this mod's own. The game has none.", "These points are this mod's own. The game has none.", "These points are this mod's own. The game has none.",
+        "These points are this mod's own. The game has none.", "These points are this mod's own. The game has none.", "These points are this mod's own. The game has none.", "These points are this mod's own. The game has none.", "These points are this mod's own. The game has none.";
+    points_name: "Points", "点数", "點數", "ポイント", "포인트",
+        "Points", "Points", "Points", "Points",
+        "Points", "Points", "Points", "Points", "Points";
+    short_name: "Short name", "简称", "簡稱", "略称", "줄임 이름",
+        "Short name", "Short name", "Short name", "Short name",
+        "Short name", "Short name", "Short name", "Short name", "Short name";
+    short_name_help: "The game shows this on costs. Up to 4 letters.", "游戏在费用上显示此名称。最多 4 个字母。", "遊戲在費用上顯示此名稱。最多 4 個字母。", "ゲームはコストにこの名前を表示します。4文字までです。", "게임이 비용에 표시하는 이름입니다. 최대 4자입니다.",
+        "The game shows this on costs. Up to 4 letters.", "The game shows this on costs. Up to 4 letters.", "The game shows this on costs. Up to 4 letters.", "The game shows this on costs. Up to 4 letters.",
+        "The game shows this on costs. Up to 4 letters.", "The game shows this on costs. Up to 4 letters.", "The game shows this on costs. Up to 4 letters.", "The game shows this on costs. Up to 4 letters.", "The game shows this on costs. Up to 4 letters.";
+    points_start: "Start", "初始值", "初始值", "初期値", "시작값",
+        "Start", "Start", "Start", "Start",
+        "Start", "Start", "Start", "Start", "Start";
+    points_start_help: "What a player has before their first sortie with the mod.", "玩家首次带此模组出击前持有的数量。", "玩家首次帶此模組出擊前持有的數量。", "このMODで最初に出撃する前の所持量です。", "이 모드로 처음 출격하기 전에 가진 양입니다.",
+        "What a player has before their first sortie with the mod.", "What a player has before their first sortie with the mod.", "What a player has before their first sortie with the mod.", "What a player has before their first sortie with the mod.",
+        "What a player has before their first sortie with the mod.", "What a player has before their first sortie with the mod.", "What a player has before their first sortie with the mod.", "What a player has before their first sortie with the mod.", "What a player has before their first sortie with the mod.";
+    points_cap: "Most held", "持有上限", "持有上限", "所持上限", "최대 보유",
+        "Most held", "Most held", "Most held", "Most held",
+        "Most held", "Most held", "Most held", "Most held", "Most held";
+    add_points: "Add points", "添加点数", "新增點數", "ポイントを追加", "포인트 추가",
+        "Add points", "Add points", "Add points", "Add points",
+        "Add points", "Add points", "Add points", "Add points", "Add points";
+    earn_none: "Add points first.", "请先添加点数。", "請先新增點數。", "先にポイントを追加してください。", "먼저 포인트를 추가하세요.",
+        "Add points first.", "Add points first.", "Add points first.", "Add points first.",
+        "Add points first.", "Add points first.", "Add points first.", "Add points first.", "Add points first.";
+    earn_sortie: "Each sortie", "每次出击", "每次出擊", "出撃ごと", "출격마다",
+        "Each sortie", "Each sortie", "Each sortie", "Each sortie",
+        "Each sortie", "Each sortie", "Each sortie", "Each sortie", "Each sortie";
+    earn_victory: "Victory", "胜利", "勝利", "勝利", "승리",
+        "Victory", "Victory", "Victory", "Victory",
+        "Victory", "Victory", "Victory", "Victory", "Victory";
+    earn_pyrrhic: "Pyrrhic victory", "惨胜", "慘勝", "辛勝", "상처뿐인 승리",
+        "Pyrrhic victory", "Pyrrhic victory", "Pyrrhic victory", "Pyrrhic victory",
+        "Pyrrhic victory", "Pyrrhic victory", "Pyrrhic victory", "Pyrrhic victory", "Pyrrhic victory";
+    earn_outcome_help: "Extra points by how the sortie ended. A Pyrrhic victory is a costly win.", "按出击结果追加的点数。惨胜指代价惨重的胜利。", "依出擊結果追加的點數。慘勝指代價慘重的勝利。", "出撃の結果に応じた追加ポイントです。辛勝は損害の大きい勝利です。", "출격 결과에 따른 추가 포인트입니다. 상처뿐인 승리는 피해가 큰 승리입니다.",
+        "Extra points by how the sortie ended. A Pyrrhic victory is a costly win.", "Extra points by how the sortie ended. A Pyrrhic victory is a costly win.", "Extra points by how the sortie ended. A Pyrrhic victory is a costly win.", "Extra points by how the sortie ended. A Pyrrhic victory is a costly win.",
+        "Extra points by how the sortie ended. A Pyrrhic victory is a costly win.", "Extra points by how the sortie ended. A Pyrrhic victory is a costly win.", "Extra points by how the sortie ended. A Pyrrhic victory is a costly win.", "Extra points by how the sortie ended. A Pyrrhic victory is a costly win.", "Extra points by how the sortie ended. A Pyrrhic victory is a costly win.";
+    earn_grade_help: "Extra points by the sortie's final grade.", "按出击最终评级追加的点数。", "依出擊最終評級追加的點數。", "出撃の最終評価に応じた追加ポイントです。", "출격 최종 등급에 따른 추가 포인트입니다.",
+        "Extra points by the sortie's final grade.", "Extra points by the sortie's final grade.", "Extra points by the sortie's final grade.", "Extra points by the sortie's final grade.",
+        "Extra points by the sortie's final grade.", "Extra points by the sortie's final grade.", "Extra points by the sortie's final grade.", "Extra points by the sortie's final grade.", "Extra points by the sortie's final grade.";
+    earn_kill: "Each BETA kill", "每击杀一只 BETA", "每擊殺一隻 BETA", "BETA撃破ごと", "BETA 처치마다",
+        "Each BETA kill", "Each BETA kill", "Each BETA kill", "Each BETA kill",
+        "Each BETA kill", "Each BETA kill", "Each BETA kill", "Each BETA kill", "Each BETA kill";
+    earn_max: "Most per sortie", "单次出击上限", "單次出擊上限", "1出撃の上限", "출격당 최대",
+        "Most per sortie", "Most per sortie", "Most per sortie", "Most per sortie",
+        "Most per sortie", "Most per sortie", "Most per sortie", "Most per sortie", "Most per sortie";
+    earn_max_help: "0 means no limit.", "0 表示无上限。", "0 表示無上限。", "0は上限なしです。", "0은 제한 없음입니다.",
+        "0 means no limit.", "0 means no limit.", "0 means no limit.", "0 means no limit.",
+        "0 means no limit.", "0 means no limit.", "0 means no limit.", "0 means no limit.", "0 means no limit.";
+    earn_more: "Kills by class, missions", "按种类击杀、任务", "按種類擊殺、任務", "種類別撃破、任務", "종류별 처치, 임무",
+        "Kills by class, missions", "Kills by class, missions", "Kills by class, missions", "Kills by class, missions",
+        "Kills by class, missions", "Kills by class, missions", "Kills by class, missions", "Kills by class, missions", "Kills by class, missions";
+    earn_withdrawn: "Withdrawn", "撤退", "撤退", "撤退", "철수",
+        "Withdrawn", "Withdrawn", "Withdrawn", "Withdrawn",
+        "Withdrawn", "Withdrawn", "Withdrawn", "Withdrawn", "Withdrawn";
+    earn_total_loss: "Total loss", "全军覆没", "全軍覆沒", "全滅", "전멸",
+        "Total loss", "Total loss", "Total loss", "Total loss",
+        "Total loss", "Total loss", "Total loss", "Total loss", "Total loss";
+    class_fort: "Fort-class", "要塞级", "要塞級", "要塞級", "요새급",
+        "Fort-class", "Fort-class", "Fort-class", "Fort-class",
+        "Fort-class", "Fort-class", "Fort-class", "Fort-class", "Fort-class";
+    class_heavy_laser: "Heavy laser-class", "重光线级", "重光線級", "重光線級", "중광선급",
+        "Heavy laser-class", "Heavy laser-class", "Heavy laser-class", "Heavy laser-class",
+        "Heavy laser-class", "Heavy laser-class", "Heavy laser-class", "Heavy laser-class", "Heavy laser-class";
+    blade_kills: "Blade kills", "近战击杀", "近戰擊殺", "ブレード撃破", "도검 처치",
+        "Blade kills", "Blade kills", "Blade kills", "Blade kills",
+        "Blade kills", "Blade kills", "Blade kills", "Blade kills", "Blade kills";
+    node_name: "Name", "名称", "名稱", "名前", "이름",
+        "Name", "Name", "Name", "Name",
+        "Name", "Name", "Name", "Name", "Name";
+    node_desc: "Description", "说明", "說明", "説明", "설명",
+        "Description", "Description", "Description", "Description",
+        "Description", "Description", "Description", "Description", "Description";
+    node_cost: "Cost", "费用", "費用", "コスト", "비용",
+        "Cost", "Cost", "Cost", "Cost",
+        "Cost", "Cost", "Cost", "Cost", "Cost";
+    node_needs: "Needs", "前置", "前置", "前提", "선행",
+        "Needs", "Needs", "Needs", "Needs",
+        "Needs", "Needs", "Needs", "Needs", "Needs";
+    node_unlocks: "Unlocks", "解锁", "解鎖", "解禁", "해금",
+        "Unlocks", "Unlocks", "Unlocks", "Unlocks",
+        "Unlocks", "Unlocks", "Unlocks", "Unlocks", "Unlocks";
+    add_node: "Add node", "添加节点", "新增節點", "ノードを追加", "노드 추가",
+        "Add node", "Add node", "Add node", "Add node",
+        "Add node", "Add node", "Add node", "Add node", "Add node";
+    add_cost: "Add cost", "添加费用", "新增費用", "コストを追加", "비용 추가",
+        "Add cost", "Add cost", "Add cost", "Add cost",
+        "Add cost", "Add cost", "Add cost", "Add cost", "Add cost";
+    add_to_needs: "Add to Needs", "添加到依赖", "加入相依", "依存に追加", "필요 목록에 추가",
+        "Add to Needs", "Add to Needs", "Add to Needs", "Add to Needs",
+        "Add to Needs", "Add to Needs", "Add to Needs", "Add to Needs", "Add to Needs";
+    research_multiplayer: "Players don't need the same research trees. Items a tree locks are separate files, which they do need.", "玩家不需要相同的研发树。研发树锁定的装备是单独的文件，这些文件需要一致。", "玩家不需要相同的研發樹。研發樹鎖定的裝備是單獨的檔案，這些檔案需要一致。", "研究ツリーは全員同じでなくてもかまいません。ツリーが解禁する装備は別のファイルで、そちらは全員に必要です。", "연구 트리는 서로 같지 않아도 됩니다. 트리가 잠그는 장비는 별도 파일이며, 그 파일은 모두에게 필요합니다.",
+        "Players don't need the same research trees. Items a tree locks are separate files, which they do need.", "Players don't need the same research trees. Items a tree locks are separate files, which they do need.", "Players don't need the same research trees. Items a tree locks are separate files, which they do need.", "Players don't need the same research trees. Items a tree locks are separate files, which they do need.",
+        "Players don't need the same research trees. Items a tree locks are separate files, which they do need.", "Players don't need the same research trees. Items a tree locks are separate files, which they do need.", "Players don't need the same research trees. Items a tree locks are separate files, which they do need.", "Players don't need the same research trees. Items a tree locks are separate files, which they do need.", "Players don't need the same research trees. Items a tree locks are separate files, which they do need.";
     // A custom TSF's page.
     nozzle_card: "NOZZLE", "喷口", "噴口", "ノズル", "노즐",
         "NOZZLE", "NOZZLE", "NOZZLE", "NOZZLE",
@@ -2714,6 +2826,39 @@ filled! {
     research_missing(id: &str): "No installed mod has research named {id}, so this item stays locked.", "已安装的模组中没有名为 {id} 的研发项目，因此此装备会一直处于锁定状态。", "已安裝的模組中沒有名為 {id} 的研發項目，因此此裝備會一直處於鎖定狀態。", "インストール済みのMODに {id} という研究がないため、この装備は解禁されません。", "설치된 모드에 {id}라는 연구가 없으므로 이 장비는 계속 잠겨 있습니다.",
         "No installed mod has research named {id}, so this item stays locked.", "No installed mod has research named {id}, so this item stays locked.", "No installed mod has research named {id}, so this item stays locked.", "No installed mod has research named {id}, so this item stays locked.",
         "No installed mod has research named {id}, so this item stays locked.", "No installed mod has research named {id}, so this item stays locked.", "No installed mod has research named {id}, so this item stays locked.", "No installed mod has research named {id}, so this item stays locked.", "No installed mod has research named {id}, so this item stays locked.";
+    unnamed_machine(id: &str): "TSF {id}", "战术机 {id}", "戰術機 {id}", "戦術機 {id}", "전술기 {id}",
+        "TSF {id}", "TSF {id}", "TSF {id}", "TSF {id}",
+        "TSF {id}", "TSF {id}", "TSF {id}", "TSF {id}", "TSF {id}";
+    grade_row(grades: &str): "Grade {grades}", "评级 {grades}", "評級 {grades}", "評価 {grades}", "등급 {grades}",
+        "Grade {grades}", "Grade {grades}", "Grade {grades}", "Grade {grades}",
+        "Grade {grades}", "Grade {grades}", "Grade {grades}", "Grade {grades}", "Grade {grades}";
+    locked_by(name: &str, node: &str): "{name} (locked by {node})", "{name}（已由 {node} 锁定）", "{name}（已由 {node} 鎖定）", "{name}（{node} で解禁）", "{name} ({node}에서 해금)",
+        "{name} (locked by {node})", "{name} (locked by {node})", "{name} (locked by {node})", "{name} (locked by {node})",
+        "{name} (locked by {node})", "{name} (locked by {node})", "{name} (locked by {node})", "{name} (locked by {node})", "{name} (locked by {node})";
+    from_mod(name: &str, mod_name: &str): "{name} ({mod_name})", "{name}（{mod_name}）", "{name}（{mod_name}）", "{name}（{mod_name}）", "{name} ({mod_name})",
+        "{name} ({mod_name})", "{name} ({mod_name})", "{name} ({mod_name})", "{name} ({mod_name})",
+        "{name} ({mod_name})", "{name} ({mod_name})", "{name} ({mod_name})", "{name} ({mod_name})", "{name} ({mod_name})";
+    points_from(points: &str, mod_name: &str): "{points} comes from {mod_name}. Players need that mod too.", "{points} 来自 {mod_name}。玩家也需要该模组。", "{points} 來自 {mod_name}。玩家也需要該模組。", "{points} は {mod_name} のものです。プレイヤーにはそのMODも必要です。", "{points}은(는) {mod_name}의 것입니다. 플레이어에게 그 모드도 필요합니다.",
+        "{points} comes from {mod_name}. Players need that mod too.", "{points} comes from {mod_name}. Players need that mod too.", "{points} comes from {mod_name}. Players need that mod too.", "{points} comes from {mod_name}. Players need that mod too.",
+        "{points} comes from {mod_name}. Players need that mod too.", "{points} comes from {mod_name}. Players need that mod too.", "{points} comes from {mod_name}. Players need that mod too.", "{points} comes from {mod_name}. Players need that mod too.", "{points} comes from {mod_name}. Players need that mod too.";
+    points_unknown(points: &str, node: &str): "No mod defines the points {points}, so {node} can't be researched.", "没有模组定义点数 {points}，因此无法研发 {node}。", "沒有模組定義點數 {points}，因此無法研發 {node}。", "ポイント {points} を定義するMODがないため、{node} は研究できません。", "포인트 {points}을(를) 정의한 모드가 없어 {node}은(는) 연구할 수 없습니다.",
+        "No mod defines the points {points}, so {node} can't be researched.", "No mod defines the points {points}, so {node} can't be researched.", "No mod defines the points {points}, so {node} can't be researched.", "No mod defines the points {points}, so {node} can't be researched.",
+        "No mod defines the points {points}, so {node} can't be researched.", "No mod defines the points {points}, so {node} can't be researched.", "No mod defines the points {points}, so {node} can't be researched.", "No mod defines the points {points}, so {node} can't be researched.", "No mod defines the points {points}, so {node} can't be researched.";
+    node_missing(node: &str, wanted: &str): "{node} needs {wanted}, and no node has that name.", "{node} 需要 {wanted}，但没有该节点。", "{node} 需要 {wanted}，但沒有該節點。", "{node} には {wanted} が必要ですが、そのノードはありません。", "{node}에는 {wanted}이(가) 필요하지만 그런 노드가 없습니다.",
+        "{node} needs {wanted}, and no node has that name.", "{node} needs {wanted}, and no node has that name.", "{node} needs {wanted}, and no node has that name.", "{node} needs {wanted}, and no node has that name.",
+        "{node} needs {wanted}, and no node has that name.", "{node} needs {wanted}, and no node has that name.", "{node} needs {wanted}, and no node has that name.", "{node} needs {wanted}, and no node has that name.", "{node} needs {wanted}, and no node has that name.";
+    node_needs_itself(node: &str): "{node} needs itself, so it can't be researched.", "{node} 以自身为前置，因此无法研发。", "{node} 以自身為前置，因此無法研發。", "{node} は自分自身が前提のため、研究できません。", "{node}은(는) 자기 자신이 선행이라 연구할 수 없습니다.",
+        "{node} needs itself, so it can't be researched.", "{node} needs itself, so it can't be researched.", "{node} needs itself, so it can't be researched.", "{node} needs itself, so it can't be researched.",
+        "{node} needs itself, so it can't be researched.", "{node} needs itself, so it can't be researched.", "{node} needs itself, so it can't be researched.", "{node} needs itself, so it can't be researched.", "{node} needs itself, so it can't be researched.";
+    nodes_loop(names: &str): "{names} need each other, so none of them can be researched.", "{names} 互为前置，因此都无法研发。", "{names} 互為前置，因此都無法研發。", "{names} は互いが前提のため、どれも研究できません。", "{names}은(는) 서로가 선행이라 모두 연구할 수 없습니다.",
+        "{names} need each other, so none of them can be researched.", "{names} need each other, so none of them can be researched.", "{names} need each other, so none of them can be researched.", "{names} need each other, so none of them can be researched.",
+        "{names} need each other, so none of them can be researched.", "{names} need each other, so none of them can be researched.", "{names} need each other, so none of them can be researched.", "{names} need each other, so none of them can be researched.", "{names} need each other, so none of them can be researched.";
+    old_research(version: &str, since: &str): "The game is {version}. These settings need {since} or newer.", "当前游戏为 {version}。这些设置需要 {since} 或更新版本。", "目前遊戲為 {version}。這些設定需要 {since} 或更新版本。", "ゲームは {version} です。これらの設定には {since} 以降が必要です。", "게임은 {version}입니다. 이 설정에는 {since} 이상이 필요합니다.",
+        "The game is {version}. These settings need {since} or newer.", "The game is {version}. These settings need {since} or newer.", "The game is {version}. These settings need {since} or newer.", "The game is {version}. These settings need {since} or newer.",
+        "The game is {version}. These settings need {since} or newer.", "The game is {version}. These settings need {since} or newer.", "The game is {version}. These settings need {since} or newer.", "The game is {version}. These settings need {since} or newer.", "The game is {version}. These settings need {since} or newer.";
+    save_item_first(name: &str): "Save or discard your changes to {name} first.", "请先保存或放弃对 {name} 的更改。", "請先儲存或放棄對 {name} 的變更。", "先に {name} の変更を保存するか破棄してください。", "먼저 {name}의 변경 사항을 저장하거나 버리세요.",
+        "Save or discard your changes to {name} first.", "Save or discard your changes to {name} first.", "Save or discard your changes to {name} first.", "Save or discard your changes to {name} first.",
+        "Save or discard your changes to {name} first.", "Save or discard your changes to {name} first.", "Save or discard your changes to {name} first.", "Save or discard your changes to {name} first.", "Save or discard your changes to {name} first.";
     old_racks(version: &str, since: &str): "The game is {version}. Racks need {since} or newer.", "当前游戏为 {version}。挂架需要 {since} 或更新版本。", "目前遊戲為 {version}。掛架需要 {since} 或更新版本。", "ゲームは {version} です。ラックには {since} 以降が必要です。", "게임은 {version}입니다. 랙에는 {since} 이상이 필요합니다.",
         "The game is {version}. Racks need {since} or newer.", "The game is {version}. Racks need {since} or newer.", "The game is {version}. Racks need {since} or newer.", "The game is {version}. Racks need {since} or newer.",
         "The game is {version}. Racks need {since} or newer.", "The game is {version}. Racks need {since} or newer.", "The game is {version}. Racks need {since} or newer.", "The game is {version}. Racks need {since} or newer.", "The game is {version}. Racks need {since} or newer.";

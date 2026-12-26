@@ -47,7 +47,7 @@ Each release also attaches `ndiv_mod_manager.cdx.json`, a CycloneDX SBOM listing
 | **Mods** | Turn mods on and off, and keep profiles |
 | **Custom Pilots** | Turn `.glb` pilot models on and off, preview them, and edit their background and fighting style |
 | **User files** | Install `.po` translations and your own music (`.mp3`, `.ogg`, `.wav`) into the game's `user-dropbox` folder |
-| **Mod Editor** | Change the stats of a mod's guns, shields, pauldron racks, machines and custom TSFs, preview their models, and check the balance score of guns and shields. It also lists a mod's BETA numbers and patches. Hidden until you [enable it](#mod-editor) |
+| **Mod Editor** | Change the stats of a mod's guns, shields, pauldron racks, machines and custom TSFs, edit its research tree and pilot classes, preview models, and check the balance score of guns and shields. It also lists a mod's BETA numbers and patches. Hidden until you [enable it](#mod-editor) |
 
 The gear button holds the settings: folders, theme, and language. The manager is available in
 English, 简体中文, 繁體中文, 日本語, 한국어, Español, Русский, Português (Brasil), Ελληνικά, Deutsch,
@@ -176,6 +176,10 @@ You can change:
 - **In the hangar, for guns, shields and racks:** whether it is offered. From game 0.7.10 also the
   picker tab it goes under and the research that unlocks it. The page warns when no mod has that
   research
+- **Research tree** (game 0.7.10): the points a mod pays, what a sortie earns, and the nodes that
+  unlock guns, shields, racks or machines. **Add…** on the mod creates the tree. **Save** writes
+  the tree and each unlocked item's `requires_tech` together. **Restore original** restores only
+  the tree file
 - **Drag, for guns, shields and racks:** what carrying it adds with the game's AIR DRAG (TRIAL) on.
   The game doesn't count a rack's yet
 

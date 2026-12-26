@@ -14,6 +14,7 @@ use crate::collection;
 use crate::config::{self, AppPaths, Config};
 use crate::deploy::{Deployment, SyncReport};
 use crate::dropbox::{self, AddOutcome, Dropbox, FileState, UserFile};
+use crate::equipment::Locks;
 use crate::equipment::{Backups, ItemRef, PendingSounds};
 use crate::error::{Error, Result};
 use crate::game::{self, MusicPlace};
@@ -760,6 +761,24 @@ impl Locked<'_> {
         }
         outcome.errors.extend(self.save_added().err());
         Ok(outcome)
+    }
+
+    /// Writes a research tree, as `(bytes it was read as, new bytes)`, the unlocks that go with it
+    /// into the items' own files, and what was changed in the mod's mod.json.
+    pub fn write_tree(
+        &self,
+        m: &StoreMod,
+        item: &ItemRef,
+        (opened, new): (&[u8], &[u8]),
+        locks: &Locks,
+        edit: Option<&ManifestEdit>,
+    ) -> Result<()> {
+        self.refuse_while_running(text::close_before_mod())?;
+        self.backups().save_tree(m, item, opened, new, locks)?;
+        if let Some(edit) = edit {
+            self.backups().set_manifest(m, edit)?;
+        }
+        Ok(())
     }
 
     /// `opened` is the pilot's record as it was when the edits began.
