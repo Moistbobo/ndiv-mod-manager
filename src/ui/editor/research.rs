@@ -1,7 +1,7 @@
 //! A research tree's page (0.7.10): its points, what a sortie pays, and the nodes that unlock
 //! things.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
 use eframe::egui::{self, RichText, TextWrapMode, vec2};
 use ndiv_mod_manager::equipment::{
@@ -44,8 +44,8 @@ pub(super) struct Shared<'a> {
     pub item: &'a ItemRef,
     /// Every installed mod's trees.
     pub trees: &'a [Tree],
-    /// What the open file's mod can lock.
-    pub lockables: &'a [Lockable],
+    /// What each mod can lock, by mod id.
+    pub lockables: &'a BTreeMap<String, Vec<Lockable>>,
     pub mods: &'a [&'a ModManifest],
     /// The mod's mod.json as it is saved.
     pub saved: Option<&'a ModManifest>,
@@ -54,7 +54,16 @@ pub(super) struct Shared<'a> {
 impl Shared<'_> {
     fn research(&self, doc: &Document) -> Research {
         let draft = (self.item.mod_id.as_str(), self.item.rel.as_str(), doc);
-        Research::of(self.trees, Some(draft))
+        let mut research = Research::of(self.trees, Some(draft));
+        let locked = self.lockables.values().flatten();
+        research.reserve(locked.filter_map(|l| l.tech.as_deref()));
+        research
+    }
+
+    /// What the open file's mod can lock.
+    fn own_lockables(&self) -> &[Lockable] {
+        let own = self.lockables.get(&self.item.mod_id);
+        own.map_or(&[], Vec::as_slice)
     }
 
     fn mod_name<'a>(&'a self, id: &'a str) -> &'a str {
@@ -71,6 +80,17 @@ impl Shared<'_> {
                 text::from_mod(research.points_name(id), self.mod_name(owner))
             }
             _ => research.points_name(id).to_owned(),
+        }
+    }
+
+    /// The node that unlocks `id`, with the mod's name when it is another one's.
+    fn holder_label(&self, research: &Research, id: &str) -> String {
+        match research.holder(id) {
+            Some((node, owner)) if owner != self.item.mod_id => {
+                text::from_mod(node, self.mod_name(owner))
+            }
+            Some((node, _)) => node.to_owned(),
+            None => id.to_owned(),
         }
     }
 }
@@ -490,7 +510,7 @@ fn nodes_card(ui: &mut egui::Ui, shared: &Shared, doc: &mut Document, locks: &mu
                 });
         }
         if let Some(at) = removed {
-            remove_node(doc, shared.lockables, locks, at);
+            remove_node(doc, shared.own_lockables(), locks, at);
         }
         if ui.button(text::add_node()).clicked() {
             let id = research.fresh_id(&shared.item.mod_id, "node");
@@ -525,7 +545,7 @@ fn node_rows(
     });
     cost_row(ui, shared, research, doc, at);
     needs_row(ui, research, doc, at, &id);
-    unlocks_row(ui, shared.lockables, doc, locks, at, &id);
+    unlocks_row(ui, shared, research, doc, locks, at);
     removed
 }
 
@@ -605,12 +625,14 @@ fn needs_row(ui: &mut egui::Ui, research: &Research, doc: &mut Document, at: usi
 
 fn unlocks_row(
     ui: &mut egui::Ui,
-    lockables: &[Lockable],
+    shared: &Shared,
+    research: &Research,
     doc: &Document,
     locks: &mut Locks,
     at: usize,
-    id: &str,
 ) {
+    let lockables = shared.own_lockables();
+    let id = entry_text(doc, NODES, at, "id");
     ui.horizontal_wrapped(|ui| {
         row_label(ui, text::node_unlocks(), "");
         let mut opens = id_list(doc.entries(NODES)[at].get("unlocks"));
@@ -627,7 +649,14 @@ fn unlocks_row(
             .iter()
             .enumerate()
             .filter(|(_, l)| !unlocked(locks, l))
-            .map(|(n, l)| (n.to_string(), l.name.clone()))
+            .map(|(n, l)| {
+                // Picking a locked item takes it from the node that has it.
+                let label = tech(locks, l).map_or_else(
+                    || l.name.clone(),
+                    |held| text::locked_by(&l.name, &shared.holder_label(research, held)),
+                );
+                (n.to_string(), label)
+            })
             .collect();
         let picked = pick(ui, text::add_more(), &choices).and_then(|n| n.parse::<usize>().ok());
         if let Some(lockable) = picked.and_then(|n| lockables.get(n)) {

@@ -277,6 +277,7 @@ struct Named {
 struct Node {
     named: Named,
     requires: Vec<String>,
+    unlocks: Vec<String>,
 }
 
 /// The points and nodes of every installed mod's trees together, as the game reads them.
@@ -284,6 +285,8 @@ struct Node {
 pub struct Research {
     points: BTreeMap<String, Named>,
     nodes: BTreeMap<String, Node>,
+    /// Ids a new one must not repeat: players' research and the files that name it go by id.
+    taken: BTreeSet<String>,
 }
 
 /// A mistake in a tree, or something its players need.
@@ -303,6 +306,12 @@ impl Research {
             rel: rel.to_owned(),
             values: Value::Object(doc.values.clone()),
         });
+        // The file on disk too, so that what the draft deletes is not handed out again.
+        let taken = trees
+            .iter()
+            .chain(&draft)
+            .flat_map(|t| mentioned(&t.values))
+            .collect();
         let mut read: Vec<&Tree> = trees
             .iter()
             .filter(|t| {
@@ -314,28 +323,27 @@ impl Research {
             .collect();
         // The game reads files by name, and a later one wins.
         read.sort_by_key(|t| (t.rel.rsplit('/').next(), &t.mod_id));
-        let mut research = Self::default();
+        let mut research = Self {
+            taken,
+            ..Self::default()
+        };
         for tree in read {
-            let listed = |key| {
-                let list = tree.values.get(key);
-                let list = list.and_then(|l| l.get("__merge_by_id").unwrap_or(l).as_array());
-                list.into_iter().flatten()
-            };
             let named = |entry: &Value, id: &str| Named {
                 // The game shows the id in capitals for what has no name.
                 name: text_at(entry, "name").map_or_else(|| id.to_uppercase(), str::to_owned),
                 mod_id: tree.mod_id.clone(),
             };
-            for points in listed("currencies") {
+            for points in listed(&tree.values, "currencies") {
                 if let Some(id) = text_at(points, "id") {
                     research.points.insert(id.to_owned(), named(points, id));
                 }
             }
-            for node in listed("nodes") {
+            for node in listed(&tree.values, "nodes") {
                 if let Some(id) = text_at(node, "id") {
                     let entry = Node {
                         named: named(node, id),
                         requires: id_list(node.get("requires")),
+                        unlocks: id_list(node.get("unlocks")),
                     };
                     research.nodes.insert(id.to_owned(), entry);
                 }
@@ -372,7 +380,23 @@ impl Research {
         self.nodes.get(id).map_or(id, |n| &n.named.name)
     }
 
-    /// An id no tree uses yet, `<mod id>_<word><n>`.
+    /// The node that unlocks what names `id`: its name and its mod.
+    pub fn holder(&self, id: &str) -> Option<(&str, &str)> {
+        let by_unlock = || {
+            self.nodes
+                .values()
+                .find(|n| n.unlocks.iter().any(|u| u == id))
+        };
+        let node = self.nodes.get(id).or_else(by_unlock)?;
+        Some((&node.named.name, &node.named.mod_id))
+    }
+
+    /// Keeps [`Self::fresh_id`] off `ids`, which files outside the trees name.
+    pub fn reserve<'a>(&mut self, ids: impl IntoIterator<Item = &'a str>) {
+        self.taken.extend(ids.into_iter().map(str::to_owned));
+    }
+
+    /// An id nothing names yet, `<mod id>_<word><n>`.
     pub fn fresh_id(&self, mod_id: &str, word: &str) -> String {
         (1..)
             .map(|n| {
@@ -380,7 +404,7 @@ impl Research {
                 let head: String = id_of(mod_id).chars().take(ID_CHARS - tail.len()).collect();
                 head + &tail
             })
-            .find(|id| !self.points.contains_key(id) && !self.nodes.contains_key(id))
+            .find(|id| !self.taken.contains(id))
             .expect("there are more numbers than ids in use")
     }
 
@@ -441,6 +465,32 @@ impl Research {
         }
         found
     }
+}
+
+/// A tree's list, plain or as a patch merges it.
+fn listed<'a>(tree: &'a Value, key: &str) -> impl Iterator<Item = &'a Value> {
+    let list = tree.get(key);
+    let list = list.and_then(|l| l.get("__merge_by_id").unwrap_or(l).as_array());
+    list.into_iter().flatten()
+}
+
+fn keys(value: Option<&Value>) -> impl Iterator<Item = String> {
+    let object = value.and_then(Value::as_object);
+    object.into_iter().flat_map(Map::keys).cloned()
+}
+
+/// Every points and node id the tree declares or refers to.
+fn mentioned(tree: &Value) -> Vec<String> {
+    let id = |entry: &Value| text_at(entry, "id").map(str::to_owned);
+    let mut found: Vec<String> = listed(tree, "currencies").filter_map(id).collect();
+    found.extend(keys(tree.get("earn")));
+    for node in listed(tree, "nodes") {
+        found.extend(id(node));
+        found.extend(keys(node.get("cost")));
+        found.extend(id_list(node.get("requires")));
+        found.extend(id_list(node.get("unlocks")));
+    }
+    found
 }
 
 /// `name` with only the characters an id can hold.

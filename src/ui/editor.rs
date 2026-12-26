@@ -249,7 +249,7 @@ pub struct EditorPane {
     research: BTreeSet<String>,
     /// Every mod's research tree files.
     trees: Vec<Tree>,
-    /// What each mod with a tree can lock, by mod id.
+    /// What each mod can lock, by mod id.
     lockables: BTreeMap<String, Vec<Lockable>>,
     /// The game's textures and sounds that mods replace. At most one of `selected` and its page
     /// is shown.
@@ -551,11 +551,6 @@ impl EditorPane {
             .collect();
         self.lockables = mods
             .iter()
-            .filter(|m| {
-                self.items
-                    .iter()
-                    .any(|i| i.kind == Kind::Research && i.mod_id == m.manifest.id)
-            })
             .map(|m| {
                 let lockables = equipment::lockables(m, &self.names).unwrap_or_else(|e| {
                     log::warn!("editor: {e}");
@@ -1066,11 +1061,10 @@ fn form(app: &mut App, ui: &mut egui::Ui, actions: &mut Vec<Action>, item: &Item
                             file_notes(ui, item, &open.bytes, before_patches.as_deref())
                         }
                         Kind::Research => {
-                            let lockables = app.editor.lockables.get(&item.mod_id);
                             let shared = research::Shared {
                                 item,
                                 trees: &app.editor.trees,
-                                lockables: lockables.map_or(&[], Vec::as_slice),
+                                lockables: &app.editor.lockables,
                                 mods: &manifests,
                                 saved,
                             };
@@ -2711,6 +2705,16 @@ mod tests {
         assert!(open.sounds.is_empty());
         assert_eq!(pane.manifest_edit("m"), Some(&edit));
         assert!(open.dirty());
+    }
+
+    #[test]
+    fn what_locks_an_item_is_read_from_mods_without_a_tree() {
+        let t = tempfile::tempdir().unwrap();
+        let mods = scanned(t.path(), &[(RACK, r#"{"requires_tech":"gone_node1"}"#)]);
+        let mut pane = EditorPane::default();
+        pane.sync(&mods, &Backups::new(t.path().join("backups")), None);
+        let held = pane.lockables.values().flatten();
+        assert!(held.filter_map(|l| l.tech.as_deref()).eq(["gone_node1"]));
     }
 
     #[test]
