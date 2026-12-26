@@ -106,7 +106,8 @@ your ticked mods that do, each with a code made from the files that count.
 
 1. The host presses **Copy my list** and sends the text to the group.
 2. Each player presses **Compare with a pasted list** and pastes it.
-3. Change what differs, then launch. The manager changes no ticks itself.
+3. Each mod shows **SAME** or **DOESN'T MATCH**, with what to do. Fix those, then launch. The
+   manager changes no ticks itself.
 
 The list is text only, so get missing mod files from each other or from the author. The code is the
 manager's own, not the game's join code, and the game has the final say when you join. Mods you put

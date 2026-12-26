@@ -357,32 +357,20 @@ fn differences(ui: &mut egui::Ui, snapshot: &Snapshot, rows: &[Row]) {
                     .iter()
                     .any(|m| m.installed.entry.id == row.id && !m.enabled);
                 let theirs = row.theirs.as_deref().unwrap_or_default();
-                let (badge, color, to_do) = match row.difference {
-                    Difference::Same => (text::mp_same(), pal.accent, String::new()),
-                    Difference::OtherVersion if row.yours.as_deref() == Some(theirs) => (
-                        text::mp_other_version(),
-                        pal.warn,
-                        text::mp_get_their_copy().into(),
-                    ),
-                    Difference::OtherVersion => (
-                        text::mp_other_version(),
-                        pal.warn,
-                        text::mp_get_version(theirs),
-                    ),
-                    Difference::Needed => {
-                        (text::mp_needed(), pal.danger, text::mp_get_file().into())
+                let to_do = match row.difference {
+                    Difference::Same => String::new(),
+                    Difference::OtherVersion if row.yours.as_deref() == Some(theirs) => {
+                        text::mp_get_their_copy().into()
                     }
-                    Difference::TurnOn if off => {
-                        (text::mp_needed(), pal.danger, text::mp_tick_it().into())
-                    }
-                    Difference::TurnOn => (
-                        text::mp_needed(),
-                        pal.danger,
-                        text::mp_see_warnings().into(),
-                    ),
-                    Difference::OnlyYours => {
-                        (text::mp_only_yours(), pal.warn, text::mp_untick_it().into())
-                    }
+                    Difference::OtherVersion => text::mp_get_version(theirs),
+                    Difference::Needed => text::mp_get_file().into(),
+                    Difference::TurnOn if off => text::mp_tick_it().into(),
+                    Difference::TurnOn => text::mp_see_warnings().into(),
+                    Difference::OnlyYours => text::mp_send_or_untick().into(),
+                };
+                let (badge, color) = match row.difference {
+                    Difference::Same => (text::mp_same(), pal.accent),
+                    _ => (text::mp_mismatch(), pal.warn),
                 };
                 ui.label(&row.name);
                 let yours = row.yours.as_deref().unwrap_or(text::mp_not_installed());
@@ -503,8 +491,8 @@ mod tests {
         for line in [
             text::mp_differences(2),
             "Shield rework".into(),
-            text::mp_needed().into(),
-            text::mp_only_yours().into(),
+            text::mp_mismatch().into(),
+            text::mp_send_or_untick().into(),
             text::mp_other_game("0.7.11", "0.7.12"),
         ] {
             assert!(page.contains(&line), "{line}\n---\n{page}");

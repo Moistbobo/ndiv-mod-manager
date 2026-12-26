@@ -108,13 +108,11 @@ fixed! {
     mp_difference: "Difference", "差异", "差異", "違い", "차이";
     mp_to_do: "What to do", "处理方法", "處理方法", "対処", "할 일";
     mp_same: "SAME", "相同", "相同", "同じ", "같음";
-    mp_other_version: "OTHER VERSION", "版本不同", "版本不同", "別バージョン", "다른 버전";
-    mp_needed: "YOU NEED IT", "你需要它", "你需要它", "必要", "필요함";
-    mp_only_yours: "ONLY YOU HAVE IT", "仅你启用", "僅你啟用", "自分だけ", "나만 있음";
-    mp_get_file: "get the file, drop it here", "获取文件并拖到这里", "取得檔案並拖到這裡", "ファイルを入手してここにドロップ", "파일을 받아 여기에 끌어 놓기";
+    mp_mismatch: "DOESN'T MATCH", "不一致", "不一致", "不一致", "불일치";
+    mp_get_file: "get it from them, drop it here", "向对方获取并拖到这里", "向對方取得並拖到這裡", "相手から入手してここにドロップ", "상대에게 받아 여기에 끌어 놓기";
     mp_get_their_copy: "get their copy", "获取对方的文件", "取得對方的檔案", "相手のファイルを入手", "상대의 파일 받기";
     mp_tick_it: "tick it on the Mods tab", "在模组页勾选", "在模組分頁勾選", "MODタブでチェックを入れる", "모드 탭에서 체크";
-    mp_untick_it: "untick it on the Mods tab", "在模组页取消勾选", "在模組分頁取消勾選", "MODタブでチェックを外す", "모드 탭에서 체크 해제";
+    mp_send_or_untick: "send it to them, or untick it", "发给对方，或取消勾选", "傳給對方，或取消勾選", "相手に送るか、チェックを外す", "상대에게 보내거나 체크 해제";
     mp_see_warnings: "see the warnings above", "见上方警告", "見上方警告", "上の警告を参照", "위의 경고 확인";
     mp_not_installed: "not installed", "未安装", "未安裝", "未導入", "설치 안 됨";
     mp_not_listed: "not listed", "不在列表中", "不在清單中", "リストにない", "목록에 없음";
