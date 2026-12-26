@@ -86,6 +86,38 @@ macro_rules! filled {
 }
 
 fixed! {
+    // The Multiplayer page.
+    tab_multiplayer: "Multiplayer", "联机", "連線遊玩", "マルチプレイ", "멀티플레이";
+    mp_nothing: "Your enabled mods are all your own. You can join an unmodded host.", "已启用的模组都只影响你自己。可以加入未装模组的主机。", "已啟用的模組都只影響你自己。可以加入未裝模組的主機。", "有効なMODはすべて自分だけのものです。MODなしのホストに参加できます。", "켜진 모드는 모두 나에게만 적용됩니다. 모드가 없는 호스트에 참가할 수 있습니다.";
+    mp_rule: "Everyone in a game needs the same data. Textures, clothing, research trees and replaced sounds are your own.", "同一局的所有人需要相同的数据。贴图、服装、研究树和替换的声音只影响自己。", "同一局的所有人需要相同的資料。貼圖、服裝、研究樹和替換的聲音只影響自己。", "同じゲームの全員に同じデータが必要です。テクスチャ、服装、研究ツリー、差し替えた音は自分だけのものです。", "같은 게임의 모두에게 같은 데이터가 필요합니다. 텍스처, 의상, 연구 트리, 교체한 소리는 나에게만 적용됩니다.";
+    mp_compare_hint: "Ask the host to copy the list again after changing mods. The game has the final say when you join.", "主机更换模组后请让对方重新复制列表。能否加入最终由游戏决定。", "主機更換模組後請讓對方重新複製清單。能否加入最終由遊戲決定。", "ホストがMODを変えたら、もう一度コピーしてもらってください。参加できるかはゲームが最終判断します。", "호스트가 모드를 바꾸면 목록을 다시 복사해 달라고 하세요. 참가 여부는 게임이 최종 결정합니다.";
+    mp_copy: "Copy my list", "复制我的列表", "複製我的清單", "自分のリストをコピー", "내 목록 복사";
+    mp_copied: "Copied your multiplayer list.", "已复制联机列表。", "已複製連線清單。", "マルチプレイ用リストをコピーしました。", "멀티플레이 목록을 복사했습니다.";
+    mp_compare: "Compare with a pasted list", "与粘贴的列表比较", "與貼上的清單比較", "貼り付けたリストと比較", "붙여넣은 목록과 비교";
+    mp_stop: "Stop comparing", "停止比较", "停止比較", "比較をやめる", "비교 끝내기";
+    mp_paste_here: "Paste the other player's list here", "在此粘贴对方的列表", "在此貼上對方的清單", "相手のリストをここに貼り付け", "상대의 목록을 여기에 붙여넣으세요";
+    mp_not_a_list: "That is not a whole mod list. Ask the other player to use Copy my list.", "这不是完整的模组列表。请让对方使用“复制我的列表”。", "這不是完整的模組清單。請讓對方使用「複製我的清單」。", "完全なMODリストではありません。相手に「自分のリストをコピー」を使ってもらってください。", "온전한 모드 목록이 아닙니다. 상대에게 \"내 목록 복사\"를 사용해 달라고 하세요.";
+    mp_running: "The game is running. Restart it to apply your changes.", "游戏正在运行。重启游戏后更改才会生效。", "遊戲執行中。重新啟動遊戲後變更才會生效。", "ゲームが実行中です。変更を反映するには再起動してください。", "게임이 실행 중입니다. 변경을 적용하려면 다시 시작하세요.";
+    mp_tick_hint: "A mod you have never used also needs ticking in the game's MODS menu, then a game restart.", "从未用过的模组还需要在游戏的 MODS 菜单中勾选，然后重启游戏。", "從未用過的模組還需要在遊戲的 MODS 選單中勾選，然後重新啟動遊戲。", "初めて使うMODは、ゲームのMODSメニューでもチェックを入れてから再起動してください。", "처음 쓰는 모드는 게임의 MODS 메뉴에서도 체크한 뒤 게임을 다시 시작해야 합니다.";
+    mp_name: "Name", "名称", "名稱", "名前", "이름";
+    mp_version: "Version", "版本", "版本", "バージョン", "버전";
+    mp_code: "Code", "校验码", "校驗碼", "コード", "코드";
+    mp_files: "Files that count", "需要一致的文件", "需要一致的檔案", "一致が必要なファイル", "일치해야 하는 파일";
+    mp_yours: "Yours", "你的", "你的", "自分", "내 것";
+    mp_theirs: "Theirs", "对方的", "對方的", "相手", "상대 것";
+    mp_difference: "Difference", "差异", "差異", "違い", "차이";
+    mp_to_do: "What to do", "处理方法", "處理方法", "対処", "할 일";
+    mp_same: "SAME", "相同", "相同", "同じ", "같음";
+    mp_other_version: "OTHER VERSION", "版本不同", "版本不同", "別バージョン", "다른 버전";
+    mp_needed: "YOU NEED IT", "你需要它", "你需要它", "必要", "필요함";
+    mp_only_yours: "ONLY YOU HAVE IT", "仅你启用", "僅你啟用", "自分だけ", "나만 있음";
+    mp_get_file: "get the file, drop it here", "获取文件并拖到这里", "取得檔案並拖到這裡", "ファイルを入手してここにドロップ", "파일을 받아 여기에 끌어 놓기";
+    mp_get_their_copy: "get their copy", "获取对方的文件", "取得對方的檔案", "相手のファイルを入手", "상대의 파일 받기";
+    mp_tick_it: "tick it on the Mods tab", "在模组页勾选", "在模組分頁勾選", "MODタブでチェックを入れる", "모드 탭에서 체크";
+    mp_untick_it: "untick it on the Mods tab", "在模组页取消勾选", "在模組分頁取消勾選", "MODタブでチェックを外す", "모드 탭에서 체크 해제";
+    mp_see_warnings: "see the warnings above", "见上方警告", "見上方警告", "上の警告を参照", "위의 경고 확인";
+    mp_not_installed: "not installed", "未安装", "未安裝", "未導入", "설치 안 됨";
+    mp_not_listed: "not listed", "不在列表中", "不在清單中", "リストにない", "목록에 없음";
     // The override.cfg scripts in the side pane.
     script_mods: "SCRIPT MODS", "脚本模组", "指令碼模組", "スクリプトMOD", "스크립트 모드";
     badge_runs_code: "RUNS CODE", "运行代码", "執行程式碼", "コード実行", "코드 실행";
@@ -1138,6 +1170,20 @@ filled! {
     old_nozzle_shape(version: &str, since: &str): "The game is {version}. Roll, width and thickness need {since} or newer.", "当前游戏为 {version}。翻滚、宽度和厚度需要 {since} 或更新版本。", "目前遊戲為 {version}。翻滾、寬度和厚度需要 {since} 或更新版本。", "ゲームは {version} です。ロール、幅、厚みには {since} 以降が必要です。", "게임은 {version}입니다. 롤, 너비, 두께에는 {since} 이상이 필요합니다.";
     needs_version(since: &str): "Needs game {since} or newer.", "需要游戏 {since} 或更新版本。", "需要遊戲 {since} 或更新版本。", "ゲーム {since} 以降が必要です。", "게임 {since} 이상이 필요합니다.";
     tab_user_files(on: usize, n: usize): "User files ({on}/{n})", "用户文件 ({on}/{n})", "使用者檔案 ({on}/{n})", "ユーザーファイル ({on}/{n})", "사용자 파일 ({on}/{n})";
+    mp_must_match(n: usize): "Mods that must match the other players: {n}", "需要与其他玩家一致的模组：{n}", "需要與其他玩家一致的模組：{n}", "他のプレイヤーと一致が必要なMOD: {n}", "다른 플레이어와 일치해야 하는 모드: {n}";
+    mp_differences(n: usize): "Differences from the pasted list: {n}", "与粘贴列表的差异：{n}", "與貼上清單的差異：{n}", "貼り付けたリストとの違い: {n}", "붙여넣은 목록과의 차이: {n}";
+    mp_and_more(first: &str, n: usize): "{first}, +{n} more", "{first}，另有 {n} 个", "{first}，另有 {n} 個", "{first} ほか {n} 件", "{first} 외 {n}개";
+    mp_only_yours_group(n: usize): "Only on your PC ({n})", "仅影响自己（{n}）", "僅影響自己（{n}）", "自分だけに反映（{n}）", "나에게만 적용 ({n})";
+    mp_off_group(n: usize): "Off ({n})", "已关闭（{n}）", "已關閉（{n}）", "オフ（{n}）", "꺼짐 ({n})";
+    mp_get_version(version: &str): "get {version}", "获取 {version}", "取得 {version}", "{version} を入手", "{version} 받기";
+    mp_wrong_game(name: &str, made: &str): "{name} was made for game {made}. The game will skip it.", "{name} 是为游戏 {made} 制作的，游戏会跳过它。", "{name} 是為遊戲 {made} 製作的，遊戲會略過它。", "{name} はゲーム {made} 向けです。ゲームは読み込みません。", "{name}은(는) 게임 {made}용입니다. 게임이 건너뜁니다.";
+    mp_missing_need(name: &str, needs: &str): "{name} needs {needs}, which will not load. The game will skip it.", "{name} 需要 {needs}，但它不会加载。游戏会跳过该模组。", "{name} 需要 {needs}，但它不會載入。遊戲會略過該模組。", "{name} に必要な {needs} が読み込まれないため、ゲームはスキップします。", "{name}에 필요한 {needs}이(가) 로드되지 않아 게임이 건너뜁니다.";
+    mp_duplicate(id: &str): "Two mods in your mods folder have the id {id}. Only one of them is used.", "模组文件夹中有两个 id 为 {id} 的模组，只会使用其中一个。", "模組資料夾中有兩個 id 為 {id} 的模組，只會使用其中一個。", "MODフォルダーに id {id} のMODが2つあります。使われるのは片方だけです。", "모드 폴더에 id가 {id}인 모드가 두 개 있습니다. 하나만 사용됩니다.";
+    mp_not_ticked(name: &str): "{name} is not ticked in the game's MODS menu. Tick it there and restart the game.", "{name} 未在游戏的 MODS 菜单中勾选。请勾选后重启游戏。", "{name} 未在遊戲的 MODS 選單中勾選。請勾選後重新啟動遊戲。", "{name} はゲームのMODSメニューでチェックされていません。チェックして再起動してください。", "{name}이(가) 게임의 MODS 메뉴에서 체크되어 있지 않습니다. 체크하고 게임을 다시 시작하세요.";
+    mp_added_by_hand(name: &str): "{name} is in the game's mods folder but was not added through the manager, so it is not compared. Drop it onto the manager to include it.", "{name} 在游戏的 mods 文件夹中，但不是通过管理器添加的，因此不参与比较。把它拖到管理器上即可纳入。", "{name} 在遊戲的 mods 資料夾中，但不是透過管理員新增的，因此不參與比較。把它拖到管理員上即可納入。", "{name} はゲームの mods フォルダーにありますが、マネージャーで追加していないため比較されません。マネージャーにドロップすると含まれます。", "{name}은(는) 게임의 mods 폴더에 있지만 관리자로 추가하지 않아 비교되지 않습니다. 관리자에 끌어 놓으면 포함됩니다.";
+    mp_unreadable(name: &str): "{name} could not be read, so it is not compared.", "无法读取 {name}，因此不参与比较。", "無法讀取 {name}，因此不參與比較。", "{name} を読み込めないため比較されません。", "{name}을(를) 읽을 수 없어 비교되지 않습니다.";
+    mp_order(above: &str, below: &str): "The other player loads {above} above {below}. Both change the same file, and your order differs.", "对方让 {above} 排在 {below} 之上。两者修改同一文件，而你的顺序不同。", "對方讓 {above} 排在 {below} 之上。兩者修改同一檔案，而你的順序不同。", "相手は {above} を {below} より上で読み込みます。同じファイルを変更するのに順序が違います。", "상대는 {above}을(를) {below}보다 위에서 로드합니다. 같은 파일을 바꾸는데 순서가 다릅니다.";
+    mp_other_game(theirs: &str, yours: &str): "This list is from game {theirs}. You have {yours}. Both players need the same version.", "该列表来自游戏 {theirs}，你的是 {yours}。双方需要相同版本。", "該清單來自遊戲 {theirs}，你的是 {yours}。雙方需要相同版本。", "このリストはゲーム {theirs} のものです。あなたは {yours} です。同じバージョンが必要です。", "이 목록은 게임 {theirs}의 것이고 내 게임은 {yours}입니다. 같은 버전이 필요합니다.";
     old_game_user_files(v: &str, since: &str): "The game is {v}. Translations and music need {since} or newer.", "游戏版本为 {v}。翻译和音乐需要 {since} 或更新版本。", "遊戲版本為 {v}。翻譯和音樂需要 {since} 或更新版本。", "ゲームは {v} です。翻訳と音楽には {since} 以降が必要です。", "게임은 {v}입니다. 번역과 음악에는 {since} 이상이 필요합니다.";
     delete_translations_q(n: usize): "Delete {n} translations?", "删除 {n} 个翻译文件？", "刪除 {n} 個翻譯檔？", "翻訳ファイルを {n} 件削除しますか？", "번역 {n}개를 삭제할까요?";
     delete_translations_menu(n: usize): "Delete {n} translations…", "删除 {n} 个翻译文件…", "刪除 {n} 個翻譯檔…", "翻訳ファイルを {n} 件削除…", "번역 {n}개 삭제…";

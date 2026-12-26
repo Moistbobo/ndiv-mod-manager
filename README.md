@@ -47,6 +47,7 @@ Each release also attaches `ndiv_mod_manager.cdx.json`, a CycloneDX SBOM listing
 | **Mods** | Turn mods on and off, and keep profiles |
 | **Custom Pilots** | Turn `.glb` pilot models on and off, preview them, and edit their background and fighting style |
 | **User files** | Install `.po` translations and your own music (`.mp3`, `.ogg`, `.wav`) into the game's `user-dropbox` folder |
+| **Multiplayer** | See which of your mods other players need, and compare your list with theirs. Needs game 0.7.10 and the modding kit |
 | **Mod Editor** | Change the stats of a mod's guns, shields, pauldron racks, machines, custom TSFs and aim profiles, edit its research tree, pilot classes and servo strain, preview models, and check the balance score of guns and shields. It also lists a mod's BETA numbers and patches. Hidden until you [enable it](#mod-editor) |
 
 The gear button holds the settings: folders, theme, and language. The manager is available in
@@ -97,6 +98,19 @@ apply it.
 - **New…** copies the current ticks into a new profile.
 - **Rename…** and **Delete…** act on the current profile. Deleting a profile keeps the mods.
 - Profiles don't cover pilots, user files, or load order.
+
+## Multiplayer
+
+Players can join each other only if their mods change the game's data the same way. This tab lists
+your ticked mods that do, each with a code made from the files that count.
+
+1. The host presses **Copy my list** and sends the text to the group.
+2. Each player presses **Compare with a pasted list** and pastes it.
+3. Change what differs, then launch. The manager changes no ticks itself.
+
+The list is text only, so get missing mod files from each other or from the author. The code is the
+manager's own, not the game's join code, and the game has the final say when you join. Mods you put
+in the game's `mods` folder yourself are named but not compared.
 
 ## Mod Editor
 
@@ -452,6 +466,7 @@ the last release as notes, if that version has no release yet.
 | `reference.rs` | Reading the modding kit's `mod_reference.json` |
 | `sound.rs` | Checking sound files |
 | `requires.rs` | Mods that need other mods |
+| `multiplayer.rs` | Which files must match between players, and comparing two lists |
 | `conflict.rs`, `patch.rs` | Files replaced, and keys patched, by more than one mod |
 | `item_name.rs` | What a game file is called in the game |
 | `watch.rs` | Noticing new builds |
