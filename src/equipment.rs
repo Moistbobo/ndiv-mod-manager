@@ -3,11 +3,16 @@
 //! the keys the editor knows are ever changed, so model points, heat glow and anything a game
 //! update adds survive a save.
 
+mod custom;
 mod machine;
 mod mounts;
 mod pylon;
 mod research;
 
+pub use custom::{
+    COCKPIT_OFFSET_RANGE, COCKPIT_VOICES, CUSTOM_BASES, NOZZLE, NozzleSpec, custom_base,
+    custom_model_path, custom_tsf, inherited_stats, nozzle_direction,
+};
 pub use machine::{ARMOUR, ARMOUR_PAIRS, DRAG, MOVEMENT, MachineSpec, SidePair, machine_specs};
 pub use mounts::{
     MOUNT_OFFSET_RANGE, MOUNT_ROT_RANGE, PAULDRON_MOUNTS, RackMount, Side, gives_rack_mounts,
@@ -92,8 +97,16 @@ impl ItemRef {
         patch::target(&self.mod_id, &self.rel).unwrap_or(&self.rel)
     }
 
-    /// The item's id in the game: its file name.
+    /// The folder of a custom TSF's `tsf.json`; `None` for any other file.
+    pub fn custom_tsf(&self) -> Option<&str> {
+        custom_tsf(&self.rel)
+    }
+
+    /// The item's id in the game: its file name, or a custom TSF's folder.
     pub fn id(&self) -> &str {
+        if let Some(folder) = self.custom_tsf() {
+            return folder;
+        }
         let target = self.target();
         let file = target.rsplit_once('/').map_or(target, |(_, file)| file);
         file.strip_suffix(".json").unwrap_or(file)
@@ -109,6 +122,7 @@ pub fn items(m: &StoreMod) -> Result<Vec<ItemRef>> {
         .filter_map(|rel| {
             let kind = match patch::target(&m.manifest.id, &rel) {
                 Some(target) => Kind::of(target).unwrap_or(Kind::Other),
+                None if custom_tsf(&rel).is_some() => Kind::Machine,
                 None => Kind::of(&rel)?,
             };
             Some(ItemRef {
@@ -234,6 +248,8 @@ pub struct Document {
     /// leaves them out; they come back if their kind is picked again.
     pub(crate) aside: Map<String, Value>,
     launcher: Launcher,
+    /// The stat blocks a custom TSF takes where its `tsf.json` has none. Never saved.
+    inherited: Option<Rc<Map<String, Value>>>,
 }
 
 /// Equal when a save would write the same, so what is set aside does not count.
@@ -258,6 +274,7 @@ impl Document {
             patched: None,
             aside: Map::new(),
             launcher: Launcher::Gun,
+            inherited: None,
         })
     }
 
@@ -288,6 +305,7 @@ impl Document {
             patched: Some(Patched { game, patch }),
             aside: Map::new(),
             launcher: Launcher::Gun,
+            inherited: None,
         };
         doc.lay();
         Ok(doc)

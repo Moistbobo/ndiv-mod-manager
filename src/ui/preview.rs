@@ -46,6 +46,15 @@ impl Camera {
         pan: Vec2::ZERO,
     };
 
+    /// A machine faces -Z, so this looks at its back, where the exhausts are, a little from the
+    /// right.
+    pub const BACK: Self = Self {
+        yaw: 0.6,
+        pitch: 0.15,
+        zoom: 0.85,
+        pan: Vec2::ZERO,
+    };
+
     /// A machine faces -Z, so this looks at one shoulder, a little from the side, and frames the
     /// upper body.
     pub fn shoulder(side: Side) -> Self {
@@ -149,13 +158,29 @@ pub enum Content {
     Mounted(Source, KitFiles),
     /// The F-4's body.
     Body(BodyFiles),
+    /// A model in plain grey, to place things against.
+    Reference(Source),
+}
+
+fn grey(mut model: Model) -> Model {
+    model.textures.clear();
+    for part in &mut model.parts {
+        part.texture = None;
+        part.cutoff = 0.0;
+    }
+    for vertex in &mut model.vertices {
+        vertex.color = [0.35, 0.35, 0.35, 1.0];
+    }
+    model
 }
 
 impl Content {
     /// The file whose writing time says the view is out of date.
     fn file(&self) -> &std::path::Path {
         match self {
-            Self::Model(source) | Self::Mounted(source, _) => source.file(),
+            Self::Model(source) | Self::Mounted(source, _) | Self::Reference(source) => {
+                source.file()
+            }
             Self::Body(files) => &files.torso,
         }
     }
@@ -165,6 +190,7 @@ impl Content {
             Self::Model(source) => model::load(source).map(Loaded::Model),
             Self::Mounted(gun, kit) => Mounted::load(gun, kit).map(Loaded::Mounted),
             Self::Body(files) => Body::load(files).map(Loaded::Body),
+            Self::Reference(source) => model::load(source).map(grey).map(Loaded::Model),
         }
     }
 }
@@ -386,6 +412,28 @@ impl Preview {
             label: text::mount_fire(),
         };
         self.show_impl(ui, size, missing, handle, Some(arrow))
+    }
+
+    /// The point tool's view of a jump unit's exhaust: the arrows sit `offset` from the nozzle
+    /// `joint`, both in the model's frame, and the orange arrow shows the flame.
+    pub fn show_nozzle_tool(
+        &mut self,
+        ui: &mut egui::Ui,
+        size: Vec2,
+        missing: &str,
+        offset: [f64; 3],
+        joint: Vec3,
+        direction: Vec3,
+    ) -> Option<PointEdit> {
+        let handle = Handle {
+            point: offset,
+            base: joint,
+        };
+        let arrow = Arrow {
+            direction,
+            label: text::nozzle_flame(),
+        };
+        self.show_impl(ui, size, missing, Some(handle), Some(arrow))
     }
 
     /// Moves the gun of a mounted view. The camera keeps its frame while an arrow is dragged.

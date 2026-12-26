@@ -149,6 +149,137 @@ macro_rules! filled {
 }
 
 fixed! {
+    // A custom TSF's page.
+    nozzle_card: "NOZZLE", "喷口", "噴口", "ノズル", "노즐",
+        "NOZZLE", "NOZZLE", "NOZZLE", "NOZZLE",
+        "NOZZLE", "NOZZLE", "NOZZLE", "NOZZLE", "NOZZLE";
+    cockpit_card: "COCKPIT", "座舱", "座艙", "コックピット", "조종석",
+        "COCKPIT", "COCKPIT", "COCKPIT", "COCKPIT",
+        "COCKPIT", "COCKPIT", "COCKPIT", "COCKPIT", "COCKPIT";
+    nozzle_unit: "Unit", "单元", "單元", "ユニット", "유닛",
+        "Unit", "Unit", "Unit", "Unit",
+        "Unit", "Unit", "Unit", "Unit", "Unit";
+    unit_right: "Right", "右", "右", "右", "오른쪽",
+        "Right", "Right", "Right", "Right",
+        "Right", "Right", "Right", "Right", "Right";
+    unit_left: "Left", "左", "左", "左", "왼쪽",
+        "Left", "Left", "Left", "Left",
+        "Left", "Left", "Left", "Left", "Left";
+    mirror_to_left: "Mirror to the left", "镜像到左侧", "鏡像到左側", "左にミラー", "왼쪽에 대칭 적용",
+        "Mirror to the left", "Mirror to the left", "Mirror to the left", "Mirror to the left",
+        "Mirror to the left", "Mirror to the left", "Mirror to the left", "Mirror to the left", "Mirror to the left";
+    mirror_to_right: "Mirror to the right", "镜像到右侧", "鏡像到右側", "右にミラー", "오른쪽에 대칭 적용",
+        "Mirror to the right", "Mirror to the right", "Mirror to the right", "Mirror to the right",
+        "Mirror to the right", "Mirror to the right", "Mirror to the right", "Mirror to the right", "Mirror to the right";
+    nozzle_mirror_help: "One set of numbers for both jump units.", "两个跳跃单元共用一组数值。", "兩個跳躍單元共用一組數值。", "左右のジャンプユニットで同じ数値を使います。", "양쪽 점프 유닛이 같은 값을 씁니다.",
+        "One set of numbers for both jump units.", "One set of numbers for both jump units.", "One set of numbers for both jump units.", "One set of numbers for both jump units.",
+        "One set of numbers for both jump units.", "One set of numbers for both jump units.", "One set of numbers for both jump units.", "One set of numbers for both jump units.", "One set of numbers for both jump units.";
+    nozzle_x: "Out", "向外", "向外", "外側", "바깥",
+        "Out", "Out", "Out", "Out",
+        "Out", "Out", "Out", "Out", "Out";
+    nozzle_x_help: "Moves the flame away from the machine's middle.", "将尾焰移离机体中线。", "將尾焰移離機體中線。", "噴射炎を機体の中心から外側へ動かします。", "분사염을 기체 중심에서 바깥으로 옮깁니다.",
+        "Moves the flame away from the machine's middle.", "Moves the flame away from the machine's middle.", "Moves the flame away from the machine's middle.", "Moves the flame away from the machine's middle.",
+        "Moves the flame away from the machine's middle.", "Moves the flame away from the machine's middle.", "Moves the flame away from the machine's middle.", "Moves the flame away from the machine's middle.", "Moves the flame away from the machine's middle.";
+    nozzle_y: "Up", "向上", "向上", "上", "위",
+        "Up", "Up", "Up", "Up",
+        "Up", "Up", "Up", "Up", "Up";
+    nozzle_y_help: "Moves the flame up.", "将尾焰上移。", "將尾焰上移。", "噴射炎を上へ動かします。", "분사염을 위로 옮깁니다.",
+        "Moves the flame up.", "Moves the flame up.", "Moves the flame up.", "Moves the flame up.",
+        "Moves the flame up.", "Moves the flame up.", "Moves the flame up.", "Moves the flame up.", "Moves the flame up.";
+    nozzle_z: "Back", "向后", "向後", "後ろ", "뒤",
+        "Back", "Back", "Back", "Back",
+        "Back", "Back", "Back", "Back", "Back";
+    nozzle_z_help: "Moves the flame toward the machine's back.", "将尾焰向机体后方移动。", "將尾焰向機體後方移動。", "噴射炎を機体の後ろへ動かします。", "분사염을 기체 뒤쪽으로 옮깁니다.",
+        "Moves the flame toward the machine's back.", "Moves the flame toward the machine's back.", "Moves the flame toward the machine's back.", "Moves the flame toward the machine's back.",
+        "Moves the flame toward the machine's back.", "Moves the flame toward the machine's back.", "Moves the flame toward the machine's back.", "Moves the flame toward the machine's back.", "Moves the flame toward the machine's back.";
+    nozzle_pitch: "Pitch", "俯仰", "俯仰", "ピッチ", "피치",
+        "Pitch", "Pitch", "Pitch", "Pitch",
+        "Pitch", "Pitch", "Pitch", "Pitch", "Pitch";
+    nozzle_pitch_help: "Tips the flame up, or down with a negative number.", "使尾焰上抬，负数则下压。", "使尾焰上抬，負數則下壓。", "噴射炎を上に傾けます。負の値で下に傾きます。", "분사염을 위로 기울입니다. 음수는 아래로 기울입니다.",
+        "Tips the flame up, or down with a negative number.", "Tips the flame up, or down with a negative number.", "Tips the flame up, or down with a negative number.", "Tips the flame up, or down with a negative number.",
+        "Tips the flame up, or down with a negative number.", "Tips the flame up, or down with a negative number.", "Tips the flame up, or down with a negative number.", "Tips the flame up, or down with a negative number.", "Tips the flame up, or down with a negative number.";
+    nozzle_yaw: "Outward", "外偏", "外偏", "外向き", "바깥 방향",
+        "Outward", "Outward", "Outward", "Outward",
+        "Outward", "Outward", "Outward", "Outward", "Outward";
+    nozzle_yaw_help: "Tips the flame outward, or inward with a negative number.", "使尾焰向外偏，负数则向内。", "使尾焰向外偏，負數則向內。", "噴射炎を外へ向けます。負の値で内へ向きます。", "분사염을 바깥으로 기울입니다. 음수는 안쪽입니다.",
+        "Tips the flame outward, or inward with a negative number.", "Tips the flame outward, or inward with a negative number.", "Tips the flame outward, or inward with a negative number.", "Tips the flame outward, or inward with a negative number.",
+        "Tips the flame outward, or inward with a negative number.", "Tips the flame outward, or inward with a negative number.", "Tips the flame outward, or inward with a negative number.", "Tips the flame outward, or inward with a negative number.", "Tips the flame outward, or inward with a negative number.";
+    nozzle_size: "Size", "大小", "大小", "大きさ", "크기",
+        "Size", "Size", "Size", "Size",
+        "Size", "Size", "Size", "Size", "Size";
+    nozzle_size_help: "The flame's width and length, as a multiple.", "尾焰宽度和长度的倍数。", "尾焰寬度和長度的倍數。", "噴射炎の幅と長さの倍率です。", "분사염의 너비와 길이 배율입니다.",
+        "The flame's width and length, as a multiple.", "The flame's width and length, as a multiple.", "The flame's width and length, as a multiple.", "The flame's width and length, as a multiple.",
+        "The flame's width and length, as a multiple.", "The flame's width and length, as a multiple.", "The flame's width and length, as a multiple.", "The flame's width and length, as a multiple.", "The flame's width and length, as a multiple.";
+    nozzle_roll: "Roll", "翻滚", "翻滾", "ロール", "롤",
+        "Roll", "Roll", "Roll", "Roll",
+        "Roll", "Roll", "Roll", "Roll", "Roll";
+    nozzle_roll_help: "Spins the flame about its length, its outer edge up.", "绕尾焰长轴旋转，使外缘上抬。", "繞尾焰長軸旋轉，使外緣上抬。", "噴射炎を長さの軸で回し、外側の縁を上げます。", "분사염을 길이 축으로 돌려 바깥 가장자리를 올립니다.",
+        "Spins the flame about its length, its outer edge up.", "Spins the flame about its length, its outer edge up.", "Spins the flame about its length, its outer edge up.", "Spins the flame about its length, its outer edge up.",
+        "Spins the flame about its length, its outer edge up.", "Spins the flame about its length, its outer edge up.", "Spins the flame about its length, its outer edge up.", "Spins the flame about its length, its outer edge up.", "Spins the flame about its length, its outer edge up.";
+    nozzle_width: "Width", "宽度", "寬度", "幅", "너비",
+        "Width", "Width", "Width", "Width",
+        "Width", "Width", "Width", "Width", "Width";
+    nozzle_width_help: "The flame across the unit, as a multiple of the base machine's.", "尾焰横向尺寸，为基础机体的倍数。", "尾焰橫向尺寸，為基礎機體的倍數。", "ユニットを横切る向きの噴射炎。ベース機体の倍率です。", "유닛 가로 방향의 분사염, 기반 기체 대비 배율입니다.",
+        "The flame across the unit, as a multiple of the base machine's.", "The flame across the unit, as a multiple of the base machine's.", "The flame across the unit, as a multiple of the base machine's.", "The flame across the unit, as a multiple of the base machine's.",
+        "The flame across the unit, as a multiple of the base machine's.", "The flame across the unit, as a multiple of the base machine's.", "The flame across the unit, as a multiple of the base machine's.", "The flame across the unit, as a multiple of the base machine's.", "The flame across the unit, as a multiple of the base machine's.";
+    nozzle_thickness: "Thickness", "厚度", "厚度", "厚み", "두께",
+        "Thickness", "Thickness", "Thickness", "Thickness",
+        "Thickness", "Thickness", "Thickness", "Thickness", "Thickness";
+    nozzle_thickness_help: "The flame through the unit, as a multiple of the base machine's.", "尾焰厚度方向尺寸，为基础机体的倍数。", "尾焰厚度方向尺寸，為基礎機體的倍數。", "ユニットの厚み方向の噴射炎。ベース機体の倍率です。", "유닛 두께 방향의 분사염, 기반 기체 대비 배율입니다.",
+        "The flame through the unit, as a multiple of the base machine's.", "The flame through the unit, as a multiple of the base machine's.", "The flame through the unit, as a multiple of the base machine's.", "The flame through the unit, as a multiple of the base machine's.",
+        "The flame through the unit, as a multiple of the base machine's.", "The flame through the unit, as a multiple of the base machine's.", "The flame through the unit, as a multiple of the base machine's.", "The flame through the unit, as a multiple of the base machine's.", "The flame through the unit, as a multiple of the base machine's.";
+    nozzle_flame: "Flame", "尾焰", "尾焰", "噴射炎", "분사염",
+        "Flame", "Flame", "Flame", "Flame",
+        "Flame", "Flame", "Flame", "Flame", "Flame";
+    nozzle_no_model: "The model couldn't be loaded, so type the numbers.", "无法加载模型，请直接输入数值。", "無法載入模型，請直接輸入數值。", "モデルを読み込めないため、数値を入力してください。", "모델을 불러올 수 없으니 값을 직접 입력하세요.",
+        "The model couldn't be loaded, so type the numbers.", "The model couldn't be loaded, so type the numbers.", "The model couldn't be loaded, so type the numbers.", "The model couldn't be loaded, so type the numbers.",
+        "The model couldn't be loaded, so type the numbers.", "The model couldn't be loaded, so type the numbers.", "The model couldn't be loaded, so type the numbers.", "The model couldn't be loaded, so type the numbers.", "The model couldn't be loaded, so type the numbers.";
+    nozzle_adjust_help: "Open the machine's model and drag the colored arrows to place the flame.", "打开机体模型，拖动彩色箭头放置尾焰。", "開啟機體模型，拖曳彩色箭頭放置尾焰。", "機体のモデルを開き、色付きの矢印をドラッグして噴射炎を置きます。", "기체 모델을 열고 색깔 있는 화살표를 끌어 분사염을 배치합니다.",
+        "Open the machine's model and drag the colored arrows to place the flame.", "Open the machine's model and drag the colored arrows to place the flame.", "Open the machine's model and drag the colored arrows to place the flame.", "Open the machine's model and drag the colored arrows to place the flame.",
+        "Open the machine's model and drag the colored arrows to place the flame.", "Open the machine's model and drag the colored arrows to place the flame.", "Open the machine's model and drag the colored arrows to place the flame.", "Open the machine's model and drag the colored arrows to place the flame.", "Open the machine's model and drag the colored arrows to place the flame.";
+    nozzle_tool_controls: "  Drag a colored arrow to move the flame · drag elsewhere to rotate · right-drag to pan · scroll to zoom", "  拖动彩色箭头移动尾焰 · 拖动其他位置旋转 · 右键拖动平移 · 滚轮缩放", "  拖曳彩色箭頭移動尾焰 · 拖曳其他位置旋轉 · 右鍵拖曳平移 · 滾輪縮放", "  色付きの矢印をドラッグして噴射炎を移動 · 他をドラッグで回転 · 右ドラッグで移動 · スクロールで拡大縮小", "  색깔 있는 화살표를 끌어 분사염 이동 · 다른 곳을 끌어 회전 · 오른쪽 끌기로 이동 · 스크롤로 확대/축소",
+        "  Drag a colored arrow to move the flame · drag elsewhere to rotate · right-drag to pan · scroll to zoom", "  Drag a colored arrow to move the flame · drag elsewhere to rotate · right-drag to pan · scroll to zoom", "  Drag a colored arrow to move the flame · drag elsewhere to rotate · right-drag to pan · scroll to zoom", "  Drag a colored arrow to move the flame · drag elsewhere to rotate · right-drag to pan · scroll to zoom",
+        "  Drag a colored arrow to move the flame · drag elsewhere to rotate · right-drag to pan · scroll to zoom", "  Drag a colored arrow to move the flame · drag elsewhere to rotate · right-drag to pan · scroll to zoom", "  Drag a colored arrow to move the flame · drag elsewhere to rotate · right-drag to pan · scroll to zoom", "  Drag a colored arrow to move the flame · drag elsewhere to rotate · right-drag to pan · scroll to zoom", "  Drag a colored arrow to move the flame · drag elsewhere to rotate · right-drag to pan · scroll to zoom";
+    system_voice: "System voice", "系统语音", "系統語音", "システム音声", "시스템 음성",
+        "System voice", "System voice", "System voice", "System voice",
+        "System voice", "System voice", "System voice", "System voice", "System voice";
+    system_voice_help: "The language of the machine's system voice. A player who picks another cockpit voice in the settings hears that one.", "机体系统语音的语言。若玩家在设置中选择了其他座舱语音，则播放其选择的语音。", "機體系統語音的語言。若玩家在設定中選擇了其他座艙語音，則播放其選擇的語音。", "機体のシステム音声の言語です。設定で別のコックピット音声を選んだプレイヤーには、その音声が流れます。", "기체 시스템 음성의 언어입니다. 설정에서 다른 조종석 음성을 고른 플레이어에게는 그 음성이 들립니다.",
+        "The language of the machine's system voice. A player who picks another cockpit voice in the settings hears that one.", "The language of the machine's system voice. A player who picks another cockpit voice in the settings hears that one.", "The language of the machine's system voice. A player who picks another cockpit voice in the settings hears that one.", "The language of the machine's system voice. A player who picks another cockpit voice in the settings hears that one.",
+        "The language of the machine's system voice. A player who picks another cockpit voice in the settings hears that one.", "The language of the machine's system voice. A player who picks another cockpit voice in the settings hears that one.", "The language of the machine's system voice. A player who picks another cockpit voice in the settings hears that one.", "The language of the machine's system voice. A player who picks another cockpit voice in the settings hears that one.", "The language of the machine's system voice. A player who picks another cockpit voice in the settings hears that one.";
+    voice_japanese: "Japanese", "日语", "日語", "日本語", "일본어",
+        "Japanese", "Japanese", "Japanese", "Japanese",
+        "Japanese", "Japanese", "Japanese", "Japanese", "Japanese";
+    voice_american: "American English", "美式英语", "美式英語", "アメリカ英語", "미국 영어",
+        "American English", "American English", "American English", "American English",
+        "American English", "American English", "American English", "American English", "American English";
+    voice_russian: "Russian", "俄语", "俄語", "ロシア語", "러시아어",
+        "Russian", "Russian", "Russian", "Russian",
+        "Russian", "Russian", "Russian", "Russian", "Russian";
+    voice_german: "German", "德语", "德語", "ドイツ語", "독일어",
+        "German", "German", "German", "German",
+        "German", "German", "German", "German", "German";
+    voice_chinese: "Chinese", "中文", "中文", "中国語", "중국어",
+        "Chinese", "Chinese", "Chinese", "Chinese",
+        "Chinese", "Chinese", "Chinese", "Chinese", "Chinese";
+    cockpit_block: "Cockpit block", "座舱模块", "座艙模組", "コックピットブロック", "조종석 블록",
+        "Cockpit block", "Cockpit block", "Cockpit block", "Cockpit block",
+        "Cockpit block", "Cockpit block", "Cockpit block", "Cockpit block", "Cockpit block";
+    cockpit_block_help: "The base machine's cockpit block, which is drawn over the model. The view from the cockpit does not change.", "基础机体的座舱模块，会叠加显示在模型上。座舱内视角不变。", "基礎機體的座艙模組，會疊加顯示在模型上。座艙內視角不變。", "ベース機体のコックピットブロックは、モデルに重ねて描かれます。コックピット視点は変わりません。", "기반 기체의 조종석 블록은 모델 위에 그려집니다. 조종석 시점은 바뀌지 않습니다.",
+        "The base machine's cockpit block, which is drawn over the model. The view from the cockpit does not change.", "The base machine's cockpit block, which is drawn over the model. The view from the cockpit does not change.", "The base machine's cockpit block, which is drawn over the model. The view from the cockpit does not change.", "The base machine's cockpit block, which is drawn over the model. The view from the cockpit does not change.",
+        "The base machine's cockpit block, which is drawn over the model. The view from the cockpit does not change.", "The base machine's cockpit block, which is drawn over the model. The view from the cockpit does not change.", "The base machine's cockpit block, which is drawn over the model. The view from the cockpit does not change.", "The base machine's cockpit block, which is drawn over the model. The view from the cockpit does not change.", "The base machine's cockpit block, which is drawn over the model. The view from the cockpit does not change.";
+    cockpit_hide: "Hide it from outside", "从外部隐藏", "從外部隱藏", "外から隠す", "밖에서 숨기기",
+        "Hide it from outside", "Hide it from outside", "Hide it from outside", "Hide it from outside",
+        "Hide it from outside", "Hide it from outside", "Hide it from outside", "Hide it from outside", "Hide it from outside";
+    cockpit_move: "Move x, y, z", "移动 x, y, z", "移動 x, y, z", "移動 x, y, z", "이동 x, y, z",
+        "Move x, y, z", "Move x, y, z", "Move x, y, z", "Move x, y, z",
+        "Move x, y, z", "Move x, y, z", "Move x, y, z", "Move x, y, z", "Move x, y, z";
+    cockpit_move_help: "Moves the cockpit block, in metres: x out, y up, z back.", "移动座舱模块，单位为米：x 向外，y 向上，z 向后。", "移動座艙模組，單位為公尺：x 向外，y 向上，z 向後。", "コックピットブロックをメートル単位で動かします：x は外側、y は上、z は後ろ。", "조종석 블록을 미터 단위로 옮깁니다: x 바깥, y 위, z 뒤.",
+        "Moves the cockpit block, in metres: x out, y up, z back.", "Moves the cockpit block, in metres: x out, y up, z back.", "Moves the cockpit block, in metres: x out, y up, z back.", "Moves the cockpit block, in metres: x out, y up, z back.",
+        "Moves the cockpit block, in metres: x out, y up, z back.", "Moves the cockpit block, in metres: x out, y up, z back.", "Moves the cockpit block, in metres: x out, y up, z back.", "Moves the cockpit block, in metres: x out, y up, z back.", "Moves the cockpit block, in metres: x out, y up, z back.";
+    custom_tsf_footer: "Joints and the model are set in the game's TSF BUILDER. Saving rewrites tsf.json and keeps what this page doesn't show.", "关节和模型在游戏的 TSF BUILDER 中设置。保存会重写 tsf.json，并保留本页未显示的内容。", "關節和模型在遊戲的 TSF BUILDER 中設定。儲存會重寫 tsf.json，並保留本頁未顯示的內容。", "関節とモデルはゲームの TSF BUILDER で設定します。保存すると tsf.json を書き直し、このページにない内容は残します。", "관절과 모델은 게임의 TSF BUILDER에서 설정합니다. 저장하면 tsf.json을 다시 쓰며, 이 페이지에 없는 내용은 유지합니다.",
+        "Joints and the model are set in the game's TSF BUILDER. Saving rewrites tsf.json and keeps what this page doesn't show.", "Joints and the model are set in the game's TSF BUILDER. Saving rewrites tsf.json and keeps what this page doesn't show.", "Joints and the model are set in the game's TSF BUILDER. Saving rewrites tsf.json and keeps what this page doesn't show.", "Joints and the model are set in the game's TSF BUILDER. Saving rewrites tsf.json and keeps what this page doesn't show.",
+        "Joints and the model are set in the game's TSF BUILDER. Saving rewrites tsf.json and keeps what this page doesn't show.", "Joints and the model are set in the game's TSF BUILDER. Saving rewrites tsf.json and keeps what this page doesn't show.", "Joints and the model are set in the game's TSF BUILDER. Saving rewrites tsf.json and keeps what this page doesn't show.", "Joints and the model are set in the game's TSF BUILDER. Saving rewrites tsf.json and keeps what this page doesn't show.", "Joints and the model are set in the game's TSF BUILDER. Saving rewrites tsf.json and keeps what this page doesn't show.";
+
     // The switch above each list.
     show_all: "All", "全部", "全部", "すべて", "전체",
         "Todos", "Все", "Todos", "Όλα",
@@ -2331,6 +2462,21 @@ fixed! {
 }
 
 filled! {
+    built_on(machine: &str): "Built on the {machine}", "基于 {machine}", "基於 {machine}", "ベース機体：{machine}", "기반 기체: {machine}",
+        "Built on the {machine}", "Built on the {machine}", "Built on the {machine}", "Built on the {machine}",
+        "Built on the {machine}", "Built on the {machine}", "Built on the {machine}", "Built on the {machine}", "Built on the {machine}";
+    inherited_value(value: &str): "inherited {value}", "继承：{value}", "繼承：{value}", "継承：{value}", "상속: {value}",
+        "inherited {value}", "inherited {value}", "inherited {value}", "inherited {value}",
+        "inherited {value}", "inherited {value}", "inherited {value}", "inherited {value}", "inherited {value}";
+    old_custom_tsf(version: &str, since: &str): "The game is {version}. These settings need {since} or newer.", "当前游戏为 {version}。这些设置需要 {since} 或更新版本。", "目前遊戲為 {version}。這些設定需要 {since} 或更新版本。", "ゲームは {version} です。これらの設定には {since} 以降が必要です。", "게임은 {version}입니다. 이 설정에는 {since} 이상이 필요합니다.",
+        "The game is {version}. These settings need {since} or newer.", "The game is {version}. These settings need {since} or newer.", "The game is {version}. These settings need {since} or newer.", "The game is {version}. These settings need {since} or newer.",
+        "The game is {version}. These settings need {since} or newer.", "The game is {version}. These settings need {since} or newer.", "The game is {version}. These settings need {since} or newer.", "The game is {version}. These settings need {since} or newer.", "The game is {version}. These settings need {since} or newer.";
+    old_nozzle_shape(version: &str, since: &str): "The game is {version}. Roll, width and thickness need {since} or newer.", "当前游戏为 {version}。翻滚、宽度和厚度需要 {since} 或更新版本。", "目前遊戲為 {version}。翻滾、寬度和厚度需要 {since} 或更新版本。", "ゲームは {version} です。ロール、幅、厚みには {since} 以降が必要です。", "게임은 {version}입니다. 롤, 너비, 두께에는 {since} 이상이 필요합니다.",
+        "The game is {version}. Roll, width and thickness need {since} or newer.", "The game is {version}. Roll, width and thickness need {since} or newer.", "The game is {version}. Roll, width and thickness need {since} or newer.", "The game is {version}. Roll, width and thickness need {since} or newer.",
+        "The game is {version}. Roll, width and thickness need {since} or newer.", "The game is {version}. Roll, width and thickness need {since} or newer.", "The game is {version}. Roll, width and thickness need {since} or newer.", "The game is {version}. Roll, width and thickness need {since} or newer.", "The game is {version}. Roll, width and thickness need {since} or newer.";
+    needs_version(since: &str): "Needs game {since} or newer.", "需要游戏 {since} 或更新版本。", "需要遊戲 {since} 或更新版本。", "ゲーム {since} 以降が必要です。", "게임 {since} 이상이 필요합니다.",
+        "Needs game {since} or newer.", "Needs game {since} or newer.", "Needs game {since} or newer.", "Needs game {since} or newer.",
+        "Needs game {since} or newer.", "Needs game {since} or newer.", "Needs game {since} or newer.", "Needs game {since} or newer.", "Needs game {since} or newer.";
     tab_user_files(on: usize, n: usize): "User files ({on}/{n})", "用户文件 ({on}/{n})", "使用者檔案 ({on}/{n})", "ユーザーファイル ({on}/{n})", "사용자 파일 ({on}/{n})",
         "Archivos de usuario ({on}/{n})", "Файлы пользователя ({on}/{n})", "Arquivos do usuário ({on}/{n})", "Αρχεία χρήστη ({on}/{n})",
         "Benutzerdateien ({on}/{n})", "Fichiers perso ({on}/{n})", "Fichiers perso ({on}/{n})", "Pliki użytkownika ({on}/{n})", "Файли користувача ({on}/{n})";
