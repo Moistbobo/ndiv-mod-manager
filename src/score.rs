@@ -60,7 +60,9 @@ pub fn score(doc: &Document, kind: Kind, limits: Option<&Limits>) -> Option<f64>
     let raw = match kind {
         Kind::Gun => gun(doc, limits?)?,
         Kind::Shield => shield(doc, limits),
-        Kind::Research | Kind::Rack | Kind::Machine | Kind::Beta | Kind::Other => return None,
+        Kind::Research | Kind::Rack | Kind::Machine | Kind::Beta | Kind::Pilots | Kind::Other => {
+            return None;
+        }
     };
     Some((raw.clamp(0.0, 10.0) * 10.0).round() / 10.0)
 }

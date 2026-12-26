@@ -3,15 +3,22 @@
 //! the keys the editor knows are ever changed, so model points, heat glow and anything a game
 //! update adds survive a save.
 
+mod custom;
 mod machine;
 mod mounts;
+mod pilot_ranks;
 mod pylon;
 mod research;
 
+pub use custom::{
+    COCKPIT_OFFSET_RANGE, COCKPIT_VOICES, CUSTOM_BASES, NOZZLE, NozzleSpec, custom_base,
+    custom_model_path, custom_tsf, inherited_stats, nozzle_direction,
+};
 pub use machine::{ARMOUR, ARMOUR_PAIRS, DRAG, MOVEMENT, MachineSpec, SidePair, machine_specs};
 pub use mounts::{
     MOUNT_OFFSET_RANGE, MOUNT_ROT_RANGE, PAULDRON_MOUNTS, RackMount, Side, gives_rack_mounts,
 };
+pub use pilot_ranks::{PILOT_CLASSES, PILOT_RANKS_FILE, known_value};
 pub use research::{
     DEFAULT_CAP, LockTarget, Lockable, Locks, Problem, RESEARCH_DESC_CHARS, RESEARCH_MAX,
     RESEARCH_NAME_CHARS, Research, SHORT_NAME_CHARS, Tree, add_tree, id_list, lockables,
@@ -55,6 +62,7 @@ pub enum Kind {
     Rack,
     Machine,
     Beta,
+    Pilots,
     /// A patch of a file that is none of the above.
     Other,
 }
@@ -64,6 +72,9 @@ impl Kind {
     fn of(target: &str) -> Option<Kind> {
         if target == "data/beta_kinds.json" {
             return Some(Kind::Beta);
+        }
+        if target == PILOT_RANKS_FILE {
+            return Some(Kind::Pilots);
         }
         let (folder, file) = target.rsplit_once('/')?;
         if !file.ends_with(".json") {
@@ -99,8 +110,16 @@ impl ItemRef {
         patch::target(&self.mod_id, &self.rel).unwrap_or(&self.rel)
     }
 
-    /// The item's id in the game: its file name.
+    /// The folder of a custom TSF's `tsf.json`; `None` for any other file.
+    pub fn custom_tsf(&self) -> Option<&str> {
+        custom_tsf(&self.rel)
+    }
+
+    /// The item's id in the game: its file name, or a custom TSF's folder.
     pub fn id(&self) -> &str {
+        if let Some(folder) = self.custom_tsf() {
+            return folder;
+        }
         let target = self.target();
         let file = target.rsplit_once('/').map_or(target, |(_, file)| file);
         file.strip_suffix(".json").unwrap_or(file)
@@ -119,6 +138,7 @@ pub fn items(m: &StoreMod) -> Result<Vec<ItemRef>> {
                 Some(target) => Kind::of(target)
                     .filter(|kind| *kind != Kind::Research)
                     .unwrap_or(Kind::Other),
+                None if custom_tsf(&rel).is_some() => Kind::Machine,
                 None => Kind::of(&rel)?,
             };
             Some(ItemRef {
@@ -244,6 +264,8 @@ pub struct Document {
     /// leaves them out; they come back if their kind is picked again.
     pub(crate) aside: Map<String, Value>,
     launcher: Launcher,
+    /// The stat blocks a custom TSF takes where its `tsf.json` has none. Never saved.
+    inherited: Option<Rc<Map<String, Value>>>,
 }
 
 /// Equal when a save would write the same, so what is set aside does not count.
@@ -268,6 +290,7 @@ impl Document {
             patched: None,
             aside: Map::new(),
             launcher: Launcher::Gun,
+            inherited: None,
         })
     }
 
@@ -298,6 +321,7 @@ impl Document {
             patched: Some(Patched { game, patch }),
             aside: Map::new(),
             launcher: Launcher::Gun,
+            inherited: None,
         };
         doc.lay();
         Ok(doc)
@@ -700,12 +724,19 @@ pub fn number(value: f64, decimals: u8) -> Value {
     }
 }
 
-/// The game's gun, shield and machine files, as the modding kit has them, by their path
-/// `data/...`. The kit leaves some of the game's files out; the editor has no values to show for
-/// those, except the s94, which gets an empty one.
+/// The game's gun, shield, machine and pilot class files, as the modding kit has them, by their
+/// path `data/...`. The kit leaves some of the game's files out; the editor has no values to show
+/// for those, except the s94, which gets an empty one.
 pub fn game_files(game_dir: &Path) -> BTreeMap<String, Rc<Map<String, Value>>> {
     let kit = game::modding_kit_files(game_dir);
     let mut found = BTreeMap::new();
+    let read = |path: &Path| {
+        let bytes = bounded::read_file(path, MAX_ITEM_BYTES).ok()?;
+        Some(Rc::new(Document::parse(&bytes).ok()?.values))
+    };
+    if let Some(file) = read(&kit.join(PILOT_RANKS_FILE)) {
+        found.insert(PILOT_RANKS_FILE.to_owned(), file);
+    }
     for folder in [
         "data/equipment/guns",
         "data/equipment/shields",
@@ -721,11 +752,8 @@ pub fn game_files(game_dir: &Path) -> BTreeMap<String, Rc<Map<String, Value>>> {
             if !link::is_plain_name(&name) || !name.ends_with(".json") {
                 continue;
             }
-            let file = bounded::read_file(&entry.path(), MAX_ITEM_BYTES)
-                .ok()
-                .and_then(|bytes| Document::parse(&bytes).ok());
-            if let Some(doc) = file {
-                found.insert(format!("{folder}/{name}"), Rc::new(doc.values));
+            if let Some(file) = read(&entry.path()) {
+                found.insert(format!("{folder}/{name}"), file);
             }
         }
     }

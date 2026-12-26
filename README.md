@@ -47,7 +47,7 @@ Each release also attaches `ndiv_mod_manager.cdx.json`, a CycloneDX SBOM listing
 | **Mods** | Turn mods on and off, and keep profiles |
 | **Custom Pilots** | Turn `.glb` pilot models on and off, preview them, and edit their background and fighting style |
 | **User files** | Install `.po` translations and your own music (`.mp3`, `.ogg`, `.wav`) into the game's `user-dropbox` folder |
-| **Mod Editor** | Change the stats of a mod's guns, shields, pauldron racks and machines, edit its research tree, preview the models of guns, shields and racks, and check the balance score of guns and shields. It also lists a mod's BETA numbers and patches. Hidden until you [enable it](#mod-editor) |
+| **Mod Editor** | Change the stats of a mod's guns, shields, pauldron racks, machines and custom TSFs, edit its research tree and pilot classes, preview models, and check the balance score of guns and shields. It also lists a mod's BETA numbers and patches. Hidden until you [enable it](#mod-editor) |
 
 The gear button holds the settings: folders, theme, and language. The manager is available in
 English, 简体中文, 繁體中文, 日本語, and 한국어. It follows the Windows language unless you pick one.
@@ -104,7 +104,7 @@ Change the values, then press **Save** with the game closed.
 The list shows these files under each mod:
 
 - **Guns, shields and racks:** `data/equipment/guns`, `shields` and `racks`
-- **Machines:** `data/tsf_stats`
+- **Machines:** `data/tsf_stats`, and each custom TSF's `tsf/<folder>/tsf.json`
 - **BETA numbers:** `data/beta_kinds.json`
 - **Patches:** every `.json` under `patches/<mod id>/data`, marked **PATCH** and named after the game
   file it changes
@@ -113,6 +113,10 @@ Whole gun, shield, rack and machine files have a form, and so do patches of the 
 and machines. A machine's page sets its armour, movement, drag and rack mounts. A rack patch has none, as the game
 has no rack to read it on. The page of any other file says what it is and lets you set the mod's
 author. Racks and patches need game version 0.7.10.
+
+**Add… > Pilot classes** patches the flying, shooting and sword values of ROOKIE, PILOT, VETERAN and
+ACE (game 0.7.10). The modding kit does not include the game's file of these, so only the VETERAN
+sword values are shown before you set them.
 
 ### Replace a texture or sound
 
@@ -149,6 +153,9 @@ You can change:
   models, not `.tscn` scenes
 - **Machines:** armour, movement, drag, and a rack mount on each shoulder with its offset and
   rotation (game 0.7.10)
+- **Custom TSFs:** everything a machine has, plus where each jump unit's exhaust flame sits, the
+  cockpit voice and block, and the research that unlocks it (game 0.7.10; flame roll, width and
+  thickness 0.7.11). Joints and the model are still set in the game's TSF BUILDER
 - **In the hangar, for guns, shields and racks:** whether it is offered. From game 0.7.10 also the
   picker tab it goes under and the research that unlocks it. The page warns when no mod has that
   research
@@ -197,6 +204,12 @@ Good to know:
   hangar offers no pauldron rack. **Copy to other side** mirrors a mount. On the F-4, **Adjust in
   3D** shows the body from the modding kit, and dragging an arrow moves the offset. The rack itself
   is not drawn, and the view is approximate, so check the placement in the game.
+- **Custom TSF stats** start from the base machine's. Once you change one number in a group (drag,
+  armour or movement), the whole group is written to `tsf.json`, so the rest of the group keeps the
+  value you saw.
+- **Adjust in 3D** on a custom TSF's **NOZZLE** card shows its model in plain grey, and dragging an
+  arrow moves the exhaust flame. It needs a `.glb` with both nozzle joints. The view is
+  approximate, so check the placement in the game.
 - **Generate Contact Sheet** is in the right-click menu of every item in the Mod Editor's list. It
   renders the same nine-view JPG as a pilot's sheet, previews it in the contact sheet window, and
   suggests `<item> contact sheet.jpg` when saving. It needs the same `.glb` as **Preview model**.
@@ -408,7 +421,7 @@ the last release as notes, if that version has no release yet.
 | `store.rs`, `manifest.rs` | Reading mods and `mod.json` |
 | `deploy.rs`, `link.rs` | Planning and making junctions, hard links, and copies |
 | `pilots.rs` | Custom pilots |
-| `pilot_style.rs` | A custom pilot's flying and fighting values |
+| `pilot_style.rs` | The flying and fighting values of a custom pilot or a pilot class |
 | `dropbox.rs` | Translations and music in the game's `user-dropbox` folder |
 | `equipment.rs` | Reading and saving gun and shield files |
 | `limits.rs` | Reading ranges and defaults from the modding kit |

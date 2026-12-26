@@ -95,6 +95,8 @@ pub enum Action {
     AdjustPylon,
     /// Open the model preview with a shoulder's rack mount on the F-4's body.
     AdjustRackMount(Side),
+    /// Opens the machine's model with the arrows on one jump unit's exhaust.
+    AdjustNozzle(Side),
     /// Open the mod with this id in the mod editor.
     EditMod(String),
     /// The selected item in the mod editor.

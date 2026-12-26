@@ -276,6 +276,23 @@ fn a_sound_named_only_by_a_patch_survives_a_save() {
 }
 
 #[test]
+fn a_pilot_class_patch_is_listed_and_saved() {
+    let t = tempfile::tempdir().unwrap();
+    let rel = "patches/kinds/data/pilot_ranks.json";
+    let m = kinds_mod(&t.path().join("store"), false, &[(rel, "{}")]);
+    let item = equipment::items(&m).unwrap().remove(0);
+    assert_eq!(item.kind, Kind::Pilots);
+
+    let original = equipment::read(&m, rel).unwrap();
+    let mut doc = Document::parse(&original).unwrap();
+    doc.set_class_value("VETERAN", "melee.parry", Some(0.55.into()));
+    Backups::new(t.path().join("backups"))
+        .save(&m, &item, &original, &doc.to_bytes(), &none())
+        .unwrap();
+    assert_eq!(equipment::read(&m, rel).unwrap(), doc.to_bytes());
+}
+
+#[test]
 fn lists_only_item_files_guns_first() {
     let f = fixture();
     let (m, _) = f.get("zipmod");
