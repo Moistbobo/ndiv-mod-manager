@@ -2,6 +2,7 @@ pub mod added;
 pub mod agent;
 mod archive;
 pub(crate) mod bounded;
+pub mod collection;
 pub mod config;
 pub mod conflict;
 pub mod deploy;

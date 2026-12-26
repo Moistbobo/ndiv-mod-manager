@@ -10,6 +10,7 @@ use std::time::{Duration, Instant};
 
 use crate::added::Added;
 use crate::agent;
+use crate::collection;
 use crate::config::{self, AppPaths, Config};
 use crate::deploy::{Deployment, SyncReport};
 use crate::dropbox::{self, AddOutcome, Dropbox, FileState, UserFile};
@@ -534,20 +535,41 @@ impl Locked<'_> {
         ids: Vec<String>,
         on: bool,
     ) -> Option<Ticked> {
+        self.set_mods_with(mods, deployed, ids, BTreeSet::new(), on)
+    }
+
+    /// `set_mods`, where `members` change along with `ids` because a collection row was ticked or
+    /// unticked. They are not listed in `Ticked::also`, and unticking keeps the ones another
+    /// ticked mod needs.
+    pub fn set_mods_with(
+        &mut self,
+        mods: &[StoreMod],
+        deployed: &[(String, LinkKind)],
+        ids: Vec<String>,
+        members: BTreeSet<String>,
+        on: bool,
+    ) -> Option<Ticked> {
         let asked: BTreeSet<String> = ids.into_iter().collect();
         let manifests: Vec<&ModManifest> = mods.iter().map(|m| &m.manifest).collect();
-        let mut also = if on {
-            &requires::needs_of(&manifests, &asked) - &self.mods_put_in_game(deployed)
+        let changed = if on {
+            let named = &asked | &members;
+            let needs = &requires::needs_of(&manifests, &named) - &self.mods_put_in_game(deployed);
+            &named | &needs
         } else {
-            requires::dependents_of(&manifests, &asked)
+            collection::untick(&manifests, self.enabled(), &asked, &members)
         };
-        also.retain(|id| self.enabled().contains(id) != on);
+        let also: Vec<String> = changed
+            .iter()
+            .filter(|id| !asked.contains(*id) && !members.contains(*id))
+            .filter(|id| self.enabled().contains(*id) != on)
+            .cloned()
+            .collect();
         let profiles = self.profiles.as_mut()?;
-        for id in asked.iter().chain(&also) {
+        for id in &changed {
             profiles.set(id, on);
         }
         Some(Ticked {
-            also: also.into_iter().collect(),
+            also,
             saved: self.save_profiles(),
         })
     }
