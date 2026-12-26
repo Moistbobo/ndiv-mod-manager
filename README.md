@@ -114,6 +114,10 @@ and machines. A machine's page sets its armour, movement, drag and rack mounts. 
 has no rack to read it on. The page of any other file says what it is and lets you set the mod's
 author. Racks and patches need game version 0.7.10.
 
+**Add… > Pilot classes** patches the flying, shooting and sword values of ROOKIE, PILOT, VETERAN and
+ACE (game 0.7.10). The modding kit does not include the game's file of these, so only the VETERAN
+sword values are shown before you set them.
+
 ### Replace a texture or sound
 
 On game version 0.7.10 or newer, choose **Add… > Replace a texture or sound** on a mod. Pick one of
@@ -413,7 +417,7 @@ the last release as notes, if that version has no release yet.
 | `store.rs`, `manifest.rs` | Reading mods and `mod.json` |
 | `deploy.rs`, `link.rs` | Planning and making junctions, hard links, and copies |
 | `pilots.rs` | Custom pilots |
-| `pilot_style.rs` | A custom pilot's flying and fighting values |
+| `pilot_style.rs` | The flying and fighting values of a custom pilot or a pilot class |
 | `dropbox.rs` | Translations and music in the game's `user-dropbox` folder |
 | `equipment.rs` | Reading and saving gun and shield files |
 | `limits.rs` | Reading ranges and defaults from the modding kit |
