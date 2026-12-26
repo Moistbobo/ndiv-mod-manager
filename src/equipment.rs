@@ -6,6 +6,7 @@
 mod custom;
 mod machine;
 mod mounts;
+mod pilot_ranks;
 mod pylon;
 mod research;
 
@@ -17,6 +18,7 @@ pub use machine::{ARMOUR, ARMOUR_PAIRS, DRAG, MOVEMENT, MachineSpec, SidePair, m
 pub use mounts::{
     MOUNT_OFFSET_RANGE, MOUNT_ROT_RANGE, PAULDRON_MOUNTS, RackMount, Side, gives_rack_mounts,
 };
+pub use pilot_ranks::{PILOT_CLASSES, PILOT_RANKS_FILE, known_value};
 pub use research::research_unlocks;
 
 use crate::text;
@@ -54,6 +56,7 @@ pub enum Kind {
     Rack,
     Machine,
     Beta,
+    Pilots,
     /// A patch of a file that is none of the above.
     Other,
 }
@@ -63,6 +66,9 @@ impl Kind {
     fn of(target: &str) -> Option<Kind> {
         if target == "data/beta_kinds.json" {
             return Some(Kind::Beta);
+        }
+        if target == PILOT_RANKS_FILE {
+            return Some(Kind::Pilots);
         }
         let (folder, file) = target.rsplit_once('/')?;
         if !file.ends_with(".json") {
@@ -717,12 +723,19 @@ pub fn number(value: f64, decimals: u8) -> Value {
     }
 }
 
-/// The game's gun, shield and machine files, as the modding kit has them, by their path
-/// `data/...`. The kit leaves some of the game's files out; the editor has no values to show for
-/// those, except the s94, which gets an empty one.
+/// The game's gun, shield, machine and pilot class files, as the modding kit has them, by their
+/// path `data/...`. The kit leaves some of the game's files out; the editor has no values to show
+/// for those, except the s94, which gets an empty one.
 pub fn game_files(game_dir: &Path) -> BTreeMap<String, Rc<Map<String, Value>>> {
     let kit = game::modding_kit_files(game_dir);
     let mut found = BTreeMap::new();
+    let read = |path: &Path| {
+        let bytes = bounded::read_file(path, MAX_ITEM_BYTES).ok()?;
+        Some(Rc::new(Document::parse(&bytes).ok()?.values))
+    };
+    if let Some(file) = read(&kit.join(PILOT_RANKS_FILE)) {
+        found.insert(PILOT_RANKS_FILE.to_owned(), file);
+    }
     for folder in [
         "data/equipment/guns",
         "data/equipment/shields",
@@ -738,11 +751,8 @@ pub fn game_files(game_dir: &Path) -> BTreeMap<String, Rc<Map<String, Value>>> {
             if !link::is_plain_name(&name) || !name.ends_with(".json") {
                 continue;
             }
-            let file = bounded::read_file(&entry.path(), MAX_ITEM_BYTES)
-                .ok()
-                .and_then(|bytes| Document::parse(&bytes).ok());
-            if let Some(doc) = file {
-                found.insert(format!("{folder}/{name}"), Rc::new(doc.values));
+            if let Some(file) = read(&entry.path()) {
+                found.insert(format!("{folder}/{name}"), file);
             }
         }
     }

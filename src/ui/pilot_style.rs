@@ -5,7 +5,7 @@ use ndiv_mod_manager::equipment::number;
 use ndiv_mod_manager::game;
 use ndiv_mod_manager::pilot_style::{
     AiSpec, BLADE_START, Better, DECIMALS, Edits, HEIGHT_MAX, HEIGHT_MIN, NAME_CHARS, NUMBER_MAX,
-    RANGES, SKILL, SPAN_MIN, SWORD, Start, span_value, value,
+    RANGES, SKILL, SPAN_MIN, SWORD, Start, Words, span_value, value,
 };
 use ndiv_mod_manager::text;
 use serde_json::{Map, Value};
@@ -61,14 +61,32 @@ fn row(ui: &mut egui::Ui, label: &str, controls: impl FnOnce(&mut egui::Ui)) {
     });
 }
 
-fn reset(ui: &mut egui::Ui, key: &'static str, edits: &mut Edits) {
-    if ui
-        .button(text::reset())
-        .on_hover_text(text::leave_to_class())
-        .clicked()
-    {
-        edits.insert(key, None);
+/// What a value's controls offer beside its box.
+#[derive(Clone, Copy)]
+pub(super) struct Offer {
+    /// The button that writes a first value where there is none to show.
+    pub unset: Words,
+    /// Whether there is a set value to take out.
+    pub can_reset: bool,
+    pub reset_hover: Option<Words>,
+}
+
+/// A pilot's own values: an unset one is left to the class.
+const OWN: Offer = Offer {
+    unset: text::class_default,
+    can_reset: true,
+    reset_hover: Some(text::leave_to_class),
+};
+
+/// What the controls ask for: a value to write, or `Some(None)` to take it out.
+type Change = Option<Option<Value>>;
+
+fn reset(ui: &mut egui::Ui, hover: Option<Words>) -> bool {
+    let mut button = ui.button(text::reset());
+    if let Some(hover) = hover {
+        button = button.on_hover_text(hover());
     }
+    button.clicked()
 }
 
 fn set(edits: &mut Edits, key: &'static str, x: f64) {
@@ -109,8 +127,8 @@ fn name_row(ui: &mut egui::Ui, record: &Record, edits: &mut Edits) {
 fn height_row(ui: &mut egui::Ui, record: &Record, edits: &mut Edits) {
     let current = value(record, edits, "height").and_then(Value::as_f64);
     row(ui, text::pilot_height(), |ui| {
-        if current.is_some() {
-            reset(ui, "height", edits);
+        if current.is_some() && reset(ui, OWN.reset_hover) {
+            edits.insert("height", None);
         }
         let mut height = current.unwrap_or(1.0);
         let box_ = drag(&mut height, HEIGHT_MIN, HEIGHT_MAX)
@@ -152,13 +170,9 @@ fn range_row(ui: &mut egui::Ui, record: &Record, edits: &mut Edits) {
 fn blade_row(ui: &mut egui::Ui, record: &Record, edits: &mut Edits) {
     let current = value(record, edits, "style.blade").and_then(Value::as_f64);
     row(ui, text::takes_up_sword(), |ui| {
-        number_controls(
-            ui,
-            "style.blade",
-            Start::Chance(BLADE_START),
-            current,
-            edits,
-        );
+        if let Some(change) = number_controls(ui, Start::Chance(BLADE_START), current, OWN) {
+            edits.insert("style.blade", change);
+        }
     });
 }
 
@@ -166,31 +180,45 @@ fn group(ui: &mut egui::Ui, title: &str, specs: &[AiSpec], record: &Record, edit
     ui.add_space(4.0);
     ui.label(RichText::new(title).strong());
     for spec in specs {
-        ui.push_id(spec.key, |ui| spec_row(ui, spec, record, edits));
+        ui.push_id(spec.key, |ui| {
+            let current = value(record, edits, spec.key).cloned();
+            if let Some(change) = spec_row(ui, spec, current.as_ref(), OWN) {
+                edits.insert(spec.key, change);
+            }
+        });
     }
 }
 
-fn spec_row(ui: &mut egui::Ui, spec: &AiSpec, record: &Record, edits: &mut Edits) {
-    let current = value(record, edits, spec.key);
-    match spec.start {
+/// One flying or sword value: its controls, what it does, and which way is better.
+pub(super) fn spec_row(
+    ui: &mut egui::Ui,
+    spec: &AiSpec,
+    current: Option<&Value>,
+    offer: Offer,
+) -> Change {
+    let change = match spec.start {
         Start::Span(min, max) => {
             let current = current.and_then(span);
             ui.label((spec.label)());
-            ui.horizontal_wrapped(|ui| span_controls(ui, spec.key, (min, max), current, edits));
+            ui.horizontal_wrapped(|ui| span_controls(ui, (min, max), current, offer))
+                .inner
         }
         start => {
             let current = current.and_then(Value::as_f64);
+            let mut change = None;
             row(ui, (spec.label)(), |ui| {
-                number_controls(ui, spec.key, start, current, edits);
+                change = number_controls(ui, start, current, offer);
             });
+            change
         }
-    }
+    };
     faint(ui, (spec.help)());
     match spec.better {
         Better::Lower => faint(ui, text::lower_is_better()),
         Better::Higher => faint(ui, text::higher_is_better()),
         Better::Neither => {}
     }
+    change
 }
 
 fn span(value: &Value) -> Option<(f64, f64)> {
@@ -200,26 +228,28 @@ fn span(value: &Value) -> Option<(f64, f64)> {
     }
 }
 
-/// A chance or a number: a button until it is set, then its box and Reset.
-fn number_controls(
-    ui: &mut egui::Ui,
-    key: &'static str,
-    start: Start,
-    current: Option<f64>,
-    edits: &mut Edits,
-) {
+/// A chance or a number: a button until there is one, then its box.
+fn number_controls(ui: &mut egui::Ui, start: Start, current: Option<f64>, offer: Offer) -> Change {
     let (first, scale) = match start {
         Start::Chance(x) => (x, 100.0),
         Start::Number(x) => (x, 1.0),
-        Start::Span(..) => return,
+        Start::Span(..) => return None,
     };
+    let written = |x| Some(Some(number(x, DECIMALS)));
     let Some(current) = current else {
-        if ui.button(text::class_default()).clicked() {
-            set(edits, key, first);
-        }
-        return;
+        return if ui.button((offer.unset)()).clicked() {
+            written(first)
+        } else {
+            None
+        };
     };
-    reset(ui, key, edits);
+    let mut change = None;
+    if !offer.can_reset {
+        // The box keeps its id, so a drag or typing in it carries on, when Reset appears.
+        ui.skip_ahead_auto_ids(1);
+    } else if reset(ui, offer.reset_hover) {
+        change = Some(None);
+    }
     let mut shown = current * scale;
     let box_ = match start {
         Start::Chance(_) => drag(&mut shown, 0.0, scale)
@@ -229,32 +259,33 @@ fn number_controls(
         _ => drag(&mut shown, 0.0, NUMBER_MAX),
     };
     if ui.add(box_).changed() {
-        set(edits, key, shown / scale);
+        change = written(shown / scale);
     }
+    change
 }
 
 fn span_controls(
     ui: &mut egui::Ui,
-    key: &'static str,
     start: (f64, f64),
     current: Option<(f64, f64)>,
-    edits: &mut Edits,
-) {
+    offer: Offer,
+) -> Change {
     let Some((mut min, mut max)) = current else {
-        if ui.button(text::class_default()).clicked() {
-            edits.insert(key, Some(span_value(start.0, start.1)));
-        }
-        return;
+        return ui
+            .button((offer.unset)())
+            .clicked()
+            .then(|| Some(span_value(start.0, start.1)));
     };
     ui.label(text::span_shortest());
     let mut changed = ui.add(drag(&mut min, SPAN_MIN, NUMBER_MAX)).changed();
     ui.label(text::span_longest());
     let floor = min.clamp(SPAN_MIN, NUMBER_MAX);
     changed |= ui.add(drag(&mut max, floor, NUMBER_MAX)).changed();
-    if changed {
-        edits.insert(key, Some(span_value(min, max)));
+    let mut change = changed.then(|| Some(span_value(min, max)));
+    if offer.can_reset && reset(ui, offer.reset_hover) {
+        change = Some(None);
     }
-    reset(ui, key, edits);
+    change
 }
 
 #[cfg(test)]

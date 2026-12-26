@@ -1301,6 +1301,18 @@ fixed! {
     badge_beta: "BETA", "BETA", "BETA", "BETA", "BETA",
         "BETA", "BETA", "BETA", "BETA",
         "BETA", "BETA", "BETA", "BETA", "BETA";
+    badge_pilots: "PILOTS", "驾驶员", "駕駛員", "パイロット", "파일럿",
+        "PILOTS", "PILOTS", "PILOTS", "PILOTS",
+        "PILOTS", "PILOTS", "PILOTS", "PILOTS", "PILOTS";
+    pilot_classes: "Pilot classes", "驾驶员职级", "駕駛員職級", "パイロットのクラス", "파일럿 등급",
+        "Pilot classes", "Pilot classes", "Pilot classes", "Pilot classes",
+        "Pilot classes", "Pilot classes", "Pilot classes", "Pilot classes", "Pilot classes";
+    set_value: "Set", "设置", "設定", "設定", "설정",
+        "Set", "Set", "Set", "Set",
+        "Set", "Set", "Set", "Set", "Set";
+    ace_style_note: "An ACE's blade style (ace_styles) can override these sword values.", "ACE 的剑术风格（ace_styles）可能覆盖这些剑术数值。", "ACE 的劍術風格（ace_styles）可能覆蓋這些劍術數值。", "ACE の剣のスタイル（ace_styles）が、これらの剣の値を上書きすることがあります。", "ACE의 검술 스타일(ace_styles)이 이 검술 값을 덮어쓸 수 있습니다.",
+        "An ACE's blade style (ace_styles) can override these sword values.", "An ACE's blade style (ace_styles) can override these sword values.", "An ACE's blade style (ace_styles) can override these sword values.", "An ACE's blade style (ace_styles) can override these sword values.",
+        "An ACE's blade style (ace_styles) can override these sword values.", "An ACE's blade style (ace_styles) can override these sword values.", "An ACE's blade style (ace_styles) can override these sword values.", "An ACE's blade style (ace_styles) can override these sword values.", "An ACE's blade style (ace_styles) can override these sword values.";
     badge_patch: "PATCH", "补丁", "修補檔", "パッチ", "패치",
         "PATCH", "PATCH", "PATCH", "PATCH",
         "PATCH", "PATCH", "PATCH", "PATCH", "PATCH";

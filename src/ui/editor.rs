@@ -5,6 +5,7 @@ mod hangar;
 mod lock;
 mod machine;
 mod needs;
+mod pilot_classes;
 mod pylon;
 mod rack;
 #[cfg(test)]
@@ -19,7 +20,7 @@ use glam::Vec3;
 use ndiv_mod_manager::body::{BodyFiles, F4_FILE};
 use ndiv_mod_manager::equipment::{
     self, Backup, Backups, CALIBRE_CHARS, Document, Group, HOLD_POINTS, ItemRef, Kind, MODES,
-    POINT_DECIMALS, PendingSounds, STATS, STYLES, StatSpec,
+    PILOT_RANKS_FILE, POINT_DECIMALS, PendingSounds, STATS, STYLES, StatSpec,
 };
 use ndiv_mod_manager::game;
 use ndiv_mod_manager::item_name;
@@ -77,12 +78,14 @@ enum Gesture {
 }
 
 /// Whether the item's page has a form. A patch has one only when it was read on the game's file,
-/// as without that the form would show defaults where the patched item has its own values.
+/// as without that the form would show defaults where the patched item has its own values. The
+/// pilot classes are the exception: their page shows no value it does not know.
 fn has_form(item: &ItemRef, doc: &Document) -> bool {
-    matches!(
-        item.kind,
-        Kind::Gun | Kind::Shield | Kind::Rack | Kind::Machine
-    ) && item.is_patch() == doc.is_patch()
+    match item.kind {
+        Kind::Gun | Kind::Shield | Kind::Rack | Kind::Machine => item.is_patch() == doc.is_patch(),
+        Kind::Pilots => item.is_patch() && doc.edits_classes(),
+        Kind::Beta | Kind::Other => false,
+    }
 }
 
 /// A rack whose model is a Godot scene, which the preview can't read.
@@ -240,6 +243,9 @@ impl EditorPane {
     pub fn item_name<'a>(&'a self, item: &'a ItemRef) -> &'a str {
         if item.kind == Kind::Beta {
             return text::beta_classes();
+        }
+        if item.kind == Kind::Pilots {
+            return text::pilot_classes();
         }
         let name = match self.get(item) {
             Some(open) if !item.is_patch() => open.doc.text("name"),
@@ -845,6 +851,13 @@ fn add_menu(
             let text = text::old_game_files(v, game::PATCHES_SINCE);
             ui.label(RichText::new(text).color(pal.warn));
         }
+        if !app.editor.has_target(&m.manifest.id, PILOT_RANKS_FILE)
+            && ui.button(text::pilot_classes()).clicked()
+        {
+            let id = m.manifest.id.clone();
+            actions.push(Action::AddPatch(id, PILOT_RANKS_FILE.to_owned()));
+            ui.close();
+        }
         if app.editor.game_files.is_empty() {
             ui.set_max_width(260.0);
             let dir = app.session.config.game_dir.clone().unwrap_or_default();
@@ -897,6 +910,7 @@ fn kind_badge(kind: Kind) -> Option<&'static str> {
         Kind::Rack => Some(text::badge_rack()),
         Kind::Machine => Some(text::badge_machine()),
         Kind::Beta => Some(text::badge_beta()),
+        Kind::Pilots => Some(text::badge_pilots()),
         Kind::Other => None,
     }
 }
@@ -1011,7 +1025,8 @@ fn form(app: &mut App, ui: &mut egui::Ui, actions: &mut Vec<Action>, item: &Item
         None => return,
     };
 
-    let has_model_button = formed && (item.kind != Kind::Machine || custom);
+    let has_model_button =
+        formed && item.kind != Kind::Pilots && (item.kind != Kind::Machine || custom);
     let preview = has_model_button.then(|| {
         if has_scene_model(item, &open.doc) {
             Preview::Scene
@@ -1058,8 +1073,8 @@ fn form(app: &mut App, ui: &mut egui::Ui, actions: &mut Vec<Action>, item: &Item
                             note(ui, &text, pal.warn);
                         }
                     }
-                    // A machine's file has no name or description to type.
-                    if formed && item.kind != Kind::Machine {
+                    // A machine's file and the classes have no name or description to type.
+                    if formed && !matches!(item.kind, Kind::Machine | Kind::Pilots) {
                         header(ui, open, item, &mod_name, limits);
                     } else {
                         ui.label(RichText::new(&heading).size(20.0).strong());
@@ -1134,6 +1149,10 @@ fn form(app: &mut App, ui: &mut egui::Ui, actions: &mut Vec<Action>, item: &Item
                                 has_joints,
                             });
                             machine::cards(ui, item, doc, limits, has_body_kit, custom, actions);
+                        }
+                        Kind::Pilots => {
+                            let kit = app.editor.game_files.get(PILOT_RANKS_FILE);
+                            pilot_classes::cards(ui, &mut open.doc, kit.map(Rc::as_ref));
                         }
                         Kind::Beta | Kind::Other => {}
                     }
