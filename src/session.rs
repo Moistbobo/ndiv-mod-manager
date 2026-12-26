@@ -156,6 +156,14 @@ pub struct AddedMod {
     pub saved: Result<()>,
 }
 
+#[derive(Debug)]
+pub struct AddedMods {
+    /// One for each source, in order.
+    pub results: Vec<Result<StoreMod>>,
+    /// Whether the versions they are to use could be saved.
+    pub saved: Result<()>,
+}
+
 #[derive(Debug, Default)]
 pub struct DeletedMods {
     /// Ids of the mods that are gone.
@@ -593,19 +601,46 @@ impl Locked<'_> {
     /// use.
     pub fn add_mod(&mut self, path: &Path) -> Result<AddedMod> {
         let added = self.store.add(path)?;
-        let ModManifest { id, version, .. } = &added.manifest;
-        log::info!("added {id}");
-        // The only version is not a choice, or an update put there by hand would not be used.
-        let saved = self.store.scan().and_then(|scan| {
-            let changed = if scan.versions.contains_key(id) {
-                self.config.mod_versions.insert(id.clone(), version.clone());
-                true
-            } else {
-                self.config.mod_versions.remove(id).is_some()
-            };
-            if changed { self.save_choices() } else { Ok(()) }
-        });
+        let saved = self.use_added(&[&added.manifest]);
         Ok(AddedMod { added, saved })
+    }
+
+    /// `add_mod` for several mods at once. Of several versions of one mod, the highest becomes the
+    /// one in use.
+    pub fn add_mods(&mut self, paths: &[PathBuf]) -> Result<AddedMods> {
+        let results = self.store.add_all(paths)?;
+        let added: Vec<&ModManifest> = results.iter().flatten().map(|m| &m.manifest).collect();
+        let saved = self.use_added(&added);
+        Ok(AddedMods { results, saved })
+    }
+
+    /// Puts the versions just copied in use.
+    fn use_added(&mut self, added: &[&ModManifest]) -> Result<()> {
+        if added.is_empty() {
+            return Ok(());
+        }
+        let scan = self.store.scan()?;
+        let mut changed = false;
+        for ModManifest { id, .. } in added {
+            log::info!("added {id}");
+            // The only version is not a choice, or an update put there by hand would not be used.
+            let Some(installed) = scan.versions.get(id) else {
+                changed |= self.config.mod_versions.remove(id).is_some();
+                continue;
+            };
+            // Highest first.
+            let pick = installed.iter().find(|v| {
+                added
+                    .iter()
+                    .any(|a| a.id == *id && v.is_version(&a.version))
+            });
+            if let Some(pick) = pick {
+                let version = pick.manifest.version.clone();
+                self.config.mod_versions.insert(id.clone(), version);
+                changed = true;
+            }
+        }
+        if changed { self.save_choices() } else { Ok(()) }
     }
 
     /// Deletes these versions. What the manager keeps about a mod goes with its last version.
