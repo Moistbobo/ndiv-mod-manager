@@ -1,6 +1,7 @@
 //! The Mod Editor page: the files of the installed mods that it lists, and a page for the one
 //! selected. Whole gun, shield, rack and machine files have a form there.
 
+mod beta;
 mod hangar;
 mod lock;
 mod machine;
@@ -20,8 +21,9 @@ use eframe::egui::{self, Align, Align2, FontId, Layout, RichText, Stroke, vec2};
 use glam::Vec3;
 use ndiv_mod_manager::body::{BodyFiles, F4_FILE};
 use ndiv_mod_manager::equipment::{
-    self, Backup, Backups, CALIBRE_CHARS, Document, Group, HOLD_POINTS, ItemRef, Kind, Lockable,
-    Locks, MODES, PILOT_RANKS_FILE, POINT_DECIMALS, PendingSounds, STATS, STYLES, StatSpec, Tree,
+    self, BETA_FILE, Backup, Backups, BetaRanges, CALIBRE_CHARS, Document, Group, HOLD_POINTS,
+    ItemRef, Kind, Lockable, Locks, MODES, PILOT_RANKS_FILE, POINT_DECIMALS, PendingSounds, STATS,
+    STYLES, StatSpec, Tree,
 };
 use ndiv_mod_manager::game;
 use ndiv_mod_manager::item_name;
@@ -30,6 +32,7 @@ use ndiv_mod_manager::model::{self, Source};
 use ndiv_mod_manager::patch::Patch;
 use ndiv_mod_manager::projectile::ProjectileKind;
 use ndiv_mod_manager::pylon::KitFiles;
+use ndiv_mod_manager::reference::Reference;
 use ndiv_mod_manager::store::StoreMod;
 use ndiv_mod_manager::text;
 use serde_json::{Map, Value};
@@ -89,7 +92,9 @@ fn has_form(item: &ItemRef, doc: &Document) -> bool {
             item.is_patch() == doc.is_patch()
         }
         Kind::Pilots => item.is_patch() && doc.edits_classes(),
-        Kind::Beta | Kind::Other => false,
+        // What a key left out of a whole file means is not documented.
+        Kind::Beta => item.is_patch() && doc.is_patch(),
+        Kind::Other => false,
     }
 }
 
@@ -249,6 +254,7 @@ pub struct EditorPane {
     reveal: bool,
     /// The game's guns and shields, which a patch is read on.
     game_files: BTreeMap<String, Rc<Map<String, Value>>>,
+    beta_ranges: BetaRanges,
     /// The mods that give a machine pauldron mounts, by id.
     mounting: BTreeSet<String>,
     /// The research every mod's trees give, by node and unlock id.
@@ -334,10 +340,13 @@ impl EditorPane {
         joints
     }
 
-    /// The game file a gun, shield or machine patch is on, when the modding kit has it.
+    /// The game file a patch is read on, when the modding kit has it.
     fn game_file(&self, item: &ItemRef) -> Option<&Rc<Map<String, Value>>> {
-        (item.is_patch() && matches!(item.kind, Kind::Gun | Kind::Shield | Kind::Machine))
-            .then(|| self.game_files.get(item.target()))?
+        let kind = matches!(
+            item.kind,
+            Kind::Gun | Kind::Shield | Kind::Machine | Kind::Beta
+        );
+        (item.is_patch() && kind).then(|| self.game_files.get(item.target()))?
     }
 
     fn read_doc(&self, item: &ItemRef, bytes: &[u8]) -> Result<Document, String> {
@@ -545,6 +554,10 @@ impl EditorPane {
     /// Reads the mods again. Unsaved changes are kept, even while their mod is being rebuilt.
     pub fn sync(&mut self, mods: &[StoreMod], backups: &Backups, game_dir: Option<&Path>) {
         self.game_files = game_dir.map(equipment::game_files).unwrap_or_default();
+        self.beta_ranges = game_dir
+            .and_then(|dir| Reference::load(&game::modding_kit_reference(dir)))
+            .map(|reference| equipment::beta_ranges(&reference))
+            .unwrap_or_default();
         self.items = mods
             .iter()
             .flat_map(|m| {
@@ -890,6 +903,14 @@ fn add_menu(
             actions.push(Action::AddPatch(id, PILOT_RANKS_FILE.to_owned()));
             ui.close();
         }
+        if app.editor.game_files.contains_key(BETA_FILE)
+            && !app.editor.has_target(&m.manifest.id, BETA_FILE)
+            && ui.button(text::beta_classes()).clicked()
+        {
+            let id = m.manifest.id.clone();
+            actions.push(Action::AddPatch(id, BETA_FILE.to_owned()));
+            ui.close();
+        }
         if app.editor.game_files.is_empty() {
             ui.set_max_width(260.0);
             let dir = app.config.game_dir.clone().unwrap_or_default();
@@ -1052,7 +1073,7 @@ fn form(app: &mut App, ui: &mut egui::Ui, actions: &mut Vec<Action>, item: &Item
     };
 
     let has_model_button = formed
-        && !matches!(item.kind, Kind::Research | Kind::Pilots)
+        && !matches!(item.kind, Kind::Research | Kind::Pilots | Kind::Beta)
         && (item.kind != Kind::Machine || custom);
     let preview = has_model_button.then(|| {
         if has_scene_model(item, &open.doc) {
@@ -1073,7 +1094,7 @@ fn form(app: &mut App, ui: &mut egui::Ui, actions: &mut Vec<Action>, item: &Item
                 .show(ui, |ui| {
                     let wide = matches!(
                         item.kind,
-                        Kind::Research | Kind::Gun | Kind::Rack | Kind::Machine
+                        Kind::Research | Kind::Gun | Kind::Rack | Kind::Machine | Kind::Beta
                     );
                     let room = if formed && wide {
                         PAGE_MAX_W
@@ -1107,7 +1128,9 @@ fn form(app: &mut App, ui: &mut egui::Ui, actions: &mut Vec<Action>, item: &Item
                     if formed && item.kind == Kind::Research {
                         research::header(ui, &mut open.doc);
                         file_line(ui, item, &mod_name);
-                    } else if formed && !matches!(item.kind, Kind::Machine | Kind::Pilots) {
+                    } else if formed
+                        && !matches!(item.kind, Kind::Machine | Kind::Pilots | Kind::Beta)
+                    {
                         header(ui, open, item, &mod_name, limits);
                     } else {
                         ui.label(RichText::new(&heading).size(20.0).strong());
@@ -1199,7 +1222,10 @@ fn form(app: &mut App, ui: &mut egui::Ui, actions: &mut Vec<Action>, item: &Item
                             let kit = app.editor.game_files.get(PILOT_RANKS_FILE);
                             pilot_classes::cards(ui, &mut open.doc, kit.map(Rc::as_ref));
                         }
-                        Kind::Beta | Kind::Other => {}
+                        Kind::Beta => {
+                            beta::cards(ui, &mut open.doc, &app.editor.beta_ranges);
+                        }
+                        Kind::Other => {}
                     }
                     if formed && matches!(item.kind, Kind::Gun | Kind::Shield | Kind::Rack) {
                         // A rack's page has already named an old game.
@@ -1218,11 +1244,12 @@ fn form(app: &mut App, ui: &mut egui::Ui, actions: &mut Vec<Action>, item: &Item
                     }
                     // A tree is not part of the multiplayer check, and its page says so.
                     if !(formed && item.kind == Kind::Research) {
-                        ui.label(
-                            RichText::new(text::multiplayer())
-                                .color(pal.faint)
-                                .size(12.0),
-                        );
+                        let hint = if formed && item.kind == Kind::Beta {
+                            text::beta_multiplayer()
+                        } else {
+                            text::multiplayer()
+                        };
+                        ui.label(RichText::new(hint).color(pal.faint).size(12.0));
                     }
                 });
         });

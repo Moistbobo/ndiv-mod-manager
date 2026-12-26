@@ -3,6 +3,7 @@
 //! the keys the editor knows are ever changed, so model points, heat glow and anything a game
 //! update adds survive a save.
 
+mod beta;
 mod custom;
 mod machine;
 mod mounts;
@@ -10,6 +11,10 @@ mod pilot_ranks;
 mod pylon;
 mod research;
 
+pub use beta::{
+    BETA_FILE, BETA_KINDS, BETA_PARTS, BETA_ROUNDS, BETA_SPECS, BetaCard, BetaRanges, BetaSpec,
+    BetaUnit, beta_ranges,
+};
 pub use custom::{
     COCKPIT_OFFSET_RANGE, COCKPIT_VOICES, CUSTOM_BASES, NOZZLE, NozzleSpec, custom_base,
     custom_model_path, custom_tsf, inherited_stats, nozzle_direction,
@@ -70,7 +75,7 @@ pub enum Kind {
 impl Kind {
     /// The kind of a game data path, `data/...`.
     fn of(target: &str) -> Option<Kind> {
-        if target == "data/beta_kinds.json" {
+        if target == BETA_FILE {
             return Some(Kind::Beta);
         }
         if target == PILOT_RANKS_FILE {
@@ -724,9 +729,9 @@ pub fn number(value: f64, decimals: u8) -> Value {
     }
 }
 
-/// The game's gun, shield, machine and pilot class files, as the modding kit has them, by their
-/// path `data/...`. The kit leaves some of the game's files out; the editor has no values to show
-/// for those, except the s94, which gets an empty one.
+/// The game's gun, shield, machine, pilot class and BETA class files, as the modding kit has them,
+/// by their path `data/...`. The kit leaves some of the game's files out; the editor has no values
+/// to show for those, except the s94, which gets an empty one.
 pub fn game_files(game_dir: &Path) -> BTreeMap<String, Rc<Map<String, Value>>> {
     let kit = game::modding_kit_files(game_dir);
     let mut found = BTreeMap::new();
@@ -734,8 +739,10 @@ pub fn game_files(game_dir: &Path) -> BTreeMap<String, Rc<Map<String, Value>>> {
         let bytes = bounded::read_file(path, MAX_ITEM_BYTES).ok()?;
         Some(Rc::new(Document::parse(&bytes).ok()?.values))
     };
-    if let Some(file) = read(&kit.join(PILOT_RANKS_FILE)) {
-        found.insert(PILOT_RANKS_FILE.to_owned(), file);
+    for single in [PILOT_RANKS_FILE, BETA_FILE] {
+        if let Some(file) = read(&kit.join(single)) {
+            found.insert(single.to_owned(), file);
+        }
     }
     for folder in [
         "data/equipment/guns",

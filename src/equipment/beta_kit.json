@@ -1,0 +1,202 @@
+{
+	"kinds": {
+		"tank": {
+			"hp": 2.0,
+			"speed": 22.2,
+			"size": 1.25,
+			"turn": 150.0,
+			"attack": {
+				"wind_min": 0.42,
+				"wind_max": 0.7,
+				"leap_cd_min": 4.0,
+				"leap_cd_max": 8.0,
+				"ram_dmg": 1.0,
+				"ram_dmg_v": 0.06
+			},
+			"armour": {
+				"slug_cost": 0.25,
+				"ap_cost": 0.3,
+				"soak": 0.0,
+				"soak_floor": 0.0,
+				"front": {
+					"rifle": 1.0,
+					"heavy": 1.0
+				},
+				"flank": {
+					"rifle": 1.0,
+					"heavy": 1.0
+				},
+				"back": {
+					"rifle": 1.0,
+					"heavy": 1.0
+				},
+				"legs": {
+					"rifle": 1.0,
+					"heavy": 1.0
+				}
+			}
+		},
+		"warrior": {
+			"hp": 1.0,
+			"speed": 13.0,
+			"size": 1.0,
+			"turn": 200.0,
+			"attack": {
+				"bite": 6.0
+			},
+			"armour": {
+				"slug_cost": 0.2,
+				"ap_cost": 0.2,
+				"soak": 0.0,
+				"soak_floor": 0.0,
+				"front": {
+					"rifle": 1.0,
+					"heavy": 1.0
+				},
+				"flank": {
+					"rifle": 1.0,
+					"heavy": 1.0
+				},
+				"back": {
+					"rifle": 1.0,
+					"heavy": 1.0
+				},
+				"legs": {
+					"rifle": 1.0,
+					"heavy": 1.0
+				}
+			}
+		},
+		"grappler": {
+			"hp": 6.0,
+			"speed": 30.0,
+			"size": 0.95,
+			"turn": 450.0,
+			"attack": {
+				"slam_torso": 55.0,
+				"slam_down_torso": 60.0,
+				"slam_leg": 36.0,
+				"slam_pintle": 18.0,
+				"swipe_arm": 62.0,
+				"swipe_torso": 24.0,
+				"swipe_head": 34.0,
+				"swipe_pintle": 26.0,
+				"pounce_pin": 18.0,
+				"ally_slam": 120.0,
+				"ally_swipe": 60.0
+			},
+			"armour": {
+				"claw_hp": 12.0,
+				"slug_cost": 0.5,
+				"ap_cost": 0.6,
+				"soak": 0.0,
+				"soak_floor": 0.0,
+				"front": {
+					"rifle": 1.0,
+					"heavy": 1.0
+				},
+				"flank": {
+					"rifle": 1.0,
+					"heavy": 1.0
+				},
+				"back": {
+					"rifle": 1.0,
+					"heavy": 1.0
+				},
+				"legs": {
+					"rifle": 1.0,
+					"heavy": 1.0
+				}
+			}
+		},
+		"destroyer": {
+			"hp": 60.0,
+			"speed": 56.0,
+			"size": 1.0,
+			"accel": 28.0,
+			"accel_top": 10.0,
+			"brake": 5.0,
+			"turn": 4.0,
+			"turn_slow": 24.0,
+			"attack": {
+				"trample_v": 10.0
+			},
+			"armour": {
+				"crest": {
+					"rifle": 0.02,
+					"heavy": 0.05
+				},
+				"crest_slug_square": 0.25,
+				"flank": {
+					"rifle": 0.35,
+					"heavy": 1.0
+				},
+				"back": {
+					"rifle": 1.0,
+					"heavy": 1.5
+				},
+				"legs": {
+					"rifle": 0.5,
+					"heavy": 1.0
+				},
+				"belly": {
+					"rifle": 0.8,
+					"heavy": 1.25
+				},
+				"side_back_ttk": 0.7,
+				"slug_cost": 0.8,
+				"ap_cost": 9.0,
+				"soak": 0.0,
+				"soak_floor": 0.0
+			}
+		},
+		"laser": {
+			"hp": 3.0,
+			"armour": {
+				"slug_cost": 0.25,
+				"ap_cost": 0.35,
+				"soak": 0.0,
+				"soak_floor": 0.0,
+				"front": {
+					"rifle": 1.0,
+					"heavy": 1.0
+				},
+				"flank": {
+					"rifle": 1.0,
+					"heavy": 1.0
+				},
+				"back": {
+					"rifle": 1.0,
+					"heavy": 1.0
+				},
+				"legs": {
+					"rifle": 1.0,
+					"heavy": 1.0
+				}
+			}
+		},
+		"fort": {
+			"hp": 1500.0,
+			"attack": {
+				"slam": 30.0
+			},
+			"armour": {
+				"knee_hp": 120.0,
+				"hide_k": 0.5,
+				"leg_k": 0.35,
+				"soak": 0.0,
+				"soak_floor": 0.0
+			}
+		},
+		"heavy_laser": {
+			"hp": 600.0,
+			"armour": {
+				"hide_k": 0.25,
+				"eye_k": 5.0,
+				"heavy_dmg": 5.0,
+				"soak": 0.0,
+				"soak_floor": 0.0
+			}
+		}
+	}
+}
