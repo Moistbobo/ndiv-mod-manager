@@ -60,7 +60,13 @@ pub fn score(doc: &Document, kind: Kind, limits: Option<&Limits>) -> Option<f64>
     let raw = match kind {
         Kind::Gun => gun(doc, limits?)?,
         Kind::Shield => shield(doc, limits),
-        Kind::Research | Kind::Rack | Kind::Machine | Kind::Beta | Kind::Pilots | Kind::Other => {
+        Kind::Research
+        | Kind::Rack
+        | Kind::Machine
+        | Kind::Fcs
+        | Kind::Beta
+        | Kind::Pilots
+        | Kind::Other => {
             return None;
         }
     };

@@ -124,7 +124,7 @@ fn the_kits_reference_gives_ranges_and_standards() {
 }
 
 #[test]
-fn the_kits_machines_are_listed_with_the_s94_it_lacks() {
+fn the_kits_machines_are_listed_with_the_files_it_lacks() {
     let t = tempfile::tempdir().unwrap();
     let kit = game::modding_kit_files(t.path());
     fs::create_dir_all(kit.join("data/equipment/guns")).unwrap();
@@ -138,6 +138,7 @@ fn the_kits_machines_are_listed_with_the_s94_it_lacks() {
         listed(),
         [
             "data/equipment/guns/g.json",
+            "data/pylon_fcs.json",
             "data/tsf_stats/f4.json",
             "data/tsf_stats/s94.json",
         ]
