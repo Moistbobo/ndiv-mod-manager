@@ -119,6 +119,43 @@ pub fn paint_check(ui: &egui::Ui, center: egui::Pos2, on: bool) {
     }
 }
 
+/// The checkbox of a collection that is partly ticked: filled, with a dash.
+pub fn paint_partial(ui: &egui::Ui, center: egui::Pos2) {
+    let pal = Palette::of(ui);
+    let p = ui.painter();
+    p.rect_filled(
+        Rect::from_center_size(center, vec2(13.0, 13.0)),
+        2.0,
+        pal.accent,
+    );
+    p.line_segment(
+        [center - vec2(3.5, 0.0), center + vec2(3.5, 0.0)],
+        Stroke::new(1.8, pal.accent_text),
+    );
+}
+
+/// The triangle that folds and unfolds a collection, pointing down when it is open.
+pub fn paint_fold(ui: &egui::Ui, center: egui::Pos2, open: bool, color: Color32) {
+    let points = if open {
+        [vec2(-4.0, -2.0), vec2(4.0, -2.0), vec2(0.0, 3.0)]
+    } else {
+        [vec2(-2.0, -4.0), vec2(3.0, 0.0), vec2(-2.0, 4.0)]
+    };
+    ui.painter().add(egui::Shape::convex_polygon(
+        points.map(|at| center + at).to_vec(),
+        color,
+        Stroke::NONE,
+    ));
+}
+
+/// How wide `paint_badge` draws `text`.
+pub fn badge_width(ui: &egui::Ui, text: &str) -> f32 {
+    galley(ui, text, FontId::monospace(9.5), Color32::PLACEHOLDER)
+        .size()
+        .x
+        + 10.0
+}
+
 /// A square button with a painted gear, in the text colour like the other buttons.
 pub fn gear_button(ui: &mut egui::Ui) -> Response {
     let resp = ui.add(egui::Button::new("").min_size(vec2(30.0, 28.0)));

@@ -1456,6 +1456,12 @@ filled! {
     delete_one(name: &str): "Delete {name}?", "删除 {name}？", "刪除 {name}？", "{name} を削除しますか？", "{name}을(를) 삭제할까요?",
         "¿Eliminar {name}?", "Удалить {name}?", "Excluir {name}?", "Διαγραφή του {name};",
         "{name} löschen?", "Supprimer {name} ?", "Supprimer {name}?", "Usunąć {name}?", "Видалити {name}?";
+    packs_on(on: usize, n: usize): "{on}/{n} PACKS", "{on}/{n} 个包", "{on}/{n} 個包", "{on}/{n} パック", "팩 {on}/{n}",
+        "{on}/{n} PACKS", "{on}/{n} ПАКЕТОВ", "{on}/{n} PACOTES", "{on}/{n} ΠΑΚΕΤΑ",
+        "{on}/{n} PAKETE", "{on}/{n} PACKS", "{on}/{n} PACKS", "{on}/{n} PACZEK", "{on}/{n} ПАКЕТІВ";
+    packs_of(name: &str): "Packs of {name}", "{name} 的包", "{name} 的包", "{name} のパック", "{name}의 팩",
+        "Packs de {name}", "Пакеты {name}", "Pacotes de {name}", "Πακέτα του {name}",
+        "Pakete von {name}", "Packs de {name}", "Packs de {name}", "Paczki {name}", "Пакети {name}";
     version_of(name: &str): "Version of {name}", "{name} 的版本", "{name} 的版本", "{name} のバージョン", "{name}의 버전",
         "Versión de {name}", "Версия {name}", "Versão de {name}", "Έκδοση του {name}",
         "Version von {name}", "Version de {name}", "Version de {name}", "Wersja {name}", "Версія {name}";

@@ -9,6 +9,7 @@ use std::time::{Duration, Instant};
 use eframe::egui;
 use ndiv_mod_manager::added;
 use ndiv_mod_manager::agent::Access;
+use ndiv_mod_manager::collection;
 use ndiv_mod_manager::config::{AppPaths, Config};
 use ndiv_mod_manager::conflict::{self, Conflict};
 use ndiv_mod_manager::dropbox::{self, AddOutcome, FileKind, UserFile};
@@ -160,6 +161,10 @@ struct App {
     pending_music: BTreeSet<(MusicPlace, String)>,
     /// The ticked mods the game will skip, with the mods they need that won't load.
     unmet: BTreeMap<String, Vec<String>>,
+    /// The mods that fold other mods under them, each with those.
+    collections: BTreeMap<String, BTreeSet<String>>,
+    /// The collections shown open. All start folded.
+    unfolded: BTreeSet<String>,
     last_poll: Instant,
     /// Whether the game was running at the last poll.
     running: bool,
@@ -238,6 +243,8 @@ impl App {
             waiting: BTreeSet::new(),
             pending_music: BTreeSet::new(),
             unmet: BTreeMap::new(),
+            collections: BTreeMap::new(),
+            unfolded: BTreeSet::new(),
             last_poll: Instant::now(),
             running: false,
             filter: String::new(),
@@ -447,6 +454,8 @@ impl App {
             }
             Err(e) => self.fail(e),
         }
+        let manifests: Vec<_> = self.mods.iter().map(|m| &m.manifest).collect();
+        self.collections = collection::collections(&manifests);
         let on: Vec<&StoreMod> = self
             .mods
             .iter()
@@ -1010,11 +1019,19 @@ impl App {
         }
     }
 
+    /// A collection in `ids` takes its members with it.
     fn set_mods(&mut self, ids: Vec<String>, on: bool) {
+        let members: BTreeSet<String> = ids
+            .iter()
+            .filter_map(|id| self.collections.get(id))
+            .flatten()
+            .filter(|member| !ids.contains(member))
+            .cloned()
+            .collect();
         let ticked = self
             .session
             .lock()
-            .map(|mut s| s.set_mods(&self.mods, &self.deployed, ids, on));
+            .map(|mut s| s.set_mods_with(&self.mods, &self.deployed, ids, members, on));
         let ticked = match ticked {
             Ok(Some(ticked)) => ticked,
             Ok(None) => return,
@@ -1983,6 +2000,74 @@ mod tests {
         );
         app.refresh();
         assert!(app.unmet.is_empty(), "{:?}", app.unmet);
+    }
+
+    /// A collection `all` of `a` and `b`, a mod by another author that needs `a`, and a patch by
+    /// a third that needs `b` and `other`.
+    fn app_with_collection(dir: &Path) -> App {
+        let mut app = app_with_mods(dir, &[]);
+        for (id, author, requires) in [
+            ("all", "Ann", r#"["a","b"]"#),
+            ("a", "Ann", "[]"),
+            ("b", "Ann", "[]"),
+            ("other", "Bo", "[]"),
+            ("outside", "Bo", r#"["a"]"#),
+            ("patch", "Cy", r#"["b","other"]"#),
+        ] {
+            let json = format!(
+                r#"{{"id":"{id}","name":"{id}","version":"1","author":"{author}","requires":{requires}}}"#
+            );
+            write(
+                &app.session.store.root().join(id).join("mod.json"),
+                json.as_bytes(),
+            );
+        }
+        app.refresh();
+        assert_eq!(app.collections.keys().collect::<Vec<_>>(), ["all"]);
+        app
+    }
+
+    #[test]
+    fn ticking_a_collection_takes_every_member_and_nothing_else() {
+        let tmp = tempfile::tempdir().unwrap();
+        let mut app = app_with_collection(tmp.path());
+        app.set_mods(vec!["other".into()], true);
+        app.set_mods(vec!["all".into()], true);
+        assert_eq!(on(&app), ["a", "all", "b", "other"]);
+        app.set_mods(vec!["all".into()], false);
+        assert_eq!(on(&app), ["other"]);
+    }
+
+    #[test]
+    fn unticking_a_collection_keeps_a_member_an_outside_mod_needs() {
+        let tmp = tempfile::tempdir().unwrap();
+        let mut app = app_with_collection(tmp.path());
+        app.set_mods(vec!["all".into(), "outside".into()], true);
+        app.set_mods(vec!["all".into()], false);
+        assert_eq!(on(&app), ["a", "outside"]);
+        let ids = &app.collections["all"];
+        assert_eq!(
+            collection::ticks("all", ids, app.session.enabled()),
+            collection::Ticks::Partly
+        );
+    }
+
+    #[test]
+    fn a_patch_folds_nothing_and_unticking_it_leaves_its_needs_on() {
+        let tmp = tempfile::tempdir().unwrap();
+        let mut app = app_with_collection(tmp.path());
+        app.set_mods(vec!["patch".into()], true);
+        app.set_mods(vec!["patch".into()], false);
+        assert_eq!(on(&app), ["b", "other"]);
+    }
+
+    #[test]
+    fn disabling_a_selection_with_a_collection_row_disables_its_members() {
+        let tmp = tempfile::tempdir().unwrap();
+        let mut app = app_with_collection(tmp.path());
+        app.set_mods(vec!["all".into(), "other".into(), "patch".into()], true);
+        app.set_mods(vec!["all".into(), "other".into()], false);
+        assert!(on(&app).is_empty(), "{:?}", on(&app));
     }
 
     /// An app on `game` with one pilot and one translation switched on, and a second, empty

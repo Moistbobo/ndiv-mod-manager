@@ -13,17 +13,19 @@ mod player;
 mod portrait;
 mod preview;
 mod profiles;
+mod rows;
 mod selection;
 mod sheet_queue;
 pub mod theme;
 mod versions;
 mod widgets;
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::PathBuf;
 
 use eframe::egui::{self, Align, Align2, FontId, Layout, RichText, Sense, Stroke, vec2};
 use ndiv_mod_manager::added;
+use ndiv_mod_manager::collection::Ticks;
 use ndiv_mod_manager::config::{LanguageChoice, ThemeChoice};
 use ndiv_mod_manager::conflict::{self, Conflict, ConflictKind};
 use ndiv_mod_manager::deploy;
@@ -43,7 +45,10 @@ pub use player::Player;
 pub use selection::Selection;
 pub use sheet_queue::SheetQueue;
 use theme::Palette;
-use widgets::{caps_label, paint_badge, paint_check, section_header, status_dot};
+use widgets::{
+    badge_width, caps_label, paint_badge, paint_check, paint_fold, paint_partial, section_header,
+    status_dot,
+};
 
 pub use ndiv_mod_manager::render::SheetKey;
 
@@ -144,6 +149,8 @@ pub enum Action {
 }
 
 const ROW_H: f32 = 26.0;
+/// How far a collection's name and its members' names start from the other names.
+const INDENT: f32 = 16.0;
 const LIST_MIN_W: f32 = 730.0;
 const PILOT_LIST_MIN_W: f32 = 420.0;
 const EDITOR_PAGE_MIN_W: f32 = 700.0;
@@ -1237,24 +1244,20 @@ fn mod_list(app: &mut App, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
             shown_switch(ui, &mut app.mod_shown);
         });
 
-    let mut sorted: Vec<_> = app.mods.iter().collect();
-    sorted.sort_by_key(|m| m.manifest.name.to_lowercase());
-    // Each row with its number among all mods, which the filter does not change.
-    let shown: Vec<_> = sorted
-        .into_iter()
-        .enumerate()
-        .filter(|(_, m)| app.filter_field.matches(&app.filter, &m.manifest))
-        .filter(|(_, m)| {
-            app.mod_shown
-                .admits(app.session.enabled().contains(&m.manifest.id))
-        })
-        .collect();
-    let keys: Vec<String> = shown.iter().map(|(_, m)| m.entry_name()).collect();
+    let shown = rows::lines(
+        &app.mods,
+        &app.collections,
+        &app.unfolded,
+        app.session.enabled(),
+        |m| app.filter_field.matches(&app.filter, m),
+        |on| app.mod_shown.admits(on),
+    );
+    let keys: Vec<String> = shown.iter().map(|l| l.m.entry_name()).collect();
     if let Some(on) = selection_bar(ui, &mut app.mod_selection, &keys, true) {
         let ids = shown
             .iter()
-            .filter(|(_, m)| app.mod_selection.contains(&m.entry_name()))
-            .map(|(_, m)| m.manifest.id.clone())
+            .filter(|l| app.mod_selection.contains(&l.m.entry_name()))
+            .map(|l| l.m.manifest.id.clone())
             .collect();
         actions.push(Action::SetMods(ids, on));
     }
@@ -1322,31 +1325,65 @@ fn mod_list(app: &mut App, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
             // row keeps a place for the tint, filled in once every row is drawn.
             let mut tints = Vec::new();
             let mut hovered_rivals = None;
-            for (i, ((n, m), key)) in shown.iter().zip(&keys).enumerate() {
+            for (i, (line, key)) in shown.iter().zip(&keys).enumerate() {
+                let m = line.m;
                 let mf = &m.manifest;
-                let on = enabled.contains(&mf.id);
+                // What the row stands for: its mod, and the members folded under it.
+                let mut ids = vec![mf.id.as_str()];
+                let (number, ticks, collection) = match &line.kind {
+                    rows::Kind::Plain { number } => (Some(number), None, None),
+                    rows::Kind::Member => (None, None, None),
+                    rows::Kind::Collection {
+                        number,
+                        ticks,
+                        on,
+                        total,
+                        open,
+                        folded,
+                    } => {
+                        ids.extend(folded);
+                        (Some(number), Some(*ticks), Some((*on, *total, *open)))
+                    }
+                };
+                let ticks = ticks.unwrap_or(if enabled.contains(&mf.id) {
+                    Ticks::On
+                } else {
+                    Ticks::Off
+                });
+                let on = ticks != Ticks::Off;
                 let (rect, resp) = keyed_row(ui, i, key);
                 if app.mod_selection.contains(key) {
                     paint_selected(ui, rect);
                 }
-                let clashes_with = rivals.get(&mf.id);
-                if clashes_with.is_some() {
-                    tints.push((&mf.id, rect, ui.painter().add(egui::Shape::Noop)));
+                let clashes_with: BTreeSet<&str> = ids
+                    .iter()
+                    .filter_map(|id| rivals.get(*id))
+                    .flatten()
+                    .map(String::as_str)
+                    .collect();
+                if !clashes_with.is_empty() {
+                    tints.push((ids.clone(), rect, ui.painter().add(egui::Shape::Noop)));
                 }
                 let cols = Columns::new(rect);
                 let y = rect.center().y;
                 let text = if on { pal.text } else { pal.dim };
                 let sub = if on { pal.dim } else { pal.faint };
 
-                paint_check(ui, egui::pos2(cols.check, y), on);
+                let check = egui::pos2(cols.check, y);
+                match ticks {
+                    Ticks::Partly => paint_partial(ui, check),
+                    Ticks::On | Ticks::Off => paint_check(ui, check, on),
+                }
                 let p = ui.painter();
-                p.text(
-                    egui::pos2(cols.index_right, y),
-                    Align2::RIGHT_CENTER,
-                    format!("{:02}", n + 1),
-                    FontId::monospace(11.0),
-                    pal.faint,
-                );
+                if let Some(number) = number {
+                    p.text(
+                        egui::pos2(cols.index_right, y),
+                        Align2::RIGHT_CENTER,
+                        format!("{number:02}"),
+                        FontId::monospace(11.0),
+                        pal.faint,
+                    );
+                }
                 p.with_clip_rect(egui::Rect::from_x_y_ranges(
                     cols.author..=cols.author_end,
                     rect.y_range(),
@@ -1400,23 +1437,38 @@ fn mod_list(app: &mut App, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
                         text,
                     );
                 }
-                p.with_clip_rect(egui::Rect::from_x_y_ranges(
-                    rect.left()..=cols.name_end - 8.0,
-                    rect.y_range(),
-                ))
-                .text(
-                    egui::pos2(cols.name, y),
-                    Align2::LEFT_CENTER,
-                    &mf.name,
-                    FontId::proportional(13.5),
-                    text,
-                );
+                let name_x = match line.kind {
+                    rows::Kind::Plain { .. } => cols.name,
+                    rows::Kind::Collection { .. } | rows::Kind::Member => cols.name + INDENT,
+                };
+                let packs = collection.map(|(on, total, _)| text::packs_on(on, total));
+                // The count stays in view after a name too long for the column.
+                let packs_room = packs
+                    .as_ref()
+                    .map_or(0.0, |packs| badge_width(ui, packs) + 6.0);
+                let name_end = cols.name_end - 8.0 - packs_room;
+                let name = p
+                    .with_clip_rect(egui::Rect::from_x_y_ranges(
+                        rect.left()..=name_end,
+                        rect.y_range(),
+                    ))
+                    .text(
+                        egui::pos2(name_x, y),
+                        Align2::LEFT_CENTER,
+                        &mf.name,
+                        FontId::proportional(13.5),
+                        text,
+                    );
+                if let Some(packs) = &packs {
+                    let right = name.right().min(name_end) + packs_room;
+                    paint_badge(ui, egui::pos2(right, y), packs, sub);
+                }
                 let badge_at = egui::pos2(cols.badge_right, y);
-                if app.waiting.contains(&mf.id) {
+                if ids.iter().any(|id| app.waiting.contains(*id)) {
                     paint_badge(ui, badge_at, text::badge_waiting(), pal.warn);
-                } else if app.unmet.contains_key(&mf.id) {
+                } else if ids.iter().any(|id| app.unmet.contains_key(*id)) {
                     paint_badge(ui, badge_at, text::badge_needs(), pal.danger);
-                } else if clashes_with.is_some() {
+                } else if !clashes_with.is_empty() {
                     paint_badge(ui, badge_at, text::badge_conflict(), pal.danger);
                 }
 
@@ -1434,21 +1486,50 @@ fn mod_list(app: &mut App, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
                     hover.push('\n');
                     hover.push_str(&text::mod_needs(&mf.requires.join(", ")));
                 }
-                if let Some(needs) = app.unmet.get(&mf.id) {
+                let needs: BTreeSet<&str> = ids
+                    .iter()
+                    .filter_map(|id| app.unmet.get(*id))
+                    .flatten()
+                    .map(String::as_str)
+                    .collect();
+                if !needs.is_empty() {
+                    let needs: Vec<&str> = needs.into_iter().collect();
                     hover.push_str("\n\n");
                     hover.push_str(&text::mod_unmet(&needs.join(", ")));
                 }
-                if let Some(ids) = clashes_with {
+                if !clashes_with.is_empty() {
                     let names: Vec<&str> = app
                         .mods
                         .iter()
-                        .filter(|other| ids.contains(&other.manifest.id))
+                        .filter(|other| clashes_with.contains(other.manifest.id.as_str()))
                         .map(|other| other.manifest.name.as_str())
                         .collect();
                     hover.push_str("\n\n");
                     hover.push_str(&text::mod_rivals(&names.join(", ")));
                 }
                 let tick = tick_box(ui, rect, cols.name, key);
+                let fold = collection.map(|(.., open)| {
+                    let center = egui::pos2(cols.name + 4.0, y);
+                    paint_fold(ui, center, open, sub);
+                    let area = egui::Rect::from_x_y_ranges(
+                        cols.name - 4.0..=cols.name + INDENT - 2.0,
+                        rect.y_range(),
+                    );
+                    let id = ui.scope_id().with(("fold", key));
+                    let fold = ui.interact(area, id, Sense::click());
+                    fold.widget_info(|| {
+                        egui::WidgetInfo::selected(
+                            egui::accesskit::Role::Button,
+                            true,
+                            open,
+                            text::packs_of(&mf.name),
+                        )
+                    });
+                    if fold.clicked() && !app.unfolded.remove(&mf.id) {
+                        app.unfolded.insert(mf.id.clone());
+                    }
+                    fold
+                });
                 let picker = several.map(|versions| {
                     let cell = egui::Rect::from_x_y_ranges(
                         cols.name_end - 6.0..=cols.version_right + 8.0,
@@ -1459,11 +1540,12 @@ fn mod_list(app: &mut App, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
                 if resp.hovered()
                     || tick.hovered()
                     || picker.as_ref().is_some_and(egui::Response::hovered)
+                    || fold.as_ref().is_some_and(egui::Response::hovered)
                 {
-                    hovered_rivals = clashes_with;
+                    hovered_rivals = Some(clashes_with);
                 }
                 if tick.clicked() {
-                    actions.push(Action::SetMods(vec![mf.id.clone()], !on));
+                    actions.push(Action::SetMods(vec![mf.id.clone()], ticks != Ticks::On));
                 }
                 let resp = resp.on_hover_text(hover);
                 if resp.clicked() {
@@ -1472,8 +1554,8 @@ fn mod_list(app: &mut App, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
                         .click(key, &keys, held.shift, held.command);
                 }
                 let mut resp = resp | tick;
-                if let Some(picker) = picker {
-                    resp |= picker;
+                for other in [picker, fold].into_iter().flatten() {
+                    resp |= other;
                 }
                 if resp.secondary_clicked() {
                     app.mod_selection.context(key);
@@ -1497,9 +1579,9 @@ fn mod_list(app: &mut App, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
                     Some(MenuChoice::ContactSheet | MenuChoice::PlayIn(_)) | None => {}
                 }
             }
-            if let Some(ids) = hovered_rivals {
-                for (id, rect, place) in tints {
-                    if ids.contains(id) {
+            if let Some(rivals) = hovered_rivals {
+                for (ids, rect, place) in tints {
+                    if ids.iter().any(|id| rivals.contains(id)) {
                         ui.painter().set(place, rival_tint(rect, pal));
                     }
                 }
@@ -1747,10 +1829,13 @@ impl App {
 
 #[cfg(test)]
 mod tests {
-    use super::{App, FilterField, Palette, mod_list, rival_tint};
-    use eframe::egui::{self, Event, Pos2, RawInput, Rect, epaint::Shape, vec2};
+    use super::{Action, App, FilterField, INDENT, Palette, mod_list, rival_tint, text};
+    use eframe::egui::{
+        self, Event, Modifiers, PointerButton, Pos2, RawInput, Rect, epaint::Shape, pos2, vec2,
+    };
     use ndiv_mod_manager::config::AppPaths;
     use ndiv_mod_manager::manifest::ModManifest;
+    use std::path::Path;
 
     fn m(name: &str, version: &str, game: &str, author: &str) -> ModManifest {
         ModManifest {
@@ -1840,6 +1925,219 @@ mod tests {
         }
         frame(vec![Event::PointerGone]);
         assert!(frame(Vec::new()).1.is_empty(), "the mouse has left");
+    }
+
+    /// The mod list on screen: a collection `Pack` with two members, one with a name too long
+    /// for its column, and the ordinary mod `Lone`.
+    struct Screen {
+        app: App,
+        ctx: egui::Context,
+    }
+
+    /// What one frame painted.
+    struct Painted {
+        actions: Vec<Action>,
+        /// Each text, where it was painted, and what it was clipped to.
+        texts: Vec<(String, Rect, Rect)>,
+        boxes: Vec<Rect>,
+        dashes: Vec<Pos2>,
+    }
+
+    impl Painted {
+        fn find(&self, text: &str) -> Option<(Rect, Rect)> {
+            let found = self.texts.iter().find(|(t, ..)| t == text);
+            found.map(|(_, at, clip)| (*at, *clip))
+        }
+
+        fn at(&self, text: &str) -> Rect {
+            let found = self.find(text);
+            found
+                .unwrap_or_else(|| panic!("{text} in {:?}", self.texts))
+                .0
+        }
+
+        fn has(&self, text: &str) -> bool {
+            self.find(text).is_some()
+        }
+
+        /// The x of the tick box on the row of `text`.
+        fn tick_x(&self, text: &str) -> f32 {
+            let y = self.at(text).center().y;
+            let on_row = |r: &&Rect| (r.center().y - y).abs() < 2.0;
+            self.boxes.iter().find(on_row).unwrap().center().x
+        }
+    }
+
+    const LONG: &str = "Pack B with a name far too long to fit in the name column of the list, \
+                        so long that it has to be cut off";
+
+    impl Screen {
+        fn new(dir: &Path) -> Self {
+            for (id, name, author, requires) in [
+                ("pack", "Pack", "Ann", r#"["a","b"]"#),
+                ("a", "Pack A", "Ann", "[]"),
+                ("b", LONG, "Ann", "[]"),
+                ("lone", "Lone", "Bo", "[]"),
+            ] {
+                let folder = dir.join("store").join(id);
+                std::fs::create_dir_all(&folder).unwrap();
+                let manifest = format!(
+                    r#"{{"id":"{id}","name":"{name}","version":"7.{id}","author":"{author}","requires":{requires}}}"#
+                );
+                std::fs::write(folder.join("mod.json"), manifest).unwrap();
+            }
+            let app = App::new(AppPaths::in_dir(dir), dir);
+            let ctx = egui::Context::default();
+            Self { app, ctx }
+        }
+
+        fn frame(&mut self, events: Vec<Event>) -> Painted {
+            let input = RawInput {
+                screen_rect: Some(Rect::from_min_size(Pos2::ZERO, vec2(900.0, 800.0))),
+                events,
+                ..Default::default()
+            };
+            let mut actions = Vec::new();
+            let mut output = self
+                .ctx
+                .run_ui(input, |ui| mod_list(&mut self.app, ui, &mut actions));
+            output.textures_delta.clear();
+            let mut painted = Painted {
+                actions,
+                texts: Vec::new(),
+                boxes: Vec::new(),
+                dashes: Vec::new(),
+            };
+            for clipped in output.shapes {
+                match clipped.shape {
+                    Shape::Text(t) => {
+                        let at = Rect::from_min_size(t.pos, t.galley.size());
+                        let text = t.galley.text().to_owned();
+                        painted.texts.push((text, at, clipped.clip_rect));
+                    }
+                    Shape::Rect(r) if r.rect.size() == vec2(13.0, 13.0) => {
+                        painted.boxes.push(r.rect);
+                    }
+                    Shape::LineSegment {
+                        points: [from, to], ..
+                    } if from.y == to.y && to.x - from.x == 7.0 => {
+                        painted.dashes.push(from);
+                    }
+                    _ => {}
+                }
+            }
+            painted
+        }
+
+        fn click(&mut self, pos: Pos2) -> Vec<Action> {
+            self.frame(vec![Event::PointerMoved(pos)]);
+            let mut actions = Vec::new();
+            for pressed in [true, false] {
+                let press = Event::PointerButton {
+                    pos,
+                    button: PointerButton::Primary,
+                    pressed,
+                    modifiers: Modifiers::NONE,
+                };
+                actions.extend(self.frame(vec![press]).actions);
+            }
+            actions
+        }
+
+        /// Clicks the triangle before the collection's name.
+        fn fold(&mut self) {
+            let name = self.frame(Vec::new()).at("Pack");
+            let actions = self.click(pos2(name.left() - INDENT + 4.0, name.center().y));
+            assert!(actions.is_empty());
+        }
+    }
+
+    #[test]
+    fn a_click_on_the_triangle_unfolds_a_collection_without_selecting_it() {
+        let tmp = tempfile::tempdir().unwrap();
+        let mut screen = Screen::new(tmp.path());
+        let folded = screen.frame(Vec::new());
+        assert!(!folded.has("Pack A") && !folded.has(LONG));
+        assert!(folded.has(&text::packs_on(0, 2)));
+        screen.fold();
+        let open = screen.frame(Vec::new());
+        assert!(open.has("Pack A") && open.has(LONG));
+        assert!(screen.app.mod_selection.is_empty());
+        screen.fold();
+        assert!(!screen.frame(Vec::new()).has("Pack A"));
+    }
+
+    #[test]
+    fn members_are_indented_and_the_other_columns_do_not_move() {
+        let tmp = tempfile::tempdir().unwrap();
+        let mut screen = Screen::new(tmp.path());
+        screen.fold();
+        let open = screen.frame(Vec::new());
+        let left = |text| open.at(text).left();
+        assert_eq!(left("Pack"), left("Lone") + INDENT);
+        assert_eq!(left("Pack A"), left("Lone") + INDENT);
+        for name in ["Pack", "Pack A", LONG] {
+            assert_eq!(open.tick_x(name), open.tick_x("Lone"), "{name}");
+        }
+        assert_eq!(open.at("7.a").right(), open.at("7.lone").right());
+        let (long, clip) = open.find(LONG).unwrap();
+        assert!(long.right() > clip.right(), "the name is cut off");
+        assert!(clip.right() < open.at("7.b").left());
+        // Numbers count the top-level rows only.
+        assert!(open.has("01") && open.has("02") && !open.has("03"));
+    }
+
+    #[test]
+    fn the_count_stays_before_the_version_after_a_long_collection_name() {
+        let tmp = tempfile::tempdir().unwrap();
+        let mut screen = Screen::new(tmp.path());
+        let pack = screen.app.mods.iter_mut().find(|m| m.manifest.id == "pack");
+        pack.unwrap().manifest.name = LONG.into();
+        let painted = screen.frame(Vec::new());
+        let count = painted.at(&text::packs_on(0, 2));
+        assert!(painted.find(LONG).unwrap().1.right() < count.left());
+        assert!(count.right() < painted.at("7.pack").left());
+    }
+
+    #[test]
+    fn a_filter_that_matches_only_a_member_unfolds_for_as_long() {
+        let tmp = tempfile::tempdir().unwrap();
+        let mut screen = Screen::new(tmp.path());
+        screen.app.filter = "pack a".into();
+        let painted = screen.frame(Vec::new());
+        assert!(painted.has("Pack") && painted.has("Pack A"));
+        assert!(!painted.has(LONG) && !painted.has("Lone"));
+        assert!(screen.app.unfolded.is_empty());
+        screen.app.filter = "pack".into();
+        assert!(!screen.frame(Vec::new()).has("Pack A"), "the entry matches");
+    }
+
+    #[test]
+    fn a_folded_row_speaks_for_its_members() {
+        let tmp = tempfile::tempdir().unwrap();
+        let mut screen = Screen::new(tmp.path());
+        screen.app.waiting.insert("b".into());
+        let folded = screen.frame(Vec::new());
+        let row = folded.at("Pack").center().y;
+        assert!((folded.at(text::badge_waiting()).center().y - row).abs() < 2.0);
+        screen.fold();
+        let open = screen.frame(Vec::new());
+        let row = open.at(LONG).center().y;
+        assert!((open.at(text::badge_waiting()).center().y - row).abs() < 2.0);
+    }
+
+    #[test]
+    fn a_partly_ticked_collection_has_a_dash_and_its_tick_turns_everything_on() {
+        let tmp = tempfile::tempdir().unwrap();
+        let mut screen = Screen::new(tmp.path());
+        screen.app.session.profiles.as_mut().unwrap().set("a", true);
+        let painted = screen.frame(Vec::new());
+        let row = painted.at("Pack").center().y;
+        assert!(matches!(painted.dashes[..], [at] if (at.y - row).abs() < 2.0));
+        assert!(painted.has(&text::packs_on(1, 2)));
+        let at = pos2(painted.tick_x("Pack"), row);
+        let actions = screen.click(at);
+        assert!(matches!(&actions[..], [Action::SetMods(ids, true)] if ids[..] == ["pack"]));
     }
 
     #[test]
