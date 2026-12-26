@@ -8,7 +8,7 @@ use std::rc::Rc;
 use glam::{Quat, Vec3};
 use serde_json::{Map, Value};
 
-use super::{Document, POINT_DECIMALS, Side, lookup, number, point_value, read, three};
+use super::{Document, POINT_DECIMALS, Side, lookup, point_value, read, short_number, three};
 use crate::game;
 use crate::store::StoreMod;
 use crate::text;
@@ -185,9 +185,7 @@ impl Document {
 
     pub fn set_nozzle(&mut self, side: Side, spec: &NozzleSpec, value: f64) {
         let unit = unit_key(self.nozzle_source(side));
-        let rounded = number(value, spec.decimals);
-        let whole = rounded.as_f64().filter(|v| v.fract() == 0.0);
-        let written = whole.map_or(rounded, |v| Value::from(v as i64));
+        let written = short_number(value, spec.decimals);
         self.set(&[NOZZLE_KEY, unit, spec.key], Some(written));
     }
 
