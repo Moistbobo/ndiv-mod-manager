@@ -12,6 +12,7 @@ mod mounts;
 mod pilot_ranks;
 mod pylon;
 mod research;
+mod strain;
 
 pub use arms::{
     ARM_PITCH, ARM_REACH, ARM_STOW, ARM_YAW, AUX_PYLONS, ArmKey, ArmMount, MachineFcs, PYLON_FCS,
@@ -38,6 +39,10 @@ pub use research::{
     DEFAULT_CAP, LockTarget, Lockable, Locks, Problem, RESEARCH_DESC_CHARS, RESEARCH_MAX,
     RESEARCH_NAME_CHARS, Research, SHORT_NAME_CHARS, Tree, add_tree, id_list, lockables,
     research_unlocks, trees,
+};
+pub use strain::{
+    BarSpec, KitMove, KitNumber, SERVO_STRAIN_FILE, STRAIN_BAR, STRAIN_JOINTS, StrainKit,
+    strain_number,
 };
 
 use crate::text;
@@ -80,6 +85,7 @@ pub enum Kind {
     Fcs,
     Beta,
     Pilots,
+    Strain,
     /// A patch of a file that is none of the above.
     Other,
 }
@@ -92,6 +98,9 @@ impl Kind {
         }
         if target == PILOT_RANKS_FILE {
             return Some(Kind::Pilots);
+        }
+        if target == SERVO_STRAIN_FILE {
+            return Some(Kind::Strain);
         }
         if target == FCS_FILE {
             return Some(Kind::Fcs);
