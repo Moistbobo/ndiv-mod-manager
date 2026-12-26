@@ -47,5 +47,12 @@ test = false
 doc = false
 bench = false
 
+[[bin]]
+name = "override_cfg"
+path = "fuzz_targets/override_cfg.rs"
+test = false
+doc = false
+bench = false
+
 [workspace]
 members = []

@@ -1,7 +1,7 @@
 //! config.json and the shared load/save path for every versioned JSON file.
 //! Everything lives next to the exe so the whole setup moves as one folder.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::path::{Path, PathBuf};
 
@@ -103,9 +103,8 @@ pub struct Config {
     /// The ticked mods from before there were profiles. Read once, to make the first profile.
     #[serde(skip_serializing_if = "BTreeSet::is_empty")]
     pub enabled: BTreeSet<String>,
-    /// Game folder whose external-install notice the player dismissed with "OK!!!!". The notice
-    /// stays hidden for that folder and is evaluated fresh in a different one.
-    pub external_install_acknowledged_for: Option<PathBuf>,
+    /// Hash of each `override.cfg` entry's scripts as last allowed, by game folder, then entry name.
+    pub script_hashes: BTreeMap<PathBuf, BTreeMap<String, String>>,
     /// Window theme. Added like `mods_source`: a file without it loads as `System`.
     pub theme: ThemeChoice,
     /// The mod editor shows and takes fire rates in rounds a minute, not a second.
@@ -162,7 +161,7 @@ impl Default for Config {
             pilots_source: None,
             user_dropbox_source: None,
             enabled: BTreeSet::new(),
-            external_install_acknowledged_for: None,
+            script_hashes: BTreeMap::new(),
             theme: ThemeChoice::System,
             rpm: false,
             mod_editor: false,
@@ -340,20 +339,21 @@ mod tests {
     }
 
     #[test]
-    fn acknowledged_external_install_notice_roundtrips() {
+    fn script_hashes_load_over_the_old_notice_key_and_roundtrip() {
         let t = tempfile::tempdir().unwrap();
         let p = t.path().join("config.json");
-        fs::write(&p, r#"{"version": 1, "enabled": []}"#).unwrap();
+        fs::write(
+            &p,
+            r#"{"version": 2, "external_install_acknowledged_for": "D:/Games/ndiv"}"#,
+        )
+        .unwrap();
         let mut c = load::<Config>(&p).unwrap();
-        assert_eq!(c.external_install_acknowledged_for, None);
-        c.external_install_acknowledged_for = Some(PathBuf::from(r"D:\Games\ndiv"));
+        assert!(c.script_hashes.is_empty());
+        let hashes = BTreeMap::from([("Name".to_owned(), "abc".to_owned())]);
+        c.script_hashes
+            .insert(PathBuf::from(r"D:\Games\ndiv"), hashes);
         save(&p, &c).unwrap();
-        assert_eq!(
-            load::<Config>(&p)
-                .unwrap()
-                .external_install_acknowledged_for,
-            Some(PathBuf::from(r"D:\Games\ndiv"))
-        );
+        assert_eq!(load::<Config>(&p).unwrap().script_hashes, c.script_hashes);
     }
 
     #[test]

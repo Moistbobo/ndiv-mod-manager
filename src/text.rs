@@ -86,6 +86,20 @@ macro_rules! filled {
 }
 
 fixed! {
+    // The override.cfg scripts in the side pane.
+    script_mods: "SCRIPT MODS", "脚本模组", "指令碼模組", "スクリプトMOD", "스크립트 모드";
+    badge_runs_code: "RUNS CODE", "运行代码", "執行程式碼", "コード実行", "코드 실행";
+    badge_off: "OFF", "已关闭", "已關閉", "オフ", "꺼짐";
+    badge_changed: "CHANGED", "已更改", "已變更", "変更あり", "변경됨";
+    hint_scripts_on: "These scripts run with full access to your Windows account. The manager doesn't check them.", "这些脚本以你的 Windows 账户的完整权限运行。管理器不会检查它们。", "這些指令碼以你的 Windows 帳戶完整權限執行。管理員不會檢查它們。", "これらのスクリプトは、あなたの Windows アカウントのすべての権限で実行されます。マネージャーは内容を確認しません。", "이 스크립트는 Windows 계정의 모든 권한으로 실행됩니다. 관리자는 내용을 검사하지 않습니다.";
+    hint_scripts_off: "These scripts won't load. Their files are still in the game folder.", "这些脚本不会加载。它们的文件仍在游戏文件夹中。", "這些指令碼不會載入。它們的檔案仍在遊戲資料夾中。", "これらのスクリプトは読み込まれません。ファイルはゲームフォルダーに残っています。", "이 스크립트는 로드되지 않습니다. 파일은 게임 폴더에 그대로 있습니다.";
+    script_dialog_access: "It can read, change and delete your files, and use the network. The manager and the game don't check what it does.", "它可以读取、修改和删除你的文件，并使用网络。管理器和游戏都不会检查它做什么。", "它可以讀取、修改和刪除你的檔案，並使用網路。管理員和遊戲都不會檢查它做什麼。", "ファイルの読み取り、変更、削除と、ネットワークの利用ができます。マネージャーもゲームも、その動作を確認しません。", "파일을 읽고, 바꾸고, 삭제할 수 있으며 네트워크를 사용할 수 있습니다. 관리자도 게임도 무엇을 하는지 검사하지 않습니다.";
+    script_dialog_trust: "Only turn it on if you trust where you got it.", "只有在信任其来源时才开启。", "只有在信任其來源時才開啟。", "入手元を信頼できる場合にのみオンにしてください。", "받은 곳을 신뢰할 때만 켜세요.";
+    turn_on: "Turn on", "开启", "開啟", "オンにする", "켜기";
+    script_unfollowable: "The manager can't follow this file, so it can't switch this script, and one shown as running may not be. A box works when each line of override.cfg is a [section], a ; comment or a plain Name=\"res://path\" setting, the file has no BOM, and every line for the name loads a script from outside mods.", "管理器无法解析此文件的写法，因此无法切换此脚本，显示为运行的脚本也可能并未运行。仅当 override.cfg 的每一行都是 [分区]、; 注释或简单的 Name=\"res://path\" 设置、文件没有 BOM，且该名称的每一行都加载 mods 之外的脚本时，开关才可用。", "管理器無法解析此檔案的寫法，因此無法切換此指令碼，顯示為執行的指令碼也可能並未執行。僅當 override.cfg 的每一行都是 [區段]、; 註解或簡單的 Name=\"res://path\" 設定、檔案沒有 BOM，且該名稱的每一行都載入 mods 以外的指令碼時，開關才可用。", "このファイルの書き方を解釈できないため、このスクリプトは切り替えられません。実行と表示されていても実行されない場合があります。override.cfg の各行が [セクション]、; コメント、または単純な Name=\"res://path\" 形式の設定で、ファイルに BOM がなく、その名前のすべての行が mods の外のスクリプトを読み込むときにチェックボックスが使えます。", "이 파일의 작성 방식을 해석할 수 없어 이 스크립트를 켜고 끌 수 없으며, 실행으로 표시된 것이 실행되지 않을 수도 있습니다. override.cfg의 모든 줄이 [섹션], ; 주석 또는 단순한 Name=\"res://path\" 설정이고, 파일에 BOM이 없으며, 해당 이름의 모든 줄이 mods 밖의 스크립트를 불러올 때만 상자를 쓸 수 있습니다.";
+    running_no_script_change: "The game is running. Close it to change which scripts load.", "游戏正在运行。请关闭游戏后再更改要加载的脚本。", "遊戲執行中。請關閉遊戲後再變更要載入的指令碼。", "ゲームが実行中です。読み込むスクリプトを変更するにはゲームを閉じてください。", "게임이 실행 중입니다. 로드할 스크립트를 바꾸려면 게임을 닫으세요.";
+    override_changed: "override.cfg changed on disk, so nothing was written. The list has been read again.", "override.cfg 在磁盘上已更改，因此未写入任何内容。列表已重新读取。", "override.cfg 在磁碟上已變更，因此未寫入任何內容。清單已重新讀取。", "override.cfg がディスク上で変更されたため、何も書き込んでいません。一覧を読み直しました。", "디스크의 override.cfg가 바뀌어 아무것도 쓰지 않았습니다. 목록을 다시 읽었습니다.";
+    override_read_only: "override.cfg is read-only, so nothing was written.", "override.cfg 是只读的，因此未写入任何内容。", "override.cfg 為唯讀，因此未寫入任何內容。", "override.cfg は読み取り専用のため、何も書き込んでいません。", "override.cfg가 읽기 전용이라 아무것도 쓰지 않았습니다.";
     // The research tree page.
     badge_research: "RESEARCH", "研发", "研發", "研究", "연구";
     add_research: "Research tree", "研发树", "研發樹", "研究ツリー", "연구 트리";
@@ -245,11 +259,6 @@ fixed! {
     col_added: "ADDED", "添加日期", "新增日期", "追加日", "추가일";
     col_format: "FORMAT", "格式", "格式", "形式", "형식";
     not_in_mods_folder: "NOT IN MODS FOLDER", "不在模组文件夹中", "不在模組資料夾中", "MODフォルダーにありません", "모드 폴더에 없음";
-    external_install_notice: "Mods using override.cfg aren’t supported by the mod manager or the modding kit.", "使用 override.cfg 的模组不受模组管理器或模组制作工具包的支持。", "使用 override.cfg 的模組不受模組管理員或模組製作工具包支援。", "override.cfg を使う MOD は、MOD マネージャーや MOD 制作キットのサポート対象外です。", "override.cfg를 사용하는 모드는 모드 관리자나 모딩 키트의 지원 대상이 아닙니다.";
-    external_install_understood: "I understand", "我明白了", "我明白了", "わかりました", "이해했어요";
-    external_install_really: "Really???", "真的吗？？？", "真的嗎？？？", "本当に？？？", "정말요???";
-    external_install_truly: "Truly???", "确实？？？", "確實？？？", "マジで？？？", "진짜요???";
-    external_install_ok: "OK!!!!", "好吧！！！！", "好吧！！！！", "わかりました！！！！", "알겠습니다!!!!";
     badge_missing: "MISSING", "缺失", "缺少", "不足", "누락";
     missing_hover: "Ticked, but not in the mods folder right now. Click to untick it.", "已勾选，但目前不在模组文件夹中。点击可取消勾选。", "已勾選，但目前不在模組資料夾中。點一下可取消勾選。", "チェックされていますが、現在MODフォルダーにありません。クリックするとチェックを外します。", "체크되어 있지만 지금 모드 폴더에 없습니다. 클릭하면 체크가 해제됩니다.";
     mods_header: "MODS", "模组", "模組", "MOD", "모드";
@@ -914,6 +923,8 @@ fixed! {
 }
 
 filled! {
+    scripts_on(n: usize): "{n} on", "已开启 {n} 个", "已開啟 {n} 個", "{n} 件オン", "{n}개 켜짐";
+    script_dialog_title(name: &str): "Let {name} run code?", "允许 {name} 运行代码吗？", "要允許 {name} 執行程式碼嗎？", "{name} にコードの実行を許可しますか？", "{name}의 코드 실행을 허용할까요?";
     built_on(machine: &str): "Built on the {machine}", "基于 {machine}", "基於 {machine}", "ベース機体：{machine}", "기반 기체: {machine}";
     inherited_value(value: &str): "inherited {value}", "继承：{value}", "繼承：{value}", "継承：{value}", "상속: {value}";
     old_custom_tsf(version: &str, since: &str): "The game is {version}. These settings need {since} or newer.", "当前游戏为 {version}。这些设置需要 {since} 或更新版本。", "目前遊戲為 {version}。這些設定需要 {since} 或更新版本。", "ゲームは {version} です。これらの設定には {since} 以降が必要です。", "게임은 {version}입니다. 이 설정에는 {since} 이상이 필요합니다.";
