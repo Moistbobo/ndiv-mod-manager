@@ -31,7 +31,7 @@ pub struct StoreMod {
 impl StoreMod {
     /// Whether this is that version of the mod, however it is written: `1` is `1.0`.
     pub fn is_version(&self, version: &str) -> bool {
-        version_key(&self.manifest.version) == version_key(version)
+        same_version(&self.manifest.version, version)
     }
 
     fn has_entry_name(&self) -> bool {
@@ -186,6 +186,11 @@ fn version_key(version: &str) -> Vec<u64> {
     parts
 }
 
+/// Whether two versions are the same, however they are written.
+pub(crate) fn same_version(a: &str, b: &str) -> bool {
+    version_key(a) == version_key(b)
+}
+
 pub struct Scan {
     /// One mod per id: the version in use, which is the highest until `choose` says otherwise.
     pub mods: Vec<StoreMod>,
@@ -196,6 +201,14 @@ pub struct Scan {
 }
 
 impl Scan {
+    /// Whether that version of the mod is in the mods folder, in use or not.
+    pub fn has(&self, id: &str, version: &str) -> bool {
+        self.mods
+            .iter()
+            .chain(self.versions.values().flatten())
+            .any(|m| m.manifest.id == id && m.is_version(version))
+    }
+
     /// Puts the chosen versions, by mod id, in use. A version that is not there changes nothing.
     pub fn choose(&mut self, chosen: &BTreeMap<String, String>) {
         for m in &mut self.mods {
@@ -304,14 +317,28 @@ impl Store {
     /// own name, or with its version in the name when that is taken. Refuses a version of a mod
     /// that is already there.
     pub fn add(&self, src: &Path) -> Result<StoreMod> {
-        let (manifest, kind) = read_manifest(src)?;
+        self.add_all(&[src])?.remove(0)
+    }
+
+    /// `add` for several sources, reading the store once. There is one result for each source, in
+    /// order.
+    pub fn add_all(&self, sources: &[impl AsRef<Path>]) -> Result<Vec<Result<StoreMod>>> {
         let scan = self.scan()?;
-        if scan
-            .mods
-            .iter()
-            .chain(scan.versions.values().flatten())
-            .any(|m| m.manifest.id == manifest.id && m.is_version(&manifest.version))
-        {
+        let mut added: Vec<ModManifest> = Vec::new();
+        let results = sources.iter().map(|src| {
+            let m = self.copy_in(src.as_ref(), |id, version| {
+                let just_added = |m: &ModManifest| m.id == id && same_version(&m.version, version);
+                scan.has(id, version) || added.iter().any(just_added)
+            })?;
+            added.push(m.manifest.clone());
+            Ok(m)
+        });
+        Ok(results.collect())
+    }
+
+    fn copy_in(&self, src: &Path, stored: impl Fn(&str, &str) -> bool) -> Result<StoreMod> {
+        let (manifest, kind) = read_manifest(src)?;
+        if stored(&manifest.id, &manifest.version) {
             return Err(Error::AlreadyInStore {
                 id: manifest.id,
                 version: manifest.version,
@@ -324,7 +351,15 @@ impl Store {
         );
         let path = self.free_path(&name, kind, &manifest.version)?;
         fs::create_dir_all(&self.root).map_err(Error::io(&self.root))?;
-        link::create(LinkKind::Copy, src, &path)?;
+        if let Err(e) = link::create(LinkKind::Copy, src, &path) {
+            // Half a mod would be listed as installed.
+            if fs::symlink_metadata(&path).is_ok()
+                && let Err(left) = link::delete_path(&path)
+            {
+                log::warn!("could not remove a partial copy: {left}");
+            }
+            return Err(e);
+        }
         Ok(StoreMod {
             path,
             manifest,
@@ -388,6 +423,34 @@ mod tests {
 
     use super::testutil::make_zip;
     use super::*;
+
+    #[cfg(windows)]
+    #[test]
+    fn a_copy_that_fails_part_way_leaves_nothing_behind() {
+        use std::os::windows::fs::OpenOptionsExt;
+
+        let t = tempfile::tempdir().unwrap();
+        let folder = t.path().join("half");
+        fs::create_dir_all(&folder).unwrap();
+        fs::write(
+            folder.join("mod.json"),
+            r#"{"id":"half","name":"H","version":"1"}"#,
+        )
+        .unwrap();
+        fs::write(folder.join("zz.bin"), "locked").unwrap();
+        // Shared with nobody, so the copy cannot read it.
+        let held = fs::OpenOptions::new()
+            .read(true)
+            .share_mode(0)
+            .open(folder.join("zz.bin"))
+            .unwrap();
+
+        let store = Store::new(t.path().join("store"));
+        assert!(matches!(store.add(&folder), Err(Error::Io { .. })));
+        assert_eq!(fs::read_dir(store.root()).unwrap().count(), 0);
+        drop(held);
+        store.add(&folder).unwrap();
+    }
 
     #[test]
     fn add_zip_and_folder_then_scan() {

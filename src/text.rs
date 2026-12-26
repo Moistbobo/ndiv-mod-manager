@@ -393,6 +393,12 @@ fixed! {
     external_install_ok: "OK!!!!", "好吧！！！！", "好吧！！！！", "わかりました！！！！", "알겠습니다!!!!",
         "¡¡¡¡Vale!!!!", "Ладно!!!!", "OK!!!!", "Εντάξει!!!!",
         "OK!!!!", "OK !!!!", "D’accord !!!!", "OK!!!!", "Гаразд!!!!";
+    no_new_mods: "No new mods in this folder", "此文件夹中没有新模组", "此資料夾中沒有新模組", "このフォルダーに新しいMODはありません", "이 폴더에 새 모드가 없습니다",
+        "No hay mods nuevos en esta carpeta", "В этой папке нет новых модов", "Não há mods novos nesta pasta", "Δεν υπάρχουν νέα mod σε αυτόν τον φάκελο",
+        "Keine neuen Mods in diesem Ordner", "Aucun nouveau mod dans ce dossier", "Aucun nouveau mod dans ce dossier", "Brak nowych modów w tym folderze", "У цій теці немає нових модів";
+    package_scripts: "This folder also has scripts or an override.cfg. The manager does not install them, so some features may be missing.", "此文件夹还包含脚本或 override.cfg。管理器不会安装它们，因此部分功能可能缺失。", "此資料夾還包含指令碼或 override.cfg。管理器不會安裝它們，因此部分功能可能缺少。", "このフォルダーにはスクリプトまたは override.cfg もあります。マネージャーはインストールしないため、一部の機能が使えない場合があります。", "이 폴더에는 스크립트나 override.cfg도 있습니다. 관리자는 설치하지 않으므로 일부 기능이 없을 수 있습니다.",
+        "Esta carpeta también tiene scripts o un override.cfg. El gestor no los instala, así que pueden faltar funciones.", "В этой папке есть также скрипты или override.cfg. Менеджер их не устанавливает, поэтому части функций может не хватать.", "Esta pasta também tem scripts ou um override.cfg. O gerenciador não os instala, então alguns recursos podem faltar.", "Ο φάκελος έχει και script ή override.cfg. Ο διαχειριστής δεν τα εγκαθιστά, οπότε ίσως λείπουν λειτουργίες.",
+        "Dieser Ordner enthält auch Skripte oder eine override.cfg. Der Manager installiert sie nicht, daher können Funktionen fehlen.", "Ce dossier contient aussi des scripts ou un override.cfg. Le gestionnaire ne les installe pas ; des fonctions peuvent manquer.", "Ce dossier contient aussi des scripts ou un override.cfg. Le gestionnaire ne les installe pas; des fonctions peuvent manquer.", "Ten folder zawiera też skrypty lub override.cfg. Menedżer ich nie instaluje, więc części funkcji może brakować.", "У цій теці є також скрипти або override.cfg. Менеджер їх не встановлює, тож деяких функцій може бракувати.";
     badge_missing: "MISSING", "缺失", "缺少", "不足", "누락",
         "FALTA", "НЕТ ФАЙЛА", "AUSENTE", "ΛΕΙΠΕΙ",
         "FEHLT", "MANQUANT", "MANQUANT", "BRAK", "ВІДСУТНІЙ";
@@ -1456,6 +1462,30 @@ filled! {
     delete_one(name: &str): "Delete {name}?", "删除 {name}？", "刪除 {name}？", "{name} を削除しますか？", "{name}을(를) 삭제할까요?",
         "¿Eliminar {name}?", "Удалить {name}?", "Excluir {name}?", "Διαγραφή του {name};",
         "{name} löschen?", "Supprimer {name} ?", "Supprimer {name}?", "Usunąć {name}?", "Видалити {name}?";
+    packs_on(on: usize, n: usize): "{on}/{n} PACKS", "{on}/{n} 个包", "{on}/{n} 個包", "{on}/{n} パック", "팩 {on}/{n}",
+        "{on}/{n} PACKS", "{on}/{n} ПАКЕТОВ", "{on}/{n} PACOTES", "{on}/{n} ΠΑΚΕΤΑ",
+        "{on}/{n} PAKETE", "{on}/{n} PACKS", "{on}/{n} PACKS", "{on}/{n} PACZEK", "{on}/{n} ПАКЕТІВ";
+    packs_of(name: &str): "Packs of {name}", "{name} 的包", "{name} 的包", "{name} のパック", "{name}의 팩",
+        "Packs de {name}", "Пакеты {name}", "Pacotes de {name}", "Πακέτα του {name}",
+        "Pakete von {name}", "Packs de {name}", "Packs de {name}", "Paczki {name}", "Пакети {name}";
+    add_mods_q(n: usize, s: &str): "Add {n} mod{s} from this folder?", "从此文件夹添加 {n} 个模组？", "從此資料夾新增 {n} 個模組？", "このフォルダーから {n} 個のMODを追加しますか？", "이 폴더에서 모드 {n}개를 추가할까요?",
+        "¿Añadir mods de esta carpeta ({n})?", "Добавить моды из этой папки ({n})?", "Adicionar mods desta pasta ({n})?", "Προσθήκη mod από αυτόν τον φάκελο ({n});",
+        "Mods aus diesem Ordner hinzufügen ({n})?", "Ajouter des mods de ce dossier ({n}) ?", "Ajouter des mods de ce dossier ({n})?", "Dodać mody z tego folderu ({n})?", "Додати моди з цієї теки ({n})?";
+    add_mods(n: usize, s: &str): "Add {n} mod{s}", "添加 {n} 个模组", "新增 {n} 個模組", "{n} 個のMODを追加", "모드 {n}개 추가",
+        "Añadir mods ({n})", "Добавить моды ({n})", "Adicionar mods ({n})", "Προσθήκη mod ({n})",
+        "Mods hinzufügen ({n})", "Ajouter des mods ({n})", "Ajouter des mods ({n})", "Dodaj mody ({n})", "Додати моди ({n})";
+    added_mods(n: usize, s: &str): "Added {n} mod{s}.", "已添加 {n} 个模组。", "已新增 {n} 個模組。", "{n} 個のMODを追加しました。", "모드 {n}개를 추가했습니다.",
+        "Mods añadidos: {n}.", "Добавлено модов: {n}.", "Mods adicionados: {n}.", "Προστέθηκαν mod: {n}.",
+        "Mods hinzugefügt: {n}.", "Mods ajoutés : {n}.", "Mods ajoutés : {n}.", "Dodane mody: {n}.", "Додано модів: {n}.";
+    package_counts(new: usize, installed: usize): "{new} new, {installed} already installed.", "{new} 个新模组，{installed} 个已安装。", "{new} 個新模組，{installed} 個已安裝。", "新規 {new} 件、インストール済み {installed} 件。", "새 모드 {new}개, 이미 설치됨 {installed}개.",
+        "Nuevos: {new}. Ya instalados: {installed}.", "Новых: {new}. Уже установлено: {installed}.", "Novos: {new}. Já instalados: {installed}.", "Νέα: {new}. Ήδη εγκατεστημένα: {installed}.",
+        "Neu: {new}. Schon installiert: {installed}.", "Nouveaux : {new}. Déjà installés : {installed}.", "Nouveaux : {new}. Déjà installés : {installed}.", "Nowe: {new}. Już zainstalowane: {installed}.", "Нових: {new}. Уже встановлено: {installed}.";
+    package_unreadable(names: &str): "Could not be read: {names}", "无法读取：{names}", "無法讀取：{names}", "読み込めません：{names}", "읽을 수 없음: {names}",
+        "No se pudieron leer: {names}", "Не удалось прочитать: {names}", "Não foi possível ler: {names}", "Δεν διαβάστηκαν: {names}",
+        "Nicht lesbar: {names}", "Illisibles : {names}", "Illisibles : {names}", "Nie można odczytać: {names}", "Не вдалося прочитати: {names}";
+    could_not_add(n: usize, names: &str): "{n} could not be added: {names}", "{n} 个无法添加：{names}", "{n} 個無法新增：{names}", "{n} 件を追加できませんでした：{names}", "{n}개를 추가하지 못했습니다: {names}",
+        "No se pudieron añadir ({n}): {names}", "Не удалось добавить ({n}): {names}", "Não foi possível adicionar ({n}): {names}", "Δεν προστέθηκαν ({n}): {names}",
+        "Nicht hinzugefügt ({n}): {names}", "Non ajoutés ({n}) : {names}", "Non ajoutés ({n}) : {names}", "Nie dodano ({n}): {names}", "Не вдалося додати ({n}): {names}";
     version_of(name: &str): "Version of {name}", "{name} 的版本", "{name} 的版本", "{name} のバージョン", "{name}의 버전",
         "Versión de {name}", "Версия {name}", "Versão de {name}", "Έκδοση του {name}",
         "Version von {name}", "Version de {name}", "Version de {name}", "Wersja {name}", "Версія {name}";

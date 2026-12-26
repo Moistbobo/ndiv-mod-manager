@@ -10,6 +10,7 @@ use std::time::{Duration, Instant};
 
 use crate::added::Added;
 use crate::agent;
+use crate::collection;
 use crate::config::{self, AppPaths, Config};
 use crate::deploy::{Deployment, SyncReport};
 use crate::dropbox::{self, AddOutcome, Dropbox, FileState, UserFile};
@@ -152,6 +153,14 @@ pub struct Ticked {
 pub struct AddedMod {
     pub added: StoreMod,
     /// Whether the version it is to use could be saved.
+    pub saved: Result<()>,
+}
+
+#[derive(Debug)]
+pub struct AddedMods {
+    /// One for each source, in order.
+    pub results: Vec<Result<StoreMod>>,
+    /// Whether the versions they are to use could be saved.
     pub saved: Result<()>,
 }
 
@@ -534,20 +543,41 @@ impl Locked<'_> {
         ids: Vec<String>,
         on: bool,
     ) -> Option<Ticked> {
+        self.set_mods_with(mods, deployed, ids, BTreeSet::new(), on)
+    }
+
+    /// `set_mods`, where `members` change along with `ids` because a collection row was ticked or
+    /// unticked. They are not listed in `Ticked::also`, and unticking keeps the ones another
+    /// ticked mod needs.
+    pub fn set_mods_with(
+        &mut self,
+        mods: &[StoreMod],
+        deployed: &[(String, LinkKind)],
+        ids: Vec<String>,
+        members: BTreeSet<String>,
+        on: bool,
+    ) -> Option<Ticked> {
         let asked: BTreeSet<String> = ids.into_iter().collect();
         let manifests: Vec<&ModManifest> = mods.iter().map(|m| &m.manifest).collect();
-        let mut also = if on {
-            &requires::needs_of(&manifests, &asked) - &self.mods_put_in_game(deployed)
+        let changed = if on {
+            let named = &asked | &members;
+            let needs = &requires::needs_of(&manifests, &named) - &self.mods_put_in_game(deployed);
+            &named | &needs
         } else {
-            requires::dependents_of(&manifests, &asked)
+            collection::untick(&manifests, self.enabled(), &asked, &members)
         };
-        also.retain(|id| self.enabled().contains(id) != on);
+        let also: Vec<String> = changed
+            .iter()
+            .filter(|id| !asked.contains(*id) && !members.contains(*id))
+            .filter(|id| self.enabled().contains(*id) != on)
+            .cloned()
+            .collect();
         let profiles = self.profiles.as_mut()?;
-        for id in asked.iter().chain(&also) {
+        for id in &changed {
             profiles.set(id, on);
         }
         Some(Ticked {
-            also: also.into_iter().collect(),
+            also,
             saved: self.save_profiles(),
         })
     }
@@ -571,19 +601,46 @@ impl Locked<'_> {
     /// use.
     pub fn add_mod(&mut self, path: &Path) -> Result<AddedMod> {
         let added = self.store.add(path)?;
-        let ModManifest { id, version, .. } = &added.manifest;
-        log::info!("added {id}");
-        // The only version is not a choice, or an update put there by hand would not be used.
-        let saved = self.store.scan().and_then(|scan| {
-            let changed = if scan.versions.contains_key(id) {
-                self.config.mod_versions.insert(id.clone(), version.clone());
-                true
-            } else {
-                self.config.mod_versions.remove(id).is_some()
-            };
-            if changed { self.save_choices() } else { Ok(()) }
-        });
+        let saved = self.use_added(&[&added.manifest]);
         Ok(AddedMod { added, saved })
+    }
+
+    /// `add_mod` for several mods at once. Of several versions of one mod, the highest becomes the
+    /// one in use.
+    pub fn add_mods(&mut self, paths: &[PathBuf]) -> Result<AddedMods> {
+        let results = self.store.add_all(paths)?;
+        let added: Vec<&ModManifest> = results.iter().flatten().map(|m| &m.manifest).collect();
+        let saved = self.use_added(&added);
+        Ok(AddedMods { results, saved })
+    }
+
+    /// Puts the versions just copied in use.
+    fn use_added(&mut self, added: &[&ModManifest]) -> Result<()> {
+        if added.is_empty() {
+            return Ok(());
+        }
+        let scan = self.store.scan()?;
+        let mut changed = false;
+        for ModManifest { id, .. } in added {
+            log::info!("added {id}");
+            // The only version is not a choice, or an update put there by hand would not be used.
+            let Some(installed) = scan.versions.get(id) else {
+                changed |= self.config.mod_versions.remove(id).is_some();
+                continue;
+            };
+            // Highest first.
+            let pick = installed.iter().find(|v| {
+                added
+                    .iter()
+                    .any(|a| a.id == *id && v.is_version(&a.version))
+            });
+            if let Some(pick) = pick {
+                let version = pick.manifest.version.clone();
+                self.config.mod_versions.insert(id.clone(), version);
+                changed = true;
+            }
+        }
+        if changed { self.save_choices() } else { Ok(()) }
     }
 
     /// Deletes these versions. What the manager keeps about a mod goes with its last version.
