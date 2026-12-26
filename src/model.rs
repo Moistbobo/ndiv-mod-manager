@@ -987,9 +987,15 @@ fn lerp(a: [f32; 4], b: [f32; 4], t: f32) -> [f32; 4] {
 
 /// Every image has to say where it is: the glTF crate unwraps that when it loads one.
 fn check_images(doc: &gltf::Document) -> Result<(), String> {
-    let found = doc.as_json().images.iter().all(|image| {
-        image.uri.is_some() || (image.buffer_view.is_some() && image.mime_type.is_some())
-    });
+    // It reads a buffer view over a URI, and then needs the view's MIME type.
+    let found = doc
+        .as_json()
+        .images
+        .iter()
+        .all(|image| match image.buffer_view {
+            Some(_) => image.mime_type.is_some(),
+            None => image.uri.is_some(),
+        });
     found
         .then_some(())
         .ok_or_else(|| text::model_damaged().into())
@@ -1910,18 +1916,6 @@ mod tests {
     }
 
     #[test]
-    fn a_glb_with_an_image_that_points_nowhere_is_rejected() {
-        // Fuzz crash: the glTF crate unwraps the source of an image when it loads it.
-        for image in ["{}", r#"{"bufferView":0}"#] {
-            let json = format!(
-                r#"{{"asset":{{"version":"2.0"}},"buffers":[{{"byteLength":4,"uri":"data:application/octet-stream;base64,AAAAAA=="}}],
-                "bufferViews":[{{"buffer":0,"byteLength":4}}],"images":[{image}]}}"#
-            );
-            assert!(parse_bytes(&glb_from_json(&json)).is_err(), "{image}");
-        }
-    }
-
-    #[test]
     fn a_glb_with_a_bad_header_length_is_rejected() {
         // Minimized fuzz crash: a header length under 12 made the glTF crate subtract overflow.
         let bytes = b"glTFg\0\0\0\0\0\0\0";
@@ -1944,6 +1938,22 @@ mod tests {
         out.extend(b"JSON");
         out.extend(json);
         out
+    }
+
+    #[test]
+    fn a_glb_with_an_image_that_points_nowhere_is_rejected() {
+        // Fuzz crash: the glTF crate unwraps the source of an image when it loads it.
+        for image in [
+            "{}",
+            r#"{"bufferView":0}"#,
+            r#"{"bufferView":0,"uri":"data:image/png;base64,AAAA"}"#,
+        ] {
+            let json = format!(
+                r#"{{"asset":{{"version":"2.0"}},"buffers":[{{"byteLength":4,"uri":"data:application/octet-stream;base64,AAAAAA=="}}],
+                "bufferViews":[{{"buffer":0,"byteLength":4}}],"images":[{image}]}}"#
+            );
+            assert!(parse_bytes(&glb_from_json(&json)).is_err(), "{image}");
+        }
     }
 
     #[test]
