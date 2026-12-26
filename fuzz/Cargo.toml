@@ -54,5 +54,19 @@ test = false
 doc = false
 bench = false
 
+[[bin]]
+name = "gltf"
+path = "fuzz_targets/gltf.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "tscn"
+path = "fuzz_targets/tscn.rs"
+test = false
+doc = false
+bench = false
+
 [workspace]
 members = []

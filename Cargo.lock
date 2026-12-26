@@ -2208,6 +2208,7 @@ name = "ndiv_mod_manager"
 version = "0.4.1"
 dependencies = [
  "ab_glyph",
+ "base64",
  "chrono",
  "eframe",
  "epaint_default_fonts",

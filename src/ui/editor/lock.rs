@@ -103,7 +103,7 @@ fn class_name(class: &Value) -> Option<&'static str> {
 #[cfg(test)]
 mod tests {
     use super::super::test_page::Page;
-    use super::super::{Firing, firing_cards};
+    use super::super::{Firing, firing_cards, projectile};
     use super::*;
 
     /// The gun page's left column.
@@ -115,7 +115,13 @@ mod tests {
                 limits: None,
                 game_version: old_game,
             };
-            firing_cards(ui, doc, firing, &mut Vec::new());
+            let turns = Default::default();
+            let mut models = projectile::Models {
+                saved: &doc.clone(),
+                turns: &turns,
+                actions: &mut Vec::new(),
+            };
+            firing_cards(ui, doc, firing, &mut models);
         })
     }
 

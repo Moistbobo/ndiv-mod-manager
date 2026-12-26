@@ -1,13 +1,13 @@
 //! A pauldron rack's page (0.7.10): its own card, what it fires and how it locks on.
 
 use eframe::egui::{self, vec2};
-use ndiv_mod_manager::equipment::{Document, POINT_DECIMALS};
+use ndiv_mod_manager::equipment::{Document, ModelSlot, POINT_DECIMALS};
 use ndiv_mod_manager::game;
 use ndiv_mod_manager::limits::Limits;
 use ndiv_mod_manager::projectile::{ProjectileKind, RACK_FIELDS};
 use ndiv_mod_manager::text;
 
-use super::projectile::number_row;
+use super::projectile::{Models, model_row, number_row};
 use super::{
     POINT_W, Palette, TWO_COLUMNS_FROM, card, game_shown, lock, note, projectile, row_end,
     row_label,
@@ -28,7 +28,7 @@ pub(super) fn cards(
     limits: Option<&Limits>,
     game_version: Option<&str>,
     shoulders: Shoulders,
-    actions: &mut Vec<Action>,
+    models: &mut Models,
 ) {
     let pal = Palette::of(ui);
     if let Some(v) = game_version.filter(|v| game::is_older(v, game::RACK_SINCE)) {
@@ -39,22 +39,28 @@ pub(super) fn cards(
         if let Some(add) = shoulders.add
             && ui.link(text::add_mounts()).clicked()
         {
-            actions.push(add);
+            models.actions.push(add);
         }
     }
     if ui.available_width() < TWO_COLUMNS_FROM {
-        firing_cards(ui, doc, limits);
+        firing_cards(ui, doc, limits, models);
         lock_card(ui, doc, limits);
         return;
     }
     ui.columns(2, |columns| {
-        firing_cards(&mut columns[0], doc, limits);
+        firing_cards(&mut columns[0], doc, limits, models);
         lock_card(&mut columns[1], doc, limits);
     });
 }
 
-fn firing_cards(ui: &mut egui::Ui, doc: &mut Document, limits: Option<&Limits>) {
+fn firing_cards(
+    ui: &mut egui::Ui,
+    doc: &mut Document,
+    limits: Option<&Limits>,
+    models: &mut Models,
+) {
     card(ui, text::rack_card(), |ui| {
+        model_row(ui, doc, ModelSlot::Rack, models);
         for spec in RACK_FIELDS {
             let places = match spec.key {
                 "salvo_gap" => 2,
@@ -66,7 +72,7 @@ fn firing_cards(ui: &mut egui::Ui, doc: &mut Document, limits: Option<&Limits>) 
     });
     // The page names an old game once, above the cards.
     card(ui, text::projectile_card(), |ui| {
-        projectile::rows(ui, doc, limits, None)
+        projectile::rows(ui, doc, limits, None, models)
     });
 }
 
@@ -130,7 +136,14 @@ mod tests {
             let add = Some(Action::AddPatch("m".into(), "f4".into()));
             let shoulders = Shoulders { mounted, add };
             let mut actions = actions.borrow_mut();
-            cards(ui, doc, None, old_game, shoulders, &mut actions);
+            let saved = Document::parse_rack(b"{}").unwrap();
+            let turns = Default::default();
+            let mut models = Models {
+                saved: &saved,
+                turns: &turns,
+                actions: &mut actions,
+            };
+            cards(ui, doc, None, old_game, shoulders, &mut models);
         })
     }
 
@@ -177,6 +190,38 @@ mod tests {
             "{:?}",
             named.collect::<Vec<_>>()
         );
+    }
+
+    #[test]
+    fn a_rack_model_resets_to_the_saved_one_and_a_projectile_model_is_removed() {
+        let saved = r#"{"model":"res://a.tscn","projectile":{"model":"res://p.tscn"}}"#;
+        let changed = r#"{"model":"res://b.tscn","projectile":{"model":"res://q.tscn"}}"#;
+        let doc = Document::parse_rack(changed.as_bytes()).unwrap();
+        let saved = Document::parse_rack(saved.as_bytes()).unwrap();
+        let mut page = Page::new(doc, move |ui, doc| {
+            let turns = Default::default();
+            let mut models = Models {
+                saved: &saved,
+                turns: &turns,
+                actions: &mut Vec::new(),
+            };
+            model_row(ui, doc, ModelSlot::Rack, &mut models);
+        });
+        page.click(text::reset());
+        assert_eq!(page.doc.model(ModelSlot::Rack), Some("res://a.tscn"));
+
+        let doc = Document::parse(changed.as_bytes()).unwrap();
+        let mut page = Page::new(doc, move |ui, doc| {
+            let turns = Default::default();
+            let mut models = Models {
+                saved: &doc.clone(),
+                turns: &turns,
+                actions: &mut Vec::new(),
+            };
+            model_row(ui, doc, ModelSlot::Projectile, &mut models);
+        });
+        page.click(text::reset());
+        assert_eq!(page.doc.model(ModelSlot::Projectile), None);
     }
 
     #[test]

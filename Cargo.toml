@@ -6,6 +6,7 @@ license = "MIT"
 
 [dependencies]
 ab_glyph = "0.2.33"
+base64 = "0.13.1"
 chrono = { version = "0.4.46", default-features = false, features = ["clock"] }
 eframe = "0.38.0"
 epaint_default_fonts = "0.38.0"

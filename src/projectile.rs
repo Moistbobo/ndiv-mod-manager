@@ -161,6 +161,15 @@ pub const FIELDS: &[FieldSpec] = fields! {
     BLOCK "tracer.length" tracer_length tracer_length_help Control::Number(2), "", 0.2 10.0, &ProjectileKind::ALL;
 };
 
+/// The sizes a projectile's model can be drawn at.
+pub const MODEL_SCALE_RANGE: std::ops::RangeInclusive<f64> = 0.05..=10.0;
+
+/// How large a projectile's model is drawn. Its row is beside the model's, so it is not in
+/// `FIELDS`.
+pub const MODEL_SCALE: &[FieldSpec] = fields! {
+    BLOCK "model_scale" model_scale_label model_scale_help Control::Number(2), "", 0.05 10.0, FLYING;
+};
+
 /// A missile launcher's seeker, in the order the card shows it. The kit's ranges for a rack are the
 /// same as for a gun.
 pub const LOCK_FIELDS: &[FieldSpec] = fields! {
@@ -323,6 +332,7 @@ impl Document {
     pub fn set_field_number(&mut self, spec: &FieldSpec, value: f64, limits: Option<&Limits>) {
         let value = match spec.key {
             "speed" => value.min(self.projectile_top_speed(limits)),
+            "model_scale" => value.clamp(*MODEL_SCALE_RANGE.start(), *MODEL_SCALE_RANGE.end()),
             _ => value,
         };
         let places = match spec.control {

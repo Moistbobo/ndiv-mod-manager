@@ -199,6 +199,7 @@ mod tests {
                 count: 3,
                 texture: None,
                 cutoff: 0.0,
+                ..Part::default()
             }],
             ..Model::default()
         }

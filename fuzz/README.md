@@ -11,6 +11,8 @@ part of the root package or the release build (`[workspace] members = []` in `fu
 | `item_json` | `equipment::Document::parse`, then the editor's read accessors and `to_bytes`       |
 | `audio`     | `sound::check` for `.ogg`, `.wav`, and `.mp3`                                       |
 | `override_cfg` | `override_cfg::entries`, and `switched` off and on for the first rows            |
+| `gltf`      | `gltf_pack::pack` with files held in memory, then `model::parse_bytes`              |
+| `tscn`      | `model::parse_bytes`, then `tscn::write`, checking what the scene holds             |
 
 ## Setup
 
@@ -39,7 +41,7 @@ cargo +nightly fuzz run "$target" "fuzz/corpus/$target" -- \
   -max_total_time=20 -max_len=65536 -timeout=10
 ```
 
-Run the same command for `manifest`, `model`, `image`, `item_json`, `audio`, and `override_cfg`. The `fuzz` job
+Run the same command for `manifest`, `model`, `image`, `item_json`, `audio`, `override_cfg`, `gltf`, and `tscn`. The `fuzz` job
 in `.github/workflows/checks.yml` runs this bounded pass on every pull request.
 
 ## Handling a crash
