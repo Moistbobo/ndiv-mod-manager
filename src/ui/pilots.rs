@@ -74,7 +74,7 @@ pub fn page(app: &mut App, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
         .filter(|p| app.pilot_shown.admits(p.state != PilotState::Off))
         .collect();
     let keys: Vec<String> = shown.iter().map(|p| p.name.to_lowercase()).collect();
-    if let Some(on) = selection_bar(ui, &mut app.pilot_selection, &keys, !app.running) {
+    if let Some(on) = selection_bar(ui, &mut app.pilot_selection, &keys, &keys, !app.running) {
         let names = shown
             .iter()
             .filter(|p| app.pilot_selection.contains(&p.name.to_lowercase()))

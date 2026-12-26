@@ -177,7 +177,7 @@ fn panel(ui: &mut egui::Ui, actions: &mut Vec<Action>, running: bool, p: &mut Pa
         .filter(|l| p.shown.admits(l.state != FileState::Off))
         .collect();
     let keys: Vec<String> = shown.iter().map(|l| l.key()).collect();
-    if let Some(on) = selection_bar(ui, p.selection, &keys, !running) {
+    if let Some(on) = selection_bar(ui, p.selection, &keys, &keys, !running) {
         let chosen = keys.iter().filter(|key| p.selection.contains(key));
         actions.push(Action::SetFiles(p.kind, chosen.cloned().collect(), on));
     }

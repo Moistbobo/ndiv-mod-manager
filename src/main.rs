@@ -1026,13 +1026,18 @@ impl App {
 
     /// A collection in `ids` takes its members with it.
     fn set_mods(&mut self, ids: Vec<String>, on: bool) {
-        let members: BTreeSet<String> = ids
+        let members = ids
             .iter()
             .filter_map(|id| self.collections.get(id))
             .flatten()
-            .filter(|member| !ids.contains(member))
             .cloned()
             .collect();
+        self.set_selected(ids, members, on);
+    }
+
+    /// Ticks or unticks `ids`, and `members` along with them as a collection's row does.
+    fn set_selected(&mut self, ids: Vec<String>, mut members: BTreeSet<String>, on: bool) {
+        members.retain(|member| !ids.contains(member));
         let ticked = self
             .session
             .lock()
@@ -1550,6 +1555,7 @@ impl App {
         self.follow_outside_changes(ctx);
         match action {
             Action::SetMods(ids, on) => self.set_mods(ids, on),
+            Action::SetSelected(ids, members, on) => self.set_selected(ids, members, on),
             Action::ConfirmPackage => self.confirm_package(),
             Action::CancelPackage => self.cancel_package(),
             Action::SelectProfile(name) => self.select_profile(&name),

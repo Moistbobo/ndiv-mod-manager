@@ -81,7 +81,10 @@ change the **Mods folder**. Otherwise mods are kept in `store\` beside the exe.
   big package, is shown as one row with its members folded under it. The triangle unfolds it. Its
   tick turns all of them on or off, and shows a dash while only some are on. Unticking it keeps the
   members that another ticked mod needs. There is one level only, and a mod that two collections
-  need stays on its own row.
+  need stays on its own row. When the filter or the switch hides some members of an unfolded
+  collection, the row's tick still changes the whole package. **Select All** takes the collection's
+  own row only if it matches too, and **Enable** / **Disable** do not add the hidden members to it.
+  What a selected mod needs, or what needs it, still follows it as above.
 - **Package folders.** Drop a folder that is not a mod but holds mods, such as an extracted package,
   to add them all. The manager looks for mod folders and zips in that folder and in its `mods`
   folder, and asks before adding them. It does not install scripts or an `override.cfg` that come

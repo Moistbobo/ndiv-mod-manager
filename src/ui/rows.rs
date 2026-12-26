@@ -25,6 +25,12 @@ pub enum Kind<'a> {
         open: bool,
         /// The members' ids while it is folded.
         folded: Vec<&'a str>,
+        /// The members a selected row takes with it: all of them, or none while it is open with
+        /// some hidden, so that nothing unseen is acted on.
+        stands_for: Vec<&'a str>,
+        /// The entry itself does not pass, and is here only to head the members that do. Select
+        /// All passes it by.
+        heading: bool,
     },
     Member,
 }
@@ -69,15 +75,15 @@ pub fn lines<'a>(
             .filter(|member| entry_matches || matches(&member.manifest))
             .collect();
         let shown: Vec<&StoreMod> = found.iter().copied().filter(|m| passes(m)).collect();
-        if !(entry_matches && passes(m)) && shown.is_empty() {
+        let entry_passes = entry_matches && passes(m);
+        if !entry_passes && shown.is_empty() {
             continue;
         }
         let open = unfolded.contains(id) || (!entry_matches && !found.is_empty());
-        let folded = if open {
-            Vec::new()
-        } else {
-            members.iter().map(|m| m.manifest.id.as_str()).collect()
-        };
+        let all: Vec<&str> = members.iter().map(|m| m.manifest.id.as_str()).collect();
+        let some_hidden = open && shown.len() < members.len();
+        let folded = if open { Vec::new() } else { all.clone() };
+        let stands_for = if some_hidden { Vec::new() } else { all };
         let kind = Kind::Collection {
             number,
             ticks: collection::ticks(id, ids, enabled),
@@ -85,6 +91,8 @@ pub fn lines<'a>(
             total: ids.len(),
             open,
             folded,
+            stands_for,
+            heading: some_hidden && !entry_passes,
         };
         lines.push(Line { m, kind });
         if open {

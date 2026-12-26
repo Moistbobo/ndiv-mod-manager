@@ -53,8 +53,10 @@ use widgets::{
 pub use ndiv_mod_manager::render::SheetKey;
 
 pub enum Action {
-    /// Mod ids to tick or untick.
+    /// Mod ids to tick or untick. A collection takes all its members.
     SetMods(Vec<String>, bool),
+    /// The same for the selected rows: their mods, and the members those rows stand for.
+    SetSelected(Vec<String>, BTreeSet<String>, bool),
     /// The answers to the dialog about a dropped package folder.
     ConfirmPackage,
     CancelPackage,
@@ -1121,11 +1123,13 @@ fn row_menu(
 }
 
 /// Select All, Deselect All, and Enable or Disable for the selected rows. `shown` is the rows on
-/// screen. Returns the choice of Enable (true) or Disable.
+/// screen, and `all` those of them that Select All takes. Returns the choice of Enable (true) or
+/// Disable.
 fn selection_bar(
     ui: &mut egui::Ui,
     selection: &mut Selection,
     shown: &[String],
+    all: &[String],
     can_switch: bool,
 ) -> Option<bool> {
     let pal = Palette::of(ui);
@@ -1146,7 +1150,7 @@ fn selection_bar(
                     .add_enabled(!shown.is_empty(), egui::Button::new(text::select_all()))
                     .clicked()
                 {
-                    selection.all(shown);
+                    selection.all(all);
                 }
                 if ui
                     .add_enabled(
@@ -1316,13 +1320,24 @@ fn mod_list(app: &mut App, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
         |on| app.mod_shown.admits(on),
     );
     let keys: Vec<String> = shown.iter().map(|l| l.m.entry_name()).collect();
-    if let Some(on) = selection_bar(ui, &mut app.mod_selection, &keys, true) {
-        let ids = shown
-            .iter()
-            .filter(|l| app.mod_selection.contains(&l.m.entry_name()))
-            .map(|l| l.m.manifest.id.clone())
-            .collect();
-        actions.push(Action::SetMods(ids, on));
+    let matching: Vec<String> = shown
+        .iter()
+        .filter(|l| !matches!(l.kind, rows::Kind::Collection { heading: true, .. }))
+        .map(|l| l.m.entry_name())
+        .collect();
+    if let Some(on) = selection_bar(ui, &mut app.mod_selection, &keys, &matching, true) {
+        let mut ids = Vec::new();
+        let mut members = BTreeSet::new();
+        for line in &shown {
+            if !app.mod_selection.contains(&line.m.entry_name()) {
+                continue;
+            }
+            ids.push(line.m.manifest.id.clone());
+            if let rows::Kind::Collection { stands_for, .. } = &line.kind {
+                members.extend(stands_for.iter().map(|id| id.to_string()));
+            }
+        }
+        actions.push(Action::SetSelected(ids, members, on));
     }
     column_titles(ui, |head| {
         let cols = Columns::new(head);
@@ -1403,6 +1418,7 @@ fn mod_list(app: &mut App, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
                         total,
                         open,
                         folded,
+                        ..
                     } => {
                         ids.extend(folded);
                         (Some(number), Some(*ticks), Some((*on, *total, *open)))
@@ -1893,7 +1909,8 @@ impl App {
 #[cfg(test)]
 mod tests {
     use super::{
-        Action, App, FilterField, INDENT, Palette, mod_list, package_dialog, rival_tint, text,
+        Action, App, FilterField, INDENT, Palette, Shown, mod_list, package_dialog, rival_tint,
+        text,
     };
     use eframe::egui::{
         self, Event, Modifiers, PointerButton, Pos2, RawInput, Rect, epaint::Shape, pos2, vec2,
@@ -2204,6 +2221,105 @@ mod tests {
         let at = pos2(painted.tick_x("Pack"), row);
         let actions = screen.click(at);
         assert!(matches!(&actions[..], [Action::SetMods(ids, true)] if ids[..] == ["pack"]));
+    }
+
+    impl Screen {
+        /// Clicks `text` and does what the click asks for.
+        fn press(&mut self, text: &str) {
+            let at = self.frame(Vec::new()).at(text).center();
+            let ctx = self.ctx.clone();
+            for action in self.click(at) {
+                self.app.act(action, &ctx);
+            }
+        }
+
+        fn tick(&mut self, ids: &[&str]) {
+            let profiles = self.app.session.profiles.as_mut().unwrap();
+            for id in ["pack", "a", "b", "lone"] {
+                profiles.set(id, ids.contains(&id));
+            }
+        }
+
+        fn ticked(&self) -> Vec<&str> {
+            let enabled = self.app.session.enabled();
+            enabled.iter().map(String::as_str).collect()
+        }
+
+        /// Select All, then the bar's `button`, with `ticked` on beforehand.
+        fn bulk(&mut self, ticked: &[&str], button: &str) -> Vec<&str> {
+            self.tick(ticked);
+            self.app.mod_selection.clear();
+            self.press(text::select_all());
+            self.press(button);
+            self.ticked()
+        }
+    }
+
+    const EVERY: [&str; 4] = ["a", "b", "lone", "pack"];
+
+    #[test]
+    fn a_bulk_action_under_the_filter_leaves_hidden_members_alone() {
+        let tmp = tempfile::tempdir().unwrap();
+        let mut screen = Screen::new(tmp.path());
+        screen.app.filter = "pack a".into();
+        // The entry needs `a`, so it goes off with it.
+        assert_eq!(screen.bulk(&EVERY, text::disable()), ["b", "lone"]);
+        assert_eq!(screen.bulk(&[], text::enable()), ["a"]);
+    }
+
+    #[test]
+    fn a_bulk_action_under_the_switch_leaves_hidden_members_alone() {
+        let tmp = tempfile::tempdir().unwrap();
+        let mut screen = Screen::new(tmp.path());
+        screen.fold();
+        screen.app.mod_shown = Shown::Disabled;
+        // `a` is ticked and hidden. The entry and `b` are on screen.
+        assert_eq!(screen.bulk(&["a", "lone"], text::disable()), ["a", "lone"]);
+        assert_eq!(screen.bulk(&["a", "lone"], text::enable()), EVERY);
+        screen.app.mod_shown = Shown::Enabled;
+        // Only `b` is ticked. The entry is its heading, and `a` is off and hidden.
+        assert_eq!(screen.bulk(&["b"], text::disable()), [""; 0]);
+        assert_eq!(screen.bulk(&["b"], text::enable()), ["b"]);
+    }
+
+    #[test]
+    fn a_row_that_shows_or_folds_all_its_members_acts_on_the_package() {
+        let tmp = tempfile::tempdir().unwrap();
+        let mut screen = Screen::new(tmp.path());
+        assert_eq!(screen.bulk(&EVERY, text::disable()), [""; 0]);
+        assert_eq!(screen.bulk(&[], text::enable()), EVERY);
+        // The entry's row alone, with every member under it.
+        screen.fold();
+        screen.tick(&EVERY);
+        screen.press("Pack");
+        screen.press(text::disable());
+        assert_eq!(screen.ticked(), ["lone"]);
+    }
+
+    #[test]
+    fn a_context_entry_selected_by_hand_takes_no_hidden_member() {
+        let tmp = tempfile::tempdir().unwrap();
+        let mut screen = Screen::new(tmp.path());
+        screen.app.filter = "pack a".into();
+        screen.tick(&EVERY);
+        screen.press("Pack");
+        screen.press(text::disable());
+        assert_eq!(screen.ticked(), ["a", "b", "lone"]);
+    }
+
+    #[test]
+    fn the_tick_of_a_filtered_collection_still_takes_the_package() {
+        let tmp = tempfile::tempdir().unwrap();
+        let mut screen = Screen::new(tmp.path());
+        screen.app.filter = "pack a".into();
+        screen.tick(&EVERY);
+        let painted = screen.frame(Vec::new());
+        let at = pos2(painted.tick_x("Pack"), painted.at("Pack").center().y);
+        let ctx = screen.ctx.clone();
+        for action in screen.click(at) {
+            screen.app.act(action, &ctx);
+        }
+        assert_eq!(screen.ticked(), ["lone"]);
     }
 
     #[test]
