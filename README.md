@@ -72,11 +72,19 @@ change the **Mods folder**. Otherwise mods are kept in `store\` beside the exe.
 - **Mods that need other mods.** From game version 0.7.10 a mod can list the mods it needs
   (`requires` in `mod.json`). Ticking it also ticks those, and unticking a mod also unticks the ones
   that need it. **NEEDS A MOD** marks a ticked mod the game will skip; hover over it to see why.
-- **Mods using `override.cfg`.** If `override.cfg` beside the game loads a script from outside the
-  game's `mods` folder, the Mods tab shows a caution that those mods aren't covered by the manager
-  or the modding kit. Its button steps through **I understand**, **Really???**, **Truly???**, and
-  **OK!!!!**; the last click hides the caution for that game folder. Nothing is changed and Launch
-  isn't blocked.
+- **Mods using `override.cfg`.** When `override.cfg` beside the game loads scripts from outside the
+  game's `mods` folder, **SCRIPT MODS** on the Mods tab lists each one with its path. Untick one to
+  stop it loading from the next game start. Ticking it asks first, because a script can do anything
+  your Windows account can. To switch a script off, the manager puts `;ndivmm-off ` in front of its
+  lines, and takes only that away to switch it on. A line you commented out yourself is not listed.
+  Boxes work only when every line of the file is blank, a `;` comment, a `[section]`, or a plain
+  `key=value` whose value is a number, `true`, `false`, `null` or a `"..."` string with no `\` in it.
+  A multi-line value such as an input map, a byte order mark, or a setting that makes the game load
+  a second file greys every box: the scripts are listed but must be switched by hand. A script
+  whose name also has a line that loads from `mods` or sets nothing is greyed on its own.
+  **CHANGED** marks a script whose `.gd` files differ from when you last allowed them; click it to
+  allow them again. Launch isn't blocked. The manager doesn't check, install or update these
+  scripts.
 - **New builds.** When a ticked mod is rebuilt, the manager links the new build. If the game is
   running, it waits until the game closes.
 - **Refresh** reads your folders again. It changes no links.

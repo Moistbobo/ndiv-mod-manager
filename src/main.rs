@@ -18,7 +18,7 @@ use ndiv_mod_manager::limits::Limits;
 use ndiv_mod_manager::link::LinkKind;
 use ndiv_mod_manager::manifest::ModManifest;
 use ndiv_mod_manager::model::Source;
-use ndiv_mod_manager::notice;
+use ndiv_mod_manager::override_cfg::{self, Entry};
 use ndiv_mod_manager::pilots::{Pilot, PilotState, Pilots};
 use ndiv_mod_manager::profiles::Profiles;
 use ndiv_mod_manager::replacement;
@@ -78,6 +78,42 @@ enum ItemWrite {
 enum Confirm {
     Restore,
     Overwrite,
+}
+
+/// The scripts `override.cfg` loads from outside `mods/`, as last read.
+#[derive(Default)]
+struct Scripts {
+    /// The file the rows were read from. A switch is written only over these bytes.
+    bytes: Vec<u8>,
+    rows: Vec<ScriptRow>,
+}
+
+struct ScriptRow {
+    entry: Entry,
+    badge: Badge,
+    /// Of the script files as they are now; `None` when they can't be read.
+    hash: Option<String>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Badge {
+    RunsCode,
+    Off,
+    /// The script files differ from when the player last allowed them.
+    Changed,
+    Missing,
+}
+
+/// The question before a script is allowed to run.
+struct PendingScript {
+    game_dir: PathBuf,
+    name: String,
+    label: String,
+    path: String,
+    bytes: Vec<u8>,
+    hash: Option<String>,
+    /// False to allow changed files of a script that is already on.
+    turn_on: bool,
 }
 
 /// The folder picker, opened in `current`. A folder that no longer exists is ignored.
@@ -217,12 +253,9 @@ struct App {
     /// Presses on the version text since the settings were opened. At `UNLOCK_PRESSES` the dialog
     /// that enables the Mod Editor is open.
     version_presses: u8,
-    /// Whether files in the game folder load outside the MODS list, such as an `override.cfg`
-    /// autoload. The Mods tab then shows a caution; nothing is changed.
-    external_install_notice: bool,
-    /// Which button wording the notice shows: 0 "I understand", 1 "Really???", 2 "Truly???",
-    /// 3 "OK!!!!". Clicking it at 3 dismisses the notice for this game folder.
-    external_install_step: u8,
+    scripts: Scripts,
+    /// Set while the dialog that allows a script is open.
+    pending_script: Option<PendingScript>,
     /// What the journal says is linked into the game's mods folder.
     deployed: Vec<(String, LinkKind)>,
 }
@@ -331,8 +364,8 @@ impl App {
             limits: None,
             settings_open: false,
             version_presses: 0,
-            external_install_notice: false,
-            external_install_step: 0,
+            scripts: Scripts::default(),
+            pending_script: None,
             deployed: Vec::new(),
         };
         app.read_game_version();
@@ -571,7 +604,7 @@ impl App {
         self.refresh_unmet();
         self.refresh_pilots();
         self.refresh_user_files();
-        self.check_external_install_notice();
+        self.refresh_scripts();
         self.sync_editor();
     }
 
@@ -615,22 +648,152 @@ impl App {
             .collect()
     }
 
-    /// Reads `override.cfg` beside the game, if there is one. Nothing is changed. A notice that
-    /// was acknowledged for this game folder stays hidden.
-    fn check_external_install_notice(&mut self) {
-        let show = self
+    /// Reads `override.cfg` beside the game and the scripts it loads. A script that is on and
+    /// was never seen for this game folder already runs, so its files are recorded unasked.
+    fn refresh_scripts(&mut self) {
+        let config = &self.config;
+        let Some(game_dir) = config.game_dir.clone().filter(|d| game::is_game_dir(d)) else {
+            self.scripts = Scripts::default();
+            return;
+        };
+        let bytes = override_cfg::read(&game_dir).unwrap_or_else(|e| {
+            if e.kind() != std::io::ErrorKind::NotFound {
+                log::warn!("{}: {e}", override_cfg::OVERRIDE_FILE);
+            }
+            Vec::new()
+        });
+        let settings = game::settings_file();
+        let user_dir = settings.as_deref().and_then(Path::parent);
+        let allowed = config.script_hashes.get(&game_dir);
+        let mut first_seen = Vec::new();
+        let mut prints = override_cfg::Fingerprinter::new(&game_dir, user_dir);
+        let rows = override_cfg::entries(&bytes)
+            .into_iter()
+            .map(|entry| {
+                let print = prints.of(&entry.targets);
+                let seen = allowed.and_then(|a| a.get(&entry.name));
+                let badge = match &print {
+                    _ if !entry.on => Badge::Off,
+                    Some(p) if p.missing => Badge::Missing,
+                    Some(p) if seen.is_some_and(|hash| *hash != p.hash) => Badge::Changed,
+                    _ => Badge::RunsCode,
+                };
+                let hash = print.map(|p| p.hash);
+                if entry.on
+                    && seen.is_none()
+                    && let Some(hash) = &hash
+                {
+                    first_seen.push((entry.name.clone(), hash.clone()));
+                }
+                ScriptRow { entry, badge, hash }
+            })
+            .collect();
+        self.scripts = Scripts { bytes, rows };
+        // A config.json that could not be read is not written over unasked.
+        if first_seen.is_empty() || !self.config_read {
+            return;
+        }
+        let allowed = self.config.script_hashes.entry(game_dir).or_default();
+        for (name, hash) in first_seen {
+            allowed.entry(name).or_insert(hash);
+        }
+        if let Err(e) = config::save(&self.paths.config, &self.config) {
+            log::warn!("script hashes: {e}");
+        }
+    }
+
+    /// A script's box. Off is written at once; on only asks.
+    fn toggle_script(&mut self, name: &str) {
+        self.errors.clear();
+        if self.game_running() {
+            self.fail(text::running_no_script_change());
+            return self.refresh_scripts();
+        }
+        let now = self
             .config
             .game_dir
             .as_deref()
-            .filter(|d| game::is_game_dir(d))
-            .is_some_and(|d| {
-                self.config.external_install_acknowledged_for.as_deref() != Some(d)
-                    && notice::external_install_notice(d)
-            });
-        if !show {
-            self.external_install_step = 0;
+            .and_then(|dir| override_cfg::read(dir).ok());
+        if now.as_ref() != Some(&self.scripts.bytes) {
+            self.fail(text::override_changed());
+            return self.refresh_scripts();
         }
-        self.external_install_notice = show;
+        let Some(row) = self.scripts.rows.iter().find(|r| r.entry.name == name) else {
+            return;
+        };
+        if !row.entry.switchable {
+            return;
+        }
+        if !row.entry.on {
+            return self.ask_script(name, true);
+        }
+        let written = self.switch_script(&self.scripts.bytes, name, false);
+        if let Err(e) = written {
+            self.fail(e);
+        }
+        self.refresh_scripts();
+    }
+
+    fn ask_script(&mut self, name: &str, turn_on: bool) {
+        let Some(game_dir) = self.config.game_dir.clone() else {
+            return;
+        };
+        self.pending_script = self
+            .scripts
+            .rows
+            .iter()
+            .find(|r| r.entry.name == name)
+            .map(|row| PendingScript {
+                game_dir,
+                name: name.to_owned(),
+                label: row.entry.name.clone(),
+                path: row.entry.targets.last().cloned().unwrap_or_default(),
+                bytes: self.scripts.bytes.clone(),
+                hash: row.hash.clone(),
+                turn_on,
+            });
+    }
+
+    /// The player allowed the script the dialog asked about.
+    fn confirm_script(&mut self) {
+        let Some(asked) = self.pending_script.take() else {
+            return;
+        };
+        self.errors.clear();
+        if self.config.game_dir.as_ref() != Some(&asked.game_dir) {
+            return;
+        }
+        if asked.turn_on {
+            // Against the bytes the dialog was opened on, however often the list was read since.
+            let written = self.switch_script(&asked.bytes, &asked.name, true);
+            if let Err(e) = written {
+                self.fail(e);
+                return self.refresh_scripts();
+            }
+        }
+        let allowed = self.config.script_hashes.entry(asked.game_dir).or_default();
+        match asked.hash {
+            Some(hash) => allowed.insert(asked.name, hash),
+            None => allowed.remove(&asked.name),
+        };
+        self.save_config();
+        self.refresh_scripts();
+    }
+
+    /// Switches an `override.cfg` script on or off, if the file still holds `seen`.
+    fn switch_script(&self, seen: &[u8], name: &str, on: bool) -> ndiv_mod_manager::Result<()> {
+        if self.game_running() {
+            return Err(ndiv_mod_manager::Error::GameRunning(
+                text::running_no_script_change(),
+            ));
+        }
+        let game_dir = self.config.game_dir.as_deref();
+        let game_dir = game_dir.ok_or(ndiv_mod_manager::Error::GameNotFound)?;
+        override_cfg::replace(
+            &game_dir.join(override_cfg::OVERRIDE_FILE),
+            seen,
+            &override_cfg::switched(seen, name, on),
+        )
     }
 
     /// Dates the mods, pilots, translations and songs seen for the first time.
@@ -668,7 +831,7 @@ impl App {
             self.config.game_dir = game::detect_game_dir(&self.exe_dir);
         }
         if self.config.game_dir != previous_game_dir {
-            self.external_install_step = 0;
+            self.pending_script = None;
         }
         self.read_game_version();
         self.running = self.game_running();
@@ -970,6 +1133,7 @@ impl App {
             && self.pending_delete.is_none()
             && self.pending_confirm.is_none()
             && !self.pending_launch
+            && self.pending_script.is_none()
             && self.profile_dialog.is_none()
             && self.new_mod.is_none()
             && self.editor.replace.dialog.is_none()
@@ -1951,16 +2115,10 @@ impl App {
                 self.refresh();
             }
             Action::DismissErrors => self.errors.clear(),
-            Action::ExternalInstallNext => {
-                if self.external_install_step < 3 {
-                    self.external_install_step += 1;
-                } else if let Some(dir) = self.config.game_dir.clone() {
-                    self.config.external_install_acknowledged_for = Some(dir);
-                    self.save_config();
-                    self.external_install_notice = false;
-                    self.external_install_step = 0;
-                }
-            }
+            Action::ToggleScript(name) => self.toggle_script(&name),
+            Action::ReallowScript(name) => self.ask_script(&name, false),
+            Action::ConfirmScript => self.confirm_script(),
+            Action::CancelScript => self.pending_script = None,
             Action::OpenSettings => self.settings_open = true,
             Action::CloseSettings => {
                 self.settings_open = false;
@@ -2002,7 +2160,7 @@ impl App {
         };
         if game::is_game_dir(&dir) {
             self.config.game_dir = Some(dir);
-            self.external_install_step = 0;
+            self.pending_script = None;
             self.save_config();
             self.recover();
             self.restore_links();
@@ -2010,7 +2168,7 @@ impl App {
             self.refresh_deployed();
             self.refresh_pilots();
             self.refresh_user_files();
-            self.check_external_install_notice();
+            self.refresh_scripts();
         } else {
             self.fail(text::exe_not_there(game::EXE_NAME));
         }
@@ -2133,6 +2291,7 @@ impl eframe::App for App {
             self.try_auto_sync();
             self.refresh_pilots();
             self.refresh_user_files();
+            self.refresh_scripts();
         }
         ui.request_repaint_after(WAIT_POLL);
 
@@ -2476,5 +2635,154 @@ mod tests {
         app.restore_links();
         assert_eq!(in_new(dir), (true, true), "{:?}", app.errors);
         assert_eq!(app.config.linked_game_dir, Some(dir.join("new")));
+    }
+
+    const TWO_SCRIPTS: &str =
+        "; mine\r\n[autoload]\r\nOne=\"res://one/one.gd\"\r\nTwo=\"*res://two/two.gd\" ; note\r\n";
+
+    fn app_with_scripts(dir: &Path) -> (App, PathBuf) {
+        let game = dir.join("game");
+        write(&game.join("override.cfg"), TWO_SCRIPTS.as_bytes());
+        write(&game.join("one/one.gd"), b"one");
+        write(&game.join("two/two.gd"), b"two");
+        (app_with_mods(dir, &[]), game.join("override.cfg"))
+    }
+
+    fn read(path: &Path) -> String {
+        std::fs::read_to_string(path).unwrap()
+    }
+
+    fn badges(app: &App) -> Vec<(&str, Badge)> {
+        app.scripts
+            .rows
+            .iter()
+            .map(|r| (r.entry.name.as_str(), r.badge))
+            .collect()
+    }
+
+    fn do_all(app: &mut App, actions: impl IntoIterator<Item = Action>) {
+        let ctx = egui::Context::default();
+        for action in actions {
+            app.act(action, &ctx);
+        }
+    }
+
+    fn toggle(name: &str) -> Action {
+        Action::ToggleScript(name.to_owned())
+    }
+
+    #[test]
+    fn off_is_written_at_once_and_on_waits_for_the_answer() {
+        let tmp = tempfile::tempdir().unwrap();
+        let (mut app, cfg) = app_with_scripts(tmp.path());
+        assert_eq!(
+            badges(&app),
+            [("One", Badge::RunsCode), ("Two", Badge::RunsCode)]
+        );
+
+        do_all(&mut app, [toggle("One")]);
+        let off = TWO_SCRIPTS.replace("One=", ";ndivmm-off One=");
+        assert_eq!(read(&cfg), off);
+        assert_eq!(badges(&app)[0], ("One", Badge::Off));
+
+        do_all(&mut app, [toggle("One")]);
+        assert!(app.pending_script.is_some());
+        assert_eq!(read(&cfg), off);
+        do_all(&mut app, [Action::CancelScript]);
+        assert!(app.pending_script.is_none());
+        assert_eq!(read(&cfg), off);
+
+        do_all(&mut app, [toggle("One"), Action::ConfirmScript]);
+        assert_eq!(read(&cfg), TWO_SCRIPTS);
+        assert!(app.errors.is_empty(), "{:?}", app.errors);
+    }
+
+    #[test]
+    fn a_file_changed_since_it_was_read_is_not_written() {
+        let tmp = tempfile::tempdir().unwrap();
+        let (mut app, cfg) = app_with_scripts(tmp.path());
+        let edited = format!("{TWO_SCRIPTS}; by hand\r\n");
+        std::fs::write(&cfg, &edited).unwrap();
+        do_all(&mut app, [toggle("One")]);
+        assert_eq!(read(&cfg), edited);
+        assert_eq!(app.errors, [text::override_changed()]);
+        assert_eq!(app.scripts.bytes, edited.as_bytes());
+
+        do_all(&mut app, [toggle("One"), toggle("One")]);
+        assert!(app.pending_script.is_some());
+        let off = read(&cfg);
+        let edited = format!("{off}; again\r\n");
+        std::fs::write(&cfg, &edited).unwrap();
+        // The poll reads the list again while the question is open.
+        app.refresh_scripts();
+        do_all(&mut app, [Action::ConfirmScript]);
+        assert_eq!(read(&cfg), edited);
+        assert_eq!(app.errors, [text::override_changed()]);
+    }
+
+    #[test]
+    fn nothing_is_written_while_the_game_runs() {
+        let tmp = tempfile::tempdir().unwrap();
+        let (mut app, cfg) = app_with_scripts(tmp.path());
+        do_all(&mut app, [toggle("Two"), toggle("Two")]);
+        let before = read(&cfg);
+        let exe = tmp.path().join("game/NDIV.exe");
+        std::fs::copy(r"C:\Windows\System32\PING.EXE", &exe).unwrap();
+        let mut game = std::process::Command::new(&exe)
+            .args(["-n", "60", "127.0.0.1"])
+            .stdout(std::process::Stdio::null())
+            .spawn()
+            .unwrap();
+        let running = app.game_running();
+        do_all(&mut app, [Action::ConfirmScript]);
+        let confirmed = (read(&cfg), app.errors.clone());
+        do_all(&mut app, [toggle("One")]);
+        let toggled = (read(&cfg), app.errors.clone());
+        game.kill().unwrap();
+        game.wait().unwrap();
+        assert!(running);
+        let refused = vec![text::running_no_script_change().to_owned()];
+        assert_eq!(confirmed, (before.clone(), refused.clone()));
+        assert_eq!(toggled, (before, refused));
+    }
+
+    #[test]
+    fn changed_scripts_are_marked_until_allowed_again() {
+        let tmp = tempfile::tempdir().unwrap();
+        let (mut app, cfg) = app_with_scripts(tmp.path());
+        let game = tmp.path().join("game");
+        // Seen for the first time, so recorded without a question.
+        let saved = config::load::<Config>(&app.paths.config).unwrap();
+        assert_eq!(saved.script_hashes[&game].len(), 2);
+
+        write(&game.join("one/lib/extra.gd"), b"new");
+        app.refresh();
+        assert_eq!(
+            badges(&app),
+            [("One", Badge::Changed), ("Two", Badge::RunsCode)]
+        );
+        do_all(&mut app, [Action::ReallowScript("One".to_owned())]);
+        assert_eq!(badges(&app)[0], ("One", Badge::Changed));
+        do_all(&mut app, [Action::ConfirmScript]);
+        assert_eq!(badges(&app)[0], ("One", Badge::RunsCode));
+        assert_eq!(read(&cfg), TWO_SCRIPTS);
+
+        std::fs::remove_file(game.join("two/two.gd")).unwrap();
+        app.refresh();
+        assert_eq!(badges(&app)[1], ("Two", Badge::Missing));
+    }
+
+    #[test]
+    fn hashes_are_kept_for_each_game_folder() {
+        let tmp = tempfile::tempdir().unwrap();
+        let (mut app, _) = app_with_scripts(tmp.path());
+        let other = tmp.path().join("other");
+        write(&other.join("NDIV.exe"), b"");
+        write(&other.join("override.cfg"), TWO_SCRIPTS.as_bytes());
+        write(&other.join("one/one.gd"), b"different");
+        app.config.game_dir = Some(other.clone());
+        app.refresh();
+        assert_eq!(badges(&app)[0], ("One", Badge::RunsCode));
+        assert_eq!(app.config.script_hashes.len(), 2);
     }
 }
