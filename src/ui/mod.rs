@@ -62,7 +62,8 @@ pub enum Action {
     CancelProfile,
     ShowTab(Tab),
     /// The Multiplayer page's list, as text.
-    CopyMultiplayerList(String),
+    /// Text for the clipboard, and the message that says it was copied.
+    CopyText(String, &'static str),
     Refresh,
     PickGameDir,
     PickModsSource,

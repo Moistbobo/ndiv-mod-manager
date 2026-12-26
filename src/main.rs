@@ -1966,9 +1966,9 @@ impl App {
                     self.multiplayer.forget();
                 }
             }
-            Action::CopyMultiplayerList(list) => {
-                ctx.copy_text(list);
-                self.note(text::mp_copied().into());
+            Action::CopyText(copied, message) => {
+                ctx.copy_text(copied);
+                self.note(message.into());
             }
             Action::Refresh => self.refresh_all(),
             Action::PickGameDir => self.pick_game_dir(),

@@ -219,7 +219,7 @@ pub fn page(app: &mut App, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
                         warning(ui, line);
                     }
                     match &rows {
-                        Some(rows) => differences(ui, snapshot, rows),
+                        Some(rows) => recommended(ui, snapshot, rows, actions),
                         None => own_mods(ui, snapshot),
                     }
                     ui.label(RichText::new(text::mp_tick_hint()).color(pal.dim));
@@ -254,7 +254,7 @@ fn buttons(
 ) {
     ui.horizontal(|ui| {
         if widgets::primary_button(ui, text::mp_copy(), true).clicked() {
-            actions.push(Action::CopyMultiplayerList(mine.to_text()));
+            actions.push(Action::CopyText(mine.to_text(), text::mp_copied()));
         }
         let label = if *comparing {
             text::mp_stop()
@@ -352,22 +352,6 @@ fn differences(ui: &mut egui::Ui, snapshot: &Snapshot, rows: &[Row]) {
             }
             ui.end_row();
             for row in rows {
-                let off = snapshot
-                    .mods
-                    .iter()
-                    .any(|m| m.installed.entry.id == row.id && !m.enabled);
-                let theirs = row.theirs.as_deref().unwrap_or_default();
-                let to_do = match row.difference {
-                    Difference::Same => String::new(),
-                    Difference::OtherVersion if row.yours.as_deref() == Some(theirs) => {
-                        text::mp_get_their_copy().into()
-                    }
-                    Difference::OtherVersion => text::mp_get_version(theirs),
-                    Difference::Needed => text::mp_get_file().into(),
-                    Difference::TurnOn if off => text::mp_tick_it().into(),
-                    Difference::TurnOn => text::mp_see_warnings().into(),
-                    Difference::OnlyYours => text::mp_send_or_untick().into(),
-                };
                 let (badge, color) = match row.difference {
                     Difference::Same => (text::mp_same(), pal.accent),
                     _ => (text::mp_mismatch(), pal.warn),
@@ -378,10 +362,50 @@ fn differences(ui: &mut egui::Ui, snapshot: &Snapshot, rows: &[Row]) {
                 let theirs = row.theirs.as_deref().unwrap_or(text::mp_not_listed());
                 ui.label(RichText::new(theirs).color(pal.dim));
                 ui.label(RichText::new(badge).color(color).strong());
-                ui.label(to_do);
+                ui.label(to_do(snapshot, row));
                 ui.end_row();
             }
         });
+}
+
+/// Empty when the mod already matches.
+fn to_do(snapshot: &Snapshot, row: &Row) -> String {
+    let off = snapshot
+        .mods
+        .iter()
+        .any(|m| m.installed.entry.id == row.id && !m.enabled);
+    match row.difference {
+        Difference::Same => String::new(),
+        Difference::OtherVersion if row.yours == row.theirs => text::mp_get_their_copy().into(),
+        Difference::OtherVersion => text::mp_get_version(row.theirs.as_deref().unwrap_or_default()),
+        Difference::Needed => text::mp_get_file().into(),
+        Difference::TurnOn if off => text::mp_tick_it().into(),
+        Difference::TurnOn => text::mp_see_warnings().into(),
+        Difference::OnlyYours => text::mp_send_or_untick().into(),
+    }
+}
+
+/// The recommended actions as text to paste into a chat or a note.
+fn actions_text(snapshot: &Snapshot, rows: &[Row]) -> String {
+    let mut out = format!("{}\n", text::mp_actions());
+    for row in rows.iter().filter(|r| r.difference != Difference::Same) {
+        out += &format!("- {}: {}\n", row.name, to_do(snapshot, row));
+    }
+    out + text::mp_no_guarantee() + "\n"
+}
+
+fn recommended(ui: &mut egui::Ui, snapshot: &Snapshot, rows: &[Row], actions: &mut Vec<Action>) {
+    widgets::section_header(ui, text::mp_actions(), "");
+    if rows.iter().any(|r| r.difference != Difference::Same)
+        && ui.button(text::mp_copy_actions()).clicked()
+    {
+        actions.push(Action::CopyText(
+            actions_text(snapshot, rows),
+            text::mp_actions_copied(),
+        ));
+    }
+    differences(ui, snapshot, rows);
+    warning(ui, text::mp_no_guarantee());
 }
 
 #[cfg(test)]
@@ -490,6 +514,9 @@ mod tests {
         let page = drawn(&mut app);
         for line in [
             text::mp_differences(2),
+            text::mp_actions().into(),
+            text::mp_copy_actions().into(),
+            text::mp_no_guarantee().into(),
             "Shield rework".into(),
             text::mp_mismatch().into(),
             text::mp_send_or_untick().into(),
@@ -498,6 +525,16 @@ mod tests {
             assert!(page.contains(&line), "{line}\n---\n{page}");
         }
         assert_eq!(*app.enabled(), ticks);
+        let snapshot = app.multiplayer.snapshot.as_ref().unwrap();
+        let installed: Vec<Installed> = snapshot.mods.iter().map(|m| m.installed.clone()).collect();
+        let copied = actions_text(snapshot, &multiplayer::compare(&installed, &theirs));
+        let want = [
+            text::mp_actions().to_owned(),
+            format!("- Shield rework: {}", text::mp_get_file()),
+            format!("- guns: {}", text::mp_send_or_untick()),
+            text::mp_no_guarantee().to_owned(),
+        ];
+        assert_eq!(copied.lines().collect::<Vec<_>>(), want);
         app.multiplayer.pasted = "hello".into();
         assert!(drawn(&mut app).contains(text::mp_not_a_list()));
     }

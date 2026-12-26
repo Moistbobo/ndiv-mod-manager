@@ -90,7 +90,7 @@ fixed! {
     tab_multiplayer: "Multiplayer", "联机", "連線遊玩", "マルチプレイ", "멀티플레이";
     mp_nothing: "Your enabled mods are all your own. You can join an unmodded host.", "已启用的模组都只影响你自己。可以加入未装模组的主机。", "已啟用的模組都只影響你自己。可以加入未裝模組的主機。", "有効なMODはすべて自分だけのものです。MODなしのホストに参加できます。", "켜진 모드는 모두 나에게만 적용됩니다. 모드가 없는 호스트에 참가할 수 있습니다.";
     mp_rule: "Everyone in a game needs the same data. Textures, clothing, research trees and replaced sounds are your own.", "同一局的所有人需要相同的数据。贴图、服装、研究树和替换的声音只影响自己。", "同一局的所有人需要相同的資料。貼圖、服裝、研究樹和替換的聲音只影響自己。", "同じゲームの全員に同じデータが必要です。テクスチャ、服装、研究ツリー、差し替えた音は自分だけのものです。", "같은 게임의 모두에게 같은 데이터가 필요합니다. 텍스처, 의상, 연구 트리, 교체한 소리는 나에게만 적용됩니다.";
-    mp_compare_hint: "Ask the host to copy the list again after changing mods. The game has the final say when you join.", "主机更换模组后请让对方重新复制列表。能否加入最终由游戏决定。", "主機更換模組後請讓對方重新複製清單。能否加入最終由遊戲決定。", "ホストがMODを変えたら、もう一度コピーしてもらってください。参加できるかはゲームが最終判断します。", "호스트가 모드를 바꾸면 목록을 다시 복사해 달라고 하세요. 참가 여부는 게임이 최종 결정합니다.";
+    mp_compare_hint: "Ask the host to copy the list again after changing mods.", "主机更换模组后请让对方重新复制列表。", "主機更換模組後請讓對方重新複製清單。", "ホストがMODを変えたら、もう一度コピーしてもらってください。", "호스트가 모드를 바꾸면 목록을 다시 복사해 달라고 하세요.";
     mp_copy: "Copy my list", "复制我的列表", "複製我的清單", "自分のリストをコピー", "내 목록 복사";
     mp_copied: "Copied your multiplayer list.", "已复制联机列表。", "已複製連線清單。", "マルチプレイ用リストをコピーしました。", "멀티플레이 목록을 복사했습니다.";
     mp_compare: "Compare with a pasted list", "与粘贴的列表比较", "與貼上的清單比較", "貼り付けたリストと比較", "붙여넣은 목록과 비교";
@@ -99,6 +99,10 @@ fixed! {
     mp_not_a_list: "That is not a whole mod list. Ask the other player to use Copy my list.", "这不是完整的模组列表。请让对方使用“复制我的列表”。", "這不是完整的模組清單。請讓對方使用「複製我的清單」。", "完全なMODリストではありません。相手に「自分のリストをコピー」を使ってもらってください。", "온전한 모드 목록이 아닙니다. 상대에게 \"내 목록 복사\"를 사용해 달라고 하세요.";
     mp_running: "The game is running. Restart it to apply your changes.", "游戏正在运行。重启游戏后更改才会生效。", "遊戲執行中。重新啟動遊戲後變更才會生效。", "ゲームが実行中です。変更を反映するには再起動してください。", "게임이 실행 중입니다. 변경을 적용하려면 다시 시작하세요.";
     mp_tick_hint: "A mod you have never used also needs ticking in the game's MODS menu, then a game restart.", "从未用过的模组还需要在游戏的 MODS 菜单中勾选，然后重启游戏。", "從未用過的模組還需要在遊戲的 MODS 選單中勾選，然後重新啟動遊戲。", "初めて使うMODは、ゲームのMODSメニューでもチェックを入れてから再起動してください。", "처음 쓰는 모드는 게임의 MODS 메뉴에서도 체크한 뒤 게임을 다시 시작해야 합니다.";
+    mp_actions: "Recommended Actions", "建议操作", "建議操作", "推奨される対応", "권장 조치";
+    mp_copy_actions: "Copy actions", "复制操作", "複製操作", "対応をコピー", "조치 복사";
+    mp_actions_copied: "Copied the recommended actions.", "已复制建议操作。", "已複製建議操作。", "推奨される対応をコピーしました。", "권장 조치를 복사했습니다.";
+    mp_no_guarantee: "Following these actions does not guarantee that you can connect. The game has the final say.", "按照这些操作处理并不保证能够联机，最终由游戏决定。", "依照這些操作處理並不保證能夠連線，最終由遊戲決定。", "この対応を行っても接続できるとは限りません。最終的にはゲームが判断します。", "이 조치를 따라도 접속이 보장되지는 않습니다. 최종 판단은 게임이 합니다.";
     mp_name: "Name", "名称", "名稱", "名前", "이름";
     mp_version: "Version", "版本", "版本", "バージョン", "버전";
     mp_code: "Code", "校验码", "校驗碼", "コード", "코드";
