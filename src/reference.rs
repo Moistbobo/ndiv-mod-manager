@@ -17,6 +17,8 @@ const FORMAT: u64 = 1;
 #[derive(Debug, Clone, PartialEq)]
 pub struct Reference {
     files: HashMap<String, FileEntry>,
+    /// The path patterns of the files that are each player's own in multiplayer.
+    local_only: Vec<String>,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -44,6 +46,8 @@ struct RawReference {
 struct RawFile {
     path: String,
     title: String,
+    #[serde(default)]
+    local_only: bool,
     #[serde(default)]
     keys: Vec<RawKey>,
 }
@@ -85,6 +89,8 @@ impl Reference {
             return Err(format!("not format {FORMAT}"));
         }
         let raw = RawReference::deserialize(json).map_err(|e| e.to_string())?;
+        let local_only = raw.files.iter().filter(|f| f.local_only);
+        let local_only = local_only.map(|f| f.path.clone()).collect();
         let files = raw.files.into_iter().map(|file| {
             let keys = file.keys.into_iter().map(|k| {
                 let read = KeyRef {
@@ -106,6 +112,21 @@ impl Reference {
         });
         Ok(Self {
             files: files.collect(),
+            local_only,
+        })
+    }
+
+    /// Whether the kit leaves the game file `path` out of the multiplayer join key.
+    pub fn is_local_only(&self, path: &str) -> bool {
+        self.local_only.iter().any(|pattern| {
+            let (mut parts, mut wanted) = (path.split('/'), pattern.split('/'));
+            loop {
+                match (parts.next(), wanted.next()) {
+                    (None, None) => break true,
+                    (Some(part), Some(wanted)) if part_matches(part, wanted) => {}
+                    _ => break false,
+                }
+            }
         })
     }
 
@@ -115,6 +136,16 @@ impl Reference {
 
     pub fn title(&self, file: &str) -> Option<&str> {
         Some(&self.files.get(file)?.title)
+    }
+}
+
+/// `<word>` in a pattern's part stands for any text.
+fn part_matches(part: &str, wanted: &str) -> bool {
+    match wanted.split_once('<').zip(wanted.rsplit_once('>')) {
+        Some(((before, _), (_, after))) => part
+            .strip_prefix(before)
+            .is_some_and(|rest| rest.ends_with(after)),
+        None => part == wanted,
     }
 }
 

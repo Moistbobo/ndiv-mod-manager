@@ -15,6 +15,7 @@ pub mod link;
 pub mod logger;
 pub mod manifest;
 pub mod model;
+pub mod multiplayer;
 pub mod override_cfg;
 pub mod patch;
 pub mod picture;

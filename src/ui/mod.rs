@@ -7,6 +7,7 @@ mod editor;
 pub mod fonts;
 pub mod icon;
 mod model_window;
+mod multiplayer;
 mod pilot_pane;
 mod pilot_style;
 mod pilots;
@@ -41,6 +42,7 @@ use ndiv_mod_manager::text;
 use crate::{App, ProfileDialog, Tab, UNLOCK_PRESSES};
 pub use editor::EditorPane;
 pub use model_window::ModelWindow;
+pub use multiplayer::MultiplayerPane;
 pub use pilot_pane::PilotPane;
 pub use player::{Player, Source as SoundSource};
 pub use selection::Selection;
@@ -59,6 +61,9 @@ pub enum Action {
     ConfirmProfile,
     CancelProfile,
     ShowTab(Tab),
+    /// The Multiplayer page's list, as text.
+    /// Text for the clipboard, and the message that says it was copied.
+    CopyText(String, &'static str),
     Refresh,
     PickGameDir,
     PickModsSource,
@@ -234,7 +239,7 @@ pub fn draw(app: &mut App, root: &mut egui::Ui) -> Vec<Action> {
                 .show(root, |ui| editor::list(app, ui, &mut actions));
         }
         // The list has nothing to put beside it.
-        Tab::UserFiles => {}
+        Tab::UserFiles | Tab::Multiplayer => {}
     }
     egui::CentralPanel::default()
         .frame(page)
@@ -243,6 +248,7 @@ pub fn draw(app: &mut App, root: &mut egui::Ui) -> Vec<Action> {
             Tab::Pilots => pilots::page(app, ui, &mut actions),
             Tab::Editor => editor::page(app, ui, &mut actions),
             Tab::UserFiles => dropbox::page(app, ui, &mut actions),
+            Tab::Multiplayer => multiplayer::page(app, ui, &mut actions),
         });
     if app.tab == Tab::Editor {
         model_window::show(app, root, &mut actions);
@@ -316,7 +322,11 @@ fn top_bar(app: &App, root: &mut egui::Ui, actions: &mut Vec<Action>) {
                     (Tab::Pilots, text::tab_pilots(on, app.pilot_list.len())),
                     (Tab::UserFiles, text::tab_user_files(files_on, files_total)),
                 ];
-                for (tab, label) in tabs.into_iter().chain(editor) {
+                let multiplayer = app
+                    .mp_reference
+                    .is_some()
+                    .then(|| (Tab::Multiplayer, text::tab_multiplayer().to_owned()));
+                for (tab, label) in tabs.into_iter().chain(multiplayer).chain(editor) {
                     if ui.selectable_label(app.tab == tab, label).clicked() {
                         actions.push(Action::ShowTab(tab));
                     }
@@ -665,7 +675,7 @@ fn delete_dialog(app: &App, root: &egui::Ui, actions: &mut Vec<Action>) {
         .inner_margin(egui::Margin::same(18));
     let title = match (pending.items.as_slice(), pending.tab) {
         ([one], _) => text::delete_one(&one.name),
-        (many, Tab::Mods | Tab::Editor) => text::delete_mods_q(many.len()),
+        (many, Tab::Mods | Tab::Editor | Tab::Multiplayer) => text::delete_mods_q(many.len()),
         (many, Tab::Pilots) => text::delete_pilots_q(many.len()),
         (many, Tab::UserFiles) if pending.file_kind == Some(FileKind::Music) => {
             text::delete_music_q(many.len())

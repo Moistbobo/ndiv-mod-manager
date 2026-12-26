@@ -21,6 +21,7 @@ use ndiv_mod_manager::model::Source;
 use ndiv_mod_manager::override_cfg::{self, Entry};
 use ndiv_mod_manager::pilots::{Pilot, PilotState, Pilots};
 use ndiv_mod_manager::profiles::Profiles;
+use ndiv_mod_manager::reference::Reference;
 use ndiv_mod_manager::replacement;
 use ndiv_mod_manager::requires::{self, Refusal};
 use ndiv_mod_manager::sound;
@@ -39,6 +40,7 @@ enum Tab {
     Pilots,
     Editor,
     UserFiles,
+    Multiplayer,
 }
 
 /// How often the game-running check repeats, which is also how often a waiting update retries.
@@ -246,6 +248,11 @@ struct App {
     pending_launch: bool,
     /// The installed game's version, from its changelog.
     game_version: Option<String>,
+    /// The kit's list of files, when the game is new enough for the Multiplayer tab.
+    mp_reference: Option<Reference>,
+    multiplayer: ui::MultiplayerPane,
+    /// The ids that more than one entry of the mods folder has.
+    duplicates: BTreeSet<String>,
     /// From the game's modding kit; `None` when it can't be read.
     limits: Option<Limits>,
     /// Whether the settings dialog is open.
@@ -361,6 +368,9 @@ impl App {
             pending_confirm: None,
             pending_launch: false,
             game_version: None,
+            mp_reference: None,
+            multiplayer: ui::MultiplayerPane::default(),
+            duplicates: BTreeSet::new(),
             limits: None,
             settings_open: false,
             version_presses: 0,
@@ -581,6 +591,7 @@ impl App {
         match self.store.scan() {
             Ok(scan) => {
                 self.mods = scan.mods;
+                self.duplicates = scan.duplicates;
                 for p in scan.problems {
                     log::warn!("store: {p}");
                 }
@@ -606,6 +617,7 @@ impl App {
         self.refresh_user_files();
         self.refresh_scripts();
         self.sync_editor();
+        self.multiplayer.forget();
     }
 
     fn refresh_load_order(&mut self) {
@@ -631,11 +643,18 @@ impl App {
 
     /// The ids of the mods in the game's folder that the manager did not put there.
     fn mods_put_in_game(&self) -> BTreeSet<String> {
+        self.mods_added_by_hand()
+            .into_iter()
+            .map(|m| m.id)
+            .collect()
+    }
+
+    fn mods_added_by_hand(&self) -> Vec<ModManifest> {
         let Some(dir) = self.config.game_dir.as_deref().map(game::mods_dir) else {
-            return BTreeSet::new();
+            return Vec::new();
         };
         let Ok(entries) = std::fs::read_dir(dir) else {
-            return BTreeSet::new();
+            return Vec::new();
         };
         entries
             .flatten()
@@ -644,7 +663,7 @@ impl App {
                 !game::is_reserved_entry(&name) && !self.deployed.iter().any(|(n, _)| *n == name)
             })
             .filter_map(|e| store::read_manifest(&e.path()).ok())
-            .map(|(manifest, _)| manifest.id)
+            .map(|(manifest, _)| manifest)
             .collect()
     }
 
@@ -1559,7 +1578,7 @@ impl App {
                     }
                 }
             }
-            Tab::Editor => {}
+            Tab::Editor | Tab::Multiplayer => {}
             Tab::UserFiles => {
                 let listed: Vec<UserFile> = self
                     .translation_list
@@ -1630,7 +1649,7 @@ impl App {
             Tab::Mods => self.delete_mods(&pending.items),
             Tab::Pilots => self.delete_pilots(&pending.items),
             Tab::UserFiles => self.delete_user_files(&pending.items),
-            Tab::Editor => {}
+            Tab::Editor | Tab::Multiplayer => {}
         }
     }
 
@@ -1732,6 +1751,16 @@ impl App {
             .as_deref()
             .and_then(game::installed_version);
         self.limits = self.config.game_dir.as_deref().and_then(Limits::for_game);
+        let old = self
+            .game_version
+            .as_deref()
+            .is_some_and(|v| game::is_older(v, game::MULTIPLAYER_TAB_SINCE));
+        let kit = self.config.game_dir.as_deref().filter(|_| !old);
+        self.mp_reference = kit.and_then(|dir| Reference::load(&game::modding_kit_reference(dir)));
+        if self.mp_reference.is_none() && self.tab == Tab::Multiplayer {
+            self.tab = Tab::Mods;
+        }
+        self.multiplayer.forget();
     }
 
     fn refresh_deployed(&mut self) {
@@ -1929,7 +1958,18 @@ impl App {
             Action::AskProfile(dialog) => self.profile_dialog = Some(dialog),
             Action::ConfirmProfile => self.confirm_profile(),
             Action::CancelProfile => self.profile_dialog = None,
-            Action::ShowTab(tab) => self.tab = tab,
+            Action::ShowTab(tab) => {
+                self.tab = tab;
+                if tab == Tab::Multiplayer {
+                    // The order and ticks may have been changed in the game.
+                    self.refresh_load_order();
+                    self.multiplayer.forget();
+                }
+            }
+            Action::CopyText(copied, message) => {
+                ctx.copy_text(copied);
+                self.note(message.into());
+            }
             Action::Refresh => self.refresh_all(),
             Action::PickGameDir => self.pick_game_dir(),
             Action::PickModsSource => {
