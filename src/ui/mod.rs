@@ -55,6 +55,9 @@ pub use ndiv_mod_manager::render::SheetKey;
 pub enum Action {
     /// Mod ids to tick or untick.
     SetMods(Vec<String>, bool),
+    /// The answers to the dialog about a dropped package folder.
+    ConfirmPackage,
+    CancelPackage,
     SelectProfile(String),
     AskProfile(ProfileDialog),
     /// The profile dialog's confirm button.
@@ -171,6 +174,7 @@ pub fn draw(app: &mut App, root: &mut egui::Ui) -> Vec<Action> {
     if app.pending_delete.is_some() {
         delete_dialog(app, root, &mut actions);
     }
+    package_dialog(app, root, &mut actions);
     if let Some(confirm) = app.pending_confirm {
         editor::confirm_dialog(app, confirm, root, &mut actions);
     }
@@ -730,6 +734,65 @@ fn delete_dialog(app: &App, root: &egui::Ui, actions: &mut Vec<Action>) {
         });
     if response.should_close() {
         actions.push(Action::CancelDelete);
+    }
+}
+
+/// Asks before adding the mods of a dropped folder; Escape or a click outside cancels.
+fn package_dialog(app: &App, root: &egui::Ui, actions: &mut Vec<Action>) {
+    let Some(found) = app.pending_packages.first() else {
+        return;
+    };
+    let pal = Palette::of(root);
+    let frame = egui::Frame::new()
+        .fill(pal.panel)
+        .stroke(Stroke::new(1.0, pal.line))
+        .corner_radius(6)
+        .inner_margin(egui::Margin::same(18));
+    let new = found.new.len();
+    let s = if new == 1 { "" } else { "s" };
+    let response = egui::Modal::new(egui::Id::unique("package"))
+        .frame(frame)
+        .show(root.ctx(), |ui| {
+            ui.set_width(460.0);
+            ui.spacing_mut().item_spacing.y = 6.0;
+            let title = if new == 0 {
+                text::no_new_mods().to_owned()
+            } else {
+                text::add_mods_q(new, s)
+            };
+            ui.label(RichText::new(title).size(17.0).strong());
+            ui.label(text::package_counts(new, found.installed));
+            if found.has_scripts {
+                ui.label(RichText::new(text::package_scripts()).color(pal.warn));
+            }
+            if !found.unreadable.is_empty() {
+                egui::ScrollArea::vertical()
+                    .max_height(160.0)
+                    .show(ui, |ui| {
+                        let names = text::package_unreadable(&found.unreadable.join(", "));
+                        ui.label(RichText::new(names).color(pal.danger));
+                    });
+            }
+            ui.add_space(6.0);
+            ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                if new > 0 && widgets::primary_button(ui, &text::add_mods(new, s), true).clicked() {
+                    actions.push(Action::ConfirmPackage);
+                }
+                let label = if new > 0 {
+                    text::cancel()
+                } else {
+                    text::close()
+                };
+                if ui
+                    .add(egui::Button::new(label).min_size(vec2(0.0, 28.0)))
+                    .clicked()
+                {
+                    actions.push(Action::CancelPackage);
+                }
+            });
+        });
+    if response.should_close() {
+        actions.push(Action::CancelPackage);
     }
 }
 
@@ -1829,12 +1892,15 @@ impl App {
 
 #[cfg(test)]
 mod tests {
-    use super::{Action, App, FilterField, INDENT, Palette, mod_list, rival_tint, text};
+    use super::{
+        Action, App, FilterField, INDENT, Palette, mod_list, package_dialog, rival_tint, text,
+    };
     use eframe::egui::{
         self, Event, Modifiers, PointerButton, Pos2, RawInput, Rect, epaint::Shape, pos2, vec2,
     };
     use ndiv_mod_manager::config::AppPaths;
     use ndiv_mod_manager::manifest::ModManifest;
+    use ndiv_mod_manager::package::Package;
     use std::path::Path;
 
     fn m(name: &str, version: &str, game: &str, author: &str) -> ModManifest {
@@ -2138,6 +2204,49 @@ mod tests {
         let at = pos2(painted.tick_x("Pack"), row);
         let actions = screen.click(at);
         assert!(matches!(&actions[..], [Action::SetMods(ids, true)] if ids[..] == ["pack"]));
+    }
+
+    #[test]
+    fn the_package_dialog_shows_both_counts_and_the_scripts_note() {
+        let tmp = tempfile::tempdir().unwrap();
+        let mut screen = Screen::new(tmp.path());
+        screen.app.pending_packages.push(Package {
+            new: vec!["one".into(), "two".into()],
+            installed: 5,
+            unreadable: vec!["broken.zip".into()],
+            has_scripts: true,
+        });
+        let ctx = screen.ctx.clone();
+        let mut texts = Vec::new();
+        // A dialog is measured in its first frame and shown from its second.
+        for _ in 0..3 {
+            let input = RawInput {
+                screen_rect: Some(Rect::from_min_size(Pos2::ZERO, vec2(900.0, 800.0))),
+                ..Default::default()
+            };
+            let mut output = ctx.run_ui(input, |ui| {
+                package_dialog(&screen.app, ui, &mut Vec::new());
+            });
+            output.textures_delta.clear();
+            texts = output
+                .shapes
+                .into_iter()
+                .filter_map(|s| match s.shape {
+                    Shape::Text(t) => Some(t.galley.text().to_owned()),
+                    _ => None,
+                })
+                .collect();
+        }
+        for want in [
+            text::add_mods_q(2, "s"),
+            text::package_counts(2, 5),
+            text::package_scripts().to_owned(),
+            text::package_unreadable("broken.zip"),
+            text::add_mods(2, "s"),
+            text::cancel().to_owned(),
+        ] {
+            assert!(texts.contains(&want), "{want} in {texts:?}");
+        }
     }
 
     #[test]

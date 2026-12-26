@@ -19,9 +19,10 @@ use ndiv_mod_manager::limits::Limits;
 use ndiv_mod_manager::link::LinkKind;
 use ndiv_mod_manager::model::Source;
 use ndiv_mod_manager::notice;
+use ndiv_mod_manager::package::{self, Package};
 use ndiv_mod_manager::pilots::Pilot;
 use ndiv_mod_manager::profiles::Profiles;
-use ndiv_mod_manager::session::{AddedMod, Restore, Session};
+use ndiv_mod_manager::session::{AddedMod, AddedMods, Restore, Session};
 use ndiv_mod_manager::sound;
 use ndiv_mod_manager::store::{self, Store, StoreMod};
 use ndiv_mod_manager::text;
@@ -194,6 +195,8 @@ struct App {
     music_selection: ui::Selection,
     /// Set while the delete dialog is open.
     pending_delete: Option<PendingDelete>,
+    /// Dropped package folders waiting for an answer. The dialog asks about the first.
+    pending_packages: Vec<Package>,
     /// Set while the editor asks about the selected item.
     pending_confirm: Option<Confirm>,
     /// Set while the launch button asks about unsaved changes.
@@ -269,6 +272,7 @@ impl App {
             music_filter: String::new(),
             music_selection: ui::Selection::default(),
             pending_delete: None,
+            pending_packages: Vec::new(),
             pending_confirm: None,
             pending_launch: false,
             game_version: None,
@@ -845,6 +849,7 @@ impl App {
         self.tab == Tab::Editor
             && !ctx.text_edit_focused()
             && self.pending_delete.is_none()
+            && self.pending_packages.is_empty()
             && self.pending_confirm.is_none()
             && !self.pending_launch
             && self.profile_dialog.is_none()
@@ -1324,6 +1329,14 @@ impl App {
             }
             return self.refresh_pilots();
         }
+        if path.is_dir() && !path.join(game::MANIFEST_FILE).is_file() {
+            match package::read(&self.session.store, path) {
+                Ok(Some(found)) => return self.pending_packages.push(found),
+                // Refused below, like any folder that is no mod.
+                Ok(None) => {}
+                Err(e) => return self.fail(e),
+            }
+        }
         match self.session.lock().and_then(|mut s| s.add_mod(path)) {
             Ok(AddedMod { added, saved }) => {
                 self.messages.push(text::added_mod(&added.manifest.name));
@@ -1334,6 +1347,49 @@ impl App {
             Err(e) => self.fail(e),
         }
         self.refresh();
+    }
+
+    /// The package dialog's Add button.
+    fn confirm_package(&mut self) {
+        if self.pending_packages.is_empty() {
+            return;
+        }
+        let found = self.pending_packages.remove(0);
+        self.errors.clear();
+        let added = self.session.lock().and_then(|mut s| s.add_mods(&found.new));
+        let AddedMods { results, saved } = match added {
+            Ok(added) => added,
+            Err(e) => return self.fail(e),
+        };
+        let mut count = 0;
+        let mut failed = found.unreadable;
+        for (path, result) in found.new.iter().zip(results) {
+            match result {
+                Ok(_) => count += 1,
+                // Added since the folder was read, so there is nothing to say.
+                Err(ndiv_mod_manager::Error::AlreadyInStore { .. }) => {}
+                Err(e) => {
+                    log::error!("{}: {e}", path.display());
+                    let name = path.file_name().unwrap_or(path.as_os_str());
+                    failed.push(name.to_string_lossy().into_owned());
+                }
+            }
+        }
+        let s = if count == 1 { "" } else { "s" };
+        self.note(text::added_mods(count, s));
+        if !failed.is_empty() {
+            self.fail(text::could_not_add(failed.len(), &failed.join(", ")));
+        }
+        if let Err(e) = saved {
+            self.fail(e);
+        }
+        self.refresh();
+    }
+
+    fn cancel_package(&mut self) {
+        if !self.pending_packages.is_empty() {
+            self.pending_packages.remove(0);
+        }
     }
 
     fn note(&mut self, message: String) {
@@ -1494,6 +1550,8 @@ impl App {
         self.follow_outside_changes(ctx);
         match action {
             Action::SetMods(ids, on) => self.set_mods(ids, on),
+            Action::ConfirmPackage => self.confirm_package(),
+            Action::CancelPackage => self.cancel_package(),
             Action::SelectProfile(name) => self.select_profile(&name),
             Action::AskProfile(dialog) => {
                 self.profile_dialog_for = self
@@ -2068,6 +2126,119 @@ mod tests {
         app.set_mods(vec!["all".into(), "other".into(), "patch".into()], true);
         app.set_mods(vec!["all".into(), "other".into()], false);
         assert!(on(&app).is_empty(), "{:?}", on(&app));
+    }
+
+    /// An extracted package: `all` in the root, its packs in `mods`, and the script parts.
+    fn package_folder(dir: &Path) -> PathBuf {
+        let package = dir.join("package");
+        for (folder, id, requires) in [
+            ("all", "all", r#"["a","b"]"#),
+            ("mods/a", "a", "[]"),
+            ("mods/b", "b", "[]"),
+        ] {
+            let json = format!(
+                r#"{{"id":"{id}","name":"{id}","version":"1","author":"Ann","requires":{requires}}}"#
+            );
+            write(&package.join(folder).join("mod.json"), json.as_bytes());
+        }
+        write(&package.join("override.cfg"), b"[autoload]");
+        write(&package.join("scripts/boot.gd"), b"extends Node");
+        package
+    }
+
+    /// Every file in the mods folder, as `/`-separated paths.
+    fn stored(app: &App) -> Vec<String> {
+        let mut files: Vec<String> = Vec::new();
+        for m in &app.mods {
+            let entry = m.path.file_name().unwrap().to_string_lossy().into_owned();
+            let inside = m.list_files().unwrap();
+            files.extend(inside.into_iter().map(|f| format!("{entry}/{f}")));
+        }
+        assert_eq!(
+            std::fs::read_dir(app.session.store.root()).unwrap().count(),
+            app.mods.len(),
+            "nothing but mods"
+        );
+        files.sort();
+        files
+    }
+
+    #[test]
+    fn a_dropped_package_folder_adds_its_mods_after_a_confirmation() {
+        let tmp = tempfile::tempdir().unwrap();
+        let mut app = app_with_mods(tmp.path(), &[]);
+        let ctx = egui::Context::default();
+        app.add_dropped(&package_folder(tmp.path()));
+        let found = &app.pending_packages[0];
+        assert_eq!((found.new.len(), found.installed), (3, 0));
+        assert!(found.has_scripts);
+        assert!(app.mods.is_empty(), "nothing before the answer");
+
+        app.act(Action::ConfirmPackage, &ctx);
+        assert!(app.errors.is_empty(), "{:?}", app.errors);
+        assert!(app.pending_packages.is_empty());
+        assert_eq!(stored(&app), ["a/mod.json", "all/mod.json", "b/mod.json"]);
+        assert_eq!(app.collections.keys().collect::<Vec<_>>(), ["all"]);
+        assert_eq!(app.messages.last(), Some(&text::added_mods(3, "s")));
+    }
+
+    #[test]
+    fn a_package_counts_installed_mods_and_takes_a_newer_version() {
+        let tmp = tempfile::tempdir().unwrap();
+        let mut app = app_with_mods(tmp.path(), &[("a", "[]"), ("all", "[]")]);
+        let package = package_folder(tmp.path());
+        write_version(&package.join("mods/newer"), "a", "3");
+        write_version(&package.join("mods/newest"), "b", "2");
+        app.add_dropped(&package);
+        let found = &app.pending_packages[0];
+        // `a` 1 and `all` 1 are there; `a` 3, `b` 1 and `b` 2 are not.
+        assert_eq!((found.new.len(), found.installed), (3, 2));
+
+        app.act(Action::ConfirmPackage, &egui::Context::default());
+        assert!(app.errors.is_empty(), "{:?}", app.errors);
+        assert_eq!(in_use(&app, "a"), "3");
+        assert_eq!(in_use(&app, "b"), "2", "the highest of the two");
+        assert_eq!(installed(&app, "a"), ["3", "1"]);
+    }
+
+    #[test]
+    fn a_zip_that_cannot_be_read_is_listed_and_the_rest_are_added() {
+        let tmp = tempfile::tempdir().unwrap();
+        let mut app = app_with_mods(tmp.path(), &[]);
+        let package = package_folder(tmp.path());
+        write(&package.join("mods/broken.zip"), b"not a zip");
+        app.add_dropped(&package);
+        assert_eq!(app.pending_packages[0].unreadable, ["broken.zip"]);
+        app.act(Action::ConfirmPackage, &egui::Context::default());
+        assert_eq!(app.mods.len(), 3);
+        assert_eq!(app.errors, [text::could_not_add(1, "broken.zip")]);
+    }
+
+    #[test]
+    fn two_dropped_packages_are_asked_about_in_turn_and_cancelling_adds_nothing() {
+        let tmp = tempfile::tempdir().unwrap();
+        let mut app = app_with_mods(tmp.path(), &[]);
+        let ctx = egui::Context::default();
+        let package = package_folder(tmp.path());
+        app.add_dropped(&package);
+        app.add_dropped(&package);
+        app.act(Action::CancelPackage, &ctx);
+        assert_eq!(app.pending_packages.len(), 1);
+        assert!(app.mods.is_empty());
+        app.act(Action::ConfirmPackage, &ctx);
+        assert_eq!(app.mods.len(), 3);
+    }
+
+    #[test]
+    fn a_dropped_folder_without_mods_is_still_refused() {
+        let tmp = tempfile::tempdir().unwrap();
+        let mut app = app_with_mods(tmp.path(), &[]);
+        let empty = tmp.path().join("empty");
+        write(&empty.join("readme.txt"), b"hello");
+        app.add_dropped(&empty);
+        assert!(app.pending_packages.is_empty());
+        assert_eq!(app.errors.len(), 1, "{:?}", app.errors);
+        assert!(app.errors[0].contains(text::no_mod_json_folder()));
     }
 
     /// An app on `game` with one pilot and one translation switched on, and a second, empty
