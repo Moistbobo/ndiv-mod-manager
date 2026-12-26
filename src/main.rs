@@ -23,6 +23,7 @@ use ndiv_mod_manager::override_cfg::{self, Entry};
 use ndiv_mod_manager::package::{self, Package};
 use ndiv_mod_manager::pilots::Pilot;
 use ndiv_mod_manager::profiles::Profiles;
+use ndiv_mod_manager::reference::Reference;
 use ndiv_mod_manager::replacement;
 use ndiv_mod_manager::requires::{self, Refusal};
 use ndiv_mod_manager::session::{AddedMod, AddedMods, Restore, Session};
@@ -42,6 +43,7 @@ enum Tab {
     Pilots,
     Editor,
     UserFiles,
+    Multiplayer,
 }
 
 /// How often the game-running check repeats, which is also how often a waiting update retries.
@@ -244,6 +246,11 @@ struct App {
     pending_launch: bool,
     /// The installed game's version, from its changelog.
     game_version: Option<String>,
+    /// The kit's list of files, when the game is new enough for the Multiplayer tab.
+    mp_reference: Option<Reference>,
+    multiplayer: ui::MultiplayerPane,
+    /// The ids that more than one entry of the mods folder has.
+    duplicates: BTreeSet<String>,
     /// From the game's modding kit; `None` when it can't be read.
     limits: Option<Limits>,
     /// Whether the settings dialog is open.
@@ -315,6 +322,9 @@ impl App {
             pending_confirm: None,
             pending_launch: false,
             game_version: None,
+            mp_reference: None,
+            multiplayer: ui::MultiplayerPane::default(),
+            duplicates: BTreeSet::new(),
             limits: None,
             settings_open: false,
             version_presses: 0,
@@ -491,6 +501,7 @@ impl App {
             Ok(scan) => {
                 self.mods = scan.mods;
                 self.versions = scan.versions;
+                self.duplicates = scan.duplicates;
                 for p in scan.problems {
                     log::warn!("store: {p}");
                 }
@@ -518,6 +529,7 @@ impl App {
         self.refresh_user_files();
         self.refresh_scripts();
         self.sync_editor();
+        self.multiplayer.forget();
     }
 
     fn refresh_load_order(&mut self) {
@@ -1448,7 +1460,7 @@ impl App {
                     }
                 }
             }
-            Tab::Editor => {}
+            Tab::Editor | Tab::Multiplayer => {}
             Tab::UserFiles => {
                 let listed: Vec<UserFile> = self
                     .translation_list
@@ -1536,7 +1548,7 @@ impl App {
             Tab::Mods => self.delete_mods(&pending.items),
             Tab::Pilots => self.delete_pilots(&pending.items),
             Tab::UserFiles => self.delete_user_files(&pending.items),
-            Tab::Editor => {}
+            Tab::Editor | Tab::Multiplayer => {}
         }
     }
 
@@ -1630,6 +1642,16 @@ impl App {
             .game_dir
             .as_deref()
             .and_then(Limits::for_game);
+        let old = self
+            .game_version
+            .as_deref()
+            .is_some_and(|v| game::is_older(v, game::MULTIPLAYER_TAB_SINCE));
+        let kit = self.session.config.game_dir.as_deref().filter(|_| !old);
+        self.mp_reference = kit.and_then(|dir| Reference::load(&game::modding_kit_reference(dir)));
+        if self.mp_reference.is_none() && self.tab == Tab::Multiplayer {
+            self.tab = Tab::Mods;
+        }
+        self.multiplayer.forget();
     }
 
     fn refresh_deployed(&mut self) {
@@ -1902,7 +1924,18 @@ impl App {
             }
             Action::ConfirmProfile => self.confirm_profile(),
             Action::CancelProfile => self.profile_dialog = None,
-            Action::ShowTab(tab) => self.tab = tab,
+            Action::ShowTab(tab) => {
+                self.tab = tab;
+                if tab == Tab::Multiplayer {
+                    // The order and ticks may have been changed in the game.
+                    self.refresh_load_order();
+                    self.multiplayer.forget();
+                }
+            }
+            Action::CopyText(copied, message) => {
+                ctx.copy_text(copied);
+                self.note(message.into());
+            }
             Action::Refresh => self.refresh_all(),
             Action::PickGameDir => self.pick_game_dir(),
             Action::PickModsSource => {

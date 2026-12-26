@@ -81,6 +81,8 @@ pub const TRANSLATION_EXTENSION: &str = "po";
 pub const MUSIC_MAX_MEGABYTES: u64 = 100;
 /// 0.7.6 (CHANGELOG.txt): translations and your own music in `user-dropbox/`.
 pub const USER_FILES_SINCE: &str = "0.7.6";
+/// 0.7.10 compares the finished data when a player joins, and ships `mod_reference.json`.
+pub const MULTIPLAYER_TAB_SINCE: &str = "0.7.10";
 /// The version whose music folders are `MusicPlace`.
 pub const MUSIC_FOLDERS_SINCE: &str = "0.7.10";
 /// 0.7.10 (MODDING.txt "A gun's projectile"): a gun's "projectile" block.
@@ -203,13 +205,22 @@ pub fn settings_file() -> Option<PathBuf> {
 /// has none. MODDING.txt, "How overriding works": "Ticks and order are saved in
 /// `user://settings.cfg` under `[mods]`."
 pub fn mods_list_order(settings: &str) -> Vec<String> {
+    mods_list(settings, "order=")
+}
+
+/// The mod ids ticked in the game's MODS menu.
+pub fn mods_list_ticked(settings: &str) -> Vec<String> {
+    mods_list(settings, "enabled=")
+}
+
+fn mods_list(settings: &str, key: &str) -> Vec<String> {
     settings
         .lines()
         .map(str::trim)
         .skip_while(|line| *line != "[mods]")
         .skip(1)
         .take_while(|line| !line.starts_with('['))
-        .find_map(|line| line.strip_prefix("order="))
+        .find_map(|line| line.strip_prefix(key))
         .and_then(|list| serde_json::from_str(list).ok())
         .unwrap_or_default()
 }
@@ -323,6 +334,7 @@ mod tests {
     fn the_mods_list_order_is_read_from_its_own_section() {
         let text = "[ai]\r\n\r\norder=[\"x\"]\r\n\r\n[mods]\r\n\r\nenabled=[\"b\"]\r\norder=[\"a\", \"b\"]\r\n";
         assert_eq!(mods_list_order(text), ["a", "b"]);
+        assert_eq!(mods_list_ticked(text), ["b"]);
         for none in [
             "",
             "[mods]\nenabled=[]\n[menu]\norder=[\"x\"]",

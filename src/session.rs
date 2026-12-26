@@ -437,11 +437,19 @@ impl Session {
 
     /// The ids of the mods in the game's folder that the manager did not put there.
     pub fn mods_put_in_game(&self, deployed: &[(String, LinkKind)]) -> BTreeSet<String> {
+        self.mods_added_by_hand(deployed)
+            .into_iter()
+            .map(|m| m.id)
+            .collect()
+    }
+
+    /// The mods in the game's folder that the manager did not put there.
+    pub fn mods_added_by_hand(&self, deployed: &[(String, LinkKind)]) -> Vec<ModManifest> {
         let Some(dir) = self.config.game_dir.as_deref().map(game::mods_dir) else {
-            return BTreeSet::new();
+            return Vec::new();
         };
         let Ok(entries) = std::fs::read_dir(dir) else {
-            return BTreeSet::new();
+            return Vec::new();
         };
         let ours: HashSet<&str> = deployed.iter().map(|(n, _)| n.as_str()).collect();
         entries
@@ -451,7 +459,7 @@ impl Session {
                 !game::is_reserved_entry(&name) && !ours.contains(name.as_str())
             })
             .filter_map(|e| store::read_manifest(&e.path()).ok())
-            .map(|(manifest, _)| manifest.id)
+            .map(|(manifest, _)| manifest)
             .collect()
     }
 
