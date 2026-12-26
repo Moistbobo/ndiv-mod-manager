@@ -1997,6 +1997,11 @@ impl App {
                 self.model_window.open = true;
                 self.model_window.adjust_rack(side);
             }
+            Action::AdjustArm(side) => {
+                self.model_window.finish_drag(&mut self.editor);
+                self.model_window.open = true;
+                self.model_window.adjust_arm(side);
+            }
             Action::AdjustNozzle(side) => {
                 self.model_window.finish_drag(&mut self.editor);
                 self.model_window.open = true;

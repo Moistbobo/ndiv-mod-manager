@@ -2430,6 +2430,252 @@ fixed! {
     mount_fire: "Missiles", "导弹", "飛彈", "ミサイル", "미사일",
         "Missiles", "Missiles", "Missiles", "Missiles",
         "Missiles", "Missiles", "Missiles", "Missiles", "Missiles";
+    arms_card: "Extra arms", "追加机械臂", "追加機械臂", "追加アーム", "추가 암",
+        "Extra arms", "Extra arms", "Extra arms", "Extra arms",
+        "Extra arms", "Extra arms", "Extra arms", "Extra arms", "Extra arms";
+    machine_fcs: "This machine aims with", "本机瞄准配置", "本機瞄準設定", "この機体の照準設定", "이 기체의 조준 설정",
+        "This machine aims with", "This machine aims with", "This machine aims with", "This machine aims with",
+        "This machine aims with", "This machine aims with", "This machine aims with", "This machine aims with", "This machine aims with";
+    machine_fcs_help: "The profile PINTLE AUTO uses on the shoulder pylons, from game 0.7.10.", "肩部挂架的 PINTLE AUTO 使用的配置（游戏 0.7.10 起）。", "肩部掛架的 PINTLE AUTO 使用的設定檔（遊戲 0.7.10 起）。", "肩部パイロンの PINTLE AUTO が使うプロファイルです（ゲーム 0.7.10 以降）。", "어깨 파일런의 PINTLE AUTO가 쓰는 프로필입니다(게임 0.7.10부터).",
+        "The profile PINTLE AUTO uses on the shoulder pylons, from game 0.7.10.", "The profile PINTLE AUTO uses on the shoulder pylons, from game 0.7.10.", "The profile PINTLE AUTO uses on the shoulder pylons, from game 0.7.10.", "The profile PINTLE AUTO uses on the shoulder pylons, from game 0.7.10.",
+        "The profile PINTLE AUTO uses on the shoulder pylons, from game 0.7.10.", "The profile PINTLE AUTO uses on the shoulder pylons, from game 0.7.10.", "The profile PINTLE AUTO uses on the shoulder pylons, from game 0.7.10.", "The profile PINTLE AUTO uses on the shoulder pylons, from game 0.7.10.", "The profile PINTLE AUTO uses on the shoulder pylons, from game 0.7.10.";
+    add_left_arm: "Add left arm", "添加左臂", "新增左臂", "左アームを追加", "왼쪽 암 추가",
+        "Add left arm", "Add left arm", "Add left arm", "Add left arm",
+        "Add left arm", "Add left arm", "Add left arm", "Add left arm", "Add left arm";
+    add_right_arm: "Add right arm", "添加右臂", "新增右臂", "右アームを追加", "오른쪽 암 추가",
+        "Add right arm", "Add right arm", "Add right arm", "Add right arm",
+        "Add right arm", "Add right arm", "Add right arm", "Add right arm", "Add right arm";
+    arm_left: "Left arm", "左臂", "左臂", "左アーム", "왼쪽 암",
+        "Left arm", "Left arm", "Left arm", "Left arm",
+        "Left arm", "Left arm", "Left arm", "Left arm", "Left arm";
+    arm_right: "Right arm", "右臂", "右臂", "右アーム", "오른쪽 암",
+        "Right arm", "Right arm", "Right arm", "Right arm",
+        "Right arm", "Right arm", "Right arm", "Right arm", "Right arm";
+    remove_arm: "Remove", "移除", "移除", "削除", "제거",
+        "Remove", "Remove", "Remove", "Remove",
+        "Remove", "Remove", "Remove", "Remove", "Remove";
+    arm_part: "Hangs on", "安装于", "安裝於", "取り付け先", "장착 위치",
+        "Hangs on", "Hangs on", "Hangs on", "Hangs on",
+        "Hangs on", "Hangs on", "Hangs on", "Hangs on", "Hangs on";
+    arm_part_help: "The part of the body the arm moves with.", "机械臂随此部位移动。", "機械臂隨此部位移動。", "アームはこの部位と一緒に動きます。", "암은 이 부위와 함께 움직입니다.",
+        "The part of the body the arm moves with.", "The part of the body the arm moves with.", "The part of the body the arm moves with.", "The part of the body the arm moves with.",
+        "The part of the body the arm moves with.", "The part of the body the arm moves with.", "The part of the body the arm moves with.", "The part of the body the arm moves with.", "The part of the body the arm moves with.";
+    part_torso: "Torso", "躯干", "軀幹", "胴体", "몸통",
+        "Torso", "Torso", "Torso", "Torso",
+        "Torso", "Torso", "Torso", "Torso", "Torso";
+    part_hips: "Hips", "腰部", "腰部", "腰", "허리",
+        "Hips", "Hips", "Hips", "Hips",
+        "Hips", "Hips", "Hips", "Hips", "Hips";
+    arm_offset: "Mount point", "安装点", "安裝點", "取り付け位置", "장착 지점",
+        "Mount point", "Mount point", "Mount point", "Mount point",
+        "Mount point", "Mount point", "Mount point", "Mount point", "Mount point";
+    arm_offset_help: "Metres from the part's own origin, each within 10. x is to the machine's right, y is up and the machine faces -z.", "距该部位原点的米数，各轴在 10 以内。x 朝机体右侧，y 向上，机体朝向 -z。", "距該部位原點的公尺數，各軸在 10 以內。x 朝機體右側，y 向上，機體朝向 -z。", "部位の原点からのメートル。各軸 10 以内です。x は機体の右、y は上で、機体は -z を向きます。", "부위 원점에서의 거리(m)이며 각 축은 10 이내입니다. x는 기체의 오른쪽, y는 위이며 기체는 -z를 향합니다.",
+        "Metres from the part's own origin, each within 10. x is to the machine's right, y is up and the machine faces -z.", "Metres from the part's own origin, each within 10. x is to the machine's right, y is up and the machine faces -z.", "Metres from the part's own origin, each within 10. x is to the machine's right, y is up and the machine faces -z.", "Metres from the part's own origin, each within 10. x is to the machine's right, y is up and the machine faces -z.",
+        "Metres from the part's own origin, each within 10. x is to the machine's right, y is up and the machine faces -z.", "Metres from the part's own origin, each within 10. x is to the machine's right, y is up and the machine faces -z.", "Metres from the part's own origin, each within 10. x is to the machine's right, y is up and the machine faces -z.", "Metres from the part's own origin, each within 10. x is to the machine's right, y is up and the machine faces -z.", "Metres from the part's own origin, each within 10. x is to the machine's right, y is up and the machine faces -z.";
+    arm_rot_help: "Degrees about x, y and z. The mast rises along the mount's +y, and the gun faces its -z.", "绕 x、y、z 轴的度数。支柱沿安装点的 +y 方向伸出，枪口朝向其 -z。", "繞 x、y、z 軸的度數。支柱沿安裝點的 +y 方向伸出，槍口朝向其 -z。", "x、y、z 軸まわりの角度。マストは取り付け部の +y に伸び、銃は -z を向きます。", "x, y, z 축 기준 각도입니다. 마스트는 장착부의 +y 방향으로 뻗고 총은 -z를 향합니다.",
+        "Degrees about x, y and z. The mast rises along the mount's +y, and the gun faces its -z.", "Degrees about x, y and z. The mast rises along the mount's +y, and the gun faces its -z.", "Degrees about x, y and z. The mast rises along the mount's +y, and the gun faces its -z.", "Degrees about x, y and z. The mast rises along the mount's +y, and the gun faces its -z.",
+        "Degrees about x, y and z. The mast rises along the mount's +y, and the gun faces its -z.", "Degrees about x, y and z. The mast rises along the mount's +y, and the gun faces its -z.", "Degrees about x, y and z. The mast rises along the mount's +y, and the gun faces its -z.", "Degrees about x, y and z. The mast rises along the mount's +y, and the gun faces its -z.", "Degrees about x, y and z. The mast rises along the mount's +y, and the gun faces its -z.";
+    arm_reach: "Reach", "伸展长度", "伸展長度", "リーチ", "뻗는 길이",
+        "Reach", "Reach", "Reach", "Reach",
+        "Reach", "Reach", "Reach", "Reach", "Reach";
+    arm_reach_help: "The length of the mast in metres. The gun sits at its tip.", "支柱长度（米）。枪位于其顶端。", "支柱長度（公尺）。槍位於其頂端。", "マストの長さ（m）。銃は先端に付きます。", "마스트 길이(m)입니다. 총은 끝에 달립니다.",
+        "The length of the mast in metres. The gun sits at its tip.", "The length of the mast in metres. The gun sits at its tip.", "The length of the mast in metres. The gun sits at its tip.", "The length of the mast in metres. The gun sits at its tip.",
+        "The length of the mast in metres. The gun sits at its tip.", "The length of the mast in metres. The gun sits at its tip.", "The length of the mast in metres. The gun sits at its tip.", "The length of the mast in metres. The gun sits at its tip.", "The length of the mast in metres. The gun sits at its tip.";
+    arm_stow: "Stow angle", "收起角度", "收起角度", "格納角度", "수납 각도",
+        "Stow angle", "Stow angle", "Stow angle", "Stow angle",
+        "Stow angle", "Stow angle", "Stow angle", "Stow angle", "Stow angle";
+    arm_stow_help: "How far the mast swings back to stow, in degrees.", "收起时支柱向后摆动的角度。", "收起時支柱向後擺動的角度。", "格納時にマストが後ろへ回る角度です。", "수납할 때 마스트가 뒤로 젖혀지는 각도입니다.",
+        "How far the mast swings back to stow, in degrees.", "How far the mast swings back to stow, in degrees.", "How far the mast swings back to stow, in degrees.", "How far the mast swings back to stow, in degrees.",
+        "How far the mast swings back to stow, in degrees.", "How far the mast swings back to stow, in degrees.", "How far the mast swings back to stow, in degrees.", "How far the mast swings back to stow, in degrees.", "How far the mast swings back to stow, in degrees.";
+    arm_turn: "Turn", "水平转角", "水平轉角", "旋回", "좌우 회전",
+        "Turn", "Turn", "Turn", "Turn",
+        "Turn", "Turn", "Turn", "Turn", "Turn";
+    arm_turn_help: "The lowest and highest angle the gun turns from forward, in degrees. Positive is to the left.", "枪从正前方水平转动的最小和最大角度。正值向左。", "槍從正前方水平轉動的最小和最大角度。正值向左。", "銃が正面から旋回できる最小と最大の角度です。正の値は左です。", "총이 정면에서 좌우로 도는 최소와 최대 각도입니다. 양수는 왼쪽입니다.",
+        "The lowest and highest angle the gun turns from forward, in degrees. Positive is to the left.", "The lowest and highest angle the gun turns from forward, in degrees. Positive is to the left.", "The lowest and highest angle the gun turns from forward, in degrees. Positive is to the left.", "The lowest and highest angle the gun turns from forward, in degrees. Positive is to the left.",
+        "The lowest and highest angle the gun turns from forward, in degrees. Positive is to the left.", "The lowest and highest angle the gun turns from forward, in degrees. Positive is to the left.", "The lowest and highest angle the gun turns from forward, in degrees. Positive is to the left.", "The lowest and highest angle the gun turns from forward, in degrees. Positive is to the left.", "The lowest and highest angle the gun turns from forward, in degrees. Positive is to the left.";
+    arm_tilt: "Tilt", "俯仰", "俯仰", "俯仰", "상하 각도",
+        "Tilt", "Tilt", "Tilt", "Tilt",
+        "Tilt", "Tilt", "Tilt", "Tilt", "Tilt";
+    arm_tilt_help: "The lowest and highest angle the gun points down and up, in degrees.", "枪俯仰的最小和最大角度。", "槍俯仰的最小和最大角度。", "銃が下と上を向ける最小と最大の角度です。", "총이 아래와 위로 향하는 최소와 최대 각도입니다.",
+        "The lowest and highest angle the gun points down and up, in degrees.", "The lowest and highest angle the gun points down and up, in degrees.", "The lowest and highest angle the gun points down and up, in degrees.", "The lowest and highest angle the gun points down and up, in degrees.",
+        "The lowest and highest angle the gun points down and up, in degrees.", "The lowest and highest angle the gun points down and up, in degrees.", "The lowest and highest angle the gun points down and up, in degrees.", "The lowest and highest angle the gun points down and up, in degrees.", "The lowest and highest angle the gun points down and up, in degrees.";
+    arm_fcs: "Aim profile", "瞄准配置", "瞄準設定", "照準設定", "조준 설정",
+        "Aim profile", "Aim profile", "Aim profile", "Aim profile",
+        "Aim profile", "Aim profile", "Aim profile", "Aim profile", "Aim profile";
+    arm_fcs_help: "How well this arm aims by itself.", "此机械臂自动瞄准的能力。", "此機械臂自動瞄準的能力。", "このアームの自動照準の性能です。", "이 암의 자동 조준 성능입니다.",
+        "How well this arm aims by itself.", "How well this arm aims by itself.", "How well this arm aims by itself.", "How well this arm aims by itself.",
+        "How well this arm aims by itself.", "How well this arm aims by itself.", "How well this arm aims by itself.", "How well this arm aims by itself.", "How well this arm aims by itself.";
+    arm_dropped: "The game drops this arm. Each mount point number must be within -10 to 10 and each rotation within -360 to 360.", "游戏会丢弃此机械臂。安装点各值须在 -10 到 10 之间，旋转须在 -360 到 360 之间。", "遊戲會捨棄此機械臂。安裝點各值須在 -10 到 10 之間，旋轉須在 -360 到 360 之間。", "ゲームはこのアームを無視します。取り付け位置は -10～10、回転は -360～360 にしてください。", "게임이 이 암을 버립니다. 장착 지점은 -10~10, 회전은 -360~360 안이어야 합니다.",
+        "The game drops this arm. Each mount point number must be within -10 to 10 and each rotation within -360 to 360.", "The game drops this arm. Each mount point number must be within -10 to 10 and each rotation within -360 to 360.", "The game drops this arm. Each mount point number must be within -10 to 10 and each rotation within -360 to 360.", "The game drops this arm. Each mount point number must be within -10 to 10 and each rotation within -360 to 360.",
+        "The game drops this arm. Each mount point number must be within -10 to 10 and each rotation within -360 to 360.", "The game drops this arm. Each mount point number must be within -10 to 10 and each rotation within -360 to 360.", "The game drops this arm. Each mount point number must be within -10 to 10 and each rotation within -360 to 360.", "The game drops this arm. Each mount point number must be within -10 to 10 and each rotation within -360 to 360.", "The game drops this arm. Each mount point number must be within -10 to 10 and each rotation within -360 to 360.";
+    arm_turn_crossed: "Turn's first number is above its second, so the game uses its default.", "水平转角的第一个值大于第二个值，游戏将使用默认值。", "水平轉角的第一個值大於第二個值，遊戲將使用預設值。", "旋回の 1 つ目の値が 2 つ目より大きいため、ゲームは既定値を使います。", "좌우 회전의 첫 값이 둘째 값보다 커서 게임이 기본값을 씁니다.",
+        "Turn's first number is above its second, so the game uses its default.", "Turn's first number is above its second, so the game uses its default.", "Turn's first number is above its second, so the game uses its default.", "Turn's first number is above its second, so the game uses its default.",
+        "Turn's first number is above its second, so the game uses its default.", "Turn's first number is above its second, so the game uses its default.", "Turn's first number is above its second, so the game uses its default.", "Turn's first number is above its second, so the game uses its default.", "Turn's first number is above its second, so the game uses its default.";
+    arm_tilt_crossed: "Tilt's first number is above its second, so the game uses its default.", "俯仰的第一个值大于第二个值，游戏将使用默认值。", "俯仰的第一個值大於第二個值，遊戲將使用預設值。", "俯仰の 1 つ目の値が 2 つ目より大きいため、ゲームは既定値を使います。", "상하 각도의 첫 값이 둘째 값보다 커서 게임이 기본값을 씁니다.",
+        "Tilt's first number is above its second, so the game uses its default.", "Tilt's first number is above its second, so the game uses its default.", "Tilt's first number is above its second, so the game uses its default.", "Tilt's first number is above its second, so the game uses its default.",
+        "Tilt's first number is above its second, so the game uses its default.", "Tilt's first number is above its second, so the game uses its default.", "Tilt's first number is above its second, so the game uses its default.", "Tilt's first number is above its second, so the game uses its default.", "Tilt's first number is above its second, so the game uses its default.";
+    arm_adjust_help: "Show this arm's mount on the F-4 and drag the colored arrows to move it.", "在 F-4 上显示此机械臂的安装点，拖动彩色箭头移动它。", "在 F-4 上顯示此機械臂的安裝點，拖曳彩色箭頭移動它。", "F-4 上にこのアームの取り付け位置を表示し、色付きの矢印をドラッグして動かします。", "F-4에 이 암의 장착 지점을 표시하고 색깔 있는 화살표를 끌어 옮깁니다.",
+        "Show this arm's mount on the F-4 and drag the colored arrows to move it.", "Show this arm's mount on the F-4 and drag the colored arrows to move it.", "Show this arm's mount on the F-4 and drag the colored arrows to move it.", "Show this arm's mount on the F-4 and drag the colored arrows to move it.",
+        "Show this arm's mount on the F-4 and drag the colored arrows to move it.", "Show this arm's mount on the F-4 and drag the colored arrows to move it.", "Show this arm's mount on the F-4 and drag the colored arrows to move it.", "Show this arm's mount on the F-4 and drag the colored arrows to move it.", "Show this arm's mount on the F-4 and drag the colored arrows to move it.";
+    arm_fire: "Gun forward", "枪口朝向", "槍口朝向", "銃の正面", "총 정면",
+        "Gun forward", "Gun forward", "Gun forward", "Gun forward",
+        "Gun forward", "Gun forward", "Gun forward", "Gun forward", "Gun forward";
+    fcs_profiles_title: "FCS PROFILES", "火控配置", "火控設定檔", "FCS プロファイル", "FCS 프로필",
+        "FCS PROFILES", "FCS PROFILES", "FCS PROFILES", "FCS PROFILES",
+        "FCS PROFILES", "FCS PROFILES", "FCS PROFILES", "FCS PROFILES", "FCS PROFILES";
+    badge_fcs: "FCS", "火控", "火控", "FCS", "FCS",
+        "FCS", "FCS", "FCS", "FCS",
+        "FCS", "FCS", "FCS", "FCS", "FCS";
+    add_fcs: "FCS profiles", "火控配置", "火控設定檔", "FCS プロファイル", "FCS 프로필",
+        "FCS profiles", "FCS profiles", "FCS profiles", "FCS profiles",
+        "FCS profiles", "FCS profiles", "FCS profiles", "FCS profiles", "FCS profiles";
+    fcs_profile: "Profile", "配置", "設定檔", "プロファイル", "프로필",
+        "Profile", "Profile", "Profile", "Profile",
+        "Profile", "Profile", "Profile", "Profile", "Profile";
+    fcs_new_hint: "New profile name", "新配置名称", "新設定檔名稱", "新しいプロファイル名", "새 프로필 이름",
+        "New profile name", "New profile name", "New profile name", "New profile name",
+        "New profile name", "New profile name", "New profile name", "New profile name", "New profile name";
+    fcs_new: "New profile", "新建配置", "新增設定檔", "新規プロファイル", "새 프로필",
+        "New profile", "New profile", "New profile", "New profile",
+        "New profile", "New profile", "New profile", "New profile", "New profile";
+    fcs_remove: "Remove profile", "删除配置", "刪除設定檔", "プロファイルを削除", "프로필 삭제",
+        "Remove profile", "Remove profile", "Remove profile", "Remove profile",
+        "Remove profile", "Remove profile", "Remove profile", "Remove profile", "Remove profile";
+    fcs_standard_note: "standard is the game's own profile. Changing it changes every machine.", "standard 是游戏自带的配置。更改它会影响所有机体。", "standard 是遊戲內建的設定檔。變更它會影響所有機體。", "standard はゲーム本来のプロファイルです。変更するとすべての機体に影響します。", "standard는 게임 기본 프로필입니다. 바꾸면 모든 기체에 적용됩니다.",
+        "standard is the game's own profile. Changing it changes every machine.", "standard is the game's own profile. Changing it changes every machine.", "standard is the game's own profile. Changing it changes every machine.", "standard is the game's own profile. Changing it changes every machine.",
+        "standard is the game's own profile. Changing it changes every machine.", "standard is the game's own profile. Changing it changes every machine.", "standard is the game's own profile. Changing it changes every machine.", "standard is the game's own profile. Changing it changes every machine.", "standard is the game's own profile. Changing it changes every machine.";
+    fcs_id_empty: "Type a name.", "请输入名称。", "請輸入名稱。", "名前を入力してください。", "이름을 입력하세요.",
+        "Type a name.", "Type a name.", "Type a name.", "Type a name.",
+        "Type a name.", "Type a name.", "Type a name.", "Type a name.", "Type a name.";
+    fcs_id_too_long: "A name has 40 characters at most.", "名称最多 40 个字符。", "名稱最多 40 個字元。", "名前は40文字までです。", "이름은 최대 40자입니다.",
+        "A name has 40 characters at most.", "A name has 40 characters at most.", "A name has 40 characters at most.", "A name has 40 characters at most.",
+        "A name has 40 characters at most.", "A name has 40 characters at most.", "A name has 40 characters at most.", "A name has 40 characters at most.", "A name has 40 characters at most.";
+    fcs_id_note: "The game reads about and names that start with _ as notes.", "游戏将 about 和以 _ 开头的名称视为备注。", "遊戲將 about 和以 _ 開頭的名稱視為備註。", "ゲームは about と _ で始まる名前をメモとして扱います。", "게임은 about과 _로 시작하는 이름을 메모로 읽습니다.",
+        "The game reads about and names that start with _ as notes.", "The game reads about and names that start with _ as notes.", "The game reads about and names that start with _ as notes.", "The game reads about and names that start with _ as notes.",
+        "The game reads about and names that start with _ as notes.", "The game reads about and names that start with _ as notes.", "The game reads about and names that start with _ as notes.", "The game reads about and names that start with _ as notes.", "The game reads about and names that start with _ as notes.";
+    fcs_id_taken: "There is already a profile with that name.", "已有同名配置。", "已有同名設定檔。", "同じ名前のプロファイルがあります。", "같은 이름의 프로필이 있습니다.",
+        "There is already a profile with that name.", "There is already a profile with that name.", "There is already a profile with that name.", "There is already a profile with that name.",
+        "There is already a profile with that name.", "There is already a profile with that name.", "There is already a profile with that name.", "There is already a profile with that name.", "There is already a profile with that name.";
+    fcs_aiming_card: "Aiming", "瞄准", "瞄準", "照準", "조준",
+        "Aiming", "Aiming", "Aiming", "Aiming",
+        "Aiming", "Aiming", "Aiming", "Aiming", "Aiming";
+    fcs_choosing_card: "Choosing a target", "目标选择", "目標選擇", "目標の選択", "표적 선택",
+        "Choosing a target", "Choosing a target", "Choosing a target", "Choosing a target",
+        "Choosing a target", "Choosing a target", "Choosing a target", "Choosing a target", "Choosing a target";
+    fcs_classes_card: "BETA classes", "BETA 级别", "BETA 級別", "BETA の級", "BETA 등급",
+        "BETA classes", "BETA classes", "BETA classes", "BETA classes",
+        "BETA classes", "BETA classes", "BETA classes", "BETA classes", "BETA classes";
+    fcs_class: "BETA class", "BETA 级别", "BETA 級別", "BETA の級", "BETA 등급",
+        "BETA class", "BETA class", "BETA class", "BETA class",
+        "BETA class", "BETA class", "BETA class", "BETA class", "BETA class";
+    fcs_score: "Score", "分值", "分值", "評価値", "점수",
+        "Score", "Score", "Score", "Score",
+        "Score", "Score", "Score", "Score", "Score";
+    fcs_range: "Range", "射程", "射程", "射程", "사거리",
+        "Range", "Range", "Range", "Range",
+        "Range", "Range", "Range", "Range", "Range";
+    fcs_never: "never", "从不", "從不", "撃たない", "안 쏨",
+        "never", "never", "never", "never",
+        "never", "never", "never", "never", "never";
+    fcs_classes_note: "A class needs a score and a range to be fired on. A range of 0 stops fire on it.", "级别同时有分值和射程才会被射击。射程设为 0 即停止射击。", "級別同時有分值和射程才會被射擊。射程設為 0 即停止射擊。", "評価値と射程の両方がある級だけを撃ちます。射程を 0 にすると撃ちません。", "점수와 사거리가 모두 있는 등급만 쏩니다. 사거리를 0으로 하면 쏘지 않습니다.",
+        "A class needs a score and a range to be fired on. A range of 0 stops fire on it.", "A class needs a score and a range to be fired on. A range of 0 stops fire on it.", "A class needs a score and a range to be fired on. A range of 0 stops fire on it.", "A class needs a score and a range to be fired on. A range of 0 stops fire on it.",
+        "A class needs a score and a range to be fired on. A range of 0 stops fire on it.", "A class needs a score and a range to be fired on. A range of 0 stops fire on it.", "A class needs a score and a range to be fired on. A range of 0 stops fire on it.", "A class needs a score and a range to be fired on. A range of 0 stops fire on it.", "A class needs a score and a range to be fired on. A range of 0 stops fire on it.";
+    fcs_scan: "Look for targets every", "搜索目标间隔", "搜索目標間隔", "索敵の間隔", "표적 탐색 간격",
+        "Look for targets every", "Look for targets every", "Look for targets every", "Look for targets every",
+        "Look for targets every", "Look for targets every", "Look for targets every", "Look for targets every", "Look for targets every";
+    fcs_scan_help: "Seconds between looks for targets.", "两次搜索目标之间的秒数。", "兩次搜索目標之間的秒數。", "目標を探す間隔（秒）です。", "표적을 찾는 간격(초)입니다.",
+        "Seconds between looks for targets.", "Seconds between looks for targets.", "Seconds between looks for targets.", "Seconds between looks for targets.",
+        "Seconds between looks for targets.", "Seconds between looks for targets.", "Seconds between looks for targets.", "Seconds between looks for targets.", "Seconds between looks for targets.";
+    fcs_los: "Clear-line checks a look", "每次视线检查数", "每次視線檢查數", "1回の射線確認数", "탐색당 사선 확인 수",
+        "Clear-line checks a look", "Clear-line checks a look", "Clear-line checks a look", "Clear-line checks a look",
+        "Clear-line checks a look", "Clear-line checks a look", "Clear-line checks a look", "Clear-line checks a look", "Clear-line checks a look";
+    fcs_los_help: "How many targets it checks for a clear line each look, the best first.", "每次搜索时按优先顺序检查多少个目标的视线。", "每次搜索時按優先順序檢查多少個目標的視線。", "索敵ごとに、評価の高い順で射線を確認する目標の数です。", "탐색할 때마다 점수가 높은 순으로 사선을 확인하는 표적 수입니다.",
+        "How many targets it checks for a clear line each look, the best first.", "How many targets it checks for a clear line each look, the best first.", "How many targets it checks for a clear line each look, the best first.", "How many targets it checks for a clear line each look, the best first.",
+        "How many targets it checks for a clear line each look, the best first.", "How many targets it checks for a clear line each look, the best first.", "How many targets it checks for a clear line each look, the best first.", "How many targets it checks for a clear line each look, the best first.", "How many targets it checks for a clear line each look, the best first.";
+    fcs_slew: "Turn speed", "转动速度", "轉動速度", "旋回速度", "회전 속도",
+        "Turn speed", "Turn speed", "Turn speed", "Turn speed",
+        "Turn speed", "Turn speed", "Turn speed", "Turn speed", "Turn speed";
+    fcs_slew_help: "Degrees a second the gun turns to follow its target.", "枪跟随目标每秒转动的度数。", "槍跟隨目標每秒轉動的度數。", "銃が目標を追う1秒あたりの角度です。", "총이 표적을 따라 1초에 도는 각도입니다.",
+        "Degrees a second the gun turns to follow its target.", "Degrees a second the gun turns to follow its target.", "Degrees a second the gun turns to follow its target.", "Degrees a second the gun turns to follow its target.",
+        "Degrees a second the gun turns to follow its target.", "Degrees a second the gun turns to follow its target.", "Degrees a second the gun turns to follow its target.", "Degrees a second the gun turns to follow its target.", "Degrees a second the gun turns to follow its target.";
+    fcs_fire: "Fires within", "开火角度", "開火角度", "射撃開始角度", "사격 허용 각도",
+        "Fires within", "Fires within", "Fires within", "Fires within",
+        "Fires within", "Fires within", "Fires within", "Fires within", "Fires within";
+    fcs_fire_help: "It fires once the barrel is this near the target.", "枪管与目标的夹角小于此值时开火。", "槍管與目標的夾角小於此值時開火。", "銃身が目標にこの角度まで近づくと撃ちます。", "총열이 표적에 이만큼 가까워지면 쏩니다.",
+        "It fires once the barrel is this near the target.", "It fires once the barrel is this near the target.", "It fires once the barrel is this near the target.", "It fires once the barrel is this near the target.",
+        "It fires once the barrel is this near the target.", "It fires once the barrel is this near the target.", "It fires once the barrel is this near the target.", "It fires once the barrel is this near the target.", "It fires once the barrel is this near the target.";
+    fcs_settle: "Hold after switching", "换目标后停火", "換目標後停火", "切替後の待機", "표적 전환 후 대기",
+        "Hold after switching", "Hold after switching", "Hold after switching", "Hold after switching",
+        "Hold after switching", "Hold after switching", "Hold after switching", "Hold after switching", "Hold after switching";
+    fcs_settle_help: "Seconds it holds fire after switching to a target far off its aim.", "切换到偏离较远的目标后停火的秒数。", "切換到偏離較遠的目標後停火的秒數。", "照準から大きく離れた目標に切り替えた後、射撃を待つ秒数です。", "조준에서 멀리 떨어진 표적으로 바꾼 뒤 사격을 멈추는 시간(초)입니다.",
+        "Seconds it holds fire after switching to a target far off its aim.", "Seconds it holds fire after switching to a target far off its aim.", "Seconds it holds fire after switching to a target far off its aim.", "Seconds it holds fire after switching to a target far off its aim.",
+        "Seconds it holds fire after switching to a target far off its aim.", "Seconds it holds fire after switching to a target far off its aim.", "Seconds it holds fire after switching to a target far off its aim.", "Seconds it holds fire after switching to a target far off its aim.", "Seconds it holds fire after switching to a target far off its aim.";
+    fcs_spread: "Extra spread", "额外散布", "額外散布", "追加の拡散", "추가 탄퍼짐",
+        "Extra spread", "Extra spread", "Extra spread", "Extra spread",
+        "Extra spread", "Extra spread", "Extra spread", "Extra spread", "Extra spread";
+    fcs_spread_help: "Radians the rounds open wider than the gun's own spread.", "在枪本身散布之上增加的弧度。", "在槍本身散布之上增加的弧度。", "銃本来の拡散に加わるラジアンです。", "총 자체의 탄퍼짐에 더해지는 라디안입니다.",
+        "Radians the rounds open wider than the gun's own spread.", "Radians the rounds open wider than the gun's own spread.", "Radians the rounds open wider than the gun's own spread.", "Radians the rounds open wider than the gun's own spread.",
+        "Radians the rounds open wider than the gun's own spread.", "Radians the rounds open wider than the gun's own spread.", "Radians the rounds open wider than the gun's own spread.", "Radians the rounds open wider than the gun's own spread.", "Radians the rounds open wider than the gun's own spread.";
+    fcs_grace: "Gives up after", "放弃目标时间", "放棄目標時間", "追跡をやめる時間", "표적 포기 시간",
+        "Gives up after", "Gives up after", "Gives up after", "Gives up after",
+        "Gives up after", "Gives up after", "Gives up after", "Gives up after", "Gives up after";
+    fcs_grace_help: "Seconds a target can be out of sight or reach before it is given up.", "目标脱离视线或射界多少秒后放弃。", "目標脫離視線或射界多少秒後放棄。", "目標が見えない、または届かない状態がこの秒数続くと追跡をやめます。", "표적이 보이지 않거나 닿지 않는 상태가 이 시간(초) 이어지면 포기합니다.",
+        "Seconds a target can be out of sight or reach before it is given up.", "Seconds a target can be out of sight or reach before it is given up.", "Seconds a target can be out of sight or reach before it is given up.", "Seconds a target can be out of sight or reach before it is given up.",
+        "Seconds a target can be out of sight or reach before it is given up.", "Seconds a target can be out of sight or reach before it is given up.", "Seconds a target can be out of sight or reach before it is given up.", "Seconds a target can be out of sight or reach before it is given up.", "Seconds a target can be out of sight or reach before it is given up.";
+    fcs_keep: "Keeps target unless", "保持目标倍率", "保持目標倍率", "目標を保持する倍率", "표적 유지 배수",
+        "Keeps target unless", "Keeps target unless", "Keeps target unless", "Keeps target unless",
+        "Keeps target unless", "Keeps target unless", "Keeps target unless", "Keeps target unless", "Keeps target unless";
+    fcs_keep_help: "It keeps its target unless another scores this many times more.", "除非另一目标的分值高出此倍数，否则保持当前目标。", "除非另一目標的分值高出此倍數，否則保持目前目標。", "別の目標の評価がこの倍数を超えない限り、今の目標を保ちます。", "다른 표적의 점수가 이 배수만큼 높지 않으면 현재 표적을 유지합니다.",
+        "It keeps its target unless another scores this many times more.", "It keeps its target unless another scores this many times more.", "It keeps its target unless another scores this many times more.", "It keeps its target unless another scores this many times more.",
+        "It keeps its target unless another scores this many times more.", "It keeps its target unless another scores this many times more.", "It keeps its target unless another scores this many times more.", "It keeps its target unless another scores this many times more.", "It keeps its target unless another scores this many times more.";
+    fcs_split: "Second gun splits at", "第二门炮分火阈值", "第二門砲分火閾值", "2門目が分かれる割合", "두 번째 총 분산 기준",
+        "Second gun splits at", "Second gun splits at", "Second gun splits at", "Second gun splits at",
+        "Second gun splits at", "Second gun splits at", "Second gun splits at", "Second gun splits at", "Second gun splits at";
+    fcs_split_help: "The second gun takes another target if it scores at least this share of the best one.", "若另一目标的分值达到最佳目标的此比例，第二门炮会攻击它。", "若另一目標的分值達到最佳目標的此比例，第二門砲會攻擊它。", "別の目標の評価が最良のこの割合以上なら、2門目はそれを狙います。", "다른 표적의 점수가 최고 표적의 이 비율 이상이면 두 번째 총이 그 표적을 맡습니다.",
+        "The second gun takes another target if it scores at least this share of the best one.", "The second gun takes another target if it scores at least this share of the best one.", "The second gun takes another target if it scores at least this share of the best one.", "The second gun takes another target if it scores at least this share of the best one.",
+        "The second gun takes another target if it scores at least this share of the best one.", "The second gun takes another target if it scores at least this share of the best one.", "The second gun takes another target if it scores at least this share of the best one.", "The second gun takes another target if it scores at least this share of the best one.", "The second gun takes another target if it scores at least this share of the best one.";
+    fcs_flank: "Fires on a Destroyer within", "突击级射击角度", "突擊級射擊角度", "突撃級を撃つ角度", "돌격급 사격 각도",
+        "Fires on a Destroyer within", "Fires on a Destroyer within", "Fires on a Destroyer within", "Fires on a Destroyer within",
+        "Fires on a Destroyer within", "Fires on a Destroyer within", "Fires on a Destroyer within", "Fires on a Destroyer within", "Fires on a Destroyer within";
+    fcs_flank_help: "A Destroyer-class is fired on only this far off its nose. 0 is never.", "只在突击级正面偏离此角度以内时射击。0 表示从不。", "只在突擊級正面偏離此角度以內時射擊。0 表示從不。", "突撃級は正面からこの角度の範囲でのみ撃ちます。0 は撃ちません。", "돌격급은 정면에서 이 각도 안에서만 쏩니다. 0이면 쏘지 않습니다.",
+        "A Destroyer-class is fired on only this far off its nose. 0 is never.", "A Destroyer-class is fired on only this far off its nose. 0 is never.", "A Destroyer-class is fired on only this far off its nose. 0 is never.", "A Destroyer-class is fired on only this far off its nose. 0 is never.",
+        "A Destroyer-class is fired on only this far off its nose. 0 is never.", "A Destroyer-class is fired on only this far off its nose. 0 is never.", "A Destroyer-class is fired on only this far off its nose. 0 is never.", "A Destroyer-class is fired on only this far off its nose. 0 is never.", "A Destroyer-class is fired on only this far off its nose. 0 is never.";
+    fcs_close: "Close range", "近距离范围", "近距離範圍", "接近距離", "근접 거리",
+        "Close range", "Close range", "Close range", "Close range",
+        "Close range", "Close range", "Close range", "Close range", "Close range";
+    fcs_close_help: "A Grappler- or Tank-class closing inside this range scores the close bonus.", "在此距离内逼近的要击级或战车级获得近距离加分。", "在此距離內逼近的要擊級或戰車級獲得近距離加分。", "この距離内で接近する要撃級と戦車級に接近ボーナスが付きます。", "이 거리 안에서 다가오는 요격급과 전차급은 근접 보너스를 받습니다.",
+        "A Grappler- or Tank-class closing inside this range scores the close bonus.", "A Grappler- or Tank-class closing inside this range scores the close bonus.", "A Grappler- or Tank-class closing inside this range scores the close bonus.", "A Grappler- or Tank-class closing inside this range scores the close bonus.",
+        "A Grappler- or Tank-class closing inside this range scores the close bonus.", "A Grappler- or Tank-class closing inside this range scores the close bonus.", "A Grappler- or Tank-class closing inside this range scores the close bonus.", "A Grappler- or Tank-class closing inside this range scores the close bonus.", "A Grappler- or Tank-class closing inside this range scores the close bonus.";
+    fcs_close_bonus: "Close bonus", "近距离加分", "近距離加分", "接近ボーナス", "근접 보너스",
+        "Close bonus", "Close bonus", "Close bonus", "Close bonus",
+        "Close bonus", "Close bonus", "Close bonus", "Close bonus", "Close bonus";
+    fcs_close_bonus_help: "Added to the score of a Grappler- or Tank-class closing inside the close range.", "加到近距离内逼近的要击级或战车级的分值上。", "加到近距離內逼近的要擊級或戰車級的分值上。", "接近距離内で迫る要撃級と戦車級の評価に加えます。", "근접 거리 안에서 다가오는 요격급과 전차급의 점수에 더합니다.",
+        "Added to the score of a Grappler- or Tank-class closing inside the close range.", "Added to the score of a Grappler- or Tank-class closing inside the close range.", "Added to the score of a Grappler- or Tank-class closing inside the close range.", "Added to the score of a Grappler- or Tank-class closing inside the close range.",
+        "Added to the score of a Grappler- or Tank-class closing inside the close range.", "Added to the score of a Grappler- or Tank-class closing inside the close range.", "Added to the score of a Grappler- or Tank-class closing inside the close range.", "Added to the score of a Grappler- or Tank-class closing inside the close range.", "Added to the score of a Grappler- or Tank-class closing inside the close range.";
+    fcs_charge: "Charging Laser bonus", "照射中光线级加分", "照射中光線級加分", "照射中の光線級ボーナス", "조사 중 광선급 보너스",
+        "Charging Laser bonus", "Charging Laser bonus", "Charging Laser bonus", "Charging Laser bonus",
+        "Charging Laser bonus", "Charging Laser bonus", "Charging Laser bonus", "Charging Laser bonus", "Charging Laser bonus";
+    fcs_charge_help: "Added to the score of a Laser-class that is irradiating you.", "加到正在照射你的光线级的分值上。", "加到正在照射你的光線級的分值上。", "自機を照射している光線級の評価に加えます。", "자신을 조사 중인 광선급의 점수에 더합니다.",
+        "Added to the score of a Laser-class that is irradiating you.", "Added to the score of a Laser-class that is irradiating you.", "Added to the score of a Laser-class that is irradiating you.", "Added to the score of a Laser-class that is irradiating you.",
+        "Added to the score of a Laser-class that is irradiating you.", "Added to the score of a Laser-class that is irradiating you.", "Added to the score of a Laser-class that is irradiating you.", "Added to the score of a Laser-class that is irradiating you.", "Added to the score of a Laser-class that is irradiating you.";
+    fcs_ahead: "Ahead bias", "前方偏重", "前方偏重", "前方優先", "전방 우선",
+        "Ahead bias", "Ahead bias", "Ahead bias", "Ahead bias",
+        "Ahead bias", "Ahead bias", "Ahead bias", "Ahead bias", "Ahead bias";
+    fcs_ahead_help: "At speed, a target ahead scores up to this share more and one behind this much less.", "高速时，前方目标的分值最多增加此比例，后方目标减少同样比例。", "高速時，前方目標的分值最多增加此比例，後方目標減少同樣比例。", "高速時、前方の目標は最大でこの割合だけ評価が上がり、後方は同じだけ下がります。", "고속일 때 전방 표적은 최대 이 비율만큼 점수가 오르고 후방 표적은 그만큼 내려갑니다.",
+        "At speed, a target ahead scores up to this share more and one behind this much less.", "At speed, a target ahead scores up to this share more and one behind this much less.", "At speed, a target ahead scores up to this share more and one behind this much less.", "At speed, a target ahead scores up to this share more and one behind this much less.",
+        "At speed, a target ahead scores up to this share more and one behind this much less.", "At speed, a target ahead scores up to this share more and one behind this much less.", "At speed, a target ahead scores up to this share more and one behind this much less.", "At speed, a target ahead scores up to this share more and one behind this much less.", "At speed, a target ahead scores up to this share more and one behind this much less.";
+    fcs_ahead_from: "Bias starts at", "偏重起始速度", "偏重起始速度", "優先の開始速度", "우선 시작 속도",
+        "Bias starts at", "Bias starts at", "Bias starts at", "Bias starts at",
+        "Bias starts at", "Bias starts at", "Bias starts at", "Bias starts at", "Bias starts at";
+    fcs_ahead_from_help: "The speed at which the ahead bias starts.", "开始偏重前方的速度。", "開始偏重前方的速度。", "前方優先が始まる速度です。", "전방 우선이 시작되는 속도입니다.",
+        "The speed at which the ahead bias starts.", "The speed at which the ahead bias starts.", "The speed at which the ahead bias starts.", "The speed at which the ahead bias starts.",
+        "The speed at which the ahead bias starts.", "The speed at which the ahead bias starts.", "The speed at which the ahead bias starts.", "The speed at which the ahead bias starts.", "The speed at which the ahead bias starts.";
+    fcs_ahead_full: "Bias full at", "偏重最大速度", "偏重最大速度", "優先が最大の速度", "우선 최대 속도",
+        "Bias full at", "Bias full at", "Bias full at", "Bias full at",
+        "Bias full at", "Bias full at", "Bias full at", "Bias full at", "Bias full at";
+    fcs_ahead_full_help: "The speed at which the ahead bias is in full.", "前方偏重达到最大的速度。", "前方偏重達到最大的速度。", "前方優先が最大になる速度です。", "전방 우선이 최대가 되는 속도입니다.",
+        "The speed at which the ahead bias is in full.", "The speed at which the ahead bias is in full.", "The speed at which the ahead bias is in full.", "The speed at which the ahead bias is in full.",
+        "The speed at which the ahead bias is in full.", "The speed at which the ahead bias is in full.", "The speed at which the ahead bias is in full.", "The speed at which the ahead bias is in full.", "The speed at which the ahead bias is in full.";
     add_mounts: "Add mounts to a machine…", "为机体添加安装点…", "為機體新增安裝點…", "機体にマウントを追加…", "기체에 마운트 추가…",
         "Add mounts to a machine…", "Add mounts to a machine…", "Add mounts to a machine…", "Add mounts to a machine…",
         "Add mounts to a machine…", "Add mounts to a machine…", "Add mounts to a machine…", "Add mounts to a machine…", "Add mounts to a machine…";
@@ -3174,6 +3420,9 @@ filled! {
     machine_range(min: f64, max: f64): "{min} to {max}. The game uses the nearest value in range.", "范围 {min} 到 {max}。超出时游戏使用最接近的值。", "範圍 {min} 到 {max}。超出時遊戲使用最接近的值。", "範囲 {min}～{max}。範囲外は最も近い値になります。", "{min}에서 {max}까지. 범위를 벗어나면 가장 가까운 값을 사용합니다.",
         "{min} to {max}. The game uses the nearest value in range.", "{min} to {max}. The game uses the nearest value in range.", "{min} to {max}. The game uses the nearest value in range.", "{min} to {max}. The game uses the nearest value in range.",
         "{min} to {max}. The game uses the nearest value in range.", "{min} to {max}. The game uses the nearest value in range.", "{min} to {max}. The game uses the nearest value in range.", "{min} to {max}. The game uses the nearest value in range.", "{min} to {max}. The game uses the nearest value in range.";
+    fcs_missing(name: &str): "No file has a profile named {name}, so the game uses standard.", "没有文件包含名为 {name} 的配置，游戏将使用 standard。", "沒有檔案包含名為 {name} 的設定檔，遊戲將使用 standard。", "{name} というプロファイルはどのファイルにもないため、ゲームは standard を使います。", "{name} 프로필이 있는 파일이 없어 게임은 standard를 씁니다.",
+        "No file has a profile named {name}, so the game uses standard.", "No file has a profile named {name}, so the game uses standard.", "No file has a profile named {name}, so the game uses standard.", "No file has a profile named {name}, so the game uses standard.",
+        "No file has a profile named {name}, so the game uses standard.", "No file has a profile named {name}, so the game uses standard.", "No file has a profile named {name}, so the game uses standard.", "No file has a profile named {name}, so the game uses standard.", "No file has a profile named {name}, so the game uses standard.";
 }
 
 #[cfg(test)]

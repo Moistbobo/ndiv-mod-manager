@@ -14,7 +14,7 @@ use eframe::wgpu::util::DeviceExt;
 use glam::camera::rh::{proj, view};
 use glam::{Mat4, Quat, Vec3, Vec4};
 use ndiv_mod_manager::body::{Body, BodyFiles};
-use ndiv_mod_manager::equipment::{RackMount, Side};
+use ndiv_mod_manager::equipment::{Part, Side};
 use ndiv_mod_manager::model::{self, Model, Source, Texture};
 use ndiv_mod_manager::pylon::{KitFiles, Mounted, Placement};
 use ndiv_mod_manager::render::{COLOR, DEPTH, FOV_Y, Pipeline, SAMPLES, VERTEX_FLOATS};
@@ -88,6 +88,22 @@ impl Default for Camera {
 pub struct PointEdit {
     pub point: [f64; 3],
     pub finished: bool,
+}
+
+/// What a mount on the F-4's body hangs from.
+#[derive(Clone, Copy)]
+pub enum MountBase {
+    Shoulder(Side),
+    Part(Part),
+}
+
+#[derive(Clone, Copy)]
+pub struct BodyMount {
+    pub base: MountBase,
+    pub offset: [f64; 3],
+    pub rot: [f64; 3],
+    /// What the arrow along the mount's -Z is called.
+    pub arrow: &'static str,
 }
 
 /// Where the drag arrows go: `point`, measured from `base`.
@@ -384,19 +400,21 @@ impl Preview {
         self.show_impl(ui, size, missing, Some(handle), None)
     }
 
-    /// The point tool's view of a rack mount on the F-4's body: the arrows sit `mount.offset` from
-    /// the shoulder's pivot, and the points returned are offsets from it too.
+    /// The point tool's view of a mount on the F-4's body: the arrows sit `mount.offset` from its
+    /// base, and the points returned are offsets from it too.
     pub fn show_mount_tool(
         &mut self,
         ui: &mut egui::Ui,
         size: Vec2,
         missing: &str,
-        side: Side,
-        mount: RackMount,
+        mount: BodyMount,
     ) -> Option<PointEdit> {
         self.receive();
         let base = match &self.state {
-            State::Ready(scene) => scene.body.as_ref().map(|body| body.pivot(side)),
+            State::Ready(scene) => scene.body.as_ref().map(|body| match mount.base {
+                MountBase::Shoulder(side) => body.pivot(side),
+                MountBase::Part(part) => body.part_origin(part),
+            }),
             _ => None,
         };
         let handle = base.map(|base| Handle {
@@ -409,7 +427,7 @@ impl Preview {
         };
         let arrow = Arrow {
             direction: turn.matrix().transform_vector3(Vec3::NEG_Z),
-            label: text::mount_fire(),
+            label: mount.arrow,
         };
         self.show_impl(ui, size, missing, handle, Some(arrow))
     }

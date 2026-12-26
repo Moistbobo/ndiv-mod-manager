@@ -30,7 +30,7 @@ impl Side {
         }
     }
 
-    fn word(self) -> &'static str {
+    pub(super) fn word(self) -> &'static str {
         match self {
             Side::Left => "left",
             Side::Right => "right",
@@ -61,7 +61,7 @@ impl RackMount {
 impl Document {
     /// The first mount of `side`. A number that is missing or not the right shape reads as 0.
     pub fn rack_mount(&self, side: Side) -> Option<RackMount> {
-        let entry = self.mounts().iter().find(|entry| is_on(entry, side))?;
+        let entry = self.entry(PAULDRON_MOUNTS, side)?;
         let read = |key| entry.get(key).and_then(three).unwrap_or_default();
         Some(RackMount {
             offset: read("offset"),
@@ -71,27 +71,22 @@ impl Document {
 
     /// Whether the game leaves out the first mount of `side`.
     pub fn rack_mount_dropped(&self, side: Side) -> bool {
-        let entry = self.mounts().iter().find(|entry| is_on(entry, side));
-        entry.is_some_and(|entry| !is_read(entry))
+        self.entry(PAULDRON_MOUNTS, side)
+            .is_some_and(|entry| !is_read(entry))
     }
 
     /// On adds a mount at the pauldron's pivot; off removes every mount of that side.
     pub fn set_rack_mount_on(&mut self, side: Side, on: bool) {
-        let mut mounts = self.mounts().to_vec();
-        if !on {
-            mounts.retain(|entry| !is_on(entry, side));
-        } else if !mounts.iter().any(|entry| is_on(entry, side)) {
-            mounts.push(json!({"side": side.word(), "offset": [0, 0, 0], "rot": [0, 0, 0]}));
-        }
-        self.set_mounts(mounts);
+        let new = json!({"side": side.word(), "offset": [0, 0, 0], "rot": [0, 0, 0]});
+        self.set_side_on(PAULDRON_MOUNTS, side, on, new);
     }
 
     pub fn set_rack_offset(&mut self, side: Side, offset: [f64; 3]) {
-        self.set_mount_entry(side, "offset", offset, 2);
+        self.set_rack_numbers(side, "offset", offset, 2);
     }
 
     pub fn set_rack_rot(&mut self, side: Side, rot: [f64; 3]) {
-        self.set_mount_entry(side, "rot", rot, 1);
+        self.set_rack_numbers(side, "rot", rot, 1);
     }
 
     /// Gives the other side the mirror of `from`'s mount, adding one if it has none.
@@ -106,25 +101,55 @@ impl Document {
         self.set_rack_rot(to, mirrored.rot);
     }
 
-    fn mounts(&self) -> &[Value] {
-        let mounts = self.values.get(PAULDRON_MOUNTS).and_then(Value::as_array);
-        mounts.map_or(&[], Vec::as_slice)
+    fn set_rack_numbers(&mut self, side: Side, key: &str, values: [f64; 3], decimals: u8) {
+        let values = values.map(|v| number(v, decimals)).to_vec();
+        self.set_entry(PAULDRON_MOUNTS, side, key, Some(Value::Array(values)));
     }
 
-    fn set_mount_entry(&mut self, side: Side, key: &str, values: [f64; 3], decimals: u8) {
-        let mut mounts = self.mounts().to_vec();
-        let entry = mounts.iter_mut().find(|entry| is_on(entry, side));
+    /// The list at `key` of entries that each name a side.
+    fn sided(&self, key: &str) -> &[Value] {
+        let list = self.values.get(key).and_then(Value::as_array);
+        list.map_or(&[], Vec::as_slice)
+    }
+
+    /// The first entry of `side`, which is the one the game reads.
+    pub(super) fn entry(&self, key: &str, side: Side) -> Option<&Value> {
+        self.sided(key).iter().find(|entry| is_on(entry, side))
+    }
+
+    /// On adds `new` unless the side has an entry; off removes every entry of the side.
+    pub(super) fn set_side_on(&mut self, key: &str, side: Side, on: bool, new: Value) {
+        let mut entries = self.sided(key).to_vec();
+        if !on {
+            entries.retain(|entry| !is_on(entry, side));
+        } else if !entries.iter().any(|entry| is_on(entry, side)) {
+            entries.push(new);
+        }
+        self.set_entries(key, entries);
+    }
+
+    /// Writes or, with `None`, removes a field of the side's entry.
+    pub(super) fn set_entry(&mut self, key: &str, side: Side, field: &str, value: Option<Value>) {
+        let mut entries = self.sided(key).to_vec();
+        let entry = entries.iter_mut().find(|entry| is_on(entry, side));
         let Some(entry) = entry.and_then(Value::as_object_mut) else {
             return;
         };
-        let values = values.map(|v| number(v, decimals)).to_vec();
-        entry.insert(key.to_owned(), Value::Array(values));
-        self.set_mounts(mounts);
+        match value {
+            Some(value) => {
+                entry.insert(field.to_owned(), value);
+            }
+            None => {
+                entry.shift_remove(field);
+            }
+        }
+        self.set_entries(key, entries);
     }
 
-    fn set_mounts(&mut self, mounts: Vec<Value>) {
-        let value = (!mounts.is_empty()).then(|| Value::Array(mounts));
-        self.set(&[PAULDRON_MOUNTS], value);
+    /// An empty list is left out.
+    fn set_entries(&mut self, key: &str, entries: Vec<Value>) {
+        let value = (!entries.is_empty()).then(|| Value::Array(entries));
+        self.set(&[key], value);
     }
 }
 
@@ -132,8 +157,9 @@ fn is_on(entry: &Value, side: Side) -> bool {
     entry.get("side").and_then(Value::as_str) == Some(side.word())
 }
 
-/// Whether the game reads the mount's numbers: each is left out or three in range.
-fn is_read(entry: &Value) -> bool {
+/// Whether the game reads an entry's place: `offset` and `rot` are each left out or three in range.
+/// Rack mounts and extra arms share the rule.
+pub(super) fn is_read(entry: &Value) -> bool {
     let fits = |key, range: RangeInclusive<f64>| match entry.get(key) {
         None => true,
         Some(value) => three(value).is_some_and(|v| v.iter().all(|v| range.contains(v))),
@@ -165,7 +191,7 @@ fn is_machine(mod_id: &str, rel: &str) -> bool {
 }
 
 fn has_mount(doc: &Document) -> bool {
-    doc.mounts()
+    doc.sided(PAULDRON_MOUNTS)
         .iter()
         .any(|mount| Side::ALL.iter().any(|&side| is_on(mount, side)) && is_read(mount))
 }

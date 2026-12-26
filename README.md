@@ -47,7 +47,7 @@ Each release also attaches `ndiv_mod_manager.cdx.json`, a CycloneDX SBOM listing
 | **Mods** | Turn mods on and off, and keep profiles |
 | **Custom Pilots** | Turn `.glb` pilot models on and off, preview them, and edit their background and fighting style |
 | **User files** | Install `.po` translations and your own music (`.mp3`, `.ogg`, `.wav`) into the game's `user-dropbox` folder |
-| **Mod Editor** | Change the stats of a mod's guns, shields, pauldron racks, machines and custom TSFs, edit its research tree and pilot classes, preview models, and check the balance score of guns and shields. It also lists a mod's BETA numbers and patches. Hidden until you [enable it](#mod-editor) |
+| **Mod Editor** | Change the stats of a mod's guns, shields, pauldron racks, machines, custom TSFs and aim profiles, edit its research tree and pilot classes, preview models, and check the balance score of guns and shields. It also lists a mod's BETA numbers and patches. Hidden until you [enable it](#mod-editor) |
 
 The gear button holds the settings: folders, theme, and language. The manager is available in
 English, 简体中文, 繁體中文, 日本語, 한국어, Español, Русский, Português (Brasil), Ελληνικά, Deutsch,
@@ -130,14 +130,20 @@ The list shows these files under each mod:
 
 - **Guns, shields and racks:** `data/equipment/guns`, `shields` and `racks`
 - **Machines:** `data/tsf_stats`, and each custom TSF's `tsf/<folder>/tsf.json`
+- **Aim profiles:** `data/pylon_fcs.json`, listed as **FCS PROFILES**
 - **BETA numbers:** `data/beta_kinds.json`
 - **Patches:** every `.json` under `patches/<mod id>/data`, marked **PATCH** and named after the game
   file it changes
 
-Whole gun, shield, rack and machine files have a form, and so do patches of the game's guns, shields
-and machines. A machine's page sets its armour, movement, drag and rack mounts. A rack patch has none, as the game
+Whole gun, shield, rack, machine and aim profile files have a form, and so do patches of the game's
+guns, shields, machines and aim profiles. A machine's page sets its armour, movement, drag, rack
+mounts and extra pylon arms. A rack patch has none, as the game
 has no rack to read it on. The page of any other file says what it is and lets you set the mod's
 author. Racks and patches need game version 0.7.10.
+
+**Add… > FCS profiles** patches the profiles that decide how well pylon guns aim by themselves (game
+0.7.10). Each profile has its aiming and target numbers, and a score and a range for each BETA class.
+Pick one for a machine or for one of its extra arms on the machine's page.
 
 **Add… > Pilot classes** patches the flying, shooting and sword values of ROOKIE, PILOT, VETERAN and
 ACE (game 0.7.10). The modding kit does not include the game's file of these, so only the VETERAN
