@@ -159,6 +159,7 @@ impl Document {
     /// key that the game's file does not have.
     pub fn set_machine(&mut self, specs: &[MachineSpec], value: f64, limits: Option<&Limits>) {
         for spec in specs {
+            self.copy_inherited_block(spec.path()[0]);
             let rounded = number(value, spec.decimals);
             let whole = rounded.as_f64().filter(|v| v.fract() == 0.0);
             let written = whole.map_or(rounded, |v| Value::from(v as i64));
@@ -175,13 +176,45 @@ impl Document {
         }
     }
 
+    /// What applies while the file has no number here: a custom TSF's inherited one while its
+    /// whole block is absent, else the standard.
+    pub fn machine_fallback(&self, spec: &MachineSpec, limits: Option<&Limits>) -> Option<f64> {
+        self.inherited_machine(spec)
+            .or_else(|| standard(spec, limits))
+    }
+
+    /// `None` unless the file leaves the spec's whole block to what it inherits.
+    pub fn inherited_machine(&self, spec: &MachineSpec) -> Option<f64> {
+        let [block, name] = spec.path();
+        if self.values.contains_key(block) {
+            return None;
+        }
+        lookup(self.inherited.as_deref()?, &[block, name])?.as_f64()
+    }
+
+    /// The game reads a block the file has on the standard, not on what it would inherit, so the
+    /// inherited numbers go in with the first one written.
+    fn copy_inherited_block(&mut self, block: &str) {
+        if self.values.contains_key(block) {
+            return;
+        }
+        if let Some(inherited) = self.inherited.as_ref().and_then(|i| i.get(block)) {
+            self.values.insert(block.to_owned(), inherited.clone());
+        }
+    }
+
+    /// The number the game uses for a part, apart from its range.
+    fn used_machine(&self, spec: &MachineSpec, limits: Option<&Limits>) -> Option<f64> {
+        self.machine(spec)
+            .or_else(|| self.machine_fallback(spec, limits))
+    }
+
     /// Whether every left part has the armour of its right one, counting the standard for a
     /// part that no file sets.
     pub fn armour_sides_match(&self, limits: Option<&Limits>) -> bool {
-        let used = |spec: &MachineSpec| self.machine(spec).or_else(|| standard(spec, limits));
-        ARMOUR_PAIRS
-            .iter()
-            .all(|pair| used(&pair.sides[0]) == used(&pair.sides[1]))
+        ARMOUR_PAIRS.iter().all(|pair| {
+            self.used_machine(&pair.sides[0], limits) == self.used_machine(&pair.sides[1], limits)
+        })
     }
 
     /// Gives every right part the armour of its left one.
@@ -190,7 +223,14 @@ impl Document {
             let [left, right] = &pair.sides;
             match self.machine(left) {
                 Some(value) => self.set_machine(std::slice::from_ref(right), value, limits),
-                None => self.reset(&right.path()),
+                None => {
+                    self.reset(&right.path());
+                    // Two inherited sides can differ, which no reset changes.
+                    let used = self.used_machine(left, limits);
+                    if let Some(value) = used.filter(|_| used != self.used_machine(right, limits)) {
+                        self.set_machine(std::slice::from_ref(right), value, limits);
+                    }
+                }
             }
         }
     }

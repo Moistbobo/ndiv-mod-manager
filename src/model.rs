@@ -807,6 +807,27 @@ fn parse_library(bytes: &[u8]) -> Result<AnimationLibrary, String> {
     Ok(AnimationLibrary(Arc::new(Skeleton::new(nodes, clips))))
 }
 
+/// Where the left and the right jump unit's nozzle joints are, in the model's frame. `None`
+/// when the file can't be read or lacks one of them.
+pub fn nozzle_joints(source: &Source) -> Option<[Vec3; 2]> {
+    let bytes = source.read().ok()?;
+    check_glb(&bytes).ok()?;
+    let gltf = gltf::Gltf::from_slice(&bytes).ok()?;
+    let nodes = read_nodes(&gltf.document);
+    let locals: Vec<_> = nodes
+        .iter()
+        .map(|n| (n.translation, n.rotation, n.scale))
+        .collect();
+    let mut globals = vec![Mat4::IDENTITY; nodes.len()];
+    let mut seen = vec![0; nodes.len()];
+    let mut joint = |name: &str| {
+        let at = nodes.iter().position(|n| n.name.as_deref() == Some(name))?;
+        let matrix = global(at, &nodes, &locals, &mut globals, &mut seen);
+        Some(matrix.w_axis.truncate()).filter(|place| place.is_finite())
+    };
+    Some([joint("JOINT_nozzlel")?, joint("JOINT_nozzler")?])
+}
+
 /// Every node's parent and rest transform, with its name for matching across skeletons.
 fn read_nodes(doc: &gltf::Document) -> Vec<RigNode> {
     let mut parents = vec![None; doc.nodes().len()];

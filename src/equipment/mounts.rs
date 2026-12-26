@@ -5,7 +5,7 @@ use std::ops::RangeInclusive;
 
 use serde_json::{Value, json};
 
-use super::{Document, Kind, number, read, three};
+use super::{Document, Kind, custom_tsf, number, read, three};
 use crate::patch;
 use crate::store::StoreMod;
 
@@ -160,11 +160,8 @@ pub fn gives_rack_mounts(m: &StoreMod) -> bool {
 }
 
 fn is_machine(mod_id: &str, rel: &str) -> bool {
-    let custom = rel
-        .strip_prefix("tsf/")
-        .and_then(|rest| rest.strip_suffix("/tsf.json"))
-        .is_some_and(|folder| !folder.contains('/'));
-    custom || Kind::of(patch::target(mod_id, rel).unwrap_or(rel)) == Some(Kind::Machine)
+    custom_tsf(rel).is_some()
+        || Kind::of(patch::target(mod_id, rel).unwrap_or(rel)) == Some(Kind::Machine)
 }
 
 fn has_mount(doc: &Document) -> bool {
