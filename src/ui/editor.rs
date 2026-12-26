@@ -9,6 +9,7 @@ mod pilot_classes;
 mod pylon;
 mod rack;
 mod research;
+mod strain;
 #[cfg(test)]
 mod test_page;
 
@@ -21,7 +22,8 @@ use glam::Vec3;
 use ndiv_mod_manager::body::{BodyFiles, F4_FILE};
 use ndiv_mod_manager::equipment::{
     self, Backup, Backups, CALIBRE_CHARS, Document, Group, HOLD_POINTS, ItemRef, Kind, Lockable,
-    Locks, MODES, PILOT_RANKS_FILE, POINT_DECIMALS, PendingSounds, STATS, STYLES, StatSpec, Tree,
+    Locks, MODES, PILOT_RANKS_FILE, POINT_DECIMALS, PendingSounds, SERVO_STRAIN_FILE, STATS,
+    STYLES, StatSpec, StrainKit, Tree,
 };
 use ndiv_mod_manager::game;
 use ndiv_mod_manager::item_name;
@@ -89,6 +91,7 @@ fn has_form(item: &ItemRef, doc: &Document) -> bool {
             item.is_patch() == doc.is_patch()
         }
         Kind::Pilots => item.is_patch() && doc.edits_classes(),
+        Kind::Strain => item.is_patch() && doc.edits_strain(),
         Kind::Beta | Kind::Other => false,
     }
 }
@@ -249,6 +252,8 @@ pub struct EditorPane {
     reveal: bool,
     /// The game's guns and shields, which a patch is read on.
     game_files: BTreeMap<String, Rc<Map<String, Value>>>,
+    /// What the kit says of the servo strain numbers.
+    strain: StrainKit,
     /// The mods that give a machine pauldron mounts, by id.
     mounting: BTreeSet<String>,
     /// The research every mod's trees give, by node and unlock id.
@@ -273,6 +278,9 @@ impl EditorPane {
         }
         if item.kind == Kind::Pilots {
             return text::pilot_classes();
+        }
+        if item.kind == Kind::Strain {
+            return text::servo_strain();
         }
         let name = match self.get(item) {
             Some(open) if !item.is_patch() => open.doc.text("name"),
@@ -545,6 +553,7 @@ impl EditorPane {
     /// Reads the mods again. Unsaved changes are kept, even while their mod is being rebuilt.
     pub fn sync(&mut self, mods: &[StoreMod], backups: &Backups, game_dir: Option<&Path>) {
         self.game_files = game_dir.map(equipment::game_files).unwrap_or_default();
+        self.strain = game_dir.map(StrainKit::load).unwrap_or_default();
         self.items = mods
             .iter()
             .flat_map(|m| {
@@ -890,6 +899,13 @@ fn add_menu(
             actions.push(Action::AddPatch(id, PILOT_RANKS_FILE.to_owned()));
             ui.close();
         }
+        let added = app.editor.has_target(&m.manifest.id, SERVO_STRAIN_FILE);
+        let strain = egui::Button::new(text::servo_strain());
+        if ui.add_enabled(!added, strain).clicked() {
+            let id = m.manifest.id.clone();
+            actions.push(Action::AddPatch(id, SERVO_STRAIN_FILE.to_owned()));
+            ui.close();
+        }
         if app.editor.game_files.is_empty() {
             ui.set_max_width(260.0);
             let dir = app.config.game_dir.clone().unwrap_or_default();
@@ -944,6 +960,7 @@ fn kind_badge(kind: Kind) -> Option<&'static str> {
         Kind::Machine => Some(text::badge_machine()),
         Kind::Beta => Some(text::badge_beta()),
         Kind::Pilots => Some(text::badge_pilots()),
+        Kind::Strain => Some(text::badge_strain()),
         Kind::Other => None,
     }
 }
@@ -1052,7 +1069,7 @@ fn form(app: &mut App, ui: &mut egui::Ui, actions: &mut Vec<Action>, item: &Item
     };
 
     let has_model_button = formed
-        && !matches!(item.kind, Kind::Research | Kind::Pilots)
+        && !matches!(item.kind, Kind::Research | Kind::Pilots | Kind::Strain)
         && (item.kind != Kind::Machine || custom);
     let preview = has_model_button.then(|| {
         if has_scene_model(item, &open.doc) {
@@ -1073,7 +1090,7 @@ fn form(app: &mut App, ui: &mut egui::Ui, actions: &mut Vec<Action>, item: &Item
                 .show(ui, |ui| {
                     let wide = matches!(
                         item.kind,
-                        Kind::Research | Kind::Gun | Kind::Rack | Kind::Machine
+                        Kind::Research | Kind::Gun | Kind::Rack | Kind::Machine | Kind::Strain
                     );
                     let room = if formed && wide {
                         PAGE_MAX_W
@@ -1103,11 +1120,13 @@ fn form(app: &mut App, ui: &mut egui::Ui, actions: &mut Vec<Action>, item: &Item
                             note(ui, &text, pal.warn);
                         }
                     }
-                    // A machine's file and the classes have no name or description to type.
+                    // These files have no name or description to type.
                     if formed && item.kind == Kind::Research {
                         research::header(ui, &mut open.doc);
                         file_line(ui, item, &mod_name);
-                    } else if formed && !matches!(item.kind, Kind::Machine | Kind::Pilots) {
+                    } else if formed
+                        && !matches!(item.kind, Kind::Machine | Kind::Pilots | Kind::Strain)
+                    {
                         header(ui, open, item, &mod_name, limits);
                     } else {
                         ui.label(RichText::new(&heading).size(20.0).strong());
@@ -1199,6 +1218,7 @@ fn form(app: &mut App, ui: &mut egui::Ui, actions: &mut Vec<Action>, item: &Item
                             let kit = app.editor.game_files.get(PILOT_RANKS_FILE);
                             pilot_classes::cards(ui, &mut open.doc, kit.map(Rc::as_ref));
                         }
+                        Kind::Strain => strain::cards(ui, &mut open.doc, &app.editor.strain),
                         Kind::Beta | Kind::Other => {}
                     }
                     if formed && matches!(item.kind, Kind::Gun | Kind::Shield | Kind::Rack) {

@@ -1,0 +1,384 @@
+//! The page of a patch of `data/servo_strain.json`: the bar's numbers, and each move's cost and
+//! the joints it wears.
+
+use eframe::egui::{self, RichText, vec2};
+use ndiv_mod_manager::equipment::{
+    BarSpec, Document, KitMove, KitNumber, STRAIN_BAR, STRAIN_JOINTS, StrainKit, strain_number,
+};
+use ndiv_mod_manager::text;
+use serde_json::Value;
+
+use super::{VALUE_W, card, trimmed};
+use crate::ui::theme::Palette;
+
+const LABEL_W: f32 = 150.0;
+/// Room after a bar row for the game's value and Reset.
+const END_W: f32 = 160.0;
+
+pub(super) fn cards(ui: &mut egui::Ui, doc: &mut Document, kit: &StrainKit) {
+    card(ui, text::strain_bar_card(), |ui| {
+        for (spec, said) in STRAIN_BAR.iter().zip(kit.bar) {
+            ui.push_id(spec.key, |ui| bar_row(ui, doc, spec, said));
+        }
+    });
+    card(ui, text::strain_moves_card(), |ui| {
+        egui::Grid::new("strain_moves")
+            .num_columns(4)
+            .spacing(vec2(12.0, 6.0))
+            .striped(true)
+            .show(ui, |ui| {
+                let faint = Palette::of(ui).faint;
+                for head in [
+                    text::strain_move(),
+                    text::strain_cost(),
+                    "",
+                    text::strain_joints(),
+                ] {
+                    ui.label(RichText::new(head).size(12.0).color(faint));
+                }
+                ui.end_row();
+                for kit_move in &kit.moves {
+                    ui.push_id(&kit_move.id, |ui| name_cell(ui, doc, kit, &kit_move.id));
+                    ui.push_id(&kit_move.id, |ui| cost_cell(ui, doc, kit_move, kit.cost));
+                    ui.push_id(&kit_move.id, |ui| cost_end(ui, doc, kit_move, kit.cost));
+                    ui.push_id(&kit_move.id, |ui| joints_cell(ui, doc, kit_move));
+                    ui.end_row();
+                }
+            });
+    });
+    let faint = Palette::of(ui).faint;
+    ui.label(RichText::new(text::strain_footer()).color(faint).size(12.0));
+}
+
+/// What the row shows: the patch's number, else the game's. `None` when neither is a number.
+fn shown(set: Option<&Value>, game: Option<f64>) -> Option<f64> {
+    match set {
+        Some(set) => set.as_f64(),
+        None => game,
+    }
+}
+
+/// A box for a number that may be unknown, which shows a dash until it is typed.
+fn number_box(value: &mut f64, known: bool, range: Option<(f64, f64)>) -> egui::DragValue<'_> {
+    let (min, max) = range.unwrap_or((0.0, f64::MAX));
+    let speed = range.map_or(0.05, |(min, max)| (max - min) / 400.0);
+    egui::DragValue::new(value)
+        .range(min..=max)
+        .clamp_existing_to_range(false)
+        .speed(speed)
+        .custom_formatter(move |v, _| {
+            if known {
+                trimmed(v, 2)
+            } else {
+                "—".to_owned()
+            }
+        })
+        .custom_parser(|typed| typed.trim().parse().ok())
+}
+
+/// The game's value, when the kit states one, and what the game makes of a value out of range.
+fn game_note(ui: &mut egui::Ui, set: Option<&Value>, game: Option<f64>, said: KitNumber) {
+    let pal = Palette::of(ui);
+    if let Some(game) = game {
+        let words = text::game_value(&trimmed(game, 2));
+        ui.label(RichText::new(words).size(12.0).color(pal.faint));
+    }
+    if let Some(asked) = set.and_then(Value::as_f64)
+        && let Some((min, max)) = said.range
+        && asked.clamp(min, max) != asked
+    {
+        let words = text::uses(&trimmed(asked.clamp(min, max), 2));
+        ui.label(RichText::new(words).size(12.0).color(pal.warn))
+            .on_hover_text(text::outside_range());
+    }
+}
+
+fn reset_button(ui: &mut egui::Ui) -> bool {
+    ui.small_button(text::reset())
+        .on_hover_text(text::reset_hover())
+        .clicked()
+}
+
+fn bar_row(ui: &mut egui::Ui, doc: &mut Document, spec: &BarSpec, said: KitNumber) {
+    let path = [spec.key];
+    let current = shown(doc.strain_value(&path), said.default);
+    let mut value = current.unwrap_or(0.0);
+    let (min, max) = said.range.unwrap_or(spec.slider);
+    ui.horizontal(|ui| {
+        ui.add_sized(
+            vec2(LABEL_W, 20.0),
+            egui::Label::new((spec.label)()).truncate(),
+        )
+        .on_hover_text((spec.help)());
+        ui.spacing_mut().slider_width = (ui.available_width() - VALUE_W - END_W - 24.0).max(60.0);
+        let slider = egui::Slider::new(&mut value, min..=max)
+            .show_value(false)
+            .trailing_fill(true)
+            .clamping(egui::SliderClamping::Edits)
+            .max_decimals(spec.decimals.into());
+        let slid = ui.add(slider).changed();
+        let drag = number_box(&mut value, current.is_some(), said.range).suffix(spec.suffix);
+        let typed = ui.add_sized(vec2(VALUE_W, 20.0), drag).changed();
+        if slid || typed {
+            let game = said.default.map(strain_number);
+            doc.set_strain(&path, strain_number(value), game.as_ref());
+        }
+        let set = doc.strain_value(&path);
+        game_note(ui, set, said.default, said);
+        if set.is_some() && reset_button(ui) {
+            doc.reset(&path);
+        }
+    });
+}
+
+fn move_words(kit: &StrainKit, id: &str) -> Option<(&'static str, &'static str)> {
+    Some(match id {
+        "lunge" => (text::move_lunge(), text::move_lunge_input()),
+        "noe_pivot_cut" => (text::move_noe_pivot_cut(), text::move_noe_pivot_cut_input()),
+        "slash_360" => (text::move_slash_360(), text::move_slash_360_input()),
+        "vault_ground" => (text::move_vault_ground(), text::move_vault_ground_input()),
+        "vault" if kit.lists("vault_ground") => (text::move_vault(), text::move_vault_air_input()),
+        "vault" => (text::move_vault(), text::move_vault_input()),
+        "flurry" => (text::move_flurry(), text::move_flurry_input()),
+        "spin" if kit.lists("noe_spin") => (text::move_spin(), text::move_spin_air_input()),
+        "spin" => (text::move_spin(), text::move_spin_input()),
+        "plunge" => (text::move_plunge(), text::move_plunge_input()),
+        "noe_spin" => (text::move_noe_spin(), text::move_noe_spin_input()),
+        "drill" => (text::move_drill(), text::move_drill_input()),
+        _ => return None,
+    })
+}
+
+fn name_cell(ui: &mut egui::Ui, doc: &Document, kit: &StrainKit, id: &str) {
+    let faint = Palette::of(ui).faint;
+    let words = move_words(kit, id);
+    ui.vertical(|ui| {
+        ui.label(words.map_or(id, |(name, _)| name));
+        if let Some((_, input)) = words {
+            ui.label(RichText::new(input).size(11.0).color(faint));
+        }
+        if let Some(leader) = doc.strain_follows(id) {
+            let name = move_words(kit, leader).map_or(leader, |(name, _)| name);
+            let note = text::strain_follows(name);
+            ui.label(RichText::new(note).size(11.0).color(faint));
+        }
+    });
+}
+
+fn cost_cell(ui: &mut egui::Ui, doc: &mut Document, kit_move: &KitMove, said: KitNumber) {
+    let current = shown(doc.move_value(&kit_move.id, "strain"), kit_move.strain);
+    let mut value = current.unwrap_or(0.0);
+    let drag = number_box(&mut value, current.is_some(), said.range)
+        .max_decimals(0)
+        .suffix(" %");
+    if ui.add_sized(vec2(VALUE_W, 20.0), drag).changed() {
+        let game = kit_move.strain.map(strain_number);
+        let path = ["moves", &kit_move.id, "strain"];
+        doc.set_strain(&path, strain_number(value), game.as_ref());
+    }
+}
+
+fn cost_end(ui: &mut egui::Ui, doc: &mut Document, kit_move: &KitMove, said: KitNumber) {
+    ui.horizontal(|ui| {
+        let set = doc.move_value(&kit_move.id, "strain");
+        game_note(ui, set, kit_move.strain, said);
+        let own = ["moves", &kit_move.id, "strain"];
+        if doc.strain_value(&own).is_some() && reset_button(ui) {
+            doc.reset(&own);
+        }
+    });
+}
+
+fn joints_name(joints: &str) -> &'static str {
+    match joints {
+        "arms" => text::joints_arms(),
+        "legs" => text::joints_legs(),
+        "both" => text::joints_both(),
+        _ => text::joints_none(),
+    }
+}
+
+fn joints_cell(ui: &mut egui::Ui, doc: &mut Document, kit_move: &KitMove) {
+    let game = kit_move.joints.as_deref();
+    let set = doc.move_value(&kit_move.id, "joints").cloned();
+    let chosen = match &set {
+        Some(set) => set.as_str(),
+        None => game,
+    };
+    let own = ["moves", &kit_move.id, "joints"];
+    ui.horizontal(|ui| {
+        for joints in STRAIN_JOINTS {
+            let clicked = ui
+                .selectable_label(chosen == Some(joints), joints_name(joints))
+                .clicked();
+            if clicked {
+                let game = game.map(Value::from);
+                doc.set_strain(&own, joints.into(), game.as_ref());
+            }
+        }
+        if let Some(other) = &set
+            && !chosen.is_some_and(|c| STRAIN_JOINTS.contains(&c))
+        {
+            let warn = Palette::of(ui).warn;
+            let word = other
+                .as_str()
+                .map_or_else(|| other.to_string(), str::to_owned);
+            ui.label(RichText::new(word).color(warn));
+        }
+        if doc.strain_value(&own).is_some() && reset_button(ui) {
+            doc.reset(&own);
+        }
+    });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::super::test_page::Page;
+    use super::*;
+    use serde_json::json;
+
+    const EIGHT: [(&str, f64, &str); 8] = [
+        ("lunge", 15.0, "arms"),
+        ("noe_pivot_cut", 20.0, "arms"),
+        ("slash_360", 20.0, "arms"),
+        ("vault", 25.0, "both"),
+        ("flurry", 30.0, "arms"),
+        ("spin", 30.0, "arms"),
+        ("plunge", 35.0, "both"),
+        ("drill", 40.0, "arms"),
+    ];
+
+    fn kit(extra: &[&str]) -> StrainKit {
+        let said = |default| KitNumber {
+            default: Some(default),
+            range: Some((0.0, 100.0)),
+        };
+        let moves = EIGHT
+            .iter()
+            .copied()
+            .chain(extra.iter().map(|id| (*id, 20.0, "arms")));
+        StrainKit {
+            moves: moves
+                .map(|(id, strain, joints)| KitMove {
+                    id: id.to_owned(),
+                    strain: Some(strain),
+                    joints: Some(joints.to_owned()),
+                })
+                .collect(),
+            bar: [1.5, 10.0, 75.0, 4.0, 0.2].map(said),
+            cost: KitNumber {
+                default: None,
+                range: Some((0.0, 100.0)),
+            },
+        }
+    }
+
+    fn page(patch: Value, kit: StrainKit) -> Page {
+        let doc = Document::parse(patch.to_string().as_bytes()).unwrap();
+        Page::new(doc, move |ui, doc| cards(ui, doc, &kit))
+    }
+
+    fn texts(page: &mut Page) -> Vec<String> {
+        page.frame(vec![]);
+        page.frame(vec![]).into_iter().map(|(w, _)| w).collect()
+    }
+
+    fn saved(page: &Page) -> Value {
+        serde_json::from_slice(&page.doc.to_bytes()).unwrap()
+    }
+
+    fn move_names() -> Vec<&'static str> {
+        vec![
+            text::move_lunge(),
+            text::move_noe_pivot_cut(),
+            text::move_slash_360(),
+            text::move_vault(),
+            text::move_flurry(),
+            text::move_spin(),
+            text::move_plunge(),
+            text::move_drill(),
+        ]
+    }
+
+    #[test]
+    fn the_page_lists_the_bar_and_the_kits_moves_and_drawing_changes_nothing() {
+        let before = json!({"about": "x", "rest_s": 199, "moves": {"spin": {"joints": "head", "strain": 12.5}}});
+        let ten = ["vault_ground", "noe_spin"];
+        for (extra, followers) in [(&[][..], 0), (&ten[..], 1)] {
+            let mut page = page(before.clone(), kit(extra));
+            let shown = texts(&mut page);
+            let has = |words: &str| shown.iter().any(|w| w == words);
+            for spec in &STRAIN_BAR {
+                assert!(has((spec.label)()), "{}", spec.key);
+            }
+            for name in move_names() {
+                assert!(has(name), "{name}");
+            }
+            assert_eq!(has(text::move_noe_spin()), !extra.is_empty());
+            assert_eq!(has(text::move_vault_ground()), !extra.is_empty());
+            assert_eq!(
+                shown.iter().filter(|w| *w == text::joints_both()).count(),
+                EIGHT.len() + extra.len()
+            );
+            let follows = text::strain_follows(text::move_spin());
+            assert_eq!(shown.iter().filter(|w| **w == follows).count(), followers);
+            assert!(has(&text::game_value("25")), "{shown:?}");
+            assert!(has(&text::uses("100")));
+            assert!(has("head"));
+            assert_eq!(saved(&page), before);
+        }
+    }
+
+    #[test]
+    fn a_joints_choice_saves_only_itself_and_the_games_choice_takes_it_back() {
+        let mut page = page(json!({}), kit(&[]));
+        assert!(!page.shows(text::reset()));
+        page.click(text::joints_legs());
+        assert_eq!(
+            saved(&page),
+            json!({"moves": {"lunge": {"joints": "legs"}}})
+        );
+        assert!(page.shows(text::reset()));
+        page.click(text::joints_arms());
+        assert_eq!(saved(&page), json!({}));
+    }
+
+    #[test]
+    fn a_typed_cost_saves_only_that_cost() {
+        let mut page = page(json!({}), kit(&[]));
+        // The lowest "%" is the suffix in the last move's cost box.
+        page.click_lowest("%");
+        let enter = egui::Event::Key {
+            key: egui::Key::Enter,
+            physical_key: None,
+            pressed: true,
+            repeat: false,
+            modifiers: egui::Modifiers::NONE,
+        };
+        page.frame(vec![egui::Event::Text("55".into())]);
+        page.frame(vec![enter]);
+        page.frame(vec![]);
+        assert_eq!(saved(&page), json!({"moves": {"drill": {"strain": 55}}}));
+        assert!(page.shows(text::reset()));
+        page.click(text::reset());
+        assert_eq!(saved(&page), json!({}));
+    }
+
+    #[test]
+    fn without_a_kit_nothing_is_called_the_games() {
+        let mut page = page(
+            json!({"moves": {"vault": {"strain": 40}}}),
+            StrainKit::default(),
+        );
+        let shown = texts(&mut page);
+        let game = text::game_value("");
+        assert!(!shown.iter().any(|w| w.starts_with(&game)), "{shown:?}");
+        assert!(shown.iter().any(|w| w == "—"), "{shown:?}");
+        for name in move_names() {
+            assert!(shown.iter().any(|w| w == name), "{name}");
+        }
+        assert!(page.chosen().is_empty());
+        page.click(text::reset());
+        assert_eq!(saved(&page), json!({}));
+    }
+}
