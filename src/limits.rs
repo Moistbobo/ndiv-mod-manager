@@ -13,7 +13,8 @@ use std::path::Path;
 use serde_json::Value;
 
 use crate::equipment::{
-    COCKPIT_OFFSET_RANGE, COCKPIT_VOICES, MODES, MUZZLE2, NOZZLE, STATS, STYLES, machine_specs,
+    AIMING, ArmKey, CHOOSING, COCKPIT_OFFSET_RANGE, COCKPIT_VOICES, ClassValue, MODES, MUZZLE2,
+    NOZZLE, STATS, STYLES, machine_specs,
 };
 use crate::game;
 use crate::projectile;
@@ -24,6 +25,7 @@ const SHIELD_FILE: &str = "data/equipment/shields/<id>.json";
 const RACK_FILE: &str = "data/equipment/racks/<id>.json";
 const MACHINE_FILE: &str = "data/tsf_stats/<id>.json";
 const CUSTOM_FILE: &str = "tsf/<id>/tsf.json";
+const PROFILES_FILE: &str = "data/pylon_fcs.json";
 
 /// One row of the kit's table of a gun's numbers.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -76,6 +78,9 @@ pub struct Limits {
     pub mount_offset: Option<RangeInclusive<f64>>,
     pub mount_rot: Option<RangeInclusive<f64>>,
     nozzle: BTreeMap<&'static str, RangeInclusive<f64>>,
+    arm: BTreeMap<&'static str, RangeInclusive<f64>>,
+    /// By a number's key, or `score` or `range` for the BETA classes.
+    fcs: BTreeMap<&'static str, RangeInclusive<f64>>,
     /// How far a custom TSF's cockpit block may move, on each axis.
     pub cockpit_offset: RangeInclusive<f64>,
     pub cockpit_voices: Vec<String>,
@@ -150,6 +155,26 @@ impl Limits {
             if let Some(said) = reference.key(CUSTOM_FILE, &key) {
                 let fallback = spec.range.0..=spec.range.1;
                 self.nozzle.insert(spec.key, replaced(said, &fallback));
+            }
+        }
+        for key in ArmKey::ALL {
+            if let Some(said) = reference.key(MACHINE_FILE, &format!("aux_pylons[].{}", key.key()))
+            {
+                self.arm.insert(key.key(), replaced(said, &key.kit_range()));
+            }
+        }
+        for spec in AIMING.iter().chain(&CHOOSING) {
+            let key = format!("profiles.<id>.{}", spec.key);
+            if let Some(said) = reference.key(PROFILES_FILE, &key) {
+                let fallback = spec.range.0..=spec.range.1;
+                self.fcs.insert(spec.key, replaced(said, &fallback));
+            }
+        }
+        for value in ClassValue::ALL {
+            let key = format!("profiles.<id>.{}.<kind>", value.key());
+            if let Some(said) = reference.key(PROFILES_FILE, &key) {
+                let (min, max) = value.kit_range();
+                self.fcs.insert(value.key(), replaced(said, &(min..=max)));
             }
         }
         if let Some(said) = reference.key(CUSTOM_FILE, "cockpit_offset") {
@@ -252,6 +277,8 @@ impl Limits {
             mount_offset: None,
             mount_rot: None,
             nozzle: BTreeMap::new(),
+            arm: BTreeMap::new(),
+            fcs: BTreeMap::new(),
             cockpit_offset: COCKPIT_OFFSET_RANGE,
             cockpit_voices: COCKPIT_VOICES.map(str::to_owned).to_vec(),
             modes: MODES.map(str::to_owned).to_vec(),
@@ -278,6 +305,17 @@ impl Limits {
     /// The range of a key of `NOZZLE`, if the kit's reference has it.
     pub fn nozzle(&self, key: &str) -> Option<&RangeInclusive<f64>> {
         self.nozzle.get(key)
+    }
+
+    /// The range of an arm's number, if the kit's reference has it.
+    pub fn arm(&self, key: ArmKey) -> Option<&RangeInclusive<f64>> {
+        self.arm.get(key.key())
+    }
+
+    /// The range of a number of an aim profile, or of `score` or `range`, if the kit's reference
+    /// has it.
+    pub fn fcs(&self, key: &str) -> Option<&RangeInclusive<f64>> {
+        self.fcs.get(key)
     }
 
     /// `None` without a `mod_reference.json` that has the key, such as `armour.torso`.

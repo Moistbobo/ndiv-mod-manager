@@ -2,6 +2,7 @@
 //! selected. Whole gun, shield, rack and machine files have a form there.
 
 mod beta;
+mod fcs;
 mod hangar;
 mod lock;
 mod machine;
@@ -14,6 +15,7 @@ mod research;
 mod test_page;
 
 use std::collections::{BTreeMap, BTreeSet};
+use std::ops::RangeInclusive;
 use std::path::Path;
 use std::rc::Rc;
 
@@ -21,9 +23,9 @@ use eframe::egui::{self, Align, Align2, FontId, Layout, RichText, Stroke, vec2};
 use glam::Vec3;
 use ndiv_mod_manager::body::{BodyFiles, F4_FILE};
 use ndiv_mod_manager::equipment::{
-    self, BETA_FILE, Backup, Backups, BetaRanges, CALIBRE_CHARS, Document, Group, HOLD_POINTS,
-    ItemRef, Kind, Lockable, Locks, MODES, PILOT_RANKS_FILE, POINT_DECIMALS, PendingSounds, STATS,
-    STYLES, StatSpec, Tree,
+    self, BETA_FILE, Backup, Backups, BetaRanges, CALIBRE_CHARS, Document, FCS_FILE, Group,
+    HOLD_POINTS, ItemRef, Kind, Lockable, Locks, MODES, PILOT_RANKS_FILE, POINT_DECIMALS,
+    PendingSounds, STATS, STYLES, StatSpec, Tree,
 };
 use ndiv_mod_manager::game;
 use ndiv_mod_manager::item_name;
@@ -48,6 +50,7 @@ use super::widgets::{self, caps_label, paint_badge};
 use super::{Action, Shown, keyed_row, paint_selected, shown_switch};
 use crate::{App, Confirm};
 
+pub(super) use machine::arm_range;
 pub(super) use machine::offset_range as mount_offset_range;
 pub(super) use pylon::offset_range as pylon_offset_range;
 
@@ -88,7 +91,7 @@ enum Gesture {
 /// pilot classes are the exception: their page shows no value it does not know.
 fn has_form(item: &ItemRef, doc: &Document) -> bool {
     match item.kind {
-        Kind::Research | Kind::Gun | Kind::Shield | Kind::Rack | Kind::Machine => {
+        Kind::Research | Kind::Gun | Kind::Shield | Kind::Rack | Kind::Machine | Kind::Fcs => {
             item.is_patch() == doc.is_patch()
         }
         Kind::Pilots => item.is_patch() && doc.edits_classes(),
@@ -259,6 +262,8 @@ pub struct EditorPane {
     mounting: BTreeSet<String>,
     /// The research every mod's trees give, by node and unlock id.
     research: BTreeSet<String>,
+    /// The aim profiles every mod adds.
+    profiles: BTreeSet<String>,
     /// Every mod's research tree files.
     trees: Vec<Tree>,
     /// What each mod can lock, by mod id.
@@ -279,6 +284,9 @@ impl EditorPane {
         }
         if item.kind == Kind::Pilots {
             return text::pilot_classes();
+        }
+        if item.kind == Kind::Fcs {
+            return text::fcs_profiles_title();
         }
         let name = match self.get(item) {
             Some(open) if !item.is_patch() => open.doc.text("name"),
@@ -340,13 +348,14 @@ impl EditorPane {
         joints
     }
 
-    /// The game file a patch is read on, when the modding kit has it.
+    /// The game file a patch is on, for a kind that has a patch form, when the modding kit has
+    /// it.
     fn game_file(&self, item: &ItemRef) -> Option<&Rc<Map<String, Value>>> {
-        let kind = matches!(
+        let formed = matches!(
             item.kind,
-            Kind::Gun | Kind::Shield | Kind::Machine | Kind::Beta
+            Kind::Gun | Kind::Shield | Kind::Machine | Kind::Fcs | Kind::Beta
         );
-        (item.is_patch() && kind).then(|| self.game_files.get(item.target()))?
+        (item.is_patch() && formed).then(|| self.game_files.get(item.target()))?
     }
 
     fn read_doc(&self, item: &ItemRef, bytes: &[u8]) -> Result<Document, String> {
@@ -574,6 +583,7 @@ impl EditorPane {
             .map(|m| m.manifest.id.clone())
             .collect();
         self.research = mods.iter().flat_map(equipment::research_unlocks).collect();
+        self.profiles = mods.iter().flat_map(equipment::fcs_profiles).collect();
         self.joints.clear();
         let patched: Vec<&str> = self
             .items
@@ -692,6 +702,8 @@ impl EditorPane {
 }
 
 const ROW_LABEL_W: f32 = 120.0;
+/// Wider, for names such as "Fires on a Destroyer within".
+const SLIDER_LABEL_W: f32 = 170.0;
 const VALUE_W: f32 = 76.0;
 const NOTE_W: f32 = 136.0;
 /// A patch's rows also show the game's value.
@@ -918,6 +930,12 @@ fn add_menu(
             ui.label(text::no_game_files(&kit.display()));
             return;
         }
+        if !app.editor.has_target(&m.manifest.id, FCS_FILE) && ui.button(text::add_fcs()).clicked()
+        {
+            let id = m.manifest.id.clone();
+            actions.push(Action::AddPatch(id, FCS_FILE.to_owned()));
+            ui.close();
+        }
         for (label, folder) in [
             (text::add_guns(), "data/equipment/guns/"),
             (text::add_shields(), "data/equipment/shields/"),
@@ -963,6 +981,7 @@ fn kind_badge(kind: Kind) -> Option<&'static str> {
         Kind::Shield => Some(text::badge_shield()),
         Kind::Rack => Some(text::badge_rack()),
         Kind::Machine => Some(text::badge_machine()),
+        Kind::Fcs => Some(text::badge_fcs()),
         Kind::Beta => Some(text::badge_beta()),
         Kind::Pilots => Some(text::badge_pilots()),
         Kind::Other => None,
@@ -1073,7 +1092,10 @@ fn form(app: &mut App, ui: &mut egui::Ui, actions: &mut Vec<Action>, item: &Item
     };
 
     let has_model_button = formed
-        && !matches!(item.kind, Kind::Research | Kind::Pilots | Kind::Beta)
+        && !matches!(
+            item.kind,
+            Kind::Research | Kind::Pilots | Kind::Fcs | Kind::Beta
+        )
         && (item.kind != Kind::Machine || custom);
     let preview = has_model_button.then(|| {
         if has_scene_model(item, &open.doc) {
@@ -1094,7 +1116,12 @@ fn form(app: &mut App, ui: &mut egui::Ui, actions: &mut Vec<Action>, item: &Item
                 .show(ui, |ui| {
                     let wide = matches!(
                         item.kind,
-                        Kind::Research | Kind::Gun | Kind::Rack | Kind::Machine | Kind::Beta
+                        Kind::Research
+                            | Kind::Gun
+                            | Kind::Rack
+                            | Kind::Machine
+                            | Kind::Fcs
+                            | Kind::Beta
                     );
                     let room = if formed && wide {
                         PAGE_MAX_W
@@ -1117,19 +1144,22 @@ fn form(app: &mut App, ui: &mut egui::Ui, actions: &mut Vec<Action>, item: &Item
                                 let text = text::old_custom_tsf(v, game::NOZZLE_SINCE);
                                 note(ui, &text, pal.warn);
                             }
-                        } else if item.kind == Kind::Machine
+                        } else if matches!(item.kind, Kind::Machine | Kind::Fcs)
                             && let Some(v) = &before_patches
                         {
                             let text = text::old_game_files(v, game::PATCHES_SINCE);
                             note(ui, &text, pal.warn);
                         }
                     }
-                    // A machine's file and the classes have no name or description to type.
+                    // Machines, classes and aim profiles have no name or description to type.
                     if formed && item.kind == Kind::Research {
                         research::header(ui, &mut open.doc);
                         file_line(ui, item, &mod_name);
                     } else if formed
-                        && !matches!(item.kind, Kind::Machine | Kind::Pilots | Kind::Beta)
+                        && !matches!(
+                            item.kind,
+                            Kind::Machine | Kind::Pilots | Kind::Fcs | Kind::Beta
+                        )
                     {
                         header(ui, open, item, &mod_name, limits);
                     } else {
@@ -1216,8 +1246,13 @@ fn form(app: &mut App, ui: &mut egui::Ui, actions: &mut Vec<Action>, item: &Item
                                 game_version: game_version.as_deref(),
                                 has_joints,
                             });
-                            machine::cards(ui, item, doc, limits, has_body_kit, custom, actions);
+                            let around = machine::Around {
+                                has_body_kit,
+                                profiles: &app.editor.profiles,
+                            };
+                            machine::cards(ui, item, doc, limits, around, custom, actions);
                         }
+                        Kind::Fcs => fcs::cards(ui, item, &mut open.doc, limits),
                         Kind::Pilots => {
                             let kit = app.editor.game_files.get(PILOT_RANKS_FILE);
                             pilot_classes::cards(ui, &mut open.doc, kit.map(Rc::as_ref));
@@ -1755,6 +1790,47 @@ fn score_card(ui: &mut egui::Ui, doc: &Document, kind: Kind, limits: Option<&Lim
     });
 }
 
+/// A slider and a box for one number, then Reset or "default".
+struct SliderRow {
+    label: &'static str,
+    help: &'static str,
+    range: RangeInclusive<f64>,
+    decimals: usize,
+    suffix: &'static str,
+}
+
+impl SliderRow {
+    /// Returns a newly picked value, and whether Reset was clicked. A value out of range stays
+    /// as it is until it is changed.
+    fn show(self, ui: &mut egui::Ui, mut value: f64, set: bool) -> (Option<f64>, bool) {
+        ui.horizontal(|ui| {
+            label_cell(ui, SLIDER_LABEL_W, self.label).on_hover_text(self.help);
+            ui.spacing_mut().slider_width =
+                (ui.available_width() - VALUE_W - NOTE_W / 2.0 - 24.0).max(60.0);
+            let slider = egui::Slider::new(&mut value, self.range.clone())
+                .show_value(false)
+                .trailing_fill(true)
+                .clamping(egui::SliderClamping::Edits)
+                .max_decimals(self.decimals);
+            let slid = ui.add(slider).changed();
+            let span = self.range.end() - self.range.start();
+            let drag = egui::DragValue::new(&mut value)
+                .range(self.range.clone())
+                .clamp_existing_to_range(false)
+                .max_decimals(self.decimals)
+                .speed(span / 400.0)
+                .suffix(self.suffix);
+            let typed = ui
+                .add_sized(vec2(VALUE_W, 20.0), drag)
+                .on_hover_text(self.help)
+                .changed();
+            let reset = reset_or_default(ui, set);
+            ((slid || typed).then_some(value), reset)
+        })
+        .inner
+    }
+}
+
 fn row_label(ui: &mut egui::Ui, text: &str, help: &str) {
     label_cell(ui, ROW_LABEL_W, text).on_hover_text(help);
 }
@@ -1769,6 +1845,8 @@ fn label_cell(ui: &mut egui::Ui, width: f32, text: &str) -> egui::Response {
         FontId::proportional(13.0),
         pal.text,
     );
+    // Painted text is not otherwise known to screen readers.
+    resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Label, true, text));
     resp
 }
 
@@ -2568,6 +2646,25 @@ mod tests {
                 "wardrobe"
             ]
         );
+    }
+
+    #[test]
+    fn a_saved_profile_is_offered_and_its_patch_has_a_form() {
+        let t = tempfile::tempdir().unwrap();
+        let patch = "patches/m/data/pylon_fcs.json";
+        let mods = scanned(t.path(), &[(patch, r#"{"profiles":{"mk2_fcs":{}}}"#)]);
+        let kit = game::modding_kit_files(t.path()).join("data/tsf_stats");
+        std::fs::create_dir_all(&kit).unwrap();
+        std::fs::write(kit.join("f4.json"), "{}").unwrap();
+        let backups = Backups::new(t.path().join("backups"));
+        let mut pane = EditorPane::default();
+        pane.sync(&mods, &backups, Some(t.path()));
+        let item = pane.items[0].clone();
+        pane.select(item.clone(), &mods, &backups);
+
+        assert_eq!(pane.profiles, BTreeSet::from(["mk2_fcs".to_owned()]));
+        assert_eq!(pane.item_name(&item), text::fcs_profiles_title());
+        assert!(has_form(&item, &pane.get(&item).unwrap().doc));
     }
 
     #[test]

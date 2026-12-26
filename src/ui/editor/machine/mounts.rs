@@ -74,7 +74,7 @@ fn shoulder(
         decimals: 2,
         suffix: "",
     };
-    if let Some(offset) = offset.show(ui, mount.offset) {
+    if let Some(offset) = offset.show(ui, mount.offset, AXES) {
         doc.set_rack_offset(side, offset);
     }
     let rot = Boxes {
@@ -85,7 +85,7 @@ fn shoulder(
         decimals: 1,
         suffix: "°",
     };
-    if let Some(rot) = rot.show(ui, mount.rot) {
+    if let Some(rot) = rot.show(ui, mount.rot, AXES) {
         doc.set_rack_rot(side, rot);
     }
     if doc.rack_mount_dropped(side) {
@@ -111,35 +111,50 @@ fn shoulder(
     });
 }
 
-/// A row of x, y and z.
-struct Boxes {
-    labels: (&'static str, &'static str),
-    range: RangeInclusive<f64>,
-    decimals: usize,
-    suffix: &'static str,
+const AXES: [&str; 3] = ["x ", "y ", "z "];
+
+/// A row of number boxes that share a range.
+pub(super) struct Boxes {
+    pub labels: (&'static str, &'static str),
+    pub range: RangeInclusive<f64>,
+    pub decimals: usize,
+    pub suffix: &'static str,
 }
 
 impl Boxes {
     /// Returns the values when one was changed.
-    fn show(self, ui: &mut egui::Ui, mut values: [f64; 3]) -> Option<[f64; 3]> {
+    pub fn show<const N: usize>(
+        self,
+        ui: &mut egui::Ui,
+        values: [f64; N],
+        prefixes: [&str; N],
+    ) -> Option<[f64; N]> {
+        ui.horizontal_wrapped(|ui| self.row(ui, values, prefixes))
+            .inner
+    }
+
+    /// `show` inside a row of the caller's, which can add to its end.
+    pub fn row<const N: usize>(
+        self,
+        ui: &mut egui::Ui,
+        mut values: [f64; N],
+        prefixes: [&str; N],
+    ) -> Option<[f64; N]> {
         let (label, help) = self.labels;
-        ui.horizontal_wrapped(|ui| {
-            row_label(ui, label, help);
-            let mut changed = false;
-            for (value, axis) in values.iter_mut().zip(["x ", "y ", "z "]) {
-                let drag = egui::DragValue::new(value)
-                    .range(self.range.clone())
-                    .clamp_existing_to_range(false)
-                    .max_decimals(self.decimals)
-                    .speed(if self.decimals == 1 { 0.5 } else { 0.02 })
-                    .prefix(axis)
-                    .suffix(self.suffix);
-                let size = vec2(POINT_W, ui.spacing().interact_size.y);
-                changed |= ui.add_sized(size, drag).on_hover_text(help).changed();
-            }
-            changed.then_some(values)
-        })
-        .inner
+        row_label(ui, label, help);
+        let mut changed = false;
+        for (value, prefix) in values.iter_mut().zip(prefixes) {
+            let drag = egui::DragValue::new(value)
+                .range(self.range.clone())
+                .clamp_existing_to_range(false)
+                .max_decimals(self.decimals)
+                .speed(if self.decimals == 1 { 0.5 } else { 0.02 })
+                .prefix(prefix)
+                .suffix(self.suffix);
+            let size = vec2(POINT_W, ui.spacing().interact_size.y);
+            changed |= ui.add_sized(size, drag).on_hover_text(help).changed();
+        }
+        changed.then_some(values)
     }
 }
 

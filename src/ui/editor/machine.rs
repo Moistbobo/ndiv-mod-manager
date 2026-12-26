@@ -1,6 +1,7 @@
-//! The cards of a machine's page: armour, movement, drag and rack mounts, and for a custom TSF
-//! its nozzles, cockpit and research.
+//! The cards of a machine's page: armour, movement, drag, rack mounts and extra arms, and for a
+//! custom TSF its nozzles, cockpit and research.
 
+mod arms;
 mod mounts;
 mod nozzle;
 
@@ -18,6 +19,7 @@ use serde_json::{Map, Value};
 use super::{Palette, TWO_COLUMNS_FROM, VALUE_W, card, either_or, label_cell, trimmed};
 use crate::ui::Action;
 
+pub(in crate::ui) use arms::arm_range;
 pub(in crate::ui) use mounts::offset_range;
 
 /// Wider than a gun's, for names such as "Right pylon mount".
@@ -31,6 +33,14 @@ pub(super) struct Custom<'a> {
     pub has_joints: bool,
 }
 
+/// What the page knows from outside the machine's file.
+#[derive(Clone, Copy)]
+pub(super) struct Around<'a> {
+    pub has_body_kit: bool,
+    /// Every mod's aim profiles.
+    pub profiles: &'a BTreeSet<String>,
+}
+
 /// The baseline or the "uses" warning, and Reset, sized so that a row fits one of two columns.
 const END_W: f32 = 150.0;
 
@@ -39,7 +49,7 @@ pub(super) fn cards(
     item: &ItemRef,
     doc: &mut Document,
     limits: Option<&Limits>,
-    has_body_kit: bool,
+    around: Around,
     custom: Option<Custom>,
     actions: &mut Vec<Action>,
 ) {
@@ -52,12 +62,13 @@ pub(super) fn cards(
     let can_adjust = item
         .target()
         .eq_ignore_ascii_case(F4_FILE)
-        .then_some(has_body_kit);
+        .then_some(around.has_body_kit);
     if ui.available_width() < TWO_COLUMNS_FROM {
         card(ui, text::armour_card(), |ui| armour(ui, item, doc, limits));
         movement_card(ui, doc, limits);
         drag_card(ui, doc, limits);
         mounts::show(ui, doc, limits, can_adjust, actions);
+        arms::show(ui, item, doc, limits, around.profiles, can_adjust, actions);
         if let Some(custom) = custom {
             nozzle::cards(ui, item, doc, limits, custom, actions);
         }
@@ -71,6 +82,15 @@ pub(super) fn cards(
         });
         drag_card(left, doc, limits);
         mounts::show(left, doc, limits, can_adjust, actions);
+        arms::show(
+            left,
+            item,
+            doc,
+            limits,
+            around.profiles,
+            can_adjust,
+            actions,
+        );
         movement_card(&mut columns[1], doc, limits);
         if let Some(custom) = custom {
             nozzle::cards(&mut columns[1], item, doc, limits, custom, actions);
