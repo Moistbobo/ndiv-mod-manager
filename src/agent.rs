@@ -23,7 +23,7 @@ impl Default for Access {
 }
 
 /// A folder as it is compared: resolved, and without regard to case.
-fn folder(path: &Path) -> String {
+pub(crate) fn folder_key(path: &Path) -> String {
     std::fs::canonicalize(path)
         .or_else(|_| std::path::absolute(path))
         .unwrap_or_else(|_| path.to_path_buf())
@@ -32,7 +32,7 @@ fn folder(path: &Path) -> String {
 }
 
 pub(crate) fn same_folder(a: &Path, b: &Path) -> bool {
-    folder(a) == folder(b)
+    folder_key(a) == folder_key(b)
 }
 
 impl Access {
@@ -42,7 +42,7 @@ impl Access {
     }
 
     fn game_of(&self, app_dir: &Path) -> Option<String> {
-        registry::get(&self.key, &folder(app_dir))
+        registry::get(&self.key, &folder_key(app_dir))
     }
 
     /// Whether anything is allowed for this manager folder.
@@ -52,15 +52,15 @@ impl Access {
 
     /// Whether the manager in `app_dir` may be driven against `game_dir`.
     pub fn allows(&self, app_dir: &Path, game_dir: Option<&Path>) -> bool {
-        game_dir.is_some_and(|dir| self.game_of(app_dir) == Some(folder(dir)))
+        game_dir.is_some_and(|dir| self.game_of(app_dir) == Some(folder_key(dir)))
     }
 
     pub fn allow(&self, app_dir: &Path, game_dir: &Path) -> io::Result<()> {
-        registry::set(&self.key, &folder(app_dir), &folder(game_dir))
+        registry::set(&self.key, &folder_key(app_dir), &folder_key(game_dir))
     }
 
     pub fn revoke(&self, app_dir: &Path) -> io::Result<()> {
-        registry::delete(&self.key, &folder(app_dir))
+        registry::delete(&self.key, &folder_key(app_dir))
     }
 }
 

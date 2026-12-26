@@ -17,7 +17,7 @@ pub mod link;
 pub mod logger;
 pub mod manifest;
 pub mod model;
-pub mod notice;
+pub mod override_cfg;
 pub mod package;
 pub mod patch;
 pub mod picture;

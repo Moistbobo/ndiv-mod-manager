@@ -21,6 +21,7 @@ use crate::game::{self, MusicPlace};
 use crate::link::LinkKind;
 use crate::manifest::ManifestEdit;
 use crate::manifest::ModManifest;
+use crate::override_cfg;
 use crate::pilot_style::Edits;
 use crate::pilots::{PilotState, Pilots};
 use crate::profiles::Profiles;
@@ -462,6 +463,17 @@ impl Session {
 impl Locked<'_> {
     pub fn save_config(&self) -> Result<()> {
         config::save(&self.paths.config, &self.config)
+    }
+
+    /// Switches an `override.cfg` script on or off, if the file still holds `seen`.
+    pub fn switch_script(&self, seen: &[u8], name: &str, on: bool) -> Result<()> {
+        self.refuse_while_running(text::running_no_script_change())?;
+        let game_dir = self.config.game_dir.as_deref().ok_or(Error::GameNotFound)?;
+        override_cfg::replace(
+            &game_dir.join(override_cfg::OVERRIDE_FILE),
+            seen,
+            &override_cfg::switched(seen, name, on),
+        )
     }
 
     pub fn save_profiles(&self) -> Result<()> {

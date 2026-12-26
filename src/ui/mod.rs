@@ -15,6 +15,7 @@ mod portrait;
 mod preview;
 mod profiles;
 mod rows;
+mod scripts;
 mod selection;
 mod sheet_queue;
 pub mod theme;
@@ -160,8 +161,13 @@ pub enum Action {
     SetTheme(ThemeChoice),
     SetLanguage(LanguageChoice),
     DismissErrors,
-    /// The next wording on the external-install notice, or its acknowledgement at the last one.
-    ExternalInstallNext,
+    /// The box of an `override.cfg` script, by entry name.
+    ToggleScript(String),
+    /// The CHANGED badge of a script.
+    ReallowScript(String),
+    /// The answers to the dialog that lets a script run.
+    ConfirmScript,
+    CancelScript,
     OpenSettings,
     CloseSettings,
     /// A press on the version text in the settings, which counts towards the Mod Editor.
@@ -206,6 +212,9 @@ pub fn draw(app: &mut App, root: &mut egui::Ui) -> Vec<Action> {
     if app.pending_launch {
         launch_warning(root, &mut actions);
     }
+    if let Some(asked) = &app.pending_script {
+        scripts::dialog(asked, root, &mut actions);
+    }
     profiles::dialog(app, root, &mut actions);
     editor::new_mod_dialog(app, root, &mut actions);
     editor::replace::dialog(app, root, &mut actions);
@@ -220,7 +229,7 @@ pub fn draw(app: &mut App, root: &mut egui::Ui) -> Vec<Action> {
                 .default_size(420.0)
                 .size_range(280.0..=widest)
                 .frame(page)
-                .show(root, |ui| side_pane(app, ui));
+                .show(root, |ui| side_pane(app, ui, &mut actions));
         }
         Tab::Pilots => {
             let widest = (root.available_width() - PILOT_LIST_MIN_W).max(320.0);
@@ -1256,48 +1265,10 @@ fn paint_added(
     }
 }
 
-/// A caution for mods installed through `override.cfg`. It does not name or blame a mod, and it
-/// never offers to remove anything from the game folder.
-fn external_install_notice(app: &App, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
-    let pal = Palette::of(ui);
-    let label = match app.external_install_step {
-        0 => text::external_install_understood(),
-        1 => text::external_install_really(),
-        2 => text::external_install_truly(),
-        _ => text::external_install_ok(),
-    };
-    egui::Frame::new()
-        .fill(pal.warn.gamma_multiply(0.10))
-        .stroke(Stroke::new(1.0, pal.warn.gamma_multiply(0.55)))
-        .corner_radius(4)
-        .inner_margin(egui::Margin::symmetric(12, 9))
-        .show(ui, |ui| {
-            ui.set_width(ui.available_width());
-            ui.horizontal(|ui| {
-                ui.spacing_mut().item_spacing.x = 14.0;
-                ui.label(text::external_install_notice());
-                ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                    let button = egui::Button::new(RichText::new(label).color(pal.warn))
-                        .fill(pal.warn.gamma_multiply(0.08))
-                        .stroke(Stroke::new(1.0, pal.warn.gamma_multiply(0.45)))
-                        .min_size(vec2(104.0, 24.0));
-                    if ui.add(button).clicked() {
-                        actions.push(Action::ExternalInstallNext);
-                    }
-                });
-            });
-        });
-}
-
 fn mod_list(app: &mut App, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
     let pal = Palette::of(ui);
     ui.spacing_mut().item_spacing.y = 0.0;
 
-    if app.external_install_notice {
-        egui::Frame::new()
-            .inner_margin(egui::Margin::symmetric(10, 8))
-            .show(ui, |ui| external_install_notice(app, ui, actions));
-    }
     conflicts::warning(app, ui, actions);
 
     egui::Frame::new()
@@ -1707,7 +1678,7 @@ fn link_badge(pal: &Palette, kind: LinkKind) -> (&'static str, egui::Color32) {
     }
 }
 
-fn side_pane(app: &App, ui: &mut egui::Ui) {
+fn side_pane(app: &App, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
     let pal = Palette::of(ui);
     ui.spacing_mut().item_spacing.y = 0.0;
     // Separate the pane from the list.
@@ -1718,6 +1689,7 @@ fn side_pane(app: &App, ui: &mut egui::Ui) {
     egui::ScrollArea::vertical()
         .auto_shrink(false)
         .show(ui, |ui| {
+            scripts::section(app, ui, actions);
             let linked: std::collections::BTreeSet<&str> = app
                 .deployed
                 .iter()
