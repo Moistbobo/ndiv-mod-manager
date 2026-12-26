@@ -985,13 +985,35 @@ fn lerp(a: [f32; 4], b: [f32; 4], t: f32) -> [f32; 4] {
     out
 }
 
+/// Every image has to say where it is: the glTF crate unwraps that when it loads one.
+fn check_images(doc: &gltf::Document) -> Result<(), String> {
+    // It reads a buffer view over a URI, and then needs the view's MIME type.
+    let found = doc
+        .as_json()
+        .images
+        .iter()
+        .all(|image| match image.buffer_view {
+            Some(_) => image.mime_type.is_some(),
+            None => image.uri.is_some(),
+        });
+    found
+        .then_some(())
+        .ok_or_else(|| text::model_damaged().into())
+}
+
 fn parse(bytes: &[u8], place: &dyn Fn(Option<&str>) -> Option<Mat4>) -> Result<Asset, String> {
     if bytes.len() as u64 > MAX_MODEL_BYTES {
         return Err(text::model_too_large().into());
     }
     // Without this the parser reads anything else as JSON, and says so in those terms.
     check_glb(bytes)?;
-    let (doc, buffers, images) = gltf::import_slice(bytes).map_err(|e| e.to_string())?;
+    let gltf::Gltf {
+        document: doc,
+        blob,
+    } = gltf::Gltf::from_slice(bytes).map_err(|e| e.to_string())?;
+    check_images(&doc)?;
+    let buffers = gltf::import_buffers(&doc, None, blob).map_err(|e| e.to_string())?;
+    let images = gltf::import_images(&doc, None, &buffers).map_err(|e| e.to_string())?;
     validate_accessors(&doc)?;
 
     // Where every node of the shown scene ends up, parents before children.
@@ -1916,6 +1938,22 @@ mod tests {
         out.extend(b"JSON");
         out.extend(json);
         out
+    }
+
+    #[test]
+    fn a_glb_with_an_image_that_points_nowhere_is_rejected() {
+        // Fuzz crash: the glTF crate unwraps the source of an image when it loads it.
+        for image in [
+            "{}",
+            r#"{"bufferView":0}"#,
+            r#"{"bufferView":0,"uri":"data:image/png;base64,AAAA"}"#,
+        ] {
+            let json = format!(
+                r#"{{"asset":{{"version":"2.0"}},"buffers":[{{"byteLength":4,"uri":"data:application/octet-stream;base64,AAAAAA=="}}],
+                "bufferViews":[{{"buffer":0,"byteLength":4}}],"images":[{image}]}}"#
+            );
+            assert!(parse_bytes(&glb_from_json(&json)).is_err(), "{image}");
+        }
     }
 
     #[test]
