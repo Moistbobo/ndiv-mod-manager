@@ -13,7 +13,7 @@ use crate::ui::theme::Palette;
 
 const LABEL_W: f32 = 150.0;
 /// Room after a bar row for the game's value and Reset.
-const END_W: f32 = 160.0;
+const END_W: f32 = 210.0;
 
 pub(super) fn cards(ui: &mut egui::Ui, doc: &mut Document, kit: &StrainKit) {
     card(ui, text::strain_bar_card(), |ui| {
@@ -153,6 +153,8 @@ fn name_cell(ui: &mut egui::Ui, doc: &Document, kit: &StrainKit, id: &str) {
     let faint = Palette::of(ui).faint;
     let words = move_words(kit, id);
     ui.vertical(|ui| {
+        // A cell's child layout wraps at the column's current width, which then never grows.
+        ui.style_mut().wrap_mode = Some(egui::TextWrapMode::Extend);
         ui.label(words.map_or(id, |(name, _)| name));
         if let Some((_, input)) = words {
             ui.label(RichText::new(input).size(11.0).color(faint));
@@ -235,7 +237,12 @@ fn joints_cell(ui: &mut egui::Ui, doc: &mut Document, kit_move: &KitMove) {
 mod tests {
     use super::super::test_page::Page;
     use super::*;
+    use crate::{App, Tab};
+    use ndiv_mod_manager::config::AppPaths;
+    use ndiv_mod_manager::equipment::{self, SERVO_STRAIN_FILE};
+    use ndiv_mod_manager::game;
     use serde_json::json;
+    use std::path::PathBuf;
 
     const EIGHT: [(&str, f64, &str); 8] = [
         ("lunge", 15.0, "arms"),
@@ -380,5 +387,94 @@ mod tests {
         assert!(page.chosen().is_empty());
         page.click(text::reset());
         assert_eq!(saved(&page), json!({}));
+    }
+
+    /// Draws the whole window on a servo strain patch, with every move and a follower, and gives
+    /// each text painted.
+    fn window(width: f32) -> Vec<std::sync::Arc<egui::Galley>> {
+        let tmp = tempfile::tempdir().unwrap();
+        let dir = tmp.path();
+        let game_dir = dir.join("game");
+        let readme = game::modding_kit_readme(&game_dir);
+        let write = |path: PathBuf, words: &str| {
+            std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+            std::fs::write(path, words).unwrap();
+        };
+        write(game_dir.join("NDIV.exe"), "");
+        let rows: String = EIGHT
+            .iter()
+            .map(|(id, ..)| *id)
+            .chain(["vault_ground", "noe_spin"])
+            .map(|id| format!("| `{id}` | a move | 20 | both |\n"))
+            .collect();
+        let docs =
+            format!("## Servo strain\n| Move | What it is | strain | joints |\n|---|\n{rows}");
+        write(readme.with_file_name("MODDING.txt"), &docs);
+        let store = dir.join("store/mine");
+        let manifest = r#"{"id":"mine","name":"Mine","version":"1"}"#;
+        write(store.join("mod.json"), manifest);
+        write(
+            store.join("patches/mine").join(SERVO_STRAIN_FILE),
+            r#"{"moves":{"vault":{"strain":40}}}"#,
+        );
+
+        let mut app = App::new(AppPaths::in_dir(dir), dir);
+        app.config.game_dir = Some(game_dir);
+        app.refresh();
+        app.tab = Tab::Editor;
+        let item = equipment::items(&app.mods[0]).unwrap().remove(0);
+        app.editor.select(item, &app.mods, &app.backups());
+
+        let ctx = egui::Context::default();
+        crate::ui::theme::install(&ctx);
+        let mut shapes = Vec::new();
+        // The grid takes a few frames to settle its column widths.
+        for _ in 0..4 {
+            let input = egui::RawInput {
+                screen_rect: Some(egui::Rect::from_min_size(
+                    egui::Pos2::ZERO,
+                    vec2(width, 3000.0),
+                )),
+                ..Default::default()
+            };
+            let mut out = ctx.run_ui(input, |ui| {
+                crate::ui::draw(&mut app, ui);
+            });
+            out.textures_delta.clear();
+            shapes = out.shapes;
+        }
+        shapes
+            .into_iter()
+            .filter_map(|clipped| match clipped.shape {
+                egui::Shape::Text(text) => Some(text.galley),
+                _ => None,
+            })
+            .collect()
+    }
+
+    #[test]
+    fn no_word_is_split_at_the_smallest_or_the_default_window_width() {
+        for width in [1060.0, 1280.0] {
+            let painted = window(width);
+            assert!(
+                painted
+                    .iter()
+                    .any(|g| g.text() == text::move_vault_ground())
+            );
+            let split: Vec<&str> = painted
+                .iter()
+                .filter(|galley| {
+                    galley.rows.windows(2).any(|pair| {
+                        let end = pair[0].glyphs.last().map(|g| g.chr);
+                        let start = pair[1].glyphs.first().map(|g| g.chr);
+                        !pair[0].ends_with_newline
+                            && end.is_some_and(char::is_alphanumeric)
+                            && start.is_some_and(char::is_alphanumeric)
+                    })
+                })
+                .map(|galley| galley.text())
+                .collect();
+            assert!(split.is_empty(), "at {width}: {split:?}");
+        }
     }
 }
