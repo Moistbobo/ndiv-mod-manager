@@ -16,6 +16,7 @@ use std::path::Path;
 use std::rc::Rc;
 
 use eframe::egui::{self, Align, Align2, FontId, Layout, RichText, Stroke, vec2};
+use glam::Vec3;
 use ndiv_mod_manager::body::{BodyFiles, F4_FILE};
 use ndiv_mod_manager::equipment::{
     self, Backup, Backups, CALIBRE_CHARS, Document, Group, HOLD_POINTS, ItemRef, Kind, MODES,
@@ -24,7 +25,7 @@ use ndiv_mod_manager::equipment::{
 use ndiv_mod_manager::game;
 use ndiv_mod_manager::item_name;
 use ndiv_mod_manager::manifest::{ManifestEdit, ModManifest};
-use ndiv_mod_manager::model::Source;
+use ndiv_mod_manager::model::{self, Source};
 use ndiv_mod_manager::patch::Patch;
 use ndiv_mod_manager::projectile::ProjectileKind;
 use ndiv_mod_manager::pylon::KitFiles;
@@ -229,6 +230,8 @@ pub struct EditorPane {
     mounting: BTreeSet<String>,
     /// The research every mod's trees give, by node and unlock id.
     research: BTreeSet<String>,
+    /// The nozzle joints of the custom TSFs that have been looked at.
+    joints: BTreeMap<ItemRef, Option<[Vec3; 2]>>,
     /// The game's textures and sounds that mods replace. At most one of `selected` and its page
     /// is shown.
     pub replace: replace::State,
@@ -263,7 +266,8 @@ impl EditorPane {
         let Some(m) = mods.iter().find(|m| m.manifest.id == item.mod_id) else {
             return Ok(None);
         };
-        if !matches!(item.kind, Kind::Gun | Kind::Shield | Kind::Rack) {
+        let custom = item.custom_tsf();
+        if !matches!(item.kind, Kind::Gun | Kind::Shield | Kind::Rack) && custom.is_none() {
             return Ok(None);
         }
         let read;
@@ -278,8 +282,29 @@ impl EditorPane {
         if !has_form(item, doc) || has_scene_model(item, doc) {
             return Ok(None);
         }
-        let model = doc.text("model").to_owned();
-        equipment::model_source(m, &model, game_dir).map_err(|e| e.to_string())
+        let model = doc.text("model");
+        let found = match custom {
+            // The game reads it from beside the tsf.json, never from its own files.
+            Some(folder) => {
+                let path = equipment::custom_model_path(folder, model);
+                equipment::model_source(m, &path, None)
+            }
+            None => equipment::model_source(m, model, game_dir),
+        };
+        found.map_err(|e| e.to_string())
+    }
+
+    /// Where a custom TSF's model has its left and right nozzle joints. The model is read once
+    /// until the mods are read again.
+    pub fn nozzle_joints(&mut self, item: &ItemRef, mods: &[StoreMod]) -> Option<[Vec3; 2]> {
+        item.custom_tsf()?;
+        if let Some(joints) = self.joints.get(item) {
+            return *joints;
+        }
+        let source = self.model_source(item, mods, None).ok().flatten();
+        let joints = source.as_ref().and_then(model::nozzle_joints);
+        self.joints.insert(item.clone(), joints);
+        joints
     }
 
     /// The game file a gun, shield or machine patch is on, when the modding kit has it.
@@ -523,6 +548,7 @@ impl EditorPane {
             .map(|m| m.manifest.id.clone())
             .collect();
         self.research = mods.iter().flat_map(equipment::research_unlocks).collect();
+        self.joints.clear();
         let patched: Vec<&str> = self
             .items
             .iter()
@@ -597,17 +623,33 @@ impl EditorPane {
             && (open.dirty() || (open.bytes == bytes && open.disk.game() == game.as_ref()))
         {
             open.backup = backup;
-            return;
+        } else {
+            let read = self.read_doc(item, &bytes).map(|doc| Open {
+                disk: doc.clone(),
+                doc,
+                bytes,
+                backup,
+                sounds: PendingSounds::new(),
+                history: History::default(),
+            });
+            self.open.insert(item.clone(), read);
         }
-        let read = self.read_doc(item, &bytes).map(|doc| Open {
-            disk: doc.clone(),
-            doc,
-            bytes,
-            backup,
-            sounds: PendingSounds::new(),
-            history: History::default(),
-        });
-        self.open.insert(item.clone(), read);
+        self.inherit(item, m);
+    }
+
+    /// Gives a custom TSF's draft the stat blocks it takes where it has none.
+    fn inherit(&mut self, item: &ItemRef, m: &StoreMod) {
+        let Some(folder) = item.custom_tsf() else {
+            return;
+        };
+        let Some(Ok(open)) = self.open.get_mut(item) else {
+            return;
+        };
+        let base = equipment::custom_base(&open.doc);
+        let blocks = equipment::inherited_stats(m, folder, base, &self.game_files);
+        let blocks = Rc::new(blocks);
+        open.disk.inherit(Some(blocks.clone()));
+        open.doc.inherit(Some(blocks));
     }
 }
 
@@ -961,6 +1003,8 @@ fn form(app: &mut App, ui: &mut egui::Ui, actions: &mut Vec<Action>, item: &Item
         .editor
         .model_source(item, &app.mods, app.config.game_dir.as_deref())
         .is_ok_and(|source| source.is_some());
+    let has_joints = app.editor.nozzle_joints(item, &app.mods).is_some();
+    let custom = item.custom_tsf().is_some();
     let open = match app.editor.open.get_mut(item) {
         Some(Ok(open)) => open,
         Some(Err(why)) => {
@@ -972,7 +1016,8 @@ fn form(app: &mut App, ui: &mut egui::Ui, actions: &mut Vec<Action>, item: &Item
         None => return,
     };
 
-    let has_model_button = formed && !matches!(item.kind, Kind::Machine | Kind::Pilots);
+    let has_model_button =
+        formed && item.kind != Kind::Pilots && (item.kind != Kind::Machine || custom);
     let preview = has_model_button.then(|| {
         if has_scene_model(item, &open.doc) {
             Preview::Scene
@@ -1006,6 +1051,12 @@ fn form(app: &mut App, ui: &mut egui::Ui, actions: &mut Vec<Action>, item: &Item
                     if formed {
                         if item.is_patch() {
                             patch_form_notes(ui, &open.disk, before_patches.as_deref());
+                        } else if custom {
+                            let old = game_version.as_deref();
+                            if let Some(v) = old.filter(|v| game::is_older(v, game::NOZZLE_SINCE)) {
+                                let text = text::old_custom_tsf(v, game::NOZZLE_SINCE);
+                                note(ui, &text, pal.warn);
+                            }
                         } else if item.kind == Kind::Machine
                             && let Some(v) = &before_patches
                         {
@@ -1018,6 +1069,11 @@ fn form(app: &mut App, ui: &mut egui::Ui, actions: &mut Vec<Action>, item: &Item
                         header(ui, open, item, &mod_name, limits);
                     } else {
                         ui.label(RichText::new(&heading).size(20.0).strong());
+                        let base = equipment::custom_base(&open.doc).filter(|_| custom);
+                        if let Some(base) = base {
+                            let text = text::built_on(base_name(base));
+                            ui.label(RichText::new(text).color(pal.dim));
+                        }
                         file_line(ui, item, &mod_name);
                     }
                     // Without the mod there is no mod.json to put it in.
@@ -1078,7 +1134,12 @@ fn form(app: &mut App, ui: &mut egui::Ui, actions: &mut Vec<Action>, item: &Item
                         }
                         Kind::Machine => {
                             let doc = &mut open.doc;
-                            machine::cards(ui, item, doc, limits, has_body_kit, actions);
+                            let custom = custom.then_some(machine::Custom {
+                                research: &app.editor.research,
+                                game_version: game_version.as_deref(),
+                                has_joints,
+                            });
+                            machine::cards(ui, item, doc, limits, has_body_kit, custom, actions);
                         }
                         Kind::Pilots => {
                             let kit = app.editor.game_files.get(PILOT_RANKS_FILE);
@@ -1094,6 +1155,13 @@ fn form(app: &mut App, ui: &mut egui::Ui, actions: &mut Vec<Action>, item: &Item
                         let doc = &mut open.doc;
                         hangar::card(ui, doc, item.kind, limits, game_version, research);
                     }
+                    if formed && custom {
+                        ui.label(
+                            RichText::new(text::custom_tsf_footer())
+                                .color(pal.faint)
+                                .size(12.0),
+                        );
+                    }
                     ui.label(
                         RichText::new(text::multiplayer())
                             .color(pal.faint)
@@ -1103,6 +1171,16 @@ fn form(app: &mut App, ui: &mut egui::Ui, actions: &mut Vec<Action>, item: &Item
         });
     if edited {
         app.editor.set_edit(&item.mod_id, edit);
+    }
+}
+
+/// A base machine's short name.
+fn base_name(base: &str) -> &str {
+    match base {
+        "f4" => "F-4",
+        "f15" => "F-15",
+        "t94" => "Type-94",
+        other => other,
     }
 }
 
@@ -2503,6 +2581,48 @@ mod tests {
         assert!(!open.dirty());
         let model = pane.model_source(&item, &mods, Some(&game_dir));
         assert!(matches!(model, Ok(Some(_))));
+    }
+
+    #[test]
+    fn a_custom_tsfs_model_comes_from_the_mod_and_never_the_kit() {
+        let t = tempfile::tempdir().unwrap();
+        let tsf = r#"{"name":"T","model":"res://assets/kit.glb"}"#;
+        let mods = scanned(
+            t.path(),
+            &[("tsf/x/tsf.json", tsf), ("assets/kit.glb", "x")],
+        );
+        let game_dir = t.path().join("game");
+        let kit = game::modding_kit_files(&game_dir);
+        std::fs::create_dir_all(kit.join("tsf/x")).unwrap();
+        std::fs::write(kit.join("tsf/x/kit.glb"), "x").unwrap();
+        let backups = Backups::new(t.path().join("backups"));
+        let mut pane = EditorPane::default();
+        pane.sync(&mods, &backups, Some(&game_dir));
+        let item = pane.items[0].clone();
+        pane.select(item.clone(), &mods, &backups);
+
+        assert_eq!(pane.item_name(&item), "T");
+        let found = pane.model_source(&item, &mods, Some(&game_dir)).unwrap();
+        assert_eq!(found, None);
+        std::fs::write(mods[0].path.join("tsf/x/kit.glb"), "x").unwrap();
+        let found = pane.model_source(&item, &mods, Some(&game_dir)).unwrap();
+        assert_eq!(
+            found,
+            Some(Source::File(mods[0].path.join("tsf/x/kit.glb")))
+        );
+    }
+
+    #[test]
+    fn a_broken_tsf_json_is_reported_and_cannot_be_edited() {
+        let t = tempfile::tempdir().unwrap();
+        let mods = scanned(t.path(), &[("tsf/x/tsf.json", "{")]);
+        let backups = Backups::new(t.path().join("backups"));
+        let mut pane = EditorPane::default();
+        pane.sync(&mods, &backups, None);
+        let item = pane.items[0].clone();
+        pane.select(item.clone(), &mods, &backups);
+        assert_eq!(item.kind, Kind::Machine);
+        assert!(pane.draft(&item).is_none());
     }
 
     #[test]

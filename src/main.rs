@@ -1810,6 +1810,11 @@ impl App {
                 self.model_window.open = true;
                 self.model_window.adjust_rack(side);
             }
+            Action::AdjustNozzle(side) => {
+                self.model_window.finish_drag(&mut self.editor);
+                self.model_window.open = true;
+                self.model_window.adjust_nozzle(side);
+            }
             Action::SaveItem => {
                 self.write_item(ItemWrite::Draft);
             }

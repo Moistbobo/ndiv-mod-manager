@@ -47,7 +47,7 @@ Each release also attaches `ndiv_mod_manager.cdx.json`, a CycloneDX SBOM listing
 | **Mods** | Turn mods on and off, and keep profiles |
 | **Custom Pilots** | Turn `.glb` pilot models on and off, preview them, and edit their background and fighting style |
 | **User files** | Install `.po` translations and your own music (`.mp3`, `.ogg`, `.wav`) into the game's `user-dropbox` folder |
-| **Mod Editor** | Change the stats of a mod's guns, shields, pauldron racks and machines, preview the models of guns, shields and racks, and check the balance score of guns and shields. It also lists a mod's BETA numbers and patches. Hidden until you [enable it](#mod-editor) |
+| **Mod Editor** | Change the stats of a mod's guns, shields, pauldron racks, machines and custom TSFs, preview their models, and check the balance score of guns and shields. It also lists a mod's BETA numbers and patches. Hidden until you [enable it](#mod-editor) |
 
 The gear button holds the settings: folders, theme, and language. The manager is available in
 English, 简体中文, 繁體中文, 日本語, and 한국어. It follows the Windows language unless you pick one.
@@ -104,7 +104,7 @@ Change the values, then press **Save** with the game closed.
 The list shows these files under each mod:
 
 - **Guns, shields and racks:** `data/equipment/guns`, `shields` and `racks`
-- **Machines:** `data/tsf_stats`
+- **Machines:** `data/tsf_stats`, and each custom TSF's `tsf/<folder>/tsf.json`
 - **BETA numbers:** `data/beta_kinds.json`
 - **Patches:** every `.json` under `patches/<mod id>/data`, marked **PATCH** and named after the game
   file it changes
@@ -153,6 +153,9 @@ You can change:
   models, not `.tscn` scenes
 - **Machines:** armour, movement, drag, and a rack mount on each shoulder with its offset and
   rotation (game 0.7.10)
+- **Custom TSFs:** everything a machine has, plus where each jump unit's exhaust flame sits, the
+  cockpit voice and block, and the research that unlocks it (game 0.7.10; flame roll, width and
+  thickness 0.7.11). Joints and the model are still set in the game's TSF BUILDER
 - **In the hangar, for guns, shields and racks:** whether it is offered. From game 0.7.10 also the
   picker tab it goes under and the research that unlocks it. The page warns when no mod has that
   research
@@ -197,6 +200,12 @@ Good to know:
   hangar offers no pauldron rack. **Copy to other side** mirrors a mount. On the F-4, **Adjust in
   3D** shows the body from the modding kit, and dragging an arrow moves the offset. The rack itself
   is not drawn, and the view is approximate, so check the placement in the game.
+- **Custom TSF stats** start from the base machine's. Once you change one number in a group (drag,
+  armour or movement), the whole group is written to `tsf.json`, so the rest of the group keeps the
+  value you saw.
+- **Adjust in 3D** on a custom TSF's **NOZZLE** card shows its model in plain grey, and dragging an
+  arrow moves the exhaust flame. It needs a `.glb` with both nozzle joints. The view is
+  approximate, so check the placement in the game.
 - **Generate Contact Sheet** is in the right-click menu of every item in the Mod Editor's list. It
   renders the same nine-view JPG as a pilot's sheet, previews it in the contact sheet window, and
   suggests `<item> contact sheet.jpg` when saving. It needs the same `.glb` as **Preview model**.

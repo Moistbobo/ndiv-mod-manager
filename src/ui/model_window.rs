@@ -5,7 +5,9 @@ use std::time::SystemTime;
 
 use eframe::egui::{self, Align2, RichText, vec2};
 use ndiv_mod_manager::body::{BodyFiles, F4_FILE};
-use ndiv_mod_manager::equipment::{ItemRef, Kind, MUZZLE2, Side};
+use ndiv_mod_manager::equipment::{
+    Document, ItemRef, Kind, MUZZLE2, NOZZLE, Side, nozzle_direction,
+};
 use ndiv_mod_manager::pylon::KitFiles;
 use ndiv_mod_manager::text;
 
@@ -26,6 +28,26 @@ enum Tool {
     Pylon,
     /// Moves a shoulder's rack mount on the F-4's body.
     Rack(Side),
+    /// Moves a jump unit's exhaust on a custom TSF's model.
+    Nozzle(Side),
+}
+
+/// The offset keys of a nozzle are the first of `NOZZLE`, in the order of the axes.
+fn nozzle_offset(doc: &Document, side: Side) -> [f64; 3] {
+    std::array::from_fn(|i| {
+        let spec = &NOZZLE[i];
+        doc.nozzle(side, spec).unwrap_or(spec.default)
+    })
+}
+
+/// A nozzle's x counts outward on each side, so the left one's runs against the model's. The
+/// same turns it back.
+fn outward(side: Side, [x, y, z]: [f64; 3]) -> [f64; 3] {
+    match side {
+        // Subtracting from zero keeps a zero from turning into `-0.0`.
+        Side::Left => [0.0 - x, y, z],
+        Side::Right => [x, y, z],
+    }
 }
 
 /// What a model was looked up for. Finding one in a zip reads its file list, so it is done again
@@ -42,6 +64,8 @@ struct Wanted {
     pylon: Option<KitFiles>,
     /// The kit's F-4 body, and the shoulder whose mount is moved on it.
     body: Option<(BodyFiles, Side)>,
+    /// Whether the model is shown in plain grey, to place an exhaust on.
+    reference: bool,
 }
 
 #[derive(Default)]
@@ -66,6 +90,10 @@ impl ModelWindow {
 
     pub fn adjust_rack(&mut self, side: Side) {
         self.tool = Some(Tool::Rack(side));
+    }
+
+    pub fn adjust_nozzle(&mut self, side: Side) {
+        self.tool = Some(Tool::Nozzle(side));
     }
 
     pub fn stop_tool(&mut self) {
@@ -105,6 +133,9 @@ pub fn show(app: &mut App, root: &egui::Ui, actions: &mut Vec<Action>) {
         app.model_window.finish_drag(&mut app.editor);
         app.model_window.stop_tool();
     }
+    let joints = matches!(app.model_window.tool, Some(Tool::Nozzle(_)))
+        .then(|| app.editor.nozzle_joints(&item, &app.mods))
+        .flatten();
     let Some(open) = app.editor.get(&item) else {
         return;
     };
@@ -119,12 +150,13 @@ pub fn show(app: &mut App, root: &egui::Ui, actions: &mut Vec<Action>) {
                 || open.doc.rack_mount(side).is_none()
                 || body_kit.is_none()
         }
+        Tool::Nozzle(_) => joints.is_none(),
     });
     if tool_missing {
         app.model_window.finish_drag(&mut app.editor);
         app.model_window.stop_tool();
-        // A machine has no model of its own to go back to.
-        if item.kind == Kind::Machine {
+        // Only a custom machine has a model of its own to go back to.
+        if item.kind == Kind::Machine && item.custom_tsf().is_none() {
             actions.push(Action::ShowModel(false));
         }
     }
@@ -140,23 +172,24 @@ pub fn show(app: &mut App, root: &egui::Ui, actions: &mut Vec<Action>) {
         game_dir: app.config.game_dir.clone(),
         pylon: kit.filter(|_| app.model_window.tool == Some(Tool::Pylon)),
         body,
+        reference: matches!(app.model_window.tool, Some(Tool::Nozzle(_))),
     };
     let window = &mut app.model_window;
     if window.found.as_ref().is_none_or(|(w, _)| *w != wanted) {
         window.finish_drag(&mut app.editor);
-        let shoulder = |w: &Wanted| w.body.as_ref().map(|(_, side)| *side);
+        let view = |w: &Wanted| (w.body.as_ref().map(|(_, side)| *side), w.reference);
         if window
             .found
             .as_ref()
-            .is_none_or(|(w, _)| w.item != item || shoulder(w) != shoulder(&wanted))
+            .is_none_or(|(w, _)| w.item != item || view(w) != view(&wanted))
         {
-            window
-                .preview
-                .set_home(match (shoulder(&wanted), item.kind) {
-                    (Some(side), _) => Camera::shoulder(side),
-                    (None, Kind::Shield) => Camera::SHIELD,
-                    (None, _) => Camera::GUN,
-                });
+            window.preview.set_home(match (view(&wanted), item.kind) {
+                ((Some(side), _), _) => Camera::shoulder(side),
+                ((None, true), _) => Camera::BACK,
+                // A machine faces the way a shield does.
+                ((None, false), Kind::Shield | Kind::Machine) => Camera::SHIELD,
+                ((None, false), _) => Camera::GUN,
+            });
         }
         let source = app
             .editor
@@ -167,6 +200,7 @@ pub fn show(app: &mut App, root: &egui::Ui, actions: &mut Vec<Action>) {
             });
         let content = match &wanted.body {
             Some((files, _)) => Some(Content::Body(files.clone())),
+            None if wanted.reference => source.map(Content::Reference),
             None => source.map(|source| match wanted.pylon.clone() {
                 Some(kit) => Content::Mounted(source, kit),
                 None => Content::Model(source),
@@ -182,6 +216,11 @@ pub fn show(app: &mut App, root: &egui::Ui, actions: &mut Vec<Action>) {
     let mut shown = true;
     let offset_range = editor::pylon_offset_range(app.limits.as_ref());
     let mount_range = editor::mount_offset_range(app.limits.as_ref());
+    let nozzle_ranges: [(f64, f64); 3] = std::array::from_fn(|i| {
+        let spec = &NOZZLE[i];
+        let stated = app.limits.as_ref().and_then(|l| l.nozzle(spec.key));
+        stated.map_or(spec.range, |r| (*r.start(), *r.end()))
+    });
     let window = &mut app.model_window;
     let editor_pane = &mut app.editor;
     egui::Window::new(title)
@@ -196,7 +235,7 @@ pub fn show(app: &mut App, root: &egui::Ui, actions: &mut Vec<Action>) {
         .show(root.ctx(), |ui| {
             let tool = window.tool;
             let doc = editor_pane.get(&item).map(|open| &open.doc);
-            let approximate = matches!(tool, Some(Tool::Pylon | Tool::Rack(_)));
+            let approximate = matches!(tool, Some(Tool::Pylon | Tool::Rack(_) | Tool::Nozzle(_)));
             let lines = if approximate { 2.0 } else { 1.0 };
             let size = ui.available_size() - vec2(0.0, 18.0 * lines);
             let missing = text::no_weapon_model();
@@ -211,6 +250,27 @@ pub fn show(app: &mut App, root: &egui::Ui, actions: &mut Vec<Action>) {
                     let edit = window
                         .preview
                         .show_mount_tool(ui, size, missing, side, mount);
+                    (edit, true)
+                }
+                (Some(Tool::Nozzle(side)), Some(doc)) if let Some([left, right]) = joints => {
+                    let joint = match side {
+                        Side::Left => left,
+                        Side::Right => right,
+                    };
+                    let angle = |key| {
+                        let spec = NOZZLE.iter().find(|spec| spec.key == key);
+                        spec.and_then(|spec| doc.nozzle(side, spec)).unwrap_or(0.0)
+                    };
+                    let flame = nozzle_direction(
+                        doc.nozzle_base_direction(),
+                        angle("pitch"),
+                        angle("yaw"),
+                        side,
+                    );
+                    let offset = outward(side, nozzle_offset(doc, side));
+                    let edit = window
+                        .preview
+                        .show_nozzle_tool(ui, size, missing, offset, joint, flame);
                     (edit, true)
                 }
                 _ => {
@@ -238,6 +298,20 @@ pub fn show(app: &mut App, root: &egui::Ui, actions: &mut Vec<Action>) {
                                 .map(|v| v.clamp(*mount_range.start(), *mount_range.end()));
                             (now, held)
                         }
+                        Tool::Nozzle(side) => {
+                            let now = nozzle_offset(&open.doc, side);
+                            let to = outward(side, edit.point);
+                            // The drag rounds all three, which is no move of the other two.
+                            let held = std::array::from_fn(|i| {
+                                let (min, max) = nozzle_ranges[i];
+                                if (to[i] - now[i]).abs() > 0.0051 {
+                                    to[i].clamp(min, max)
+                                } else {
+                                    now[i]
+                                }
+                            });
+                            (Some(now), held)
+                        }
                     };
                     (now != Some(to)).then_some((tool, to))
                 });
@@ -252,6 +326,14 @@ pub fn show(app: &mut App, root: &egui::Ui, actions: &mut Vec<Action>) {
                             Tool::Point(key) => open.doc.set_point(key, Some(to)),
                             Tool::Pylon => open.doc.set_pylon_offset(to),
                             Tool::Rack(side) => open.doc.set_rack_offset(side, to),
+                            Tool::Nozzle(side) => {
+                                let now = nozzle_offset(&open.doc, side);
+                                for (i, spec) in NOZZLE.iter().take(to.len()).enumerate() {
+                                    if to[i] != now[i] {
+                                        open.doc.set_nozzle(side, spec, to[i]);
+                                    }
+                                }
+                            }
                         }
                     }
                     ui.ctx().request_repaint();
@@ -265,6 +347,7 @@ pub fn show(app: &mut App, root: &egui::Ui, actions: &mut Vec<Action>) {
             let controls = match tool {
                 Some(Tool::Pylon) => text::pylon_tool_controls(),
                 Some(Tool::Point(_) | Tool::Rack(_)) if has_point => text::point_tool_controls(),
+                Some(Tool::Nozzle(_)) => text::nozzle_tool_controls(),
                 _ => text::preview_controls(),
             };
             let line = |ui: &mut egui::Ui, words: &str, color| {
