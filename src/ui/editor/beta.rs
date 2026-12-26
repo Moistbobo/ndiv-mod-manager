@@ -309,8 +309,8 @@ mod tests {
     fn page(patch: Value) -> Page {
         let doc = Document::patched(Rc::new(kit()), patch.to_string().as_bytes()).unwrap();
         let ranges = BetaRanges::from([
-            ("kinds.tank.hp".to_owned(), 0.1..=2000.0),
-            ("kinds.tank.armour.front.rifle".to_owned(), 0.0..=10.0),
+            ("kinds.tank.hp".to_owned(), 0.5..=5000.0),
+            ("kinds.tank.armour.front.rifle".to_owned(), 0.0..=4.0),
         ]);
         Page::new(doc, move |ui, doc| cards(ui, doc, &ranges))
     }
@@ -395,7 +395,12 @@ mod tests {
     fn the_games_value_is_shown_in_the_rows_unit() {
         let mut page = page(json!({}));
         let shown = texts(&mut page);
-        for words in ["game: 2", "game: 22.2 m/s", "game: × 1.25", "game: 100 %"] {
+        for words in [
+            "game: 7",
+            "game: 17.5 m/s",
+            "game: × 1.35",
+            "game: 123.45 %",
+        ] {
             assert!(shown.iter().any(|w| w == words), "{words} in {shown:?}");
         }
         assert!(page.shows((BETA_SPECS[0].label)()));
@@ -405,11 +410,11 @@ mod tests {
     #[test]
     fn a_change_saves_only_itself_and_the_games_value_takes_it_back() {
         let mut page = page(json!({}));
-        type_over(&mut page, 2.0, "4");
+        type_over(&mut page, 7.0, "4");
         assert_eq!(saved(&page), json!({"kinds": {"tank": {"hp": 4.0}}}));
-        type_over(&mut page, 4.0, "2");
+        type_over(&mut page, 4.0, "7");
         assert_eq!(saved(&page), json!({}));
-        type_over(&mut page, 2.0, "4");
+        type_over(&mut page, 7.0, "4");
         page.click(text::reset());
         assert_eq!(saved(&page), json!({}));
     }
@@ -418,7 +423,7 @@ mod tests {
     fn a_percentage_is_saved_as_a_fraction_of_its_class() {
         let mut page = page(json!({}));
         page.click(text::class_destroyer());
-        type_over(&mut page, 150.0, "125");
+        type_over(&mut page, 175.0, "125");
         assert_eq!(
             saved(&page),
             json!({"kinds": {"destroyer": {"armour": {"back": {"heavy": 1.25}}}}})
@@ -434,7 +439,7 @@ mod tests {
             json!({"kinds": {"tank": null}}),
         ] {
             let mut page = page(patch.clone());
-            assert!(has_box(&mut page, 2.0), "{patch}");
+            assert!(has_box(&mut page, 7.0), "{patch}");
             assert_eq!(saved(&page), patch);
         }
     }
@@ -445,7 +450,7 @@ mod tests {
             json!({"kinds": {"tank": {"hp": 9000.0, "armour": {"front": {"rifle": 20.0}}}}});
         let mut page = page(patch.clone());
         let shown = texts(&mut page);
-        for words in ["uses 2000", "uses 1000 %"] {
+        for words in ["uses 5000", "uses 400 %"] {
             assert!(shown.iter().any(|w| w == words), "{words} in {shown:?}");
         }
         assert!(has_box(&mut page, 9000.0) && has_box(&mut page, 2000.0));
@@ -458,7 +463,7 @@ mod tests {
             "mine": [1],
             "kinds": {
                 "laser": {"fire": {"damage": 3}, "hp": 5.0},
-                "fort": {"attack": {"slam": 30.0, "later": true}},
+                "fort": {"attack": {"slam": 12.0, "later": true}},
                 "new_class": {"hp": 1},
             },
         });

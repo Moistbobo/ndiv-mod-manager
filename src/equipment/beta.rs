@@ -192,11 +192,22 @@ mod tests {
     }
 
     #[test]
-    fn every_number_of_the_kits_file_has_a_row_or_a_cell() {
+    fn the_fixtures_numbers_are_exactly_the_rows_and_cells() {
         let kit: Value = serde_json::from_str(include_str!("beta_kit.json")).unwrap();
         let mut found = Vec::new();
         leaves(&kit["kinds"], &mut Vec::new(), &mut found);
-        assert!(found.len() > 100, "{}", found.len());
+        for spec in BETA_SPECS {
+            let used = found.iter().any(|path| spec.path == &path[1..]);
+            assert!(used, "{:?}", spec.path);
+        }
+        for (part, _) in BETA_PARTS {
+            for (round, _) in BETA_ROUNDS {
+                let used = found
+                    .iter()
+                    .any(|path| path[1..] == ["armour", part, round]);
+                assert!(used, "{part} {round}");
+            }
+        }
         for path in found {
             let tail: Vec<&str> = path[1..].iter().map(String::as_str).collect();
             let row = BETA_SPECS.iter().any(|spec| spec.path == tail);
@@ -211,8 +222,8 @@ mod tests {
     fn ranges_come_from_the_reference() {
         let reference = Reference::parse(
             json!({"format": 1, "files": [{"path": BETA_FILE, "title": "BETA", "keys": [
-                {"key": "kinds.tank.hp", "min": 0.1, "max": 2000},
-                {"key": "kinds.tank.armour.front.rifle", "min": 0, "max": 10},
+                {"key": "kinds.tank.hp", "min": 0.5, "max": 5000},
+                {"key": "kinds.tank.armour.front.rifle", "min": 0, "max": 4},
                 {"key": "kinds.tank.speed", "min": 1},
             ]}]})
             .to_string()
@@ -221,7 +232,7 @@ mod tests {
         .unwrap();
         let ranges = beta_ranges(&reference);
         assert_eq!(ranges.len(), 2);
-        assert_eq!(ranges["kinds.tank.hp"], 0.1..=2000.0);
-        assert_eq!(ranges["kinds.tank.armour.front.rifle"], 0.0..=10.0);
+        assert_eq!(ranges["kinds.tank.hp"], 0.5..=5000.0);
+        assert_eq!(ranges["kinds.tank.armour.front.rifle"], 0.0..=4.0);
     }
 }
