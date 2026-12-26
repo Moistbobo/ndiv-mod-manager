@@ -68,10 +68,11 @@ use crate::projectile::Launcher;
 use crate::replacement;
 use crate::sound;
 use crate::store::{ModKind, StoreMod};
+use crate::tscn;
 
-/// Sound files picked for an item and not yet saved, by their path in the mod. The bytes are
+/// Sound and model files picked for an item and not yet saved, by their path in the mod. The bytes are
 /// shared so that undo snapshots of a draft stay cheap.
-pub type PendingSounds = BTreeMap<String, Rc<Vec<u8>>>;
+pub type PendingFiles = BTreeMap<String, Rc<Vec<u8>>>;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum Kind {
@@ -277,6 +278,33 @@ pub const STYLES: [&str; 2] = ["plates", "edged"];
 pub const MUZZLE2: &str = "muzzle2";
 /// Where a newly enabled alternate fire point starts when the gun has no `muzzle` to copy.
 pub const MUZZLE2_FALLBACK: [f64; 3] = [0.0, 1.0, -4.0];
+
+/// The models an item file can name.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ModelSlot {
+    /// What is drawn for each shot of a gun or a rack.
+    Projectile,
+    /// The rack itself.
+    Rack,
+}
+
+impl ModelSlot {
+    pub const ALL: [Self; 2] = [Self::Projectile, Self::Rack];
+
+    pub fn path(self) -> &'static [&'static str] {
+        match self {
+            Self::Projectile => &["projectile", "model"],
+            Self::Rack => &["model"],
+        }
+    }
+
+    pub fn layout(self) -> tscn::Layout {
+        match self {
+            Self::Projectile => tscn::Layout::Single,
+            Self::Rack => tscn::Layout::Rack,
+        }
+    }
+}
 
 /// The largest item file the editor reads.
 pub const MAX_ITEM_BYTES: u64 = 1024 * 1024;
@@ -616,6 +644,14 @@ impl Document {
             .into_iter()
             .flatten()
             .filter_map(|(key, sound)| Some((key.as_str(), sound.as_str()?)))
+    }
+
+    pub fn model(&self, slot: ModelSlot) -> Option<&str> {
+        lookup(&self.values, slot.path())?.as_str()
+    }
+
+    pub fn set_model(&mut self, slot: ModelSlot, model: &str) {
+        self.set(slot.path(), Some(model.into()));
     }
 
     pub fn sound(&self, key: &str) -> Option<&str> {
@@ -958,7 +994,7 @@ fn size_in_mod(m: &StoreMod, rel: &str) -> Result<u64> {
 pub fn sound_bytes(
     m: &StoreMod,
     sound: &str,
-    pending: &PendingSounds,
+    pending: &PendingFiles,
     game_dir: Option<&Path>,
     max_megabytes: Option<u64>,
 ) -> Result<Option<Vec<u8>>> {
@@ -1023,33 +1059,64 @@ pub fn model_source(m: &StoreMod, model: &str, game_dir: Option<&Path>) -> Resul
     }))
 }
 
-/// Where the editor puts the sounds it adds. Everything under it is the editor's to remove.
-fn sounds_folder(mod_id: &str) -> String {
-    format!("assets/mods/{mod_id}/editor_sounds/")
+/// The folders for what the editor adds. Everything under them is the editor's to remove.
+const SOUNDS_FOLDER: &str = "editor_sounds";
+const MODELS_FOLDER: &str = "editor_models";
+
+fn editor_folder(mod_id: &str, folder: &str) -> String {
+    format!("assets/mods/{mod_id}/{folder}/")
 }
 
-/// The path in the mod for a picked sound: its own name, numbered if a different file has it.
-/// `pending` holds the sounds picked for this item and not yet saved.
-pub fn sound_path(
+/// The path in the mod for a picked file: its own name, numbered if a different file has it.
+/// `pending` holds the files picked for this item and not yet saved.
+fn picked_path(
     m: &StoreMod,
-    pending: &PendingSounds,
+    pending: &PendingFiles,
+    folder: &str,
     name: &str,
     bytes: &[u8],
 ) -> Result<String> {
-    let folder = sounds_folder(&m.manifest.id);
+    let folder = editor_folder(&m.manifest.id, folder);
     let in_mod: BTreeSet<String> = m.list_files()?.into_iter().collect();
     let mut n = 1;
     loop {
         let rel = format!("{folder}{}", sound::safe_name(name, n));
         let free = match pending.get(&rel) {
             Some(other) => other.as_slice() == bytes,
-            None => !in_mod.contains(&rel) || read(m, &rel)? == bytes,
+            None => {
+                !in_mod.contains(&rel)
+                    || size_in_mod(m, &rel)? == bytes.len() as u64
+                        && read_bounded(m, &rel, bytes.len() as u64, |path| Error::TooLarge {
+                            path: path.to_path_buf(),
+                            max_bytes: bytes.len() as u64,
+                        })? == bytes
+            }
         };
         if free {
             return Ok(rel);
         }
         n += 1;
     }
+}
+
+pub fn sound_path(
+    m: &StoreMod,
+    pending: &PendingFiles,
+    name: &str,
+    bytes: &[u8],
+) -> Result<String> {
+    picked_path(m, pending, SOUNDS_FOLDER, name, bytes)
+}
+
+/// Where a scene made from the picked file `name` goes.
+pub fn model_path(
+    m: &StoreMod,
+    pending: &PendingFiles,
+    name: &str,
+    bytes: &[u8],
+) -> Result<String> {
+    let stem = name.rsplit_once('.').map_or(name, |(stem, _)| stem);
+    picked_path(m, pending, MODELS_FOLDER, &format!("{stem}.tscn"), bytes)
 }
 
 /// Files to put into a mod and to take out of it.
@@ -1059,30 +1126,37 @@ struct Changes {
     remove: BTreeSet<String>,
 }
 
-/// The sounds an item file names in its mod. `None` when it can't be read.
-fn named_sounds(bytes: &[u8]) -> Option<Vec<String>> {
+/// Every `res://` file an item file names in its mod, under whatever key, so that one named by
+/// hand is not removed either. `None` when it can't be read.
+fn named_files(bytes: &[u8]) -> Option<Vec<String>> {
+    fn collect(value: &Value, out: &mut Vec<String>) {
+        match value {
+            Value::String(name) => out.extend(mod_path(name).map(str::to_owned)),
+            Value::Array(list) => list.iter().for_each(|value| collect(value, out)),
+            Value::Object(map) => map.values().for_each(|value| collect(value, out)),
+            _ => {}
+        }
+    }
     let doc = Document::parse(bytes).ok()?;
-    Some(
-        ["fire", "reload"]
-            .into_iter()
-            .filter_map(|key| doc.sound(key)?.strip_prefix("res://"))
-            .filter(|rel| link::is_safe_rel(rel))
-            .map(str::to_owned)
-            .collect(),
-    )
+    let mut out = Vec::new();
+    doc.values
+        .values()
+        .for_each(|value| collect(value, &mut out));
+    Some(out)
 }
 
-/// What saving `new` as `item` does to the mod: the item file, the sounds it now names, and the
-/// removal of sounds the editor added that no item names any more. `originals` are the item files
-/// a restore can bring back, so their sounds stay too.
+/// What saving `new` as `item` does to the mod: the item file, the files it now names, and the
+/// removal of files the editor added that no item names any more. `originals` are the item files
+/// a restore can bring back, so their files stay too.
 fn changes(
     m: &StoreMod,
     item: &ItemRef,
     new: &[u8],
-    sounds: &PendingSounds,
+    files: &PendingFiles,
     originals: &[Vec<u8>],
 ) -> Result<Changes> {
-    let folder = sounds_folder(&m.manifest.id);
+    let folders =
+        [SOUNDS_FOLDER, MODELS_FOLDER].map(|folder| editor_folder(&m.manifest.id, folder));
     let mut named = BTreeSet::new();
     // An item file that can't be read might name any of them, so then none is removed.
     let mut all_read = true;
@@ -1092,15 +1166,15 @@ fn changes(
         } else {
             read(m, &other.rel)?
         };
-        match named_sounds(&bytes) {
-            Some(sounds) => named.extend(sounds),
+        match named_files(&bytes) {
+            Some(files) => named.extend(files),
             None => all_read = false,
         }
     }
-    named.extend(originals.iter().filter_map(|o| named_sounds(o)).flatten());
+    named.extend(originals.iter().filter_map(|o| named_files(o)).flatten());
     let mut changes = Changes::default();
     changes.put.insert(item.rel.clone(), new.to_vec());
-    for (rel, bytes) in sounds {
+    for (rel, bytes) in files {
         if named.contains(rel) && link::is_safe_rel(rel) {
             changes.put.insert(rel.clone(), bytes.as_ref().clone());
         }
@@ -1109,7 +1183,7 @@ fn changes(
         changes.remove = m
             .list_files()?
             .into_iter()
-            .filter(|f| f.starts_with(&folder) && !named.contains(f))
+            .filter(|f| folders.iter().any(|d| f.starts_with(d)) && !named.contains(f))
             .collect();
     }
     Ok(changes)
@@ -1302,7 +1376,7 @@ impl Backups {
         item: &ItemRef,
         opened: &[u8],
         new: &[u8],
-        sounds: &PendingSounds,
+        sounds: &PendingFiles,
     ) -> Result<()> {
         if read(m, &item.rel)? != opened {
             return Err(Error::ChangedOnDisk {

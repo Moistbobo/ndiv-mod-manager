@@ -1,8 +1,6 @@
 use std::fs;
 
-use ndiv_mod_manager::equipment::{
-    self, Backups, Document, Kind, PendingSounds, SERVO_STRAIN_FILE,
-};
+use ndiv_mod_manager::equipment::{self, Backups, Document, Kind, PendingFiles, SERVO_STRAIN_FILE};
 use ndiv_mod_manager::store::{ModKind, StoreMod};
 use serde_json::json;
 
@@ -31,7 +29,7 @@ fn an_added_patch_is_saved_with_only_the_change() {
     let mut doc = Document::parse(&original).unwrap();
     doc.set_strain(&["moves", "vault", "strain"], 40.into(), Some(&25.into()));
     Backups::new(t.path().join("backups"))
-        .save(&m, &item, &original, &doc.to_bytes(), &PendingSounds::new())
+        .save(&m, &item, &original, &doc.to_bytes(), &PendingFiles::new())
         .unwrap();
     let written = fs::read(m.path.join(&item.rel)).unwrap();
     println!("{}", String::from_utf8_lossy(&written));

@@ -8,7 +8,7 @@ use ndiv_mod_manager::Error;
 use ndiv_mod_manager::conflict;
 use ndiv_mod_manager::deploy::Deployment;
 use ndiv_mod_manager::equipment::{
-    self, Backup, Backups, Document, ItemRef, Kind, PendingSounds, STATS,
+    self, Backup, Backups, Document, ItemRef, Kind, PendingFiles, STATS,
 };
 use ndiv_mod_manager::game;
 use ndiv_mod_manager::limits::{Limits, StatLimit};
@@ -76,8 +76,8 @@ impl Fixture {
     }
 }
 
-fn none() -> PendingSounds {
-    PendingSounds::new()
+fn none() -> PendingFiles {
+    PendingFiles::new()
 }
 
 fn with_rate(bytes: &[u8], rate: f64) -> Vec<u8> {
@@ -738,7 +738,7 @@ fn a_picked_sound_goes_in_with_the_save_and_out_with_the_restore() {
         doc.set_sound("fire", &format!("res://{sound}"));
         let edited = doc.to_bytes();
         // A second pick that was replaced before saving stays out.
-        let picked = PendingSounds::from([
+        let picked = PendingFiles::from([
             (sound.clone(), Rc::new(b"one".to_vec())),
             (
                 sound.replace("big_boom", "unused"),
@@ -890,12 +890,12 @@ fn a_sound_is_read_from_the_unsaved_picks_then_the_mod_then_the_kit() {
     fs::write(kit.join("base.wav"), b"kit").unwrap();
     for id in ["zipmod", "foldermod"] {
         let (m, item) = f.get(id);
-        let pending = PendingSounds::from([(item.rel.clone(), Rc::new(b"picked".to_vec()))]);
+        let pending = PendingFiles::from([(item.rel.clone(), Rc::new(b"picked".to_vec()))]);
         let find = |sound: &str, pending| {
             equipment::sound_bytes(&m, sound, pending, Some(&game), None).unwrap()
         };
         let own = format!("res://{}", item.rel);
-        let saved = PendingSounds::new();
+        let saved = PendingFiles::new();
         assert_eq!(find(&own, &pending), Some(b"picked".to_vec()));
         assert_eq!(find(&own, &saved), Some(ORIGINAL.to_vec()));
         let games = find("res://audio/base.wav", &pending);
@@ -919,7 +919,7 @@ fn an_oversized_sound_in_the_mod_or_picks_is_refused_before_it_is_read() {
     for id in ["zipmod", "foldermod"] {
         let (m, _) = f.get(id);
         let rel = format!("res://{GUN}");
-        let pending = PendingSounds::from([(GUN.to_owned(), Rc::new(b"one".to_vec()))]);
+        let pending = PendingFiles::from([(GUN.to_owned(), Rc::new(b"one".to_vec()))]);
         assert!(matches!(
             equipment::sound_bytes(&m, &rel, &pending, None, Some(0)),
             Err(Error::UserFile(why)) if why == sound::too_big_message(3, Some(0))
@@ -946,7 +946,7 @@ fn a_new_default_is_what_a_restore_returns_to_and_keeps_its_sounds() {
             let mut doc = Document::parse(&opened).unwrap();
             doc.set_sound("fire", &format!("res://{rel}"));
             let new = doc.to_bytes();
-            let sounds = PendingSounds::from([(rel.clone(), Rc::new(b"sound".to_vec()))]);
+            let sounds = PendingFiles::from([(rel.clone(), Rc::new(b"sound".to_vec()))]);
             f.backups.save(&m, &item, &opened, &new, &sounds).unwrap();
             (new, rel)
         };
@@ -962,7 +962,7 @@ fn a_new_default_is_what_a_restore_returns_to_and_keeps_its_sounds() {
         let (m, _) = f.get(id);
         assert!(m.list_files().unwrap().contains(&kept), "{id}");
         f.backups
-            .save(&m, &item, &edited, &original, &PendingSounds::new())
+            .save(&m, &item, &edited, &original, &PendingFiles::new())
             .unwrap();
         let (m, _) = f.get(id);
         let files = m.list_files().unwrap();
@@ -1358,7 +1358,7 @@ fn unsafe_pending_sound_paths_are_not_written() {
     let mut doc = Document::parse(ORIGINAL).unwrap();
     doc.set_sound("fire", "res://../escaped.wav");
     let edited = doc.to_bytes();
-    let picked = PendingSounds::from([("../escaped.wav".to_string(), Rc::new(b"bad".to_vec()))]);
+    let picked = PendingFiles::from([("../escaped.wav".to_string(), Rc::new(b"bad".to_vec()))]);
     f.backups
         .save(&m, &item, ORIGINAL, &edited, &picked)
         .unwrap();

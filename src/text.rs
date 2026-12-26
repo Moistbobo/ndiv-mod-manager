@@ -1434,6 +1434,72 @@ fixed! {
     not_glb: "this is not a binary glTF file", "这不是二进制 glTF 文件", "這不是二進位 glTF 檔案", "バイナリ glTF ファイルではありません", "바이너리 glTF 파일이 아닙니다",
         "no es un archivo glTF binario", "это не двоичный файл glTF", "este não é um arquivo glTF binário", "δεν είναι δυαδικό αρχείο glTF",
         "das ist keine binäre glTF-Datei", "ce n'est pas un fichier glTF binaire", "ce n'est pas un fichier glTF binaire", "to nie jest binarny plik glTF", "це не двійковий файл glTF";
+    model_files_too_large: "the model is over 64 MiB with its files", "模型及其文件超过 64 MiB", "模型及其檔案超過 64 MiB", "モデルとそのファイルの合計が 64 MiB を超えています", "모델과 그 파일이 64 MiB를 넘습니다",
+        "the model is over 64 MiB with its files", "the model is over 64 MiB with its files", "the model is over 64 MiB with its files", "the model is over 64 MiB with its files",
+        "the model is over 64 MiB with its files", "the model is over 64 MiB with its files", "the model is over 64 MiB with its files", "the model is over 64 MiB with its files", "the model is over 64 MiB with its files";
+    model_texture_kind: "a texture is neither PNG nor JPEG", "有贴图既不是 PNG 也不是 JPEG", "有貼圖既不是 PNG 也不是 JPEG", "PNG でも JPEG でもないテクスチャがあります", "PNG도 JPEG도 아닌 텍스처가 있습니다",
+        "a texture is neither PNG nor JPEG", "a texture is neither PNG nor JPEG", "a texture is neither PNG nor JPEG", "a texture is neither PNG nor JPEG",
+        "a texture is neither PNG nor JPEG", "a texture is neither PNG nor JPEG", "a texture is neither PNG nor JPEG", "a texture is neither PNG nor JPEG", "a texture is neither PNG nor JPEG";
+    model_bad_number: "the model has a value that is not a number", "模型中有无效的数值", "模型中有無效的數值", "モデルに数値でない値があります", "모델에 숫자가 아닌 값이 있습니다",
+        "the model has a value that is not a number", "the model has a value that is not a number", "the model has a value that is not a number", "the model has a value that is not a number",
+        "the model has a value that is not a number", "the model has a value that is not a number", "the model has a value that is not a number", "the model has a value that is not a number", "the model has a value that is not a number";
+    scene_too_big: "the converted model would be over 64 MiB; use one with fewer triangles or textures", "转换后的模型将超过 64 MiB，请使用三角形或贴图更少的模型", "轉換後的模型將超過 64 MiB，請使用三角形或貼圖較少的模型", "変換後のモデルが 64 MiB を超えます。三角形やテクスチャの少ないモデルを使ってください", "변환한 모델이 64 MiB를 넘습니다. 삼각형이나 텍스처가 적은 모델을 사용하세요",
+        "the converted model would be over 64 MiB; use one with fewer triangles or textures", "the converted model would be over 64 MiB; use one with fewer triangles or textures", "the converted model would be over 64 MiB; use one with fewer triangles or textures", "the converted model would be over 64 MiB; use one with fewer triangles or textures",
+        "the converted model would be over 64 MiB; use one with fewer triangles or textures", "the converted model would be over 64 MiB; use one with fewer triangles or textures", "the converted model would be over 64 MiB; use one with fewer triangles or textures", "the converted model would be over 64 MiB; use one with fewer triangles or textures", "the converted model would be over 64 MiB; use one with fewer triangles or textures";
+    not_a_scene: "this is not a Godot text scene", "这不是 Godot 文本场景", "這不是 Godot 文字場景", "Godot のテキストシーンではありません", "Godot 텍스트 장면이 아닙니다",
+        "this is not a Godot text scene", "this is not a Godot text scene", "this is not a Godot text scene", "this is not a Godot text scene",
+        "this is not a Godot text scene", "this is not a Godot text scene", "this is not a Godot text scene", "this is not a Godot text scene", "this is not a Godot text scene";
+    scene_needs_files: "the scene refers to other files; pick one that holds its meshes itself", "该场景引用了其他文件，请选择网格内置的场景", "該場景參照了其他檔案，請選擇網格內建的場景", "このシーンは他のファイルを参照しています。メッシュを内蔵したシーンを選んでください", "이 장면은 다른 파일을 참조합니다. 메시가 안에 들어 있는 장면을 고르세요",
+        "the scene refers to other files; pick one that holds its meshes itself", "the scene refers to other files; pick one that holds its meshes itself", "the scene refers to other files; pick one that holds its meshes itself", "the scene refers to other files; pick one that holds its meshes itself",
+        "the scene refers to other files; pick one that holds its meshes itself", "the scene refers to other files; pick one that holds its meshes itself", "the scene refers to other files; pick one that holds its meshes itself", "the scene refers to other files; pick one that holds its meshes itself", "the scene refers to other files; pick one that holds its meshes itself";
+    choose_model: "Choose a model", "选择模型", "選擇模型", "モデルを選択", "모델 선택",
+        "Choose a model", "Choose a model", "Choose a model", "Choose a model",
+        "Choose a model", "Choose a model", "Choose a model", "Choose a model", "Choose a model";
+    model_filter: "Models", "模型", "模型", "モデル", "모델",
+        "Models", "Models", "Models", "Models",
+        "Models", "Models", "Models", "Models", "Models";
+    model_row: "Model", "模型", "模型", "モデル", "모델",
+        "Model", "Model", "Model", "Model",
+        "Model", "Model", "Model", "Model", "Model";
+    projectile_model_help: "What is drawn for each shot. A .glb or .gltf is converted, so you don't need Godot.", "每发弹体显示的模型。.glb 和 .gltf 会自动转换，无需 Godot。", "每發彈體顯示的模型。.glb 與 .gltf 會自動轉換，不需要 Godot。", "弾として表示するモデルです。.glb と .gltf は自動で変換するので Godot は不要です。", "발사체로 표시할 모델입니다. .glb와 .gltf는 자동으로 변환되므로 Godot이 필요 없습니다.",
+        "What is drawn for each shot. A .glb or .gltf is converted, so you don't need Godot.", "What is drawn for each shot. A .glb or .gltf is converted, so you don't need Godot.", "What is drawn for each shot. A .glb or .gltf is converted, so you don't need Godot.", "What is drawn for each shot. A .glb or .gltf is converted, so you don't need Godot.",
+        "What is drawn for each shot. A .glb or .gltf is converted, so you don't need Godot.", "What is drawn for each shot. A .glb or .gltf is converted, so you don't need Godot.", "What is drawn for each shot. A .glb or .gltf is converted, so you don't need Godot.", "What is drawn for each shot. A .glb or .gltf is converted, so you don't need Godot.", "What is drawn for each shot. A .glb or .gltf is converted, so you don't need Godot.";
+    rack_model_help: "The rack on the shoulder. Name objects Missile1, Missile2 and so on to have each leave from its own place.", "肩上的导弹架。将物体命名为 Missile1、Missile2 等，各枚导弹即从各自位置发射。", "肩上的飛彈架。將物件命名為 Missile1、Missile2 等，各枚飛彈即從各自位置發射。", "肩のラックです。オブジェクトを Missile1、Missile2 のように名付けると、それぞれの位置から発射します。", "어깨의 랙입니다. 객체 이름을 Missile1, Missile2처럼 지으면 각 미사일이 제자리에서 발사됩니다.",
+        "The rack on the shoulder. Name objects Missile1, Missile2 and so on to have each leave from its own place.", "The rack on the shoulder. Name objects Missile1, Missile2 and so on to have each leave from its own place.", "The rack on the shoulder. Name objects Missile1, Missile2 and so on to have each leave from its own place.", "The rack on the shoulder. Name objects Missile1, Missile2 and so on to have each leave from its own place.",
+        "The rack on the shoulder. Name objects Missile1, Missile2 and so on to have each leave from its own place.", "The rack on the shoulder. Name objects Missile1, Missile2 and so on to have each leave from its own place.", "The rack on the shoulder. Name objects Missile1, Missile2 and so on to have each leave from its own place.", "The rack on the shoulder. Name objects Missile1, Missile2 and so on to have each leave from its own place.", "The rack on the shoulder. Name objects Missile1, Missile2 and so on to have each leave from its own place.";
+    model_scale_label: "Model size", "模型大小", "模型大小", "モデルの大きさ", "모델 크기",
+        "Model size", "Model size", "Model size", "Model size",
+        "Model size", "Model size", "Model size", "Model size", "Model size";
+    model_scale_help: "How large the projectile's model is drawn: 1 is its own size.", "弹体模型的显示倍率：1 为原始大小。", "彈體模型的顯示倍率：1 為原始大小。", "弾のモデルの表示倍率です。1 が元の大きさです。", "발사체 모델의 표시 배율입니다. 1이 원래 크기입니다.",
+        "How large the projectile's model is drawn: 1 is its own size.", "How large the projectile's model is drawn: 1 is its own size.", "How large the projectile's model is drawn: 1 is its own size.", "How large the projectile's model is drawn: 1 is its own size.",
+        "How large the projectile's model is drawn: 1 is its own size.", "How large the projectile's model is drawn: 1 is its own size.", "How large the projectile's model is drawn: 1 is its own size.", "How large the projectile's model is drawn: 1 is its own size.", "How large the projectile's model is drawn: 1 is its own size.";
+    nose_label: "Model's nose points", "模型头部朝向", "模型頭部朝向", "モデルの先端の向き", "모델 앞부분 방향",
+        "Model's nose points", "Model's nose points", "Model's nose points", "Model's nose points",
+        "Model's nose points", "Model's nose points", "Model's nose points", "Model's nose points", "Model's nose points";
+    nose_help: "Where the front of the model points in its file. The model is turned so that it flies nose first. Can be changed until you save.", "模型文件中头部所指的方向。模型会被旋转，使头部朝前飞行。保存前可更改。", "模型檔案中頭部所指的方向。模型會被旋轉，使頭部朝前飛行。儲存前可變更。", "ファイル内でモデルの先端が向いている方向です。先端が前になるように回転します。保存するまで変更できます。", "파일에서 모델 앞부분이 향하는 방향입니다. 앞부분이 앞을 향하도록 회전합니다. 저장하기 전까지 바꿀 수 있습니다.",
+        "Where the front of the model points in its file. The model is turned so that it flies nose first. Can be changed until you save.", "Where the front of the model points in its file. The model is turned so that it flies nose first. Can be changed until you save.", "Where the front of the model points in its file. The model is turned so that it flies nose first. Can be changed until you save.", "Where the front of the model points in its file. The model is turned so that it flies nose first. Can be changed until you save.",
+        "Where the front of the model points in its file. The model is turned so that it flies nose first. Can be changed until you save.", "Where the front of the model points in its file. The model is turned so that it flies nose first. Can be changed until you save.", "Where the front of the model points in its file. The model is turned so that it flies nose first. Can be changed until you save.", "Where the front of the model points in its file. The model is turned so that it flies nose first. Can be changed until you save.", "Where the front of the model points in its file. The model is turned so that it flies nose first. Can be changed until you save.";
+    nose_forward: "Forward (-Z)", "前 (-Z)", "前 (-Z)", "前 (-Z)", "앞 (-Z)",
+        "Forward (-Z)", "Forward (-Z)", "Forward (-Z)", "Forward (-Z)",
+        "Forward (-Z)", "Forward (-Z)", "Forward (-Z)", "Forward (-Z)", "Forward (-Z)";
+    nose_back: "Back (+Z)", "后 (+Z)", "後 (+Z)", "後ろ (+Z)", "뒤 (+Z)",
+        "Back (+Z)", "Back (+Z)", "Back (+Z)", "Back (+Z)",
+        "Back (+Z)", "Back (+Z)", "Back (+Z)", "Back (+Z)", "Back (+Z)";
+    nose_right: "Right (+X)", "右 (+X)", "右 (+X)", "右 (+X)", "오른쪽 (+X)",
+        "Right (+X)", "Right (+X)", "Right (+X)", "Right (+X)",
+        "Right (+X)", "Right (+X)", "Right (+X)", "Right (+X)", "Right (+X)";
+    nose_left: "Left (-X)", "左 (-X)", "左 (-X)", "左 (-X)", "왼쪽 (-X)",
+        "Left (-X)", "Left (-X)", "Left (-X)", "Left (-X)",
+        "Left (-X)", "Left (-X)", "Left (-X)", "Left (-X)", "Left (-X)";
+    nose_up: "Up (+Y)", "上 (+Y)", "上 (+Y)", "上 (+Y)", "위 (+Y)",
+        "Up (+Y)", "Up (+Y)", "Up (+Y)", "Up (+Y)",
+        "Up (+Y)", "Up (+Y)", "Up (+Y)", "Up (+Y)", "Up (+Y)";
+    nose_down: "Down (-Y)", "下 (-Y)", "下 (-Y)", "下 (-Y)", "아래 (-Y)",
+        "Down (-Y)", "Down (-Y)", "Down (-Y)", "Down (-Y)",
+        "Down (-Y)", "Down (-Y)", "Down (-Y)", "Down (-Y)", "Down (-Y)";
+    no_model: "None", "无", "無", "なし", "없음",
+        "None", "None", "None", "None",
+        "None", "None", "None", "None", "None";
     model_no_scene: "the model has no scene", "模型中没有场景", "模型中沒有場景", "モデルにシーンがありません", "모델에 장면이 없습니다",
         "el modelo no tiene escena", "в модели нет сцены", "o modelo não tem cena", "το μοντέλο δεν έχει σκηνή",
         "das Modell hat keine Szene", "le modèle n'a pas de scène", "le modèle n'a pas de scène", "model nie ma sceny", "у моделі немає сцени";
@@ -3737,6 +3803,18 @@ filled! {
     sound_refused(name: &str, why: &str): "{name} was not added: {why}.", "未添加 {name}：{why}。", "未加入 {name}：{why}。", "{name} は追加されませんでした：{why}。", "{name}을(를) 추가하지 않았습니다: {why}.",
         "No se añadió {name}: {why}.", "{name} не добавлен: {why}.", "{name} não foi adicionado: {why}.", "Το {name} δεν προστέθηκε: {why}.",
         "{name} wurde nicht hinzugefügt: {why}.", "{name} n'a pas été ajouté : {why}.", "{name} n'a pas été ajouté : {why}.", "Nie dodano {name}: {why}.", "{name} не додано: {why}.";
+    model_added(name: &str): "{name} is added to the mod when you save.", "{name} 将在保存时添加到模组。", "{name} 將在儲存時加入模組。", "{name} は保存時にMODに追加されます。", "{name}이(가) 저장할 때 모드에 추가됩니다.",
+        "{name} is added to the mod when you save.", "{name} is added to the mod when you save.", "{name} is added to the mod when you save.", "{name} is added to the mod when you save.",
+        "{name} is added to the mod when you save.", "{name} is added to the mod when you save.", "{name} is added to the mod when you save.", "{name} is added to the mod when you save.", "{name} is added to the mod when you save.";
+    model_refused(name: &str, why: &str): "{name} can't be used: {why}", "无法使用 {name}：{why}", "無法使用 {name}：{why}", "{name} は使用できません: {why}", "{name}은(는) 사용할 수 없습니다: {why}",
+        "{name} can't be used: {why}", "{name} can't be used: {why}", "{name} can't be used: {why}", "{name} can't be used: {why}",
+        "{name} can't be used: {why}", "{name} can't be used: {why}", "{name} can't be used: {why}", "{name} can't be used: {why}", "{name} can't be used: {why}";
+    model_file_missing(name: &str): "{name}, which the model needs, is not beside it", "模型所需的 {name} 不在其旁边", "模型所需的 {name} 不在其旁邊", "モデルに必要な {name} が同じ場所にありません", "모델에 필요한 {name}이(가) 옆에 없습니다",
+        "{name}, which the model needs, is not beside it", "{name}, which the model needs, is not beside it", "{name}, which the model needs, is not beside it", "{name}, which the model needs, is not beside it",
+        "{name}, which the model needs, is not beside it", "{name}, which the model needs, is not beside it", "{name}, which the model needs, is not beside it", "{name}, which the model needs, is not beside it", "{name}, which the model needs, is not beside it";
+    model_file_outside(name: &str): "the model names {name}, which is outside its folder", "模型引用了文件夹之外的 {name}", "模型參照了資料夾之外的 {name}", "モデルがフォルダー外の {name} を参照しています", "모델이 폴더 밖의 {name}을(를) 참조합니다",
+        "the model names {name}, which is outside its folder", "the model names {name}, which is outside its folder", "the model names {name}, which is outside its folder", "the model names {name}, which is outside its folder",
+        "the model names {name}, which is outside its folder", "the model names {name}, which is outside its folder", "the model names {name}, which is outside its folder", "the model names {name}, which is outside its folder", "the model names {name}, which is outside its folder";
     sound_added(name: &str, seconds: f64): "{name} ({seconds:.1} s) is added to the mod when you save.", "{name}（{seconds:.1} 秒）将在保存时添加到模组。", "{name}（{seconds:.1} 秒）將在儲存時加入模組。", "{name}（{seconds:.1} 秒）は保存時にMODに追加されます。", "{name}({seconds:.1}초)이(가) 저장할 때 모드에 추가됩니다.",
         "{name} ({seconds:.1} s) se añadirá al mod al guardar.", "{name} ({seconds:.1} с) будет добавлен в мод при сохранении.", "{name} ({seconds:.1} s) será adicionado ao mod ao salvar.", "Το {name} ({seconds:.1} δ) θα προστεθεί στο mod κατά την αποθήκευση.",
         "{name} ({seconds:.1} s) wird beim Speichern zum Mod hinzugefügt.", "{name} ({seconds:.1} s) sera ajouté au mod à l'enregistrement.", "{name} ({seconds:.1} s) sera ajouté au mod à l'enregistrement.", "{name} ({seconds:.1} s) zostanie dodany do moda przy zapisie.", "{name} ({seconds:.1} с) буде додано в мод під час збереження.";

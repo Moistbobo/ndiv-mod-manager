@@ -42,6 +42,7 @@ use ndiv_mod_manager::text;
 
 use crate::{App, ProfileDialog, Tab, UNLOCK_PRESSES};
 pub use editor::EditorPane;
+pub(crate) use editor::Turn;
 pub use model_window::ModelWindow;
 pub use multiplayer::MultiplayerPane;
 pub use pilot_pane::PilotPane;
@@ -124,6 +125,11 @@ pub enum Action {
     SaveItem,
     /// Browse for the selected gun's "fire" or "reload" sound.
     PickSound(&'static str),
+    PickModel(ndiv_mod_manager::equipment::ModelSlot),
+    TurnModel(
+        ndiv_mod_manager::equipment::ModelSlot,
+        ndiv_mod_manager::tscn::Nose,
+    ),
     /// Play the selected gun's "fire" or "reload" sound.
     PlaySound(&'static str),
     StopSound,

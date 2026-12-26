@@ -8,6 +8,7 @@ default-run = "ndiv_mod_manager"
 
 [dependencies]
 ab_glyph = "0.2.33"
+base64 = "0.13.1"
 chrono = { version = "0.4.46", default-features = false, features = ["clock"] }
 clap = { version = "4", features = ["derive", "env"] }
 eframe = "0.38.0"

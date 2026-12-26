@@ -6,7 +6,7 @@ use std::rc::Rc;
 
 use glam::Vec3;
 use ndiv_mod_manager::equipment::{
-    self, ARMOUR, ARMOUR_PAIRS, Backups, DRAG, Document, Kind, NOZZLE, NozzleSpec, PendingSounds,
+    self, ARMOUR, ARMOUR_PAIRS, Backups, DRAG, Document, Kind, NOZZLE, NozzleSpec, PendingFiles,
     Side, custom_base, custom_model_path, inherited_stats, nozzle_direction,
 };
 use ndiv_mod_manager::model::{Source, nozzle_joints};
@@ -91,7 +91,7 @@ fn saving_a_change_keeps_joints_and_unknown_keys() {
         draft.set_nozzle(Side::Right, spec("z"), 1.25);
         let backups = Backups::new(root.join("backups"));
         backups
-            .save(&m, &item, &opened, &draft.to_bytes(), &PendingSounds::new())
+            .save(&m, &item, &opened, &draft.to_bytes(), &PendingFiles::new())
             .unwrap();
         let written: Value = serde_json::from_slice(&equipment::read(&m, TSF).unwrap()).unwrap();
         let mut expected = original.clone();

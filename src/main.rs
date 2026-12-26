@@ -13,7 +13,7 @@ use ndiv_mod_manager::collection;
 use ndiv_mod_manager::config::{AppPaths, Config};
 use ndiv_mod_manager::conflict::{self, Conflict};
 use ndiv_mod_manager::dropbox::{self, AddOutcome, FileKind, UserFile};
-use ndiv_mod_manager::equipment::{self, Backup, ItemRef};
+use ndiv_mod_manager::equipment::{self, Backup, ItemRef, ModelSlot};
 use ndiv_mod_manager::game::MusicPlace;
 use ndiv_mod_manager::limits::Limits;
 use ndiv_mod_manager::link::LinkKind;
@@ -30,11 +30,12 @@ use ndiv_mod_manager::session::{AddedMod, AddedMods, Restore, Session};
 use ndiv_mod_manager::sound;
 use ndiv_mod_manager::store::{self, Store, StoreMod};
 use ndiv_mod_manager::text;
+use ndiv_mod_manager::tscn::{self, Nose, Picked};
 use ndiv_mod_manager::watch::{self, ReadyMod, WatchEvent, Watcher};
 use ndiv_mod_manager::{game, logger};
 
 mod ui;
-use ui::{Action, SheetKey, SoundSource};
+use ui::{Action, SheetKey, SoundSource, Turn};
 
 /// Which page the window shows.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -1084,8 +1085,8 @@ impl App {
         // Saving an unchanged file would still lay it out again, so only a changed one is written.
         let write_file = matches!(what, ItemWrite::Original) || open.dirty();
         let opened = open.bytes.clone();
-        let (new, sounds) = match what {
-            ItemWrite::Draft => (open.doc.to_bytes(), open.sounds.clone()),
+        let (new, files) = match what {
+            ItemWrite::Draft => (open.doc.to_bytes(), open.files.clone()),
             ItemWrite::Original => match &open.backup {
                 Backup::Edited { original } => (original.clone(), Default::default()),
                 _ => return false,
@@ -1123,7 +1124,7 @@ impl App {
             self.fail(text::save_item_first(self.editor.item_name(unsaved)));
             return false;
         }
-        let file = write_file.then_some((opened.as_slice(), new.as_slice(), &sounds));
+        let file = write_file.then_some((opened.as_slice(), new.as_slice(), &files));
         let tree = write_file
             && item.kind == equipment::Kind::Research
             && matches!(what, ItemWrite::Draft);
@@ -1329,17 +1330,132 @@ impl App {
         let Some(open) = self.editor.get_mut(&item) else {
             return;
         };
-        let rel = match equipment::sound_path(m, &open.sounds, &name, &picked.bytes) {
+        let rel = match equipment::sound_path(m, &open.files, &name, &picked.bytes) {
             Ok(rel) => rel,
             Err(e) => return self.fail(e),
         };
         open.doc.set_sound(key, &format!("res://{rel}"));
-        open.sounds.insert(rel, Rc::new(picked.bytes));
+        open.files.insert(rel, Rc::new(picked.bytes));
         let seconds = picked.seconds;
         self.note(text::sound_added(&name, seconds));
         if let Some(before) = before {
             self.editor.record_change(&item, before);
         }
+    }
+
+    /// Puts a model file the user picks on the selected gun or rack. It reaches the mod on Save.
+    fn pick_model(&mut self, slot: ModelSlot) {
+        self.errors.clear();
+        let Some(item) = self.editor.selected.clone() else {
+            return;
+        };
+        let Some(path) = rfd::FileDialog::new()
+            .set_title(text::choose_model())
+            .add_filter(text::model_filter(), &tscn::EXTENSIONS)
+            .pick_file()
+        else {
+            return;
+        };
+        self.add_model(&item, slot, &path);
+    }
+
+    /// Checks and converts the model at `path` and holds it for `item` until Save.
+    fn add_model(&mut self, item: &ItemRef, slot: ModelSlot, path: &Path) {
+        let name = path
+            .file_name()
+            .map_or_else(Default::default, |n| n.to_string_lossy().into_owned());
+        let loaded = tscn::load(path).and_then(|picked| match picked {
+            Picked::Scene(bytes) => Ok((bytes, None)),
+            Picked::Model(model) => {
+                let nose = Nose::default();
+                let scene = tscn::write(&model, nose, slot.layout())?;
+                let name = name.clone();
+                Ok((scene.into_bytes(), Some(Turn { name, model, nose })))
+            }
+        });
+        let (bytes, turn) = match loaded {
+            Ok(loaded) => loaded,
+            Err(why) => return self.fail(text::model_refused(&name, &why)),
+        };
+        if self.hold_model(item, slot, &name, bytes, turn) {
+            self.note(text::model_added(&name));
+        }
+    }
+
+    /// Converts the picked model again with its nose pointing another way.
+    fn turn_model(&mut self, slot: ModelSlot, nose: Nose) {
+        self.errors.clear();
+        let Some(item) = self.editor.selected.clone() else {
+            return;
+        };
+        let turn = self.editor.get(&item).and_then(|open| {
+            let rel = open.doc.model(slot)?.strip_prefix("res://")?;
+            open.turns.get(rel).cloned()
+        });
+        let Some(Turn { name, model, .. }) = turn else {
+            return;
+        };
+        match tscn::write(&model, nose, slot.layout()) {
+            Ok(scene) => {
+                let turn = Turn {
+                    name: name.clone(),
+                    model,
+                    nose,
+                };
+                self.hold_model(&item, slot, &name, scene.into_bytes(), Some(turn));
+            }
+            Err(why) => self.fail(text::model_refused(&name, &why)),
+        }
+    }
+
+    /// Makes `bytes` the unsaved file the item's `slot` names, as one step of its undo history.
+    fn hold_model(
+        &mut self,
+        item: &ItemRef,
+        slot: ModelSlot,
+        name: &str,
+        bytes: Vec<u8>,
+        turn: Option<Turn>,
+    ) -> bool {
+        let before = self.editor.draft(item);
+        let Some(m) = self.mods.iter().find(|m| m.manifest.id == item.mod_id) else {
+            self.fail(text::not_in_folder_now(&item.mod_id));
+            return false;
+        };
+        let Some(open) = self.editor.get_mut(item) else {
+            return false;
+        };
+        // The file this slot held until now is replaced, unless the other slot names it too.
+        let mut files = open.files.clone();
+        let mut turns = open.turns.clone();
+        if let Some(old) = open.doc.model(slot).and_then(|m| m.strip_prefix("res://")) {
+            let shared = ModelSlot::ALL
+                .into_iter()
+                .any(|other| other != slot && open.doc.model(other) == open.doc.model(slot));
+            if !shared {
+                files.remove(old);
+                turns.remove(old);
+            }
+        }
+        let rel = match equipment::model_path(m, &files, name, &bytes) {
+            Ok(rel) => rel,
+            Err(e) => {
+                self.fail(e);
+                return false;
+            }
+        };
+        open.doc.set_model(slot, &format!("res://{rel}"));
+        files.insert(rel.clone(), Rc::new(bytes));
+        match turn {
+            Some(turn) => turns.insert(rel, turn),
+            None => turns.remove(&rel),
+        };
+        open.files = files;
+        open.turns = turns;
+        if let Some(before) = before {
+            self.editor.record_change(item, before);
+        }
+        true
     }
 
     fn play_sound(&mut self, key: &'static str) {
@@ -1356,7 +1472,7 @@ impl App {
         let name = open.doc.sound(key).unwrap_or_default().to_owned();
         let game_dir = self.session.config.game_dir.as_deref();
         let max_megabytes = self.limits.as_ref().map(|l| l.sound_megabytes);
-        let played = equipment::sound_bytes(m, &name, &open.sounds, game_dir, max_megabytes)
+        let played = equipment::sound_bytes(m, &name, &open.files, game_dir, max_megabytes)
             .map_err(|e| e.to_string())
             .and_then(|bytes| bytes.ok_or_else(|| text::sound_missing().to_owned()))
             .and_then(|bytes| sound::read(&name.to_ascii_lowercase(), &bytes, max_megabytes))
@@ -2044,6 +2160,8 @@ impl App {
                 self.write_item(ItemWrite::Draft);
             }
             Action::PickSound(key) => self.pick_sound(key),
+            Action::PickModel(slot) => self.pick_model(slot),
+            Action::TurnModel(slot, nose) => self.turn_model(slot, nose),
             Action::PlaySound(key) => self.play_sound(key),
             Action::StopSound => self.player.stop(),
             Action::SetRpm(rpm) => {

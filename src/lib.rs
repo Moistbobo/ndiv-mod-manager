@@ -11,6 +11,7 @@ pub mod dropbox;
 pub mod equipment;
 pub mod error;
 pub mod game;
+pub mod gltf_pack;
 pub mod item_name;
 pub mod limits;
 pub mod link;
@@ -37,6 +38,7 @@ pub mod session;
 pub mod sound;
 pub mod store;
 pub mod text;
+pub mod tscn;
 pub mod watch;
 
 pub use error::{Error, Result};

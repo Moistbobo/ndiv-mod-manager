@@ -26,11 +26,12 @@ use ndiv_mod_manager::body::{BodyFiles, F4_FILE};
 use ndiv_mod_manager::equipment::{
     self, BETA_FILE, Backup, Backups, BetaRanges, CALIBRE_CHARS, Document, FCS_FILE, Group,
     HOLD_POINTS, ItemRef, Kind, Lockable, Locks, MODES, PILOT_RANKS_FILE, POINT_DECIMALS,
-    PendingSounds, SERVO_STRAIN_FILE, STATS, STYLES, StatSpec, StrainKit, Tree,
+    PendingFiles, SERVO_STRAIN_FILE, STATS, STYLES, StatSpec, StrainKit, Tree,
 };
 use ndiv_mod_manager::game;
 use ndiv_mod_manager::item_name;
 use ndiv_mod_manager::manifest::{ManifestEdit, ModManifest};
+use ndiv_mod_manager::model::Model;
 use ndiv_mod_manager::model::{self, Source};
 use ndiv_mod_manager::patch::Patch;
 use ndiv_mod_manager::projectile::ProjectileKind;
@@ -38,6 +39,7 @@ use ndiv_mod_manager::pylon::KitFiles;
 use ndiv_mod_manager::reference::Reference;
 use ndiv_mod_manager::store::StoreMod;
 use ndiv_mod_manager::text;
+use ndiv_mod_manager::tscn::Nose;
 use serde_json::{Map, Value};
 
 use ndiv_mod_manager::limits::Limits;
@@ -55,26 +57,39 @@ pub(super) use machine::arm_range;
 pub(super) use machine::offset_range as mount_offset_range;
 pub(super) use pylon::offset_range as pylon_offset_range;
 
+/// A picked model that was converted, kept so that it can be turned until it is saved.
+#[derive(Clone)]
+pub(crate) struct Turn {
+    /// The picked file's name.
+    pub name: String,
+    pub model: Rc<Model>,
+    pub nose: Nose,
+}
+
+/// By the converted file's path in the mod.
+pub(crate) type Turns = BTreeMap<String, Turn>;
+
 /// The unsaved state Ctrl+Z returns to: the item's edits and those to the mod's mod.json.
 #[derive(Clone)]
 pub(crate) struct Draft {
     doc: Document,
-    sounds: PendingSounds,
+    files: PendingFiles,
+    turns: Turns,
     edit: ManifestEdit,
     locks: Locks,
 }
 
 impl Draft {
-    /// Compares sounds by pointer first, so a frame without sound changes doesn't walk the bytes.
+    /// Compares files by pointer first, so a frame without file changes doesn't walk the bytes.
     fn same(&self, other: &Draft) -> bool {
         self.doc == other.doc
             && self.edit == other.edit
             && self.locks == other.locks
-            && self.sounds.len() == other.sounds.len()
+            && self.files.len() == other.files.len()
             && self
-                .sounds
+                .files
                 .iter()
-                .zip(&other.sounds)
+                .zip(&other.files)
                 .all(|((a, x), (b, y))| a == b && (Rc::ptr_eq(x, y) || x == y))
     }
 }
@@ -213,8 +228,9 @@ pub struct Open {
     disk: Document,
     pub doc: Document,
     pub backup: Backup,
-    /// Sound files picked and not yet saved, by their path in the mod.
-    pub sounds: PendingSounds,
+    /// Sound and model files picked and not yet saved, by their path in the mod.
+    pub files: PendingFiles,
+    pub(crate) turns: Turns,
     /// What a research tree's page unlocks or locks in other files, not yet saved.
     pub locks: Locks,
     history: History,
@@ -228,7 +244,8 @@ impl Open {
     fn draft(&self, edit: ManifestEdit) -> Draft {
         Draft {
             doc: self.doc.clone(),
-            sounds: self.sounds.clone(),
+            files: self.files.clone(),
+            turns: self.turns.clone(),
             edit,
             locks: self.locks.clone(),
         }
@@ -236,7 +253,8 @@ impl Open {
 
     fn restore(&mut self, draft: Draft) -> ManifestEdit {
         self.doc = draft.doc;
-        self.sounds = draft.sounds;
+        self.files = draft.files;
+        self.turns = draft.turns;
         self.locks = draft.locks;
         draft.edit
     }
@@ -684,7 +702,8 @@ impl EditorPane {
                 doc,
                 bytes,
                 backup,
-                sounds: PendingSounds::new(),
+                files: PendingFiles::new(),
+                turns: Turns::new(),
                 locks: Locks::new(),
                 history: History::default(),
             });
@@ -1256,13 +1275,18 @@ fn form(app: &mut App, ui: &mut egui::Ui, actions: &mut Vec<Action>, item: &Item
                                 mounted,
                                 add: add_mounts,
                             };
+                            let mut models = projectile::Models {
+                                saved: &open.disk,
+                                turns: &open.turns,
+                                actions,
+                            };
                             rack::cards(
                                 ui,
                                 &mut open.doc,
                                 limits,
                                 game_version,
                                 shoulders,
-                                actions,
+                                &mut models,
                             );
                         }
                         Kind::Machine => {
@@ -1379,18 +1403,33 @@ fn gun_cards(
     let column = 28.0 + ROW_LABEL_W + SLIDER_MIN_W + VALUE_W + note_width(ui, &open.doc) + 24.0;
     let both = 2.0 * column + ui.spacing().item_spacing.x;
     if ui.available_width() < TWO_COLUMNS_FROM.max(both) {
-        firing_cards(ui, &mut open.doc, firing, actions);
+        let mut models = projectile::Models {
+            saved: &open.disk,
+            turns: &open.turns,
+            actions,
+        };
+        firing_cards(ui, &mut open.doc, firing, &mut models);
         feel_cards(ui, open, limits, playing, has_model, actions);
         return;
     }
     ui.columns(2, |columns| {
-        firing_cards(&mut columns[0], &mut open.doc, firing, actions);
+        let mut models = projectile::Models {
+            saved: &open.disk,
+            turns: &open.turns,
+            actions,
+        };
+        firing_cards(&mut columns[0], &mut open.doc, firing, &mut models);
         feel_cards(&mut columns[1], open, limits, playing, has_model, actions);
     });
 }
 
 /// What the gun fires: the left column, or the top of the only one.
-fn firing_cards(ui: &mut egui::Ui, doc: &mut Document, firing: Firing, actions: &mut Vec<Action>) {
+fn firing_cards(
+    ui: &mut egui::Ui,
+    doc: &mut Document,
+    firing: Firing,
+    models: &mut projectile::Models,
+) {
     let Firing {
         rpm,
         limits,
@@ -1402,14 +1441,14 @@ fn firing_cards(ui: &mut egui::Ui, doc: &mut Document, firing: Firing, actions: 
                 // The file and the game count rounds a second; this only changes the form.
                 let unit = if rpm { RPM } else { PER_SECOND };
                 stat_row(ui, doc, spec, unit, limits);
-                unit_switch(ui, rpm, actions);
+                unit_switch(ui, rpm, models.actions);
             } else {
                 stat_row(ui, doc, spec, PLAIN, limits);
             }
         }
     });
     card(ui, text::projectile_card(), |ui| {
-        projectile::rows(ui, doc, limits, game_version)
+        projectile::rows(ui, doc, limits, game_version, models)
     });
     if doc.projectile_kind() == Some(ProjectileKind::Missile) {
         card(ui, text::lock_card(), |ui| {
@@ -2499,7 +2538,7 @@ fn sounds(
         let unsaved = sound
             .as_deref()
             .and_then(|s| s.strip_prefix("res://"))
-            .is_some_and(|rel| open.sounds.contains_key(rel));
+            .is_some_and(|rel| open.files.contains_key(rel));
         ui.horizontal_wrapped(|ui| {
             row_label(ui, label, help);
             let shown = match sound.as_deref() {
@@ -2665,7 +2704,8 @@ mod tests {
     fn draft(name: &str) -> Draft {
         Draft {
             doc: doc(name),
-            sounds: PendingSounds::new(),
+            files: PendingFiles::new(),
+            turns: Turns::new(),
             edit: ManifestEdit::default(),
             locks: Locks::new(),
         }
@@ -2978,7 +3018,8 @@ mod tests {
                 disk: doc("a"),
                 doc: doc("a"),
                 backup: Backup::Untouched,
-                sounds: PendingSounds::new(),
+                files: PendingFiles::new(),
+                turns: Turns::new(),
                 locks: Locks::new(),
                 history: History::default(),
             }),
@@ -3009,7 +3050,8 @@ mod tests {
         let item = item();
         let before = Draft {
             doc: doc("a"),
-            sounds: PendingSounds::from([("a.wav".into(), Rc::new(vec![1, 2, 3]))]),
+            turns: Turns::new(),
+            files: PendingFiles::from([("a.wav".into(), Rc::new(vec![1, 2, 3]))]),
             edit: ManifestEdit::default(),
             locks: Locks::new(),
         };
@@ -3019,7 +3061,8 @@ mod tests {
         };
         let after = Draft {
             doc: doc("b"),
-            sounds: PendingSounds::new(),
+            files: PendingFiles::new(),
+            turns: Turns::new(),
             edit: edit.clone(),
             locks: Locks::new(),
         };
@@ -3034,7 +3077,8 @@ mod tests {
                 disk: doc("a"),
                 doc: after.doc.clone(),
                 backup: Backup::Untouched,
-                sounds: after.sounds.clone(),
+                files: after.files.clone(),
+                turns: Turns::new(),
                 locks: Locks::new(),
                 history,
             }),
@@ -3044,14 +3088,14 @@ mod tests {
         assert!(pane.undo(&item));
         let open = pane.get(&item).unwrap();
         assert_eq!(open.doc.text("name"), "a");
-        assert_eq!(open.sounds.len(), 1);
+        assert_eq!(open.files.len(), 1);
         assert!(pane.manifest_edit("m").is_none());
         assert!(!open.dirty());
 
         assert!(pane.redo(&item));
         let open = pane.get(&item).unwrap();
         assert_eq!(open.doc.text("name"), "b");
-        assert!(open.sounds.is_empty());
+        assert!(open.files.is_empty());
         assert_eq!(pane.manifest_edit("m"), Some(&edit));
         assert!(open.dirty());
     }

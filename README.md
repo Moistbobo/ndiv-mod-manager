@@ -237,6 +237,12 @@ Good to know:
 
 - **Fire rate** can be typed in rounds a second or rounds a minute. The file always stores rounds a
   second.
+- **Models** for a gun's projectile, a pauldron rack and a rack's missiles can be your own `.glb`,
+  `.gltf` (with its `.bin` and textures beside it) or `.tscn` file, on game version 0.7.10 or newer. The
+  manager converts a `.glb` or `.gltf` when you pick it, so you don't need Godot. Only still meshes and
+  base colour textures are kept, and textures are shrunk to 1024 pixels. Set which way the model's nose
+  points before you save. Name objects `Missile1`, `Missile2` and so on in a rack's model to have each
+  missile leave from its own place.
 - **Sounds** can be one of the game's own, or your own `.ogg` (Vorbis), `.wav`, or `.mp3` file up to
   4 MB. **Save** copies your file into the mod.
 - **Play** beside a sound plays your own file. The game's sounds are packed inside the game, so the

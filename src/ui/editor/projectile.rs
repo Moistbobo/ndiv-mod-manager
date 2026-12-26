@@ -1,22 +1,38 @@
 //! The card for what a gun or a pauldron rack fires.
 
 use eframe::egui::{self, RichText, vec2};
-use ndiv_mod_manager::equipment::Document;
+use ndiv_mod_manager::equipment::{Document, ModelSlot};
 use ndiv_mod_manager::game;
 use ndiv_mod_manager::limits::Limits;
 use ndiv_mod_manager::projectile::{
-    Control, FIELDS, FieldSpec, Launcher, MISSILE_SPEED, ProjectileKind, TRACER_COLOR,
+    Control, FIELDS, FieldSpec, Launcher, MISSILE_SPEED, MODEL_SCALE, MODEL_SCALE_RANGE,
+    ProjectileKind, TRACER_COLOR,
 };
 use ndiv_mod_manager::text;
+use ndiv_mod_manager::tscn::Nose;
 use serde_json::Value;
 
-use super::{Palette, VALUE_W, game_shown, note, note_width, one_of, row_end, row_label, trimmed};
+use super::{
+    Palette, Turns, VALUE_W, game_shown, note, note_width, one_of, reset_or_default, row_end,
+    row_label, trimmed,
+};
+use crate::ui::Action;
+
+/// What the model rows need besides the document they change.
+pub(super) struct Models<'a> {
+    /// The item as it is in the mod, which a rack's model goes back to.
+    pub saved: &'a Document,
+    /// The converted models picked and not yet saved.
+    pub turns: &'a Turns,
+    pub actions: &'a mut Vec<Action>,
+}
 
 pub(super) fn rows(
     ui: &mut egui::Ui,
     doc: &mut Document,
     limits: Option<&Limits>,
     game_version: Option<&str>,
+    models: &mut Models,
 ) {
     let pal = Palette::of(ui);
     if let Some(v) = game_version.filter(|v| game::is_older(v, game::PROJECTILE_SINCE)) {
@@ -56,6 +72,86 @@ pub(super) fn rows(
             Control::Percent => number_row(ui, doc, spec, 100.0, 0, limits),
         }
     }
+    if MODEL_SCALE[0].kinds.contains(&kind) {
+        model_row(ui, doc, ModelSlot::Projectile, models);
+        if doc.model(ModelSlot::Projectile).is_some() {
+            number_row(ui, doc, &MODEL_SCALE[0], 1.0, 2, limits);
+        }
+    }
+}
+
+/// A model's file, and for one that was just converted, which way its nose points.
+pub(super) fn model_row(
+    ui: &mut egui::Ui,
+    doc: &mut Document,
+    slot: ModelSlot,
+    models: &mut Models,
+) {
+    let (label, help) = match slot {
+        ModelSlot::Projectile => (text::model_row(), text::projectile_model_help()),
+        ModelSlot::Rack => (text::rack_card(), text::rack_model_help()),
+    };
+    let model = doc.model(slot).map(str::to_owned);
+    let turn = model
+        .as_deref()
+        .and_then(|m| models.turns.get(m.strip_prefix("res://")?));
+    ui.horizontal_wrapped(|ui| {
+        row_label(ui, label, help);
+        let shown = model.as_deref().map(|m| m.rsplit('/').next().unwrap_or(m));
+        let name = ui.label(shown.unwrap_or(text::no_model()));
+        if let Some(full) = &model {
+            name.on_hover_text(full);
+        }
+        if ui.button(text::choose_file()).on_hover_text(help).clicked() {
+            models.actions.push(Action::PickModel(slot));
+        }
+        let reset = if doc.is_patch() {
+            row_end(ui, doc, slot.path(), game_shown(doc, slot.path()))
+        } else if slot == ModelSlot::Rack {
+            // A rack can't be without a model, so it goes back to the saved one.
+            reset_or_default(ui, model.as_deref() != models.saved.model(slot))
+        } else {
+            reset_or_default(ui, model.is_some())
+        };
+        if reset {
+            match models.saved.model(slot) {
+                Some(saved) if slot == ModelSlot::Rack && !doc.is_patch() => {
+                    doc.set_model(slot, saved);
+                }
+                _ => doc.reset(slot.path()),
+            }
+        }
+    });
+    let Some(turn) = turn else {
+        return;
+    };
+    ui.horizontal_wrapped(|ui| {
+        row_label(ui, text::nose_label(), text::nose_help());
+        let mut nose = turn.nose;
+        egui::ComboBox::from_id_salt(("nose", slot.path()))
+            .selected_text(nose_name(nose))
+            .show_ui(ui, |ui| {
+                for option in Nose::ALL {
+                    ui.selectable_value(&mut nose, option, nose_name(option));
+                }
+            })
+            .response
+            .on_hover_text(text::nose_help());
+        if nose != turn.nose {
+            models.actions.push(Action::TurnModel(slot, nose));
+        }
+    });
+}
+
+fn nose_name(nose: Nose) -> &'static str {
+    match nose {
+        Nose::Forward => text::nose_forward(),
+        Nose::Back => text::nose_back(),
+        Nose::Right => text::nose_right(),
+        Nose::Left => text::nose_left(),
+        Nose::Up => text::nose_up(),
+        Nose::Down => text::nose_down(),
+    }
 }
 
 fn kind_row(ui: &mut egui::Ui, doc: &mut Document) {
@@ -94,8 +190,13 @@ pub(super) fn number_row(
     let limit = limits.and_then(|l| l.projectile(spec.key));
     let range = limit.and_then(|l| l.range.as_ref());
     let default = limit.and_then(|l| l.default.as_ref()?.as_f64());
+    let is_scale = spec.key == "model_scale";
+    let default = default.or(is_scale.then_some(1.0));
     let min = range.map(|r| *r.start()).filter(|min| *min > f64::MIN);
-    let max = if is_speed {
+    let min = min.or(is_scale.then_some(*MODEL_SCALE_RANGE.start()));
+    let max = if is_scale {
+        Some(*MODEL_SCALE_RANGE.end())
+    } else if is_speed {
         Some(doc.projectile_top_speed(limits))
     } else {
         range.map(|r| *r.end()).filter(|max| *max < f64::MAX)
