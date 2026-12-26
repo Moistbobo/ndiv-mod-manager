@@ -1,6 +1,10 @@
-//! The cards of a machine's page: armour, movement, drag and rack mounts.
+//! The cards of a machine's page: armour, movement, drag and rack mounts, and for a custom TSF
+//! its nozzles, cockpit and research.
 
 mod mounts;
+mod nozzle;
+
+use std::collections::BTreeSet;
 
 use eframe::egui::{self, RichText, vec2};
 use ndiv_mod_manager::body::F4_FILE;
@@ -18,6 +22,15 @@ pub(in crate::ui) use mounts::offset_range;
 
 /// Wider than a gun's, for names such as "Right pylon mount".
 const LABEL_W: f32 = 140.0;
+/// What only a custom TSF's cards need.
+#[derive(Clone, Copy)]
+pub(super) struct Custom<'a> {
+    pub research: &'a BTreeSet<String>,
+    pub game_version: Option<&'a str>,
+    /// Whether its model has the joints the 3D tool places the exhaust from.
+    pub has_joints: bool,
+}
+
 /// The baseline or the "uses" warning, and Reset, sized so that a row fits one of two columns.
 const END_W: f32 = 150.0;
 
@@ -27,6 +40,7 @@ pub(super) fn cards(
     doc: &mut Document,
     limits: Option<&Limits>,
     has_body_kit: bool,
+    custom: Option<Custom>,
     actions: &mut Vec<Action>,
 ) {
     let pal = Palette::of(ui);
@@ -44,6 +58,9 @@ pub(super) fn cards(
         movement_card(ui, doc, limits);
         drag_card(ui, doc, limits);
         mounts::show(ui, doc, limits, can_adjust, actions);
+        if let Some(custom) = custom {
+            nozzle::cards(ui, item, doc, limits, custom, actions);
+        }
         return;
     }
     // Movement is about as tall as the other three together.
@@ -55,6 +72,9 @@ pub(super) fn cards(
         drag_card(left, doc, limits);
         mounts::show(left, doc, limits, can_adjust, actions);
         movement_card(&mut columns[1], doc, limits);
+        if let Some(custom) = custom {
+            nozzle::cards(&mut columns[1], item, doc, limits, custom, actions);
+        }
     });
 }
 
@@ -128,7 +148,9 @@ fn row(
         .filter(|r| *r.start() > f64::MIN && *r.end() < f64::MAX);
     let standard = limit.and_then(|l| l.default.as_ref()?.as_f64());
     let decimals = usize::from(spec.decimals);
-    let shown = doc.machine(spec).or(standard);
+    let shown = doc
+        .machine(spec)
+        .or_else(|| doc.machine_fallback(spec, limits));
     let mut value = shown.unwrap_or(0.0);
     ui.horizontal(|ui| {
         let name = label_cell(ui, LABEL_W, label);
@@ -166,10 +188,13 @@ fn row(
         // Reset returns a patch to the game's file, and everything else to the standard.
         let baseline = match doc.game_value(&path).and_then(Value::as_f64) {
             Some(games) => text::game_value(&trimmed(games, decimals)),
-            None => {
-                let standard = standard.map(|v| trimmed(v, decimals));
-                text::standard_value(standard.as_deref().unwrap_or("—"))
-            }
+            None => match doc.inherited_machine(spec) {
+                Some(inherited) => text::inherited_value(&trimmed(inherited, decimals)),
+                None => {
+                    let standard = standard.map(|v| trimmed(v, decimals));
+                    text::standard_value(standard.as_deref().unwrap_or("—"))
+                }
+            },
         };
         let used = doc
             .machine(spec)

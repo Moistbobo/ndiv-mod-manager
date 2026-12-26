@@ -66,10 +66,7 @@ pub(super) fn card(
             }
         }
     });
-    let wanted = doc.text(REQUIRES_TECH);
-    if !wanted.is_empty() && !research.contains(wanted) {
-        note(ui, &text::research_missing(wanted), pal.warn);
-    }
+    missing_research(ui, doc, research);
     super::card(ui, text::drag_card(), |ui| {
         let counted = if kind == Kind::Rack {
             text::rack_drag_note()
@@ -106,7 +103,15 @@ fn picker_row(ui: &mut egui::Ui, doc: &mut Document, kind: Kind) {
     });
 }
 
-fn research_row(ui: &mut egui::Ui, doc: &mut Document, research: &BTreeSet<String>) {
+/// Warns of a lock that no mod's tree opens.
+pub(super) fn missing_research(ui: &mut egui::Ui, doc: &Document, research: &BTreeSet<String>) {
+    let wanted = doc.text(REQUIRES_TECH);
+    if !wanted.is_empty() && !research.contains(wanted) {
+        note(ui, &text::research_missing(wanted), Palette::of(ui).warn);
+    }
+}
+
+pub(super) fn research_row(ui: &mut egui::Ui, doc: &mut Document, research: &BTreeSet<String>) {
     let path = [REQUIRES_TECH];
     ui.horizontal(|ui| {
         row_label(ui, text::unlocked_by(), text::unlocked_by_help());

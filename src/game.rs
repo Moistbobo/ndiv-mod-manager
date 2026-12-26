@@ -239,6 +239,12 @@ pub const REPLACEMENT_SINCE: &str = "0.7.10";
 /// The first version that offers a gun with a `pylon` block on the back pylons.
 pub const PYLON_SINCE: &str = "0.7.10";
 
+/// A custom TSF's `nozzle` block, cockpit voice, research lock and stat blocks.
+pub const NOZZLE_SINCE: &str = "0.7.10";
+
+/// The `nozzle` block's `roll`, `width` and `thickness`.
+pub const NOZZLE_SHAPE_SINCE: &str = "0.7.11";
+
 /// The hangar's picker tabs, research locks and carried drag. `order` and `issued` are older.
 pub const HANGAR_SINCE: &str = "0.7.10";
 

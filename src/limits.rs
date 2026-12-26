@@ -12,7 +12,9 @@ use std::path::Path;
 
 use serde_json::Value;
 
-use crate::equipment::{MODES, MUZZLE2, STATS, STYLES, machine_specs};
+use crate::equipment::{
+    COCKPIT_OFFSET_RANGE, COCKPIT_VOICES, MODES, MUZZLE2, NOZZLE, STATS, STYLES, machine_specs,
+};
 use crate::game;
 use crate::projectile;
 use crate::reference::{KeyRef, Reference};
@@ -21,6 +23,7 @@ const GUN_FILE: &str = "data/equipment/guns/<id>.json";
 const SHIELD_FILE: &str = "data/equipment/shields/<id>.json";
 const RACK_FILE: &str = "data/equipment/racks/<id>.json";
 const MACHINE_FILE: &str = "data/tsf_stats/<id>.json";
+const CUSTOM_FILE: &str = "tsf/<id>/tsf.json";
 
 /// One row of the kit's table of a gun's numbers.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -72,6 +75,10 @@ pub struct Limits {
     pub pylon_scale: Option<RangeInclusive<f64>>,
     pub mount_offset: Option<RangeInclusive<f64>>,
     pub mount_rot: Option<RangeInclusive<f64>>,
+    nozzle: BTreeMap<&'static str, RangeInclusive<f64>>,
+    /// How far a custom TSF's cockpit block may move, on each axis.
+    pub cockpit_offset: RangeInclusive<f64>,
+    pub cockpit_voices: Vec<String>,
     /// The fire selector's positions.
     pub modes: Vec<String>,
     /// The game's own positions for a one-handed gun.
@@ -136,6 +143,22 @@ impl Limits {
                 };
                 self.machine.insert(spec.key, limit);
             }
+        }
+        for spec in NOZZLE {
+            // Both units have the same limits.
+            let key = format!("nozzle.<side>.{}", spec.key);
+            if let Some(said) = reference.key(CUSTOM_FILE, &key) {
+                let fallback = spec.range.0..=spec.range.1;
+                self.nozzle.insert(spec.key, replaced(said, &fallback));
+            }
+        }
+        if let Some(said) = reference.key(CUSTOM_FILE, "cockpit_offset") {
+            self.cockpit_offset = replaced(said, &self.cockpit_offset);
+        }
+        if let Some(said) = reference.key(CUSTOM_FILE, "cockpit_voice")
+            && let Some(voices) = words(&said.choices)
+        {
+            self.cockpit_voices = voices;
         }
         if let Some(said) = reference.key(SHIELD_FILE, "plates") {
             let readme = *self.plates.start() as f64..=*self.plates.end() as f64;
@@ -228,6 +251,9 @@ impl Limits {
             pylon_scale: None,
             mount_offset: None,
             mount_rot: None,
+            nozzle: BTreeMap::new(),
+            cockpit_offset: COCKPIT_OFFSET_RANGE,
+            cockpit_voices: COCKPIT_VOICES.map(str::to_owned).to_vec(),
             modes: MODES.map(str::to_owned).to_vec(),
             default_modes: MODES.map(str::to_owned).to_vec(),
             styles: STYLES.map(str::to_owned).to_vec(),
@@ -247,6 +273,11 @@ impl Limits {
     /// `None` without a `mod_reference.json` that has the key.
     pub fn projectile(&self, key: &str) -> Option<&ProjectileLimit> {
         self.projectile.get(key)
+    }
+
+    /// The range of a key of `NOZZLE`, if the kit's reference has it.
+    pub fn nozzle(&self, key: &str) -> Option<&RangeInclusive<f64>> {
+        self.nozzle.get(key)
     }
 
     /// `None` without a `mod_reference.json` that has the key, such as `armour.torso`.
