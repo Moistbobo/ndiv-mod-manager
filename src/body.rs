@@ -9,7 +9,7 @@ use glam::{Mat4, Vec3};
 use serde_json::Value;
 
 use crate::bounded;
-use crate::equipment::Side;
+use crate::equipment::{Part, Side};
 use crate::game;
 use crate::model::{self, MAX_MODEL_BYTES, Model, Source};
 use crate::text;
@@ -46,6 +46,8 @@ pub struct Body {
     pub model: Model,
     /// Left, then right.
     pivots: [Vec3; 2],
+    /// Torso, then hips.
+    parts: [Vec3; 2],
 }
 
 impl Body {
@@ -56,6 +58,7 @@ impl Body {
         let joints = joints(&skeleton).ok_or_else(unreadable)?;
         let pivot = |name| joints.get(name).copied().ok_or_else(unreadable);
         let pivots = [pivot("JOINT_padl")?, pivot("JOINT_padr")?];
+        let parts = [pivot("JOINT_torso_waist")?, pivot("JOINT_hips")?];
         let mut model = model::load_placed(&Source::File(files.torso.clone()), |name| {
             let joint = joint_of(name?);
             joints.get(&joint).map(|&at| Mat4::from_translation(at))
@@ -63,7 +66,11 @@ impl Body {
         for vertex in &mut model.vertices {
             vertex.color = BODY_COLOR;
         }
-        Ok(Self { model, pivots })
+        Ok(Self {
+            model,
+            pivots,
+            parts,
+        })
     }
 
     /// The point a shoulder's pauldron turns about.
@@ -71,6 +78,14 @@ impl Body {
         self.pivots[match side {
             Side::Left => 0,
             Side::Right => 1,
+        }]
+    }
+
+    /// The origin that an extra arm's mount is measured from.
+    pub fn part_origin(&self, part: Part) -> Vec3 {
+        self.parts[match part {
+            Part::Torso => 0,
+            Part::Hips => 1,
         }]
     }
 }
@@ -179,6 +194,8 @@ mod tests {
 
         assert_eq!(body.pivot(Side::Left), Vec3::new(-4.0, 14.0, 0.0));
         assert_eq!(body.pivot(Side::Right), Vec3::new(4.0, 14.0, 0.0));
+        assert_eq!(body.part_origin(Part::Torso), Vec3::new(0.0, 11.0, 0.0));
+        assert_eq!(body.part_origin(Part::Hips), Vec3::new(0.0, 10.0, 0.0));
         let starts: Vec<_> = body.model.vertices.iter().step_by(3).collect();
         let at: Vec<_> = starts.iter().map(|v| v.position).collect();
         assert_eq!(at, [[-4.0, 14.0, 0.0], [0.0, 11.0, 0.0], [0.0, 11.0, 0.0]]);

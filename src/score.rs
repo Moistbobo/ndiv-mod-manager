@@ -63,6 +63,7 @@ pub fn score(doc: &Document, kind: Kind, limits: Option<&Limits>) -> Option<f64>
         Kind::Research
         | Kind::Rack
         | Kind::Machine
+        | Kind::Fcs
         | Kind::Beta
         | Kind::Pilots
         | Kind::Strain

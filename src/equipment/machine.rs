@@ -1,9 +1,7 @@
 //! A machine's `data/tsf_stats/<id>.json` (0.7.10): its armour, movement and AIR DRAG trial drag.
 //! The ranges and standard values are the kit's, see `limits`.
 
-use serde_json::Value;
-
-use super::{Document, lookup, number};
+use super::{Document, lookup, short_number};
 use crate::limits::Limits;
 use crate::text;
 
@@ -160,9 +158,7 @@ impl Document {
     pub fn set_machine(&mut self, specs: &[MachineSpec], value: f64, limits: Option<&Limits>) {
         for spec in specs {
             self.copy_inherited_block(spec.path()[0]);
-            let rounded = number(value, spec.decimals);
-            let whole = rounded.as_f64().filter(|v| v.fract() == 0.0);
-            let written = whole.map_or(rounded, |v| Value::from(v as i64));
+            let written = short_number(value, spec.decimals);
             self.set(&spec.path(), Some(written));
             if let Some(standard) = standard(spec, limits) {
                 self.drop_default(&spec.path(), |_| standard);

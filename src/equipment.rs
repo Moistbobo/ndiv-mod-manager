@@ -3,7 +3,10 @@
 //! the keys the editor knows are ever changed, so model points, heat glow and anything a game
 //! update adds survive a save.
 
+mod arms;
+mod beta;
 mod custom;
+mod fcs;
 mod machine;
 mod mounts;
 mod pilot_ranks;
@@ -11,9 +14,21 @@ mod pylon;
 mod research;
 mod strain;
 
+pub use arms::{
+    ARM_PITCH, ARM_REACH, ARM_STOW, ARM_YAW, AUX_PYLONS, ArmKey, ArmMount, MachineFcs, PYLON_FCS,
+    Part,
+};
+pub use beta::{
+    BETA_FILE, BETA_KINDS, BETA_PARTS, BETA_ROUNDS, BETA_SPECS, BetaCard, BetaRanges, BetaSpec,
+    BetaUnit, beta_ranges,
+};
 pub use custom::{
     COCKPIT_OFFSET_RANGE, COCKPIT_VOICES, CUSTOM_BASES, NOZZLE, NozzleSpec, custom_base,
     custom_model_path, custom_tsf, inherited_stats, nozzle_direction,
+};
+pub use fcs::{
+    AIMING, CHOOSING, CLASSES, ClassSpec, ClassValue, FCS_FILE, FcsSpec, IdProblem,
+    PROFILE_ID_CHARS, STANDARD_PROFILE, fcs_profiles,
 };
 pub use machine::{ARMOUR, ARMOUR_PAIRS, DRAG, MOVEMENT, MachineSpec, SidePair, machine_specs};
 pub use mounts::{
@@ -66,6 +81,8 @@ pub enum Kind {
     Shield,
     Rack,
     Machine,
+    /// Aim profiles for pylon guns.
+    Fcs,
     Beta,
     Pilots,
     Strain,
@@ -76,7 +93,7 @@ pub enum Kind {
 impl Kind {
     /// The kind of a game data path, `data/...`.
     fn of(target: &str) -> Option<Kind> {
-        if target == "data/beta_kinds.json" {
+        if target == BETA_FILE {
             return Some(Kind::Beta);
         }
         if target == PILOT_RANKS_FILE {
@@ -84,6 +101,9 @@ impl Kind {
         }
         if target == SERVO_STRAIN_FILE {
             return Some(Kind::Strain);
+        }
+        if target == FCS_FILE {
+            return Some(Kind::Fcs);
         }
         let (folder, file) = target.rsplit_once('/')?;
         if !file.ends_with(".json") {
@@ -657,6 +677,13 @@ impl Document {
     }
 }
 
+/// Rounded to `decimals`, and written without a fraction when it has none.
+fn short_number(value: f64, decimals: u8) -> Value {
+    let rounded = number(value, decimals);
+    let whole = rounded.as_f64().filter(|v| v.fract() == 0.0);
+    whole.map_or(rounded, |v| Value::from(v as i64))
+}
+
 /// Three numbers, as a point is written.
 fn three(value: &Value) -> Option<[f64; 3]> {
     match value.as_array()?.as_slice() {
@@ -733,9 +760,9 @@ pub fn number(value: f64, decimals: u8) -> Value {
     }
 }
 
-/// The game's gun, shield, machine and pilot class files, as the modding kit has them, by their
-/// path `data/...`. The kit leaves some of the game's files out; the editor has no values to show
-/// for those, except the s94, which gets an empty one.
+/// The game's gun, shield, machine, pilot class and BETA class files, as the modding kit has them,
+/// by their path `data/...`. The kit leaves some of the game's files out; the editor has no values
+/// to show for those, except the s94, which gets an empty one.
 pub fn game_files(game_dir: &Path) -> BTreeMap<String, Rc<Map<String, Value>>> {
     let kit = game::modding_kit_files(game_dir);
     let mut found = BTreeMap::new();
@@ -743,8 +770,10 @@ pub fn game_files(game_dir: &Path) -> BTreeMap<String, Rc<Map<String, Value>>> {
         let bytes = bounded::read_file(path, MAX_ITEM_BYTES).ok()?;
         Some(Rc::new(Document::parse(&bytes).ok()?.values))
     };
-    if let Some(file) = read(&kit.join(PILOT_RANKS_FILE)) {
-        found.insert(PILOT_RANKS_FILE.to_owned(), file);
+    for single in [PILOT_RANKS_FILE, BETA_FILE] {
+        if let Some(file) = read(&kit.join(single)) {
+            found.insert(single.to_owned(), file);
+        }
     }
     for folder in [
         "data/equipment/guns",
@@ -766,11 +795,12 @@ pub fn game_files(game_dir: &Path) -> BTreeMap<String, Rc<Map<String, Value>>> {
             }
         }
     }
-    // MODDING.txt: the game ships s94.json, so it can be patched, but the kit has no copy.
+    // MODDING.txt: the game ships s94.json and pylon_fcs.json, so they can be patched, but the
+    // kit has no copy of either.
     if found.keys().any(|path| path.starts_with("data/tsf_stats/")) {
-        found
-            .entry("data/tsf_stats/s94.json".to_owned())
-            .or_default();
+        for unshipped in ["data/tsf_stats/s94.json", FCS_FILE] {
+            found.entry(unshipped.to_owned()).or_default();
+        }
     }
     found
 }
