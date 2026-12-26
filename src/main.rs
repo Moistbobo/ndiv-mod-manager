@@ -1055,7 +1055,22 @@ impl App {
             }
         }
         let name = m.manifest.name.clone();
-        let written = if write_file {
+        let locks = match what {
+            ItemWrite::Draft => open.locks.clone(),
+            ItemWrite::Original => Default::default(),
+        };
+        // The files a tree's unlocks are written to, which their own pages may be editing.
+        let touched: Vec<ItemRef> = self.editor.items_at(&item.mod_id, &locks);
+        if let Some(unsaved) = touched.iter().find(|i| self.editor.is_unsaved(i)) {
+            self.fail(text::save_item_first(self.editor.item_name(unsaved)));
+            return false;
+        }
+        let written = if write_file
+            && item.kind == equipment::Kind::Research
+            && matches!(what, ItemWrite::Draft)
+        {
+            self.backups().save_tree(m, &item, &opened, &new, &locks)
+        } else if write_file {
             self.backups().save(m, &item, &opened, &new, &sounds)
         } else {
             Ok(())
@@ -1068,15 +1083,23 @@ impl App {
         match written {
             Ok(()) => {
                 self.editor.forget(&item);
+                for touched in &touched {
+                    self.editor.forget(touched);
+                }
+                let saved = std::iter::once(&item)
+                    .chain(&touched)
+                    .map(ItemRef::id)
+                    .collect::<Vec<_>>()
+                    .join(", ");
                 if edit.is_some() {
                     self.editor.discard_manifest_edit(&item.mod_id);
                 }
                 let message = match (what, write_file, edit.is_some()) {
                     (_, false, _) => text::saved_manifest(&name),
                     (ItemWrite::Draft, true, true) => {
-                        text::saved_item(&text::item_and_manifest(item.id()), &name)
+                        text::saved_item(&text::item_and_manifest(&saved), &name)
                     }
-                    (ItemWrite::Draft, true, false) => text::saved_item(item.id(), &name),
+                    (ItemWrite::Draft, true, false) => text::saved_item(&saved, &name),
                     (ItemWrite::Original, ..) => text::restored_item(item.id(), &name),
                 };
                 log::info!("editor: wrote {}", m.path.display());
@@ -1107,7 +1130,25 @@ impl App {
         let Some(m) = self.mods.iter().find(|m| m.manifest.id == mod_id) else {
             return self.fail(text::not_in_folder_now(mod_id));
         };
-        let added = equipment::add_patch(m, target).and_then(|item| {
+        let added = equipment::add_patch(m, target);
+        self.show_added(added);
+    }
+
+    /// Adds a research tree to a mod, and selects it.
+    fn add_research(&mut self, mod_id: &str) {
+        self.errors.clear();
+        if self.game_running() {
+            return self.fail(text::close_before_mod());
+        }
+        let Some(m) = self.mods.iter().find(|m| m.manifest.id == mod_id) else {
+            return self.fail(text::not_in_folder_now(mod_id));
+        };
+        let added = equipment::add_tree(m);
+        self.show_added(added);
+    }
+
+    fn show_added(&mut self, added: ndiv_mod_manager::Result<ItemRef>) {
+        let added = added.and_then(|item| {
             // An earlier mod of this id may have left backups under the same path.
             self.backups().make_default(&item)?;
             Ok(item)
@@ -1760,6 +1801,11 @@ impl App {
                 self.model_window.stop_tool();
                 self.add_patch(&mod_id, &target);
             }
+            Action::AddResearch(mod_id) => {
+                self.model_window.finish_drag(&mut self.editor);
+                self.model_window.stop_tool();
+                self.add_research(&mod_id);
+            }
             Action::AskNewMod => self.new_mod = Some(String::new()),
             Action::ConfirmNewMod => self.create_mod(),
             Action::CancelNewMod => self.new_mod = None,
@@ -2255,6 +2301,43 @@ mod tests {
         );
         app.refresh();
         assert!(app.unmet.is_empty(), "{:?}", app.unmet);
+    }
+
+    #[test]
+    fn a_tree_is_not_saved_over_an_items_unsaved_changes() {
+        let tmp = tempfile::tempdir().unwrap();
+        let mut app = app_with_mods(tmp.path(), &[("m", "[]")]);
+        let gun = app.paths.store.join("m/data/equipment/guns/g.json");
+        write(&gun, br#"{"name":"G"}"#);
+        app.refresh();
+        app.act(Action::AddResearch("m".into()), &egui::Context::default());
+        let tree = app.editor.selected.clone().unwrap();
+        let item = ItemRef {
+            mod_id: "m".into(),
+            kind: Kind::Gun,
+            rel: "data/equipment/guns/g.json".into(),
+        };
+        let backups = app.backups();
+        app.editor.select(item.clone(), &app.mods, &backups);
+        let open = app.editor.get_mut(&item).unwrap();
+        open.doc.set_text("name", "Renamed");
+        app.editor.select(tree.clone(), &app.mods, &backups);
+        let target = equipment::LockTarget {
+            rel: item.rel.clone(),
+            key: vec!["requires_tech".into()],
+        };
+        let open = app.editor.get_mut(&tree).unwrap();
+        open.locks.insert(target, Some("n".into()));
+
+        assert!(!app.write_item(ItemWrite::Draft));
+        assert_eq!(app.errors, [text::save_item_first("Renamed")]);
+        assert_eq!(std::fs::read(&gun).unwrap(), br#"{"name":"G"}"#);
+
+        app.editor.forget(&item);
+        assert!(app.write_item(ItemWrite::Draft), "{:?}", app.errors);
+        let saved = std::fs::read_to_string(&gun).unwrap();
+        assert!(saved.contains(r#""requires_tech": "n""#), "{saved}");
+        assert!(!app.editor.get(&tree).unwrap().dirty());
     }
 
     #[test]

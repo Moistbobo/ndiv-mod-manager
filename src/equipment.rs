@@ -19,7 +19,11 @@ pub use mounts::{
     MOUNT_OFFSET_RANGE, MOUNT_ROT_RANGE, PAULDRON_MOUNTS, RackMount, Side, gives_rack_mounts,
 };
 pub use pilot_ranks::{PILOT_CLASSES, PILOT_RANKS_FILE, known_value};
-pub use research::research_unlocks;
+pub use research::{
+    DEFAULT_CAP, LockTarget, Lockable, Locks, Problem, RESEARCH_DESC_CHARS, RESEARCH_MAX,
+    RESEARCH_NAME_CHARS, Research, SHORT_NAME_CHARS, Tree, add_tree, id_list, lockables,
+    research_unlocks, trees,
+};
 
 use crate::text;
 use std::collections::{BTreeMap, BTreeSet};
@@ -51,6 +55,8 @@ pub type PendingSounds = BTreeMap<String, Rc<Vec<u8>>>;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum Kind {
+    /// A research tree of the mod's own.
+    Research,
     Gun,
     Shield,
     Rack,
@@ -79,6 +85,7 @@ impl Kind {
             "data/equipment/shields" => Some(Kind::Shield),
             "data/equipment/racks" => Some(Kind::Rack),
             "data/tsf_stats" => Some(Kind::Machine),
+            "data/research" => Some(Kind::Research),
             _ => None,
         }
     }
@@ -127,7 +134,10 @@ pub fn items(m: &StoreMod) -> Result<Vec<ItemRef>> {
         .filter(|rel| link::is_safe_rel(rel))
         .filter_map(|rel| {
             let kind = match patch::target(&m.manifest.id, &rel) {
-                Some(target) => Kind::of(target).unwrap_or(Kind::Other),
+                // A patch of the game's tree has no form of its own.
+                Some(target) => Kind::of(target)
+                    .filter(|kind| *kind != Kind::Research)
+                    .unwrap_or(Kind::Other),
                 None if custom_tsf(&rel).is_some() => Kind::Machine,
                 None => Kind::of(&rel)?,
             };
