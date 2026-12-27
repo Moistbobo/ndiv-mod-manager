@@ -14,7 +14,7 @@ use crate::collection;
 use crate::config::{self, AppPaths, Config};
 use crate::deploy::{Deployment, SyncReport};
 use crate::dropbox::{self, AddOutcome, Dropbox, FileState, UserFile};
-use crate::equipment::Locks;
+use crate::equipment::{self, Locks};
 use crate::equipment::{Backups, ItemRef, PendingFiles};
 use crate::error::{Error, Result};
 use crate::game::{self, MusicPlace};
@@ -913,6 +913,35 @@ impl Locked<'_> {
         let files = self.dropbox_at(place).ok_or(Error::GameNotFound)?;
         let outcome = files.add_for_drop(path, self.game_running())?;
         Ok((place, outcome))
+    }
+
+    /// Adds an empty mod to the mods folder.
+    pub fn create_mod(&self, name: &str) -> Result<StoreMod> {
+        self.store.create(name)
+    }
+
+    /// Adds a patch of a game file to a mod.
+    pub fn add_patch(&self, m: &StoreMod, target: &str) -> Result<ItemRef> {
+        self.refuse_while_running(text::close_before_mod())?;
+        self.with_default(equipment::add_patch(m, target)?)
+    }
+
+    /// Adds a research tree to a mod.
+    pub fn add_tree(&self, m: &StoreMod) -> Result<ItemRef> {
+        self.refuse_while_running(text::close_before_mod())?;
+        self.with_default(equipment::add_tree(m)?)
+    }
+
+    /// An earlier mod of this id may have left backups under a new file's path.
+    fn with_default(&self, item: ItemRef) -> Result<ItemRef> {
+        self.backups().make_default(&item)?;
+        Ok(item)
+    }
+
+    /// Copies a file into a mod at the game path `target`.
+    pub fn replace_file(&self, m: &StoreMod, target: &str, bytes: Vec<u8>) -> Result<()> {
+        self.refuse_while_running(text::close_before_mod())?;
+        equipment::replace_file(m, target, bytes, &self.backups())
     }
 
     /// Writes an item file, as `(bytes it was read as, new bytes, files to add)`, and what was
