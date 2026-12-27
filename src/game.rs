@@ -76,6 +76,10 @@ pub fn new_pilot_record(name: &str) -> String {
 /// LANGUAGE. The folder also holds the player's own music.
 pub const TRANSLATIONS_DIR: &str = "user-dropbox";
 pub const TRANSLATION_EXTENSION: &str = "po";
+/// 0.7.6 (CHANGELOG.txt): "Decals ... Use your own PNG or JPG images." The game reads them from
+/// `decals/` beside `NDIV.exe`.
+pub const DECALS_DIR: &str = "decals";
+pub const DECAL_EXTENSIONS: [&str; 3] = ["png", "jpg", "jpeg"];
 /// `user-dropbox/README.txt` (0.7.9): "Put your own music in this folder: MP3, OGG (Vorbis) or WAV,
 /// up to 100 MB a file." Music arrived in 0.7.6 beside translations.
 pub const MUSIC_MAX_MEGABYTES: u64 = 100;

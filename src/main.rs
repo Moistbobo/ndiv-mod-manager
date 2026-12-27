@@ -235,6 +235,12 @@ struct App {
     translation_filter: String,
     translation_selection: ui::Selection,
     music_list: Vec<UserFile>,
+    decal_list: Vec<UserFile>,
+    decal_filter: String,
+    decal_shown: ui::Shown,
+    decal_selection: ui::Selection,
+    /// The left half of the User files page shows the decals, not the translations.
+    decals_in_front: bool,
     music_filter: String,
     music_selection: ui::Selection,
     /// Set while the delete dialog is open.
@@ -316,6 +322,11 @@ impl App {
             translation_filter: String::new(),
             translation_selection: ui::Selection::default(),
             music_list: Vec::new(),
+            decal_list: Vec::new(),
+            decal_filter: String::new(),
+            decal_shown: ui::Shown::default(),
+            decal_selection: ui::Selection::default(),
+            decals_in_front: false,
             music_filter: String::new(),
             music_selection: ui::Selection::default(),
             pending_delete: None,
@@ -707,6 +718,9 @@ impl App {
         for m in &self.music_list {
             changed |= added::record(&mut added.music, &m.key(), &m.path);
         }
+        for d in &self.decal_list {
+            changed |= added::record(&mut added.decals, &d.key(), &d.path);
+        }
         if changed && let Err(e) = session.save_added() {
             drop(session);
             self.fail(e);
@@ -784,19 +798,19 @@ impl App {
     fn try_refresh_user_files(&mut self) -> ndiv_mod_manager::Result<()> {
         let mut translations = Vec::new();
         let mut music = Vec::new();
-        for files in MusicPlace::ALL
-            .iter()
-            .filter_map(|p| self.session.dropbox_at(*p))
-        {
+        let mut decals = Vec::new();
+        for files in self.session.shelves() {
             for file in files.list()? {
                 match file.kind {
                     FileKind::Translation => translations.push(file),
                     FileKind::Music => music.push(file),
+                    FileKind::Decal => decals.push(file),
                 }
             }
         }
         self.translation_list = translations;
         self.music_list = music;
+        self.decal_list = decals;
         self.record_added();
         Ok(())
     }
@@ -808,6 +822,7 @@ impl App {
         let list = match kind {
             FileKind::Translation => &self.translation_list,
             FileKind::Music => &self.music_list,
+            FileKind::Decal => &self.decal_list,
         };
         let asked: Vec<UserFile> = list
             .iter()
@@ -832,6 +847,8 @@ impl App {
                 (FileKind::Translation, false) => text::translations_out(done),
                 (FileKind::Music, true) => text::music_in(done),
                 (FileKind::Music, false) => text::music_out(done),
+                (FileKind::Decal, true) => text::decals_in(done),
+                (FileKind::Decal, false) => text::decals_out(done),
             });
         }
         self.refresh_user_files();
@@ -869,6 +886,7 @@ impl App {
             .translation_list
             .iter()
             .chain(&self.music_list)
+            .chain(&self.decal_list)
             .filter(|f| items.iter().any(|i| i.key == f.key()))
             .cloned()
             .collect();
@@ -887,7 +905,11 @@ impl App {
             .iter()
             .filter(|f| f.kind == FileKind::Music && outcome.done.contains(&f.key()))
             .count();
-        let translations = outcome.done.len() - music;
+        let decals = targets
+            .iter()
+            .filter(|f| f.kind == FileKind::Decal && outcome.done.contains(&f.key()))
+            .count();
+        let translations = outcome.done.len() - music - decals;
         self.refresh_user_files();
         if translations > 0 {
             self.note(text::deleted_translations(translations));
@@ -895,10 +917,13 @@ impl App {
         if music > 0 {
             self.note(text::deleted_music(music));
         }
+        if decals > 0 {
+            self.note(text::deleted_decals(decals));
+        }
     }
 
-    /// Copies a dropped translation or song into the User Dropbox folder. A new song is switched
-    /// on straight away, or queued for when the game closes.
+    /// Copies a dropped translation, song or decal into the User Dropbox folder. A new song or
+    /// decal is switched on straight away, or queued for when the game closes.
     fn add_user_file(&mut self, path: &Path) {
         self.restore_links();
         let (place, outcome) = match self
@@ -919,17 +944,17 @@ impl App {
             AddOutcome::TranslationUpdated { file, .. } => {
                 self.note(text::updated_file(&file.name));
             }
-            AddOutcome::MusicAddedAndOn(added) => {
+            AddOutcome::AddedAndOn(added) => {
                 self.note(text::added_music(&added.name));
             }
-            AddOutcome::MusicAddedWaiting(added) => {
+            AddOutcome::AddedWaiting(added) => {
                 self.pending_music.insert((place, added.name.clone()));
                 self.note(text::added_music_waiting(&added.name));
             }
-            AddOutcome::MusicUpdatedRelinked(added) | AddOutcome::MusicUpdatedOff(added) => {
+            AddOutcome::UpdatedRelinked(added) | AddOutcome::UpdatedOff(added) => {
                 self.note(text::updated_file(&added.name));
             }
-            AddOutcome::MusicUpdatedWaiting(added) => {
+            AddOutcome::UpdatedWaiting(added) => {
                 self.pending_music.insert((place, added.name.clone()));
                 self.note(text::updated_file(&added.name));
             }
@@ -957,7 +982,17 @@ impl App {
             self.fail(e);
         }
         if !outcome.done.is_empty() {
-            self.note(text::music_in(outcome.done.len()));
+            let decals = outcome
+                .done
+                .iter()
+                .filter(|n| dropbox::kind_of(Path::new(n)) == Some(FileKind::Decal))
+                .count();
+            if outcome.done.len() > decals {
+                self.note(text::music_in(outcome.done.len() - decals));
+            }
+            if decals > 0 {
+                self.note(text::decals_in(decals));
+            }
         }
         self.refresh_user_files();
     }
@@ -1582,11 +1617,12 @@ impl App {
                     .translation_list
                     .iter()
                     .chain(&self.music_list)
+                    .chain(&self.decal_list)
                     .filter(|l| keys.contains(&l.key()))
                     .cloned()
                     .collect();
                 for file in listed {
-                    let Some(files) = self.session.dropbox_at(file.place) else {
+                    let Some(files) = self.session.shelf(file.kind, file.place) else {
                         return self.fail(ndiv_mod_manager::Error::GameNotFound);
                     };
                     match files.files(&file.name) {
@@ -1791,6 +1827,12 @@ impl App {
             });
         if dropbox::is_user_file(path) {
             self.tab = Tab::UserFiles;
+            if let Some(kind) = dropbox::kind_of(path) {
+                // Music has the right half to itself.
+                if kind != FileKind::Music {
+                    self.decals_in_front = kind == FileKind::Decal;
+                }
+            }
             return self.add_user_file(path);
         }
         self.tab = if is_model { Tab::Pilots } else { Tab::Mods };
@@ -2873,6 +2915,33 @@ mod tests {
         assert_eq!(app.errors, [text::needs_loop()]);
         assert_eq!(std::fs::read(&manifest).unwrap(), saved);
         assert_eq!(app.editor.manifest_edit("b"), Some(&edit));
+    }
+
+    #[test]
+    fn a_dropped_decal_follows_the_player_to_a_new_game_folder() {
+        let tmp = tempfile::tempdir().unwrap();
+        let dir = tmp.path();
+        write(&dir.join("new/NDIV.exe"), b"");
+        let mut app = app_with_mods(dir, &[]);
+        app.restore_links();
+        let incoming = dir.join("downloads/skull.png");
+        std::fs::create_dir_all(incoming.parent().unwrap()).unwrap();
+        image::RgbaImage::new(2, 2).save(&incoming).unwrap();
+
+        app.add_dropped(&incoming);
+
+        assert!(app.errors.is_empty(), "{:?}", app.errors);
+        assert!(app.tab == Tab::UserFiles && app.decals_in_front);
+        assert_eq!(app.decal_list[0].name, "skull.png");
+        assert!(dir.join("game/decals/skull.png").is_file());
+
+        app.session.config.game_dir = Some(dir.join("new"));
+        app.restore_links();
+        assert!(
+            dir.join("new/decals/skull.png").is_file(),
+            "{:?}",
+            app.errors
+        );
     }
 
     /// An app on `game` with one pilot and one translation switched on, and a second, empty
