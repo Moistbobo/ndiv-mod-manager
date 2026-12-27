@@ -4,7 +4,9 @@ all-features = false
 [advisories]
 yanked = "warn"
 # chrono is unmaintained (RUSTSEC-2026-0543); replacing it is out of scope.
-ignore = ["RUSTSEC-2026-0543"]
+# zbus (RUSTSEC-2026-0724) is only built for Linux, through eframe's accessibility support, and its
+# fix is in 6.9, which that does not use yet.
+ignore = ["RUSTSEC-2026-0543", "RUSTSEC-2026-0724"]
 
 [licenses]
 allow = [
