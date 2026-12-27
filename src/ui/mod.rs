@@ -688,6 +688,11 @@ fn settings(app: &App, root: &egui::Ui, actions: &mut Vec<Action>) {
                         if ui.add_enabled(can_change, toggle).changed() {
                             actions.push(Action::SetAgentAccess(allowed));
                         }
+                        let note = RichText::new(text::agent_access_note())
+                            .color(pal.dim)
+                            .size(12.0);
+                        ui.label(note);
+                        ui.add_space(4.0);
                         let warning = RichText::new(text::agent_access_warning())
                             .color(pal.dim)
                             .size(12.0);
