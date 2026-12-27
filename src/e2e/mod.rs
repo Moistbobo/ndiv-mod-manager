@@ -8,11 +8,13 @@
 //! Not covered: the real Windows window, the native file pickers, and how things look. The game
 //! is covered only by `real_game`, which is skipped by default.
 
+mod camera;
 mod editor;
 mod gui;
 mod library;
 mod mods;
 mod multiplayer;
 mod real_game;
+mod tour;
 
 use gui::journey;

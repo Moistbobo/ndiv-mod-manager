@@ -9,6 +9,7 @@ use ndiv_mod_manager::agent::Access;
 use ndiv_mod_manager::config::{AppPaths, LanguageChoice};
 use ndiv_mod_manager::text;
 
+use super::camera::Camera;
 use crate::{App, ui};
 
 const SCREEN: egui::Vec2 = vec2(1600.0, 1000.0);
@@ -80,6 +81,9 @@ pub struct Gui {
     pub pointer: Pos2,
     /// What was last put on the clipboard.
     pub copied: String,
+    /// The size of the window that is drawn.
+    pub size: egui::Vec2,
+    camera: Option<Camera>,
 }
 
 impl Gui {
@@ -101,9 +105,12 @@ impl Gui {
             seen: Vec::new(),
             pointer: Pos2::ZERO,
             copied: String::new(),
+            size: SCREEN,
+            camera: Camera::from_env(),
         };
         ui::fonts::install(&gui.ctx, text::lang());
         ui::theme::install(&gui.ctx);
+        gui.plug_in_camera();
         gui.settle();
         gui
     }
@@ -111,13 +118,14 @@ impl Gui {
     /// Closes the manager and opens it again.
     pub fn restart(&mut self) {
         self.app = start(&self.dir);
+        self.plug_in_camera();
         self.settle();
     }
 
     fn frame(&mut self, events: Vec<Event>, dropped: Vec<PathBuf>) {
         self.time += 0.5;
         let input = egui::RawInput {
-            screen_rect: Some(Rect::from_min_size(Pos2::ZERO, SCREEN)),
+            screen_rect: Some(Rect::from_min_size(Pos2::ZERO, self.size)),
             time: Some(self.time),
             focused: true,
             events,
@@ -129,6 +137,9 @@ impl Gui {
         };
         let app = &mut self.app;
         let mut output = self.ctx.run_ui(input, |ui| app.frame(ui));
+        if let Some(camera) = &mut self.camera {
+            camera.follow(&output);
+        }
         output.textures_delta.clear();
         for command in &output.platform_output.commands {
             if let egui::OutputCommand::CopyText(text) = command {
@@ -138,6 +149,39 @@ impl Gui {
         self.seen.clear();
         for clipped in &output.shapes {
             collect(&clipped.shape, clipped.clip_rect, &mut self.seen);
+        }
+    }
+
+    pub fn ctx(&self) -> &egui::Context {
+        &self.ctx
+    }
+
+    /// What the window does with its graphics card: the 3D view and the contact sheets.
+    fn plug_in_camera(&mut self) {
+        if let Some(camera) = &self.camera {
+            self.app.pane.preview.render_state = Some(camera.gpu.clone());
+            self.app.model_window.preview.render_state = Some(camera.gpu.clone());
+            self.app.sheets.set_gpu(Some(&camera.gpu));
+            // As `main` does, so that a picture has the player's theme and the folder watcher.
+            ui::theme::apply(&self.ctx, self.app.session.config.theme);
+            self.app.start_watch(self.ctx.clone());
+        }
+    }
+
+    /// Clicks the first text that starts with `prefix`, such as a tab with a count in its name.
+    #[track_caller]
+    pub fn click_starting(&mut self, prefix: &str) {
+        let at = self.seen.iter().find(|(seen, _)| seen.starts_with(prefix));
+        let at = at
+            .unwrap_or_else(|| panic!("{prefix:?} is not on screen:\n{}", self.screen()))
+            .1;
+        self.click_at(at.center());
+    }
+
+    /// Saves a picture of the window as it is now, when pictures are being taken.
+    pub fn shot(&mut self, name: &str) {
+        if let Some(camera) = &mut self.camera {
+            camera.take(&self.ctx, self.size, name);
         }
     }
 

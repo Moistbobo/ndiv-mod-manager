@@ -545,6 +545,15 @@ $env:NDIV_GAME_DIR = "C:\path\to\game"
 cargo test the_game_loads -- --ignored
 ```
 
+To look over the window itself, this saves a picture of each screen:
+
+```powershell
+$env:NDIV_SHOTS = "C:\path\for\pictures"
+cargo test e2e::tour -- --ignored
+```
+
+`NDIV_SHOTS_CONTENT` can name a folder of real mods, pilots and user files to fill the window with.
+
 Two tests read real mods and the installed modding kit. They are skipped by default. To run them:
 
 ```powershell
