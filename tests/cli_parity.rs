@@ -10,8 +10,9 @@ use std::rc::Rc;
 
 use common::*;
 use ndiv_mod_manager::config::AppPaths;
-use ndiv_mod_manager::equipment::{self, Document, ModelSlot, PendingFiles};
+use ndiv_mod_manager::equipment::{self, Document, ModelSlot, PendingFiles, number};
 use ndiv_mod_manager::limits::Limits;
+use ndiv_mod_manager::pilot_style::{DECIMALS, Edits, span_value};
 use ndiv_mod_manager::projectile::{
     FIELDS, FieldSpec, HANGAR_FIELDS, LOCK_FIELDS, PRIORITY, ProjectileKind,
 };
@@ -653,4 +654,57 @@ fn triangle() -> Vec<u8> {
     glb.extend(b"BIN\0");
     glb.extend(binary);
     glb
+}
+
+fn aiko(dir: &Path) {
+    write(&dir.join("app/custom_pilots/Aiko/Aiko.glb"), b"glb");
+    put(
+        dir,
+        "app/custom_pilots/Aiko/pilot.json",
+        &json!({ "background": "kept", "skill": { "react": 0.5 } }),
+    );
+}
+
+const STYLE: &[&str] = &[
+    "pilots",
+    "style",
+    "aiko",
+    "name=Ai",
+    "height=1.1",
+    "style.range=close",
+    "style.blade=0.5",
+    "skill.react=",
+    "melee.tempo=1,2",
+];
+
+#[test]
+fn a_pilots_style_is_saved_as_the_window_saves_it() {
+    let (tmp, printed) = alike(aiko, STYLE, |_, locked, _| {
+        let pilot = locked.pilots().unwrap().list().unwrap().remove(0);
+        let edits = Edits::from([
+            ("name", Some(json!("Ai"))),
+            ("height", Some(number(1.1, DECIMALS))),
+            ("style.range", Some(json!("close"))),
+            ("style.blade", Some(number(0.5, DECIMALS))),
+            ("skill.react", None),
+            ("melee.tempo", Some(span_value(1.0, 2.0))),
+        ]);
+        locked
+            .set_pilot(&pilot.name, &pilot.record().unwrap(), &edits)
+            .unwrap();
+    });
+    assert_eq!(printed["style"]["melee.tempo"], json!([1.0, 2.0]));
+    assert_eq!(printed["style"]["skill.react"], Value::Null);
+    let dir = tmp.path();
+    let before = files(dir);
+    for bad in ["height=2", "skill.dash=2", "style.range=far", "mine=1"] {
+        refused(dir, &["pilots", "style", "Aiko", bad]);
+    }
+    let _running = Running::start(dir);
+    refused(dir, &["pilots", "style", "Aiko", "height=0.9"]);
+    assert_eq!(
+        ok(dir, &["pilots", "style", "Aiko"])["style"]["height"],
+        1.1
+    );
+    assert_eq!(files(dir), before);
 }

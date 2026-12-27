@@ -2,12 +2,16 @@ use std::io::Read;
 use std::path::{Path, PathBuf};
 
 use clap::Subcommand;
-use ndiv_mod_manager::pilot_style::Edits;
+use ndiv_mod_manager::equipment::number;
+use ndiv_mod_manager::pilot_style::{
+    self, DECIMALS, Edits, HEIGHT_MAX, HEIGHT_MIN, NAME_CHARS, NUMBER_MAX, RANGES, SKILL, SPAN_MIN,
+    SWORD, Start, span_value,
+};
 use ndiv_mod_manager::pilots::{MAX_RECORD_BYTES, Pilot, PilotState, Pilots};
 use ndiv_mod_manager::session::{Outcome, Session};
 use serde_json::{Map, Value, json};
 
-use crate::{Failure, Output, prepare};
+use crate::{Failure, Output, items, prepare};
 
 #[derive(Subcommand)]
 pub enum Command {
@@ -41,6 +45,13 @@ pub enum Command {
         #[arg(long)]
         file: Option<PathBuf>,
     },
+    /// Show how a pilot flies and fights, or change it as KEY=VALUE. An empty VALUE leaves it to
+    /// the pilot's class.
+    ///
+    /// Keys: name (in the game), height (0.6 to 1.4), style.range (close, mid, long), style.blade
+    /// (0 to 1), and the skill.NAME and melee.NAME values that the command lists without changes:
+    /// a chance from 0 to 1, a number from 0 to 20, or for a span such as melee.tempo, min,max.
+    Style { name: String, changes: Vec<String> },
 }
 
 pub fn library(session: &Session) -> Result<Pilots, Failure> {
@@ -132,6 +143,104 @@ fn background(record: &Map<String, Value>) -> String {
     text.unwrap_or_default().to_owned()
 }
 
+/// Every key of a pilot's style, in the order the window shows them.
+fn style_keys() -> impl Iterator<Item = &'static str> {
+    let specs = SKILL.iter().chain(&SWORD).map(|spec| spec.key);
+    ["name", "height", "style.range", "style.blade"]
+        .into_iter()
+        .chain(specs)
+}
+
+fn bounded(key: &str, text: &str, min: f64, max: f64) -> Result<f64, Failure> {
+    let value = items::number(text)?;
+    items::within(key, value, min, max, false)
+        .map_err(|_| Failure::new(format!("{key} must be {min} to {max}, not {value}")))?;
+    Ok(value)
+}
+
+/// The value the record is to hold for `key`.
+fn style_value(key: &str, text: &str) -> Result<Value, Failure> {
+    let chance = |text| bounded(key, text, 0.0, 1.0).map(|x| number(x, DECIMALS));
+    Ok(match key {
+        "name" if text.chars().count() > NAME_CHARS => {
+            return Err(Failure::new(format!(
+                "name is at most {NAME_CHARS} characters"
+            )));
+        }
+        "name" => text.into(),
+        "height" => number(bounded(key, text, HEIGHT_MIN, HEIGHT_MAX)?, DECIMALS),
+        "style.range" => {
+            let ranges = RANGES.map(|(range, _)| range);
+            if !ranges.contains(&text) {
+                return Err(Failure::new(format!("style.range is one of {ranges:?}")));
+            }
+            text.into()
+        }
+        "style.blade" => chance(text)?,
+        _ => {
+            let mut specs = SKILL.iter().chain(&SWORD);
+            let spec = specs.find(|spec| spec.key == key);
+            match spec.map(|spec| spec.start) {
+                Some(Start::Chance(_)) => chance(text)?,
+                Some(Start::Number(_)) => number(bounded(key, text, 0.0, NUMBER_MAX)?, DECIMALS),
+                Some(Start::Span(..)) => {
+                    let Some((min, max)) = text.split_once(',') else {
+                        return Err(Failure::new(format!("{key} is min,max")));
+                    };
+                    let side = |text| bounded(key, text, SPAN_MIN, NUMBER_MAX);
+                    span_value(side(min)?, side(max)?)
+                }
+                None => return Err(Failure::new(format!("a pilot has no setting {key:?}"))),
+            }
+        }
+    })
+}
+
+fn style(
+    session: &mut Session,
+    name: &str,
+    changes: &[String],
+    warnings: &mut Vec<String>,
+) -> Output {
+    let mut edits = Edits::default();
+    for change in changes {
+        let (key, text) = change
+            .split_once('=')
+            .ok_or_else(|| Failure::new(format!("{change:?} is not KEY=VALUE")))?;
+        let key = style_keys()
+            .find(|known| *known == key)
+            .ok_or_else(|| Failure::new(format!("a pilot has no setting {key:?}")))?;
+        let text = text.trim();
+        let value = (!text.is_empty()).then(|| style_value(key, text));
+        edits.insert(key, value.transpose()?);
+    }
+    let name = [name.to_owned()];
+    if edits.is_empty() {
+        let pilot = find(session, &name)?.remove(0);
+        return Ok(shown(&pilot.name, &pilot.record()?));
+    }
+    let locked = prepare(session, warnings)?;
+    let pilot = find(&locked, &name)?.remove(0);
+    let mut record = pilot.record()?;
+    pilot_style::prune(&mut edits, &record);
+    if !edits.is_empty() {
+        locked.set_pilot(&pilot.name, &record, &edits)?;
+        pilot_style::apply(&mut record, &edits);
+    }
+    Ok(shown(&pilot.name, &record))
+}
+
+fn shown(pilot: &str, record: &Map<String, Value>) -> Value {
+    let unchanged = Edits::default();
+    let style: Map<String, Value> = style_keys()
+        .map(|key| {
+            let value = pilot_style::value(record, &unchanged, key);
+            (key.to_owned(), value.cloned().unwrap_or_default())
+        })
+        .collect();
+    json!({ "pilot": pilot, "style": style })
+}
+
 pub fn run(session: &mut Session, command: Command, warnings: &mut Vec<String>) -> Output {
     match command {
         Command::List => list(session),
@@ -160,6 +269,7 @@ pub fn run(session: &mut Session, command: Command, warnings: &mut Vec<String>) 
             }
             Ok(result("deleted", locked.delete_pilots(&names)?))
         }
+        Command::Style { name, changes } => style(session, &name, &changes, warnings),
         Command::Background { name, set, file } => {
             let new = match file {
                 Some(path) => Some(text_file(&path)?),

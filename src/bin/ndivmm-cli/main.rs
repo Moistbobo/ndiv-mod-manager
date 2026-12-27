@@ -50,7 +50,7 @@ enum Command {
     /// List, switch, create, rename and delete profiles
     #[command(subcommand)]
     Profiles(mods::Profile),
-    /// List, add, switch and delete custom pilots, and edit their backgrounds
+    /// List, add, switch and delete custom pilots, and edit their backgrounds and styles
     #[command(subcommand)]
     Pilots(pilots::Command),
     /// Translations and music in the game's user-dropbox folder
