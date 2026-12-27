@@ -517,8 +517,20 @@ fn settings(app: &App, root: &egui::Ui, actions: &mut Vec<Action>) {
 
             // A short window scrolls the settings and keeps Done in view.
             let room = ui.ctx().content_rect().height() - 160.0;
+            // The bar is always drawn and the fade is strong, or nothing shows there is more.
+            ui.spacing_mut().scroll = egui::style::ScrollStyle {
+                foreground_color: true,
+                bar_inner_margin: 14.0,
+                fade: egui::style::ScrollFadeStyle {
+                    strength: 1.0,
+                    size: 40.0,
+                },
+                ..egui::style::ScrollStyle::solid()
+            };
             egui::ScrollArea::vertical()
                 .max_height(room)
+                // Else the dialog is measured short and stays short, whatever the window.
+                .min_scrolled_height(room)
                 .show(ui, |ui| {
                     let path_label = |ui: &mut egui::Ui, text: String, color| {
                         egui::Frame::new()
@@ -536,6 +548,63 @@ fn settings(app: &App, root: &egui::Ui, actions: &mut Vec<Action>) {
                                 );
                             });
                     };
+
+                    caps_label(ui, text::language());
+                    let languages = [
+                        (LanguageChoice::System, text::language_system()),
+                        (LanguageChoice::En, "English"),
+                        (LanguageChoice::ZhHans, "简体中文"),
+                        (LanguageChoice::ZhHant, "繁體中文"),
+                        (LanguageChoice::Ja, "日本語"),
+                        (LanguageChoice::Ko, "한국어"),
+                        (LanguageChoice::Es, "Español"),
+                        (LanguageChoice::Ru, "Русский"),
+                        (LanguageChoice::PtBr, "Português (Brasil)"),
+                        (LanguageChoice::El, "Ελληνικά"),
+                        (LanguageChoice::De, "Deutsch"),
+                        (LanguageChoice::Fr, "Français"),
+                        (LanguageChoice::FrCa, "Français (Canada)"),
+                        (LanguageChoice::Pl, "Polski"),
+                        (LanguageChoice::Uk, "Українська"),
+                    ];
+                    let current = languages
+                        .iter()
+                        .find(|(choice, _)| *choice == app.session.config.language)
+                        .map_or("", |(_, label)| label);
+                    egui::ComboBox::from_id_salt("language")
+                        .selected_text(current)
+                        .width(180.0)
+                        // All of them at once, without a scroll bar.
+                        .height(440.0)
+                        .show_ui(ui, |ui| {
+                            for (choice, label) in languages {
+                                if ui
+                                    .selectable_label(app.session.config.language == choice, label)
+                                    .clicked()
+                                    && app.session.config.language != choice
+                                {
+                                    actions.push(Action::SetLanguage(choice));
+                                }
+                            }
+                        });
+                    ui.add_space(10.0);
+                    caps_label(ui, text::theme());
+                    ui.horizontal(|ui| {
+                        for (choice, label) in [
+                            (ThemeChoice::System, text::theme_system()),
+                            (ThemeChoice::Light, text::theme_light()),
+                            (ThemeChoice::Dark, text::theme_dark()),
+                        ] {
+                            if ui
+                                .selectable_label(app.session.config.theme == choice, label)
+                                .clicked()
+                                && app.session.config.theme != choice
+                            {
+                                actions.push(Action::SetTheme(choice));
+                            }
+                        }
+                    });
+                    ui.add_space(10.0);
 
                     caps_label(ui, text::game_folder());
                     match &app.session.config.game_dir {
@@ -628,63 +697,6 @@ fn settings(app: &App, root: &egui::Ui, actions: &mut Vec<Action>) {
                     });
                     ui.add_space(10.0);
 
-                    caps_label(ui, text::theme());
-                    ui.horizontal(|ui| {
-                        for (choice, label) in [
-                            (ThemeChoice::System, text::theme_system()),
-                            (ThemeChoice::Light, text::theme_light()),
-                            (ThemeChoice::Dark, text::theme_dark()),
-                        ] {
-                            if ui
-                                .selectable_label(app.session.config.theme == choice, label)
-                                .clicked()
-                                && app.session.config.theme != choice
-                            {
-                                actions.push(Action::SetTheme(choice));
-                            }
-                        }
-                    });
-                    ui.add_space(10.0);
-
-                    caps_label(ui, text::language());
-                    let languages = [
-                        (LanguageChoice::System, text::language_system()),
-                        (LanguageChoice::En, "English"),
-                        (LanguageChoice::ZhHans, "简体中文"),
-                        (LanguageChoice::ZhHant, "繁體中文"),
-                        (LanguageChoice::Ja, "日本語"),
-                        (LanguageChoice::Ko, "한국어"),
-                        (LanguageChoice::Es, "Español"),
-                        (LanguageChoice::Ru, "Русский"),
-                        (LanguageChoice::PtBr, "Português (Brasil)"),
-                        (LanguageChoice::El, "Ελληνικά"),
-                        (LanguageChoice::De, "Deutsch"),
-                        (LanguageChoice::Fr, "Français"),
-                        (LanguageChoice::FrCa, "Français (Canada)"),
-                        (LanguageChoice::Pl, "Polski"),
-                        (LanguageChoice::Uk, "Українська"),
-                    ];
-                    let current = languages
-                        .iter()
-                        .find(|(choice, _)| *choice == app.session.config.language)
-                        .map_or("", |(_, label)| label);
-                    egui::ComboBox::from_id_salt("language")
-                        .selected_text(current)
-                        .width(180.0)
-                        // All of them at once, without a scroll bar.
-                        .height(440.0)
-                        .show_ui(ui, |ui| {
-                            for (choice, label) in languages {
-                                if ui
-                                    .selectable_label(app.session.config.language == choice, label)
-                                    .clicked()
-                                    && app.session.config.language != choice
-                                {
-                                    actions.push(Action::SetLanguage(choice));
-                                }
-                            }
-                        });
-                    ui.add_space(10.0);
                     if app.session.config.mod_editor {
                         let mut allowed = app.agents_allowed();
                         let can_change = app.session.config.game_dir.is_some();
@@ -719,10 +731,14 @@ fn settings(app: &App, root: &egui::Ui, actions: &mut Vec<Action>) {
                     }
                 });
             ui.add_space(12.0);
-            ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                if widgets::primary_button(ui, text::done(), true).clicked() {
-                    actions.push(Action::CloseSettings);
-                }
+            // A row of its own: the layout alone takes all the height left, and the dialog
+            // then keeps the size it had in a taller window.
+            ui.horizontal(|ui| {
+                ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                    if widgets::primary_button(ui, text::done(), true).clicked() {
+                        actions.push(Action::CloseSettings);
+                    }
+                });
             });
         });
     if response.should_close() {
