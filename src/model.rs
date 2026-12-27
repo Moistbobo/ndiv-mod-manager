@@ -29,7 +29,7 @@ pub struct Vertex {
 }
 
 /// A run of `Model::indices` drawn with one texture.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, Default, PartialEq)]
 pub struct Part {
     pub first: u32,
     pub count: u32,
@@ -37,6 +37,27 @@ pub struct Part {
     pub texture: Option<usize>,
     /// Pixels with less alpha than this are not drawn.
     pub cutoff: f32,
+    pub double_sided: bool,
+    /// Placed by a matrix that flips it, so its triangles wind the other way.
+    pub mirrored: bool,
+    /// The rack missile it is part of, from a node named `Missile1` and so on.
+    pub missile: Option<Missile>,
+}
+
+/// A node a rack hides as it fires: its number and where its origin is in the model.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Missile {
+    pub number: u8,
+    pub place: [f32; 3],
+}
+
+/// The most missiles a rack holds.
+pub const MAX_MISSILES: u8 = 24;
+
+fn missile_number(name: Option<&str>) -> Option<u8> {
+    let digits = name?.strip_prefix("Missile")?;
+    let number: u8 = digits.parse().ok()?;
+    ((1..=MAX_MISSILES).contains(&number) && digits == number.to_string()).then_some(number)
 }
 
 /// sRGB, four bytes a pixel.
@@ -155,6 +176,12 @@ impl Source {
     }
 }
 
+/// `parse_bytes` for a file from anywhere: a panic in the parser is an error.
+pub fn parse_guarded(bytes: &[u8]) -> Result<Asset, String> {
+    std::panic::catch_unwind(|| parse_bytes(bytes))
+        .unwrap_or_else(|_| Err(text::model_damaged().into()))
+}
+
 pub fn load(source: &Source) -> Result<Model, String> {
     load_asset(source).map(|asset| asset.model)
 }
@@ -162,12 +189,31 @@ pub fn load(source: &Source) -> Result<Model, String> {
 pub fn load_asset(source: &Source) -> Result<Asset, String> {
     let bytes = source.read()?;
     // A damaged file can trip an assertion inside the parser.
-    std::panic::catch_unwind(|| parse_bytes(&bytes))
-        .unwrap_or_else(|_| Err(text::model_damaged().into()))
+    parse_guarded(&bytes)
 }
 
 pub fn parse_bytes(bytes: &[u8]) -> Result<Asset, String> {
-    parse(bytes)
+    parse(bytes, &|_| Some(Mat4::IDENTITY))
+}
+
+/// Only the meshes of the nodes whose name starts with `prefix`.
+pub fn load_nodes(source: &Source, prefix: &str) -> Result<Model, String> {
+    load_placed(source, |name| {
+        name.is_some_and(|name| name.starts_with(prefix))
+            .then_some(Mat4::IDENTITY)
+    })
+}
+
+/// Only the meshes of the nodes that `place` gives a matrix for, each moved by it.
+pub fn load_placed(
+    source: &Source,
+    place: impl Fn(Option<&str>) -> Option<Mat4>,
+) -> Result<Model, String> {
+    let bytes = source.read()?;
+    let parsed = std::panic::AssertUnwindSafe(|| parse(&bytes, &place));
+    std::panic::catch_unwind(parsed)
+        .unwrap_or_else(|_| Err(text::model_damaged().into()))
+        .map(|asset| asset.model)
 }
 
 pub fn parse_library_bytes(bytes: &[u8]) -> Result<AnimationLibrary, String> {
@@ -787,6 +833,27 @@ fn parse_library(bytes: &[u8]) -> Result<AnimationLibrary, String> {
     Ok(AnimationLibrary(Arc::new(Skeleton::new(nodes, clips))))
 }
 
+/// Where the left and the right jump unit's nozzle joints are, in the model's frame. `None`
+/// when the file can't be read or lacks one of them.
+pub fn nozzle_joints(source: &Source) -> Option<[Vec3; 2]> {
+    let bytes = source.read().ok()?;
+    check_glb(&bytes).ok()?;
+    let gltf = gltf::Gltf::from_slice(&bytes).ok()?;
+    let nodes = read_nodes(&gltf.document);
+    let locals: Vec<_> = nodes
+        .iter()
+        .map(|n| (n.translation, n.rotation, n.scale))
+        .collect();
+    let mut globals = vec![Mat4::IDENTITY; nodes.len()];
+    let mut seen = vec![0; nodes.len()];
+    let mut joint = |name: &str| {
+        let at = nodes.iter().position(|n| n.name.as_deref() == Some(name))?;
+        let matrix = global(at, &nodes, &locals, &mut globals, &mut seen);
+        Some(matrix.w_axis.truncate()).filter(|place| place.is_finite())
+    };
+    Some([joint("JOINT_nozzlel")?, joint("JOINT_nozzler")?])
+}
+
 /// Every node's parent and rest transform, with its name for matching across skeletons.
 fn read_nodes(doc: &gltf::Document) -> Vec<RigNode> {
     let mut parents = vec![None; doc.nodes().len()];
@@ -944,17 +1011,34 @@ fn lerp(a: [f32; 4], b: [f32; 4], t: f32) -> [f32; 4] {
     out
 }
 
-/// Every image has to say where it is: the glTF crate unwraps that when it loads one.
+/// Every image has to say where it is, within its buffer: the glTF crate unwraps the one and
+/// slices by the other when it loads one.
 fn check_images(doc: &gltf::Document) -> Result<(), String> {
-    let found = doc.as_json().images.iter().all(|image| {
-        image.uri.is_some() || (image.buffer_view.is_some() && image.mime_type.is_some())
-    });
-    found
+    // It reads a buffer view over a URI, and then needs the view's MIME type.
+    let found = doc
+        .as_json()
+        .images
+        .iter()
+        .all(|image| match image.buffer_view {
+            Some(_) => image.mime_type.is_some(),
+            None => image.uri.is_some(),
+        });
+    // `source` itself unwraps a missing URI, so it is only asked for once `found` holds.
+    let within = || {
+        doc.images().all(|image| match image.source() {
+            image::Source::View { view, .. } => view
+                .offset()
+                .checked_add(view.length())
+                .is_some_and(|end| end <= view.buffer().length()),
+            image::Source::Uri { .. } => true,
+        })
+    };
+    (found && within())
         .then_some(())
         .ok_or_else(|| text::model_damaged().into())
 }
 
-fn parse(bytes: &[u8]) -> Result<Asset, String> {
+fn parse(bytes: &[u8], place: &dyn Fn(Option<&str>) -> Option<Mat4>) -> Result<Asset, String> {
     if bytes.len() as u64 > MAX_MODEL_BYTES {
         return Err(text::model_too_large().into());
     }
@@ -975,15 +1059,23 @@ fn parse(bytes: &[u8]) -> Result<Asset, String> {
         .default_scene()
         .or_else(|| doc.scenes().next())
         .ok_or(text::model_no_scene())?;
-    let mut queue: Vec<_> = scene.nodes().map(|n| (n, Mat4::IDENTITY)).collect();
+    let mut queue: Vec<_> = scene.nodes().map(|n| (n, Mat4::IDENTITY, None)).collect();
     let mut shown = Vec::new();
-    while let Some((node, parent)) = queue.pop() {
+    let mut missiles = vec![None; doc.nodes().len()];
+    while let Some((node, parent, above)) = queue.pop() {
         if globals[node.index()].is_some() {
             continue;
         }
         let global = parent * Mat4::from_cols_array_2d(&node.transform().matrix());
         globals[node.index()] = Some(global);
-        queue.extend(node.children().map(|c| (c, global)));
+        let missile = above.or_else(|| {
+            missile_number(node.name()).map(|number| Missile {
+                number,
+                place: global.w_axis.truncate().to_array(),
+            })
+        });
+        missiles[node.index()] = missile;
+        queue.extend(node.children().map(|c| (c, global, missile)));
         shown.push(node);
     }
     shown.sort_by_key(|n| n.index());
@@ -1010,7 +1102,10 @@ fn parse(bytes: &[u8]) -> Result<Asset, String> {
     let mut used = vec![None; images.len()];
     for node in shown {
         let Some(mesh) = node.mesh() else { continue };
-        let global = globals[node.index()].unwrap_or(Mat4::IDENTITY);
+        let Some(placed) = place(node.name()) else {
+            continue;
+        };
+        let global = placed * globals[node.index()].unwrap_or(Mat4::IDENTITY);
         if let Some(skin) = node.skin() {
             skin_ids.insert(skin.index());
         }
@@ -1136,6 +1231,9 @@ fn parse(bytes: &[u8]) -> Result<Asset, String> {
                     AlphaMode::Mask => material.alpha_cutoff().unwrap_or(0.5),
                     AlphaMode::Blend => 0.5,
                 },
+                double_sided: material.double_sided(),
+                mirrored: global.determinant() < 0.0,
+                missile: missiles[node.index()],
             });
             if has_rig {
                 rig_primitives.push(RigPrimitive {
@@ -1866,18 +1964,6 @@ mod tests {
     }
 
     #[test]
-    fn a_glb_with_an_image_that_points_nowhere_is_rejected() {
-        // Fuzz crash: the glTF crate unwraps the source of an image when it loads it.
-        for image in ["{}", r#"{"bufferView":0}"#] {
-            let json = format!(
-                r#"{{"asset":{{"version":"2.0"}},"buffers":[{{"byteLength":4,"uri":"data:application/octet-stream;base64,AAAAAA=="}}],
-                "bufferViews":[{{"buffer":0,"byteLength":4}}],"images":[{image}]}}"#
-            );
-            assert!(parse_bytes(&glb_from_json(&json)).is_err(), "{image}");
-        }
-    }
-
-    #[test]
     fn a_glb_with_a_bad_header_length_is_rejected() {
         // Minimized fuzz crash: a header length under 12 made the glTF crate subtract overflow.
         let bytes = b"glTFg\0\0\0\0\0\0\0";
@@ -1900,6 +1986,36 @@ mod tests {
         out.extend(b"JSON");
         out.extend(json);
         out
+    }
+
+    #[test]
+    fn a_glb_with_an_image_past_the_end_of_its_buffer_is_rejected() {
+        let mut bytes = glb_with_image(&huge_png());
+        // Push the image's view, the last one, past the end.
+        let json_len = u32::from_le_bytes(bytes[12..16].try_into().unwrap()) as usize;
+        let json = std::str::from_utf8(&bytes[20..20 + json_len]).unwrap();
+        let at = 20 + json.rfind("\"byteOffset\":").expect("a view") + 13;
+        bytes[at] = b'9';
+        assert_eq!(
+            parse_bytes(&bytes).err().as_deref(),
+            Some(text::model_damaged())
+        );
+    }
+
+    #[test]
+    fn a_glb_with_an_image_that_points_nowhere_is_rejected() {
+        // Fuzz crash: the glTF crate unwraps the source of an image when it loads it.
+        for image in [
+            "{}",
+            r#"{"bufferView":0}"#,
+            r#"{"bufferView":0,"uri":"data:image/png;base64,AAAA"}"#,
+        ] {
+            let json = format!(
+                r#"{{"asset":{{"version":"2.0"}},"buffers":[{{"byteLength":4,"uri":"data:application/octet-stream;base64,AAAAAA=="}}],
+                "bufferViews":[{{"buffer":0,"byteLength":4}}],"images":[{image}]}}"#
+            );
+            assert!(parse_bytes(&glb_from_json(&json)).is_err(), "{image}");
+        }
     }
 
     #[test]

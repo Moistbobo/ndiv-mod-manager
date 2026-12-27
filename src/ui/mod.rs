@@ -7,13 +7,16 @@ mod editor;
 pub mod fonts;
 pub mod icon;
 mod model_window;
+mod multiplayer;
 mod pilot_pane;
+mod pilot_style;
 mod pilots;
 mod player;
 mod portrait;
 mod preview;
 mod profiles;
 mod rows;
+mod scripts;
 mod selection;
 mod sheet_queue;
 pub mod theme;
@@ -30,7 +33,7 @@ use ndiv_mod_manager::config::{LanguageChoice, ThemeChoice};
 use ndiv_mod_manager::conflict::{self, Conflict, ConflictKind};
 use ndiv_mod_manager::deploy;
 use ndiv_mod_manager::dropbox::{FileKind, FileState};
-use ndiv_mod_manager::equipment::ItemRef;
+use ndiv_mod_manager::equipment::{ItemRef, Side};
 use ndiv_mod_manager::game;
 use ndiv_mod_manager::game::MusicPlace;
 use ndiv_mod_manager::link::LinkKind;
@@ -39,9 +42,11 @@ use ndiv_mod_manager::text;
 
 use crate::{App, ProfileDialog, Tab, UNLOCK_PRESSES};
 pub use editor::EditorPane;
+pub(crate) use editor::Turn;
 pub use model_window::ModelWindow;
+pub use multiplayer::MultiplayerPane;
 pub use pilot_pane::PilotPane;
-pub use player::Player;
+pub use player::{Player, Source as SoundSource};
 pub use selection::Selection;
 pub use sheet_queue::SheetQueue;
 use theme::Palette;
@@ -66,6 +71,9 @@ pub enum Action {
     ConfirmProfile,
     CancelProfile,
     ShowTab(Tab),
+    /// The Multiplayer page's list, as text.
+    /// Text for the clipboard, and the message that says it was copied.
+    CopyText(String, &'static str),
     Refresh,
     PickGameDir,
     PickModsSource,
@@ -83,16 +91,45 @@ pub enum Action {
     UseVersion(String, String),
     SelectPilot(String),
     SelectItem(ItemRef),
+    /// Add a patch of the game file to the mod with this id.
+    AddPatch(String, String),
+    /// Adds a research tree to the mod.
+    AddResearch(String),
+    AskNewMod,
+    /// The new mod dialog's Create button.
+    ConfirmNewMod,
+    CancelNewMod,
+    /// Open the dialog that replaces a game texture or sound in the mod with this id.
+    AskReplace(String),
+    /// The dialog's Choose file button.
+    PickReplacement,
+    CancelReplace,
+    /// The mod editor's page of the mod's replaced textures and sounds.
+    ShowReplacements(String),
+    /// Play a replacement: mod id, path in the mod.
+    PlayReplacement(String, String),
     /// Open or close the window that shows the selected item's model.
     ShowModel(bool),
     /// Open the model preview with the alternate fire point tool active.
     AdjustCannonPoint,
+    AdjustPylon,
+    /// Open the model preview with a shoulder's rack mount on the F-4's body.
+    AdjustRackMount(Side),
+    /// Places the F-4's extra arm of a side in the 3D view.
+    AdjustArm(Side),
+    /// Opens the machine's model with the arrows on one jump unit's exhaust.
+    AdjustNozzle(Side),
     /// Open the mod with this id in the mod editor.
     EditMod(String),
     /// The selected item in the mod editor.
     SaveItem,
     /// Browse for the selected gun's "fire" or "reload" sound.
     PickSound(&'static str),
+    PickModel(ndiv_mod_manager::equipment::ModelSlot),
+    TurnModel(
+        ndiv_mod_manager::equipment::ModelSlot,
+        ndiv_mod_manager::tscn::Nose,
+    ),
     /// Play the selected gun's "fire" or "reload" sound.
     PlaySound(&'static str),
     StopSound,
@@ -109,8 +146,8 @@ pub enum Action {
     CancelConfirm,
     RestoreItem,
     OverwriteDefaults,
-    SaveBackground,
-    RevertBackground,
+    SavePilot,
+    RevertPilot,
     /// Open the contact sheet window and queue this pilot's sheet so it can be previewed.
     ContactSheet(String),
     /// Open the contact sheet window and queue this Mod Editor item's sheet.
@@ -137,8 +174,13 @@ pub enum Action {
     SetTheme(ThemeChoice),
     SetLanguage(LanguageChoice),
     DismissErrors,
-    /// The next wording on the external-install notice, or its acknowledgement at the last one.
-    ExternalInstallNext,
+    /// The box of an `override.cfg` script, by entry name.
+    ToggleScript(String),
+    /// The CHANGED badge of a script.
+    ReallowScript(String),
+    /// The answers to the dialog that lets a script run.
+    ConfirmScript,
+    CancelScript,
     OpenSettings,
     CloseSettings,
     /// A press on the version text in the settings, which counts towards the Mod Editor.
@@ -183,7 +225,12 @@ pub fn draw(app: &mut App, root: &mut egui::Ui) -> Vec<Action> {
     if app.pending_launch {
         launch_warning(root, &mut actions);
     }
+    if let Some(asked) = &app.pending_script {
+        scripts::dialog(asked, root, &mut actions);
+    }
     profiles::dialog(app, root, &mut actions);
+    editor::new_mod_dialog(app, root, &mut actions);
+    editor::replace::dialog(app, root, &mut actions);
     status_bar(app, root);
     let page = egui::Frame::new().fill(root.visuals().panel_fill);
     match app.tab {
@@ -195,7 +242,7 @@ pub fn draw(app: &mut App, root: &mut egui::Ui) -> Vec<Action> {
                 .default_size(420.0)
                 .size_range(280.0..=widest)
                 .frame(page)
-                .show(root, |ui| side_pane(app, ui));
+                .show(root, |ui| side_pane(app, ui, &mut actions));
         }
         Tab::Pilots => {
             let widest = (root.available_width() - PILOT_LIST_MIN_W).max(320.0);
@@ -216,7 +263,7 @@ pub fn draw(app: &mut App, root: &mut egui::Ui) -> Vec<Action> {
                 .show(root, |ui| editor::list(app, ui, &mut actions));
         }
         // The list has nothing to put beside it.
-        Tab::UserFiles => {}
+        Tab::UserFiles | Tab::Multiplayer => {}
     }
     egui::CentralPanel::default()
         .frame(page)
@@ -225,6 +272,7 @@ pub fn draw(app: &mut App, root: &mut egui::Ui) -> Vec<Action> {
             Tab::Pilots => pilots::page(app, ui, &mut actions),
             Tab::Editor => editor::page(app, ui, &mut actions),
             Tab::UserFiles => dropbox::page(app, ui, &mut actions),
+            Tab::Multiplayer => multiplayer::page(app, ui, &mut actions),
         });
     if app.tab == Tab::Editor {
         model_window::show(app, root, &mut actions);
@@ -298,7 +346,11 @@ fn top_bar(app: &App, root: &mut egui::Ui, actions: &mut Vec<Action>) {
                     (Tab::Pilots, text::tab_pilots(on, app.pilot_list.len())),
                     (Tab::UserFiles, text::tab_user_files(files_on, files_total)),
                 ];
-                for (tab, label) in tabs.into_iter().chain(editor) {
+                let multiplayer = app
+                    .mp_reference
+                    .is_some()
+                    .then(|| (Tab::Multiplayer, text::tab_multiplayer().to_owned()));
+                for (tab, label) in tabs.into_iter().chain(multiplayer).chain(editor) {
                     if ui.selectable_label(app.tab == tab, label).clicked() {
                         actions.push(Action::ShowTab(tab));
                     }
@@ -682,7 +734,7 @@ fn delete_dialog(app: &App, root: &egui::Ui, actions: &mut Vec<Action>) {
         .inner_margin(egui::Margin::same(18));
     let title = match (pending.items.as_slice(), pending.tab) {
         ([one], _) => text::delete_one(&one.name),
-        (many, Tab::Mods | Tab::Editor) => text::delete_mods_q(many.len()),
+        (many, Tab::Mods | Tab::Editor | Tab::Multiplayer) => text::delete_mods_q(many.len()),
         (many, Tab::Pilots) => text::delete_pilots_q(many.len()),
         (many, Tab::UserFiles) if pending.file_kind == Some(FileKind::Music) => {
             text::delete_music_q(many.len())
@@ -1231,48 +1283,10 @@ fn paint_added(
     }
 }
 
-/// A caution for mods installed through `override.cfg`. It does not name or blame a mod, and it
-/// never offers to remove anything from the game folder.
-fn external_install_notice(app: &App, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
-    let pal = Palette::of(ui);
-    let label = match app.external_install_step {
-        0 => text::external_install_understood(),
-        1 => text::external_install_really(),
-        2 => text::external_install_truly(),
-        _ => text::external_install_ok(),
-    };
-    egui::Frame::new()
-        .fill(pal.warn.gamma_multiply(0.10))
-        .stroke(Stroke::new(1.0, pal.warn.gamma_multiply(0.55)))
-        .corner_radius(4)
-        .inner_margin(egui::Margin::symmetric(12, 9))
-        .show(ui, |ui| {
-            ui.set_width(ui.available_width());
-            ui.horizontal(|ui| {
-                ui.spacing_mut().item_spacing.x = 14.0;
-                ui.label(text::external_install_notice());
-                ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                    let button = egui::Button::new(RichText::new(label).color(pal.warn))
-                        .fill(pal.warn.gamma_multiply(0.08))
-                        .stroke(Stroke::new(1.0, pal.warn.gamma_multiply(0.45)))
-                        .min_size(vec2(104.0, 24.0));
-                    if ui.add(button).clicked() {
-                        actions.push(Action::ExternalInstallNext);
-                    }
-                });
-            });
-        });
-}
-
 fn mod_list(app: &mut App, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
     let pal = Palette::of(ui);
     ui.spacing_mut().item_spacing.y = 0.0;
 
-    if app.external_install_notice {
-        egui::Frame::new()
-            .inner_margin(egui::Margin::symmetric(10, 8))
-            .show(ui, |ui| external_install_notice(app, ui, actions));
-    }
     conflicts::warning(app, ui, actions);
 
     egui::Frame::new()
@@ -1682,7 +1696,7 @@ fn link_badge(pal: &Palette, kind: LinkKind) -> (&'static str, egui::Color32) {
     }
 }
 
-fn side_pane(app: &App, ui: &mut egui::Ui) {
+fn side_pane(app: &App, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
     let pal = Palette::of(ui);
     ui.spacing_mut().item_spacing.y = 0.0;
     // Separate the pane from the list.
@@ -1693,6 +1707,7 @@ fn side_pane(app: &App, ui: &mut egui::Ui) {
     egui::ScrollArea::vertical()
         .auto_shrink(false)
         .show(ui, |ui| {
+            scripts::section(app, ui, actions);
             let linked: std::collections::BTreeSet<&str> = app
                 .deployed
                 .iter()

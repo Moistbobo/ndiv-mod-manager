@@ -8,10 +8,18 @@ use ndiv_mod_manager::text;
 use rodio::buffer::SamplesBuffer;
 use rodio::{DeviceSinkBuilder, MixerDeviceSink};
 
+/// What a sound was started from.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Source {
+    /// A sound row of an item's page.
+    Row { item: ItemRef, key: &'static str },
+    /// A file that replaces one of the game's sounds.
+    File { mod_id: String, rel: String },
+}
+
 struct Playing {
-    item: ItemRef,
-    key: &'static str,
-    /// The sound the row named when it started.
+    source: Source,
+    /// The sound the source named when it started.
     name: String,
     player: rodio::Player,
 }
@@ -23,13 +31,7 @@ pub struct Player {
 }
 
 impl Player {
-    pub fn play(
-        &mut self,
-        item: ItemRef,
-        key: &'static str,
-        name: String,
-        pcm: Pcm,
-    ) -> Result<(), String> {
+    pub fn play(&mut self, source: Source, name: String, pcm: Pcm) -> Result<(), String> {
         self.stop();
         let (Some(channels), Some(rate)) = (NonZero::new(pcm.channels), NonZero::new(pcm.rate))
         else {
@@ -43,8 +45,7 @@ impl Player {
         let player = rodio::Player::connect_new(device.mixer());
         player.append(SamplesBuffer::new(channels, rate, pcm.samples));
         let playing = Playing {
-            item,
-            key,
+            source,
             name,
             player,
         };
@@ -58,20 +59,27 @@ impl Player {
 
     /// The row of `item` that is playing.
     pub fn playing(&self, item: &ItemRef) -> Option<&'static str> {
-        let (playing, _) = self.now.as_ref()?;
-        (playing.item == *item).then_some(playing.key)
+        match &self.now.as_ref()?.0.source {
+            Source::Row { item: playing, key } if playing == item => Some(key),
+            _ => None,
+        }
     }
 
-    /// Stops a sound that has ended, or whose row no longer shows it. `named` gives the item on
-    /// screen and the sound its row names. Returns whether a sound is still playing.
-    pub fn update<'a>(
-        &mut self,
-        named: impl FnOnce(&str) -> Option<(&'a ItemRef, &'a str)>,
-    ) -> bool {
+    /// The replacement file of the mod that is playing.
+    pub fn playing_file(&self, mod_id: &str) -> Option<&str> {
+        match &self.now.as_ref()?.0.source {
+            Source::File { mod_id: id, rel } if id == mod_id => Some(rel),
+            _ => None,
+        }
+    }
+
+    /// Stops a sound that has ended, or that is no longer on screen. `named` gives the sound a
+    /// source on screen names now. Returns whether a sound is still playing.
+    pub fn update<'a>(&mut self, named: impl FnOnce(&Source) -> Option<&'a str>) -> bool {
         let Some((playing, _)) = &self.now else {
             return false;
         };
-        let shown = named(playing.key) == Some((&playing.item, playing.name.as_str()));
+        let shown = named(&playing.source) == Some(playing.name.as_str());
         if playing.player.empty() || !shown {
             self.stop();
         }

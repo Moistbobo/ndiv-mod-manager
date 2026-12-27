@@ -149,6 +149,389 @@ macro_rules! filled {
 }
 
 fixed! {
+    // The Multiplayer page.
+    tab_multiplayer: "Multiplayer", "联机", "連線遊玩", "マルチプレイ", "멀티플레이",
+        "Multijugador", "Мультиплеер", "Multijogador", "Πολλοί παίκτες",
+        "Mehrspieler", "Multijoueur", "Multijoueur", "Gra wieloosobowa", "Мережева гра";
+    mp_nothing: "Your enabled mods are all your own. You can join an unmodded host.", "已启用的模组都只影响你自己。可以加入未装模组的主机。", "已啟用的模組都只影響你自己。可以加入未裝模組的主機。", "有効なMODはすべて自分だけのものです。MODなしのホストに参加できます。", "켜진 모드는 모두 나에게만 적용됩니다. 모드가 없는 호스트에 참가할 수 있습니다.",
+        "Los mods que tienes activos solo te afectan a ti. Puedes unirte a un anfitrión sin mods.", "Все включённые моды влияют только на вас. Можно подключаться к хосту без модов.", "Seus mods ativados afetam só você. Você pode entrar em um host sem mods.", "Τα ενεργά mod σας αφορούν μόνο εσάς. Μπορείτε να συνδεθείτε σε host χωρίς mod.",
+        "Deine aktivierten Mods betreffen nur dich. Du kannst einem Host ohne Mods beitreten.", "Vos mods activés ne concernent que vous. Vous pouvez rejoindre un hôte sans mods.", "Vos mods activés ne concernent que vous. Vous pouvez rejoindre un hôte sans mods.", "Twoje włączone mody dotyczą tylko ciebie. Możesz dołączyć do hosta bez modów.", "Увімкнені моди стосуються лише вас. Можна приєднатися до хоста без модів.";
+    mp_rule: "Everyone in a game needs the same data. Textures, clothing, research trees and replaced sounds are your own.", "同一局的所有人需要相同的数据。贴图、服装、研究树和替换的声音只影响自己。", "同一局的所有人需要相同的資料。貼圖、服裝、研究樹和替換的聲音只影響自己。", "同じゲームの全員に同じデータが必要です。テクスチャ、服装、研究ツリー、差し替えた音は自分だけのものです。", "같은 게임의 모두에게 같은 데이터가 필요합니다. 텍스처, 의상, 연구 트리, 교체한 소리는 나에게만 적용됩니다.",
+        "Todos en la partida necesitan los mismos datos. Las texturas, la ropa, los árboles de investigación y los sonidos reemplazados son solo tuyos.", "Всем в игре нужны одинаковые данные. Текстуры, одежда, деревья исследований и заменённые звуки — только ваши.", "Todos na partida precisam dos mesmos dados. Texturas, roupas, árvores de pesquisa e sons substituídos são só seus.", "Όλοι στο παιχνίδι χρειάζονται τα ίδια δεδομένα. Οι υφές, τα ρούχα, τα δέντρα έρευνας και οι αντικατεστημένοι ήχοι αφορούν μόνο εσάς.",
+        "Alle in einem Spiel brauchen dieselben Daten. Texturen, Kleidung, Forschungsbäume und ersetzte Sounds betreffen nur dich.", "Tous les joueurs d'une partie ont besoin des mêmes données. Les textures, les vêtements, les arbres de recherche et les sons remplacés ne concernent que vous.", "Tous les joueurs d'une partie ont besoin des mêmes données. Les textures, les vêtements, les arbres de recherche et les sons remplacés ne concernent que vous.", "Wszyscy w grze potrzebują tych samych danych. Tekstury, ubrania, drzewa badań i podmienione dźwięki są tylko twoje.", "Усім у грі потрібні однакові дані. Текстури, одяг, дерева досліджень і замінені звуки — лише ваші.";
+    mp_compare_hint: "Ask the host to copy the list again after changing mods.", "主机更换模组后请让对方重新复制列表。", "主機更換模組後請讓對方重新複製清單。", "ホストがMODを変えたら、もう一度コピーしてもらってください。", "호스트가 모드를 바꾸면 목록을 다시 복사해 달라고 하세요.",
+        "Pide al anfitrión que vuelva a copiar la lista después de cambiar mods.", "Попросите хоста снова скопировать список после изменения модов.", "Peça ao host para copiar a lista de novo depois de mudar os mods.", "Ζητήστε από τον host να αντιγράψει ξανά τη λίστα μετά από αλλαγές στα mod.",
+        "Bitte den Host, die Liste nach Mod-Änderungen erneut zu kopieren.", "Demandez à l'hôte de recopier la liste après avoir changé de mods.", "Demandez à l'hôte de recopier la liste après avoir changé de mods.", "Po zmianie modów poproś hosta o ponowne skopiowanie listy.", "Після зміни модів попросіть хоста скопіювати список ще раз.";
+    mp_copy: "Copy my list", "复制我的列表", "複製我的清單", "自分のリストをコピー", "내 목록 복사",
+        "Copiar mi lista", "Копировать мой список", "Copiar minha lista", "Αντιγραφή της λίστας μου",
+        "Meine Liste kopieren", "Copier ma liste", "Copier ma liste", "Kopiuj moją listę", "Копіювати мій список";
+    mp_copied: "Copied your multiplayer list.", "已复制联机列表。", "已複製連線清單。", "マルチプレイ用リストをコピーしました。", "멀티플레이 목록을 복사했습니다.",
+        "Se copió tu lista de multijugador.", "Ваш список для мультиплеера скопирован.", "Sua lista de multijogador foi copiada.", "Η λίστα πολλών παικτών αντιγράφηκε.",
+        "Deine Mehrspieler-Liste wurde kopiert.", "Votre liste multijoueur a été copiée.", "Votre liste multijoueur a été copiée.", "Skopiowano twoją listę do gry wieloosobowej.", "Ваш список для мережевої гри скопійовано.";
+    mp_compare: "Compare with a pasted list", "与粘贴的列表比较", "與貼上的清單比較", "貼り付けたリストと比較", "붙여넣은 목록과 비교",
+        "Comparar con una lista pegada", "Сравнить со вставленным списком", "Comparar com uma lista colada", "Σύγκριση με επικολλημένη λίστα",
+        "Mit eingefügter Liste vergleichen", "Comparer avec une liste collée", "Comparer avec une liste collée", "Porównaj z wklejoną listą", "Порівняти зі вставленим списком";
+    mp_stop: "Stop comparing", "停止比较", "停止比較", "比較をやめる", "비교 끝내기",
+        "Dejar de comparar", "Прекратить сравнение", "Parar de comparar", "Διακοπή σύγκρισης",
+        "Vergleich beenden", "Arrêter la comparaison", "Arrêter la comparaison", "Zakończ porównywanie", "Припинити порівняння";
+    mp_paste_here: "Paste the other player's list here", "在此粘贴对方的列表", "在此貼上對方的清單", "相手のリストをここに貼り付け", "상대의 목록을 여기에 붙여넣으세요",
+        "Pega aquí la lista del otro jugador", "Вставьте сюда список другого игрока", "Cole aqui a lista do outro jogador", "Επικολλήστε εδώ τη λίστα του άλλου παίκτη",
+        "Liste des anderen Spielers hier einfügen", "Collez ici la liste de l'autre joueur", "Collez ici la liste de l'autre joueur", "Wklej tutaj listę drugiego gracza", "Вставте сюди список іншого гравця";
+    mp_not_a_list: "That is not a whole mod list. Ask the other player to use Copy my list.", "这不是完整的模组列表。请让对方使用“复制我的列表”。", "這不是完整的模組清單。請讓對方使用「複製我的清單」。", "完全なMODリストではありません。相手に「自分のリストをコピー」を使ってもらってください。", "온전한 모드 목록이 아닙니다. 상대에게 \"내 목록 복사\"를 사용해 달라고 하세요.",
+        "Eso no es una lista de mods completa. Pide al otro jugador que use Copiar mi lista.", "Это не полный список модов. Попросите другого игрока нажать «Копировать мой список».", "Isso não é uma lista de mods completa. Peça ao outro jogador para usar Copiar minha lista.", "Αυτή δεν είναι ολόκληρη λίστα mod. Ζητήστε από τον άλλο παίκτη να χρησιμοποιήσει το «Αντιγραφή της λίστας μου».",
+        "Das ist keine vollständige Mod-Liste. Bitte den anderen Spieler, „Meine Liste kopieren“ zu verwenden.", "Ce n'est pas une liste de mods complète. Demandez à l'autre joueur d'utiliser Copier ma liste.", "Ce n'est pas une liste de mods complète. Demandez à l'autre joueur d'utiliser Copier ma liste.", "To nie jest pełna lista modów. Poproś drugiego gracza o użycie „Kopiuj moją listę”.", "Це не повний список модів. Попросіть іншого гравця скористатися «Копіювати мій список».";
+    mp_running: "The game is running. Restart it to apply your changes.", "游戏正在运行。重启游戏后更改才会生效。", "遊戲執行中。重新啟動遊戲後變更才會生效。", "ゲームが実行中です。変更を反映するには再起動してください。", "게임이 실행 중입니다. 변경을 적용하려면 다시 시작하세요.",
+        "El juego está en marcha. Reinícialo para aplicar los cambios.", "Игра запущена. Перезапустите её, чтобы применить изменения.", "O jogo está aberto. Reinicie-o para aplicar as alterações.", "Το παιχνίδι εκτελείται. Επανεκκινήστε το για να εφαρμοστούν οι αλλαγές.",
+        "Das Spiel läuft. Starte es neu, um deine Änderungen anzuwenden.", "Le jeu est en cours. Redémarrez-le pour appliquer vos changements.", "Le jeu est en cours. Redémarrez-le pour appliquer vos changements.", "Gra jest uruchomiona. Uruchom ją ponownie, aby zastosować zmiany.", "Гра запущена. Перезапустіть її, щоб застосувати зміни.";
+    mp_tick_hint: "A mod you have never used also needs ticking in the game's MODS menu, then a game restart.", "从未用过的模组还需要在游戏的 MODS 菜单中勾选，然后重启游戏。", "從未用過的模組還需要在遊戲的 MODS 選單中勾選，然後重新啟動遊戲。", "初めて使うMODは、ゲームのMODSメニューでもチェックを入れてから再起動してください。", "처음 쓰는 모드는 게임의 MODS 메뉴에서도 체크한 뒤 게임을 다시 시작해야 합니다.",
+        "Un mod que nunca has usado también hay que marcarlo en el menú MODS del juego y reiniciar el juego.", "Мод, который вы ещё не использовали, нужно также отметить в меню MODS в игре и перезапустить игру.", "Um mod que você nunca usou também precisa ser marcado no menu MODS do jogo, e o jogo reiniciado.", "Ένα mod που δεν έχετε χρησιμοποιήσει ποτέ πρέπει να επιλεγεί και στο μενού MODS του παιχνιδιού και να γίνει επανεκκίνηση.",
+        "Ein noch nie genutzter Mod muss auch im MODS-Menü des Spiels angehakt und das Spiel neu gestartet werden.", "Un mod jamais utilisé doit aussi être coché dans le menu MODS du jeu, puis le jeu redémarré.", "Un mod jamais utilisé doit aussi être coché dans le menu MODS du jeu, puis le jeu redémarré.", "Mod, którego nigdy nie używałeś, trzeba też zaznaczyć w menu MODS w grze, a potem uruchomić grę ponownie.", "Мод, яким ви ще не користувалися, треба також позначити в меню MODS у грі й перезапустити гру.";
+    mp_actions: "Recommended Actions", "建议操作", "建議操作", "推奨される対応", "권장 조치",
+        "Acciones recomendadas", "Рекомендуемые действия", "Ações recomendadas", "Προτεινόμενες ενέργειες",
+        "Empfohlene Schritte", "Actions recommandées", "Actions recommandées", "Zalecane działania", "Рекомендовані дії";
+    mp_copy_actions: "Copy actions", "复制操作", "複製操作", "対応をコピー", "조치 복사",
+        "Copiar acciones", "Копировать действия", "Copiar ações", "Αντιγραφή ενεργειών",
+        "Schritte kopieren", "Copier les actions", "Copier les actions", "Kopiuj działania", "Копіювати дії";
+    mp_actions_copied: "Copied the recommended actions.", "已复制建议操作。", "已複製建議操作。", "推奨される対応をコピーしました。", "권장 조치를 복사했습니다.",
+        "Se copiaron las acciones recomendadas.", "Рекомендуемые действия скопированы.", "Ações recomendadas copiadas.", "Οι προτεινόμενες ενέργειες αντιγράφηκαν.",
+        "Empfohlene Schritte wurden kopiert.", "Les actions recommandées ont été copiées.", "Les actions recommandées ont été copiées.", "Skopiowano zalecane działania.", "Рекомендовані дії скопійовано.";
+    mp_no_guarantee: "Following these actions does not guarantee that you can connect. The game has the final say.", "按照这些操作处理并不保证能够联机，最终由游戏决定。", "依照這些操作處理並不保證能夠連線，最終由遊戲決定。", "この対応を行っても接続できるとは限りません。最終的にはゲームが判断します。", "이 조치를 따라도 접속이 보장되지는 않습니다. 최종 판단은 게임이 합니다.",
+        "Seguir estas acciones no garantiza que puedas conectarte. El juego tiene la última palabra.", "Выполнение этих действий не гарантирует подключение. Последнее слово за игрой.", "Seguir estas ações não garante que você consiga se conectar. A palavra final é do jogo.", "Η εκτέλεση αυτών των ενεργειών δεν εγγυάται ότι θα συνδεθείτε. Τον τελευταίο λόγο έχει το παιχνίδι.",
+        "Diese Schritte garantieren nicht, dass du dich verbinden kannst. Das letzte Wort hat das Spiel.", "Suivre ces actions ne garantit pas la connexion. Le jeu a le dernier mot.", "Suivre ces actions ne garantit pas la connexion. Le jeu a le dernier mot.", "Wykonanie tych działań nie gwarantuje połączenia. Ostatnie słowo należy do gry.", "Виконання цих дій не гарантує, що ви зможете під'єднатися. Останнє слово за грою.";
+    mp_name: "Name", "名称", "名稱", "名前", "이름",
+        "Nombre", "Название", "Nome", "Όνομα",
+        "Name", "Nom", "Nom", "Nazwa", "Назва";
+    mp_version: "Version", "版本", "版本", "バージョン", "버전",
+        "Versión", "Версия", "Versão", "Έκδοση",
+        "Version", "Version", "Version", "Wersja", "Версія";
+    mp_code: "Code", "校验码", "校驗碼", "コード", "코드",
+        "Código", "Код", "Código", "Κωδικός",
+        "Code", "Code", "Code", "Kod", "Код";
+    mp_files: "Files that count", "需要一致的文件", "需要一致的檔案", "一致が必要なファイル", "일치해야 하는 파일",
+        "Archivos que cuentan", "Учитываемые файлы", "Arquivos que contam", "Αρχεία που μετράνε",
+        "Relevante Dateien", "Fichiers qui comptent", "Fichiers qui comptent", "Pliki, które się liczą", "Файли, що враховуються";
+    mp_yours: "Yours", "你的", "你的", "自分", "내 것",
+        "Tuyo", "У вас", "Seu", "Δικό σας",
+        "Deins", "Le vôtre", "Le vôtre", "Twoje", "У вас";
+    mp_theirs: "Theirs", "对方的", "對方的", "相手", "상대 것",
+        "Suyo", "У другого", "Dele", "Του άλλου",
+        "Des anderen", "Le sien", "Le sien", "Jego", "В іншого";
+    mp_difference: "Difference", "差异", "差異", "違い", "차이",
+        "Diferencia", "Различие", "Diferença", "Διαφορά",
+        "Unterschied", "Différence", "Différence", "Różnica", "Відмінність";
+    mp_to_do: "What to do", "处理方法", "處理方法", "対処", "할 일",
+        "Qué hacer", "Что делать", "O que fazer", "Τι να κάνετε",
+        "Was zu tun ist", "Que faire", "Que faire", "Co zrobić", "Що робити";
+    mp_same: "SAME", "相同", "相同", "同じ", "같음",
+        "IGUAL", "СОВПАДАЕТ", "IGUAL", "ΙΔΙΟ",
+        "GLEICH", "IDENTIQUE", "IDENTIQUE", "TAKI SAM", "ЗБІГАЄТЬСЯ";
+    mp_mismatch: "DOESN'T MATCH", "不一致", "不一致", "不一致", "불일치",
+        "NO COINCIDE", "НЕ СОВПАДАЕТ", "NÃO CONFERE", "ΔΕΝ ΤΑΙΡΙΑΖΕΙ",
+        "ABWEICHEND", "DIFFÉRENT", "DIFFÉRENT", "NIE PASUJE", "НЕ ЗБІГАЄТЬСЯ";
+    mp_get_file: "get it from them, drop it here", "向对方获取并拖到这里", "向對方取得並拖到這裡", "相手から入手してここにドロップ", "상대에게 받아 여기에 끌어 놓기",
+        "pídeselo y suéltalo aquí", "возьмите у него и перетащите сюда", "peça a ele e solte aqui", "πάρτε το από τον άλλο και αφήστε το εδώ",
+        "beim anderen holen und hier ablegen", "obtenez-le de lui et déposez-le ici", "obtenez-le de lui et déposez-le ici", "weź od niego i upuść tutaj", "візьміть у нього й перетягніть сюди";
+    mp_get_their_copy: "get their copy", "获取对方的文件", "取得對方的檔案", "相手のファイルを入手", "상대의 파일 받기",
+        "consigue su copia", "возьмите его копию", "pegue a cópia dele", "πάρτε το δικό του αντίγραφο",
+        "seine Kopie holen", "prenez sa copie", "prenez sa copie", "weź jego kopię", "візьміть його копію";
+    mp_tick_it: "tick it on the Mods tab", "在模组页勾选", "在模組分頁勾選", "MODタブでチェックを入れる", "모드 탭에서 체크",
+        "márcalo en la pestaña Mods", "отметьте его на вкладке «Моды»", "marque na aba Mods", "επιλέξτε το στην καρτέλα Mod",
+        "im Tab Mods anhaken", "cochez-le dans l'onglet Mods", "cochez-le dans l'onglet Mods", "zaznacz go na karcie Mody", "позначте його на вкладці «Моди»";
+    mp_send_or_untick: "send it to them, or untick it", "发给对方，或取消勾选", "傳給對方，或取消勾選", "相手に送るか、チェックを外す", "상대에게 보내거나 체크 해제",
+        "envíaselo o desmárcalo", "отправьте ему или снимите отметку", "envie a ele ou desmarque", "στείλτε το στον άλλο ή αποεπιλέξτε το",
+        "dem anderen schicken oder abwählen", "envoyez-le-lui ou décochez-le", "envoyez-le-lui ou décochez-le", "wyślij mu lub odznacz", "надішліть йому або зніміть позначку";
+    mp_see_warnings: "see the warnings above", "见上方警告", "見上方警告", "上の警告を参照", "위의 경고 확인",
+        "mira las advertencias de arriba", "см. предупреждения выше", "veja os avisos acima", "δείτε τις προειδοποιήσεις πιο πάνω",
+        "siehe Warnungen oben", "voir les avertissements ci-dessus", "voir les avertissements ci-dessus", "zobacz ostrzeżenia powyżej", "див. попередження вище";
+    mp_not_installed: "not installed", "未安装", "未安裝", "未導入", "설치 안 됨",
+        "no instalado", "не установлен", "não instalado", "δεν είναι εγκατεστημένο",
+        "nicht installiert", "non installé", "non installé", "niezainstalowany", "не встановлено";
+    mp_not_listed: "not listed", "不在列表中", "不在清單中", "リストにない", "목록에 없음",
+        "no está en la lista", "нет в списке", "não listado", "δεν είναι στη λίστα",
+        "nicht aufgeführt", "absent de la liste", "absent de la liste", "brak na liście", "немає в списку";
+    // The override.cfg scripts in the side pane.
+    script_mods: "SCRIPT MODS", "脚本模组", "指令碼模組", "スクリプトMOD", "스크립트 모드",
+        "MODS DE SCRIPT", "МОДЫ-СКРИПТЫ", "MODS DE SCRIPT", "MOD ΜΕ SCRIPT",
+        "SKRIPT-MODS", "MODS À SCRIPT", "MODS À SCRIPT", "MODY SKRYPTOWE", "МОДИ-СКРИПТИ";
+    badge_runs_code: "RUNS CODE", "运行代码", "執行程式碼", "コード実行", "코드 실행",
+        "EJECUTA CÓDIGO", "ЗАПУСКАЕТ КОД", "EXECUTA CÓDIGO", "ΕΚΤΕΛΕΙ ΚΩΔΙΚΑ",
+        "FÜHRT CODE AUS", "EXÉCUTE DU CODE", "EXÉCUTE DU CODE", "URUCHAMIA KOD", "ВИКОНУЄ КОД";
+    badge_off: "OFF", "已关闭", "已關閉", "オフ", "꺼짐",
+        "DESACTIVADO", "ВЫКЛ", "DESLIGADO", "ΑΝΕΝΕΡΓΟ",
+        "AUS", "DÉSACTIVÉ", "DÉSACTIVÉ", "WYŁĄCZONY", "ВИМК";
+    badge_changed: "CHANGED", "已更改", "已變更", "変更あり", "변경됨",
+        "CAMBIADO", "ИЗМЕНЁН", "ALTERADO", "ΑΛΛΑΞΕ",
+        "GEÄNDERT", "MODIFIÉ", "MODIFIÉ", "ZMIENIONY", "ЗМІНЕНО";
+    hint_scripts_on: "These scripts run with full access to your Windows account. The manager doesn't check them.", "这些脚本以你的 Windows 账户的完整权限运行。管理器不会检查它们。", "這些指令碼以你的 Windows 帳戶完整權限執行。管理員不會檢查它們。", "これらのスクリプトは、あなたの Windows アカウントのすべての権限で実行されます。マネージャーは内容を確認しません。", "이 스크립트는 Windows 계정의 모든 권한으로 실행됩니다. 관리자는 내용을 검사하지 않습니다.",
+        "Estos scripts se ejecutan con acceso total a tu cuenta de Windows. El gestor no los revisa.", "Эти скрипты выполняются с полным доступом к вашей учётной записи Windows. Менеджер их не проверяет.", "Esses scripts são executados com acesso total à sua conta do Windows. O gerenciador não os verifica.", "Αυτά τα script εκτελούνται με πλήρη πρόσβαση στον λογαριασμό σας στα Windows. Ο διαχειριστής δεν τα ελέγχει.",
+        "Diese Skripte laufen mit vollem Zugriff auf dein Windows-Konto. Der Manager prüft sie nicht.", "Ces scripts s'exécutent avec un accès complet à votre compte Windows. Le gestionnaire ne les vérifie pas.", "Ces scripts s'exécutent avec un accès complet à votre compte Windows. Le gestionnaire ne les vérifie pas.", "Te skrypty działają z pełnym dostępem do Twojego konta Windows. Menedżer ich nie sprawdza.", "Ці скрипти виконуються з повним доступом до вашого облікового запису Windows. Менеджер їх не перевіряє.";
+    hint_scripts_off: "These scripts won't load. Their files are still in the game folder.", "这些脚本不会加载。它们的文件仍在游戏文件夹中。", "這些指令碼不會載入。它們的檔案仍在遊戲資料夾中。", "これらのスクリプトは読み込まれません。ファイルはゲームフォルダーに残っています。", "이 스크립트는 로드되지 않습니다. 파일은 게임 폴더에 그대로 있습니다.",
+        "Estos scripts no se cargarán. Sus archivos siguen en la carpeta del juego.", "Эти скрипты не будут загружаться. Их файлы остаются в папке игры.", "Esses scripts não serão carregados. Os arquivos continuam na pasta do jogo.", "Αυτά τα script δεν θα φορτωθούν. Τα αρχεία τους βρίσκονται ακόμη στον φάκελο του παιχνιδιού.",
+        "Diese Skripte werden nicht geladen. Ihre Dateien liegen weiterhin im Spielordner.", "Ces scripts ne seront pas chargés. Leurs fichiers sont toujours dans le dossier du jeu.", "Ces scripts ne seront pas chargés. Leurs fichiers sont toujours dans le dossier du jeu.", "Te skrypty nie zostaną wczytane. Ich pliki nadal są w folderze gry.", "Ці скрипти не завантажуватимуться. Їхні файли досі в теці гри.";
+    script_dialog_access: "It can read, change and delete your files, and use the network. The manager and the game don't check what it does.", "它可以读取、修改和删除你的文件，并使用网络。管理器和游戏都不会检查它做什么。", "它可以讀取、修改和刪除你的檔案，並使用網路。管理員和遊戲都不會檢查它做什麼。", "ファイルの読み取り、変更、削除と、ネットワークの利用ができます。マネージャーもゲームも、その動作を確認しません。", "파일을 읽고, 바꾸고, 삭제할 수 있으며 네트워크를 사용할 수 있습니다. 관리자도 게임도 무엇을 하는지 검사하지 않습니다.",
+        "Puede leer, modificar y borrar tus archivos, y usar la red. Ni el gestor ni el juego revisan lo que hace.", "Он может читать, изменять и удалять ваши файлы, а также пользоваться сетью. Ни менеджер, ни игра не проверяют, что он делает.", "Ele pode ler, alterar e excluir seus arquivos e usar a rede. Nem o gerenciador nem o jogo verificam o que ele faz.", "Μπορεί να διαβάζει, να αλλάζει και να διαγράφει τα αρχεία σας και να χρησιμοποιεί το δίκτυο. Ούτε ο διαχειριστής ούτε το παιχνίδι ελέγχουν τι κάνει.",
+        "Es kann deine Dateien lesen, ändern und löschen und das Netzwerk nutzen. Weder der Manager noch das Spiel prüfen, was es tut.", "Il peut lire, modifier et supprimer vos fichiers, et utiliser le réseau. Ni le gestionnaire ni le jeu ne vérifient ce qu'il fait.", "Il peut lire, modifier et supprimer vos fichiers, et utiliser le réseau. Ni le gestionnaire ni le jeu ne vérifient ce qu'il fait.", "Może czytać, zmieniać i usuwać Twoje pliki oraz korzystać z sieci. Ani menedżer, ani gra nie sprawdzają, co robi.", "Він може читати, змінювати й видаляти ваші файли та користуватися мережею. Ні менеджер, ні гра не перевіряють, що він робить.";
+    script_dialog_trust: "Only turn it on if you trust where you got it.", "只有在信任其来源时才开启。", "只有在信任其來源時才開啟。", "入手元を信頼できる場合にのみオンにしてください。", "받은 곳을 신뢰할 때만 켜세요.",
+        "Actívalo solo si confías en el sitio de donde lo sacaste.", "Включайте его, только если доверяете источнику.", "Ative somente se você confia em onde o obteve.", "Ενεργοποιήστε το μόνο αν εμπιστεύεστε την πηγή του.",
+        "Schalte es nur ein, wenn du der Quelle vertraust.", "Activez-le seulement si vous faites confiance à sa provenance.", "Activez-le seulement si vous faites confiance à sa provenance.", "Włącz go tylko, jeśli ufasz źródłu, z którego pochodzi.", "Вмикайте його, лише якщо довіряєте джерелу.";
+    turn_on: "Turn on", "开启", "開啟", "オンにする", "켜기",
+        "Activar", "Включить", "Ativar", "Ενεργοποίηση",
+        "Einschalten", "Activer", "Activer", "Włącz", "Увімкнути";
+    script_unfollowable: "The manager can't follow this file, so it can't switch this script, and one shown as running may not be. A box works when each line of override.cfg is a [section], a ; comment or a plain Name=\"res://path\" setting, the file has no BOM, and every line for the name loads a script from outside mods.", "管理器无法解析此文件的写法，因此无法切换此脚本，显示为运行的脚本也可能并未运行。仅当 override.cfg 的每一行都是 [分区]、; 注释或简单的 Name=\"res://path\" 设置、文件没有 BOM，且该名称的每一行都加载 mods 之外的脚本时，开关才可用。", "管理器無法解析此檔案的寫法，因此無法切換此指令碼，顯示為執行的指令碼也可能並未執行。僅當 override.cfg 的每一行都是 [區段]、; 註解或簡單的 Name=\"res://path\" 設定、檔案沒有 BOM，且該名稱的每一行都載入 mods 以外的指令碼時，開關才可用。", "このファイルの書き方を解釈できないため、このスクリプトは切り替えられません。実行と表示されていても実行されない場合があります。override.cfg の各行が [セクション]、; コメント、または単純な Name=\"res://path\" 形式の設定で、ファイルに BOM がなく、その名前のすべての行が mods の外のスクリプトを読み込むときにチェックボックスが使えます。", "이 파일의 작성 방식을 해석할 수 없어 이 스크립트를 켜고 끌 수 없으며, 실행으로 표시된 것이 실행되지 않을 수도 있습니다. override.cfg의 모든 줄이 [섹션], ; 주석 또는 단순한 Name=\"res://path\" 설정이고, 파일에 BOM이 없으며, 해당 이름의 모든 줄이 mods 밖의 스크립트를 불러올 때만 상자를 쓸 수 있습니다.",
+        "El gestor no puede interpretar este archivo, así que no puede cambiar este script, y uno que figure en ejecución puede no estarlo. La casilla funciona cuando cada línea de override.cfg es una [sección], un comentario con ; o un ajuste simple Name=\"res://path\", el archivo no tiene BOM y todas las líneas de ese nombre cargan un script de fuera de mods.", "Менеджер не может разобрать этот файл, поэтому не может переключить этот скрипт, а показанный как запускаемый может не запускаться. Флажок работает, когда каждая строка override.cfg — это [раздел], комментарий с ; или простая настройка Name=\"res://path\", в файле нет BOM и все строки с этим именем загружают скрипт не из mods.", "O gerenciador não consegue interpretar este arquivo, então não pode alternar este script, e um mostrado como em execução pode não estar. A caixa funciona quando cada linha do override.cfg é uma [seção], um comentário com ; ou uma configuração simples Name=\"res://path\", o arquivo não tem BOM e todas as linhas desse nome carregam um script de fora de mods.", "Ο διαχειριστής δεν μπορεί να ερμηνεύσει αυτό το αρχείο, οπότε δεν μπορεί να αλλάξει αυτό το script, και όποιο φαίνεται να εκτελείται ίσως δεν εκτελείται. Το πλαίσιο λειτουργεί όταν κάθε γραμμή του override.cfg είναι [ενότητα], σχόλιο με ; ή απλή ρύθμιση Name=\"res://path\", το αρχείο δεν έχει BOM και όλες οι γραμμές αυτού του ονόματος φορτώνουν script εκτός του mods.",
+        "Der Manager kann diese Datei nicht auswerten. Deshalb lässt sich dieses Skript nicht umschalten, und ein als laufend angezeigtes läuft vielleicht nicht. Das Kästchen funktioniert, wenn jede Zeile der override.cfg ein [Abschnitt], ein ;-Kommentar oder eine einfache Einstellung Name=\"res://path\" ist, die Datei kein BOM hat und jede Zeile dieses Namens ein Skript außerhalb von mods lädt.", "Le gestionnaire ne peut pas interpréter ce fichier. Il ne peut donc pas basculer ce script, et un script affiché comme actif ne l'est peut-être pas. La case fonctionne quand chaque ligne d'override.cfg est une [section], un commentaire ; ou un réglage simple Name=\"res://path\", que le fichier n'a pas de BOM et que chaque ligne de ce nom charge un script hors de mods.", "Le gestionnaire ne peut pas interpréter ce fichier. Il ne peut donc pas basculer ce script, et un script affiché comme actif ne l'est peut-être pas. La case fonctionne quand chaque ligne d'override.cfg est une [section], un commentaire ; ou un réglage simple Name=\"res://path\", que le fichier n'a pas de BOM et que chaque ligne de ce nom charge un script hors de mods.", "Menedżer nie potrafi odczytać tego pliku, więc nie może przełączyć tego skryptu, a pokazany jako uruchamiany może się nie uruchamiać. Pole działa, gdy każda linia override.cfg to [sekcja], komentarz ; lub proste ustawienie Name=\"res://path\", plik nie ma BOM, a każda linia tej nazwy wczytuje skrypt spoza mods.", "Менеджер не може розібрати цей файл, тому не може перемкнути цей скрипт, а показаний як запущений може не запускатися. Прапорець працює, коли кожен рядок override.cfg — це [розділ], коментар із ; або просте налаштування Name=\"res://path\", файл не має BOM і всі рядки з цим ім'ям завантажують скрипт не з mods.";
+    running_no_script_change: "The game is running. Close it to change which scripts load.", "游戏正在运行。请关闭游戏后再更改要加载的脚本。", "遊戲執行中。請關閉遊戲後再變更要載入的指令碼。", "ゲームが実行中です。読み込むスクリプトを変更するにはゲームを閉じてください。", "게임이 실행 중입니다. 로드할 스크립트를 바꾸려면 게임을 닫으세요.",
+        "El juego está en marcha. Ciérralo para cambiar qué scripts se cargan.", "Игра запущена. Закройте её, чтобы изменить, какие скрипты загружаются.", "O jogo está em execução. Feche-o para mudar quais scripts são carregados.", "Το παιχνίδι εκτελείται. Κλείστε το για να αλλάξετε ποια script φορτώνονται.",
+        "Das Spiel läuft. Schließe es, um zu ändern, welche Skripte geladen werden.", "Le jeu est en cours d'exécution. Fermez-le pour changer les scripts chargés.", "Le jeu est en cours d'exécution. Fermez-le pour changer les scripts chargés.", "Gra jest uruchomiona. Zamknij ją, aby zmienić wczytywane skrypty.", "Гра запущена. Закрийте її, щоб змінити, які скрипти завантажуються.";
+    override_changed: "override.cfg changed on disk, so nothing was written. The list has been read again.", "override.cfg 在磁盘上已更改，因此未写入任何内容。列表已重新读取。", "override.cfg 在磁碟上已變更，因此未寫入任何內容。清單已重新讀取。", "override.cfg がディスク上で変更されたため、何も書き込んでいません。一覧を読み直しました。", "디스크의 override.cfg가 바뀌어 아무것도 쓰지 않았습니다. 목록을 다시 읽었습니다.",
+        "override.cfg ha cambiado en el disco, así que no se ha escrito nada. La lista se ha vuelto a leer.", "Файл override.cfg изменился на диске, поэтому ничего не записано. Список прочитан заново.", "O override.cfg mudou no disco, então nada foi gravado. A lista foi lida novamente.", "Το override.cfg άλλαξε στον δίσκο, οπότε δεν γράφτηκε τίποτα. Η λίστα διαβάστηκε ξανά.",
+        "override.cfg wurde auf der Festplatte geändert, daher wurde nichts geschrieben. Die Liste wurde neu eingelesen.", "override.cfg a changé sur le disque, rien n'a donc été écrit. La liste a été relue.", "override.cfg a changé sur le disque, rien n'a donc été écrit. La liste a été relue.", "Plik override.cfg zmienił się na dysku, więc nic nie zapisano. Lista została wczytana ponownie.", "Файл override.cfg змінився на диску, тому нічого не записано. Список прочитано знову.";
+    override_read_only: "override.cfg is read-only, so nothing was written.", "override.cfg 是只读的，因此未写入任何内容。", "override.cfg 為唯讀，因此未寫入任何內容。", "override.cfg は読み取り専用のため、何も書き込んでいません。", "override.cfg가 읽기 전용이라 아무것도 쓰지 않았습니다.",
+        "override.cfg es de solo lectura, así que no se ha escrito nada.", "Файл override.cfg доступен только для чтения, поэтому ничего не записано.", "O override.cfg é somente leitura, então nada foi gravado.", "Το override.cfg είναι μόνο για ανάγνωση, οπότε δεν γράφτηκε τίποτα.",
+        "override.cfg ist schreibgeschützt, daher wurde nichts geschrieben.", "override.cfg est en lecture seule, rien n'a donc été écrit.", "override.cfg est en lecture seule, rien n'a donc été écrit.", "Plik override.cfg jest tylko do odczytu, więc nic nie zapisano.", "Файл override.cfg доступний лише для читання, тому нічого не записано.";
+    // The research tree page.
+    badge_research: "RESEARCH", "研发", "研發", "研究", "연구",
+        "INVESTIGACIÓN", "ИССЛЕДОВАНИЯ", "PESQUISA", "ΕΡΕΥΝΑ",
+        "FORSCHUNG", "RECHERCHE", "RECHERCHE", "BADANIA", "ДОСЛІДЖЕННЯ";
+    add_research: "Research tree", "研发树", "研發樹", "研究ツリー", "연구 트리",
+        "Árbol de investigación", "Дерево исследований", "Árvore de pesquisa", "Δέντρο έρευνας",
+        "Forschungsbaum", "Arbre de recherche", "Arbre de recherche", "Drzewo badań", "Дерево досліджень";
+    points_card: "POINTS", "点数", "點數", "ポイント", "포인트",
+        "PUNTOS", "ОЧКИ", "PONTOS", "ΠΟΝΤΟΙ",
+        "PUNKTE", "POINTS", "POINTS", "PUNKTY", "ОЧКИ";
+    earn_card: "EARNED FROM SORTIES", "出击所得", "出擊所得", "出撃で獲得", "출격 보상",
+        "GANADOS EN SALIDAS", "ЗА ВЫЛЕТЫ", "GANHOS EM SURTIDAS", "ΑΠΟ ΕΞΟΔΟΥΣ",
+        "DURCH EINSÄTZE", "GAGNÉS EN SORTIE", "GAGNÉS EN SORTIE", "ZDOBYWANE W WYLOTACH", "ЗА ВИЛЬОТИ";
+    nodes_card: "RESEARCH NODES", "研发节点", "研發節點", "研究ノード", "연구 노드",
+        "NODOS DE INVESTIGACIÓN", "УЗЛЫ ИССЛЕДОВАНИЙ", "NÓS DE PESQUISA", "ΚΟΜΒΟΙ ΕΡΕΥΝΑΣ",
+        "FORSCHUNGSKNOTEN", "NŒUDS DE RECHERCHE", "NŒUDS DE RECHERCHE", "WĘZŁY BADAŃ", "ВУЗЛИ ДОСЛІДЖЕНЬ";
+    points_own: "These points are this mod's own. The game has none.", "这些点数属于本模组。游戏本身没有任何点数。", "這些點數屬於本模組。遊戲本身沒有任何點數。", "これらのポイントはこのMOD独自のものです。ゲーム本体にはありません。", "이 포인트는 이 모드의 것입니다. 게임 자체에는 포인트가 없습니다.",
+        "Estos puntos son propios de este mod. El juego no los tiene.", "Эти очки принадлежат только этому моду. В игре их нет.", "Estes pontos são deste mod. O jogo não os tem.", "Αυτοί οι πόντοι είναι του συγκεκριμένου mod. Το παιχνίδι δεν τους έχει.",
+        "Diese Punkte gehören zu diesem Mod. Das Spiel kennt sie nicht.", "Ces points sont propres à ce mod. Le jeu n'en a pas.", "Ces points sont propres à ce mod. Le jeu n'en a pas.", "Te punkty należą tylko do tego moda. W grze ich nie ma.", "Ці очки належать лише цьому моду. У грі їх немає.";
+    points_name: "Points", "点数", "點數", "ポイント", "포인트",
+        "Puntos", "Очки", "Pontos", "Πόντοι",
+        "Punkte", "Points", "Points", "Punkty", "Очки";
+    short_name: "Short name", "简称", "簡稱", "略称", "줄임 이름",
+        "Nombre corto", "Краткое название", "Nome curto", "Σύντομο όνομα",
+        "Kurzname", "Nom court", "Nom court", "Krótka nazwa", "Коротка назва";
+    short_name_help: "The game shows this on costs. Up to 4 letters.", "游戏在费用上显示此名称。最多 4 个字母。", "遊戲在費用上顯示此名稱。最多 4 個字母。", "ゲームはコストにこの名前を表示します。4文字までです。", "게임이 비용에 표시하는 이름입니다. 최대 4자입니다.",
+        "El juego lo muestra en los costes. Hasta 4 letras.", "Игра показывает его в ценах. До 4 букв.", "O jogo mostra isso nos custos. Até 4 letras.", "Το παιχνίδι το εμφανίζει στα κόστη. Έως 4 γράμματα.",
+        "Das Spiel zeigt ihn bei Kosten. Bis zu 4 Buchstaben.", "Le jeu l'affiche sur les coûts. 4 lettres au plus.", "Le jeu l'affiche sur les coûts. 4 lettres au plus.", "Gra pokazuje ją przy kosztach. Do 4 liter.", "Гра показує її в цінах. До 4 літер.";
+    points_start: "Start", "初始值", "初始值", "初期値", "시작값",
+        "Inicio", "Начальный запас", "Inicial", "Αρχικοί",
+        "Start", "Départ", "Départ", "Na start", "Початковий запас";
+    points_start_help: "What a player has before their first sortie with the mod.", "玩家首次带此模组出击前持有的数量。", "玩家首次帶此模組出擊前持有的數量。", "このMODで最初に出撃する前の所持量です。", "이 모드로 처음 출격하기 전에 가진 양입니다.",
+        "Lo que tiene un jugador antes de su primera salida con el mod.", "Сколько у игрока до первого вылета с модом.", "O que o jogador tem antes da primeira surtida com o mod.", "Όσα έχει ο παίκτης πριν από την πρώτη έξοδο με το mod.",
+        "Was ein Spieler vor seinem ersten Einsatz mit dem Mod hat.", "Ce qu'un joueur possède avant sa première sortie avec le mod.", "Ce qu'un joueur possède avant sa première sortie avec le mod.", "Ile ma gracz przed pierwszym wylotem z modem.", "Скільки гравець має до першого вильоту з модом.";
+    points_cap: "Most held", "持有上限", "持有上限", "所持上限", "최대 보유",
+        "Máximo acumulable", "Предел запаса", "Máximo acumulado", "Μέγιστο απόθεμα",
+        "Höchstbestand", "Maximum détenu", "Maximum détenu", "Maksymalny zapas", "Найбільший запас";
+    add_points: "Add points", "添加点数", "新增點數", "ポイントを追加", "포인트 추가",
+        "Añadir puntos", "Добавить очки", "Adicionar pontos", "Προσθήκη πόντων",
+        "Punkte hinzufügen", "Ajouter des points", "Ajouter des points", "Dodaj punkty", "Додати очки";
+    earn_none: "Add points first.", "请先添加点数。", "請先新增點數。", "先にポイントを追加してください。", "먼저 포인트를 추가하세요.",
+        "Añade puntos primero.", "Сначала добавьте очки.", "Adicione pontos primeiro.", "Προσθέστε πρώτα πόντους.",
+        "Füge zuerst Punkte hinzu.", "Ajoutez d'abord des points.", "Ajoutez d'abord des points.", "Najpierw dodaj punkty.", "Спершу додайте очки.";
+    earn_sortie: "Each sortie", "每次出击", "每次出擊", "出撃ごと", "출격마다",
+        "Cada salida", "За каждый вылет", "Cada surtida", "Κάθε έξοδος",
+        "Jeder Einsatz", "Chaque sortie", "Chaque sortie", "Każdy wylot", "Кожен виліт";
+    earn_victory: "Victory", "胜利", "勝利", "勝利", "승리",
+        "Victoria", "Победа", "Vitória", "Νίκη",
+        "Sieg", "Victoire", "Victoire", "Zwycięstwo", "Перемога";
+    earn_pyrrhic: "Pyrrhic victory", "惨胜", "慘勝", "辛勝", "상처뿐인 승리",
+        "Victoria pírrica", "Пиррова победа", "Vitória pírrica", "Πύρρειος νίκη",
+        "Pyrrhussieg", "Victoire à la Pyrrhus", "Victoire à la Pyrrhus", "Pyrrusowe zwycięstwo", "Піррова перемога";
+    earn_outcome_help: "Extra points by how the sortie ended. A Pyrrhic victory is a costly win.", "按出击结果追加的点数。惨胜指代价惨重的胜利。", "依出擊結果追加的點數。慘勝指代價慘重的勝利。", "出撃の結果に応じた追加ポイントです。辛勝は損害の大きい勝利です。", "출격 결과에 따른 추가 포인트입니다. 상처뿐인 승리는 피해가 큰 승리입니다.",
+        "Puntos extra según cómo acabó la salida. Una victoria pírrica es una victoria costosa.", "Дополнительные очки по итогу вылета. Пиррова победа — победа дорогой ценой.", "Pontos extras conforme o fim da surtida. Uma vitória pírrica é uma vitória custosa.", "Επιπλέον πόντοι ανάλογα με την έκβαση της εξόδου. Πύρρειος νίκη είναι μια ακριβοπληρωμένη νίκη.",
+        "Zusatzpunkte je nach Ausgang des Einsatzes. Ein Pyrrhussieg ist ein teuer erkaufter Sieg.", "Points en plus selon l'issue de la sortie. Une victoire à la Pyrrhus coûte cher.", "Points en plus selon l'issue de la sortie. Une victoire à la Pyrrhus coûte cher.", "Dodatkowe punkty zależnie od wyniku wylotu. Pyrrusowe zwycięstwo to wygrana wielkim kosztem.", "Додаткові очки за підсумком вильоту. Піррова перемога — це перемога дорогою ціною.";
+    earn_grade_help: "Extra points by the sortie's final grade.", "按出击最终评级追加的点数。", "依出擊最終評級追加的點數。", "出撃の最終評価に応じた追加ポイントです。", "출격 최종 등급에 따른 추가 포인트입니다.",
+        "Puntos extra según la nota final de la salida.", "Дополнительные очки по итоговой оценке вылета.", "Pontos extras pela nota final da surtida.", "Επιπλέον πόντοι ανάλογα με την τελική βαθμολογία της εξόδου.",
+        "Zusatzpunkte je nach Endnote des Einsatzes.", "Points en plus selon la note finale de la sortie.", "Points en plus selon la note finale de la sortie.", "Dodatkowe punkty za końcową ocenę wylotu.", "Додаткові очки за підсумковою оцінкою вильоту.";
+    earn_kill: "Each BETA kill", "每击杀一只 BETA", "每擊殺一隻 BETA", "BETA撃破ごと", "BETA 처치마다",
+        "Cada BETA abatido", "За каждого убитого БЕТА", "Cada BETA abatido", "Κάθε εξόντωση BETA",
+        "Jeder BETA-Abschuss", "Chaque BETA abattu", "Chaque BETA abattu", "Każdy zabity BETA", "За кожного вбитого BETA";
+    earn_max: "Most per sortie", "单次出击上限", "單次出擊上限", "1出撃の上限", "출격당 최대",
+        "Máximo por salida", "Максимум за вылет", "Máximo por surtida", "Μέγιστο ανά έξοδο",
+        "Maximum pro Einsatz", "Maximum par sortie", "Maximum par sortie", "Maksimum na wylot", "Максимум за виліт";
+    earn_max_help: "0 means no limit.", "0 表示无上限。", "0 表示無上限。", "0は上限なしです。", "0은 제한 없음입니다.",
+        "0 significa sin límite.", "0 — без ограничения.", "0 significa sem limite.", "Το 0 σημαίνει χωρίς όριο.",
+        "0 bedeutet unbegrenzt.", "0 signifie sans limite.", "0 signifie sans limite.", "0 oznacza brak limitu.", "0 означає без обмеження.";
+    earn_more: "Kills by class, missions", "按种类击杀、任务", "按種類擊殺、任務", "種類別撃破、任務", "종류별 처치, 임무",
+        "Bajas por clase, misiones", "Убийства по классам, миссии", "Abates por classe, missões", "Εξοντώσεις ανά κλάση, αποστολές",
+        "Abschüsse je Klasse, Missionen", "Éliminations par classe, missions", "Éliminations par classe, missions", "Zabicia według klas, misje", "Убивства за класами, місії";
+    earn_withdrawn: "Withdrawn", "撤退", "撤退", "撤退", "철수",
+        "Retirada", "Отход", "Retirada", "Αποχώρηση",
+        "Rückzug", "Repli", "Repli", "Wycofanie", "Відхід";
+    earn_total_loss: "Total loss", "全军覆没", "全軍覆沒", "全滅", "전멸",
+        "Pérdida total", "Полные потери", "Perda total", "Ολική απώλεια",
+        "Totalverlust", "Perte totale", "Perte totale", "Całkowita strata", "Повна втрата";
+    class_fort: "Fort-class", "要塞级", "要塞級", "要塞級", "요새급",
+        "Clase Fort", "Класс Fort", "Classe Fort", "Κλάση Fort",
+        "Fort-Klasse", "Classe Fort", "Classe Fort", "Klasa Fort", "Клас Fort";
+    class_heavy_laser: "Heavy laser-class", "重光线级", "重光線級", "重光線級", "중광선급",
+        "Clase Heavy Laser", "Класс Heavy Laser", "Classe Heavy Laser", "Κλάση Heavy Laser",
+        "Heavy-Laser-Klasse", "Classe Heavy Laser", "Classe Heavy Laser", "Klasa Heavy Laser", "Клас Heavy Laser";
+    blade_kills: "Blade kills", "近战击杀", "近戰擊殺", "ブレード撃破", "도검 처치",
+        "Bajas con hoja", "Убийства клинком", "Abates com lâmina", "Εξοντώσεις με λεπίδα",
+        "Klingenabschüsse", "Éliminations à la lame", "Éliminations à la lame", "Zabicia ostrzem", "Убивства клинком";
+    node_name: "Name", "名称", "名稱", "名前", "이름",
+        "Nombre", "Название", "Nome", "Όνομα",
+        "Name", "Nom", "Nom", "Nazwa", "Назва";
+    node_desc: "Description", "说明", "說明", "説明", "설명",
+        "Descripción", "Описание", "Descrição", "Περιγραφή",
+        "Beschreibung", "Description", "Description", "Opis", "Опис";
+    node_cost: "Cost", "费用", "費用", "コスト", "비용",
+        "Coste", "Цена", "Custo", "Κόστος",
+        "Kosten", "Coût", "Coût", "Koszt", "Ціна";
+    node_needs: "Needs", "前置", "前置", "前提", "선행",
+        "Requiere", "Требует", "Requer", "Απαιτεί",
+        "Benötigt", "Nécessite", "Nécessite", "Wymaga", "Потребує";
+    node_unlocks: "Unlocks", "解锁", "解鎖", "解禁", "해금",
+        "Desbloquea", "Открывает", "Desbloqueia", "Ξεκλειδώνει",
+        "Schaltet frei", "Débloque", "Débloque", "Odblokowuje", "Відкриває";
+    add_node: "Add node", "添加节点", "新增節點", "ノードを追加", "노드 추가",
+        "Añadir nodo", "Добавить узел", "Adicionar nó", "Προσθήκη κόμβου",
+        "Knoten hinzufügen", "Ajouter un nœud", "Ajouter un nœud", "Dodaj węzeł", "Додати вузол";
+    add_cost: "Add cost", "添加费用", "新增費用", "コストを追加", "비용 추가",
+        "Añadir coste", "Добавить цену", "Adicionar custo", "Προσθήκη κόστους",
+        "Kosten hinzufügen", "Ajouter un coût", "Ajouter un coût", "Dodaj koszt", "Додати ціну";
+    add_to_needs: "Add to Needs", "添加到依赖", "加入相依", "依存に追加", "필요 목록에 추가",
+        "Añadir a Requiere", "Добавить в «Требует»", "Adicionar a Requer", "Προσθήκη στο «Απαιτεί»",
+        "Zu „Benötigt“ hinzufügen", "Ajouter à Nécessite", "Ajouter à Nécessite", "Dodaj do „Wymaga”", "Додати до «Потребує»";
+    research_multiplayer: "Players don't need the same research trees. Items a tree locks are separate files, which they do need.", "玩家不需要相同的研发树。研发树锁定的装备是单独的文件，这些文件需要一致。", "玩家不需要相同的研發樹。研發樹鎖定的裝備是單獨的檔案，這些檔案需要一致。", "研究ツリーは全員同じでなくてもかまいません。ツリーが解禁する装備は別のファイルで、そちらは全員に必要です。", "연구 트리는 서로 같지 않아도 됩니다. 트리가 잠그는 장비는 별도 파일이며, 그 파일은 모두에게 필요합니다.",
+        "Los jugadores no necesitan los mismos árboles de investigación. Los objetos que un árbol bloquea son archivos aparte, y esos sí los necesitan.", "Деревья исследований у игроков могут различаться. Предметы, которые блокирует дерево, — отдельные файлы, и они нужны всем.", "Os jogadores não precisam das mesmas árvores de pesquisa. Os itens que uma árvore bloqueia são arquivos separados, e esses eles precisam.", "Οι παίκτες δεν χρειάζονται τα ίδια δέντρα έρευνας. Τα αντικείμενα που κλειδώνει ένα δέντρο είναι ξεχωριστά αρχεία, και αυτά τα χρειάζονται.",
+        "Spieler brauchen nicht dieselben Forschungsbäume. Die von einem Baum gesperrten Gegenstände sind eigene Dateien, und die brauchen sie.", "Les joueurs n'ont pas besoin des mêmes arbres de recherche. Les objets qu'un arbre verrouille sont des fichiers à part, et ceux-là sont nécessaires.", "Les joueurs n'ont pas besoin des mêmes arbres de recherche. Les objets qu'un arbre verrouille sont des fichiers à part, et ceux-là sont nécessaires.", "Gracze nie muszą mieć tych samych drzew badań. Przedmioty blokowane przez drzewo to osobne pliki i te muszą mieć.", "Гравцям не потрібні однакові дерева досліджень. Предмети, які блокує дерево, — окремі файли, і вони потрібні всім.";
+    // A custom TSF's page.
+    nozzle_card: "NOZZLE", "喷口", "噴口", "ノズル", "노즐",
+        "TOBERA", "СОПЛО", "BOCAL", "ΑΚΡΟΦΥΣΙΟ",
+        "DÜSE", "TUYÈRE", "TUYÈRE", "DYSZA", "СОПЛО";
+    cockpit_card: "COCKPIT", "座舱", "座艙", "コックピット", "조종석",
+        "CABINA", "КАБИНА", "CABINE", "ΠΙΛΟΤΗΡΙΟ",
+        "COCKPIT", "COCKPIT", "COCKPIT", "KOKPIT", "КАБІНА";
+    nozzle_unit: "Unit", "单元", "單元", "ユニット", "유닛",
+        "Unidad", "Блок", "Unidade", "Μονάδα",
+        "Einheit", "Unité", "Unité", "Zespół", "Блок";
+    unit_right: "Right", "右", "右", "右", "오른쪽",
+        "Derecha", "Правый", "Direita", "Δεξιά",
+        "Rechts", "Droite", "Droite", "Prawy", "Правий";
+    unit_left: "Left", "左", "左", "左", "왼쪽",
+        "Izquierda", "Левый", "Esquerda", "Αριστερά",
+        "Links", "Gauche", "Gauche", "Lewy", "Лівий";
+    mirror_to_left: "Mirror to the left", "镜像到左侧", "鏡像到左側", "左にミラー", "왼쪽에 대칭 적용",
+        "Reflejar a la izquierda", "Отразить на левый", "Espelhar à esquerda", "Κατοπτρισμός αριστερά",
+        "Nach links spiegeln", "Copier en miroir à gauche", "Copier en miroir à gauche", "Odbij na lewo", "Віддзеркалити на лівий";
+    mirror_to_right: "Mirror to the right", "镜像到右侧", "鏡像到右側", "右にミラー", "오른쪽에 대칭 적용",
+        "Reflejar a la derecha", "Отразить на правый", "Espelhar à direita", "Κατοπτρισμός δεξιά",
+        "Nach rechts spiegeln", "Copier en miroir à droite", "Copier en miroir à droite", "Odbij na prawo", "Віддзеркалити на правий";
+    nozzle_mirror_help: "One set of numbers for both jump units.", "两个跳跃单元共用一组数值。", "兩個跳躍單元共用一組數值。", "左右のジャンプユニットで同じ数値を使います。", "양쪽 점프 유닛이 같은 값을 씁니다.",
+        "Un solo juego de valores para ambas unidades de salto.", "Одни значения для обоих прыжковых блоков.", "Um só conjunto de números para as duas unidades de salto.", "Ένα σύνολο τιμών και για τις δύο μονάδες άλματος.",
+        "Ein Wertesatz für beide Sprungeinheiten.", "Un seul jeu de valeurs pour les deux unités de saut.", "Un seul jeu de valeurs pour les deux unités de saut.", "Jeden zestaw liczb dla obu zespołów skokowych.", "Один набір чисел для обох стрибкових блоків.";
+    nozzle_x: "Out", "向外", "向外", "外側", "바깥",
+        "Fuera", "Наружу", "Fora", "Έξω",
+        "Außen", "Écart", "Écart", "Na zewnątrz", "Назовні";
+    nozzle_x_help: "Moves the flame away from the machine's middle.", "将尾焰移离机体中线。", "將尾焰移離機體中線。", "噴射炎を機体の中心から外側へ動かします。", "분사염을 기체 중심에서 바깥으로 옮깁니다.",
+        "Aleja la llama del centro de la máquina.", "Отодвигает пламя от середины машины.", "Afasta a chama do meio da máquina.", "Απομακρύνει τη φλόγα από το κέντρο του μηχανήματος.",
+        "Rückt die Flamme von der Mitte der Maschine weg.", "Éloigne la flamme du milieu de la machine.", "Éloigne la flamme du milieu de la machine.", "Odsuwa płomień od środka maszyny.", "Відсуває полум'я від середини машини.";
+    nozzle_y: "Up", "向上", "向上", "上", "위",
+        "Arriba", "Вверх", "Cima", "Πάνω",
+        "Oben", "Haut", "Haut", "W górę", "Вгору";
+    nozzle_y_help: "Moves the flame up.", "将尾焰上移。", "將尾焰上移。", "噴射炎を上へ動かします。", "분사염을 위로 옮깁니다.",
+        "Sube la llama.", "Сдвигает пламя вверх.", "Move a chama para cima.", "Μετακινεί τη φλόγα προς τα πάνω.",
+        "Schiebt die Flamme nach oben.", "Monte la flamme.", "Monte la flamme.", "Przesuwa płomień w górę.", "Зсуває полум'я вгору.";
+    nozzle_z: "Back", "向后", "向後", "後ろ", "뒤",
+        "Atrás", "Назад", "Trás", "Πίσω",
+        "Hinten", "Arrière", "Arrière", "Do tyłu", "Назад";
+    nozzle_z_help: "Moves the flame toward the machine's back.", "将尾焰向机体后方移动。", "將尾焰向機體後方移動。", "噴射炎を機体の後ろへ動かします。", "분사염을 기체 뒤쪽으로 옮깁니다.",
+        "Mueve la llama hacia la espalda de la máquina.", "Сдвигает пламя к спине машины.", "Move a chama em direção às costas da máquina.", "Μετακινεί τη φλόγα προς την πλάτη του μηχανήματος.",
+        "Schiebt die Flamme zum Rücken der Maschine.", "Déplace la flamme vers le dos de la machine.", "Déplace la flamme vers le dos de la machine.", "Przesuwa płomień w stronę pleców maszyny.", "Зсуває полум'я до спини машини.";
+    nozzle_pitch: "Pitch", "俯仰", "俯仰", "ピッチ", "피치",
+        "Cabeceo", "Тангаж", "Arfagem", "Κλίση",
+        "Neigung", "Tangage", "Tangage", "Pochylenie", "Тангаж";
+    nozzle_pitch_help: "Tips the flame up, or down with a negative number.", "使尾焰上抬，负数则下压。", "使尾焰上抬，負數則下壓。", "噴射炎を上に傾けます。負の値で下に傾きます。", "분사염을 위로 기울입니다. 음수는 아래로 기울입니다.",
+        "Inclina la llama hacia arriba, o hacia abajo con un número negativo.", "Наклоняет пламя вверх, а с отрицательным числом — вниз.", "Inclina a chama para cima, ou para baixo com número negativo.", "Γέρνει τη φλόγα προς τα πάνω, ή προς τα κάτω με αρνητικό αριθμό.",
+        "Kippt die Flamme nach oben, bei negativer Zahl nach unten.", "Incline la flamme vers le haut, ou vers le bas avec un nombre négatif.", "Incline la flamme vers le haut, ou vers le bas avec un nombre négatif.", "Przechyla płomień w górę, a z liczbą ujemną w dół.", "Нахиляє полум'я вгору, а з від'ємним числом — униз.";
+    nozzle_yaw: "Outward", "外偏", "外偏", "外向き", "바깥 방향",
+        "Hacia fuera", "Наружу", "Para fora", "Προς τα έξω",
+        "Nach außen", "Vers l'extérieur", "Vers l'extérieur", "Na zewnątrz", "Назовні";
+    nozzle_yaw_help: "Tips the flame outward, or inward with a negative number.", "使尾焰向外偏，负数则向内。", "使尾焰向外偏，負數則向內。", "噴射炎を外へ向けます。負の値で内へ向きます。", "분사염을 바깥으로 기울입니다. 음수는 안쪽입니다.",
+        "Inclina la llama hacia fuera, o hacia dentro con un número negativo.", "Наклоняет пламя наружу, а с отрицательным числом — внутрь.", "Inclina a chama para fora, ou para dentro com número negativo.", "Γέρνει τη φλόγα προς τα έξω, ή προς τα μέσα με αρνητικό αριθμό.",
+        "Kippt die Flamme nach außen, bei negativer Zahl nach innen.", "Incline la flamme vers l'extérieur, ou vers l'intérieur avec un nombre négatif.", "Incline la flamme vers l'extérieur, ou vers l'intérieur avec un nombre négatif.", "Przechyla płomień na zewnątrz, a z liczbą ujemną do środka.", "Нахиляє полум'я назовні, а з від'ємним числом — усередину.";
+    nozzle_size: "Size", "大小", "大小", "大きさ", "크기",
+        "Tamaño", "Размер", "Tamanho", "Μέγεθος",
+        "Größe", "Taille", "Taille", "Rozmiar", "Розмір";
+    nozzle_size_help: "The flame's width and length, as a multiple.", "尾焰宽度和长度的倍数。", "尾焰寬度和長度的倍數。", "噴射炎の幅と長さの倍率です。", "분사염의 너비와 길이 배율입니다.",
+        "El ancho y el largo de la llama, como múltiplo.", "Ширина и длина пламени, множитель.", "A largura e o comprimento da chama, como múltiplo.", "Το πλάτος και το μήκος της φλόγας, ως πολλαπλάσιο.",
+        "Breite und Länge der Flamme als Vielfaches.", "La largeur et la longueur de la flamme, en multiple.", "La largeur et la longueur de la flamme, en multiple.", "Szerokość i długość płomienia jako mnożnik.", "Ширина й довжина полум'я, множник.";
+    nozzle_roll: "Roll", "翻滚", "翻滾", "ロール", "롤",
+        "Alabeo", "Крен", "Rolagem", "Περιστροφή",
+        "Rollen", "Roulis", "Roulis", "Przechył", "Крен";
+    nozzle_roll_help: "Spins the flame about its length, its outer edge up.", "绕尾焰长轴旋转，使外缘上抬。", "繞尾焰長軸旋轉，使外緣上抬。", "噴射炎を長さの軸で回し、外側の縁を上げます。", "분사염을 길이 축으로 돌려 바깥 가장자리를 올립니다.",
+        "Gira la llama sobre su longitud, con el borde exterior hacia arriba.", "Поворачивает пламя вокруг продольной оси, внешним краем вверх.", "Gira a chama em torno do comprimento, com a borda externa para cima.", "Περιστρέφει τη φλόγα γύρω από το μήκος της, με την εξωτερική άκρη προς τα πάνω.",
+        "Dreht die Flamme um ihre Längsachse, Außenkante nach oben.", "Fait tourner la flamme sur sa longueur, bord extérieur vers le haut.", "Fait tourner la flamme sur sa longueur, bord extérieur vers le haut.", "Obraca płomień wokół jego długości, zewnętrzną krawędzią w górę.", "Обертає полум'я навколо поздовжньої осі, зовнішнім краєм угору.";
+    nozzle_width: "Width", "宽度", "寬度", "幅", "너비",
+        "Ancho", "Ширина", "Largura", "Πλάτος",
+        "Breite", "Largeur", "Largeur", "Szerokość", "Ширина";
+    nozzle_width_help: "The flame across the unit, as a multiple of the base machine's.", "尾焰横向尺寸，为基础机体的倍数。", "尾焰橫向尺寸，為基礎機體的倍數。", "ユニットを横切る向きの噴射炎。ベース機体の倍率です。", "유닛 가로 방향의 분사염, 기반 기체 대비 배율입니다.",
+        "La llama de lado a lado de la unidad, como múltiplo de la de la máquina base.", "Пламя поперёк блока, множитель от базовой машины.", "A chama de lado a lado da unidade, como múltiplo da máquina base.", "Η φλόγα εγκάρσια στη μονάδα, ως πολλαπλάσιο της βασικής μηχανής.",
+        "Die Flamme quer zur Einheit, als Vielfaches der Basismaschine.", "La flamme en travers de l'unité, en multiple de celle de la machine de base.", "La flamme en travers de l'unité, en multiple de celle de la machine de base.", "Płomień w poprzek zespołu, jako mnożnik maszyny bazowej.", "Полум'я поперек блока, множник від базової машини.";
+    nozzle_thickness: "Thickness", "厚度", "厚度", "厚み", "두께",
+        "Grosor", "Толщина", "Espessura", "Πάχος",
+        "Dicke", "Épaisseur", "Épaisseur", "Grubość", "Товщина";
+    nozzle_thickness_help: "The flame through the unit, as a multiple of the base machine's.", "尾焰厚度方向尺寸，为基础机体的倍数。", "尾焰厚度方向尺寸，為基礎機體的倍數。", "ユニットの厚み方向の噴射炎。ベース機体の倍率です。", "유닛 두께 방향의 분사염, 기반 기체 대비 배율입니다.",
+        "La llama a través de la unidad, como múltiplo de la de la máquina base.", "Пламя сквозь блок, множитель от базовой машины.", "A chama através da unidade, como múltiplo da máquina base.", "Η φλόγα κατά βάθος της μονάδας, ως πολλαπλάσιο της βασικής μηχανής.",
+        "Die Flamme durch die Einheit, als Vielfaches der Basismaschine.", "La flamme à travers l'unité, en multiple de celle de la machine de base.", "La flamme à travers l'unité, en multiple de celle de la machine de base.", "Płomień na wskroś zespołu, jako mnożnik maszyny bazowej.", "Полум'я крізь блок, множник від базової машини.";
+    nozzle_flame: "Flame", "尾焰", "尾焰", "噴射炎", "분사염",
+        "Llama", "Пламя", "Chama", "Φλόγα",
+        "Flamme", "Flamme", "Flamme", "Płomień", "Полум'я";
+    nozzle_no_model: "The model couldn't be loaded, so type the numbers.", "无法加载模型，请直接输入数值。", "無法載入模型，請直接輸入數值。", "モデルを読み込めないため、数値を入力してください。", "모델을 불러올 수 없으니 값을 직접 입력하세요.",
+        "No se pudo cargar el modelo, así que escribe los números.", "Модель не удалось загрузить, введите числа вручную.", "Não foi possível carregar o modelo, então digite os números.", "Το μοντέλο δεν φορτώθηκε, οπότε πληκτρολογήστε τις τιμές.",
+        "Das Modell konnte nicht geladen werden, gib die Zahlen ein.", "Impossible de charger le modèle, saisissez les valeurs.", "Impossible de charger le modèle, saisissez les valeurs.", "Nie udało się wczytać modelu, więc wpisz liczby.", "Модель не вдалося завантажити, введіть числа вручну.";
+    nozzle_adjust_help: "Open the machine's model and drag the colored arrows to place the flame.", "打开机体模型，拖动彩色箭头放置尾焰。", "開啟機體模型，拖曳彩色箭頭放置尾焰。", "機体のモデルを開き、色付きの矢印をドラッグして噴射炎を置きます。", "기체 모델을 열고 색깔 있는 화살표를 끌어 분사염을 배치합니다.",
+        "Abre el modelo de la máquina y arrastra las flechas de colores para colocar la llama.", "Откройте модель машины и тяните цветные стрелки, чтобы разместить пламя.", "Abra o modelo da máquina e arraste as setas coloridas para posicionar a chama.", "Ανοίξτε το μοντέλο του μηχανήματος και σύρετε τα χρωματιστά βέλη για να τοποθετήσετε τη φλόγα.",
+        "Öffne das Maschinenmodell und ziehe die farbigen Pfeile, um die Flamme zu platzieren.", "Ouvrez le modèle de la machine et faites glisser les flèches colorées pour placer la flamme.", "Ouvrez le modèle de la machine et faites glisser les flèches colorées pour placer la flamme.", "Otwórz model maszyny i przeciągaj kolorowe strzałki, aby ustawić płomień.", "Відкрийте модель машини й тягніть кольорові стрілки, щоб розмістити полум'я.";
+    nozzle_tool_controls: "  Drag a colored arrow to move the flame · drag elsewhere to rotate · right-drag to pan · scroll to zoom", "  拖动彩色箭头移动尾焰 · 拖动其他位置旋转 · 右键拖动平移 · 滚轮缩放", "  拖曳彩色箭頭移動尾焰 · 拖曳其他位置旋轉 · 右鍵拖曳平移 · 滾輪縮放", "  色付きの矢印をドラッグして噴射炎を移動 · 他をドラッグで回転 · 右ドラッグで移動 · スクロールで拡大縮小", "  색깔 있는 화살표를 끌어 분사염 이동 · 다른 곳을 끌어 회전 · 오른쪽 끌기로 이동 · 스크롤로 확대/축소",
+        "  Arrastra una flecha de color para mover la llama · arrastra en otro sitio para girar · clic derecho y arrastrar para desplazar · rueda para zoom", "  Тяните цветную стрелку, чтобы двигать пламя · тяните в другом месте, чтобы вращать · правая кнопка — сдвиг · колесо — масштаб", "  Arraste uma seta colorida para mover a chama · arraste em outro lugar para girar · botão direito para deslocar · role para zoom", "  Σύρετε ένα χρωματιστό βέλος για να μετακινήσετε τη φλόγα · σύρετε αλλού για περιστροφή · δεξί σύρσιμο για μετατόπιση · κύλιση για ζουμ",
+        "  Farbigen Pfeil ziehen, um die Flamme zu verschieben · anderswo ziehen zum Drehen · rechts ziehen zum Schwenken · scrollen zum Zoomen", "  Faites glisser une flèche colorée pour déplacer la flamme · ailleurs pour tourner · clic droit pour décaler · molette pour zoomer", "  Faites glisser une flèche colorée pour déplacer la flamme · ailleurs pour tourner · clic droit pour décaler · molette pour zoomer", "  Przeciągnij kolorową strzałkę, aby przesunąć płomień · przeciągnij gdzie indziej, aby obracać · prawym przyciskiem przesuwaj · kółkiem przybliżaj", "  Тягніть кольорову стрілку, щоб рухати полум'я · тягніть деінде, щоб обертати · права кнопка — зсув · коліщатко — масштаб";
+    system_voice: "System voice", "系统语音", "系統語音", "システム音声", "시스템 음성",
+        "Voz del sistema", "Голос системы", "Voz do sistema", "Φωνή συστήματος",
+        "Systemstimme", "Voix du système", "Voix du système", "Głos systemu", "Голос системи";
+    system_voice_help: "The language of the machine's system voice. A player who picks another cockpit voice in the settings hears that one.", "机体系统语音的语言。若玩家在设置中选择了其他座舱语音，则播放其选择的语音。", "機體系統語音的語言。若玩家在設定中選擇了其他座艙語音，則播放其選擇的語音。", "機体のシステム音声の言語です。設定で別のコックピット音声を選んだプレイヤーには、その音声が流れます。", "기체 시스템 음성의 언어입니다. 설정에서 다른 조종석 음성을 고른 플레이어에게는 그 음성이 들립니다.",
+        "El idioma de la voz del sistema de la máquina. Un jugador que elija otra voz de cabina en los ajustes oirá esa.", "Язык голоса бортовой системы. Игрок, выбравший в настройках другой голос кабины, услышит его.", "O idioma da voz do sistema da máquina. Quem escolher outra voz de cabine nas configurações ouvirá essa.", "Η γλώσσα της φωνής συστήματος του μηχανήματος. Ένας παίκτης που διαλέγει άλλη φωνή πιλοτηρίου στις ρυθμίσεις ακούει εκείνη.",
+        "Die Sprache der Systemstimme der Maschine. Wer in den Einstellungen eine andere Cockpitstimme wählt, hört diese.", "La langue de la voix système de la machine. Un joueur qui choisit une autre voix de cockpit dans les réglages entend celle-là.", "La langue de la voix système de la machine. Un joueur qui choisit une autre voix de cockpit dans les réglages entend celle-là.", "Język głosu systemu maszyny. Gracz, który wybierze w ustawieniach inny głos kokpitu, usłyszy tamten.", "Мова голосу бортової системи. Гравець, який вибрав у налаштуваннях інший голос кабіни, чутиме його.";
+    voice_japanese: "Japanese", "日语", "日語", "日本語", "일본어",
+        "Japonés", "Японский", "Japonês", "Ιαπωνικά",
+        "Japanisch", "Japonais", "Japonais", "Japoński", "Японська";
+    voice_american: "American English", "美式英语", "美式英語", "アメリカ英語", "미국 영어",
+        "Inglés estadounidense", "Американский английский", "Inglês americano", "Αμερικανικά αγγλικά",
+        "Amerikanisches Englisch", "Anglais américain", "Anglais américain", "Angielski (USA)", "Американська англійська";
+    voice_russian: "Russian", "俄语", "俄語", "ロシア語", "러시아어",
+        "Ruso", "Русский", "Russo", "Ρωσικά",
+        "Russisch", "Russe", "Russe", "Rosyjski", "Російська";
+    voice_german: "German", "德语", "德語", "ドイツ語", "독일어",
+        "Alemán", "Немецкий", "Alemão", "Γερμανικά",
+        "Deutsch", "Allemand", "Allemand", "Niemiecki", "Німецька";
+    voice_chinese: "Chinese", "中文", "中文", "中国語", "중국어",
+        "Chino", "Китайский", "Chinês", "Κινεζικά",
+        "Chinesisch", "Chinois", "Chinois", "Chiński", "Китайська";
+    cockpit_block: "Cockpit block", "座舱模块", "座艙模組", "コックピットブロック", "조종석 블록",
+        "Bloque de cabina", "Блок кабины", "Bloco da cabine", "Μπλοκ πιλοτηρίου",
+        "Cockpitblock", "Bloc cockpit", "Bloc cockpit", "Blok kokpitu", "Блок кабіни";
+    cockpit_block_help: "The base machine's cockpit block, which is drawn over the model. The view from the cockpit does not change.", "基础机体的座舱模块，会叠加显示在模型上。座舱内视角不变。", "基礎機體的座艙模組，會疊加顯示在模型上。座艙內視角不變。", "ベース機体のコックピットブロックは、モデルに重ねて描かれます。コックピット視点は変わりません。", "기반 기체의 조종석 블록은 모델 위에 그려집니다. 조종석 시점은 바뀌지 않습니다.",
+        "El bloque de cabina de la máquina base, que se dibuja sobre el modelo. La vista desde la cabina no cambia.", "Блок кабины базовой машины, рисуется поверх модели. Вид из кабины не меняется.", "O bloco da cabine da máquina base, desenhado sobre o modelo. A vista da cabine não muda.", "Το μπλοκ πιλοτηρίου της βασικής μηχανής, που σχεδιάζεται πάνω από το μοντέλο. Η θέα από το πιλοτήριο δεν αλλάζει.",
+        "Der Cockpitblock der Basismaschine, der über dem Modell gezeichnet wird. Die Sicht aus dem Cockpit bleibt gleich.", "Le bloc cockpit de la machine de base, dessiné par-dessus le modèle. La vue depuis le cockpit ne change pas.", "Le bloc cockpit de la machine de base, dessiné par-dessus le modèle. La vue depuis le cockpit ne change pas.", "Blok kokpitu maszyny bazowej, rysowany na modelu. Widok z kokpitu się nie zmienia.", "Блок кабіни базової машини, що малюється поверх моделі. Вигляд із кабіни не змінюється.";
+    cockpit_hide: "Hide it from outside", "从外部隐藏", "從外部隱藏", "外から隠す", "밖에서 숨기기",
+        "Ocultarlo por fuera", "Скрыть снаружи", "Ocultar por fora", "Απόκρυψη απ' έξω",
+        "Von außen ausblenden", "Masquer de l'extérieur", "Masquer de l'extérieur", "Ukryj z zewnątrz", "Приховати ззовні";
+    cockpit_move: "Move x, y, z", "移动 x, y, z", "移動 x, y, z", "移動 x, y, z", "이동 x, y, z",
+        "Mover x, y, z", "Сдвиг x, y, z", "Mover x, y, z", "Μετακίνηση x, y, z",
+        "Verschieben x, y, z", "Déplacer x, y, z", "Déplacer x, y, z", "Przesunięcie x, y, z", "Зсув x, y, z";
+    cockpit_move_help: "Moves the cockpit block, in metres: x out, y up, z back.", "移动座舱模块，单位为米：x 向外，y 向上，z 向后。", "移動座艙模組，單位為公尺：x 向外，y 向上，z 向後。", "コックピットブロックをメートル単位で動かします：x は外側、y は上、z は後ろ。", "조종석 블록을 미터 단위로 옮깁니다: x 바깥, y 위, z 뒤.",
+        "Mueve el bloque de cabina, en metros: x hacia fuera, y arriba, z atrás.", "Сдвигает блок кабины, в метрах: x наружу, y вверх, z назад.", "Move o bloco da cabine, em metros: x para fora, y para cima, z para trás.", "Μετακινεί το μπλοκ πιλοτηρίου, σε μέτρα: x έξω, y πάνω, z πίσω.",
+        "Verschiebt den Cockpitblock in Metern: x nach außen, y nach oben, z nach hinten.", "Déplace le bloc cockpit, en mètres : x vers l'extérieur, y vers le haut, z vers l'arrière.", "Déplace le bloc cockpit, en mètres : x vers l'extérieur, y vers le haut, z vers l'arrière.", "Przesuwa blok kokpitu, w metrach: x na zewnątrz, y w górę, z do tyłu.", "Зсуває блок кабіни, у метрах: x назовні, y вгору, z назад.";
+    custom_tsf_footer: "Joints and the model are set in the game's TSF BUILDER. Saving rewrites tsf.json and keeps what this page doesn't show.", "关节和模型在游戏的 TSF BUILDER 中设置。保存会重写 tsf.json，并保留本页未显示的内容。", "關節和模型在遊戲的 TSF BUILDER 中設定。儲存會重寫 tsf.json，並保留本頁未顯示的內容。", "関節とモデルはゲームの TSF BUILDER で設定します。保存すると tsf.json を書き直し、このページにない内容は残します。", "관절과 모델은 게임의 TSF BUILDER에서 설정합니다. 저장하면 tsf.json을 다시 쓰며, 이 페이지에 없는 내용은 유지합니다.",
+        "Las articulaciones y el modelo se ajustan en el TSF BUILDER del juego. Al guardar se reescribe tsf.json y se conserva lo que esta página no muestra.", "Суставы и модель настраиваются в TSF BUILDER игры. Сохранение перезаписывает tsf.json и оставляет то, что эта страница не показывает.", "As juntas e o modelo são definidos no TSF BUILDER do jogo. Salvar reescreve o tsf.json e mantém o que esta página não mostra.", "Οι αρθρώσεις και το μοντέλο ρυθμίζονται στο TSF BUILDER του παιχνιδιού. Η αποθήκευση ξαναγράφει το tsf.json και διατηρεί όσα δεν δείχνει αυτή η σελίδα.",
+        "Gelenke und Modell werden im TSF BUILDER des Spiels eingestellt. Speichern schreibt tsf.json neu und behält, was diese Seite nicht zeigt.", "Les articulations et le modèle se règlent dans le TSF BUILDER du jeu. Enregistrer réécrit tsf.json et conserve ce que cette page ne montre pas.", "Les articulations et le modèle se règlent dans le TSF BUILDER du jeu. Enregistrer réécrit tsf.json et conserve ce que cette page ne montre pas.", "Przeguby i model ustawia się w TSF BUILDER w grze. Zapis przepisuje tsf.json i zachowuje to, czego ta strona nie pokazuje.", "Суглоби та модель налаштовуються в TSF BUILDER гри. Збереження перезаписує tsf.json і лишає те, чого ця сторінка не показує.";
+
     // The switch above each list.
     show_all: "All", "全部", "全部", "すべて", "전체",
         "Todos", "Все", "Todos", "Όλα",
@@ -208,9 +591,9 @@ fixed! {
     unsaved_launch_q: "Launch the game with unsaved changes?", "有未保存的修改，仍要启动游戏吗？", "有未儲存的修改，仍要啟動遊戲嗎？", "未保存の変更があります。ゲームを起動しますか？", "저장하지 않은 변경 사항이 있습니다. 그래도 게임을 실행할까요?",
         "¿Iniciar el juego con cambios sin guardar?", "Запустить игру с несохранёнными изменениями?", "Iniciar o jogo com alterações não salvas?", "Εκκίνηση του παιχνιδιού με μη αποθηκευμένες αλλαγές;",
         "Spiel mit ungespeicherten Änderungen starten?", "Lancer le jeu avec des modifications non enregistrées ?", "Lancer le jeu avec des modifications non enregistrées?", "Uruchomić grę z niezapisanymi zmianami?", "Запустити гру з незбереженими змінами?";
-    unsaved_launch_warning: "Unsaved changes in the Mod Editor or a pilot's background are not included in this run. Save or discard them first to use them.", "未保存的模组编辑或驾驶员背景修改不会包含在本次游戏中。如果要让它们生效，请先保存或放弃修改。", "未儲存的模組編輯或駕駛員背景修改不會包含在本次遊戲中。如果要讓它們生效，請先儲存或捨棄修改。", "MODエディターやパイロットの背景の未保存の変更は、今回の起動には反映されません。反映するには、先に保存するか変更を破棄してください。", "모드 편집기 또는 파일럿 배경의 저장하지 않은 변경 사항은 이번 실행에 포함되지 않습니다. 적용하려면 먼저 저장하거나 변경 사항을 버리세요.",
-        "Los cambios sin guardar en el Editor de mods o en la historia de un piloto no se incluyen en esta partida. Guárdalos o descártalos primero para usarlos.", "Несохранённые изменения в редакторе модов или в биографии пилота не попадут в этот запуск. Чтобы они применились, сначала сохраните или отмените их.", "Alterações não salvas no Editor de mods ou no histórico de um piloto não entram nesta execução. Salve-as ou descarte-as antes para usá-las.", "Οι μη αποθηκευμένες αλλαγές στον Επεξεργαστή mod ή στο ιστορικό ενός πιλότου δεν περιλαμβάνονται σε αυτή την εκτέλεση. Αποθηκεύστε ή απορρίψτε τις πρώτα.",
-        "Ungespeicherte Änderungen im Mod-Editor oder am Hintergrund eines Piloten sind in diesem Lauf nicht enthalten. Speichere oder verwirf sie zuerst.", "Les modifications non enregistrées dans l'éditeur de mods ou l'histoire d'un pilote ne sont pas prises en compte. Enregistrez-les ou annulez-les d'abord.", "Les modifications non enregistrées dans l'éditeur de mods ou l'histoire d'un pilote ne sont pas prises en compte. Enregistrez-les ou annulez-les d'abord.", "Niezapisane zmiany w edytorze modów lub w tle postaci pilota nie zostaną użyte. Najpierw je zapisz lub odrzuć.", "Незбережені зміни в редакторі модів або в передісторії пілота не потраплять у цей запуск. Спершу збережіть або відкиньте їх.";
+    unsaved_launch_warning: "Unsaved changes in the Mod Editor or a pilot's settings are not included in this run. Save or discard them first to use them.", "未保存的模组编辑或驾驶员设置修改不会包含在本次游戏中。如果要让它们生效，请先保存或放弃修改。", "未儲存的模組編輯或駕駛員設定修改不會包含在本次遊戲中。如果要讓它們生效，請先儲存或捨棄修改。", "MODエディターやパイロット設定の未保存の変更は、今回の起動には反映されません。反映するには、先に保存するか変更を破棄してください。", "모드 편집기 또는 파일럿 설정의 저장하지 않은 변경 사항은 이번 실행에 포함되지 않습니다. 적용하려면 먼저 저장하거나 변경 사항을 버리세요.",
+        "Los cambios sin guardar del editor de mods o de los ajustes de un piloto no se incluyen en esta ejecución. Guárdalos o descártalos antes para usarlos.", "Несохранённые изменения в редакторе модов или настройках пилота не войдут в этот запуск. Сначала сохраните или отмените их.", "Alterações não salvas no Editor de mods ou nas configurações de um piloto não entram nesta execução. Salve ou descarte antes para usá-las.", "Οι μη αποθηκευμένες αλλαγές στον Επεξεργαστή mod ή στις ρυθμίσεις πιλότου δεν περιλαμβάνονται σε αυτή την εκτέλεση. Αποθηκεύστε ή απορρίψτε τις πρώτα.",
+        "Nicht gespeicherte Änderungen im Mod-Editor oder in Piloteneinstellungen sind in diesem Lauf nicht enthalten. Speichere oder verwirf sie zuerst.", "Les changements non enregistrés de l'Éditeur de mods ou des réglages d'un pilote ne sont pas pris en compte. Enregistrez-les ou annulez-les d'abord.", "Les changements non enregistrés de l'Éditeur de mods ou des réglages d'un pilote ne sont pas pris en compte. Enregistrez-les ou annulez-les d'abord.", "Niezapisane zmiany w Edytorze modów lub ustawieniach pilota nie trafią do tego uruchomienia. Najpierw je zapisz lub odrzuć.", "Незбережені зміни в редакторі модів чи налаштуваннях пілота не ввійдуть у цей запуск. Спершу збережіть або відкиньте їх.";
     launch_anyway: "Launch anyway", "仍然启动", "仍然啟動", "このまま起動", "그대로 실행",
         "Iniciar igualmente", "Всё равно запустить", "Iniciar mesmo assim", "Εκκίνηση παρ' όλα αυτά",
         "Trotzdem starten", "Lancer quand même", "Démarrer quand même", "Uruchom mimo to", "Усе одно запустити";
@@ -378,21 +761,6 @@ fixed! {
     not_in_mods_folder: "NOT IN MODS FOLDER", "不在模组文件夹中", "不在模組資料夾中", "MODフォルダーにありません", "모드 폴더에 없음",
         "NO ESTÁ EN LA CARPETA DE MODS", "НЕТ В ПАПКЕ МОДОВ", "FORA DA PASTA DE MODS", "ΕΚΤΟΣ ΦΑΚΕΛΟΥ MOD",
         "NICHT IM MOD-ORDNER", "ABSENT DU DOSSIER DES MODS", "ABSENT DU DOSSIER DES MODS", "BRAK W FOLDERZE MODÓW", "НЕМАЄ В ТЕЦІ МОДІВ";
-    external_install_notice: "Mods using override.cfg aren’t supported by the mod manager or the modding kit.", "使用 override.cfg 的模组不受模组管理器或模组制作工具包的支持。", "使用 override.cfg 的模組不受模組管理員或模組製作工具包支援。", "override.cfg を使う MOD は、MOD マネージャーや MOD 制作キットのサポート対象外です。", "override.cfg를 사용하는 모드는 모드 관리자나 모딩 키트의 지원 대상이 아닙니다.",
-        "Ni el gestor de mods ni el kit de modding admiten los mods que usan override.cfg.", "Моды, использующие override.cfg, не поддерживаются ни менеджером модов, ни набором для моддинга.", "Mods que usam override.cfg não são compatíveis com o gerenciador de mods nem com o kit de modding.", "Τα mod που χρησιμοποιούν override.cfg δεν υποστηρίζονται από τον διαχειριστή mod ή το κιτ modding.",
-        "Mods mit override.cfg werden weder vom Mod-Manager noch vom Modding-Kit unterstützt.", "Les mods utilisant override.cfg ne sont pris en charge ni par le gestionnaire de mods ni par le kit de modding.", "Les mods utilisant override.cfg ne sont pris en charge ni par le gestionnaire de mods ni par le kit de modding.", "Mody korzystające z override.cfg nie są obsługiwane przez menedżera modów ani zestaw moddingowy.", "Моди з override.cfg не підтримуються ні менеджером модів, ні набором для модингу.";
-    external_install_understood: "I understand", "我明白了", "我明白了", "わかりました", "이해했어요",
-        "Entiendo", "Понятно", "Entendi", "Καταλαβαίνω",
-        "Verstanden", "J'ai compris", "J'ai compris", "Rozumiem", "Зрозуміло";
-    external_install_really: "Really???", "真的吗？？？", "真的嗎？？？", "本当に？？？", "정말요???",
-        "¿¿¿En serio???", "Правда???", "Sério???", "Αλήθεια;;;",
-        "Wirklich???", "Vraiment ???", "Vraiment???", "Naprawdę???", "Справді???";
-    external_install_truly: "Truly???", "确实？？？", "確實？？？", "マジで？？？", "진짜요???",
-        "¿¿¿De verdad???", "Точно???", "Mesmo???", "Στ' αλήθεια;;;",
-        "Ganz sicher???", "Pour de vrai ???", "Sérieusement ???", "Na pewno???", "Точно???";
-    external_install_ok: "OK!!!!", "好吧！！！！", "好吧！！！！", "わかりました！！！！", "알겠습니다!!!!",
-        "¡¡¡¡Vale!!!!", "Ладно!!!!", "OK!!!!", "Εντάξει!!!!",
-        "OK!!!!", "OK !!!!", "D’accord !!!!", "OK!!!!", "Гаразд!!!!";
     no_new_mods: "No new mods in this folder", "此文件夹中没有新模组", "此資料夾中沒有新模組", "このフォルダーに新しいMODはありません", "이 폴더에 새 모드가 없습니다",
         "No hay mods nuevos en esta carpeta", "В этой папке нет новых модов", "Não há mods novos nesta pasta", "Δεν υπάρχουν νέα mod σε αυτόν τον φάκελο",
         "Keine neuen Mods in diesem Ordner", "Aucun nouveau mod dans ce dossier", "Aucun nouveau mod dans ce dossier", "Brak nowych modów w tym folderze", "У цій теці немає нових модів";
@@ -696,18 +1064,335 @@ fixed! {
     background_hint: "Who this pilot is and how they talk, for the game's AI chat.", "这位驾驶员是谁、说话方式如何，供游戏的 AI 聊天使用。", "這位駕駛員是誰、說話方式如何，供遊戲的 AI 聊天使用。", "このパイロットの人物像や話し方。ゲームのAIチャットで使われます。", "이 파일럿의 인물상과 말투로, 게임의 AI 채팅에 사용됩니다.",
         "Quién es este piloto y cómo habla, para el chat con IA del juego.", "Кто этот пилот и как он говорит — для ИИ-чата игры.", "Quem é este piloto e como fala, para o chat com IA do jogo.", "Ποιος είναι αυτός ο πιλότος και πώς μιλά, για τη συνομιλία AI του παιχνιδιού.",
         "Wer dieser Pilot ist und wie er spricht, für den KI-Chat des Spiels.", "Qui est ce pilote et comment il parle, pour le chat IA du jeu.", "Qui est ce pilote et comment il parle, pour le chat IA du jeu.", "Kim jest ten pilot i jak mówi – dla czatu SI w grze.", "Хто цей пілот і як він говорить — для ШІ-чату гри.";
+
+    // A custom pilot's flying and fighting style.
+    fighting_style: "FIGHTING STYLE", "战斗风格", "戰鬥風格", "戦闘スタイル", "전투 스타일",
+        "ESTILO DE COMBATE", "СТИЛЬ БОЯ", "ESTILO DE LUTA", "ΣΤΙΛ ΜΑΧΗΣ",
+        "KAMPFSTIL", "STYLE DE COMBAT", "STYLE DE COMBAT", "STYL WALKI", "СТИЛЬ БОЮ";
+    pilot_style_applies: "Applies to the recruit this pilot replaces. In multiplayer, the host's file decides.", "适用于此驾驶员所替换的新兵。多人游戏中以房主的文件为准。", "適用於此駕駛員所取代的新兵。多人遊戲中以房主的檔案為準。", "このパイロットが置き換える新兵に適用されます。マルチプレイではホストのファイルが優先されます。", "이 파일럿이 대체하는 신병에게 적용됩니다. 멀티플레이에서는 호스트의 파일을 따릅니다.",
+        "Se aplica al recluta que este piloto sustituye. En multijugador decide el archivo del anfitrión.", "Применяется к новобранцу, которого заменяет этот пилот. В мультиплеере решает файл хоста.", "Vale para o recruta que este piloto substitui. No multijogador, o arquivo do host decide.", "Ισχύει για τον νεοσύλλεκτο που αντικαθιστά αυτός ο πιλότος. Στο παιχνίδι πολλών παικτών αποφασίζει το αρχείο του host.",
+        "Gilt für den Rekruten, den dieser Pilot ersetzt. Im Mehrspieler entscheidet die Datei des Hosts.", "S'applique à la recrue que ce pilote remplace. En multijoueur, le fichier de l'hôte fait foi.", "S'applique à la recrue que ce pilote remplace. En multijoueur, le fichier de l'hôte fait foi.", "Dotyczy rekruta, którego zastępuje ten pilot. W grze wieloosobowej decyduje plik hosta.", "Застосовується до новобранця, якого замінює цей пілот. У мережевій грі вирішує файл хоста.";
+    pilot_name: "Name", "名称", "名稱", "名前", "이름",
+        "Nombre", "Название", "Nome", "Όνομα",
+        "Name", "Nom", "Nom", "Nazwa", "Назва";
+    pilot_height: "Height", "身高", "身高", "身長", "키",
+        "Altura", "Высота", "Altura", "Ύψος",
+        "Höhe", "Hauteur", "Hauteur", "Wysokość", "Висота";
+    fights_at: "Fights at", "交战距离", "交戰距離", "戦う距離", "교전 거리",
+        "Combate a", "Дистанция боя", "Luta a", "Μάχεται σε",
+        "Kämpft auf", "Combat à", "Combat à", "Walczy na dystansie", "Дистанція бою";
+    range_class: "Class", "按职级", "依職級", "クラス準拠", "등급 기본",
+        "Clase", "Класс", "Classe", "Κλάση",
+        "Klasse", "Classe", "Classe", "Klasa", "Клас";
+    range_close: "Close", "近距离", "近距離", "近距離", "근거리",
+        "Cerrar", "Закрыть", "Fechar", "Κλείσιμο",
+        "Schließen", "Fermer", "Fermer", "Zamknij", "Закрити";
+    range_mid: "Mid", "中距离", "中距離", "中距離", "중거리",
+        "Media", "Средняя", "Média", "Μέση",
+        "Mittel", "Moyenne", "Moyenne", "Średni", "Середня";
+    range_long: "Long", "远距离", "遠距離", "遠距離", "원거리",
+        "Larga", "Дальняя", "Longa", "Μακρινή",
+        "Weit", "Longue", "Longue", "Daleki", "Дальня";
+    takes_up_sword: "Takes up the sword", "拔刀几率", "拔刀機率", "剣を抜く確率", "검을 뽑을 확률",
+        "Empuña la espada", "Берётся за меч", "Saca a espada", "Πιάνει το σπαθί",
+        "Greift zum Schwert", "Dégaine l'épée", "Dégaine l'épée", "Sięga po miecz", "Береться за меч";
+    class_default: "Class default", "职级默认", "職級預設", "クラスの既定値", "등급 기본값",
+        "Según la clase", "По классу", "Padrão da classe", "Προεπιλογή κλάσης",
+        "Klassenstandard", "Défaut de la classe", "Défaut de la classe", "Domyślne dla klasy", "За класом";
+    leave_to_class: "Leave this to the pilot's class", "交给驾驶员职级决定", "交給駕駛員職級決定", "パイロットのクラスに任せます", "파일럿 등급에 맡깁니다",
+        "Dejarlo a la clase del piloto", "Оставить на усмотрение класса пилота", "Deixar para a classe do piloto", "Να το καθορίζει η κλάση του πιλότου",
+        "Der Klasse des Piloten überlassen", "Laisser la classe du pilote décider", "Laisser la classe du pilote décider", "Zostaw to klasie pilota", "Залишити на розсуд класу пілота";
+    advanced: "Advanced", "高级", "進階", "詳細設定", "고급",
+        "Avanzado", "Дополнительно", "Avançado", "Για προχωρημένους",
+        "Erweitert", "Avancé", "Avancé", "Zaawansowane", "Додатково";
+    flying_and_shooting: "Flying and shooting", "飞行与射击", "飛行與射擊", "飛行と射撃", "비행과 사격",
+        "Vuelo y disparo", "Полёт и стрельба", "Voo e tiro", "Πτήση και βολή",
+        "Fliegen und Schießen", "Vol et tir", "Vol et tir", "Latanie i strzelanie", "Політ і стрільба";
+    sword_values: "Sword", "剑术", "劍術", "剣", "검술",
+        "Espada", "Меч", "Espada", "Σπαθί",
+        "Schwert", "Épée", "Épée", "Miecz", "Меч";
+    lower_is_better: "Lower is better", "越低越好", "越低越好", "低いほど良い", "낮을수록 좋음",
+        "Menor es mejor", "Чем меньше, тем лучше", "Menor é melhor", "Το χαμηλότερο είναι καλύτερο",
+        "Niedriger ist besser", "Plus bas, c'est mieux", "Plus bas, c'est mieux", "Im mniej, tym lepiej", "Чим менше, тим краще";
+    higher_is_better: "Higher is better", "越高越好", "越高越好", "高いほど良い", "높을수록 좋음",
+        "Mayor es mejor", "Чем больше, тем лучше", "Maior é melhor", "Το υψηλότερο είναι καλύτερο",
+        "Höher ist besser", "Plus haut, c'est mieux", "Plus haut, c'est mieux", "Im więcej, tym lepiej", "Чим більше, тим краще";
+    span_shortest: "Shortest", "最短", "最短", "最短", "최단",
+        "Mínimo", "Минимум", "Mais curto", "Ελάχιστο",
+        "Kürzeste", "Le plus court", "Le plus court", "Najkrócej", "Найменше";
+    span_longest: "Longest", "最长", "最長", "最長", "최장",
+        "Máximo", "Максимум", "Mais longo", "Μέγιστο",
+        "Längste", "Le plus long", "Le plus long", "Najdłużej", "Найбільше";
+    ai_react: "Reaction time", "反应时间", "反應時間", "反応時間", "반응 시간",
+        "Tiempo de reacción", "Время реакции", "Tempo de reação", "Χρόνος αντίδρασης",
+        "Reaktionszeit", "Temps de réaction", "Temps de réaction", "Czas reakcji", "Час реакції";
+    ai_react_help: "Multiplies its reaction times: firing on a new target, reading a charge, raising the shield.", "反应时间的倍率：向新目标开火、识破冲锋、举盾。", "反應時間的倍率：向新目標開火、看破衝鋒、舉盾。", "反応時間の倍率です。新しい目標への射撃、突撃の察知、盾を構える動作に効きます。", "반응 시간 배율입니다. 새 목표 사격, 돌진 간파, 방패 들기에 적용됩니다.",
+        "Multiplica sus tiempos de reacción: disparar a un objetivo nuevo, leer una carga, levantar el escudo.", "Умножает время реакции: огонь по новой цели, распознавание тарана, подъём щита.", "Multiplica os tempos de reação: atirar num alvo novo, ler uma investida, erguer o escudo.", "Πολλαπλασιάζει τους χρόνους αντίδρασης: βολή σε νέο στόχο, ανάγνωση εφόδου, σήκωμα ασπίδας.",
+        "Vervielfacht die Reaktionszeiten: auf ein neues Ziel feuern, einen Ansturm erkennen, den Schild heben.", "Multiplie ses temps de réaction : tirer sur une nouvelle cible, lire une charge, lever le bouclier.", "Multiplie ses temps de réaction : tirer sur une nouvelle cible, lire une charge, lever le bouclier.", "Mnoży czasy reakcji: strzał do nowego celu, odczytanie szarży, uniesienie tarczy.", "Множить час реакції: вогонь по новій цілі, розпізнавання тарану, підняття щита.";
+    ai_aim_turn: "Aim speed", "瞄准速度", "瞄準速度", "照準速度", "조준 속도",
+        "Velocidad de puntería", "Скорость прицеливания", "Velocidade da mira", "Ταχύτητα σκόπευσης",
+        "Zielgeschwindigkeit", "Vitesse de visée", "Vitesse de visée", "Szybkość celowania", "Швидкість прицілювання";
+    ai_aim_turn_help: "Multiplies how fast its aim swings onto a target (110 degrees a second at 1).", "瞄准转向目标的速度倍率（1 时为每秒 110 度）。", "瞄準轉向目標的速度倍率（1 時為每秒 110 度）。", "照準が目標へ向く速さの倍率です（1 で毎秒 110 度）。", "조준이 목표로 돌아가는 속도 배율입니다(1일 때 초당 110도).",
+        "Multiplica la rapidez con que su puntería gira hacia un objetivo (110 grados por segundo con 1).", "Умножает скорость наведения на цель (110 градусов в секунду при 1).", "Multiplica a rapidez com que a mira gira até o alvo (110 graus por segundo em 1).", "Πολλαπλασιάζει το πόσο γρήγορα στρέφεται η σκόπευση στον στόχο (110 μοίρες το δευτερόλεπτο στο 1).",
+        "Vervielfacht, wie schnell das Zielen auf ein Ziel schwenkt (110 Grad pro Sekunde bei 1).", "Multiplie la vitesse à laquelle sa visée se porte sur une cible (110 degrés par seconde à 1).", "Multiplie la vitesse à laquelle sa visée se porte sur une cible (110 degrés par seconde à 1).", "Mnoży szybkość obracania celownika na cel (110 stopni na sekundę przy 1).", "Множить швидкість наведення на ціль (110 градусів за секунду при 1).";
+    ai_wobble: "Aim tremor", "瞄准抖动", "瞄準晃動", "照準のぶれ", "조준 떨림",
+        "Temblor de puntería", "Дрожание прицела", "Tremor da mira", "Τρέμουλο σκόπευσης",
+        "Zielzittern", "Tremblement de visée", "Tremblement de visée", "Drżenie celownika", "Тремтіння прицілу";
+    ai_wobble_help: "Multiplies the aim's tremor (1.1 degrees at 1).", "瞄准抖动的倍率（1 时为 1.1 度）。", "瞄準晃動的倍率（1 時為 1.1 度）。", "照準の震えの倍率です（1 で 1.1 度）。", "조준 떨림 배율입니다(1일 때 1.1도).",
+        "Multiplica el temblor de la puntería (1,1 grados con 1).", "Умножает дрожание прицела (1,1 градуса при 1).", "Multiplica o tremor da mira (1,1 grau em 1).", "Πολλαπλασιάζει το τρέμουλο της σκόπευσης (1,1 μοίρες στο 1).",
+        "Vervielfacht das Zielzittern (1,1 Grad bei 1).", "Multiplie le tremblement de la visée (1,1 degré à 1).", "Multiplie le tremblement de la visée (1,1 degré à 1).", "Mnoży drżenie celownika (1,1 stopnia przy 1).", "Множить тремтіння прицілу (1,1 градуса при 1).";
+    ai_spread: "Extra spread", "额外散布", "額外散布", "追加の拡散", "추가 탄퍼짐",
+        "Dispersión extra", "Дополнительный разброс", "Dispersão extra", "Πρόσθετη διασπορά",
+        "Zusätzliche Streuung", "Dispersion en plus", "Dispersion en plus", "Dodatkowy rozrzut", "Додатковий розкид";
+    ai_spread_help: "Extra spread on every shot, in radians, on top of the gun's own.", "每次射击在枪械自身之外增加的散布（弧度）。", "每次射擊在槍械本身之外增加的散布（弧度）。", "銃本来の拡散に加えて、1発ごとに足される拡散（ラジアン）です。", "총 자체의 탄퍼짐에 더해 매 발에 추가되는 탄퍼짐(라디안)입니다.",
+        "Dispersión extra en cada disparo, en radianes, además de la del arma.", "Добавочный разброс каждого выстрела в радианах поверх разброса оружия.", "Dispersão extra em cada tiro, em radianos, além da própria arma.", "Πρόσθετη διασπορά σε κάθε βολή, σε ακτίνια, επιπλέον εκείνης του όπλου.",
+        "Zusätzliche Streuung jedes Schusses in Radiant, zusätzlich zu der der Waffe.", "Dispersion ajoutée à chaque tir, en radians, en plus de celle de l'arme.", "Dispersion ajoutée à chaque tir, en radians, en plus de celle de l'arme.", "Dodatkowy rozrzut każdego strzału, w radianach, ponad rozrzut broni.", "Додатковий розкид кожного пострілу в радіанах понад розкид зброї.";
+    ai_lead_err: "Lead error", "提前量误差", "前置量誤差", "偏差射撃の誤差", "예측 사격 오차",
+        "Error de anticipación", "Ошибка упреждения", "Erro de antecipação", "Σφάλμα προσκόπευσης",
+        "Vorhaltefehler", "Erreur d'anticipation", "Erreur d'anticipation", "Błąd wyprzedzenia", "Похибка випередження";
+    ai_lead_err_help: "A per-target aim error, in radians: leading a target badly.", "每个目标的瞄准误差（弧度）：提前量打得差。", "每個目標的瞄準誤差（弧度）：前置量抓得差。", "目標ごとの照準誤差（ラジアン）です。偏差射撃が下手になります。", "목표마다 생기는 조준 오차(라디안)로, 예측 사격이 서툴러집니다.",
+        "Un error de puntería por objetivo, en radianes: anticipa mal los blancos.", "Ошибка прицела по каждой цели в радианах: плохое упреждение.", "Um erro de mira por alvo, em radianos: antecipa mal o alvo.", "Σφάλμα σκόπευσης ανά στόχο, σε ακτίνια: κακή προσκόπευση.",
+        "Ein Zielfehler je Ziel in Radiant: schlechtes Vorhalten.", "Une erreur de visée par cible, en radians : il anticipe mal.", "Une erreur de visée par cible, en radians : il anticipe mal.", "Błąd celowania dla każdego celu, w radianach: złe wyprzedzenie.", "Похибка прицілу для кожної цілі в радіанах: погане випередження.";
+    ai_fire_cone: "Fire cone", "开火角度", "開火角度", "射撃許容角", "사격 허용각",
+        "Cono de fuego", "Конус огня", "Cone de tiro", "Κώνος πυρός",
+        "Feuerkegel", "Cône de tir", "Cône de tir", "Stożek ognia", "Конус вогню";
+    ai_fire_cone_help: "Degrees its aim may be off the target before it fires. Lower wastes fewer rounds.", "开火时瞄准允许偏离目标的角度。越低浪费弹药越少。", "開火時瞄準容許偏離目標的角度。越低浪費彈藥越少。", "照準が目標からこの角度以内なら撃ちます。小さいほど無駄弾が減ります。", "조준이 목표에서 이 각도 안이면 발사합니다. 낮을수록 낭비되는 탄이 적습니다.",
+        "Grados que su puntería puede desviarse del objetivo antes de disparar. Menor desperdicia menos munición.", "На сколько градусов прицел может отклоняться от цели при открытии огня. Меньше — меньше расход боезапаса.", "Graus que a mira pode estar fora do alvo ao atirar. Menor desperdiça menos munição.", "Μοίρες που η σκόπευση μπορεί να απέχει από τον στόχο πριν ρίξει. Χαμηλότερα σπαταλά λιγότερα πυρομαχικά.",
+        "Grad, die das Zielen beim Feuern abweichen darf. Niedriger verschwendet weniger Munition.", "Degrés d'écart tolérés avant de tirer. Plus bas gaspille moins de munitions.", "Degrés d'écart tolérés avant de tirer. Plus bas gaspille moins de munitions.", "O ile stopni celownik może odbiegać od celu przed strzałem. Mniej to mniej zmarnowanej amunicji.", "На скільки градусів приціл може відхилятися від цілі перед пострілом. Менше — менше марних набоїв.";
+    ai_poor_pick: "Poor target pick", "误选目标", "誤選目標", "目標の選び損ね", "목표 선정 실수",
+        "Mala elección de objetivo", "Плохой выбор цели", "Má escolha de alvo", "Κακή επιλογή στόχου",
+        "Schlechte Zielwahl", "Mauvais choix de cible", "Mauvais choix de cible", "Słaby wybór celu", "Невдалий вибір цілі";
+    ai_poor_pick_help: "Chance a new target is just whatever is nearby, not the best one.", "新目标只是附近任意一个而非最佳目标的几率。", "新目標只是附近任意一個而非最佳目標的機率。", "最適な目標ではなく、近くのものを適当に狙う確率です。", "가장 좋은 목표가 아니라 근처의 아무 목표나 고를 확률입니다.",
+        "Probabilidad de que un objetivo nuevo sea cualquiera cercano, no el mejor.", "Шанс, что новой целью станет что попало поблизости, а не лучшая.", "Chance de o novo alvo ser qualquer coisa por perto, não o melhor.", "Πιθανότητα ο νέος στόχος να είναι ό,τι βρίσκεται κοντά και όχι ο καλύτερος.",
+        "Chance, dass ein neues Ziel einfach irgendetwas in der Nähe ist, nicht das beste.", "Probabilité que la nouvelle cible soit n'importe quoi à proximité, pas la meilleure.", "Probabilité que la nouvelle cible soit n'importe quoi à proximité, pas la meilleure.", "Szansa, że nowym celem będzie cokolwiek w pobliżu, a nie najlepszy.", "Шанс, що новою ціллю стане будь-що поблизу, а не найкраща.";
+    ai_steer: "Formation pull", "编队归位", "編隊歸位", "編隊への復帰力", "편대 복귀력",
+        "Atracción a la formación", "Тяга к строю", "Atração pela formação", "Έλξη σχηματισμού",
+        "Formationsdrang", "Rappel en formation", "Rappel en formation", "Przyciąganie do szyku", "Тяга до строю";
+    ai_steer_help: "Multiplies the pull back to its place in formation.", "返回编队位置的力度倍率。", "返回編隊位置的力度倍率。", "編隊の定位置へ戻る力の倍率です。", "편대 내 자기 위치로 돌아가는 힘의 배율입니다.",
+        "Multiplica el tirón de vuelta a su puesto en la formación.", "Умножает тягу обратно на своё место в строю.", "Multiplica o puxão de volta ao lugar na formação.", "Πολλαπλασιάζει την έλξη πίσω στη θέση του στον σχηματισμό.",
+        "Vervielfacht den Zug zurück zum Platz in der Formation.", "Multiplie le rappel vers sa place dans la formation.", "Multiplie le rappel vers sa place dans la formation.", "Mnoży przyciąganie z powrotem na miejsce w szyku.", "Множить тягу назад на своє місце в строю.";
+    ai_damp: "Formation damping", "编队阻尼", "編隊阻尼", "編隊の減衰", "편대 감쇠",
+        "Amortiguación de formación", "Демпфирование строя", "Amortecimento da formação", "Απόσβεση σχηματισμού",
+        "Formationsdämpfung", "Amortissement de formation", "Amortissement de formation", "Tłumienie szyku", "Демпфування строю";
+    ai_damp_help: "Multiplies formation damping: under 1 it overshoots its place.", "编队阻尼倍率：低于 1 会冲过自己的位置。", "編隊阻尼倍率：低於 1 會衝過自己的位置。", "編隊の減衰の倍率です。1 未満では定位置を行き過ぎます。", "편대 감쇠 배율입니다. 1 미만이면 자기 위치를 지나칩니다.",
+        "Multiplica la amortiguación de formación: por debajo de 1 se pasa de su puesto.", "Умножает демпфирование строя: меньше 1 — проскакивает своё место.", "Multiplica o amortecimento da formação: abaixo de 1 ele passa do lugar.", "Πολλαπλασιάζει την απόσβεση σχηματισμού: κάτω από 1 προσπερνά τη θέση του.",
+        "Vervielfacht die Formationsdämpfung: unter 1 schießt er über seinen Platz hinaus.", "Multiplie l'amortissement de formation : sous 1, il dépasse sa place.", "Multiplie l'amortissement de formation : sous 1, il dépasse sa place.", "Mnoży tłumienie szyku: poniżej 1 mija swoje miejsce.", "Множить демпфування строю: менше 1 — проскакує своє місце.";
+    ai_drift: "Wander", "游移", "游移", "ふらつき", "배회",
+        "Deriva", "Блуждание", "Vagueio", "Περιπλάνηση",
+        "Umherschweifen", "Errance", "Errance", "Błądzenie", "Блукання";
+    ai_drift_help: "Multiplies its wander round its place, and how far it strays from its fight spot.", "在自身位置周围游移以及偏离交战点距离的倍率。", "在自身位置周圍游移以及偏離交戰點距離的倍率。", "定位置まわりのふらつきと、戦闘位置から離れる距離の倍率です。", "제자리 주변의 배회와 전투 위치에서 벗어나는 거리의 배율입니다.",
+        "Multiplica cuánto deambula alrededor de su puesto y cuánto se aleja de su posición de combate.", "Умножает блуждание вокруг своего места и отход от боевой позиции.", "Multiplica o quanto ele vagueia pelo lugar e se afasta do ponto de combate.", "Πολλαπλασιάζει την περιπλάνηση γύρω από τη θέση του και το πόσο απομακρύνεται από το σημείο μάχης.",
+        "Vervielfacht das Umherschweifen um seinen Platz und die Entfernung vom Kampfpunkt.", "Multiplie son errance autour de sa place et son éloignement de son poste de combat.", "Multiplie son errance autour de sa place et son éloignement de son poste de combat.", "Mnoży błądzenie wokół miejsca i oddalanie się od punktu walki.", "Множить блукання навколо свого місця та відхід від бойової позиції.";
+    ai_fight_accel: "Combat acceleration", "交战加速度", "交戰加速度", "戦闘中の加速", "전투 가속",
+        "Aceleración en combate", "Боевое ускорение", "Aceleração em combate", "Επιτάχυνση μάχης",
+        "Kampfbeschleunigung", "Accélération au combat", "Accélération au combat", "Przyspieszenie w walce", "Бойове прискорення";
+    ai_fight_accel_help: "Multiplies its acceleration moving about the fight.", "战斗中移动加速度的倍率。", "戰鬥中移動加速度的倍率。", "戦闘中に動き回る際の加速度の倍率です。", "전투 중 이동 가속도 배율입니다.",
+        "Multiplica su aceleración al moverse en combate.", "Умножает ускорение при манёврах в бою.", "Multiplica a aceleração ao se mover no combate.", "Πολλαπλασιάζει την επιτάχυνσή του όταν κινείται στη μάχη.",
+        "Vervielfacht die Beschleunigung beim Bewegen im Kampf.", "Multiplie son accélération en manœuvrant au combat.", "Multiplie son accélération en manœuvrant au combat.", "Mnoży przyspieszenie podczas manewrów w walce.", "Множить прискорення під час маневрів у бою.";
+    ai_order_lag: "Order lag", "跟令延迟", "跟令延遲", "指示への遅れ", "지시 지연",
+        "Retraso ante órdenes", "Задержка приказа", "Atraso de ordem", "Καθυστέρηση εντολής",
+        "Befehlsverzögerung", "Délai d'ordre", "Délai d'ordre", "Opóźnienie rozkazu", "Затримка наказу";
+    ai_order_lag_help: "Seconds before it follows the lead's change of movement mode.", "长机切换移动模式后，跟随前的延迟秒数。", "長機切換移動模式後，跟隨前的延遲秒數。", "隊長が移動モードを変えてから従うまでの秒数です。", "편대장이 이동 모드를 바꾼 뒤 따르기까지 걸리는 시간(초)입니다.",
+        "Segundos antes de seguir el cambio de modo de movimiento del líder.", "Через сколько секунд повторяет смену режима движения ведущего.", "Segundos até seguir a mudança de modo de movimento do líder.", "Δευτερόλεπτα πριν ακολουθήσει την αλλαγή τρόπου κίνησης του αρχηγού.",
+        "Sekunden, bis er dem Wechsel des Bewegungsmodus des Führers folgt.", "Secondes avant de suivre le changement de mode de déplacement du leader.", "Secondes avant de suivre le changement de mode de déplacement du leader.", "Sekundy, zanim przejmie zmianę trybu ruchu prowadzącego.", "Секунди, перш ніж повторити зміну режиму руху ведучого.";
+    ai_hesitate: "Hesitation", "迟疑", "遲疑", "ためらい", "망설임",
+        "Vacilación", "Замешательство", "Hesitação", "Δισταγμός",
+        "Zögern", "Hésitation", "Hésitation", "Wahanie", "Вагання";
+    ai_hesitate_help: "Chance a second, while fighting, of a muddled 0.6-1.6 s stall.", "战斗中每秒发生 0.6-1.6 秒慌乱停滞的几率。", "戰鬥中每秒發生 0.6-1.6 秒慌亂停滯的機率。", "戦闘中、毎秒この確率で 0.6-1.6 秒まごつきます。", "전투 중 초당 이 확률로 0.6-1.6초 동안 허둥댑니다.",
+        "Probabilidad por segundo, combatiendo, de un bloqueo de 0,6 a 1,6 s.", "Шанс в секунду во время боя растеряться на 0,6–1,6 с.", "Chance por segundo, em combate, de travar por 0,6 a 1,6 s.", "Πιθανότητα ανά δευτερόλεπτο, στη μάχη, να κολλήσει για 0,6-1,6 δ.",
+        "Chance pro Sekunde im Kampf auf einen Aussetzer von 0,6 bis 1,6 s.", "Probabilité par seconde, au combat, d'un flottement de 0,6 à 1,6 s.", "Probabilité par seconde, au combat, d'un flottement de 0,6 à 1,6 s.", "Szansa na sekundę w walce na zagapienie trwające 0,6-1,6 s.", "Шанс за секунду в бою розгубитися на 0,6–1,6 с.";
+    ai_freeze: "Grappler freeze", "抓击级面前僵直", "抓擊級面前僵直", "要撃級への硬直", "요격급 앞 경직",
+        "Parálisis ante Grappler", "Ступор перед Grappler", "Travamento por Grappler", "Πάγωμα από Grappler",
+        "Grappler-Starre", "Figement face au Grappler", "Figement face au Grappler", "Zamarcie przed Grapplerem", "Заціпеніння перед Grappler";
+    ai_freeze_help: "The same stall chance while a Grappler-class is near its target.", "目标附近有要击级时发生同样停滞的几率。", "目標附近有要擊級時發生同樣停滯的機率。", "目標の近くに要撃級がいるときの硬直確率です。", "목표 근처에 요격급이 있을 때 같은 경직이 일어날 확률입니다.",
+        "La misma probabilidad de bloqueo mientras un clase Grappler está cerca de su objetivo.", "Тот же шанс замешательства, пока Grappler рядом с его целью.", "A mesma chance de travar enquanto um classe Grappler está perto do alvo.", "Η ίδια πιθανότητα κολλήματος όσο ένας κλάσης Grappler είναι κοντά στον στόχο του.",
+        "Dieselbe Aussetzer-Chance, während ein Grappler nahe an seinem Ziel ist.", "La même probabilité de flottement quand un Grappler est près de sa cible.", "La même probabilité de flottement quand un Grappler est près de sa cible.", "Ta sama szansa zagapienia, gdy Grappler jest blisko jego celu.", "Той самий шанс заціпеніння, поки Grappler поруч із його ціллю.";
+    ai_fidget: "Weaving", "蛇行机动", "蛇行機動", "蛇行", "위빙",
+        "Zigzagueo", "Змейка", "Ziguezague", "Ελιγμοί",
+        "Schlängeln", "Zigzags", "Zigzags", "Kluczenie", "Змійка";
+    ai_fidget_help: "Multiplies the weave round its flank spot (scripted story pilots only). Style, not skill.", "围绕侧翼位置蛇行的倍率（仅限剧情脚本驾驶员）。属于风格，并非技术。", "圍繞側翼位置蛇行的倍率（僅限劇情腳本駕駛員）。屬於風格，並非技術。", "側面位置まわりの蛇行の倍率です（ストーリーの脚本パイロットのみ）。腕ではなく癖です。", "측면 위치 주변의 위빙 배율입니다(스토리 연출 파일럿만 해당). 실력이 아닌 스타일입니다.",
+        "Multiplica el zigzagueo alrededor de su posición de flanco (solo pilotos de la historia con guion). Estilo, no habilidad.", "Умножает змейку вокруг фланговой позиции (только сюжетные пилоты). Стиль, а не мастерство.", "Multiplica o ziguezague no ponto de flanco (só pilotos roteirizados da história). Estilo, não habilidade.", "Πολλαπλασιάζει τους ελιγμούς γύρω από τη θέση στα πλευρά (μόνο προκαθορισμένοι πιλότοι της ιστορίας). Ύφος, όχι ικανότητα.",
+        "Vervielfacht das Schlängeln um die Flankenposition (nur geskriptete Story-Piloten). Stil, nicht Können.", "Multiplie les zigzags autour de sa position de flanc (pilotes scénarisés de l'histoire uniquement). Du style, pas du talent.", "Multiplie les zigzags autour de sa position de flanc (pilotes scénarisés de l'histoire uniquement). Du style, pas du talent.", "Mnoży kluczenie wokół pozycji na flance (tylko skryptowani piloci fabularni). Styl, nie umiejętność.", "Множить змійку навколо флангової позиції (лише сюжетні пілоти). Стиль, а не майстерність.";
+    ai_dash: "Charge dodge", "闪避冲锋", "閃避衝鋒", "突撃回避", "돌진 회피",
+        "Esquiva de carga", "Уклонение от тарана", "Esquiva de investida", "Αποφυγή εφόδου",
+        "Ansturm ausweichen", "Esquive de charge", "Esquive de charge", "Unik przed szarżą", "Ухиляння від тарану";
+    ai_dash_help: "Chance it dashes out of a Destroyer-class charge it has read.", "识破突击级冲锋后冲刺躲开的几率。", "看破突擊級衝鋒後衝刺躲開的機率。", "察知した突撃級の突撃をダッシュで避ける確率です。", "간파한 돌격급 돌진을 대시로 피할 확률입니다.",
+        "Probabilidad de salir con un dash de la carga de un Destroyer que ha leído.", "Шанс уйти рывком от распознанного тарана Destroyer.", "Chance de escapar com um dash de uma investida de Destroyer que ele leu.", "Πιθανότητα να ξεφύγει με dash από έφοδο Destroyer που αντιλήφθηκε.",
+        "Chance, per Dash einem erkannten Destroyer-Ansturm zu entkommen.", "Probabilité d'éviter d'un dash une charge de Destroyer anticipée.", "Probabilité d'éviter d'un dash une charge de Destroyer anticipée.", "Szansa na ucieczkę zrywem przed odczytaną szarżą Destroyera.", "Шанс ривком утекти від розпізнаного тарану Destroyer.";
+    ai_qd_chain: "Dash chain", "连续瞬冲", "連續瞬衝", "クイックダッシュ連続数", "퀵 대시 연속",
+        "Cadena de dashes", "Серия рывков", "Cadeia de dashes", "Αλυσίδα dash",
+        "Dash-Kette", "Enchaînement de dashs", "Enchaînement de dashs", "Łańcuch zrywów", "Серія ривків";
+    ai_qd_chain_help: "Quick dashes chained in one evasion.", "一次回避中连续发动的快速冲刺次数。", "一次迴避中連續發動的快速衝刺次數。", "1回の回避でつなぐクイックダッシュの数です。", "한 번의 회피에서 이어서 쓰는 퀵 대시 횟수입니다.",
+        "Dashes rápidos encadenados en una evasión.", "Сколько быстрых рывков подряд за один уход.", "Dashes rápidos encadeados numa evasão.", "Γρήγορα dash στη σειρά σε μία διαφυγή.",
+        "Schnelle Dashes in Folge bei einem Ausweichmanöver.", "Dashs rapides enchaînés lors d'une esquive.", "Dashs rapides enchaînés lors d'une esquive.", "Szybkie zrywy połączone w jednym uniku.", "Швидкі ривки поспіль за одне ухиляння.";
+    ai_qd_combat: "Combat dashes", "战斗侧冲", "戰鬥側衝", "戦闘中の横ダッシュ", "전투 측면 대시",
+        "Dashes de combate", "Боевые рывки", "Dashes de combate", "Dash μάχης",
+        "Kampf-Dashes", "Dashs de combat", "Dashs de combat", "Zrywy bojowe", "Бойові ривки";
+    ai_qd_combat_help: "Sideways quick-dashes a second with BETA within 110 m. Each costs propellant.", "BETA 在 110 米内时每秒的侧向快速冲刺次数。每次消耗推进剂。", "BETA 在 110 公尺內時每秒的側向快速衝刺次數。每次消耗推進劑。", "110 m 以内に BETA がいるときの毎秒の横クイックダッシュ回数です。推進剤を消費します。", "110m 안에 BETA가 있을 때 초당 측면 퀵 대시 횟수입니다. 추진제를 소모합니다.",
+        "Dashes laterales por segundo con BETA a menos de 110 m. Cada uno gasta propelente.", "Боковые рывки в секунду при БЕТА ближе 110 м. Каждый тратит топливо.", "Dashes laterais por segundo com BETA a menos de 110 m. Cada um gasta propelente.", "Πλευρικά dash ανά δευτερόλεπτο με BETA σε απόσταση έως 110 m. Το καθένα καίει καύσιμο.",
+        "Seitliche Dashes pro Sekunde bei BETA innerhalb von 110 m. Jeder kostet Treibstoff.", "Dashs latéraux par seconde avec des BETA à moins de 110 m. Chacun consomme du propergol.", "Dashs latéraux par seconde avec des BETA à moins de 110 m. Chacun consomme du propergol.", "Boczne zrywy na sekundę, gdy BETA są bliżej niż 110 m. Każdy zużywa paliwo.", "Бічні ривки за секунду, коли BETA ближче 110 м. Кожен витрачає паливо.";
+    ai_jink: "Slam dodge", "闪避重击", "閃避重擊", "叩きつけ回避", "내려치기 회피",
+        "Esquiva de embestida", "Уклонение от удара", "Esquiva de pancada", "Αποφυγή χτυπήματος",
+        "Schlag ausweichen", "Esquive de coup", "Esquive de coup", "Unik przed ciosem", "Ухиляння від удару";
+    ai_jink_help: "Multiplies its chance of reading a Grappler-class slam and jinking clear.", "识破要击级砸击并闪开的几率倍率。", "看破要擊級砸擊並閃開的機率倍率。", "要撃級の叩きつけを読んで避ける確率の倍率です。", "요격급의 내려치기를 읽고 피할 확률의 배율입니다.",
+        "Multiplica su probabilidad de leer un golpe de un clase Grappler y apartarse.", "Умножает шанс распознать удар Grappler и увернуться.", "Multiplica a chance de ler a pancada de um Grappler e escapar.", "Πολλαπλασιάζει την πιθανότητα να αντιληφθεί χτύπημα Grappler και να ξεφύγει.",
+        "Vervielfacht die Chance, einen Grappler-Schlag zu erkennen und auszuweichen.", "Multiplie sa probabilité d'anticiper un coup de Grappler et de s'écarter.", "Multiplie sa probabilité d'anticiper un coup de Grappler et de s'écarter.", "Mnoży szansę odczytania ciosu Grapplera i odskoczenia.", "Множить шанс розпізнати удар Grappler і відскочити.";
+    ai_chaff_at: "Chaff delay", "箔条时机", "干擾絲時機", "チャフの遅れ", "채프 지연",
+        "Retraso del chaff", "Задержка отстрела помех", "Atraso do chaff", "Καθυστέρηση αντιμέτρων",
+        "Düppelverzögerung", "Délai des paillettes", "Délai des paillettes", "Opóźnienie dipoli", "Затримка перешкод";
+    ai_chaff_at_help: "Seconds a Laser-class charges on it before it fires chaff.", "被光线级蓄能瞄准后，发射箔条前经过的秒数。", "被光線級蓄能瞄準後，發射干擾絲前經過的秒數。", "光線級の照射準備を受けてからチャフを撒くまでの秒数です。", "광선급이 조준 충전을 시작한 뒤 채프를 쏘기까지의 시간(초)입니다.",
+        "Segundos que un clase Laser carga sobre él antes de que lance chaff.", "Сколько секунд Laser наводится на него до отстрела помех.", "Segundos que um classe Laser carrega nele antes de soltar chaff.", "Δευτερόλεπτα που ένας κλάσης Laser φορτίζει πάνω του πριν ρίξει αντίμετρα.",
+        "Sekunden, die ein Laser auf ihn lädt, bevor er Düppel abwirft.", "Secondes de charge d'un Laser sur lui avant qu'il largue des paillettes.", "Secondes de charge d'un Laser sur lui avant qu'il largue des paillettes.", "Ile sekund Laser ładuje się na nim, zanim odpali dipole.", "Скільки секунд Laser наводиться на нього до відстрілу перешкод.";
+    ai_flank: "Flanking", "侧翼进攻", "側翼進攻", "側面攻撃", "측면 공격",
+        "Flanqueo", "Фланговый обход", "Flanqueio", "Πλευροκόπηση",
+        "Flankieren", "Contournement", "Contournement", "Oskrzydlanie", "Обхід з флангу";
+    ai_flank_help: "Aggressive flanking: its spot wider and further forward (scripted story pilots only). Higher is bolder.", "积极侧翼进攻：站位更宽更靠前（仅限剧情脚本驾驶员）。越高越大胆。", "積極側翼進攻：站位更寬更靠前（僅限劇情腳本駕駛員）。越高越大膽。", "積極的な回り込みで、位置がより広く前になります（ストーリーの脚本パイロットのみ）。高いほど大胆です。", "적극적인 측면 공격으로 위치가 더 넓고 앞쪽이 됩니다(스토리 연출 파일럿만 해당). 높을수록 대담합니다.",
+        "Flanqueo agresivo: su puesto más abierto y más adelantado (solo pilotos de la historia con guion). Mayor es más audaz.", "Агрессивный обход: позиция шире и дальше вперёд (только сюжетные пилоты). Больше — смелее.", "Flanqueio agressivo: posição mais aberta e adiantada (só pilotos roteirizados da história). Maior é mais ousado.", "Επιθετική πλευροκόπηση: η θέση του πιο ανοιχτά και πιο μπροστά (μόνο προκαθορισμένοι πιλότοι της ιστορίας). Υψηλότερα σημαίνει τολμηρότερο.",
+        "Aggressives Flankieren: Position weiter außen und weiter vorn (nur geskriptete Story-Piloten). Höher ist kühner.", "Contournement agressif : place plus large et plus avancée (pilotes scénarisés de l'histoire uniquement). Plus haut, c'est plus audacieux.", "Contournement agressif : place plus large et plus avancée (pilotes scénarisés de l'histoire uniquement). Plus haut, c'est plus audacieux.", "Agresywne oskrzydlanie: pozycja szerzej i bardziej z przodu (tylko skryptowani piloci fabularni). Więcej to śmielej.", "Агресивний обхід: позиція ширше й далі вперед (лише сюжетні пілоти). Більше — сміливіше.";
+    ai_shake: "Shake-off interval", "甩脱间隔", "甩脫間隔", "振り払いの間隔", "떨쳐내기 간격",
+        "Intervalo de sacudida", "Интервал стряхивания", "Intervalo de sacudida", "Διάστημα αποτίναξης",
+        "Abschüttelintervall", "Intervalle de secousse", "Intervalle de secousse", "Odstęp strząsania", "Інтервал струшування";
+    ai_shake_help: "Multiplies the time between the dodges that shake off clinging Tank-class.", "甩掉缠身战车级的闪避动作间隔倍率。", "甩掉纏身戰車級的閃避動作間隔倍率。", "取り付いた戦車級を振り払う回避の間隔の倍率です。", "달라붙은 전차급을 떨쳐내는 회피 동작 사이 시간의 배율입니다.",
+        "Multiplica el tiempo entre las esquivas que se quitan de encima a los clase Tank aferrados.", "Умножает паузу между манёврами, стряхивающими вцепившихся Tank.", "Multiplica o tempo entre as esquivas que soltam os classe Tank agarrados.", "Πολλαπλασιάζει τον χρόνο ανάμεσα στους ελιγμούς που αποτινάζουν γαντζωμένους κλάσης Tank.",
+        "Vervielfacht die Zeit zwischen den Manövern, die klammernde Tank-Klassen abschütteln.", "Multiplie le temps entre les esquives qui font lâcher les Tank accrochés.", "Multiplie le temps entre les esquives qui font lâcher les Tank accrochés.", "Mnoży czas między unikami strząsającymi uczepione Tanki.", "Множить паузу між маневрами, що струшують учеплених Tank.";
+    ai_guard: "Covering fire", "掩护射击", "掩護射擊", "援護射撃", "엄호 사격",
+        "Fuego de cobertura", "Огонь прикрытия", "Fogo de cobertura", "Πυρ κάλυψης",
+        "Deckungsfeuer", "Tir de couverture", "Tir de couverture", "Ogień osłonowy", "Вогонь прикриття";
+    ai_guard_help: "Shots a second it spends shooting Tank-class off a flight mate they cling to.", "每秒用于射掉缠住队友的战车级的射击次数。", "每秒用於射掉纏住隊友的戰車級的射擊次數。", "僚機に取り付いた戦車級を撃ち落とすための毎秒の射撃数です。", "아군에게 달라붙은 전차급을 떼어내기 위한 초당 사격 수입니다.",
+        "Disparos por segundo que dedica a quitar clase Tank a un compañero de escuadrilla.", "Выстрелы в секунду по Tank, вцепившимся в напарника по звену.", "Tiros por segundo gastos atirando nos classe Tank agarrados a um colega de voo.", "Βολές ανά δευτερόλεπτο που ρίχνει για να διώξει κλάσης Tank από συμπτεριτή.",
+        "Schüsse pro Sekunde, um Tank-Klassen von einem Rottenkameraden zu schießen.", "Tirs par seconde consacrés à dégager les Tank accrochés à un équipier.", "Tirs par seconde consacrés à dégager les Tank accrochés à un équipier.", "Strzały na sekundę w Tanki uczepione kolegi z klucza.", "Постріли за секунду по Tank, що вчепилися в напарника по ланці.";
+    ai_hd: "Hard dash skill", "强力冲刺技巧", "強力衝刺技巧", "ハードダッシュの巧さ", "하드 대시 숙련",
+        "Destreza con HARD DASH", "Владение HARD DASH", "Perícia no HARD DASH", "Δεξιότητα HARD DASH",
+        "HARD-DASH-Geschick", "Maîtrise du HARD DASH", "Maîtrise du HARD DASH", "Biegłość w HARD DASH", "Вправність із HARD DASH";
+    ai_hd_help: "How well it uses the HARD DASH: at the right moments, with fuel kept back.", "运用 HARD DASH 的熟练度：时机恰当并保留燃料。", "運用 HARD DASH 的熟練度：時機恰當並保留燃料。", "HARD DASH の使いこなしです。好機に使い、燃料を残します。", "HARD DASH를 얼마나 잘 쓰는지입니다. 알맞은 때에 쓰고 연료를 남깁니다.",
+        "Lo bien que usa el HARD DASH: en los momentos justos y guardando combustible.", "Насколько умело использует HARD DASH: вовремя и с запасом топлива.", "Quão bem usa o HARD DASH: nos momentos certos, guardando combustível.", "Πόσο καλά χρησιμοποιεί το HARD DASH: στις σωστές στιγμές, κρατώντας καύσιμο.",
+        "Wie gut er HARD DASH nutzt: im richtigen Moment und mit Treibstoffreserve.", "La qualité de son usage du HARD DASH : au bon moment, en gardant du carburant.", "La qualité de son usage du HARD DASH : au bon moment, en gardant du carburant.", "Jak dobrze używa HARD DASH: w odpowiednich chwilach, z zapasem paliwa.", "Наскільки вправно користується HARD DASH: вчасно й із запасом палива.";
+    ai_reverse: "Reverse firing", "倒飞射击", "倒飛射擊", "後ろ向き射撃", "후진 사격",
+        "Fuego en retroceso", "Стрельба задним ходом", "Tiro de ré", "Βολή με όπισθεν",
+        "Rückwärtsfeuer", "Tir en marche arrière", "Tir en marche arrière", "Ogień na wstecznym", "Стрільба заднім ходом";
+    ai_reverse_help: "Chance a look that, on a strike pass with BETA behind it, it turns and flies on backwards, firing.", "掠袭时 BETA 在身后，每次判断时转身倒飞射击的几率。", "掠襲時 BETA 在身後，每次判斷時轉身倒飛射擊的機率。", "一撃離脱で背後に BETA がいるとき、反転して後ろ向きに飛びながら撃つ確率です。", "타격 비행 중 뒤에 BETA가 있을 때 몸을 돌려 뒤로 날며 사격할 확률입니다.",
+        "Probabilidad, en cada comprobación, de que en una pasada con BETA detrás gire y siga volando de espaldas, disparando.", "Шанс при каждой проверке, что на штурмовом проходе с БЕТА позади развернётся и полетит спиной вперёд, стреляя.", "Chance a cada checagem de, numa passada com BETA atrás, virar e seguir voando de ré, atirando.", "Πιθανότητα σε κάθε έλεγχο, σε πέρασμα με BETA πίσω του, να στραφεί και να συνεχίσει να πετά ανάποδα πυροβολώντας.",
+        "Chance je Prüfung, dass er bei einem Angriffsflug mit BETA im Rücken wendet und rückwärts feuernd weiterfliegt.", "Probabilité à chaque contrôle, lors d'une passe avec des BETA derrière, de se retourner et de continuer à reculons en tirant.", "Probabilité à chaque contrôle, lors d'une passe avec des BETA derrière, de se retourner et de continuer à reculons en tirant.", "Szansa przy każdym sprawdzeniu, że w przelocie szturmowym z BETA za plecami obróci się i poleci tyłem, strzelając.", "Шанс за кожної перевірки, що під час штурмового проходу з BETA позаду розвернеться й полетить спиною вперед, стріляючи.";
+    ai_blind: "Blind turn", "盲目转身", "盲目轉身", "確認なしの反転", "무확인 선회",
+        "Giro a ciegas", "Разворот вслепую", "Curva às cegas", "Στροφή στα τυφλά",
+        "Blinde Wende", "Virage à l'aveugle", "Virage à l'aveugle", "Zwrot na ślepo", "Розворот наосліп";
+    ai_blind_help: "Chance it turns round without checking what's ahead.", "不确认前方情况就转身的几率。", "不確認前方情況就轉身的機率。", "前方を確かめずに反転する確率です。", "앞을 확인하지 않고 돌아설 확률입니다.",
+        "Probabilidad de que gire sin mirar lo que tiene delante.", "Шанс развернуться, не проверив, что впереди.", "Chance de virar sem olhar o que há à frente.", "Πιθανότητα να στρίψει χωρίς να ελέγξει τι υπάρχει μπροστά.",
+        "Chance, dass er wendet, ohne nach vorn zu prüfen.", "Probabilité qu'il se retourne sans vérifier ce qui est devant.", "Probabilité qu'il se retourne sans vérifier ce qui est devant.", "Szansa, że zawróci bez sprawdzenia, co jest przed nim.", "Шанс розвернутися, не перевіривши, що попереду.";
+    ai_read: "Read delay", "应对延迟", "應對延遲", "見切りの遅れ", "대응 지연",
+        "Retraso de lectura", "Задержка реакции на удар", "Atraso de leitura", "Καθυστέρηση ανάγνωσης",
+        "Erkennungsverzögerung", "Délai de lecture", "Délai de lecture", "Opóźnienie odczytu", "Затримка зчитування";
+    ai_read_help: "Seconds to act on a blow it has read. Also how soon it sees an opening and takes up the blade.", "识破攻击后做出反应的秒数。也决定发现破绽和拔刀的快慢。", "看破攻擊後做出反應的秒數。也決定發現破綻和拔刀的快慢。", "読んだ一撃に対応するまでの秒数です。隙を見つけて剣を抜く速さにも効きます。", "읽은 공격에 대응하기까지의 시간(초)입니다. 빈틈을 보고 검을 뽑는 속도에도 영향을 줍니다.",
+        "Segundos en actuar ante un golpe que ha leído. También lo que tarda en ver un hueco y empuñar la hoja.", "Секунды до реакции на распознанный удар. Также — как быстро замечает брешь и берётся за клинок.", "Segundos para agir diante de um golpe lido. Também quão cedo vê uma abertura e saca a lâmina.", "Δευτερόλεπτα για να αντιδράσει σε χτύπημα που διάβασε. Επίσης πόσο νωρίς βλέπει άνοιγμα και πιάνει τη λεπίδα.",
+        "Sekunden bis zur Reaktion auf einen erkannten Hieb. Auch, wie früh er eine Lücke sieht und die Klinge zieht.", "Secondes pour réagir à un coup lu. Aussi la rapidité à voir une ouverture et à prendre la lame.", "Secondes pour réagir à un coup lu. Aussi la rapidité à voir une ouverture et à prendre la lame.", "Sekundy do reakcji na odczytany cios. Także to, jak szybko dostrzega lukę i sięga po ostrze.", "Секунди до реакції на зчитаний удар. Також — як швидко помічає прогалину й береться за клинок.";
+    ai_read_p: "Read chance", "识破几率", "看破機率", "見切り確率", "간파 확률",
+        "Probabilidad de lectura", "Шанс распознать удар", "Chance de leitura", "Πιθανότητα ανάγνωσης",
+        "Erkennungschance", "Probabilité de lecture", "Probabilité de lecture", "Szansa odczytu", "Шанс зчитати удар";
+    ai_read_p_help: "Chance it reads a blow coming at all.", "能识破来袭攻击的几率。", "能看破來襲攻擊的機率。", "来る一撃を読める確率です。", "날아오는 공격을 읽어낼 확률입니다.",
+        "Probabilidad de que llegue a ver venir un golpe.", "Шанс вообще заметить приближающийся удар.", "Chance de ele sequer perceber um golpe chegando.", "Πιθανότητα να αντιληφθεί καν ένα χτύπημα που έρχεται.",
+        "Chance, dass er einen Hieb überhaupt kommen sieht.", "Probabilité qu'il voie seulement venir un coup.", "Probabilité qu'il voie seulement venir un coup.", "Szansa, że w ogóle zauważy nadchodzący cios.", "Шанс узагалі помітити удар, що насувається.";
+    ai_parry: "Parry chance", "招架几率", "格擋機率", "受け流し確率", "쳐내기 확률",
+        "Probabilidad de parada", "Шанс парирования", "Chance de aparar", "Πιθανότητα απόκρουσης",
+        "Parierchance", "Probabilité de parade", "Probabilité de parade", "Szansa parowania", "Шанс парирування";
+    ai_parry_help: "Chance it parries a blow it read, rather than guarding or dodging.", "对识破的攻击进行招架（而非格挡或闪避）的几率。", "對看破的攻擊進行格擋（而非防禦或閃避）的機率。", "読んだ一撃を、防御や回避ではなく受け流す確率です。", "읽은 공격을 막거나 피하지 않고 쳐낼 확률입니다.",
+        "Probabilidad de que pare un golpe leído, en vez de cubrirse o esquivar.", "Шанс парировать распознанный удар вместо блока или уклонения.", "Chance de aparar um golpe lido, em vez de defender ou esquivar.", "Πιθανότητα να αποκρούσει ένα χτύπημα που διάβασε αντί να φυλαχτεί ή να το αποφύγει.",
+        "Chance, einen erkannten Hieb zu parieren statt zu blocken oder auszuweichen.", "Probabilité qu'il pare un coup lu, au lieu de se garder ou d'esquiver.", "Probabilité qu'il pare un coup lu, au lieu de se garder ou d'esquiver.", "Szansa, że sparuje odczytany cios zamiast blokować lub unikać.", "Шанс парирувати зчитаний удар замість блоку чи ухиляння.";
+    ai_timing: "Timing error", "时机误差", "時機誤差", "タイミング誤差", "타이밍 오차",
+        "Error de sincronización", "Ошибка тайминга", "Erro de tempo", "Σφάλμα συγχρονισμού",
+        "Timingfehler", "Erreur de timing", "Erreur de timing", "Błąd wyczucia czasu", "Похибка таймінгу";
+    ai_timing_help: "Seconds of error in the timing of its parries, dodges and cuts.", "招架、闪避和斩击时机的误差秒数。", "格擋、閃避和斬擊時機的誤差秒數。", "受け流し、回避、斬撃のタイミングのずれ（秒）です。", "쳐내기, 회피, 베기 타이밍의 오차(초)입니다.",
+        "Segundos de error en el momento de sus paradas, esquivas y cortes.", "Погрешность в секундах для парирований, уклонений и ударов.", "Segundos de erro no tempo de aparadas, esquivas e cortes.", "Δευτερόλεπτα σφάλματος στον συγχρονισμό αποκρούσεων, αποφυγών και κοψιμάτων.",
+        "Zeitfehler in Sekunden bei Paraden, Ausweichen und Hieben.", "Secondes d'erreur dans le rythme de ses parades, esquives et coups.", "Secondes d'erreur dans le rythme de ses parades, esquives et coups.", "Błąd w sekundach przy parowaniach, unikach i cięciach.", "Похибка в секундах для парирувань, ухилянь і ударів.";
+    ai_whiff: "Misjudged swing", "挥空几率", "揮空機率", "空振り確率", "헛스윙 확률",
+        "Golpe mal medido", "Неверно рассчитанный удар", "Golpe mal calculado", "Κακοϋπολογισμένο χτύπημα",
+        "Fehleingeschätzter Hieb", "Coup mal jugé", "Coup mal jugé", "Źle oceniony zamach", "Неправильно розрахований удар";
+    ai_whiff_help: "Chance a second it misjudges the distance and swings from out of reach.", "每秒误判距离、在够不着处挥剑的几率。", "每秒誤判距離、在搆不著處揮劍的機率。", "毎秒この確率で間合いを誤り、届かない位置で振ります。", "초당 이 확률로 거리를 잘못 재 닿지 않는 곳에서 휘두릅니다.",
+        "Probabilidad por segundo de juzgar mal la distancia y atacar fuera de alcance.", "Шанс в секунду ошибиться с дистанцией и ударить из недосягаемости.", "Chance por segundo de errar a distância e golpear fora de alcance.", "Πιθανότητα ανά δευτερόλεπτο να κρίνει λάθος την απόσταση και να χτυπήσει εκτός εμβέλειας.",
+        "Chance pro Sekunde, die Entfernung falsch einzuschätzen und außer Reichweite zuzuschlagen.", "Probabilité par seconde de mal juger la distance et de frapper hors de portée.", "Probabilité par seconde de mal juger la distance et de frapper hors de portée.", "Szansa na sekundę, że źle oceni odległość i zamachnie się spoza zasięgu.", "Шанс за секунду помилитися з відстанню й ударити з недосяжної дистанції.";
+    ai_space: "Spacing error", "间距误差", "間距誤差", "間合いの誤差", "간격 오차",
+        "Error de distancia", "Ошибка дистанции", "Erro de distância", "Σφάλμα απόστασης",
+        "Abstandsfehler", "Erreur de distance", "Erreur de distance", "Błąd dystansu", "Похибка дистанції";
+    ai_space_help: "Metres of error in the distance it keeps from its foe and in its landings.", "与敌人保持的距离及落点的误差（米）。", "與敵人保持的距離及落點的誤差（公尺）。", "敵との間合いと着地点の誤差（メートル）です。", "적과 유지하는 거리와 착지 지점의 오차(미터)입니다.",
+        "Metros de error en la distancia que guarda con su rival y en sus aterrizajes.", "Погрешность в метрах в дистанции до противника и при приземлениях.", "Metros de erro na distância do rival e nas aterrissagens.", "Μέτρα σφάλματος στην απόσταση από τον αντίπαλο και στις προσγειώσεις.",
+        "Fehler in Metern beim Abstand zum Gegner und bei Landungen.", "Mètres d'erreur dans la distance gardée avec l'adversaire et à l'atterrissage.", "Mètres d'erreur dans la distance gardée avec l'adversaire et à l'atterrissage.", "Błąd w metrach w dystansie od przeciwnika i przy lądowaniach.", "Похибка в метрах у дистанції до противника та під час приземлень.";
+    ai_tell: "Wind-up", "起手时间", "起手時間", "予備動作", "예비 동작",
+        "Preparación", "Замах", "Preparação", "Προετοιμασία",
+        "Ausholen", "Armement", "Armement", "Zamach", "Замах";
+    ai_tell_help: "Seconds of wind-up before a cut: what a foe reads.", "斩击前的蓄势秒数，也是敌人能识破的部分。", "斬擊前的蓄勢秒數，也是敵人能看破的部分。", "斬る前の予備動作の秒数で、敵に読まれる部分です。", "베기 전 예비 동작 시간(초)으로, 적이 읽어내는 부분입니다.",
+        "Segundos de preparación antes de un corte: lo que lee un rival.", "Секунды замаха перед ударом: то, что читает противник.", "Segundos de preparação antes de um corte: o que o rival lê.", "Δευτερόλεπτα προετοιμασίας πριν από κόψιμο: αυτό που διαβάζει ο αντίπαλος.",
+        "Sekunden Ausholen vor einem Hieb: das, was der Gegner liest.", "Secondes d'armement avant un coup : ce que lit l'adversaire.", "Secondes d'armement avant un coup : ce que lit l'adversaire.", "Sekundy zamachu przed cięciem: to, co odczytuje przeciwnik.", "Секунди замаху перед ударом: те, що зчитує противник.";
+    ai_vary: "Angle variety", "出招变化", "出招變化", "太刀筋の変化", "공격 각도 변화",
+        "Variedad de ángulos", "Разнообразие углов", "Variedade de ângulos", "Ποικιλία γωνιών",
+        "Winkelvielfalt", "Variété d'angles", "Variété d'angles", "Różnorodność kątów", "Різноманітність кутів";
+    ai_vary_help: "Chance a cut comes from another angle than straight down, and how much it circles.", "斩击不从正上方劈下的几率，以及绕行的程度。", "斬擊不從正上方劈下的機率，以及繞行的程度。", "真上以外の角度から斬る確率と、回り込む度合いです。", "바로 위가 아닌 다른 각도에서 벨 확률과 맴도는 정도입니다.",
+        "Probabilidad de que un corte venga desde otro ángulo que no sea de arriba abajo, y cuánto rodea.", "Шанс, что удар придёт не строго сверху, и насколько он кружит.", "Chance de o corte vir de outro ângulo que não de cima, e o quanto ele circula.", "Πιθανότητα το κόψιμο να έρθει από άλλη γωνία κι όχι ίσια από πάνω, και πόσο κυκλώνει.",
+        "Chance, dass ein Hieb aus einem anderen Winkel als von oben kommt, und wie stark er umkreist.", "Probabilité qu'un coup vienne d'un autre angle que d'en haut, et ampleur de son contournement.", "Probabilité qu'un coup vienne d'un autre angle que d'en haut, et ampleur de son contournement.", "Szansa, że cięcie przyjdzie z innego kąta niż prosto z góry, i jak mocno krąży.", "Шанс, що удар прийде не прямо згори, і наскільки він кружляє.";
+    ai_tempo: "Time between attacks", "攻击间隔", "攻擊間隔", "攻撃の間隔", "공격 간격",
+        "Tiempo entre ataques", "Время между атаками", "Tempo entre ataques", "Χρόνος μεταξύ επιθέσεων",
+        "Zeit zwischen Angriffen", "Temps entre les attaques", "Temps entre les attaques", "Czas między atakami", "Час між атаками";
+    ai_tempo_help: "Seconds between its attacks, shortest and longest. Lower means more pressure.", "两次攻击之间的最短和最长秒数。越低压迫越强。", "兩次攻擊之間的最短和最長秒數。越低壓迫越強。", "攻撃の間隔の最短と最長（秒）です。短いほど圧力が増します。", "공격 사이의 최단·최장 시간(초)입니다. 짧을수록 압박이 강해집니다.",
+        "Segundos entre sus ataques, mínimo y máximo. Menos significa más presión.", "Секунды между атаками, минимум и максимум. Меньше — сильнее натиск.", "Segundos entre os ataques, mínimo e máximo. Menos significa mais pressão.", "Δευτερόλεπτα ανάμεσα στις επιθέσεις, ελάχιστα και μέγιστα. Λιγότερα σημαίνουν περισσότερη πίεση.",
+        "Sekunden zwischen Angriffen, kürzeste und längste. Niedriger bedeutet mehr Druck.", "Secondes entre ses attaques, minimum et maximum. Moins signifie plus de pression.", "Secondes entre ses attaques, minimum et maximum. Moins signifie plus de pression.", "Sekundy między atakami, najmniej i najwięcej. Mniej to większa presja.", "Секунди між атаками, мінімум і максимум. Менше — більший тиск.";
+    ai_recover: "Recovery time", "硬直恢复", "硬直恢復", "硬直時間", "회복 시간",
+        "Tiempo de recuperación", "Время восстановления", "Tempo de recuperação", "Χρόνος ανάκαμψης",
+        "Erholungszeit", "Temps de récupération", "Temps de récupération", "Czas dochodzenia", "Час відновлення";
+    ai_recover_help: "Multiplies its recovery after a cut, a parry stun or a hit.", "斩击、被招架硬直或受击后的恢复时间倍率。", "斬擊、被格擋硬直或受擊後的恢復時間倍率。", "斬撃後、受け流された硬直、被弾からの立て直し時間の倍率です。", "베기, 쳐내기 경직, 피격 후 회복 시간의 배율입니다.",
+        "Multiplica su recuperación tras un corte, un aturdimiento por parada o un golpe recibido.", "Умножает восстановление после удара, оглушения от парирования или попадания.", "Multiplica a recuperação após um corte, um atordoamento por aparada ou um golpe.", "Πολλαπλασιάζει την ανάκαμψη μετά από κόψιμο, ζάλη από απόκρουση ή χτύπημα.",
+        "Vervielfacht die Erholung nach Hieb, Parierbetäubung oder Treffer.", "Multiplie sa récupération après un coup porté, un étourdissement de parade ou un coup reçu.", "Multiplie sa récupération après un coup porté, un étourdissement de parade ou un coup reçu.", "Mnoży dochodzenie do siebie po cięciu, ogłuszeniu parowaniem lub trafieniu.", "Множить відновлення після удару, оглушення парируванням чи влучання.";
+    ai_panic: "Panic", "慌乱", "慌亂", "パニック", "공황",
+        "Pánico", "Паника", "Pânico", "Πανικός",
+        "Panik", "Panique", "Panique", "Panika", "Паніка";
+    ai_panic_help: "Chance a second under pressure that it panics: wild swings, or it bolts.", "受压时每秒陷入慌乱的几率：乱挥剑或逃跑。", "受壓時每秒陷入慌亂的機率：亂揮劍或逃跑。", "追い込まれた状態で毎秒この確率でパニックになり、剣を振り回すか逃げ出します。", "압박받는 동안 초당 이 확률로 공황에 빠져 마구 휘두르거나 달아납니다.",
+        "Probabilidad por segundo, bajo presión, de entrar en pánico: tajos sin control o huida.", "Шанс в секунду под давлением запаниковать: беспорядочные удары или бегство.", "Chance por segundo, sob pressão, de entrar em pânico: golpes a esmo ou fuga.", "Πιθανότητα ανά δευτερόλεπτο, υπό πίεση, να πανικοβληθεί: άγρια χτυπήματα ή φυγή.",
+        "Chance pro Sekunde unter Druck, in Panik zu geraten: wildes Hauen oder Flucht.", "Probabilité par seconde, sous pression, de paniquer : coups désordonnés ou fuite.", "Probabilité par seconde, sous pression, de paniquer : coups désordonnés ou fuite.", "Szansa na sekundę pod presją, że spanikuje: dzikie zamachy albo ucieczka.", "Шанс за секунду під тиском запанікувати: безладні удари або втеча.";
+    ai_counter: "Counter chance", "反击几率", "反擊機率", "反撃確率", "반격 확률",
+        "Probabilidad de contraataque", "Шанс контратаки", "Chance de contra-ataque", "Πιθανότητα αντεπίθεσης",
+        "Konterchance", "Probabilité de riposte", "Probabilité de riposte", "Szansa kontry", "Шанс контратаки";
+    ai_counter_help: "Chance it cuts straight back after a parry.", "招架后立刻回斩的几率。", "格擋後立刻回斬的機率。", "受け流した直後に斬り返す確率です。", "쳐낸 직후 바로 베어 되받을 확률입니다.",
+        "Probabilidad de que corte de vuelta justo después de una parada.", "Шанс ударить в ответ сразу после парирования.", "Chance de cortar de volta logo após aparar.", "Πιθανότητα να ανταποδώσει κόψιμο αμέσως μετά από απόκρουση.",
+        "Chance, direkt nach einer Parade zurückzuschlagen.", "Probabilité de riposter aussitôt après une parade.", "Probabilité de riposter aussitôt après une parade.", "Szansa na natychmiastowe cięcie po sparowaniu.", "Шанс ударити у відповідь одразу після парирування.";
+    ai_tactics: "Fight sense", "战斗直觉", "戰鬥直覺", "戦闘勘", "전투 감각",
+        "Sentido de combate", "Чутьё боя", "Senso de luta", "Αίσθηση μάχης",
+        "Kampfgespür", "Sens du combat", "Sens du combat", "Wyczucie walki", "Чуття бою";
+    ai_tactics_help: "Choosing its foe and mode. At 75% or more it waits out of a Fort-class's reach for its moment.", "选择敌人和打法的能力。75% 以上会在要塞级攻击范围外等待时机。", "選擇敵人和打法的能力。75% 以上會在要塞級攻擊範圍外等待時機。", "敵と戦い方を選ぶ力です。75% 以上では要塞級の間合いの外で好機を待ちます。", "적과 싸우는 방식을 고르는 능력입니다. 75% 이상이면 요새급의 사거리 밖에서 기회를 기다립니다.",
+        "La elección de rival y modo. Con 75 % o más espera su momento fuera del alcance de un Fort.", "Выбор противника и режима. При 75 % и выше выжидает вне досягаемости Fort.", "A escolha do rival e do modo. Com 75% ou mais, espera o momento fora do alcance de um Fort.", "Η επιλογή αντιπάλου και τρόπου. Στο 75% και πάνω περιμένει τη στιγμή του εκτός εμβέλειας ενός Fort.",
+        "Wahl von Gegner und Modus. Ab 75 % wartet er außer Reichweite eines Fort auf seinen Moment.", "Le choix de l'adversaire et du mode. À 75 % ou plus, il attend son moment hors de portée d'un Fort.", "Le choix de l'adversaire et du mode. À 75 % ou plus, il attend son moment hors de portée d'un Fort.", "Wybór przeciwnika i trybu. Od 75% czeka na swój moment poza zasięgiem Forta.", "Вибір противника й режиму. Від 75 % чекає свого моменту поза досяжністю Fort.";
+    ai_pass_err: "Drive-by error", "掠袭误差", "掠襲誤差", "すれ違いの誤差", "통과 베기 오차",
+        "Error en pasada", "Ошибка на пролёте", "Erro na passada", "Σφάλμα στο πέρασμα",
+        "Vorbeiflugfehler", "Erreur de passe", "Erreur de passe", "Błąd przelotu", "Похибка на прольоті";
+    ai_pass_err_help: "Metres of error in a drive-by's line and height.", "掠过斩击时路线和高度的误差（米）。", "掠過斬擊時路線和高度的誤差（公尺）。", "すれ違いざまの斬撃の進路と高さの誤差（メートル）です。", "지나가며 베는 경로와 높이의 오차(미터)입니다.",
+        "Metros de error en la línea y altura de un ataque de pasada.", "Погрешность в метрах в траектории и высоте атаки на пролёте.", "Metros de erro na linha e na altura de uma passada.", "Μέτρα σφάλματος στη γραμμή και το ύψος ενός περάσματος.",
+        "Fehler in Metern bei Linie und Höhe eines Vorbeiflugangriffs.", "Mètres d'erreur sur la trajectoire et la hauteur d'une passe.", "Mètres d'erreur sur la trajectoire et la hauteur d'une passe.", "Błąd w metrach w linii i wysokości ataku z przelotu.", "Похибка в метрах у траєкторії та висоті атаки на прольоті.";
+    ai_lunge: "Lunge chance", "突进几率", "突進機率", "踏み込み確率", "돌진 베기 확률",
+        "Probabilidad de embestida", "Шанс выпада", "Chance de investida", "Πιθανότητα εφόρμησης",
+        "Ausfallchance", "Probabilité de ruée", "Probabilité de ruée", "Szansa doskoku", "Шанс випаду";
+    ai_lunge_help: "Chance it boosts in over the last metres. Higher is more aggressive.", "最后几米喷射突进的几率。越高越具攻击性。", "最後幾公尺噴射突進的機率。越高越具攻擊性。", "最後の数メートルをブーストで詰める確率です。高いほど攻撃的です。", "마지막 몇 미터를 부스트로 파고들 확률입니다. 높을수록 공격적입니다.",
+        "Probabilidad de que entre con boost en los últimos metros. Mayor es más agresivo.", "Шанс ворваться на ускорителях на последних метрах. Больше — агрессивнее.", "Chance de avançar com boost nos últimos metros. Maior é mais agressivo.", "Πιθανότητα να ορμήσει με boost στα τελευταία μέτρα. Υψηλότερα σημαίνει πιο επιθετικό.",
+        "Chance, die letzten Meter per Boost zu überbrücken. Höher ist aggressiver.", "Probabilité de foncer au boost sur les derniers mètres. Plus haut, c'est plus agressif.", "Probabilité de foncer au boost sur les derniers mètres. Plus haut, c'est plus agressif.", "Szansa na dopalenie przez ostatnie metry. Więcej to agresywniej.", "Шанс увірватися на прискорювачах на останніх метрах. Більше — агресивніше.";
+    ai_feint: "Feint chance", "佯攻几率", "佯攻機率", "フェイント確率", "속임 동작 확률",
+        "Probabilidad de finta", "Шанс финта", "Chance de finta", "Πιθανότητα προσποίησης",
+        "Finten-Chance", "Probabilité de feinte", "Probabilité de feinte", "Szansa zwodu", "Шанс фінту";
+    ai_feint_help: "Chance a wind-up is a feint.", "起手动作是虚招的几率。", "起手動作是虛招的機率。", "予備動作がフェイントになる確率です。", "예비 동작이 속임수일 확률입니다.",
+        "Probabilidad de que una preparación sea una finta.", "Шанс, что замах окажется финтом.", "Chance de uma preparação ser uma finta.", "Πιθανότητα η προετοιμασία να είναι προσποίηση.",
+        "Chance, dass ein Ausholen eine Finte ist.", "Probabilité qu'un armement soit une feinte.", "Probabilité qu'un armement soit une feinte.", "Szansa, że zamach to zwód.", "Шанс, що замах виявиться фінтом.";
+    ai_draw: "Draw time", "拔刀时间", "拔刀時間", "抜刀時間", "발도 시간",
+        "Tiempo de desenvainado", "Время выхватывания", "Tempo de saque", "Χρόνος εξαγωγής",
+        "Zugzeit", "Temps de dégainage", "Temps de dégainage", "Czas dobycia", "Час вихоплення";
+    ai_draw_help: "Multiplies the time to draw the blade.", "拔刀所需时间的倍率。", "拔刀所需時間的倍率。", "剣を抜くのにかかる時間の倍率です。", "검을 뽑는 데 걸리는 시간의 배율입니다.",
+        "Multiplica el tiempo en desenvainar la hoja.", "Умножает время выхватывания клинка.", "Multiplica o tempo para sacar a lâmina.", "Πολλαπλασιάζει τον χρόνο για να βγάλει τη λεπίδα.",
+        "Vervielfacht die Zeit zum Ziehen der Klinge.", "Multiplie le temps pour dégainer la lame.", "Multiplie le temps pour dégainer la lame.", "Mnoży czas dobycia ostrza.", "Множить час вихоплення клинка.";
     save: "Save", "保存", "儲存", "保存", "저장",
         "Guardar", "Сохранить", "Salvar", "Αποθήκευση",
         "Speichern", "Enregistrer", "Enregistrer", "Zapisz", "Зберегти";
-    save_background_hover: "Write this text into the pilot's pilot.json", "将此文本写入驾驶员的 pilot.json", "將此文字寫入駕駛員的 pilot.json", "この文章をパイロットの pilot.json に書き込みます", "이 텍스트를 파일럿의 pilot.json에 씁니다",
-        "Escribir este texto en el pilot.json del piloto", "Записать этот текст в pilot.json пилота", "Gravar este texto no pilot.json do piloto", "Εγγραφή του κειμένου στο pilot.json του πιλότου",
-        "Diesen Text in die pilot.json des Piloten schreiben", "Écrire ce texte dans le pilot.json du pilote", "Écrire ce texte dans le pilot.json du pilote", "Zapisz ten tekst w pilot.json pilota", "Записати цей текст у pilot.json пілота";
+    save_pilot_hover: "Write these settings into the pilot's pilot.json", "将这些设置写入驾驶员的 pilot.json", "將這些設定寫入駕駛員的 pilot.json", "この設定をパイロットの pilot.json に書き込みます", "이 설정을 파일럿의 pilot.json에 씁니다",
+        "Escribir estos ajustes en el pilot.json del piloto", "Записать эти настройки в pilot.json пилота", "Gravar estas configurações no pilot.json do piloto", "Εγγραφή αυτών των ρυθμίσεων στο pilot.json του πιλότου",
+        "Diese Einstellungen in die pilot.json des Piloten schreiben", "Écrire ces réglages dans le pilot.json du pilote", "Écrire ces réglages dans le pilot.json du pilote", "Zapisz te ustawienia w pilot.json pilota", "Записати ці налаштування в pilot.json пілота";
     revert: "Revert", "还原", "還原", "元に戻す", "되돌리기",
         "Revertir", "Вернуть", "Reverter", "Αναίρεση",
         "Zurücknehmen", "Rétablir", "Rétablir", "Przywróć", "Повернути";
-    revert_hover: "Go back to the saved text", "恢复为已保存的文本", "回復為已儲存的文字", "保存済みの文章に戻します", "저장된 텍스트로 되돌립니다",
-        "Volver al texto guardado", "Вернуться к сохранённому тексту", "Voltar ao texto salvo", "Επιστροφή στο αποθηκευμένο κείμενο",
-        "Zum gespeicherten Text zurückkehren", "Revenir au texte enregistré", "Revenir au texte enregistré", "Wróć do zapisanego tekstu", "Повернутися до збереженого тексту";
+    revert_hover: "Go back to the saved settings", "恢复为已保存的设置", "回復為已儲存的設定", "保存済みの設定に戻します", "저장된 설정으로 되돌립니다",
+        "Volver a los ajustes guardados", "Вернуться к сохранённым настройкам", "Voltar às configurações salvas", "Επιστροφή στις αποθηκευμένες ρυθμίσεις",
+        "Zu den gespeicherten Einstellungen zurück", "Revenir aux réglages enregistrés", "Revenir aux réglages enregistrés", "Wróć do zapisanych ustawień", "Повернутися до збережених налаштувань";
     close_game_to_save: "Close the game to save.", "关闭游戏后才能保存。", "關閉遊戲後才能儲存。", "保存するにはゲームを閉じてください。", "저장하려면 게임을 닫으세요.",
         "Cierra el juego para guardar.", "Закройте игру, чтобы сохранить.", "Feche o jogo para salvar.", "Κλείστε το παιχνίδι για αποθήκευση.",
         "Schließe das Spiel, um zu speichern.", "Fermez le jeu pour enregistrer.", "Fermez le jeu pour enregistrer.", "Zamknij grę, aby zapisać.", "Закрийте гру, щоб зберегти.";
@@ -749,6 +1434,72 @@ fixed! {
     not_glb: "this is not a binary glTF file", "这不是二进制 glTF 文件", "這不是二進位 glTF 檔案", "バイナリ glTF ファイルではありません", "바이너리 glTF 파일이 아닙니다",
         "no es un archivo glTF binario", "это не двоичный файл glTF", "este não é um arquivo glTF binário", "δεν είναι δυαδικό αρχείο glTF",
         "das ist keine binäre glTF-Datei", "ce n'est pas un fichier glTF binaire", "ce n'est pas un fichier glTF binaire", "to nie jest binarny plik glTF", "це не двійковий файл glTF";
+    model_files_too_large: "the model is over 64 MiB with its files", "模型及其文件超过 64 MiB", "模型及其檔案超過 64 MiB", "モデルとそのファイルの合計が 64 MiB を超えています", "모델과 그 파일이 64 MiB를 넘습니다",
+        "el modelo pesa más de 64 MiB con sus archivos", "модель вместе с файлами больше 64 МиБ", "o modelo passa de 64 MiB com os arquivos", "το μοντέλο ξεπερνά τα 64 MiB με τα αρχεία του",
+        "das Modell ist mit seinen Dateien über 64 MiB groß", "le modèle dépasse 64 Mio avec ses fichiers", "le modèle dépasse 64 Mio avec ses fichiers", "model wraz z plikami przekracza 64 MiB", "модель разом із файлами більша за 64 МіБ";
+    model_texture_kind: "a texture is neither PNG nor JPEG", "有贴图既不是 PNG 也不是 JPEG", "有貼圖既不是 PNG 也不是 JPEG", "PNG でも JPEG でもないテクスチャがあります", "PNG도 JPEG도 아닌 텍스처가 있습니다",
+        "una textura no es PNG ni JPEG", "текстура не в формате PNG или JPEG", "uma textura não é PNG nem JPEG", "μια υφή δεν είναι ούτε PNG ούτε JPEG",
+        "eine Textur ist weder PNG noch JPEG", "une texture n'est ni PNG ni JPEG", "une texture n'est ni PNG ni JPEG", "tekstura nie jest w formacie PNG ani JPEG", "текстура не у форматі PNG чи JPEG";
+    model_bad_number: "the model has a value that is not a number", "模型中有无效的数值", "模型中有無效的數值", "モデルに数値でない値があります", "모델에 숫자가 아닌 값이 있습니다",
+        "el modelo tiene un valor que no es un número", "в модели есть значение, не являющееся числом", "o modelo tem um valor que não é número", "το μοντέλο έχει μια τιμή που δεν είναι αριθμός",
+        "das Modell enthält einen Wert, der keine Zahl ist", "le modèle contient une valeur qui n'est pas un nombre", "le modèle contient une valeur qui n'est pas un nombre", "model zawiera wartość, która nie jest liczbą", "модель містить значення, яке не є числом";
+    scene_too_big: "the converted model would be over 64 MiB; use one with fewer triangles or textures", "转换后的模型将超过 64 MiB，请使用三角形或贴图更少的模型", "轉換後的模型將超過 64 MiB，請使用三角形或貼圖較少的模型", "変換後のモデルが 64 MiB を超えます。三角形やテクスチャの少ないモデルを使ってください", "변환한 모델이 64 MiB를 넘습니다. 삼각형이나 텍스처가 적은 모델을 사용하세요",
+        "el modelo convertido pasaría de 64 MiB; usa uno con menos triángulos o texturas", "преобразованная модель превысит 64 МиБ; возьмите модель с меньшим числом треугольников или текстур", "o modelo convertido passaria de 64 MiB; use um com menos triângulos ou texturas", "το μετατραπέν μοντέλο θα ξεπερνούσε τα 64 MiB· χρησιμοποιήστε ένα με λιγότερα τρίγωνα ή υφές",
+        "das konvertierte Modell wäre über 64 MiB; nimm eines mit weniger Dreiecken oder Texturen", "le modèle converti dépasserait 64 Mio ; prenez-en un avec moins de triangles ou de textures", "le modèle converti dépasserait 64 Mio ; prenez-en un avec moins de triangles ou de textures", "przekonwertowany model przekroczyłby 64 MiB; użyj takiego z mniejszą liczbą trójkątów lub tekstur", "перетворена модель перевищить 64 МіБ; візьміть модель із меншою кількістю трикутників чи текстур";
+    not_a_scene: "this is not a Godot text scene", "这不是 Godot 文本场景", "這不是 Godot 文字場景", "Godot のテキストシーンではありません", "Godot 텍스트 장면이 아닙니다",
+        "esto no es una escena de texto de Godot", "это не текстовая сцена Godot", "isto não é uma cena de texto do Godot", "αυτό δεν είναι σκηνή κειμένου του Godot",
+        "das ist keine Godot-Textszene", "ce n'est pas une scène texte Godot", "ce n'est pas une scène texte Godot", "to nie jest tekstowa scena Godot", "це не текстова сцена Godot";
+    scene_needs_files: "the scene refers to other files; pick one that holds its meshes itself", "该场景引用了其他文件，请选择网格内置的场景", "該場景參照了其他檔案，請選擇網格內建的場景", "このシーンは他のファイルを参照しています。メッシュを内蔵したシーンを選んでください", "이 장면은 다른 파일을 참조합니다. 메시가 안에 들어 있는 장면을 고르세요",
+        "la escena hace referencia a otros archivos; elige una que contenga sus propias mallas", "сцена ссылается на другие файлы; выберите ту, где сетки хранятся внутри", "a cena referencia outros arquivos; escolha uma que contenha as próprias malhas", "η σκηνή αναφέρεται σε άλλα αρχεία· διαλέξτε μία που περιέχει η ίδια τα πλέγματά της",
+        "die Szene verweist auf andere Dateien; wähle eine, die ihre Meshes selbst enthält", "la scène fait référence à d'autres fichiers ; choisissez-en une qui contient ses maillages", "la scène fait référence à d'autres fichiers ; choisissez-en une qui contient ses maillages", "scena odwołuje się do innych plików; wybierz taką, która sama zawiera siatki", "сцена посилається на інші файли; виберіть ту, що містить свої сітки сама";
+    choose_model: "Choose a model", "选择模型", "選擇模型", "モデルを選択", "모델 선택",
+        "Elegir un modelo", "Выбор модели", "Escolher um modelo", "Επιλογή μοντέλου",
+        "Modell wählen", "Choisir un modèle", "Choisir un modèle", "Wybierz model", "Вибір моделі";
+    model_filter: "Models", "模型", "模型", "モデル", "모델",
+        "Modelos", "Модели", "Modelos", "Μοντέλα",
+        "Modelle", "Modèles", "Modèles", "Modele", "Моделі";
+    model_row: "Model", "模型", "模型", "モデル", "모델",
+        "Modelo", "Модель", "Modelo", "Μοντέλο",
+        "Modell", "Modèle", "Modèle", "Model", "Модель";
+    projectile_model_help: "What is drawn for each shot. A .glb or .gltf is converted, so you don't need Godot.", "每发弹体显示的模型。.glb 和 .gltf 会自动转换，无需 Godot。", "每發彈體顯示的模型。.glb 與 .gltf 會自動轉換，不需要 Godot。", "弾として表示するモデルです。.glb と .gltf は自動で変換するので Godot は不要です。", "발사체로 표시할 모델입니다. .glb와 .gltf는 자동으로 변환되므로 Godot이 필요 없습니다.",
+        "Lo que se dibuja en cada disparo. Un .glb o .gltf se convierte, así que no necesitas Godot.", "Что рисуется для каждого выстрела. .glb и .gltf преобразуются, так что Godot не нужен.", "O que é desenhado a cada tiro. Um .glb ou .gltf é convertido, então você não precisa do Godot.", "Αυτό που σχεδιάζεται για κάθε βολή. Ένα .glb ή .gltf μετατρέπεται, οπότε δεν χρειάζεστε το Godot.",
+        "Was für jeden Schuss gezeichnet wird. Eine .glb oder .gltf wird konvertiert, du brauchst also kein Godot.", "Ce qui est dessiné à chaque tir. Un .glb ou .gltf est converti, Godot n'est donc pas nécessaire.", "Ce qui est dessiné à chaque tir. Un .glb ou .gltf est converti, Godot n'est donc pas nécessaire.", "To, co rysuje się przy każdym strzale. Plik .glb lub .gltf zostanie przekonwertowany, więc nie potrzebujesz Godota.", "Те, що малюється для кожного пострілу. .glb або .gltf перетворюється, тож Godot не потрібен.";
+    rack_model_help: "The rack on the shoulder. Name objects Missile1, Missile2 and so on to have each leave from its own place.", "肩上的导弹架。将物体命名为 Missile1、Missile2 等，各枚导弹即从各自位置发射。", "肩上的飛彈架。將物件命名為 Missile1、Missile2 等，各枚飛彈即從各自位置發射。", "肩のラックです。オブジェクトを Missile1、Missile2 のように名付けると、それぞれの位置から発射します。", "어깨의 랙입니다. 객체 이름을 Missile1, Missile2처럼 지으면 각 미사일이 제자리에서 발사됩니다.",
+        "El contenedor del hombro. Nombra objetos Missile1, Missile2, etc. para que cada uno salga de su propio sitio.", "Пусковая на плече. Назовите объекты Missile1, Missile2 и так далее, чтобы каждая ракета стартовала со своего места.", "O lançador no ombro. Nomeie objetos Missile1, Missile2 e assim por diante para cada um sair do próprio lugar.", "Η βάση στον ώμο. Ονομάστε αντικείμενα Missile1, Missile2 κ.ο.κ. ώστε το καθένα να φεύγει από τη δική του θέση.",
+        "Das Gestell an der Schulter. Benenne Objekte Missile1, Missile2 usw., damit jedes von seinem eigenen Platz startet.", "Le rack sur l'épaule. Nommez des objets Missile1, Missile2, etc. pour que chacun parte de sa propre place.", "Le rack sur l'épaule. Nommez des objets Missile1, Missile2, etc. pour que chacun parte de sa propre place.", "Zasobnik na ramieniu. Nazwij obiekty Missile1, Missile2 itd., aby każdy odlatywał z własnego miejsca.", "Пускова на плечі. Назвіть об'єкти Missile1, Missile2 тощо, щоб кожна ракета стартувала зі свого місця.";
+    model_scale_label: "Model size", "模型大小", "模型大小", "モデルの大きさ", "모델 크기",
+        "Tamaño del modelo", "Размер модели", "Tamanho do modelo", "Μέγεθος μοντέλου",
+        "Modellgröße", "Taille du modèle", "Taille du modèle", "Rozmiar modelu", "Розмір моделі";
+    model_scale_help: "How large the projectile's model is drawn: 1 is its own size.", "弹体模型的显示倍率：1 为原始大小。", "彈體模型的顯示倍率：1 為原始大小。", "弾のモデルの表示倍率です。1 が元の大きさです。", "발사체 모델의 표시 배율입니다. 1이 원래 크기입니다.",
+        "Con qué tamaño se dibuja el modelo del proyectil: 1 es su tamaño original.", "Насколько крупно рисуется модель снаряда: 1 — её собственный размер.", "O tamanho em que o modelo do projétil é desenhado: 1 é o tamanho original.", "Πόσο μεγάλο σχεδιάζεται το μοντέλο του βλήματος: το 1 είναι το δικό του μέγεθος.",
+        "Wie groß das Projektilmodell gezeichnet wird: 1 ist seine eigene Größe.", "La taille d'affichage du modèle du projectile : 1 est sa taille d'origine.", "La taille d'affichage du modèle du projectile : 1 est sa taille d'origine.", "Jak duży rysowany jest model pocisku: 1 to jego własny rozmiar.", "Наскільки великою малюється модель снаряда: 1 — її власний розмір.";
+    nose_label: "Model's nose points", "模型头部朝向", "模型頭部朝向", "モデルの先端の向き", "모델 앞부분 방향",
+        "Dirección del morro del modelo", "Куда смотрит нос модели", "Para onde aponta o nariz do modelo", "Κατεύθυνση μύτης μοντέλου",
+        "Ausrichtung der Modellnase", "Orientation du nez du modèle", "Orientation du nez du modèle", "Kierunek nosa modelu", "Куди дивиться ніс моделі";
+    nose_help: "Where the front of the model points in its file. The model is turned so that it flies nose first. Can be changed until you save.", "模型文件中头部所指的方向。模型会被旋转，使头部朝前飞行。保存前可更改。", "模型檔案中頭部所指的方向。模型會被旋轉，使頭部朝前飛行。儲存前可變更。", "ファイル内でモデルの先端が向いている方向です。先端が前になるように回転します。保存するまで変更できます。", "파일에서 모델 앞부분이 향하는 방향입니다. 앞부분이 앞을 향하도록 회전합니다. 저장하기 전까지 바꿀 수 있습니다.",
+        "Hacia dónde apunta la parte delantera del modelo en su archivo. El modelo se gira para volar con el morro por delante. Se puede cambiar hasta que guardes.", "Куда направлена передняя часть модели в файле. Модель разворачивается, чтобы лететь носом вперёд. Можно менять до сохранения.", "Para onde aponta a frente do modelo no arquivo. O modelo é girado para voar de nariz. Pode ser mudado até você salvar.", "Προς τα πού δείχνει το μπροστινό μέρος του μοντέλου στο αρχείο του. Το μοντέλο στρέφεται ώστε να πετά με τη μύτη μπροστά. Αλλάζει ώσπου να αποθηκεύσετε.",
+        "Wohin die Vorderseite des Modells in seiner Datei zeigt. Das Modell wird gedreht, sodass es mit der Nase voran fliegt. Änderbar bis zum Speichern.", "La direction de l'avant du modèle dans son fichier. Le modèle est tourné pour voler le nez en avant. Modifiable jusqu'à l'enregistrement.", "La direction de l'avant du modèle dans son fichier. Le modèle est tourné pour voler le nez en avant. Modifiable jusqu'à l'enregistrement.", "Dokąd w pliku skierowany jest przód modelu. Model zostanie obrócony, by leciał nosem do przodu. Można zmieniać do zapisania.", "Куди спрямована передня частина моделі у файлі. Модель повертається, щоб летіти носом уперед. Можна змінювати до збереження.";
+    nose_forward: "Forward (-Z)", "前 (-Z)", "前 (-Z)", "前 (-Z)", "앞 (-Z)",
+        "Delante (-Z)", "Вперёд (-Z)", "Frente (-Z)", "Εμπρός (-Z)",
+        "Vorwärts (-Z)", "Avant (-Z)", "Avant (-Z)", "Przód (-Z)", "Уперед (-Z)";
+    nose_back: "Back (+Z)", "后 (+Z)", "後 (+Z)", "後ろ (+Z)", "뒤 (+Z)",
+        "Atrás (+Z)", "Назад (+Z)", "Trás (+Z)", "Πίσω (+Z)",
+        "Hinten (+Z)", "Arrière (+Z)", "Arrière (+Z)", "Tył (+Z)", "Назад (+Z)";
+    nose_right: "Right (+X)", "右 (+X)", "右 (+X)", "右 (+X)", "오른쪽 (+X)",
+        "Derecha (+X)", "Вправо (+X)", "Direita (+X)", "Δεξιά (+X)",
+        "Rechts (+X)", "Droite (+X)", "Droite (+X)", "Prawo (+X)", "Праворуч (+X)";
+    nose_left: "Left (-X)", "左 (-X)", "左 (-X)", "左 (-X)", "왼쪽 (-X)",
+        "Izquierda (-X)", "Влево (-X)", "Esquerda (-X)", "Αριστερά (-X)",
+        "Links (-X)", "Gauche (-X)", "Gauche (-X)", "Lewo (-X)", "Ліворуч (-X)";
+    nose_up: "Up (+Y)", "上 (+Y)", "上 (+Y)", "上 (+Y)", "위 (+Y)",
+        "Arriba (+Y)", "Вверх (+Y)", "Cima (+Y)", "Πάνω (+Y)",
+        "Oben (+Y)", "Haut (+Y)", "Haut (+Y)", "Góra (+Y)", "Угору (+Y)";
+    nose_down: "Down (-Y)", "下 (-Y)", "下 (-Y)", "下 (-Y)", "아래 (-Y)",
+        "Abajo (-Y)", "Вниз (-Y)", "Baixo (-Y)", "Κάτω (-Y)",
+        "Unten (-Y)", "Bas (-Y)", "Bas (-Y)", "Dół (-Y)", "Униз (-Y)";
+    no_model: "None", "无", "無", "なし", "없음",
+        "Ninguno", "Нет", "Nenhum", "Κανένα",
+        "Keines", "Aucun", "Aucun", "Brak", "Немає";
     model_no_scene: "the model has no scene", "模型中没有场景", "模型中沒有場景", "モデルにシーンがありません", "모델에 장면이 없습니다",
         "el modelo no tiene escena", "в модели нет сцены", "o modelo não tem cena", "το μοντέλο δεν έχει σκηνή",
         "das Modell hat keine Szene", "le modèle n'a pas de scène", "le modèle n'a pas de scène", "model nie ma sceny", "у моделі немає сцени";
@@ -763,6 +1514,9 @@ fixed! {
     preview_model: "Preview model", "预览模型", "預覽模型", "モデルをプレビュー", "모델 미리 보기",
         "Ver modelo", "Просмотр модели", "Ver modelo", "Προεπισκόπηση μοντέλου",
         "Modellvorschau", "Aperçu du modèle", "Aperçu du modèle", "Podgląd modelu", "Перегляд моделі";
+    preview_glb_only: "Preview reads .glb models only.", "只能预览 .glb 模型。", "只能預覽 .glb 模型。", "プレビューできるのは .glb モデルだけです。", "미리 보기는 .glb 모델만 읽습니다.",
+        "La vista previa solo lee modelos .glb.", "Предпросмотр читает только модели .glb.", "A prévia só lê modelos .glb.", "Η προεπισκόπηση διαβάζει μόνο μοντέλα .glb.",
+        "Die Vorschau liest nur .glb-Modelle.", "L'aperçu ne lit que les modèles .glb.", "L'aperçu ne lit que les modèles .glb.", "Podgląd czyta tylko modele .glb.", "Попередній перегляд читає лише моделі .glb.";
     adjust_in_3d: "Adjust in 3D", "在 3D 中调整", "在 3D 中調整", "3D で調整", "3D로 조정",
         "Ajustar en 3D", "Настроить в 3D", "Ajustar em 3D", "Ρύθμιση σε 3D",
         "In 3D anpassen", "Ajuster en 3D", "Ajuster en 3D", "Dostosuj w 3D", "Налаштувати в 3D";
@@ -772,6 +1526,48 @@ fixed! {
     point_tool_controls: "  Drag a colored arrow to move the point · drag elsewhere to rotate · right-drag to pan · scroll to zoom", "  拖动彩色箭头移动发射点 · 拖动其他位置旋转 · 右键拖动平移 · 滚轮缩放", "  拖曳彩色箭頭移動發射點 · 拖曳其他位置旋轉 · 右鍵拖曳平移 · 滾輪縮放", "  色付きの矢印をドラッグして点を移動 · 他をドラッグで回転 · 右ドラッグで移動 · スクロールで拡大縮小", "  색깔 있는 화살표를 끌어 지점 이동 · 다른 곳을 끌어 회전 · 오른쪽 끌기로 이동 · 스크롤로 확대/축소",
         "  Arrastra una flecha de color para mover el punto · arrastra fuera para girar · arrastre derecho para desplazar · rueda para zoom", "  Тяните цветную стрелку — перемещение точки · в другом месте — вращение · правой кнопкой — сдвиг · колесо — масштаб", "  Arraste uma seta colorida para mover o ponto · arraste fora para girar · botão direito para deslocar · role para zoom", "  Σύρετε ένα χρωματιστό βέλος για μετακίνηση του σημείου · αλλού για περιστροφή · δεξί σύρσιμο για μετατόπιση · κύλιση για ζουμ",
         "  Farbigen Pfeil ziehen: Punkt bewegen · sonst ziehen: drehen · rechts ziehen: schwenken · scrollen: zoomen", "  Glisser une flèche : déplacer le point · ailleurs : pivoter · glisser droit : translater · molette : zoom", "  Glisser une flèche : déplacer le point · ailleurs : pivoter · glisser droit : translater · molette : zoom", "  Przeciągnij strzałkę: ruch punktu · gdzie indziej: obrót · prawym: przesuwanie · kółko: zoom", "  Тягніть стрілку — рух точки · деінде — обертання · правою кнопкою — зсув · колесо — масштаб";
+    pylon_card: "Back pylon", "背部挂架", "背部掛架", "背部パイロン", "후방 파일런",
+        "Pilón trasero", "Задний пилон", "Pilone traseiro", "Πίσω πυλώνας",
+        "Rückenpylon", "Pylône arrière", "Pylône arrière", "Tylny pylon", "Задній пілон";
+    pylon_switch: "Can ride a back pylon", "可挂载在背部挂架上", "可掛載在背部掛架上", "背部パイロンに装備可能", "후방 파일런에 장착 가능",
+        "Puede ir en un pilón trasero", "Можно ставить на задний пилон", "Pode ir num pilone traseiro", "Μπορεί να μπει σε πίσω πυλώνα",
+        "Kann auf einen Rückenpylon", "Peut aller sur un pylône arrière", "Peut aller sur un pylône arrière", "Może trafić na tylny pylon", "Можна ставити на задній пілон";
+    pylon_switch_help: "The hangar offers this gun on each back pylon, after the AC Type 87-P.", "机库会在每个背部挂架上提供这把枪，排在 AC 87-P 之后。", "機庫會在每個背部掛架上提供這把槍，排在 AC 87-P 之後。", "ハンガーの左右の背部パイロンで、AC 87式-P の次にこの銃を選べます。", "격납고의 각 후방 파일런에서 AC 87식-P 다음에 이 총을 선택할 수 있습니다.",
+        "El hangar ofrece esta arma en cada pilón trasero, después del AC Type 87-P.", "Ангар предлагает это оружие на каждом заднем пилоне после AC Type 87-P.", "O hangar oferece esta arma em cada pilone traseiro, depois do AC Type 87-P.", "Το υπόστεγο προσφέρει αυτό το όπλο σε κάθε πίσω πυλώνα, μετά το AC Type 87-P.",
+        "Der Hangar bietet diese Waffe auf jedem Rückenpylon an, nach der AC Type 87-P.", "Le hangar propose cette arme sur chaque pylône arrière, après l'AC Type 87-P.", "Le hangar propose cette arme sur chaque pylône arrière, après l'AC Type 87-P.", "Hangar proponuje tę broń na każdym tylnym pylonie, po AC Type 87-P.", "Ангар пропонує цю зброю на кожному задньому пілоні після AC Type 87-P.";
+    pylon_offset: "Offset", "位置偏移", "位置偏移", "位置のずれ", "위치 오프셋",
+        "Desplazamiento", "Смещение", "Deslocamento", "Μετατόπιση",
+        "Versatz", "Décalage", "Décalage", "Przesunięcie", "Зсув";
+    pylon_offset_help: "Moves the gun from where the Type 87 sits on the pylon, in the model's own units.", "以模型自身的单位，把枪从 87 式在挂架上的位置移开。", "以模型自身的單位，把槍從 87 式在掛架上的位置移開。", "パイロン上の87式の位置から銃をずらします。単位はモデル自身のものです。", "파일런에서 87식이 놓이는 위치로부터 총을 옮깁니다. 단위는 모델 자체 단위입니다.",
+        "Mueve el arma desde donde queda el Type 87 en el pilón, en unidades del propio modelo.", "Сдвигает оружие от положения Type 87 на пилоне, в единицах самой модели.", "Move a arma a partir de onde o Type 87 fica no pilone, nas unidades do próprio modelo.", "Μετακινεί το όπλο από τη θέση του Type 87 στον πυλώνα, στις μονάδες του μοντέλου.",
+        "Verschiebt die Waffe von der Position der Type 87 am Pylon, in Einheiten des Modells.", "Déplace l'arme depuis la position du Type 87 sur le pylône, dans les unités du modèle.", "Déplace l'arme depuis la position du Type 87 sur le pylône, dans les unités du modèle.", "Przesuwa broń względem miejsca Type 87 na pylonie, w jednostkach modelu.", "Зсуває зброю від місця Type 87 на пілоні, в одиницях самої моделі.";
+    pylon_rot: "Rotation", "旋转", "旋轉", "回転", "회전",
+        "Rotación", "Поворот", "Rotação", "Περιστροφή",
+        "Drehung", "Rotation", "Rotation", "Obrót", "Поворот";
+    pylon_rot_help: "Turns the gun on the pylon, in degrees about x, y and z.", "在挂架上旋转枪，单位为度，分别绕 x、y、z 轴。", "在掛架上旋轉槍，單位為度，分別繞 x、y、z 軸。", "パイロン上で銃を回転します（x、y、z 軸、度）。", "파일런에서 총을 x, y, z 축 기준으로 돌립니다(도).",
+        "Gira el arma en el pilón, en grados sobre x, y y z.", "Поворачивает оружие на пилоне, в градусах вокруг x, y и z.", "Gira a arma no pilone, em graus em torno de x, y e z.", "Στρέφει το όπλο στον πυλώνα, σε μοίρες γύρω από τους x, y και z.",
+        "Dreht die Waffe am Pylon, in Grad um x, y und z.", "Tourne l'arme sur le pylône, en degrés autour de x, y et z.", "Tourne l'arme sur le pylône, en degrés autour de x, y et z.", "Obraca broń na pylonie, w stopniach wokół x, y i z.", "Повертає зброю на пілоні, у градусах навколо x, y та z.";
+    pylon_scale: "Scale", "缩放", "縮放", "拡大率", "크기",
+        "Escala", "Масштаб", "Escala", "Κλίμακα",
+        "Skalierung", "Échelle", "Échelle", "Skala", "Масштаб";
+    pylon_scale_help: "Times the model's size on the pylon.", "模型在挂架上的尺寸倍数。", "模型在掛架上的尺寸倍數。", "パイロン上でのモデルの大きさの倍率です。", "파일런에서의 모델 크기 배율입니다.",
+        "Multiplica el tamaño del modelo en el pilón.", "Множитель размера модели на пилоне.", "Multiplicador do tamanho do modelo no pilone.", "Πολλαπλασιαστής του μεγέθους του μοντέλου στον πυλώνα.",
+        "Vielfaches der Modellgröße am Pylon.", "Multiplicateur de la taille du modèle sur le pylône.", "Multiplicateur de la taille du modèle sur le pylône.", "Mnożnik rozmiaru modelu na pylonie.", "Множник розміру моделі на пілоні.";
+    pylon_adjust_help: "Open the model preview with the gun against the pylon, and drag the colored arrows to move it.", "打开模型预览查看枪与挂架的位置，拖动彩色箭头移动枪。", "開啟模型預覽查看槍與掛架的位置，拖曳彩色箭頭移動槍。", "パイロンに付けた状態でモデルプレビューを開き、色付きの矢印をドラッグして銃を動かします。", "파일런에 붙인 모습으로 모델 미리 보기를 열고, 색깔 있는 화살표를 끌어 총을 옮깁니다.",
+        "Abre la vista del modelo con el arma junto al pilón y arrastra las flechas de colores para moverla.", "Откройте предпросмотр с оружием у пилона и тяните цветные стрелки, чтобы двигать его.", "Abra a prévia do modelo com a arma no pilone e arraste as setas coloridas para movê-la.", "Ανοίξτε την προεπισκόπηση με το όπλο στον πυλώνα και σύρετε τα χρωματιστά βέλη για να το μετακινήσετε.",
+        "Öffne die Modellvorschau mit der Waffe am Pylon und ziehe die farbigen Pfeile, um sie zu verschieben.", "Ouvrez l'aperçu avec l'arme contre le pylône et faites glisser les flèches colorées pour la déplacer.", "Ouvrez l'aperçu avec l'arme contre le pylône et faites glisser les flèches colorées pour la déplacer.", "Otwórz podgląd modelu z bronią przy pylonie i przeciągaj kolorowe strzałki, aby ją przesunąć.", "Відкрийте перегляд моделі зі зброєю біля пілона й тягніть кольорові стрілки, щоб рухати її.";
+    pylon_needs_kit: "Needs the pylon model from the modding kit in the game folder.", "需要游戏文件夹中模组工具包里的挂架模型。", "需要遊戲資料夾中模組工具包裡的掛架模型。", "ゲームフォルダーの MOD キットにあるパイロンのモデルが必要です。", "게임 폴더의 모딩 키트에 있는 파일런 모델이 필요합니다.",
+        "Necesita el modelo del pilón del kit de modding en la carpeta del juego.", "Нужна модель пилона из набора моддинга в папке игры.", "Precisa do modelo do pilone do kit de modding na pasta do jogo.", "Χρειάζεται το μοντέλο του πυλώνα από το modding kit στον φάκελο του παιχνιδιού.",
+        "Benötigt das Pylonmodell aus dem Modding-Kit im Spielordner.", "Nécessite le modèle de pylône du kit de modding dans le dossier du jeu.", "Nécessite le modèle de pylône du kit de modding dans le dossier du jeu.", "Wymaga modelu pylonu z zestawu moderskiego w folderze gry.", "Потрібна модель пілона з набору моддингу в теці гри.";
+    pylon_tool_controls: "Drag a colored arrow to move the gun · drag elsewhere to rotate · right-drag to pan · scroll to zoom", "拖动彩色箭头移动枪 · 拖动其他位置旋转 · 右键拖动平移 · 滚轮缩放", "拖曳彩色箭頭移動槍 · 拖曳其他位置旋轉 · 右鍵拖曳平移 · 滾輪縮放", "色付きの矢印をドラッグして銃を移動 · 他をドラッグで回転 · 右ドラッグで移動 · スクロールで拡大縮小", "색깔 있는 화살표를 끌어 총 이동 · 다른 곳을 끌어 회전 · 오른쪽 끌기로 이동 · 스크롤로 확대/축소",
+        "Arrastra una flecha de color para mover el arma · arrastra en otro sitio para girar · clic derecho y arrastrar para desplazar · rueda para zoom", "Тяните цветную стрелку, чтобы двигать оружие · тяните в другом месте, чтобы вращать · правая кнопка — сдвиг · колесо — масштаб", "Arraste uma seta colorida para mover a arma · arraste em outro lugar para girar · botão direito para deslocar · role para zoom", "Σύρετε ένα χρωματιστό βέλος για να μετακινήσετε το όπλο · σύρετε αλλού για περιστροφή · δεξί σύρσιμο για μετατόπιση · κύλιση για ζουμ",
+        "Farbigen Pfeil ziehen, um die Waffe zu verschieben · anderswo ziehen zum Drehen · rechts ziehen zum Schwenken · scrollen zum Zoomen", "Faites glisser une flèche colorée pour déplacer l'arme · ailleurs pour tourner · clic droit pour décaler · molette pour zoomer", "Faites glisser une flèche colorée pour déplacer l'arme · ailleurs pour tourner · clic droit pour décaler · molette pour zoomer", "Przeciągnij kolorową strzałkę, aby przesunąć broń · przeciągnij gdzie indziej, aby obracać · prawym przyciskiem przesuwaj · kółkiem przybliżaj", "Тягніть кольорову стрілку, щоб рухати зброю · тягніть деінде, щоб обертати · права кнопка — зсув · коліщатко — масштаб";
+    pylon_approximate: "This placement is approximate. Check it in the game.", "此摆放位置仅为近似，请在游戏中确认。", "此擺放位置僅為近似，請在遊戲中確認。", "この配置は目安です。ゲーム内で確認してください。", "이 배치는 근사치입니다. 게임에서 확인하세요.",
+        "Esta colocación es aproximada. Compruébala en el juego.", "Это расположение приблизительное. Проверьте в игре.", "Este posicionamento é aproximado. Confira no jogo.", "Η τοποθέτηση είναι κατά προσέγγιση. Ελέγξτε τη στο παιχνίδι.",
+        "Diese Platzierung ist nur ungefähr. Prüfe sie im Spiel.", "Ce placement est approximatif. Vérifiez-le en jeu.", "Ce placement est approximatif. Vérifiez-le en jeu.", "To ustawienie jest przybliżone. Sprawdź je w grze.", "Це розташування приблизне. Перевірте його у грі.";
+    pylon_pivots_unreadable: "the kit's pylon pivots could not be read", "无法读取工具包中的挂架枢轴数据", "無法讀取工具包中的掛架樞軸資料", "キットのパイロンの軸データを読み込めませんでした", "키트의 파일런 축 데이터를 읽을 수 없습니다",
+        "no se pudieron leer los pivotes de pilón del kit", "не удалось прочитать опорные точки пилонов из набора", "não foi possível ler os pivôs de pilone do kit", "δεν ήταν δυνατή η ανάγνωση των σημείων περιστροφής των πυλώνων του kit",
+        "die Pylon-Drehpunkte des Kits konnten nicht gelesen werden", "impossible de lire les pivots de pylône du kit", "impossible de lire les pivots de pylône du kit", "nie udało się odczytać punktów obrotu pylonów z zestawu", "не вдалося прочитати опорні точки пілонів із набору";
     no_weapon_model: "No .glb to show. The mod may ship only Godot's imported model.", "没有可显示的 .glb。此模组可能只包含 Godot 导入后的模型。", "沒有可顯示的 .glb。此模組可能只包含 Godot 匯入後的模型。", "表示できる .glb がありません。このMODには Godot でインポート済みのモデルしかない可能性があります。", "표시할 .glb가 없습니다. 이 모드는 Godot로 가져온 모델만 포함할 수 있습니다.",
         "No hay ningún .glb que mostrar. Puede que el mod solo incluya el modelo importado de Godot.", "Нет .glb для показа. Возможно, в моде есть только модель, импортированная Godot.", "Não há .glb para exibir. O mod pode trazer apenas o modelo importado do Godot.", "Δεν υπάρχει .glb για εμφάνιση. Ίσως το mod περιέχει μόνο το εισαγμένο μοντέλο του Godot.",
         "Keine .glb zum Anzeigen. Der Mod enthält vielleicht nur das von Godot importierte Modell.", "Aucun .glb à afficher. Le mod ne contient peut-être que le modèle importé par Godot.", "Aucun .glb à afficher. Le mod ne contient peut-être que le modèle importé par Godot.", "Brak .glb do pokazania. Mod może zawierać tylko model zaimportowany przez Godota.", "Немає .glb для показу. Можливо, мод містить лише імпортовану Godot модель.";
@@ -790,30 +1586,459 @@ fixed! {
     no_audio_output: "Can't open an audio output device.", "无法打开音频输出设备。", "無法開啟音訊輸出裝置。", "音声出力デバイスを開けません。", "오디오 출력 장치를 열 수 없습니다.",
         "No se puede abrir un dispositivo de salida de audio.", "Не удаётся открыть устройство вывода звука.", "Não foi possível abrir um dispositivo de saída de áudio.", "Δεν ανοίγει συσκευή εξόδου ήχου.",
         "Kein Audioausgabegerät verfügbar.", "Impossible d'ouvrir une sortie audio.", "Impossible d'ouvrir une sortie audio.", "Nie można otworzyć urządzenia wyjścia dźwięku.", "Не вдається відкрити пристрій виведення звуку.";
-    editor_filter: "Filter by mod or weapon…", "按模组或武器筛选…", "依模組或武器篩選…", "MOD名や武器名で絞り込み…", "모드 또는 무기로 필터…",
-        "Filtrar por mod o arma…", "Фильтр по моду или оружию…", "Filtrar por mod ou arma…", "Φίλτρο κατά mod ή όπλο…",
-        "Nach Mod oder Waffe filtern…", "Filtrer par mod ou arme…", "Filtrer par mod ou arme…", "Filtruj po modzie lub broni…", "Фільтр за модом або зброєю…";
+    editor_filter: "Filter by mod or item…", "按模组或项目筛选…", "依模組或項目篩選…", "MOD名や項目名で絞り込み…", "모드 또는 항목으로 필터…",
+        "Filtrar por mod u objeto…", "Фильтр по моду или предмету…", "Filtrar por mod ou item…", "Φίλτρο κατά mod ή αντικείμενο…",
+        "Nach Mod oder Gegenstand filtern…", "Filtrer par mod ou objet…", "Filtrer par mod ou objet…", "Filtruj po modzie lub przedmiocie…", "Фільтр за модом або предметом…";
     badge_gun: "GUN", "枪械", "槍械", "銃", "총기",
         "ARMA", "ОРУЖИЕ", "ARMA", "ΟΠΛΟ",
         "WAFFE", "ARME", "ARME", "BROŃ", "ЗБРОЯ";
     badge_shield: "SHIELD", "盾牌", "盾牌", "シールド", "방패",
         "ESCUDO", "ЩИТ", "ESCUDO", "ΑΣΠΙΔΑ",
         "SCHILD", "BOUCLIER", "BOUCLIER", "TARCZA", "ЩИТ";
-    no_items: "No installed mod has a gun or a shield.", "已安装的模组中没有枪械或盾牌。", "已安裝的模組中沒有槍械或盾牌。", "インストール済みのMODに銃やシールドはありません。", "설치된 모드에 총기나 방패가 없습니다.",
-        "Ningún mod instalado tiene armas o escudos.", "Ни в одном установленном моде нет оружия или щита.", "Nenhum mod instalado tem arma ou escudo.", "Κανένα εγκατεστημένο mod δεν έχει όπλο ή ασπίδα.",
-        "Kein installierter Mod hat eine Waffe oder einen Schild.", "Aucun mod installé n'a d'arme ou de bouclier.", "Aucun mod installé n'a d'arme ou de bouclier.", "Żaden zainstalowany mod nie ma broni ani tarczy.", "Жоден встановлений мод не має зброї чи щита.";
+    badge_rack: "RACK", "挂架", "掛架", "ラック", "랙",
+        "CONTENEDOR", "ПУСКОВАЯ", "LANÇADOR", "ΒΑΣΗ",
+        "GESTELL", "RACK", "RACK", "ZASOBNIK", "ПУСКОВА";
+    badge_machine: "MACHINE", "机体", "機體", "機体", "기체",
+        "MÁQUINA", "МАШИНА", "MÁQUINA", "ΜΗΧΑΝΗΜΑ",
+        "MASCHINE", "MACHINE", "MACHINE", "MASZYNA", "МАШИНА";
+    badge_beta: "BETA", "BETA", "BETA", "BETA", "BETA",
+        "BETA", "БЕТА", "BETA", "BETA",
+        "BETA", "BETA", "BETA", "BETA", "BETA";
+    badge_pilots: "PILOTS", "驾驶员", "駕駛員", "パイロット", "파일럿",
+        "PILOTOS", "ПИЛОТЫ", "PILOTOS", "ΠΙΛΟΤΟΙ",
+        "PILOTEN", "PILOTES", "PILOTES", "PILOCI", "ПІЛОТИ";
+    pilot_classes: "Pilot classes", "驾驶员职级", "駕駛員職級", "パイロットのクラス", "파일럿 등급",
+        "Clases de piloto", "Классы пилотов", "Classes de piloto", "Κλάσεις πιλότων",
+        "Pilotenklassen", "Classes de pilote", "Classes de pilote", "Klasy pilotów", "Класи пілотів";
+    set_value: "Set", "设置", "設定", "設定", "설정",
+        "Definir", "Задать", "Definir", "Ορισμός",
+        "Setzen", "Définir", "Définir", "Ustaw", "Задати";
+    ace_style_note: "An ACE's blade style (ace_styles) can override these sword values.", "ACE 的剑术风格（ace_styles）可能覆盖这些剑术数值。", "ACE 的劍術風格（ace_styles）可能覆蓋這些劍術數值。", "ACE の剣のスタイル（ace_styles）が、これらの剣の値を上書きすることがあります。", "ACE의 검술 스타일(ace_styles)이 이 검술 값을 덮어쓸 수 있습니다.",
+        "El estilo de hoja de un ACE (ace_styles) puede sustituir estos valores de espada.", "Стиль клинка аса (ace_styles) может перекрывать эти значения меча.", "O estilo de lâmina de um ACE (ace_styles) pode substituir estes valores de espada.", "Το στιλ λεπίδας ενός ACE (ace_styles) μπορεί να υπερισχύσει αυτών των τιμών σπαθιού.",
+        "Der Klingenstil eines ACE (ace_styles) kann diese Schwertwerte überschreiben.", "Le style de lame d'un ACE (ace_styles) peut remplacer ces valeurs d'épée.", "Le style de lame d'un ACE (ace_styles) peut remplacer ces valeurs d'épée.", "Styl ostrza asa (ace_styles) może nadpisać te wartości miecza.", "Стиль клинка аса (ace_styles) може перекривати ці значення меча.";
+    badge_patch: "PATCH", "补丁", "修補檔", "パッチ", "패치",
+        "PARCHE", "ПАТЧ", "PATCH", "PATCH",
+        "PATCH", "PATCH", "PATCH", "ŁATKA", "ПАТЧ";
+    beta_classes: "BETA classes", "BETA 种类", "BETA 種類", "BETA の種類", "BETA 종류",
+        "Clases de BETA", "Классы БЕТА", "Classes de BETA", "Κλάσεις BETA",
+        "BETA-Klassen", "Classes de BETA", "Classes de BETA", "Klasy BETA", "Класи BETA";
+    beta_body_card: "Health and movement", "生命与机动", "生命與機動", "耐久力と機動", "체력과 기동",
+        "Salud y movimiento", "Здоровье и движение", "Vida e movimento", "Ζωή και κίνηση",
+        "Gesundheit und Bewegung", "Santé et déplacement", "Santé et déplacement", "Zdrowie i ruch", "Здоров'я та рух";
+    beta_attack_card: "Attacks", "攻击", "攻擊", "攻撃", "공격",
+        "Ataques", "Атаки", "Ataques", "Επιθέσεις",
+        "Angriffe", "Attaques", "Attaques", "Ataki", "Атаки";
+    beta_multiplayer: "The host runs the BETA. In multiplayer everyone needs the same files, so share your edited mod with the people you play with.", "BETA 由房主运行。多人游戏要求所有人的文件一致，请把修改后的模组分享给一起玩的人。", "BETA 由房主運行。多人遊戲要求所有人的檔案一致，請把修改後的模組分享給一起玩的人。", "BETA はホストが動かします。マルチプレイでは全員が同じファイルを必要とするため、編集したMODは一緒に遊ぶ人と共有してください。", "BETA는 호스트가 구동합니다. 멀티플레이에서는 모두 같은 파일이 필요하므로 편집한 모드를 함께 플레이하는 사람들과 공유하세요.",
+        "El anfitrión controla a los BETA. En multijugador todos necesitan los mismos archivos, así que comparte tu mod editado con quienes juegas.", "БЕТА управляются хостом. В мультиплеере всем нужны одинаковые файлы, поэтому поделитесь изменённым модом с теми, с кем играете.", "O host controla os BETA. No multijogador todos precisam dos mesmos arquivos, então compartilhe o mod editado com quem joga com você.", "Ο host εκτελεί τους BETA. Στο παιχνίδι πολλών παικτών όλοι χρειάζονται τα ίδια αρχεία, οπότε μοιραστείτε το επεξεργασμένο mod με όσους παίζετε.",
+        "Der Host steuert die BETA. Im Mehrspieler brauchen alle dieselben Dateien, teile also deinen bearbeiteten Mod mit deinen Mitspielern.", "L'hôte fait tourner les BETA. En multijoueur, tout le monde a besoin des mêmes fichiers : partagez votre mod modifié avec vos partenaires.", "L'hôte fait tourner les BETA. En multijoueur, tout le monde a besoin des mêmes fichiers : partagez votre mod modifié avec vos partenaires.", "BETA prowadzi host. W grze wieloosobowej wszyscy potrzebują tych samych plików, więc udostępnij zmieniony mod osobom, z którymi grasz.", "BETA керує хост. У мережевій грі всім потрібні однакові файли, тож поділіться зміненим модом з тими, з ким граєте.";
+    beta_light_rounds: "Light rounds", "轻型弹药", "輕型彈藥", "軽い弾", "경량탄",
+        "Munición ligera", "Лёгкие снаряды", "Munição leve", "Ελαφρά βλήματα",
+        "Leichte Geschosse", "Munitions légères", "Munitions légères", "Lekkie pociski", "Легкі снаряди";
+    beta_heavy_rounds: "Heavy rounds", "重型弹药", "重型彈藥", "重い弾", "중량탄",
+        "Munición pesada", "Тяжёлые снаряды", "Munição pesada", "Βαριά βλήματα",
+        "Schwere Geschosse", "Munitions lourdes", "Munitions lourdes", "Ciężkie pociski", "Важкі снаряди";
+    beta_crest: "Crest", "甲壳冠", "甲殼冠", "外殻冠", "외각 볏",
+        "Cresta", "Гребень", "Crista", "Λοφίο",
+        "Kamm", "Crête", "Crête", "Grzebień", "Гребінь";
+    beta_front: "Front", "正面", "正面", "正面", "정면",
+        "Frente", "Перед", "Frente", "Μπροστά",
+        "Front", "Avant", "Avant", "Przód", "Перед";
+    beta_flank: "Flank", "侧面", "側面", "側面", "측면",
+        "Flanco", "Бок", "Flanco", "Πλευρό",
+        "Flanke", "Flanc", "Flanc", "Bok", "Бік";
+    beta_back: "Back", "背面", "背面", "背面", "후면",
+        "Atrás", "Назад", "Trás", "Πίσω",
+        "Hinten", "Arrière", "Arrière", "Do tyłu", "Назад";
+    beta_legs: "Legs", "腿部", "腿部", "脚部", "다리",
+        "Patas", "Ноги", "Pernas", "Πόδια",
+        "Beine", "Pattes", "Pattes", "Nogi", "Ноги";
+    beta_belly: "Belly", "腹部", "腹部", "腹部", "배",
+        "Vientre", "Брюхо", "Barriga", "Κοιλιά",
+        "Bauch", "Ventre", "Ventre", "Brzuch", "Черево";
+    beta_hp: "Health", "生命值", "生命值", "耐久力", "체력",
+        "Salud", "Здоровье", "Vida", "Ζωή",
+        "Gesundheit", "Santé", "Santé", "Zdrowie", "Здоров'я";
+    beta_hp_help: "Hit points. Each one still varies a little around it.", "耐久值。每只个体仍会略有浮动。", "耐久值。每隻個體仍會略有浮動。", "耐久力。個体ごとに少し差があります。", "내구도. 개체마다 조금씩 차이가 납니다.",
+        "Puntos de vida. Cada uno varía un poco alrededor de este valor.", "Очки здоровья. У каждой особи слегка различаются.", "Pontos de vida. Cada um ainda varia um pouco em torno disso.", "Πόντοι ζωής. Καθένας διαφέρει λίγο γύρω από αυτή την τιμή.",
+        "Trefferpunkte. Jeder weicht noch etwas davon ab.", "Points de vie. Chacun varie encore un peu autour.", "Points de vie. Chacun varie encore un peu autour.", "Punkty życia. Każdy osobnik nieco odbiega od tej wartości.", "Очки здоров'я. У кожної особини трохи відрізняються.";
+    beta_speed: "Speed", "移动速度", "移動速度", "移動速度", "이동 속도",
+        "Velocidad", "Скорость", "Velocidade", "Ταχύτητα",
+        "Tempo", "Vitesse", "Vitesse", "Prędkość", "Швидкість";
+    beta_speed_help: "How fast it runs.", "奔跑的速度。", "奔跑的速度。", "走る速さです。", "달리는 속도입니다.",
+        "Lo rápido que corre.", "Насколько быстро бегает.", "Quão rápido corre.", "Πόσο γρήγορα τρέχει.",
+        "Wie schnell er läuft.", "Sa vitesse de course.", "Sa vitesse de course.", "Jak szybko biega.", "Як швидко бігає.";
+    beta_size: "Size", "体型", "體型", "大きさ", "크기",
+        "Tamaño", "Размер", "Tamanho", "Μέγεθος",
+        "Größe", "Taille", "Taille", "Rozmiar", "Розмір";
+    beta_size_help: "Times its model. Its hit volumes and reach follow.", "模型的倍数。受击范围和攻击距离随之改变。", "模型的倍數。受擊範圍和攻擊距離隨之改變。", "モデルの倍率です。当たり判定と攻撃の届く距離も変わります。", "모델의 배율입니다. 피격 범위와 공격 거리도 함께 바뀝니다.",
+        "Multiplica su modelo. Sus volúmenes de impacto y alcance le siguen.", "Множитель модели. Зоны попадания и дальность удара меняются вместе с ней.", "Multiplica o modelo. Os volumes de acerto e o alcance acompanham.", "Πολλαπλασιάζει το μοντέλο του. Οι όγκοι πρόσκρουσης και η εμβέλεια ακολουθούν.",
+        "Vielfaches des Modells. Trefferzonen und Reichweite folgen.", "Multiplie son modèle. Ses volumes d'impact et sa portée suivent.", "Multiplie son modèle. Ses volumes d'impact et sa portée suivent.", "Mnożnik modelu. Strefy trafień i zasięg zmieniają się razem z nim.", "Множник моделі. Зони влучання та досяжність змінюються разом з нею.";
+    beta_turn: "Turn", "转向", "轉向", "旋回", "선회",
+        "Giro", "Поворот", "Giro", "Στροφή",
+        "Drehung", "Rotation", "Rotation", "Skręt", "Поворот";
+    beta_turn_help: "Degrees a second it swings round.", "每秒转向的角度。", "每秒轉向的角度。", "1秒間に向きを変える角度（度）です。", "초당 방향을 바꾸는 각도(도)입니다.",
+        "Grados por segundo que gira.", "Градусы в секунду при развороте.", "Graus por segundo que ele vira.", "Μοίρες το δευτερόλεπτο που στρίβει.",
+        "Grad pro Sekunde beim Wenden.", "Degrés par seconde de rotation.", "Degrés par seconde de rotation.", "Stopnie na sekundę przy obrocie.", "Градуси за секунду під час розвороту.";
+    beta_turn_slow: "Turn when slow", "低速转向", "低速轉向", "低速時の旋回", "저속 선회",
+        "Giro a baja velocidad", "Поворот на малой скорости", "Giro em baixa velocidade", "Στροφή σε χαμηλή ταχύτητα",
+        "Drehung bei langsamer Fahrt", "Rotation à faible allure", "Rotation à faible allure", "Skręt przy małej prędkości", "Поворот на малій швидкості";
+    beta_turn_slow_help: "Degrees a second its charge turns at a crawl.", "冲锋低速时每秒转向的角度。", "衝鋒低速時每秒轉向的角度。", "突撃が低速のときの1秒あたりの旋回角度です。", "돌격이 느릴 때 초당 선회 각도입니다.",
+        "Grados por segundo que gira su carga a paso lento.", "Градусы в секунду при развороте тарана на малом ходу.", "Graus por segundo que a investida vira quando lenta.", "Μοίρες το δευτερόλεπτο που στρίβει η έφοδός του όταν πάει αργά.",
+        "Grad pro Sekunde, die sein Ansturm im Schritttempo dreht.", "Degrés par seconde de sa charge au ralenti.", "Degrés par seconde de sa charge au ralenti.", "Stopnie na sekundę, o jakie skręca szarża przy małej prędkości.", "Градуси за секунду, на які повертає таран на малому ході.";
+    beta_accel: "Acceleration", "加速度", "加速度", "加速度", "가속도",
+        "Aceleración", "Ускорение", "Aceleração", "Επιτάχυνση",
+        "Beschleunigung", "Accélération", "Accélération", "Przyspieszenie", "Прискорення";
+    beta_accel_help: "Speed gained off the mark, in m/s².", "起步时的加速度（m/s²）。", "起步時的加速度（m/s²）。", "走り出しの加速度（m/s²）です。", "출발할 때의 가속도(m/s²)입니다.",
+        "Velocidad ganada al arrancar, en m/s².", "Прирост скорости со старта, в м/с².", "Velocidade ganha na arrancada, em m/s².", "Ταχύτητα που κερδίζει στην εκκίνηση, σε m/s².",
+        "Tempogewinn beim Anlaufen, in m/s².", "Vitesse gagnée au démarrage, en m/s².", "Vitesse gagnée au démarrage, en m/s².", "Przyrost prędkości przy starcie, w m/s².", "Приріст швидкості зі старту, у м/с².";
+    beta_accel_top: "Acceleration near top speed", "接近极速时的加速度", "接近極速時的加速度", "最高速付近の加速度", "최고 속도 부근 가속도",
+        "Aceleración cerca del máximo", "Ускорение у предела скорости", "Aceleração perto do máximo", "Επιτάχυνση κοντά στο μέγιστο",
+        "Beschleunigung nahe Höchsttempo", "Accélération près du maximum", "Accélération près du maximum", "Przyspieszenie blisko maksimum", "Прискорення біля максимуму";
+    beta_accel_top_help: "What its acceleration eases to, in m/s².", "加速度最终降到的数值（m/s²）。", "加速度最終降到的數值（m/s²）。", "加速度が落ち着く値（m/s²）です。", "가속도가 줄어 도달하는 값(m/s²)입니다.",
+        "A lo que baja su aceleración, en m/s².", "До чего спадает ускорение, в м/с².", "Para quanto a aceleração cai, em m/s².", "Η τιμή στην οποία πέφτει η επιτάχυνση, σε m/s².",
+        "Worauf die Beschleunigung abfällt, in m/s².", "Valeur vers laquelle l'accélération retombe, en m/s².", "Valeur vers laquelle l'accélération retombe, en m/s².", "Do tylu spada przyspieszenie, w m/s².", "До чого спадає прискорення, у м/с².";
+    beta_brake: "Braking", "减速度", "減速度", "減速度", "감속도",
+        "Frenado", "Торможение", "Frenagem", "Πέδηση",
+        "Bremsen", "Freinage", "Freinage", "Hamowanie", "Гальмування";
+    beta_brake_help: "Speed lost after it overshoots, in m/s².", "冲过目标后的减速度（m/s²）。", "衝過目標後的減速度（m/s²）。", "通り過ぎた後の減速度（m/s²）です。", "지나친 뒤의 감속도(m/s²)입니다.",
+        "Velocidad perdida tras pasarse de largo, en m/s².", "Потеря скорости после проскока, в м/с².", "Velocidade perdida depois de passar do alvo, em m/s².", "Ταχύτητα που χάνει αφού προσπεράσει, σε m/s².",
+        "Tempoverlust nach dem Vorbeischießen, in m/s².", "Vitesse perdue après avoir dépassé, en m/s².", "Vitesse perdue après avoir dépassé, en m/s².", "Utrata prędkości po przestrzeleniu celu, w m/s².", "Втрата швидкості після проскакування, у м/с².";
+    beta_wind_min: "Wind-up, shortest", "蓄力时间（最短）", "蓄力時間（最短）", "予備動作（最短）", "준비 동작(최단)",
+        "Preparación mínima", "Замах, минимум", "Preparação mínima", "Ελάχιστη προετοιμασία",
+        "Kürzestes Ausholen", "Armement minimal", "Armement minimal", "Najkrótsze przygotowanie", "Підготовка, мінімум";
+    beta_wind_max: "Wind-up, longest", "蓄力时间（最长）", "蓄力時間（最長）", "予備動作（最長）", "준비 동작(최장)",
+        "Preparación máxima", "Замах, максимум", "Preparação máxima", "Μέγιστη προετοιμασία",
+        "Längstes Ausholen", "Armement maximal", "Armement maximal", "Najdłuższe przygotowanie", "Підготовка, максимум";
+    beta_wind_help: "Seconds it crouches before a leap, which warns of it.", "扑击前下蹲的秒数，是扑击的预兆。", "撲擊前下蹲的秒數，是撲擊的預兆。", "跳びかかる前にかがむ秒数で、予兆になります。", "도약 전에 웅크리는 시간(초)이며 예고가 됩니다.",
+        "Segundos que se agacha antes de saltar, lo que lo avisa.", "Сколько секунд приседает перед прыжком, предупреждая о нём.", "Segundos agachado antes de saltar, o que avisa o salto.", "Δευτερόλεπτα που μαζεύεται πριν πηδήξει, προειδοποιώντας.",
+        "Sekunden, die er sich vor dem Sprung duckt und ihn so ankündigt.", "Secondes accroupi avant un bond, qui l'annoncent.", "Secondes accroupi avant un bond, qui l'annoncent.", "Ile sekund przysiada przed skokiem, co go zapowiada.", "Скільки секунд присідає перед стрибком, попереджаючи про нього.";
+    beta_leap_cd_min: "Leap wait, shortest", "扑击间隔（最短）", "撲擊間隔（最短）", "跳躍の待ち（最短）", "도약 대기(최단)",
+        "Espera entre saltos, mínima", "Пауза после прыжка, минимум", "Espera do salto, mínima", "Αναμονή άλματος, ελάχιστη",
+        "Sprungpause, kürzeste", "Attente de bond, minimale", "Attente de bond, minimale", "Przerwa między skokami, najkrótsza", "Пауза між стрибками, мінімум";
+    beta_leap_cd_max: "Leap wait, longest", "扑击间隔（最长）", "撲擊間隔（最長）", "跳躍の待ち（最長）", "도약 대기(최장)",
+        "Espera entre saltos, máxima", "Пауза после прыжка, максимум", "Espera do salto, máxima", "Αναμονή άλματος, μέγιστη",
+        "Sprungpause, längste", "Attente de bond, maximale", "Attente de bond, maximale", "Przerwa między skokami, najdłuższa", "Пауза між стрибками, максимум";
+    beta_leap_cd_help: "Seconds it waits after a leap that missed.", "扑击落空后的等待秒数。", "撲擊落空後的等待秒數。", "跳びかかりを外した後の待ち時間（秒）です。", "도약이 빗나간 뒤 기다리는 시간(초)입니다.",
+        "Segundos que espera tras un salto fallido.", "Секунды ожидания после промахнувшегося прыжка.", "Segundos de espera após um salto que errou.", "Δευτερόλεπτα αναμονής μετά από άστοχο άλμα.",
+        "Sekunden Wartezeit nach einem verfehlten Sprung.", "Secondes d'attente après un bond manqué.", "Secondes d'attente après un bond manqué.", "Sekundy czekania po nieudanym skoku.", "Секунди очікування після невдалого стрибка.";
+    beta_ram_dmg: "Ram damage", "冲撞伤害", "衝撞傷害", "体当たりダメージ", "충돌 피해",
+        "Daño de embestida", "Урон от тарана", "Dano de investida", "Ζημιά εμβολισμού",
+        "Rammschaden", "Dégâts de percussion", "Dégâts de percussion", "Obrażenia od taranowania", "Шкода від тарану";
+    beta_ram_dmg_help: "What a TSF's legs take ramming through one.", "战术机撞开它时腿部受到的伤害。", "戰術機撞開它時腿部受到的傷害。", "戦術機が突き抜けるときに脚が受けるダメージです。", "전술기가 들이받고 지나갈 때 다리가 받는 피해입니다.",
+        "Lo que reciben las patas de un TSF al embestir a uno.", "Сколько получают ноги TSF, таранящего такую особь.", "O que as pernas de um TSF sofrem ao atropelar um.", "Όση ζημιά δέχονται τα πόδια ενός TSF που τον εμβολίζει.",
+        "Was die Beine eines TSF beim Durchrammen abbekommen.", "Ce que prennent les jambes d'un TSF qui en percute un.", "Ce que prennent les jambes d'un TSF qui en percute un.", "Ile dostają nogi TSF taranującego takiego przeciwnika.", "Скільки отримують ноги TSF, що таранить таку особину.";
+    beta_ram_dmg_v: "Ram damage by speed", "随速度增加的冲撞伤害", "隨速度增加的衝撞傷害", "速度による体当たりダメージ", "속도 비례 충돌 피해",
+        "Daño de embestida por velocidad", "Урон тарана от скорости", "Dano de investida por velocidade", "Ζημιά εμβολισμού ανά ταχύτητα",
+        "Rammschaden je Tempo", "Dégâts de percussion selon la vitesse", "Dégâts de percussion selon la vitesse", "Obrażenia taranowania od prędkości", "Шкода тарану від швидкості";
+    beta_ram_dmg_v_help: "Added to the ram damage, times the speed.", "乘以速度后加到冲撞伤害上。", "乘以速度後加到衝撞傷害上。", "速度を掛けて体当たりダメージに加えます。", "속도를 곱해 충돌 피해에 더합니다.",
+        "Se suma al daño de embestida, multiplicado por la velocidad.", "Прибавляется к урону тарана, умноженное на скорость.", "Somado ao dano de investida, vezes a velocidade.", "Προστίθεται στη ζημιά εμβολισμού, πολλαπλασιασμένο με την ταχύτητα.",
+        "Wird mal Geschwindigkeit zum Rammschaden addiert.", "Ajouté aux dégâts de percussion, multiplié par la vitesse.", "Ajouté aux dégâts de percussion, multiplié par la vitesse.", "Dodawane do obrażeń taranowania, pomnożone przez prędkość.", "Додається до шкоди тарану, помножене на швидкість.";
+    beta_bite: "Bite", "啃咬", "啃咬", "噛みつき", "물기",
+        "Mordisco", "Укус", "Mordida", "Δάγκωμα",
+        "Biss", "Morsure", "Morsure", "Ugryzienie", "Укус";
+    beta_bite_help: "Damage to a pilot on foot or an allied unit.", "对徒步驾驶员或友军单位的伤害。", "對徒步駕駛員或友軍單位的傷害。", "徒歩の衛士や味方ユニットへのダメージです。", "도보 중인 위사나 아군 유닛에게 주는 피해입니다.",
+        "Daño a un piloto a pie o a una unidad aliada.", "Урон пешему пилоту или союзному юниту.", "Dano a um piloto a pé ou a uma unidade aliada.", "Ζημιά σε πεζό πιλότο ή συμμαχική μονάδα.",
+        "Schaden an einem Piloten zu Fuß oder einer verbündeten Einheit.", "Dégâts à un pilote à pied ou à une unité alliée.", "Dégâts à un pilote à pied ou à une unité alliée.", "Obrażenia zadawane pieszemu pilotowi lub sojuszniczej jednostce.", "Шкода пішому пілоту чи союзному підрозділу.";
+    beta_slam_torso: "Slam, torso", "重击（躯干）", "重擊（軀幹）", "叩きつけ（胴体）", "내려치기(동체)",
+        "Embestida, torso", "Удар, торс", "Pancada, torso", "Χτύπημα, κορμός",
+        "Schmetterschlag, Torso", "Coup, torse", "Coup, torse", "Uderzenie, tułów", "Удар, торс";
+    beta_slam_down_torso: "Slam on a downed machine", "对倒地机体的重击", "對倒地機體的重擊", "倒れた機体への叩きつけ", "쓰러진 기체 내려치기",
+        "Embestida a una máquina derribada", "Удар по упавшей машине", "Pancada em máquina caída", "Χτύπημα σε πεσμένο μηχάνημα",
+        "Schmetterschlag auf liegende Maschine", "Coup sur une machine à terre", "Coup sur une machine à terre", "Uderzenie w powaloną maszynę", "Удар по поваленій машині";
+    beta_slam_leg: "Slam, each leg", "重击（每条腿）", "重擊（每條腿）", "叩きつけ（脚ごと）", "내려치기(다리마다)",
+        "Embestida, cada pierna", "Удар, каждая нога", "Pancada, cada perna", "Χτύπημα, κάθε πόδι",
+        "Schmetterschlag, je Bein", "Coup, chaque jambe", "Coup, chaque jambe", "Uderzenie, każda noga", "Удар, кожна нога";
+    beta_slam_pintle: "Slam, each pylon mount", "重击（每个挂架基座）", "重擊（每個掛架基座）", "叩きつけ（パイロン基部ごと）", "내려치기(파일런 마운트마다)",
+        "Embestida, cada montura de pilón", "Удар, каждое крепление пилона", "Pancada, cada suporte de pilone", "Χτύπημα, κάθε βάση πυλώνα",
+        "Schmetterschlag, je Pylonhalterung", "Coup, chaque attache de pylône", "Coup, chaque attache de pylône", "Uderzenie, każde mocowanie pylonu", "Удар, кожне кріплення пілона";
+    beta_swipe_arm: "Swipe, arm", "横扫（手臂）", "橫掃（手臂）", "薙ぎ払い（腕）", "후려치기(팔)",
+        "Zarpazo, brazo", "Взмах, рука", "Golpe, braço", "Σάρωση, βραχίονας",
+        "Hieb, Arm", "Balayage, bras", "Balayage, bras", "Zamach, ramię", "Змах, рука";
+    beta_swipe_torso: "Swipe, torso", "横扫（躯干）", "橫掃（軀幹）", "薙ぎ払い（胴体）", "후려치기(동체)",
+        "Zarpazo, torso", "Взмах, торс", "Golpe, torso", "Σάρωση, κορμός",
+        "Hieb, Torso", "Balayage, torse", "Balayage, torse", "Zamach, tułów", "Змах, торс";
+    beta_swipe_head: "Swipe, head", "横扫（头部）", "橫掃（頭部）", "薙ぎ払い（頭部）", "후려치기(머리)",
+        "Zarpazo, cabeza", "Взмах, голова", "Golpe, cabeça", "Σάρωση, κεφάλι",
+        "Hieb, Kopf", "Balayage, tête", "Balayage, tête", "Zamach, głowa", "Змах, голова";
+    beta_swipe_pintle: "Swipe, pylon mount", "横扫（挂架基座）", "橫掃（掛架基座）", "薙ぎ払い（パイロン基部）", "후려치기(파일런 마운트)",
+        "Zarpazo, montura de pilón", "Взмах, крепление пилона", "Golpe, suporte de pilone", "Σάρωση, βάση πυλώνα",
+        "Hieb, Pylonhalterung", "Balayage, attache de pylône", "Balayage, attache de pylône", "Zamach, mocowanie pylonu", "Змах, кріплення пілона";
+    beta_damage_help: "Damage to a TSF's part: the torso has 150, the head, arms and legs 100, a pylon mount 60.", "对战术机部位的伤害：躯干 150，头、臂、腿各 100，挂架基座 60。", "對戰術機部位的傷害：軀幹 150，頭、臂、腿各 100，掛架基座 60。", "戦術機の部位へのダメージです。胴体は150、頭・腕・脚は100、パイロン基部は60です。", "전술기 부위에 주는 피해입니다. 동체 150, 머리·팔·다리 100, 파일런 마운트 60입니다.",
+        "Daño a una parte de un TSF: el torso tiene 150; cabeza, brazos y piernas 100; una montura de pilón 60.", "Урон части TSF: у торса 150, у головы, рук и ног по 100, у крепления пилона 60.", "Dano a uma parte do TSF: o torso tem 150; cabeça, braços e pernas 100; um suporte de pilone 60.", "Ζημιά σε μέρος ενός TSF: ο κορμός έχει 150, το κεφάλι, τα χέρια και τα πόδια 100, μια βάση πυλώνα 60.",
+        "Schaden an einem TSF-Teil: Torso 150, Kopf, Arme und Beine 100, eine Pylonhalterung 60.", "Dégâts à une partie de TSF : le torse a 150, la tête, les bras et les jambes 100, une attache de pylône 60.", "Dégâts à une partie de TSF : le torse a 150, la tête, les bras et les jambes 100, une attache de pylône 60.", "Obrażenia części TSF: tułów ma 150, głowa, ręce i nogi po 100, mocowanie pylonu 60.", "Шкода частині TSF: торс має 150, голова, руки й ноги по 100, кріплення пілона 60.";
+    beta_pounce_pin: "Pounce pin, torso", "扑倒压制（躯干）", "撲倒壓制（軀幹）", "飛びつき拘束（胴体）", "덮치기 제압(동체)",
+        "Placaje, torso", "Прижатие прыжком, торс", "Bote, torso", "Καθήλωση, κορμός",
+        "Sprunggriff, Torso", "Plaquage, torse", "Plaquage, torse", "Przygniecenie, tułów", "Притискання, торс";
+    beta_pounce_pin_help: "Damage to the torso when a pounce drags a machine down.", "扑击把机体拖倒时对躯干的伤害。", "撲擊把機體拖倒時對軀幹的傷害。", "飛びついて機体を引き倒すときの胴体へのダメージです。", "덮쳐 기체를 쓰러뜨릴 때 동체에 주는 피해입니다.",
+        "Daño al torso cuando un salto derriba a una máquina.", "Урон торсу, когда прыжок валит машину.", "Dano ao torso quando um bote derruba a máquina.", "Ζημιά στον κορμό όταν ένα άλμα ρίχνει κάτω το μηχάνημα.",
+        "Torsoschaden, wenn ein Sprung eine Maschine zu Boden reißt.", "Dégâts au torse quand un bond plaque une machine au sol.", "Dégâts au torse quand un bond plaque une machine au sol.", "Obrażenia tułowia, gdy skok powala maszynę.", "Шкода торсу, коли стрибок валить машину.";
+    beta_ally_slam: "Slam on an ally", "对友军的重击", "對友軍的重擊", "味方への叩きつけ", "아군 내려치기",
+        "Embestida a un aliado", "Удар по союзнику", "Pancada em aliado", "Χτύπημα σε σύμμαχο",
+        "Schmetterschlag auf Verbündete", "Coup sur un allié", "Coup sur un allié", "Uderzenie w sojusznika", "Удар по союзнику";
+    beta_ally_swipe: "Swipe on an ally", "对友军的横扫", "對友軍的橫掃", "味方への薙ぎ払い", "아군 후려치기",
+        "Zarpazo a un aliado", "Взмах по союзнику", "Golpe em aliado", "Σάρωση σε σύμμαχο",
+        "Hieb auf Verbündete", "Balayage sur un allié", "Balayage sur un allié", "Zamach na sojusznika", "Змах по союзнику";
+    beta_ally_help: "One blow on an allied vehicle or a defence.", "对友军载具或防御设施的单次伤害。", "對友軍載具或防禦設施的單次傷害。", "味方車両や防衛設備への一撃のダメージです。", "아군 차량이나 방어 시설에 가하는 한 번의 피해입니다.",
+        "Un golpe a un vehículo aliado o una defensa.", "Один удар по союзной технике или укреплению.", "Um golpe num veículo aliado ou numa defesa.", "Ένα χτύπημα σε συμμαχικό όχημα ή άμυνα.",
+        "Ein Schlag auf ein verbündetes Fahrzeug oder eine Verteidigung.", "Un coup sur un véhicule allié ou une défense.", "Un coup sur un véhicule allié ou une défense.", "Jeden cios w sojuszniczy pojazd lub umocnienie.", "Один удар по союзній техніці чи укріпленню.";
+    beta_trample_v: "Trample speed", "践踏速度", "踐踏速度", "踏みつぶし速度", "짓밟기 속도",
+        "Velocidad de pisoteo", "Скорость растаптывания", "Velocidade de atropelamento", "Ταχύτητα ποδοπατήματος",
+        "Niedertrampeltempo", "Vitesse de piétinement", "Vitesse de piétinement", "Prędkość tratowania", "Швидкість розтоптування";
+    beta_trample_v_help: "Above this speed it tramples a machine in its path instead of shoving it.", "超过此速度时，它会践踏挡路的机体而不是推开。", "超過此速度時，它會踐踏擋路的機體而不是推開。", "この速度を超えると、進路上の機体を押しのけず踏みつぶします。", "이 속도를 넘으면 앞을 막는 기체를 밀치지 않고 짓밟습니다.",
+        "Por encima de esta velocidad pisotea una máquina en su camino en vez de apartarla.", "Быстрее этой скорости растаптывает машину на пути, а не отталкивает.", "Acima desta velocidade atropela a máquina no caminho em vez de empurrá-la.", "Πάνω από αυτή την ταχύτητα ποδοπατά ένα μηχάνημα στον δρόμο του αντί να το σπρώξει.",
+        "Über diesem Tempo trampelt er eine Maschine im Weg nieder, statt sie wegzuschieben.", "Au-delà de cette vitesse, il piétine une machine sur sa route au lieu de la pousser.", "Au-delà de cette vitesse, il piétine une machine sur sa route au lieu de la pousser.", "Powyżej tej prędkości tratuje maszynę na drodze, zamiast ją spychać.", "Швидше за цю швидкість розтоптує машину на шляху, а не відштовхує.";
+    beta_cord_slam: "Cord slam", "触手重击", "觸手重擊", "触手の叩きつけ", "촉수 내려치기",
+        "Golpe de tentáculo", "Удар щупальцем", "Pancada de cordão", "Χτύπημα πλοκαμιού",
+        "Tentakelschlag", "Coup de tentacule", "Coup de tentacule", "Uderzenie wicią", "Удар джгутом";
+    beta_cord_slam_help: "Damage of the cord's slam on the torso.", "触手重击对躯干的伤害。", "觸手重擊對軀幹的傷害。", "触手の叩きつけが胴体に与えるダメージです。", "촉수 내려치기가 동체에 주는 피해입니다.",
+        "Daño al torso del golpe de tentáculo.", "Урон торсу от удара щупальцем.", "Dano da pancada do cordão no torso.", "Ζημιά του χτυπήματος πλοκαμιού στον κορμό.",
+        "Torsoschaden des Tentakelschlags.", "Dégâts du coup de tentacule sur le torse.", "Dégâts du coup de tentacule sur le torse.", "Obrażenia tułowia od uderzenia wicią.", "Шкода торсу від удару джгутом.";
+    beta_soak: "Taken off each hit", "每次命中减伤", "每次命中減傷", "命中ごとの軽減", "명중당 감쇄",
+        "Restado a cada impacto", "Вычитается из попадания", "Descontado de cada acerto", "Αφαιρείται από κάθε χτύπημα",
+        "Abzug je Treffer", "Retiré à chaque impact", "Retiré à chaque impact", "Odejmowane od trafienia", "Віднімається від влучання";
+    beta_soak_help: "A flat amount off each hit on its health. A 36 mm round does 1.5.", "每次命中生命值时固定减少的伤害。36 mm 弹造成 1.5。", "每次命中生命值時固定減少的傷害。36 mm 彈造成 1.5。", "耐久力への命中ごとに一定量を差し引きます。36 mm弾は1.5です。", "체력에 명중할 때마다 일정량을 뺍니다. 36 mm 탄은 1.5입니다.",
+        "Una cantidad fija que se resta a cada impacto en su salud. Un proyectil de 36 mm hace 1,5.", "Постоянная величина, вычитаемая из урона по здоровью. Снаряд 36 мм наносит 1,5.", "Um valor fixo descontado de cada acerto na vida. Um projétil de 36 mm causa 1,5.", "Σταθερό ποσό που αφαιρείται από κάθε χτύπημα στη ζωή του. Ένα βλήμα 36 mm κάνει 1,5.",
+        "Fester Abzug je Treffer auf die Gesundheit. Ein 36-mm-Geschoss macht 1,5.", "Une valeur fixe retirée à chaque impact sur sa santé. Un obus de 36 mm fait 1,5.", "Une valeur fixe retirée à chaque impact sur sa santé. Un obus de 36 mm fait 1,5.", "Stała wartość odejmowana od każdego trafienia w zdrowie. Pocisk 36 mm zadaje 1,5.", "Стала величина, що віднімається від шкоди здоров'ю. Снаряд 36 мм завдає 1,5.";
+    beta_soak_floor: "Always gets through", "保底穿透比例", "保底穿透比例", "必ず通る割合", "최소 관통 비율",
+        "Siempre atraviesa", "Всегда проходит", "Sempre passa", "Περνά πάντα",
+        "Kommt immer durch", "Passe toujours", "Passe toujours", "Zawsze przechodzi", "Завжди проходить";
+    beta_soak_floor_help: "The share of a hit that gets through however big the soak.", "无论减伤多大都会生效的伤害比例。", "無論減傷多大都會生效的傷害比例。", "軽減がいくら大きくても通るダメージの割合です。", "감쇄가 아무리 커도 들어가는 피해 비율입니다.",
+        "La parte de un impacto que atraviesa por grande que sea la absorción.", "Доля попадания, проходящая при любом поглощении.", "A parte de um acerto que passa, por maior que seja a absorção.", "Το μερίδιο ενός χτυπήματος που περνά όσο μεγάλη κι αν είναι η απορρόφηση.",
+        "Anteil eines Treffers, der trotz beliebig hoher Absorption durchkommt.", "La part d'un impact qui passe quelle que soit l'absorption.", "La part d'un impact qui passe quelle que soit l'absorption.", "Część trafienia przechodząca niezależnie od pochłaniania.", "Частка влучання, що проходить за будь-якого поглинання.";
+    beta_slug_cost: "Slug pierce cost", "独头弹穿透损耗", "獨頭彈穿透損耗", "スラグ弾の貫通消費", "슬러그탄 관통 소모",
+        "Coste de perforación del slug", "Расход пули на пробитие", "Custo de perfuração do slug", "Κόστος διάτρησης slug",
+        "Durchschlagsverlust Slug", "Coût de perforation du slug", "Coût de perforation du slug", "Koszt przebicia breneką", "Витрата кулі на пробиття";
+    beta_slug_cost_help: "The share of the hand gun's 120 mm slug spent going through one.", "手持枪械的 120 mm 独头弹穿过一只时消耗的能量比例。", "手持槍械的 120 mm 獨頭彈穿過一隻時消耗的能量比例。", "手持ち火器の120 mmスラグ弾が1体を貫くときに失う割合です。", "휴대 화기의 120 mm 슬러그탄이 한 개체를 관통할 때 소모하는 비율입니다.",
+        "La parte del slug de 120 mm del arma de mano gastada al atravesar uno.", "Доля 120-мм пули ручного оружия, расходуемая на пробитие одной особи.", "A parte do slug de 120 mm da arma de mão gasta ao atravessar um.", "Το μερίδιο του slug 120 mm του όπλου χειρός που ξοδεύεται για να διαπεράσει έναν.",
+        "Anteil des 120-mm-Slugs der Handwaffe, der beim Durchschlagen verbraucht wird.", "La part du slug de 120 mm de l'arme de main dépensée pour en traverser un.", "La part du slug de 120 mm de l'arme de main dépensée pour en traverser un.", "Część breneki 120 mm z broni ręcznej zużywana na przebicie jednego.", "Частка 120-мм кулі ручної зброї, що витрачається на пробиття однієї особини.";
+    beta_ap_cost: "AP pierce cost", "穿甲弹穿透损耗", "穿甲彈穿透損耗", "徹甲弾の貫通消費", "철갑탄 관통 소모",
+        "Coste de perforación AP", "Расход бронебойного на пробитие", "Custo de perfuração AP", "Κόστος διάτρησης AP",
+        "Durchschlagsverlust AP", "Coût de perforation AP", "Coût de perforation AP", "Koszt przebicia AP", "Витрата бронебійного на пробиття";
+    beta_ap_cost_help: "The same for the 120 mm and 57 mm AP rounds of the pylon cannons.", "挂架机炮的 120 mm 和 57 mm 穿甲弹的同类数值。", "掛架機砲的 120 mm 和 57 mm 穿甲彈的同類數值。", "パイロン砲の120 mmと57 mm徹甲弾についての同じ値です。", "파일런 기관포의 120 mm 및 57 mm 철갑탄에 대한 같은 값입니다.",
+        "Lo mismo para los proyectiles AP de 120 y 57 mm de los cañones de pilón.", "То же для 120- и 57-мм бронебойных снарядов пилонных пушек.", "O mesmo para os projéteis AP de 120 mm e 57 mm dos canhões de pilone.", "Το ίδιο για τα βλήματα AP 120 mm και 57 mm των κανονιών πυλώνα.",
+        "Dasselbe für die 120-mm- und 57-mm-AP-Geschosse der Pylonkanonen.", "De même pour les obus AP de 120 et 57 mm des canons de pylône.", "De même pour les obus AP de 120 et 57 mm des canons de pylône.", "To samo dla pocisków AP 120 mm i 57 mm z dział na pylonach.", "Те саме для 120- і 57-мм бронебійних снарядів пілонних гармат.";
+    beta_claw_hp: "Claw health", "钳爪生命值", "鉗爪生命值", "爪の耐久力", "집게 체력",
+        "Salud de las garras", "Здоровье клешней", "Vida das garras", "Ζωή δαγκάνας",
+        "Klauengesundheit", "Santé des pinces", "Santé des pinces", "Zdrowie szczypiec", "Здоров'я клешень";
+    beta_claw_hp_help: "Hit points of each claw.", "每只钳爪的耐久值。", "每隻鉗爪的耐久值。", "爪1本ごとの耐久力です。", "집게 하나의 내구도입니다.",
+        "Puntos de vida de cada garra.", "Очки здоровья каждой клешни.", "Pontos de vida de cada garra.", "Πόντοι ζωής κάθε δαγκάνας.",
+        "Trefferpunkte jeder Klaue.", "Points de vie de chaque pince.", "Points de vie de chaque pince.", "Punkty życia każdych szczypiec.", "Очки здоров'я кожної клешні.";
+    beta_crest_square: "Square slug on the crest", "正中甲壳冠的独头弹", "正中甲殼冠的獨頭彈", "外殻冠に直角のスラグ弾", "볏에 직각으로 맞은 슬러그탄",
+        "Slug de lleno en la cresta", "Прямое попадание пули в гребень", "Slug em cheio na crista", "Ευθεία βολή slug στο λοφίο",
+        "Slug-Volltreffer auf den Kamm", "Slug en plein sur la crête", "Slug en plein sur la crête", "Breneka prosto w grzebień", "Пряме влучання кулі в гребінь";
+    beta_crest_square_help: "The share of a 120 mm round that strikes the crest square.", "垂直命中甲壳冠的 120 mm 弹的伤害比例。", "垂直命中甲殼冠的 120 mm 彈的傷害比例。", "外殻冠に直角に当たった120 mm弾が通る割合です。", "볏에 직각으로 맞은 120 mm 탄이 통하는 비율입니다.",
+        "La parte de un proyectil de 120 mm que golpea de lleno la cresta.", "Доля 120-мм снаряда, бьющего в гребень прямо.", "A parte de um projétil de 120 mm que atinge a crista em cheio.", "Το μερίδιο ενός βλήματος 120 mm που χτυπά το λοφίο κατευθείαν.",
+        "Anteil eines 120-mm-Geschosses, das den Kamm frontal trifft.", "La part d'un obus de 120 mm qui frappe la crête de plein fouet.", "La part d'un obus de 120 mm qui frappe la crête de plein fouet.", "Część pocisku 120 mm uderzającego prostopadle w grzebień.", "Частка 120-мм снаряда, що б'є в гребінь прямо.";
+    beta_side_back: "Flank and back kill time", "侧背击杀时间", "側背擊殺時間", "側背面の撃破時間", "측후면 처치 시간",
+        "Tiempo de abatir por flanco y espalda", "Время убийства с боков и сзади", "Tempo de abate por flanco e costas", "Χρόνος εξόντωσης από πλάγια και πίσω",
+        "Tötungszeit von Flanke und Rücken", "Temps d'élimination par le flanc et l'arrière", "Temps d'élimination par le flanc et l'arrière", "Czas zabicia od boku i tyłu", "Час убивства з боків і ззаду";
+    beta_side_back_help: "The time to kill from the flank and back, against what the zones alone would give.", "从侧面和背面击杀所需时间，相对于仅按部位计算的倍数。", "從側面和背面擊殺所需時間，相對於僅按部位計算的倍數。", "側面や背面から倒すのにかかる時間の、部位の値だけの場合に対する倍率です。", "측면과 후면에서 처치하는 시간이 부위 값만 적용할 때의 몇 배인지입니다.",
+        "El tiempo en abatirlo por el flanco y la espalda, frente a lo que darían las zonas solas.", "Время убийства с боков и сзади по сравнению с тем, что дали бы одни зоны.", "O tempo para abater pelo flanco e pelas costas, comparado ao que só as zonas dariam.", "Ο χρόνος εξόντωσης από τα πλάγια και πίσω, σε σχέση με όσο θα έδιναν οι ζώνες μόνες τους.",
+        "Zeit zum Töten von Flanke und Rücken, verglichen mit dem, was die Zonen allein ergäben.", "Le temps d'élimination par le flanc et l'arrière, par rapport à ce que donneraient les zones seules.", "Le temps d'élimination par le flanc et l'arrière, par rapport à ce que donneraient les zones seules.", "Czas zabicia od boku i tyłu względem tego, co dałyby same strefy.", "Час убивства з боків і ззаду порівняно з тим, що дали б самі зони.";
+    beta_knee_hp: "Knee health", "膝部生命值", "膝部生命值", "膝の耐久力", "무릎 체력",
+        "Salud de las rodillas", "Здоровье коленей", "Vida dos joelhos", "Ζωή γονάτων",
+        "Kniegesundheit", "Santé des genoux", "Santé des genoux", "Zdrowie kolan", "Здоров'я колін";
+    beta_knee_hp_help: "Hit points of each knee.", "每个膝部的耐久值。", "每個膝部的耐久值。", "膝1つごとの耐久力です。", "무릎 하나의 내구도입니다.",
+        "Puntos de vida de cada rodilla.", "Очки здоровья каждого колена.", "Pontos de vida de cada joelho.", "Πόντοι ζωής κάθε γονάτου.",
+        "Trefferpunkte jedes Knies.", "Points de vie de chaque genou.", "Points de vie de chaque genou.", "Punkty życia każdego kolana.", "Очки здоров'я кожного коліна.";
+    beta_hide_k: "Damage through the hide", "外皮透伤比例", "外皮透傷比例", "表皮を通る割合", "외피 관통 비율",
+        "Daño a través de la piel", "Урон сквозь шкуру", "Dano através do couro", "Ζημιά μέσα από το δέρμα",
+        "Schaden durch die Haut", "Dégâts à travers la peau", "Dégâts à travers la peau", "Obrażenia przez skórę", "Шкода крізь шкуру";
+    beta_hide_k_help: "The share of a hit on its hide that counts.", "命中外皮时生效的伤害比例。", "命中外皮時生效的傷害比例。", "表皮への命中で有効になるダメージの割合です。", "외피에 명중했을 때 적용되는 피해 비율입니다.",
+        "La parte de un impacto en la piel que cuenta.", "Доля попадания в шкуру, идущая в зачёт.", "A parte de um acerto no couro que conta.", "Το μερίδιο ενός χτυπήματος στο δέρμα που μετράει.",
+        "Anteil eines Hauttreffers, der zählt.", "La part d'un impact sur la peau qui compte.", "La part d'un impact sur la peau qui compte.", "Liczona część trafienia w skórę.", "Частка влучання в шкуру, що зараховується.";
+    beta_leg_k: "Leg hit to the knee", "腿部命中传至膝部", "腿部命中傳至膝部", "脚への命中が膝に届く割合", "다리 명중의 무릎 전달",
+        "Impacto en pata a la rodilla", "Попадание в ногу доходит до колена", "Acerto na perna até o joelho", "Χτύπημα ποδιού στο γόνατο",
+        "Beintreffer aufs Knie", "Impact à la patte vers le genou", "Impact à la patte vers le genou", "Trafienie w nogę do kolana", "Влучання в ногу до коліна";
+    beta_leg_k_help: "The share of a hit on a leg that reaches its knee.", "命中腿部的伤害传到膝部的比例。", "命中腿部的傷害傳到膝部的比例。", "脚への命中のうち膝に届く割合です。", "다리에 명중한 피해 중 무릎에 전달되는 비율입니다.",
+        "La parte de un impacto en una pata que llega a su rodilla.", "Доля попадания в ногу, достигающая колена.", "A parte de um acerto na perna que chega ao joelho.", "Το μερίδιο ενός χτυπήματος σε πόδι που φτάνει στο γόνατο.",
+        "Anteil eines Beintreffers, der das Knie erreicht.", "La part d'un impact sur une patte qui atteint son genou.", "La part d'un impact sur une patte qui atteint son genou.", "Część trafienia w nogę docierająca do kolana.", "Частка влучання в ногу, що досягає коліна.";
+    beta_eye_k: "Eye hits", "眼部命中倍率", "眼部命中倍率", "目への命中倍率", "눈 명중 배율",
+        "Impactos en el ojo", "Попадания в глаз", "Acertos no olho", "Χτυπήματα στο μάτι",
+        "Augentreffer", "Coups à l'œil", "Coups à l'œil", "Trafienia w oko", "Влучання в око";
+    beta_eye_k_help: "Times a round in its eye.", "命中眼部时的伤害倍数。", "命中眼部時的傷害倍數。", "目に当たった弾の倍率です。", "눈에 맞은 탄의 배율입니다.",
+        "Multiplica un proyectil en su ojo.", "Множитель урона снаряда в глаз.", "Multiplica um projétil no olho.", "Πολλαπλασιαστής για βλήμα στο μάτι.",
+        "Vielfaches eines Geschosses ins Auge.", "Multiplicateur d'un projectile dans l'œil.", "Multiplicateur d'un projectile dans l'œil.", "Mnożnik pocisku trafiającego w oko.", "Множник снаряда, що влучив в око.";
+    beta_heavy_dmg: "Counts in full from", "全额生效的伤害", "全額生效的傷害", "全て通るダメージ", "전부 적용되는 피해",
+        "Cuenta entero desde", "Полный урон начиная с", "Conta por inteiro a partir de", "Μετράει ολόκληρο από",
+        "Zählt voll ab", "Compte en entier à partir de", "Compte en entier à partir de", "Liczy się w całości od", "Повна шкода починаючи з";
+    beta_heavy_dmg_help: "A round this hard or harder is not reduced by the hide.", "达到或超过此伤害的弹药不受外皮减免。", "達到或超過此傷害的彈藥不受外皮減免。", "この威力以上の弾は表皮で軽減されません。", "이 위력 이상의 탄은 외피에 감쇄되지 않습니다.",
+        "La piel no reduce un proyectil de esta dureza o más.", "Шкура не ослабляет снаряд такой силы и выше.", "O couro não reduz um projétil desta força ou maior.", "Το δέρμα δεν μειώνει βλήμα τόσο ισχυρό ή ισχυρότερο.",
+        "Ein so starkes oder stärkeres Geschoss wird von der Haut nicht gemindert.", "La peau ne réduit pas un projectile de cette force ou plus.", "La peau ne réduit pas un projectile de cette force ou plus.", "Skóra nie osłabia pocisku o tej lub większej sile.", "Шкура не послаблює снаряд такої сили й вище.";
+    no_form: "The editor has no form for this file yet.", "编辑器暂时没有此文件的编辑表单。", "編輯器暫時沒有此檔案的編輯表單。", "エディターには、このファイルの編集フォームはまだありません。", "편집기에는 아직 이 파일의 편집 양식이 없습니다.",
+        "El editor aún no tiene formulario para este archivo.", "В редакторе пока нет формы для этого файла.", "O editor ainda não tem formulário para este arquivo.", "Ο επεξεργαστής δεν έχει ακόμη φόρμα για αυτό το αρχείο.",
+        "Für diese Datei hat der Editor noch kein Formular.", "L'éditeur n'a pas encore de formulaire pour ce fichier.", "L'éditeur n'a pas encore de formulaire pour ce fichier.", "Edytor nie ma jeszcze formularza dla tego pliku.", "Редактор поки не має форми для цього файлу.";
+    add_more: "Add…", "添加…", "新增…", "追加…", "추가…",
+        "Añadir…", "Добавить…", "Adicionar…", "Προσθήκη…",
+        "Hinzufügen…", "Ajouter…", "Ajouter…", "Dodaj…", "Додати…";
+    add_guns: "Guns", "枪械", "槍械", "銃", "총기",
+        "Armas", "Оружие", "Armas", "Όπλα",
+        "Waffen", "Armes", "Armes", "Broń", "Зброя";
+    add_shields: "Shields", "盾牌", "盾牌", "シールド", "방패",
+        "Escudos", "Щиты", "Escudos", "Ασπίδες",
+        "Schilde", "Boucliers", "Boucliers", "Tarcze", "Щити";
+    new_mod_more: "New mod…", "新建模组…", "新增模組…", "新規MOD…", "새 모드…",
+        "Nuevo mod…", "Новый мод…", "Novo mod…", "Νέο mod…",
+        "Neuer Mod…", "Nouveau mod…", "Nouveau mod…", "Nowy mod…", "Новий мод…";
+    new_mod_title: "New mod", "新建模组", "新增模組", "新規MOD", "새 모드",
+        "Nuevo mod", "Новый мод", "Novo mod", "Νέο mod",
+        "Neuer Mod", "Nouveau mod", "Nouveau mod", "Nowy mod", "Новий мод";
+    mod_name: "Mod name", "模组名称", "模組名稱", "MOD名", "모드 이름",
+        "Nombre del mod", "Название мода", "Nome do mod", "Όνομα mod",
+        "Mod-Name", "Nom du mod", "Nom du mod", "Nazwa moda", "Назва мода";
+    empty_patch: "This patch changes nothing yet.", "此补丁尚未做任何更改。", "此修補檔尚未做任何變更。", "このパッチはまだ何も変更しません。", "이 패치는 아직 아무것도 변경하지 않습니다.",
+        "Este parche aún no cambia nada.", "Этот патч пока ничего не меняет.", "Este patch ainda não muda nada.", "Αυτό το patch δεν αλλάζει ακόμη τίποτα.",
+        "Dieser Patch ändert noch nichts.", "Ce patch ne change encore rien.", "Ce patch ne change encore rien.", "Ta łatka jeszcze niczego nie zmienia.", "Цей патч поки нічого не змінює.";
+    skipped_patch: "The game skips this patch, as it cannot read it as one.", "游戏无法将此文件作为补丁读取，因此会跳过它。", "遊戲無法將此檔案當作修補檔讀取，因此會略過它。", "ゲームはこのファイルをパッチとして読み取れないため、読み飛ばします。", "게임이 이 파일을 패치로 읽을 수 없어 건너뜁니다.",
+        "El juego omite este parche porque no puede leerlo como tal.", "Игра пропускает этот патч: не может прочитать его как патч.", "O jogo ignora este patch, pois não consegue lê-lo como um.", "Το παιχνίδι παραλείπει αυτό το patch, καθώς δεν μπορεί να το διαβάσει ως patch.",
+        "Das Spiel überspringt diesen Patch, da es ihn nicht als solchen lesen kann.", "Le jeu ignore ce patch, faute de pouvoir le lire comme tel.", "Le jeu ignore ce patch, faute de pouvoir le lire comme tel.", "Gra pomija tę łatkę, bo nie może jej odczytać jako łatki.", "Гра пропускає цей патч, бо не може прочитати його як патч.";
+    no_items: "No installed mod has a file the editor lists.", "已安装的模组中没有编辑器可列出的文件。", "已安裝的模組中沒有編輯器可列出的檔案。", "インストール済みのMODに、エディターで一覧表示できるファイルはありません。", "설치된 모드에 편집기가 표시할 수 있는 파일이 없습니다.",
+        "Ningún mod instalado tiene un archivo que el editor muestre.", "Ни в одном установленном моде нет файлов, которые показывает редактор.", "Nenhum mod instalado tem um arquivo que o editor liste.", "Κανένα εγκατεστημένο mod δεν έχει αρχείο που να εμφανίζει ο επεξεργαστής.",
+        "Kein installierter Mod hat eine Datei, die der Editor auflistet.", "Aucun mod installé n'a de fichier que l'éditeur répertorie.", "Aucun mod installé n'a de fichier que l'éditeur répertorie.", "Żaden zainstalowany mod nie ma pliku, który pokazuje edytor.", "Жоден встановлений мод не має файлу, який показує редактор.";
     nothing_matches: "Nothing matches the filter.", "没有符合筛选条件的项目。", "沒有符合篩選條件的項目。", "条件に合うものはありません。", "필터와 일치하는 항목이 없습니다.",
         "Nada coincide con el filtro.", "Ничего не подходит под фильтр.", "Nada corresponde ao filtro.", "Τίποτα δεν ταιριάζει με το φίλτρο.",
         "Nichts passt zum Filter.", "Rien ne correspond au filtre.", "Rien ne correspond au filtre.", "Nic nie pasuje do filtra.", "Нічого не відповідає фільтру.";
-    pick_item: "Pick a gun or a shield on the left.", "在左侧选择枪械或盾牌。", "在左側選擇槍械或盾牌。", "左の一覧から銃かシールドを選んでください。", "왼쪽에서 총기나 방패를 선택하세요.",
-        "Elige un arma o un escudo a la izquierda.", "Выберите оружие или щит слева.", "Escolha uma arma ou um escudo à esquerda.", "Επιλέξτε ένα όπλο ή μια ασπίδα αριστερά.",
-        "Wähle links eine Waffe oder einen Schild.", "Choisissez une arme ou un bouclier à gauche.", "Choisissez une arme ou un bouclier à gauche.", "Wybierz po lewej broń lub tarczę.", "Виберіть зброю або щит ліворуч.";
+    pick_item: "Pick an item on the left.", "在左侧选择一个项目。", "在左側選擇一個項目。", "左の一覧から項目を選んでください。", "왼쪽에서 항목을 선택하세요.",
+        "Elige un objeto a la izquierda.", "Выберите предмет слева.", "Escolha um item à esquerda.", "Διαλέξτε ένα αντικείμενο αριστερά.",
+        "Wähle links einen Gegenstand.", "Choisissez un objet à gauche.", "Choisissez un objet à gauche.", "Wybierz przedmiot po lewej.", "Виберіть предмет ліворуч.";
     overwritten: "The mod was rebuilt or updated after your last save, so your changes are gone. Saving again keeps the new file as the original.", "上次保存后该模组被重新构建或更新，你的修改已丢失。再次保存时会把新文件当作原始文件。", "上次儲存後該模組被重新建置或更新，你的修改已遺失。再次儲存時會把新檔案當作原始檔案。", "前回の保存後にMODが再ビルドまたは更新されたため、変更は失われました。もう一度保存すると、新しいファイルが元のファイルになります。", "마지막 저장 후 모드가 다시 빌드되거나 업데이트되어 변경 사항이 사라졌습니다. 다시 저장하면 새 파일을 원본으로 유지합니다.",
         "El mod se recompiló o actualizó después de tu último guardado, así que tus cambios se han perdido. Al guardar de nuevo, el archivo nuevo queda como original.", "После вашего последнего сохранения мод пересобрали или обновили, поэтому ваши изменения пропали. При новом сохранении новый файл станет оригиналом.", "O mod foi recompilado ou atualizado depois do seu último salvamento, então suas alterações se perderam. Salvar de novo mantém o arquivo novo como original.", "Το mod δημιουργήθηκε ξανά ή ενημερώθηκε μετά την τελευταία αποθήκευση, οπότε οι αλλαγές σας χάθηκαν. Με νέα αποθήκευση, το νέο αρχείο γίνεται το πρωτότυπο.",
         "Der Mod wurde nach deinem letzten Speichern neu gebaut oder aktualisiert, deine Änderungen sind weg. Erneutes Speichern behält die neue Datei als Original.", "Le mod a été regénéré ou mis à jour après votre dernier enregistrement : vos modifications sont perdues. Enregistrer à nouveau garde le nouveau fichier comme original.", "Le mod a été regénéré ou mis à jour après votre dernier enregistrement : vos modifications sont perdues. Enregistrer à nouveau garde le nouveau fichier comme original.", "Mod przebudowano lub zaktualizowano po ostatnim zapisie, więc twoje zmiany przepadły. Ponowny zapis uzna nowy plik za oryginał.", "Після вашого останнього збереження мод перезібрали або оновили, тож ваші зміни зникли. Повторне збереження зробить новий файл оригіналом.";
     multiplayer: "In multiplayer everyone needs the same files, so share your edited mod with the people you play with.", "多人游戏要求所有人的文件一致，请把修改后的模组分享给一起玩的人。", "多人遊戲要求所有人的檔案一致，請把修改後的模組分享給一起玩的人。", "マルチプレイでは全員が同じファイルを必要とします。編集したMODは一緒に遊ぶ人と共有してください。", "멀티플레이에서는 모두 같은 파일이 필요하므로 편집한 모드를 함께 플레이하는 사람들과 공유하세요.",
         "En multijugador todos necesitan los mismos archivos, así que comparte tu mod editado con quienes juegues.", "В сетевой игре у всех должны быть одинаковые файлы, поэтому поделитесь изменённым модом с теми, с кем играете.", "No multijogador todos precisam dos mesmos arquivos, então compartilhe o mod editado com quem joga com você.", "Στο multiplayer όλοι χρειάζονται τα ίδια αρχεία, γι' αυτό μοιραστείτε το τροποποιημένο mod με τους συμπαίκτες σας.",
         "Im Mehrspielermodus braucht jeder dieselben Dateien, teile deinen bearbeiteten Mod also mit deinen Mitspielern.", "En multijoueur, tout le monde doit avoir les mêmes fichiers : partagez votre mod modifié avec vos coéquipiers.", "En multijoueur, tout le monde doit avoir les mêmes fichiers : partagez votre mod modifié avec vos coéquipiers.", "W grze wieloosobowej wszyscy muszą mieć te same pliki, więc udostępnij zmieniony mod współgraczom.", "У мережевій грі всім потрібні однакові файли, тож поділіться зміненим модом із тими, з ким граєте.";
+    servo_strain: "Servo strain", "伺服负荷", "伺服負荷", "サーボ負荷", "서보 부하",
+        "Esfuerzo de servos", "Нагрузка сервоприводов", "Esforço dos servos", "Καταπόνηση σερβό",
+        "Servobelastung", "Fatigue des servos", "Fatigue des servos", "Przeciążenie serwomechanizmów", "Навантаження сервоприводів";
+    badge_strain: "STRAIN", "负荷", "負荷", "負荷", "부하",
+        "ESFUERZO", "НАГРУЗКА", "ESFORÇO", "ΚΑΤΑΠΟΝΗΣΗ",
+        "BELASTUNG", "FATIGUE", "FATIGUE", "PRZECIĄŻENIE", "НАВАНТАЖЕННЯ";
+    strain_bar_card: "BAR", "负荷槽", "負荷槽", "ゲージ", "게이지",
+        "BARRA", "ШКАЛА", "BARRA", "ΜΠΑΡΑ",
+        "LEISTE", "JAUGE", "JAUGE", "PASEK", "ШКАЛА";
+    strain_moves_card: "MOVES", "招式", "招式", "技", "기술",
+        "MOVIMIENTOS", "ПРИЁМЫ", "MOVIMENTOS", "ΚΙΝΗΣΕΙΣ",
+        "MANÖVER", "MANŒUVRES", "MANŒUVRES", "MANEWRY", "ПРИЙОМИ";
+    strain_move: "Move", "招式", "招式", "技", "기술",
+        "Movimiento", "Приём", "Movimento", "Κίνηση",
+        "Manöver", "Manœuvre", "Manœuvre", "Manewr", "Прийом";
+    strain_cost: "Cost", "消耗", "消耗", "コスト", "소모량",
+        "Coste", "Цена", "Custo", "Κόστος",
+        "Kosten", "Coût", "Coût", "Koszt", "Ціна";
+    strain_joints: "Joints", "关节", "關節", "関節", "관절",
+        "Articulaciones", "Суставы", "Juntas", "Αρθρώσεις",
+        "Gelenke", "Articulations", "Articulations", "Przeguby", "Суглоби";
+    strain_rest: "Wait before draining", "下降前等待", "下降前等待", "回復までの待ち時間", "감소 전 대기",
+        "Espera antes de vaciar", "Пауза перед спадом", "Espera antes de esvaziar", "Αναμονή πριν αδειάσει",
+        "Wartezeit vor dem Abbau", "Attente avant vidage", "Attente avant vidage", "Zwłoka przed opróżnianiem", "Пауза перед спадом";
+    strain_rest_help: "Seconds after a special move before the bar drains.", "特殊招式后，负荷槽开始下降前的秒数。", "特殊招式後，負荷槽開始下降前的秒數。", "特殊技の後、ゲージが下がり始めるまでの秒数。", "특수 기술 후 게이지가 줄기 시작할 때까지의 초.",
+        "Segundos tras un movimiento especial antes de que la barra se vacíe.", "Секунды после спецприёма до начала спада шкалы.", "Segundos após um movimento especial antes de a barra esvaziar.", "Δευτερόλεπτα μετά από ειδική κίνηση πριν αρχίσει να αδειάζει η μπάρα.",
+        "Sekunden nach einem Spezialmanöver, bevor die Leiste sinkt.", "Secondes après une manœuvre spéciale avant que la jauge se vide.", "Secondes après une manœuvre spéciale avant que la jauge se vide.", "Sekundy po manewrze specjalnym, zanim pasek zacznie opadać.", "Секунди після спецприйому до початку спаду шкали.";
+    strain_drain: "Drain a second", "每秒下降", "每秒下降", "毎秒の回復量", "초당 감소량",
+        "Vaciado por segundo", "Спад в секунду", "Esvaziamento por segundo", "Άδειασμα ανά δευτερόλεπτο",
+        "Abbau pro Sekunde", "Vidage par seconde", "Vidage par seconde", "Opróżnianie na sekundę", "Спад за секунду";
+    strain_drain_help: "How much of the bar drains each second.", "负荷槽每秒下降的比例。", "負荷槽每秒下降的比例。", "ゲージが1秒ごとに下がる割合。", "게이지가 초마다 줄어드는 비율.",
+        "Cuánta barra se vacía cada segundo.", "Сколько шкалы убывает за секунду.", "Quanto da barra esvazia a cada segundo.", "Πόσο από τη μπάρα αδειάζει κάθε δευτερόλεπτο.",
+        "Wie viel der Leiste pro Sekunde abgebaut wird.", "La part de la jauge vidée chaque seconde.", "La part de la jauge vidée chaque seconde.", "Ile paska ubywa w każdej sekundzie.", "Скільки шкали спадає щосекунди.";
+    strain_unlock: "Unlocks at", "解锁阈值", "解鎖門檻", "ロック解除値", "잠금 해제 기준",
+        "Se desbloquea en", "Разблокировка на", "Desbloqueia em", "Ξεκλειδώνει στο",
+        "Entsperrt bei", "Déblocage à", "Déblocage à", "Odblokowanie przy", "Розблокування на";
+    strain_unlock_help: "After the bar is full, special moves come back once it drains to this.", "负荷槽满后，降到此值时特殊招式恢复可用。", "負荷槽滿後，降到此值時特殊招式恢復可用。", "ゲージが満杯になった後、この値まで下がると特殊技が使えるようになります。", "게이지가 가득 찬 뒤 이 값까지 줄면 특수 기술을 다시 쓸 수 있습니다.",
+        "Cuando la barra se llena, los movimientos especiales vuelven al vaciarse hasta aquí.", "После заполнения шкалы спецприёмы вернутся, когда она спадёт до этого значения.", "Depois que a barra enche, os movimentos especiais voltam quando ela baixa até aqui.", "Αφού γεμίσει η μπάρα, οι ειδικές κινήσεις επιστρέφουν όταν πέσει ως εδώ.",
+        "Ist die Leiste voll, kehren Spezialmanöver zurück, sobald sie auf diesen Wert gesunken ist.", "Une fois la jauge pleine, les manœuvres spéciales reviennent quand elle redescend jusqu'ici.", "Une fois la jauge pleine, les manœuvres spéciales reviennent quand elle redescend jusqu'ici.", "Po zapełnieniu paska manewry specjalne wracają, gdy opadnie do tej wartości.", "Після заповнення шкали спецприйоми повернуться, коли вона спаде до цього значення.";
+    strain_chip_hp: "Joint damage", "关节损伤", "關節損傷", "関節ダメージ", "관절 피해",
+        "Daño articular", "Износ суставов", "Dano nas juntas", "Ζημιά αρθρώσεων",
+        "Gelenkschaden", "Dégâts aux articulations", "Dégâts aux articulations", "Uszkodzenie przegubów", "Пошкодження суглобів";
+    strain_chip_hp_help: "HP lost by each joint that the move filling the bar used.", "使负荷槽满的招式所用的每个关节损失的 HP。", "使負荷槽滿的招式所用的每個關節損失的 HP。", "ゲージを満杯にした技が使った各関節の失う HP。", "게이지를 가득 채운 기술이 사용한 각 관절이 잃는 HP.",
+        "Vida que pierde cada articulación usada por el movimiento que llenó la barra.", "Здоровье, которое теряет каждый сустав, задействованный заполнившим шкалу приёмом.", "PV perdidos por cada junta usada pelo movimento que encheu a barra.", "Ζωή που χάνει κάθε άρθρωση που χρησιμοποίησε η κίνηση που γέμισε τη μπάρα.",
+        "LP, die jedes vom füllenden Manöver genutzte Gelenk verliert.", "PV perdus par chaque articulation utilisée par la manœuvre qui a rempli la jauge.", "PV perdus par chaque articulation utilisée par la manœuvre qui a rempli la jauge.", "PŻ tracone przez każdy przegub użyty w manewrze, który zapełnił pasek.", "Здоров'я, яке втрачає кожен суглоб, задіяний прийомом, що заповнив шкалу.";
+    strain_chip_floor: "Joint floor", "关节下限", "關節下限", "関節の下限", "관절 하한",
+        "Mínimo articular", "Нижний предел сустава", "Piso da junta", "Ελάχιστο άρθρωσης",
+        "Gelenk-Untergrenze", "Plancher d'articulation", "Plancher d'articulation", "Próg przegubu", "Нижня межа суглоба";
+    strain_chip_floor_help: "The share of a joint's full HP that this damage never takes it below.", "此损伤不会让关节 HP 低于其上限的这一比例。", "此損傷不會讓關節 HP 低於其上限的這一比例。", "このダメージで関節の HP が最大値のこの割合を下回ることはありません。", "이 피해로 관절 HP가 최대치의 이 비율 아래로 내려가지 않습니다.",
+        "La parte de la vida máxima de una articulación de la que este daño nunca la baja.", "Доля полного здоровья сустава, ниже которой этот урон не опускает.", "A parte da vida total de uma junta abaixo da qual este dano nunca a leva.", "Το μερίδιο της πλήρους ζωής μιας άρθρωσης κάτω από το οποίο η ζημιά αυτή δεν την ρίχνει ποτέ.",
+        "Anteil der vollen Gelenk-LP, unter den dieser Schaden nie geht.", "La part des PV d'une articulation sous laquelle ces dégâts ne la font jamais descendre.", "La part des PV d'une articulation sous laquelle ces dégâts ne la font jamais descendre.", "Część pełnych PŻ przegubu, poniżej której te obrażenia go nie sprowadzą.", "Частка повного здоров'я суглоба, нижче якої ця шкода не опускає.";
+    move_lunge: "Lunge", "突刺", "突刺", "突進斬り", "돌진 베기",
+        "Embestida", "Выпад", "Investida", "Εφόρμηση",
+        "Ausfall", "Fente", "Fente", "Wypad", "Випад";
+    move_lunge_input: "double tap + sword", "双击方向 + 剑", "雙擊方向 + 劍", "方向2度押し + 剣", "방향 두 번 + 검",
+        "doble toque + espada", "двойное нажатие + меч", "toque duplo + espada", "διπλό πάτημα + σπαθί",
+        "Doppeltippen + Schwert", "double appui + épée", "double appui + épée", "podwójne wciśnięcie + miecz", "подвійне натискання + меч";
+    move_noe_pivot_cut: "NOE pivot cut", "NOE 回身斩", "NOE 迴身斬", "NOE ピボット斬り", "NOE 피벗 베기",
+        "Corte con pivote NOE", "Разворотный удар NOE", "Corte giratório NOE", "Κόψιμο με περιστροφή NOE",
+        "NOE-Drehschnitt", "Coupe pivot NOE", "Coupe pivot NOE", "Cięcie z obrotem NOE", "Розворотний удар NOE";
+    move_noe_pivot_cut_input: "NOE Q+D / A+E + sword", "NOE 中 Q+D / A+E + 剑", "NOE 中 Q+D / A+E + 劍", "NOE 中に Q+D / A+E + 剣", "NOE 중 Q+D / A+E + 검",
+        "NOE Q+D / A+E + espada", "NOE Q+D / A+E + меч", "NOE Q+D / A+E + espada", "NOE Q+D / A+E + σπαθί",
+        "NOE Q+D / A+E + Schwert", "NOE Q+D / A+E + épée", "NOE Q+D / A+E + épée", "NOE Q+D / A+E + miecz", "NOE Q+D / A+E + меч";
+    move_slash_360: "360 slash", "360 度斩", "360 度斬", "360度斬り", "360도 베기",
+        "Tajo de 360", "Круговой удар", "Corte 360", "Κόψιμο 360",
+        "360-Grad-Hieb", "Coupe à 360", "Coupe à 360", "Cięcie 360", "Круговий удар";
+    move_slash_360_input: "Q+E on the feet", "地面上 Q+E", "地面上 Q+E", "地上で Q+E", "지상에서 Q+E",
+        "Q+E a pie", "Q+E на ногах", "Q+E em pé", "Q+E στα πόδια",
+        "Q+E auf den Füßen", "Q+E au sol sur pieds", "Q+E au sol sur pieds", "Q+E na nogach", "Q+E на ногах";
+    move_vault_ground: "Ground vault", "地面翻越斩", "地面翻越斬", "地上ヴォルト", "지상 도약 베기",
+        "Salto de suelo", "Наземный прыжок", "Salto do chão", "Άλμα εδάφους",
+        "Bodensprung", "Bond au sol", "Bond au sol", "Przeskok z ziemi", "Наземний перестриб";
+    move_vault_ground_input: "Q+D / A+E on the ground", "地面上 Q+D / A+E", "地面上 Q+D / A+E", "地上で Q+D / A+E", "지상에서 Q+D / A+E",
+        "Q+D / A+E en el suelo", "Q+D / A+E на земле", "Q+D / A+E no chão", "Q+D / A+E στο έδαφος",
+        "Q+D / A+E am Boden", "Q+D / A+E au sol", "Q+D / A+E au sol", "Q+D / A+E na ziemi", "Q+D / A+E на землі";
+    move_vault: "Vault", "翻越斩", "翻越斬", "ヴォルト", "도약 베기",
+        "Salto lateral", "Перемахивание", "Salto", "Υπερπήδηση",
+        "Überschlag", "Voltige", "Voltige", "Przeskok", "Перестриб";
+    move_vault_input: "Q+D / A+E off NOE", "非 NOE 时 Q+D / A+E", "非 NOE 時 Q+D / A+E", "NOE 以外で Q+D / A+E", "NOE가 아닐 때 Q+D / A+E",
+        "Q+D / A+E saliendo de NOE", "Q+D / A+E из NOE", "Q+D / A+E saindo do NOE", "Q+D / A+E βγαίνοντας από NOE",
+        "Q+D / A+E aus NOE", "Q+D / A+E en sortie de NOE", "Q+D / A+E en sortie de NOE", "Q+D / A+E z NOE", "Q+D / A+E з NOE";
+    move_vault_air_input: "Q+D / A+E off the feet", "空中 Q+D / A+E", "空中 Q+D / A+E", "空中で Q+D / A+E", "공중에서 Q+D / A+E",
+        "Q+D / A+E fuera de los pies", "Q+D / A+E в отрыве от земли", "Q+D / A+E fora do chão", "Q+D / A+E χωρίς πόδια στο έδαφος",
+        "Q+D / A+E ohne Bodenkontakt", "Q+D / A+E pieds décollés", "Q+D / A+E pieds décollés", "Q+D / A+E w oderwaniu od ziemi", "Q+D / A+E у відриві від землі";
+    move_flurry: "Flurry", "乱舞", "亂舞", "乱舞", "난무",
+        "Ráfaga", "Шквал", "Rajada", "Καταιγισμός",
+        "Hiebfolge", "Rafale de coups", "Rafale de coups", "Nawałnica", "Шквал";
+    move_flurry_input: "Q Q / E E + sword", "Q Q / E E + 剑", "Q Q / E E + 劍", "Q Q / E E + 剣", "Q Q / E E + 검",
+        "Q Q / E E + espada", "Q Q / E E + меч", "Q Q / E E + espada", "Q Q / E E + σπαθί",
+        "Q Q / E E + Schwert", "Q Q / E E + épée", "Q Q / E E + épée", "Q Q / E E + miecz", "Q Q / E E + меч";
+    move_spin: "Spin", "回旋斩", "迴旋斬", "回転斬り", "회전 베기",
+        "Giro", "Вращение", "Giro", "Περιδίνηση",
+        "Wirbel", "Vrille", "Vrille", "Wirowanie", "Обертання";
+    move_spin_input: "Q+E off the feet or in NOE", "空中或 NOE 中 Q+E", "空中或 NOE 中 Q+E", "空中か NOE 中に Q+E", "공중 또는 NOE 중 Q+E",
+        "Q+E fuera de los pies o en NOE", "Q+E в отрыве от земли или в NOE", "Q+E fora do chão ou em NOE", "Q+E χωρίς πόδια στο έδαφος ή σε NOE",
+        "Q+E ohne Bodenkontakt oder in NOE", "Q+E pieds décollés ou en NOE", "Q+E pieds décollés ou en NOE", "Q+E w oderwaniu od ziemi lub w NOE", "Q+E у відриві від землі або в NOE";
+    move_spin_air_input: "Q+E off the feet", "空中 Q+E", "空中 Q+E", "空中で Q+E", "공중에서 Q+E",
+        "Q+E fuera de los pies", "Q+E в отрыве от земли", "Q+E fora do chão", "Q+E χωρίς πόδια στο έδαφος",
+        "Q+E ohne Bodenkontakt", "Q+E pieds décollés", "Q+E pieds décollés", "Q+E w oderwaniu od ziemi", "Q+E у відриві від землі";
+    move_plunge: "Plunge", "下刺", "下刺", "急降下突き", "급강하 찌르기",
+        "Picado", "Пикирующий удар", "Mergulho", "Βουτιά",
+        "Sturzstoß", "Plongeon", "Plongeon", "Pikowanie", "Пікірування";
+    move_plunge_input: "Alt+C from jump", "跳跃中 Alt+C", "跳躍中 Alt+C", "ジャンプ中に Alt+C", "점프 중 Alt+C",
+        "Alt+C desde un salto", "Alt+C из прыжка", "Alt+C a partir de um salto", "Alt+C από άλμα",
+        "Alt+C aus dem Sprung", "Alt+C depuis un saut", "Alt+C depuis un saut", "Alt+C ze skoku", "Alt+C зі стрибка";
+    move_noe_spin: "NOE spin", "NOE 回旋斩", "NOE 迴旋斬", "NOE 回転斬り", "NOE 회전 베기",
+        "Giro en NOE", "Вращение в NOE", "Giro NOE", "Περιδίνηση NOE",
+        "NOE-Wirbel", "Vrille NOE", "Vrille NOE", "Wirowanie NOE", "Обертання NOE";
+    move_noe_spin_input: "Q+E in NOE", "NOE 中 Q+E", "NOE 中 Q+E", "NOE 中に Q+E", "NOE 중 Q+E",
+        "Q+E en NOE", "Q+E в NOE", "Q+E em NOE", "Q+E σε NOE",
+        "Q+E in NOE", "Q+E en NOE", "Q+E en NOE", "Q+E w NOE", "Q+E в NOE";
+    move_drill: "Drill", "钻斩", "鑽斬", "ドリル", "드릴",
+        "Taladro", "Бур", "Broca", "Τρυπάνι",
+        "Bohrer", "Vrille foreuse", "Vrille foreuse", "Świder", "Бур";
+    move_drill_input: "--old-spin only", "仅限 --old-spin", "僅限 --old-spin", "--old-spin のみ", "--old-spin 전용",
+        "solo con --old-spin", "только с --old-spin", "só com --old-spin", "μόνο με --old-spin",
+        "nur --old-spin", "--old-spin seulement", "--old-spin seulement", "tylko --old-spin", "лише --old-spin";
+    joints_arms: "Arms", "手臂", "手臂", "腕", "팔",
+        "Brazos", "Руки", "Braços", "Βραχίονες",
+        "Arme", "Bras", "Bras", "Ramiona", "Руки";
+    joints_legs: "Legs", "腿部", "腿部", "脚", "다리",
+        "Patas", "Ноги", "Pernas", "Πόδια",
+        "Beine", "Pattes", "Pattes", "Nogi", "Ноги";
+    joints_both: "Both", "两者", "兩者", "両方", "둘 다",
+        "Ambos", "Оба", "Ambos", "Και τα δύο",
+        "Beide", "Les deux", "Les deux", "Oba", "Обидва";
+    joints_none: "None", "无", "無", "なし", "없음",
+        "Ninguno", "Нет", "Nenhum", "Κανένα",
+        "Keines", "Aucun", "Aucun", "Brak", "Немає";
+    strain_footer: "Only what you change is saved. Only your own machine uses these values.", "只保存你修改的内容。这些数值只用于你自己的机体。", "只儲存你修改的內容。這些數值只用於你自己的機體。", "変更した内容だけが保存されます。この値は自分の機体にだけ使われます。", "변경한 값만 저장됩니다. 이 값은 자신의 기체에만 적용됩니다.",
+        "Solo se guarda lo que cambias. Solo tu propia máquina usa estos valores.", "Сохраняется только изменённое. Эти значения использует лишь ваша машина.", "Só o que você muda é salvo. Só a sua máquina usa estes valores.", "Αποθηκεύονται μόνο όσα αλλάζετε. Μόνο το δικό σας μηχάνημα χρησιμοποιεί αυτές τις τιμές.",
+        "Nur Geändertes wird gespeichert. Nur deine eigene Maschine nutzt diese Werte.", "Seuls vos changements sont enregistrés. Seule votre machine utilise ces valeurs.", "Seuls vos changements sont enregistrés. Seule votre machine utilise ces valeurs.", "Zapisywane jest tylko to, co zmienisz. Tych wartości używa tylko twoja maszyna.", "Зберігається лише змінене. Ці значення використовує тільки ваша машина.";
     shield_card: "SHIELD", "盾牌", "盾牌", "シールド", "방패",
         "ESCUDO", "ЩИТ", "ESCUDO", "ΑΣΠΙΔΑ",
         "SCHILD", "BOUCLIER", "BOUCLIER", "TARCZA", "ЩИТ";
@@ -907,6 +2132,21 @@ fixed! {
     author_hover: "For the whole mod. Saved into its mod.json.", "适用于整个模组，保存在其 mod.json 中。", "適用於整個模組，儲存在其 mod.json 中。", "MOD全体の設定です。mod.json に保存されます。", "모드 전체에 적용됩니다. mod.json에 저장됩니다.",
         "Para todo el mod. Se guarda en su mod.json.", "Для всего мода. Сохраняется в его mod.json.", "Para o mod inteiro. Salvo no mod.json dele.", "Για όλο το mod. Αποθηκεύεται στο mod.json του.",
         "Für den ganzen Mod. Wird in seiner mod.json gespeichert.", "Pour tout le mod. Enregistré dans son mod.json.", "Pour tout le mod. Enregistré dans son mod.json.", "Dla całego moda. Zapisywane w jego mod.json.", "Для всього мода. Зберігається в його mod.json.";
+    needs: "Needs", "依赖", "相依模組", "必要なMOD", "필요한 모드",
+        "Requiere", "Требует", "Requer", "Απαιτεί",
+        "Benötigt", "Nécessite", "Nécessite", "Wymaga", "Потребує";
+    needs_hover: "The mods this one needs, for the whole mod. Saved into its mod.json.", "本模组需要的模组，适用于整个模组，保存在其 mod.json 中。", "本模組需要的模組，適用於整個模組，儲存在其 mod.json 中。", "このMODに必要なMODです。MOD全体の設定で、mod.json に保存されます。", "이 모드에 필요한 모드입니다. 모드 전체에 적용되며 mod.json에 저장됩니다.",
+        "Los mods que este necesita, para el mod entero. Se guarda en su mod.json.", "Моды, нужные этому, для всего мода. Сохраняется в его mod.json.", "Os mods de que este precisa, para o mod inteiro. Salvo no mod.json dele.", "Τα mod που χρειάζεται αυτό, για ολόκληρο το mod. Αποθηκεύεται στο mod.json του.",
+        "Die Mods, die dieser braucht, für den ganzen Mod. Gespeichert in seiner mod.json.", "Les mods dont celui-ci a besoin, pour tout le mod. Enregistré dans son mod.json.", "Les mods dont celui-ci a besoin, pour tout le mod. Enregistré dans son mod.json.", "Mody wymagane przez ten, dla całego moda. Zapisywane w jego mod.json.", "Моди, потрібні цьому, для всього мода. Зберігається в його mod.json.";
+    not_installed: "not installed", "未安装", "未安裝", "未インストール", "설치되지 않음",
+        "no instalado", "не установлен", "não instalado", "δεν είναι εγκατεστημένο",
+        "nicht installiert", "non installé", "non installé", "niezainstalowany", "не встановлено";
+    no_other_mods: "No other mods to add.", "没有可添加的其他模组。", "沒有可加入的其他模組。", "追加できるMODはありません。", "추가할 다른 모드가 없습니다.",
+        "No hay otros mods que añadir.", "Других модов для добавления нет.", "Não há outros mods para adicionar.", "Δεν υπάρχουν άλλα mod για προσθήκη.",
+        "Keine weiteren Mods zum Hinzufügen.", "Aucun autre mod à ajouter.", "Aucun autre mod à ajouter.", "Brak innych modów do dodania.", "Інших модів для додавання немає.";
+    needs_loop: "Two mods that need each other, directly or through others, never load.", "直接或间接互相依赖的两个模组都无法加载。", "直接或間接互相相依的兩個模組都無法載入。", "直接または他のMODを介して互いを必要とするMODは、どちらも読み込まれません。", "직접 또는 다른 모드를 거쳐 서로를 필요로 하는 두 모드는 모두 불러오지 못합니다.",
+        "Dos mods que se necesitan mutuamente, directa o indirectamente, nunca se cargan.", "Два мода, нуждающиеся друг в друге напрямую или через другие, никогда не загрузятся.", "Dois mods que precisam um do outro, direta ou indiretamente, nunca carregam.", "Δύο mod που χρειάζονται το ένα το άλλο, άμεσα ή μέσω άλλων, δεν φορτώνουν ποτέ.",
+        "Zwei Mods, die sich direkt oder über andere gegenseitig brauchen, werden nie geladen.", "Deux mods qui ont besoin l'un de l'autre, directement ou non, ne se chargent jamais.", "Deux mods qui ont besoin l'un de l'autre, directement ou non, ne se chargent jamais.", "Dwa mody wymagające się nawzajem, bezpośrednio lub przez inne, nigdy się nie wczytają.", "Два моди, що потребують один одного напряму чи через інші, ніколи не завантажаться.";
     rounds_a_minute: "ROUNDS A MINUTE", "每分钟射速", "每分鐘射速", "毎分発射数", "분당 발사 수",
         "DISPAROS POR MINUTO", "ВЫСТРЕЛОВ В МИНУТУ", "TIROS POR MINUTO", "ΒΟΛΕΣ ΑΝΑ ΛΕΠΤΟ",
         "SCHUSS PRO MINUTE", "COUPS PAR MINUTE", "COUPS PAR MINUTE", "STRZAŁY NA MINUTĘ", "ПОСТРІЛІВ ЗА ХВИЛИНУ";
@@ -937,6 +2177,297 @@ fixed! {
     score_help: "0 to 10. The game's own gun or shield of the same kind is 5. This is the manager's estimate, not a game number.", "0 到 10 分。游戏自带的同类枪或盾为 5 分。这是管理器的估算，并非游戏数值。", "0 到 10 分。遊戲內建的同類槍或盾為 5 分。這是管理器的估算，並非遊戲數值。", "0〜10。ゲーム標準の同じ種類の銃や盾が5です。マネージャーによる目安で、ゲームの数値ではありません。", "0에서 10까지. 같은 종류의 게임 기본 총기나 방패는 5입니다. 이는 매니저의 추정치이며 게임 수치가 아닙니다.",
         "De 0 a 10. El arma o escudo propio del juego del mismo tipo es un 5. Es una estimación del gestor, no un número del juego.", "От 0 до 10. Стандартное оружие или щит игры того же типа — это 5. Это оценка менеджера, а не число из игры.", "De 0 a 10. A arma ou o escudo do próprio jogo do mesmo tipo vale 5. É uma estimativa do gerenciador, não um número do jogo.", "Από 0 έως 10. Το όπλο ή η ασπίδα του ίδιου τύπου από το παιχνίδι είναι 5. Είναι εκτίμηση του διαχειριστή, όχι τιμή του παιχνιδιού.",
         "0 bis 10. Die spieleigene Waffe oder der Schild derselben Art ist eine 5. Das ist die Schätzung des Managers, keine Zahl des Spiels.", "De 0 à 10. L'arme ou le bouclier du jeu de même type vaut 5. C'est une estimation du gestionnaire, pas une valeur du jeu.", "De 0 à 10. L'arme ou le bouclier du jeu de même type vaut 5. C'est une estimation du gestionnaire, pas une valeur du jeu.", "Od 0 do 10. Broń lub tarcza z gry tego samego rodzaju to 5. To ocena menedżera, nie liczba z gry.", "Від 0 до 10. Зброя чи щит гри того самого типу — це 5. Це оцінка менеджера, а не число з гри.";
+    lock_card: "LOCK-ON", "锁定", "鎖定", "ロックオン", "록온",
+        "FIJADO DE BLANCO", "ЗАХВАТ ЦЕЛИ", "TRAVA DE MIRA", "ΚΛΕΙΔΩΜΑ",
+        "ZIELERFASSUNG", "VERROUILLAGE", "VERROUILLAGE", "NAMIERZANIE", "ЗАХОПЛЕННЯ ЦІЛІ";
+    lock_time: "Lock time", "锁定时间", "鎖定時間", "ロック時間", "록온 시간",
+        "Tiempo de fijado", "Время захвата", "Tempo de trava", "Χρόνος κλειδώματος",
+        "Erfassungszeit", "Temps de verrouillage", "Temps de verrouillage", "Czas namierzania", "Час захоплення";
+    lock_time_help: "Seconds for each lock.", "每次锁定所需的秒数。", "每次鎖定所需的秒數。", "1ロックにかかる秒数です。", "록온 한 번에 걸리는 시간(초)입니다.",
+        "Segundos por cada fijado.", "Секунды на каждый захват.", "Segundos para cada trava.", "Δευτερόλεπτα για κάθε κλείδωμα.",
+        "Sekunden je Erfassung.", "Secondes par verrouillage.", "Secondes par verrouillage.", "Sekundy na każde namierzenie.", "Секунди на кожне захоплення.";
+    lock_range: "Lock range", "锁定距离", "鎖定距離", "ロック距離", "록온 거리",
+        "Alcance de fijado", "Дальность захвата", "Alcance da trava", "Εμβέλεια κλειδώματος",
+        "Erfassungsreichweite", "Portée de verrouillage", "Portée de verrouillage", "Zasięg namierzania", "Дальність захоплення";
+    lock_range_help: "How far the seeker looks for targets and holds its locks, in metres.", "搜索目标和保持锁定的距离（米）。", "搜尋目標與保持鎖定的距離（公尺）。", "目標を探してロックを保つ距離（メートル）です。", "목표를 찾고 록온을 유지하는 거리(미터)입니다.",
+        "Hasta dónde busca objetivos y mantiene fijados el buscador, en metros.", "Как далеко головка ищет цели и держит захват, в метрах.", "Até onde o buscador procura alvos e mantém as travas, em metros.", "Πόσο μακριά ψάχνει ο ανιχνευτής στόχους και κρατά τα κλειδώματα, σε μέτρα.",
+        "Wie weit der Suchkopf Ziele sucht und erfasst hält, in Metern.", "Distance à laquelle l'autodirecteur cherche et garde ses cibles, en mètres.", "Distance à laquelle l'autodirecteur cherche et garde ses cibles, en mètres.", "Jak daleko głowica szuka celów i utrzymuje namierzenie, w metrach.", "Як далеко головка шукає цілі та тримає захоплення, у метрах.";
+    lock_cone: "Lock cone", "锁定角度", "鎖定角度", "ロック角度", "록온 각도",
+        "Cono de fijado", "Конус захвата", "Cone de trava", "Κώνος κλειδώματος",
+        "Erfassungskegel", "Cône de verrouillage", "Cône de verrouillage", "Stożek namierzania", "Конус захоплення";
+    lock_cone_help: "Degrees off the reticle the seeker looks. The HUD's dashed circle is this wide.", "导引头从准星向外搜索的角度。HUD 虚线圆的大小与之一致。", "尋標器從準星向外搜尋的角度。HUD 虛線圓的大小與之一致。", "照準からシーカーが探す角度です。HUD の破線の円はこの広さになります。", "조준점에서 시커가 탐색하는 각도입니다. HUD의 점선 원이 이 크기입니다.",
+        "Grados desde la retícula en que busca el buscador. El círculo discontinuo del HUD tiene ese ancho.", "Угол поиска от прицельной марки в градусах. Такова ширина пунктирного круга на HUD.", "Graus a partir da mira em que o buscador procura. O círculo tracejado do HUD tem essa largura.", "Μοίρες από το στόχαστρο όπου ψάχνει ο ανιχνευτής. Ο διακεκομμένος κύκλος του HUD έχει αυτό το πλάτος.",
+        "Grad abseits des Fadenkreuzes, in denen gesucht wird. So weit ist der gestrichelte Kreis im HUD.", "Degrés autour du réticule explorés par l'autodirecteur. Le cercle en pointillés du HUD a cette largeur.", "Degrés autour du réticule explorés par l'autodirecteur. Le cercle en pointillés du HUD a cette largeur.", "O ile stopni od celownika szuka głowica. Tak szeroki jest przerywany okrąg na HUD.", "Кут пошуку від прицільної марки в градусах. Такої ширини пунктирне коло на HUD.";
+    max_locks: "Most locks", "最多锁定数", "最多鎖定數", "最大ロック数", "최대 록온 수",
+        "Máximo de fijados", "Максимум захватов", "Máximo de travas", "Μέγιστα κλειδώματα",
+        "Max. Erfassungen", "Verrouillages max.", "Verrouillages max.", "Maks. namierzeń", "Макс. захоплень";
+    max_locks_help: "The most locks at once.", "同时锁定的最大数量。", "同時鎖定的最大數量。", "同時にロックできる最大数です。", "동시에 록온할 수 있는 최대 수입니다.",
+        "Fijados simultáneos como máximo.", "Наибольшее число захватов одновременно.", "O máximo de travas ao mesmo tempo.", "Τα περισσότερα κλειδώματα ταυτόχρονα.",
+        "Die meisten Erfassungen gleichzeitig.", "Le nombre maximal de verrouillages simultanés.", "Le nombre maximal de verrouillages simultanés.", "Najwięcej namierzeń naraz.", "Найбільша кількість захоплень одночасно.";
+    max_locks_gun: "0 means the rounds loaded.", "0 表示按装填的弹数。", "0 表示按裝填的彈數。", "0 は装填している弾数です。", "0은 장전된 탄 수를 뜻합니다.",
+        "0 significa los proyectiles cargados.", "0 — по числу заряженных ракет.", "0 significa os projéteis carregados.", "Το 0 σημαίνει όσα βλήματα είναι γεμισμένα.",
+        "0 bedeutet die geladenen Geschosse.", "0 signifie les projectiles chargés.", "0 signifie les projectiles chargés.", "0 oznacza liczbę załadowanych pocisków.", "0 — за кількістю заряджених ракет.";
+    max_locks_rack: "0 means the salvo.", "0 表示按齐射数。", "0 表示按齊射數。", "0 は一斉射の数です。", "0은 일제 사격 수를 뜻합니다.",
+        "0 significa la salva.", "0 — по размеру залпа.", "0 significa a salva.", "Το 0 σημαίνει την ομοβροντία.",
+        "0 bedeutet die Salve.", "0 signifie la salve.", "0 signifie la salve.", "0 oznacza salwę.", "0 — за розміром залпу.";
+    locks_per_target: "Per target", "单目标锁定", "單目標鎖定", "目標ごと", "목표당",
+        "Por objetivo", "На цель", "Por alvo", "Ανά στόχο",
+        "Pro Ziel", "Par cible", "Par cible", "Na cel", "На ціль";
+    locks_per_target_help: "The most locks on one target, when there are fewer targets than locks.", "目标少于锁定数时，单个目标的最大锁定数。", "目標少於鎖定數時，單一目標的最大鎖定數。", "目標がロック数より少ないとき、1つの目標に重ねる最大数です。", "목표가 록온 수보다 적을 때 한 목표에 겹치는 최대 수입니다.",
+        "Máximo de fijados en un objetivo cuando hay menos objetivos que fijados.", "Наибольшее число захватов на одной цели, когда целей меньше, чем захватов.", "O máximo de travas num alvo, quando há menos alvos que travas.", "Τα περισσότερα κλειδώματα σε έναν στόχο, όταν οι στόχοι είναι λιγότεροι από τα κλειδώματα.",
+        "Meiste Erfassungen auf einem Ziel, wenn es weniger Ziele als Erfassungen gibt.", "Le maximum de verrouillages sur une cible quand il y a moins de cibles que de verrouillages.", "Le maximum de verrouillages sur une cible quand il y a moins de cibles que de verrouillages.", "Najwięcej namierzeń na jednym celu, gdy celów jest mniej niż namierzeń.", "Найбільше захоплень на одній цілі, коли цілей менше, ніж захоплень.";
+    lock_drop: "Drop time", "脱锁时间", "脫鎖時間", "ロック解除時間", "록온 해제 시간",
+        "Tiempo de pérdida", "Время потери", "Tempo de perda", "Χρόνος απώλειας",
+        "Verlustzeit", "Temps de perte", "Temps de perte", "Czas utraty", "Час втрати";
+    lock_drop_help: "Seconds a locked target may stay out of the circle or the range before its lock drops.", "已锁定目标离开圆圈或超出距离后，经过多少秒解除锁定。", "已鎖定目標離開圓圈或超出距離後，經過多少秒解除鎖定。", "ロックした目標が円や距離の外に出てから、ロックが外れるまでの秒数です。", "록온한 목표가 원이나 거리를 벗어난 뒤 록온이 풀리기까지의 시간(초)입니다.",
+        "Segundos que un objetivo fijado puede salir del círculo o del alcance antes de perder el fijado.", "Сколько секунд захваченная цель может быть вне круга или дальности, прежде чем захват сорвётся.", "Segundos que um alvo travado pode ficar fora do círculo ou do alcance antes de perder a trava.", "Δευτερόλεπτα που ένας κλειδωμένος στόχος μπορεί να μείνει εκτός κύκλου ή εμβέλειας πριν χαθεί το κλείδωμα.",
+        "Sekunden, die ein erfasstes Ziel außerhalb von Kreis oder Reichweite bleiben darf.", "Secondes qu'une cible verrouillée peut passer hors du cercle ou de la portée avant perte.", "Secondes qu'une cible verrouillée peut passer hors du cercle ou de la portée avant perte.", "Ile sekund namierzony cel może być poza okręgiem lub zasięgiem, zanim namierzenie przepadnie.", "Скільки секунд захоплена ціль може бути поза колом чи дальністю, перш ніж захоплення зірветься.";
+    lock_tones: "Tones", "提示音", "提示音", "ロック音", "록온 신호음",
+        "Tonos", "Сигналы", "Tons", "Ήχοι",
+        "Töne", "Tonalités", "Tonalités", "Sygnały", "Сигнали";
+    lock_tones_help: "A short tone each lock and a steady tone at full lock.", "每次锁定发出短音，全部锁定后发出长音。", "每次鎖定發出短音，全部鎖定後發出長音。", "ロックするたびに短い音、すべてロックすると連続音が鳴ります。", "록온할 때마다 짧은 음, 모두 록온하면 연속음이 납니다.",
+        "Un tono corto en cada fijado y uno continuo al completarlos.", "Короткий сигнал на каждый захват и непрерывный при полном захвате.", "Um tom curto a cada trava e um tom contínuo com todas.", "Ένας σύντομος ήχος σε κάθε κλείδωμα και ένας συνεχής στο πλήρες κλείδωμα.",
+        "Ein kurzer Ton je Erfassung und ein Dauerton bei voller Erfassung.", "Un bip à chaque verrouillage et une tonalité continue au verrouillage complet.", "Un bip à chaque verrouillage et une tonalité continue au verrouillage complet.", "Krótki sygnał przy każdym namierzeniu i ciągły przy pełnym.", "Короткий сигнал на кожне захоплення й безперервний при повному.";
+    target_order: "Target order", "目标顺序", "目標順序", "目標の順序", "목표 순서",
+        "Orden de objetivos", "Порядок целей", "Ordem dos alvos", "Σειρά στόχων",
+        "Zielreihenfolge", "Ordre des cibles", "Ordre des cibles", "Kolejność celów", "Порядок цілей";
+    target_order_help: "Which classes lock first. The nearest goes first within a class.", "优先锁定的种类。同一种类中先锁定最近的。", "優先鎖定的種類。同一種類中先鎖定最近的。", "先にロックする種類の順です。同じ種類では近いものが先です。", "먼저 록온할 종류의 순서입니다. 같은 종류에서는 가까운 것이 먼저입니다.",
+        "Qué clases se fijan primero. Dentro de una clase va primero el más cercano.", "Какие классы захватываются первыми. Внутри класса — сначала ближайший.", "Quais classes travam primeiro. Dentro da classe, o mais próximo vai antes.", "Ποιες κλάσεις κλειδώνονται πρώτες. Μέσα σε μια κλάση προηγείται ο πλησιέστερος.",
+        "Welche Klassen zuerst erfasst werden. Innerhalb einer Klasse das nächste zuerst.", "Les classes verrouillées en premier. Dans une classe, la plus proche d'abord.", "Les classes verrouillées en premier. Dans une classe, la plus proche d'abord.", "Które klasy są namierzane najpierw. W obrębie klasy najpierw najbliższy.", "Які класи захоплюються першими. Усередині класу — спершу найближчий.";
+    class_tsf: "Rival TSF", "敌方战术机", "敵方戰術機", "対戦相手の戦術機", "상대 전술기",
+        "TSF rival", "Вражеский TSF", "TSF rival", "Αντίπαλο TSF",
+        "Gegnerischer TSF", "TSF rival", "TSF rival", "Wrogi TSF", "Ворожий TSF";
+    class_destroyer: "Destroyer-class", "突击级", "突擊級", "突撃級", "돌격급",
+        "Clase Destroyer", "Класс Destroyer", "Classe Destroyer", "Κλάση Destroyer",
+        "Destroyer-Klasse", "Classe Destroyer", "Classe Destroyer", "Klasa Destroyer", "Клас Destroyer";
+    class_grappler: "Grappler-class", "要击级", "要擊級", "要撃級", "요격급",
+        "Clase Grappler", "Класс Grappler", "Classe Grappler", "Κλάση Grappler",
+        "Grappler-Klasse", "Classe Grappler", "Classe Grappler", "Klasa Grappler", "Клас Grappler";
+    class_laser: "Laser-class", "光线级", "光線級", "光線級", "광선급",
+        "Clase Laser", "Класс Laser", "Classe Laser", "Κλάση Laser",
+        "Laser-Klasse", "Classe Laser", "Classe Laser", "Klasa Laser", "Клас Laser";
+    class_tank: "Tank-class", "战车级", "戰車級", "戦車級", "전차급",
+        "Clase Tank", "Класс Tank", "Classe Tank", "Κλάση Tank",
+        "Tank-Klasse", "Classe Tank", "Classe Tank", "Klasa Tank", "Клас Tank";
+    class_soldier: "Soldier-class", "士兵级", "士兵級", "兵士級", "병사급",
+        "Clase Soldier", "Класс Soldier", "Classe Soldier", "Κλάση Soldier",
+        "Soldier-Klasse", "Classe Soldier", "Classe Soldier", "Klasa Soldier", "Клас Soldier";
+    move_up: "Move up", "上移", "上移", "上へ移動", "위로 이동",
+        "Subir", "Выше", "Mover para cima", "Μετακίνηση πάνω",
+        "Nach oben", "Monter", "Monter", "W górę", "Вище";
+    move_down: "Move down", "下移", "下移", "下へ移動", "아래로 이동",
+        "Bajar", "Ниже", "Mover para baixo", "Μετακίνηση κάτω",
+        "Nach unten", "Descendre", "Descendre", "W dół", "Нижче";
+    projectile_card: "PROJECTILE", "弹体", "彈體", "弾体", "발사체",
+        "PROYECTIL", "СНАРЯД", "PROJÉTIL", "ΒΛΗΜΑ",
+        "PROJEKTIL", "PROJECTILE", "PROJECTILE", "POCISK", "СНАРЯД";
+    projectile_kind: "Kind", "类型", "類型", "種類", "종류",
+        "Tipo", "Тип", "Tipo", "Είδος",
+        "Art", "Type", "Type", "Rodzaj", "Тип";
+    projectile_kind_help: "What the gun fires.", "这把枪发射什么。", "這把槍發射什麼。", "この銃が撃つものです。", "이 총이 발사하는 것입니다.",
+        "Lo que dispara el arma.", "Чем стреляет оружие.", "O que a arma dispara.", "Αυτό που εκτοξεύει το όπλο.",
+        "Was die Waffe verschießt.", "Ce que tire l'arme.", "Ce que tire l'arme.", "Czym strzela broń.", "Чим стріляє зброя.";
+    kind_round: "Round", "实弹", "實彈", "実弾", "탄환",
+        "Proyectil", "Снаряд", "Projétil", "Βλήμα",
+        "Geschoss", "Obus", "Obus", "Pocisk", "Снаряд";
+    kind_explosive: "Explosive", "爆炸弹", "爆炸彈", "炸裂弾", "폭발탄",
+        "Explosivo", "Фугас", "Explosivo", "Εκρηκτικό",
+        "Sprenggeschoss", "Explosif", "Explosif", "Wybuchowy", "Фугас";
+    kind_beam: "Beam", "光束", "光束", "ビーム", "빔",
+        "Rayo", "Луч", "Feixe", "Δέσμη",
+        "Strahl", "Rayon", "Rayon", "Wiązka", "Промінь";
+    kind_missile: "Missile", "导弹", "飛彈", "ミサイル", "미사일",
+        "Misil", "Ракета", "Míssil", "Πύραυλος",
+        "Rakete", "Missile", "Missile", "Rakieta", "Ракета";
+    ai_wing_note: "AI wingmen always fire the game's plain round.", "AI 僚机始终发射游戏的普通子弹。", "AI 僚機一律發射遊戲的普通子彈。", "AI僚機は常にゲームの通常弾を撃ちます。", "AI 윙맨은 항상 게임의 일반 탄환을 발사합니다.",
+        "Los compañeros de IA siempre disparan el proyectil normal del juego.", "Ведомые под управлением ИИ всегда стреляют обычным снарядом игры.", "Os alas da IA sempre disparam o projétil padrão do jogo.", "Οι συμπτεριτές της AI ρίχνουν πάντα το απλό βλήμα του παιχνιδιού.",
+        "KI-Flügelmänner feuern immer das normale Geschoss des Spiels.", "Les ailiers IA tirent toujours le projectile standard du jeu.", "Les ailiers IA tirent toujours le projectile standard du jeu.", "Skrzydłowi SI zawsze strzelają zwykłym pociskiem z gry.", "Ведені під керуванням ШІ завжди стріляють звичайним снарядом гри.";
+    shot_speed: "Speed", "速度", "速度", "速度", "속도",
+        "Velocidad", "Скорость", "Velocidade", "Ταχύτητα",
+        "Tempo", "Vitesse", "Vitesse", "Prędkość", "Швидкість";
+    shot_speed_help: "Metres a second; for a missile, its top speed. Left alone, a round or shell takes the gun's round speed.", "米/秒；导弹为最高速度。不设置时，子弹和炮弹使用枪的弹速。", "公尺/秒；飛彈為最高速度。不設定時，子彈和砲彈使用槍的彈速。", "メートル毎秒。ミサイルは最高速度です。未設定の弾と榴弾は銃の弾速を使います。", "초당 미터. 미사일은 최고 속도입니다. 설정하지 않으면 탄환과 포탄은 총의 탄속을 사용합니다.",
+        "Metros por segundo; para un misil, su velocidad máxima. Sin tocar, un proyectil toma la velocidad del arma.", "Метры в секунду; для ракеты — максимальная скорость. Без изменения снаряд берёт скорость оружия.", "Metros por segundo; para um míssil, a velocidade máxima. Sem mexer, o projétil usa a velocidade da arma.", "Μέτρα το δευτερόλεπτο· για πύραυλο, η μέγιστη ταχύτητα. Αν δεν αλλάξει, το βλήμα παίρνει την ταχύτητα του όπλου.",
+        "Meter pro Sekunde; bei Raketen die Höchstgeschwindigkeit. Unverändert gilt die Geschossgeschwindigkeit der Waffe.", "Mètres par seconde ; pour un missile, sa vitesse maximale. Non modifié, l'obus prend celle de l'arme.", "Mètres par seconde ; pour un missile, sa vitesse maximale. Non modifié, l'obus prend celle de l'arme.", "Metry na sekundę; dla rakiety prędkość maksymalna. Bez zmian pocisk bierze prędkość broni.", "Метри за секунду; для ракети — максимальна швидкість. Без змін снаряд бере швидкість зброї.";
+    shot_gravity: "Gravity", "重力", "重力", "重力", "중력",
+        "Gravedad", "Гравитация", "Gravidade", "Βαρύτητα",
+        "Schwerkraft", "Gravité", "Gravité", "Grawitacja", "Гравітація";
+    shot_gravity_help: "How much it falls, against the game's rounds. 0 flies straight.", "相对游戏子弹的下坠量。0 为直线飞行。", "相對遊戲子彈的下墜量。0 為直線飛行。", "ゲームの弾に対する落下の倍率です。0なら直進します。", "게임 탄환 대비 낙하량입니다. 0이면 직진합니다.",
+        "Cuánto cae, frente a los proyectiles del juego. 0 vuela recto.", "Насколько сильно падает по сравнению со снарядами игры. 0 — летит прямо.", "Quanto cai, em relação aos projéteis do jogo. 0 voa reto.", "Πόσο πέφτει σε σχέση με τα βλήματα του παιχνιδιού. Με 0 πετά ευθεία.",
+        "Wie stark es fällt, verglichen mit den Spielgeschossen. 0 fliegt gerade.", "Sa chute par rapport aux obus du jeu. 0 vole droit.", "Sa chute par rapport aux obus du jeu. 0 vole droit.", "Jak mocno opada względem pocisków z gry. 0 leci prosto.", "Наскільки падає порівняно зі снарядами гри. 0 — летить прямо.";
+    shot_pierce: "Pierce", "贯穿", "貫穿", "貫通", "관통",
+        "Perforación", "Пробитие", "Perfuração", "Διάτρηση",
+        "Durchschlag", "Perforation", "Perforation", "Przebicie", "Пробиття";
+    shot_pierce_help: "How many BETA it goes on through.", "可继续贯穿的 BETA 数量。", "可繼續貫穿的 BETA 數量。", "貫通して進むBETAの数です。", "관통하고 지나가는 BETA의 수입니다.",
+        "A cuántos BETA más atraviesa.", "Скольких ещё БЕТА прошивает.", "Quantos BETA ele ainda atravessa.", "Πόσους BETA συνεχίζει και διαπερνά.",
+        "Wie viele BETA es weiter durchschlägt.", "Combien de BETA il traverse ensuite.", "Combien de BETA il traverse ensuite.", "Przez ile kolejnych BETA przechodzi.", "Крізь скількох іще BETA проходить.";
+    burst_radius: "Burst radius", "爆炸半径", "爆炸半徑", "爆発半径", "폭발 반경",
+        "Radio de explosión", "Радиус взрыва", "Raio da explosão", "Ακτίνα έκρηξης",
+        "Explosionsradius", "Rayon d'explosion", "Rayon d'explosion", "Promień wybuchu", "Радіус вибуху";
+    burst_radius_help: "Metres.", "单位为米。", "單位為公尺。", "単位はメートルです。", "단위는 미터입니다.",
+        "Metros.", "Метры.", "Metros.", "Μέτρα.",
+        "Meter.", "Mètres.", "Mètres.", "Metry.", "Метри.";
+    burst_damage: "Burst damage", "爆炸伤害", "爆炸傷害", "爆発ダメージ", "폭발 피해량",
+        "Daño de explosión", "Урон взрыва", "Dano da explosão", "Ζημιά έκρηξης",
+        "Explosionsschaden", "Dégâts d'explosion", "Dégâts d'explosion", "Obrażenia wybuchu", "Шкода від вибуху";
+    burst_damage_help: "Damage at the middle of the burst. A direct hit also does the gun's damage.", "爆炸中心的伤害。直接命中时还会造成枪的伤害。", "爆炸中心的傷害。直接命中時還會造成槍的傷害。", "爆発の中心でのダメージです。直撃すると銃のダメージも加わります。", "폭발 중심의 피해량입니다. 직격하면 총의 피해량도 더해집니다.",
+        "Daño en el centro de la explosión. Un impacto directo hace además el daño del arma.", "Урон в центре взрыва. Прямое попадание наносит ещё и урон оружия.", "Dano no meio da explosão. Um acerto direto também causa o dano da arma.", "Ζημιά στο κέντρο της έκρηξης. Ένα άμεσο χτύπημα κάνει και τη ζημιά του όπλου.",
+        "Schaden im Zentrum der Explosion. Ein Volltreffer verursacht zusätzlich den Waffenschaden.", "Dégâts au centre de l'explosion. Un coup direct inflige aussi les dégâts de l'arme.", "Dégâts au centre de l'explosion. Un coup direct inflige aussi les dégâts de l'arme.", "Obrażenia w środku wybuchu. Bezpośrednie trafienie zadaje też obrażenia broni.", "Шкода в центрі вибуху. Пряме влучання завдає ще й шкоди зброї.";
+    burst_falloff: "Falloff", "伤害衰减", "傷害衰減", "威力減衰", "피해 감쇠",
+        "Atenuación", "Спад урона", "Atenuação", "Εξασθένηση",
+        "Abfall", "Atténuation", "Atténuation", "Spadek", "Спад";
+    burst_falloff_help: "The share of the burst damage lost by its edge.", "爆炸边缘损失的伤害比例。", "爆炸邊緣損失的傷害比例。", "爆発の端で失われるダメージの割合です。", "폭발 가장자리에서 줄어드는 피해 비율입니다.",
+        "La parte del daño de explosión que se pierde hacia su borde.", "Доля урона взрыва, теряемая к его краю.", "A parte do dano da explosão perdida até a borda.", "Το μερίδιο της ζημιάς έκρηξης που χάνεται ως την άκρη της.",
+        "Anteil des Explosionsschadens, der bis zum Rand verloren geht.", "La part des dégâts d'explosion perdue vers le bord.", "La part des dégâts d'explosion perdue vers le bord.", "Część obrażeń wybuchu tracona ku jego krawędzi.", "Частка шкоди вибуху, що втрачається до його краю.";
+    beam_range: "Range", "射程", "射程", "射程", "사거리",
+        "Alcance", "Дальность", "Alcance", "Εμβέλεια",
+        "Reichweite", "Portée", "Portée", "Zasięg", "Дальність";
+    beam_range_help: "Metres the beam reaches.", "光束到达的距离（米）。", "光束到達的距離（公尺）。", "ビームが届く距離（メートル）です。", "빔이 닿는 거리(미터)입니다.",
+        "Metros que alcanza el rayo.", "Дальность луча в метрах.", "Metros que o feixe alcança.", "Μέτρα που φτάνει η δέσμη.",
+        "Meter, die der Strahl reicht.", "Portée du rayon en mètres.", "Portée du rayon en mètres.", "Ile metrów sięga wiązka.", "Скільки метрів сягає промінь.";
+    beam_width: "Beam width", "光束宽度", "光束寬度", "ビームの幅", "빔 너비",
+        "Ancho del rayo", "Ширина луча", "Largura do feixe", "Πλάτος δέσμης",
+        "Strahlbreite", "Largeur du rayon", "Largeur du rayon", "Szerokość wiązki", "Ширина променя";
+    beam_width_help: "Metres.", "单位为米。", "單位為公尺。", "単位はメートルです。", "단위는 미터입니다.",
+        "Metros.", "Метры.", "Metros.", "Μέτρα.",
+        "Meter.", "Mètres.", "Mètres.", "Metry.", "Метри.";
+    missile_accel: "Acceleration", "加速度", "加速度", "加速度", "가속도",
+        "Aceleración", "Ускорение", "Aceleração", "Επιτάχυνση",
+        "Beschleunigung", "Accélération", "Accélération", "Przyspieszenie", "Прискорення";
+    hangar_card: "HANGAR", "机库", "機庫", "格納庫", "격납고",
+        "HANGAR", "АНГАР", "HANGAR", "ΥΠΟΣΤΕΓΟ",
+        "HANGAR", "HANGAR", "HANGAR", "HANGAR", "АНГАР";
+    hangar_tab: "Hangar tab", "机库分类", "機庫分類", "格納庫のタブ", "격납고 탭",
+        "Pestaña del hangar", "Вкладка ангара", "Aba do hangar", "Καρτέλα υποστέγου",
+        "Hangar-Tab", "Onglet du hangar", "Onglet du hangar", "Karta hangaru", "Вкладка ангара";
+    hangar_tab_help: "The tab it goes under in the hangar's equipment picker.", "它在机库装备选择窗口中所在的分类页。", "它在機庫裝備選擇視窗中所在的分類頁。", "格納庫の装備選択でこれが入るタブです。", "격납고 장비 선택 창에서 들어가는 탭입니다.",
+        "La pestaña bajo la que aparece en el selector de equipo del hangar.", "Вкладка в выборе снаряжения ангара, где будет предмет.", "A aba em que aparece no seletor de equipamento do hangar.", "Η καρτέλα όπου εμφανίζεται στον επιλογέα εξοπλισμού του υποστέγου.",
+        "Der Tab, unter dem er in der Ausrüstungsauswahl des Hangars steht.", "L'onglet sous lequel il apparaît dans le choix d'équipement du hangar.", "L'onglet sous lequel il apparaît dans le choix d'équipement du hangar.", "Karta, pod którą trafia w wyborze wyposażenia w hangarze.", "Вкладка, під якою предмет з'являється у виборі спорядження в ангарі.";
+    tab_one_handed: "One-handed", "单手", "單手", "片手持ち", "한 손",
+        "A una mano", "Одноручное", "Uma mão", "Ενός χεριού",
+        "Einhändig", "À une main", "À une main", "Jednoręczna", "Одноручна";
+    tab_two_handed: "Two-handed", "双手", "雙手", "両手持ち", "양손",
+        "A dos manos", "Двуручное", "Duas mãos", "Δύο χεριών",
+        "Zweihändig", "À deux mains", "À deux mains", "Dwuręczna", "Дворучна";
+    tab_blade: "Blade", "刀剑", "刀劍", "ブレード", "도검",
+        "Hoja", "Клинок", "Lâmina", "Λεπίδα",
+        "Klinge", "Lame", "Lame", "Ostrze", "Клинок";
+    tab_shield: "Shield", "盾牌", "盾牌", "シールド", "방패",
+        "Escudo", "Щит", "Escudo", "Ασπίδα",
+        "Schild", "Bouclier", "Bouclier", "Tarcza", "Щит";
+    tab_other: "Other", "其他", "其他", "その他", "기타",
+        "Otro", "Другое", "Outro", "Άλλο",
+        "Sonstiges", "Autre", "Autre", "Inne", "Інше";
+    hangar_drag: "Drag", "阻力", "阻力", "空気抵抗", "공기 저항",
+        "Resistencia", "Сопротивление", "Arrasto", "Οπισθέλκουσα",
+        "Luftwiderstand", "Traînée", "Traînée", "Opór", "Опір";
+    hangar_drag_help: "What carrying it adds to the machine's air drag: 0.04 is 4 % more.", "携带它给机体增加的空气阻力：0.04 表示增加 4%。", "攜帶它給機體增加的空氣阻力：0.04 表示增加 4%。", "装備すると機体の空気抵抗が増える量です。0.04 で 4% 増えます。", "장비하면 기체의 공기 저항이 늘어나는 양입니다. 0.04는 4% 증가입니다.",
+        "Lo que llevarlo añade a la resistencia aerodinámica de la máquina: 0,04 es un 4 % más.", "Добавка к аэродинамическому сопротивлению машины при ношении: 0,04 — на 4 % больше.", "O que carregar isso soma ao arrasto da máquina: 0,04 é 4% a mais.", "Όσο προσθέτει η μεταφορά του στην αεροδυναμική αντίσταση του μηχανήματος: 0,04 είναι 4% παραπάνω.",
+        "Zusätzlicher Luftwiderstand der Maschine beim Tragen: 0,04 sind 4 % mehr.", "Ce que son port ajoute à la traînée de la machine : 0,04 vaut 4 % de plus.", "Ce que son port ajoute à la traînée de la machine : 0,04 vaut 4 % de plus.", "O ile noszenie zwiększa opór powietrza maszyny: 0,04 to o 4% więcej.", "Скільки його носіння додає до опору повітря машини: 0,04 — це на 4 % більше.";
+    unlocked_by: "Unlocked by", "解锁条件", "解鎖條件", "解禁条件", "해금 조건",
+        "Se desbloquea con", "Открывается через", "Desbloqueado por", "Ξεκλειδώνεται από",
+        "Freigeschaltet durch", "Débloqué par", "Débloqué par", "Odblokowywane przez", "Відкривається через";
+    unlocked_by_help: "Research that must be done before the hangar offers it.", "完成这项研发后，机库才会提供它。", "完成這項研發後，機庫才會提供它。", "この研究が終わるまで格納庫には出ません。", "이 연구를 마쳐야 격납고에 나옵니다.",
+        "Investigación necesaria antes de que el hangar lo ofrezca.", "Исследование, нужное, чтобы ангар это предложил.", "Pesquisa exigida antes de o hangar oferecer.", "Έρευνα που πρέπει να γίνει πριν το προσφέρει το υπόστεγο.",
+        "Forschung, die nötig ist, bevor der Hangar es anbietet.", "Recherche à terminer avant que le hangar le propose.", "Recherche à terminer avant que le hangar le propose.", "Badania wymagane, zanim hangar to zaproponuje.", "Дослідження, потрібне, щоб ангар це запропонував.";
+    unlock_nothing: "Nothing", "无", "無", "なし", "없음",
+        "Nada", "Ничего", "Nada", "Τίποτα",
+        "Nichts", "Rien", "Rien", "Nic", "Нічого";
+    hangar_issued: "In the hangar", "机库中提供", "機庫中提供", "格納庫に表示", "격납고에 표시",
+        "En el hangar", "В ангаре", "No hangar", "Στο υπόστεγο",
+        "Im Hangar", "Dans le hangar", "Dans le hangar", "W hangarze", "В ангарі";
+    hangar_issued_help: "Unticked, the hangar doesn't offer it.", "取消勾选后，机库不再提供它。", "取消勾選後，機庫不再提供它。", "チェックを外すと格納庫に出ません。", "체크를 해제하면 격납고에 나오지 않습니다.",
+        "Sin marcar, el hangar no lo ofrece.", "Без отметки ангар его не предлагает.", "Desmarcado, o hangar não oferece.", "Αν δεν είναι επιλεγμένο, το υπόστεγο δεν το προσφέρει.",
+        "Ohne Haken bietet der Hangar es nicht an.", "Décoché, le hangar ne le propose pas.", "Décoché, le hangar ne le propose pas.", "Po odznaczeniu hangar tego nie proponuje.", "Без позначки ангар цього не пропонує.";
+    rack_card: "RACK", "挂架", "掛架", "ラック", "랙",
+        "CONTENEDOR", "ПУСКОВАЯ", "LANÇADOR", "ΒΑΣΗ",
+        "GESTELL", "RACK", "RACK", "ZASOBNIK", "ПУСКОВА";
+    rack_missiles: "Missiles", "导弹数", "飛彈數", "ミサイル数", "미사일 수",
+        "Misiles", "Ракеты", "Mísseis", "Πύραυλοι",
+        "Raketen", "Missiles", "Missiles", "Rakiety", "Ракети";
+    rack_missiles_help: "How many each rack holds.", "每个挂架装载的数量。", "每個掛架裝載的數量。", "ラック1基の搭載数です。", "랙 하나에 싣는 수입니다.",
+        "Cuántos lleva cada contenedor.", "Сколько помещается в каждой пусковой.", "Quantos cada lançador leva.", "Πόσους χωράει κάθε βάση.",
+        "Wie viele jedes Gestell fasst.", "Le nombre contenu dans chaque rack.", "Le nombre contenu dans chaque rack.", "Ile mieści każdy zasobnik.", "Скільки вміщує кожна пускова.";
+    rack_salvo: "Salvo size", "齐射数", "齊射數", "一斉射の数", "일제 사격 수",
+        "Tamaño de salva", "Размер залпа", "Tamanho da salva", "Μέγεθος ομοβροντίας",
+        "Salvengröße", "Taille de salve", "Taille de salve", "Wielkość salwy", "Розмір залпу";
+    rack_salvo_help: "Missiles one press fires.", "按一次发射的导弹数。", "按一次發射的飛彈數。", "1回の操作で撃つミサイルの数です。", "한 번 눌러 발사하는 미사일 수입니다.",
+        "Misiles que dispara una pulsación.", "Ракет за одно нажатие.", "Mísseis disparados a cada toque.", "Πύραυλοι που εκτοξεύει ένα πάτημα.",
+        "Raketen pro Tastendruck.", "Missiles tirés par pression.", "Missiles tirés par pression.", "Rakiety odpalane jednym wciśnięciem.", "Ракет за одне натискання.";
+    rack_salvo_gap: "Salvo gap", "齐射间隔", "齊射間隔", "発射間隔", "발사 간격",
+        "Intervalo de salva", "Интервал в залпе", "Intervalo da salva", "Διάστημα ομοβροντίας",
+        "Salvenabstand", "Intervalle de salve", "Intervalle de salve", "Odstęp w salwie", "Інтервал у залпі";
+    rack_salvo_gap_help: "Seconds between the missiles of a salvo.", "同一次齐射中两枚导弹的间隔（秒）。", "同一次齊射中兩枚飛彈的間隔（秒）。", "一斉射のミサイルの間隔（秒）です。", "일제 사격에서 미사일 사이의 간격(초)입니다.",
+        "Segundos entre los misiles de una salva.", "Секунды между ракетами залпа.", "Segundos entre os mísseis de uma salva.", "Δευτερόλεπτα ανάμεσα στους πυραύλους μιας ομοβροντίας.",
+        "Sekunden zwischen den Raketen einer Salve.", "Secondes entre les missiles d'une salve.", "Secondes entre les missiles d'une salve.", "Sekundy między rakietami w salwie.", "Секунди між ракетами залпу.";
+    launch_point: "Launch point", "发射点", "發射點", "発射位置", "발사 위치",
+        "Punto de lanzamiento", "Точка пуска", "Ponto de lançamento", "Σημείο εκτόξευσης",
+        "Abschusspunkt", "Point de lancement", "Point de lancement", "Punkt startu", "Точка пуску";
+    launch_point_help: "Where the missiles leave from, in metres in the model's frame. A model with its own missiles launches from those.", "导弹飞出的位置，以模型坐标计（米）。模型自带导弹时从各导弹处发射。", "飛彈飛出的位置，以模型座標計（公尺）。模型自帶飛彈時從各飛彈處發射。", "ミサイルが出る位置です。モデル座標のメートル単位です。ミサイルを持つモデルは各ミサイルの位置から撃ちます。", "미사일이 나가는 위치로, 모델 좌표의 미터 단위입니다. 미사일이 있는 모델은 각 미사일 위치에서 발사합니다.",
+        "De dónde salen los misiles, en metros en el sistema del modelo. Un modelo con sus propios misiles lanza desde ellos.", "Откуда стартуют ракеты, в метрах в системе модели. Модель со своими ракетами пускает их с них.", "De onde os mísseis saem, em metros no referencial do modelo. Um modelo com mísseis próprios lança a partir deles.", "Από πού φεύγουν οι πύραυλοι, σε μέτρα στο σύστημα του μοντέλου. Ένα μοντέλο με δικούς του πυραύλους εκτοξεύει από εκείνους.",
+        "Wo die Raketen starten, in Metern im Modellraum. Ein Modell mit eigenen Raketen startet von diesen.", "L'endroit d'où partent les missiles, en mètres dans le repère du modèle. Un modèle avec ses propres missiles lance depuis ceux-ci.", "L'endroit d'où partent les missiles, en mètres dans le repère du modèle. Un modèle avec ses propres missiles lance depuis ceux-ci.", "Skąd startują rakiety, w metrach w układzie modelu. Model z własnymi rakietami odpala z nich.", "Звідки стартують ракети, в метрах у системі моделі. Модель із власними ракетами пускає з них.";
+    no_rack_mounts: "No ticked mod gives a machine rack mounts, so the hangar won't offer this rack.", "已勾选的模组都没有给任何机体提供挂架安装点，机库不会提供此挂架。", "已勾選的模組都沒有給任何機體提供掛架安裝點，機庫不會提供此掛架。", "チェックしたMODには機体にラックのマウントを与えるものがないため、格納庫にこのラックは出ません。", "선택한 모드 중 기체에 랙 마운트를 주는 것이 없어 격납고에 이 랙이 나오지 않습니다.",
+        "Ningún mod marcado da monturas de contenedor a una máquina, así que el hangar no ofrecerá este contenedor.", "Ни один включённый мод не даёт машине крепления пусковых, поэтому ангар не предложит эту пусковую.", "Nenhum mod marcado dá suportes de lançador a uma máquina, então o hangar não vai oferecer este.", "Κανένα επιλεγμένο mod δεν δίνει σε μηχάνημα βάσεις, οπότε το υπόστεγο δεν θα προσφέρει αυτή τη βάση.",
+        "Kein angehakter Mod gibt einer Maschine Gestellhalterungen, der Hangar bietet dieses Gestell daher nicht an.", "Aucun mod coché ne donne d'attaches de rack à une machine, le hangar ne proposera donc pas ce rack.", "Aucun mod coché ne donne d'attaches de rack à une machine, le hangar ne proposera donc pas ce rack.", "Żaden zaznaczony mod nie daje maszynie mocowań, więc hangar nie zaproponuje tego zasobnika.", "Жоден позначений мод не дає машині кріплень пускових, тож ангар не запропонує цю пускову.";
+    rack_kind_help: "What the rack fires.", "挂架发射什么。", "掛架發射什麼。", "ラックが撃つものです。", "랙이 발사하는 것입니다.",
+        "Lo que dispara el contenedor.", "Чем стреляет пусковая.", "O que o lançador dispara.", "Αυτό που εκτοξεύει η βάση.",
+        "Was das Gestell verschießt.", "Ce que tire le rack.", "Ce que tire le rack.", "Czym strzela zasobnik.", "Чим стріляє пускова.";
+    rack_speed_help: "Metres a second; for a missile, its top speed. Left alone, 250.", "米/秒；导弹为最高速度。不设置时为 250。", "公尺/秒；飛彈為最高速度。不設定時為 250。", "メートル毎秒。ミサイルは最高速度です。未設定なら 250 です。", "초당 미터. 미사일은 최고 속도입니다. 설정하지 않으면 250입니다.",
+        "Metros por segundo; para un misil, su velocidad máxima. Sin tocar, 250.", "Метры в секунду; для ракеты — максимальная скорость. Без изменения 250.", "Metros por segundo; para um míssil, a velocidade máxima. Sem mexer, 250.", "Μέτρα το δευτερόλεπτο· για πύραυλο, η μέγιστη ταχύτητα. Αν δεν αλλάξει, 250.",
+        "Meter pro Sekunde; bei Raketen die Höchstgeschwindigkeit. Unverändert 250.", "Mètres par seconde ; pour un missile, sa vitesse maximale. Non modifié, 250.", "Mètres par seconde ; pour un missile, sa vitesse maximale. Non modifié, 250.", "Metry na sekundę; dla rakiety prędkość maksymalna. Bez zmian 250.", "Метри за секунду; для ракети — максимальна швидкість. Без змін 250.";
+    rack_burst_damage_help: "Damage at the middle of the burst. A rack's shot does no other damage.", "爆炸中心的伤害。挂架的弹体没有其他伤害。", "爆炸中心的傷害。掛架的彈體沒有其他傷害。", "爆発の中心でのダメージです。ラックの弾にはほかのダメージはありません。", "폭발 중심의 피해량입니다. 랙의 발사체는 다른 피해를 주지 않습니다.",
+        "Daño en el centro de la explosión. El disparo de un contenedor no hace otro daño.", "Урон в центре взрыва. Другого урона выстрел пусковой не наносит.", "Dano no meio da explosão. O tiro de um lançador não causa outro dano.", "Ζημιά στο κέντρο της έκρηξης. Η βολή μιας βάσης δεν κάνει άλλη ζημιά.",
+        "Schaden im Zentrum der Explosion. Ein Gestellschuss macht sonst keinen Schaden.", "Dégâts au centre de l'explosion. Un tir de rack n'en fait pas d'autres.", "Dégâts au centre de l'explosion. Un tir de rack n'en fait pas d'autres.", "Obrażenia w środku wybuchu. Strzał z zasobnika nie zadaje innych.", "Шкода в центрі вибуху. Іншої шкоди постріл пускової не завдає.";
+    missile_accel_help: "Metres a second, each second, up to its top speed.", "每秒增加的速度（米/秒），直到最高速度。", "每秒增加的速度（公尺/秒），直到最高速度。", "最高速度まで1秒ごとに増える速度（m/s）です。", "최고 속도까지 매초 늘어나는 속도(m/s)입니다.",
+        "Metros por segundo, cada segundo, hasta su velocidad máxima.", "Прирост в м/с за секунду до максимальной скорости.", "Metros por segundo, a cada segundo, até a velocidade máxima.", "Μέτρα το δευτερόλεπτο, κάθε δευτερόλεπτο, ως τη μέγιστη ταχύτητα.",
+        "Meter pro Sekunde, je Sekunde, bis zur Höchstgeschwindigkeit.", "Mètres par seconde gagnés chaque seconde, jusqu'à sa vitesse maximale.", "Mètres par seconde gagnés chaque seconde, jusqu'à sa vitesse maximale.", "Metry na sekundę w każdej sekundzie, do prędkości maksymalnej.", "Метри за секунду щосекунди, до максимальної швидкості.";
+    missile_launch_speed: "Launch speed", "发射初速", "發射初速", "発射初速", "발사 초속",
+        "Velocidad de salida", "Стартовая скорость", "Velocidade de lançamento", "Ταχύτητα εκτόξευσης",
+        "Abschussgeschwindigkeit", "Vitesse de lancement", "Vitesse de lancement", "Prędkość startowa", "Стартова швидкість";
+    missile_launch_speed_help: "Metres a second as it leaves the rail.", "离轨时的速度（米/秒）。", "離軌時的速度（公尺/秒）。", "発射した瞬間の速度（m/s）です。", "발사되는 순간의 속도(m/s)입니다.",
+        "Metros por segundo al dejar el raíl.", "Метры в секунду в момент схода с направляющей.", "Metros por segundo ao sair do trilho.", "Μέτρα το δευτερόλεπτο καθώς αφήνει τη ράγα.",
+        "Meter pro Sekunde beim Verlassen der Schiene.", "Mètres par seconde en quittant le rail.", "Mètres par seconde en quittant le rail.", "Metry na sekundę przy zejściu z prowadnicy.", "Метри за секунду в момент сходу з напрямної.";
+    missile_turn: "Turn rate", "转向速率", "轉向速率", "旋回速度", "선회율",
+        "Velocidad de giro", "Скорость разворота", "Taxa de curva", "Ρυθμός στροφής",
+        "Wenderate", "Vitesse de virage", "Vitesse de virage", "Szybkość skrętu", "Швидкість розвороту";
+    missile_turn_help: "Degrees a second it can turn.", "每秒可转向的角度。", "每秒可轉向的角度。", "1秒間に曲がれる角度（度）です。", "초당 선회할 수 있는 각도입니다.",
+        "Grados por segundo que puede girar.", "Градусы в секунду, на которые может повернуть.", "Graus por segundo que consegue virar.", "Μοίρες το δευτερόλεπτο που μπορεί να στρίψει.",
+        "Grad pro Sekunde, die sie drehen kann.", "Degrés par seconde qu'il peut tourner.", "Degrés par seconde qu'il peut tourner.", "O ile stopni na sekundę może skręcić.", "На скільки градусів за секунду може повернути.";
+    missile_fuel: "Fuel", "燃料", "燃料", "燃料", "연료",
+        "Combustible", "Топливо", "Combustível", "Καύσιμο",
+        "Treibstoff", "Carburant", "Carburant", "Paliwo", "Паливо";
+    missile_fuel_help: "Seconds the motor burns.", "发动机工作的秒数。", "發動機運作的秒數。", "モーターが燃焼する秒数です。", "모터가 연소하는 시간(초)입니다.",
+        "Segundos que arde el motor.", "Секунды работы двигателя.", "Segundos de queima do motor.", "Δευτερόλεπτα που καίει ο κινητήρας.",
+        "Sekunden Brenndauer des Motors.", "Secondes de combustion du moteur.", "Secondes de combustion du moteur.", "Ile sekund pracuje silnik.", "Скільки секунд працює двигун.";
+    missile_arm: "Arming distance", "解除保险距离", "解除保險距離", "信管作動距離", "신관 작동 거리",
+        "Distancia de armado", "Дистанция взведения", "Distância de armar", "Απόσταση όπλισης",
+        "Schärfungsdistanz", "Distance d'armement", "Distance d'armement", "Dystans uzbrajania", "Дистанція зведення";
+    missile_arm_help: "Metres flown before it can burst.", "飞过这段距离（米）后才会爆炸。", "飛過這段距離（公尺）後才會爆炸。", "この距離（メートル）を飛ぶまで爆発しません。", "이 거리(미터)를 날아간 뒤에야 폭발합니다.",
+        "Metros volados antes de poder estallar.", "Сколько метров пролетает, прежде чем может взорваться.", "Metros voados antes de poder explodir.", "Μέτρα πτήσης πριν μπορέσει να εκραγεί.",
+        "Flugmeter, bevor sie explodieren kann.", "Mètres parcourus avant de pouvoir exploser.", "Mètres parcourus avant de pouvoir exploser.", "Ile metrów musi przelecieć, zanim może wybuchnąć.", "Скільки метрів пролітає, перш ніж може вибухнути.";
+    missile_smoke: "Smoke trail", "尾烟", "尾煙", "噴煙", "연기 꼬리",
+        "Estela de humo", "Дымный след", "Rastro de fumaça", "Ίχνος καπνού",
+        "Rauchspur", "Traînée de fumée", "Traînée de fumée", "Smuga dymu", "Димовий слід";
+    missile_smoke_help: "A trail of smoke behind the missile.", "导弹后方的烟迹。", "飛彈後方的煙跡。", "ミサイルの後ろに残る煙です。", "미사일 뒤에 남는 연기입니다.",
+        "Una estela de humo tras el misil.", "Дымный шлейф за ракетой.", "Um rastro de fumaça atrás do míssil.", "Ένα ίχνος καπνού πίσω από τον πύραυλο.",
+        "Eine Rauchspur hinter der Rakete.", "Une traînée de fumée derrière le missile.", "Une traînée de fumée derrière le missile.", "Smuga dymu za rakietą.", "Димовий шлейф за ракетою.";
+    tracer_color: "Tracer colour", "曳光颜色", "曳光顏色", "曳光の色", "예광 색상",
+        "Color de la traza", "Цвет трассера", "Cor do traçante", "Χρώμα τροχιοδεικτικού",
+        "Leuchtspurfarbe", "Couleur du traçant", "Couleur du traçant", "Kolor smugacza", "Колір трасера";
+    tracer_color_help: "The colour of the streak or beam. Left alone, the game's own.", "曳光或光束的颜色。不设置时使用游戏默认颜色。", "曳光或光束的顏色。不設定時使用遊戲預設顏色。", "曳光やビームの色です。未設定ならゲームの色になります。", "예광이나 빔의 색상입니다. 설정하지 않으면 게임 색상을 사용합니다.",
+        "El color de la estela o el rayo. Sin tocar, el del juego.", "Цвет следа или луча. Без изменения — как в игре.", "A cor do risco ou feixe. Sem mexer, a do jogo.", "Το χρώμα της γραμμής ή της δέσμης. Αν δεν αλλάξει, του παιχνιδιού.",
+        "Die Farbe von Leuchtspur oder Strahl. Unverändert die des Spiels.", "La couleur du trait ou du rayon. Non modifiée, celle du jeu.", "La couleur du trait ou du rayon. Non modifiée, celle du jeu.", "Kolor smugi lub wiązki. Bez zmian taki jak w grze.", "Колір сліду чи променя. Без змін — як у грі.";
+    tracer_width: "Tracer width", "曳光宽度", "曳光寬度", "曳光の幅", "예광 너비",
+        "Ancho de la traza", "Ширина трассера", "Largura do traçante", "Πλάτος τροχιοδεικτικού",
+        "Leuchtspurbreite", "Largeur du traçant", "Largeur du traçant", "Szerokość smugacza", "Ширина трасера";
+    tracer_width_help: "Times the game's streak width.", "游戏曳光宽度的倍数。", "遊戲曳光寬度的倍數。", "ゲームの曳光の幅に対する倍率です。", "게임 예광 너비의 배수입니다.",
+        "Multiplica el ancho de la estela del juego.", "Множитель ширины следа игры.", "Multiplica a largura do risco do jogo.", "Πολλαπλασιαστής του πλάτους της γραμμής του παιχνιδιού.",
+        "Vielfaches der Leuchtspurbreite des Spiels.", "Multiplicateur de la largeur du trait du jeu.", "Multiplicateur de la largeur du trait du jeu.", "Mnożnik szerokości smugi z gry.", "Множник ширини сліду гри.";
+    tracer_length: "Tracer length", "曳光长度", "曳光長度", "曳光の長さ", "예광 길이",
+        "Longitud de la traza", "Длина трассера", "Comprimento do traçante", "Μήκος τροχιοδεικτικού",
+        "Leuchtspurlänge", "Longueur du traçant", "Longueur du traçant", "Długość smugacza", "Довжина трасера";
+    tracer_length_help: "Times the game's streak length.", "游戏曳光长度的倍数。", "遊戲曳光長度的倍數。", "ゲームの曳光の長さに対する倍率です。", "게임 예광 길이의 배수입니다.",
+        "Multiplica la longitud de la estela del juego.", "Множитель длины следа игры.", "Multiplica o comprimento do risco do jogo.", "Πολλαπλασιαστής του μήκους της γραμμής του παιχνιδιού.",
+        "Vielfaches der Leuchtspurlänge des Spiels.", "Multiplicateur de la longueur du trait du jeu.", "Multiplicateur de la longueur du trait du jeu.", "Mnożnik długości smugi z gry.", "Множник довжини сліду гри.";
     reset: "Reset", "重置", "重設", "リセット", "초기화",
         "Restablecer", "Сбросить", "Redefinir", "Επαναφορά",
         "Zurücksetzen", "Réinitialiser", "Réinitialiser", "Resetuj", "Скинути";
@@ -1157,9 +2688,9 @@ fixed! {
     choose_game_dialog: "Choose the Never Die in Vain folder", "选择 Never Die in Vain 文件夹", "選擇 Never Die in Vain 資料夾", "Never Die in Vain のフォルダーを選択", "Never Die in Vain 폴더 선택",
         "Elige la carpeta de Never Die in Vain", "Выберите папку Never Die in Vain", "Escolha a pasta do Never Die in Vain", "Επιλέξτε τον φάκελο του Never Die in Vain",
         "Wähle den Ordner von Never Die in Vain", "Choisissez le dossier de Never Die in Vain", "Choisissez le dossier de Never Die in Vain", "Wybierz folder Never Die in Vain", "Виберіть теку Never Die in Vain";
-    close_before_background: "Close the game before saving a pilot's background.", "保存驾驶员背景设定前请先关闭游戏。", "儲存駕駛員背景設定前請先關閉遊戲。", "背景設定を保存する前にゲームを閉じてください。", "파일럿 배경 설정을 저장하기 전에 게임을 닫으세요.",
-        "Cierra el juego antes de guardar la historia de un piloto.", "Закройте игру, прежде чем сохранять биографию пилота.", "Feche o jogo antes de salvar o histórico de um piloto.", "Κλείστε το παιχνίδι πριν αποθηκεύσετε το ιστορικό πιλότου.",
-        "Schließe das Spiel, bevor du den Hintergrund eines Piloten speicherst.", "Fermez le jeu avant d'enregistrer l'histoire d'un pilote.", "Fermez le jeu avant d'enregistrer l'histoire d'un pilote.", "Zamknij grę przed zapisaniem tła postaci pilota.", "Закрийте гру, перш ніж зберігати передісторію пілота.";
+    close_before_pilot_save: "Close the game before saving a pilot.", "保存驾驶员设置前请先关闭游戏。", "儲存駕駛員設定前請先關閉遊戲。", "パイロットの設定を保存する前にゲームを閉じてください。", "파일럿 설정을 저장하기 전에 게임을 닫으세요.",
+        "Cierra el juego antes de guardar un piloto.", "Закройте игру, прежде чем сохранять пилота.", "Feche o jogo antes de salvar um piloto.", "Κλείστε το παιχνίδι πριν αποθηκεύσετε πιλότο.",
+        "Schließe das Spiel, bevor du einen Piloten speicherst.", "Fermez le jeu avant d'enregistrer un pilote.", "Fermez le jeu avant d'enregistrer un pilote.", "Zamknij grę przed zapisaniem pilota.", "Закрийте гру, перш ніж зберігати пілота.";
     close_before_mod: "Close the game before changing a mod.", "修改模组前请先关闭游戏。", "修改模組前請先關閉遊戲。", "MODを変更する前にゲームを閉じてください。", "모드를 변경하기 전에 게임을 닫으세요.",
         "Cierra el juego antes de cambiar un mod.", "Закройте игру, прежде чем изменять мод.", "Feche o jogo antes de alterar um mod.", "Κλείστε το παιχνίδι πριν αλλάξετε ένα mod.",
         "Schließe das Spiel, bevor du einen Mod änderst.", "Fermez le jeu avant de modifier un mod.", "Fermez le jeu avant de modifier un mod.", "Zamknij grę przed zmianą moda.", "Закрийте гру, перш ніж змінювати мод.";
@@ -1366,12 +2897,573 @@ fixed! {
     sheet_generated_by: "Generated by NDIV Mod Manager", "由 NDIV Mod Manager 生成", "由 NDIV Mod Manager 產生", "NDIV Mod Manager で作成", "NDIV Mod Manager로 생성",
         "Generado con NDIV Mod Manager", "Создано в NDIV Mod Manager", "Gerado pelo NDIV Mod Manager", "Δημιουργήθηκε με το NDIV Mod Manager",
         "Erstellt mit NDIV Mod Manager", "Créé par NDIV Mod Manager", "Créé par NDIV Mod Manager", "Utworzono w NDIV Mod Manager", "Створено в NDIV Mod Manager";
+
+    // Replacing a texture or a sound.
+    replace_menu: "Replace a texture or sound", "替换贴图或声音", "取代貼圖或聲音", "テクスチャやサウンドを差し替え", "텍스처 또는 사운드 교체",
+        "Reemplazar una textura o sonido", "Заменить текстуру или звук", "Substituir uma textura ou som", "Αντικατάσταση υφής ή ήχου",
+        "Textur oder Sound ersetzen", "Remplacer une texture ou un son", "Remplacer une texture ou un son", "Podmień teksturę lub dźwięk", "Замінити текстуру або звук";
+    replacements: "Replacements", "替换文件", "取代檔案", "差し替え", "교체 파일",
+        "Reemplazos", "Замены", "Substituições", "Αντικαταστάσεις",
+        "Ersetzungen", "Remplacements", "Remplacements", "Podmiany", "Заміни";
+    replace_filter: "Filter the game's files", "筛选游戏文件", "篩選遊戲檔案", "ゲームのファイルを絞り込み", "게임 파일 필터",
+        "Filtrar los archivos del juego", "Фильтр файлов игры", "Filtrar os arquivos do jogo", "Φίλτρο αρχείων του παιχνιδιού",
+        "Spieldateien filtern", "Filtrer les fichiers du jeu", "Filtrer les fichiers du jeu", "Filtruj pliki gry", "Фільтр файлів гри";
+    replace_no_list: "The game has not written its list of files yet. Start it once with this command, then open this again:", "游戏尚未写出文件列表。请用以下命令启动一次游戏，然后重新打开此窗口：", "遊戲尚未寫出檔案清單。請用以下指令啟動一次遊戲，然後重新開啟此視窗：", "ゲームがまだファイル一覧を書き出していません。次のコマンドで一度起動してから、もう一度開いてください：", "게임이 아직 파일 목록을 만들지 않았습니다. 다음 명령으로 한 번 실행한 뒤 다시 여세요:",
+        "El juego aún no ha escrito su lista de archivos. Ábrelo una vez con este comando y vuelve a abrir esto:", "Игра ещё не записала список своих файлов. Запустите её один раз с этой командой и откройте это окно снова:", "O jogo ainda não gravou a lista de arquivos. Inicie-o uma vez com este comando e abra isto de novo:", "Το παιχνίδι δεν έχει γράψει ακόμη τη λίστα των αρχείων του. Ξεκινήστε το μία φορά με αυτή την εντολή και ανοίξτε το ξανά:",
+        "Das Spiel hat seine Dateiliste noch nicht geschrieben. Starte es einmal mit diesem Befehl und öffne dies erneut:", "Le jeu n'a pas encore écrit sa liste de fichiers. Lancez-le une fois avec cette commande, puis rouvrez ceci :", "Le jeu n'a pas encore écrit sa liste de fichiers. Lancez-le une fois avec cette commande, puis rouvrez ceci :", "Gra nie zapisała jeszcze listy swoich plików. Uruchom ją raz z tym poleceniem i otwórz to ponownie:", "Гра ще не записала список своїх файлів. Запустіть її один раз із цією командою й відкрийте це знову:";
+    not_replaceable: "the game can't take a plain file there", "游戏无法在该路径使用普通文件", "遊戲無法在該路徑使用一般檔案", "その場所には通常のファイルを使えません", "해당 경로에는 일반 파일을 쓸 수 없습니다",
+        "el juego no admite ahí un archivo suelto", "игра не может принять там обычный файл", "o jogo não aceita um arquivo comum ali", "το παιχνίδι δεν δέχεται εκεί απλό αρχείο",
+        "das Spiel kann dort keine einfache Datei annehmen", "le jeu ne peut pas prendre un simple fichier à cet endroit", "le jeu ne peut pas prendre un simple fichier à cet endroit", "gra nie przyjmie tam zwykłego pliku", "гра не може взяти там звичайний файл";
+    damaged_picture: "the picture is damaged", "图片已损坏", "圖片已損毀", "画像が壊れています", "그림이 손상되었습니다",
+        "la imagen está dañada", "изображение повреждено", "a imagem está danificada", "η εικόνα είναι κατεστραμμένη",
+        "das Bild ist beschädigt", "l'image est endommagée", "l'image est endommagée", "obraz jest uszkodzony", "зображення пошкоджене";
+    wav_not_pcm: "a .wav must be PCM", ".wav 必须是 PCM 格式", ".wav 必須是 PCM 格式", ".wav は PCM である必要があります", ".wav는 PCM이어야 합니다",
+        "un .wav debe ser PCM", ".wav должен быть в формате PCM", "um .wav precisa ser PCM", "ένα .wav πρέπει να είναι PCM",
+        "eine .wav-Datei muss PCM sein", "un .wav doit être en PCM", "un .wav doit être en PCM", "plik .wav musi być w formacie PCM", ".wav має бути у форматі PCM";
+    wav_not_radio: "a radio call clip must be 16-bit mono 24000 Hz PCM", "无线电呼叫片段必须是 16 位单声道 24000 Hz PCM", "無線電呼叫片段必須是 16 位元單聲道 24000 Hz PCM", "無線の呼び出し音声は 16 ビット、モノラル、24000 Hz の PCM である必要があります", "무전 호출 클립은 16비트 모노 24000 Hz PCM이어야 합니다",
+        "un clip de radio debe ser PCM mono de 16 bits a 24000 Hz", "радиореплика должна быть 16-битным моно PCM 24000 Гц", "um clipe de rádio precisa ser PCM mono de 16 bits a 24000 Hz", "ένα κλιπ ασυρμάτου πρέπει να είναι PCM mono 16-bit 24000 Hz",
+        "ein Funkclip muss 16-Bit-Mono-PCM mit 24000 Hz sein", "un message radio doit être en PCM mono 16 bits à 24000 Hz", "un message radio doit être en PCM mono 16 bits à 24000 Hz", "komunikat radiowy musi być 16-bitowym mono PCM 24000 Hz", "радіорепліка має бути 16-бітним моно PCM 24000 Гц";
+    // A machine's page.
+    armour_card: "Armour", "装甲", "裝甲", "装甲", "장갑",
+        "Blindaje", "Броня", "Blindagem", "Θωράκιση",
+        "Panzerung", "Blindage", "Blindage", "Pancerz", "Броня";
+    movement_card: "Movement", "机动", "機動", "機動", "기동",
+        "Movimiento", "Движение", "Movimento", "Κίνηση",
+        "Bewegung", "Déplacement", "Déplacement", "Ruch", "Рух";
+    mounts_card: "Rack mounts", "挂架安装点", "掛架安裝點", "ラックのマウント", "랙 마운트",
+        "Monturas de contenedor", "Крепления пусковых", "Suportes de lançador", "Βάσεις εκτοξευτών",
+        "Gestellhalterungen", "Attaches de rack", "Attaches de rack", "Mocowania zasobników", "Кріплення пускових";
+    mount_left: "Left shoulder", "左肩", "左肩", "左肩", "왼쪽 어깨",
+        "Hombro izquierdo", "Левое плечо", "Ombro esquerdo", "Αριστερός ώμος",
+        "Linke Schulter", "Épaule gauche", "Épaule gauche", "Lewe ramię", "Ліве плече";
+    mount_right: "Right shoulder", "右肩", "右肩", "右肩", "오른쪽 어깨",
+        "Hombro derecho", "Правое плечо", "Ombro direito", "Δεξιός ώμος",
+        "Rechte Schulter", "Épaule droite", "Épaule droite", "Prawe ramię", "Праве плече";
+    mount_switch: "Mount a rack", "安装挂架", "安裝掛架", "ラックを取り付ける", "랙 장착",
+        "Montar un contenedor", "Крепить пусковую", "Montar um lançador", "Τοποθέτηση βάσης",
+        "Gestell montieren", "Monter un rack", "Monter un rack", "Zamocuj zasobnik", "Встановити пускову";
+    mount_switch_help: "Lets the hangar offer a pauldron rack on this shoulder, from game 0.7.10.", "让机库可在此肩部提供肩甲挂架（游戏 0.7.10 起）。", "讓機庫可在此肩部提供肩甲掛架（遊戲 0.7.10 起）。", "格納庫でこの肩に肩部ラックを選べるようにします（ゲーム 0.7.10 以降）。", "격납고에서 이 어깨에 어깨 랙을 고를 수 있게 합니다(게임 0.7.10부터).",
+        "Permite que el hangar ofrezca un contenedor de hombrera en este hombro, desde el juego 0.7.10.", "Позволяет ангару предлагать наплечную пусковую на это плечо, начиная с версии игры 0.7.10.", "Permite que o hangar ofereça um lançador de ombreira neste ombro, a partir do jogo 0.7.10.", "Επιτρέπει στο υπόστεγο να προσφέρει βάση επωμίδας σε αυτόν τον ώμο, από το παιχνίδι 0.7.10.",
+        "Lässt den Hangar ein Schultergestell an dieser Schulter anbieten, ab Spielversion 0.7.10.", "Permet au hangar de proposer un rack d'épaulière sur cette épaule, à partir du jeu 0.7.10.", "Permet au hangar de proposer un rack d'épaulière sur cette épaule, à partir du jeu 0.7.10.", "Pozwala hangarowi zaproponować zasobnik naramienny na tym ramieniu, od wersji gry 0.7.10.", "Дає ангару пропонувати наплічну пускову на це плече, починаючи з версії гри 0.7.10.";
+    mount_offset: "Offset x, y, z", "偏移 x、y、z", "偏移 x、y、z", "位置のずれ x、y、z", "오프셋 x, y, z",
+        "Posición x, y, z", "Смещение x, y, z", "Deslocamento x, y, z", "Μετατόπιση x, y, z",
+        "Versatz x, y, z", "Décalage x, y, z", "Décalage x, y, z", "Przesunięcie x, y, z", "Зсув x, y, z";
+    mount_offset_help: "Metres from the pauldron's pivot. x is to the machine's right, y is up and the machine faces -z. The mount swings with the arm.", "距肩甲枢轴的米数。x 朝机体右侧，y 向上，机体朝向 -z。安装点随手臂摆动。", "距肩甲樞軸的公尺數。x 朝機體右側，y 向上，機體朝向 -z。安裝點隨手臂擺動。", "肩部装甲の軸からのメートル。x は機体の右、y は上で、機体は -z を向きます。マウントは腕と一緒に動きます。", "어깨 장갑 축에서의 거리(m)입니다. x는 기체의 오른쪽, y는 위이며 기체는 -z를 향합니다. 마운트는 팔과 함께 움직입니다.",
+        "Metros desde el pivote de la hombrera. x es la derecha de la máquina, y arriba y la máquina mira hacia -z. La montura se mueve con el brazo.", "Метры от оси наплечника. x — вправо от машины, y — вверх, машина смотрит в -z. Крепление движется вместе с рукой.", "Metros a partir do pivô da ombreira. x é à direita da máquina, y para cima, e a máquina olha para -z. O suporte balança com o braço.", "Μέτρα από τον άξονα της επωμίδας. x είναι δεξιά του μηχανήματος, y πάνω και το μηχάνημα κοιτά προς -z. Η βάση κινείται με τον βραχίονα.",
+        "Meter vom Drehpunkt des Schulterpanzers. x ist rechts der Maschine, y oben, die Maschine blickt nach -z. Die Halterung schwingt mit dem Arm.", "Mètres depuis le pivot de l'épaulière. x vers la droite de la machine, y vers le haut, la machine regarde vers -z. L'attache suit le bras.", "Mètres depuis le pivot de l'épaulière. x vers la droite de la machine, y vers le haut, la machine regarde vers -z. L'attache suit le bras.", "Metry od osi naramiennika. x to prawa strona maszyny, y w górę, a maszyna patrzy w -z. Mocowanie porusza się z ramieniem.", "Метри від осі наплічника. x — праворуч від машини, y — вгору, машина дивиться в -z. Кріплення рухається разом з рукою.";
+    mount_rot_help: "Degrees about x, y and z. Missiles leave along the rack's own -z.", "绕 x、y、z 轴的度数。导弹沿挂架自身的 -z 方向飞出。", "繞 x、y、z 軸的度數。飛彈沿掛架自身的 -z 方向飛出。", "x、y、z 軸まわりの角度。ミサイルはラック自身の -z 方向へ飛びます。", "x, y, z 축 기준 각도입니다. 미사일은 랙 자체의 -z 방향으로 나갑니다.",
+        "Grados sobre x, y y z. Los misiles salen a lo largo del -z del contenedor.", "Градусы вокруг x, y и z. Ракеты уходят вдоль оси -z самой пусковой.", "Graus em torno de x, y e z. Os mísseis saem pelo -z do lançador.", "Μοίρες γύρω από τους x, y και z. Οι πύραυλοι φεύγουν κατά τον -z της βάσης.",
+        "Grad um x, y und z. Raketen starten entlang des -z des Gestells.", "Degrés autour de x, y et z. Les missiles partent selon le -z du rack.", "Degrés autour de x, y et z. Les missiles partent selon le -z du rack.", "Stopnie wokół x, y i z. Rakiety wylatują wzdłuż osi -z zasobnika.", "Градуси навколо x, y та z. Ракети виходять уздовж осі -z самої пускової.";
+    mount_copy: "Copy to other side", "复制到另一侧", "複製到另一側", "反対側にコピー", "반대쪽에 복사",
+        "Copiar al otro lado", "Копировать на другую сторону", "Copiar para o outro lado", "Αντιγραφή στην άλλη πλευρά",
+        "Auf die andere Seite kopieren", "Copier de l'autre côté", "Copier de l'autre côté", "Skopiuj na drugą stronę", "Копіювати на інший бік";
+    mount_copy_help: "Gives the other shoulder the mirror image of this mount.", "让另一肩使用此安装点的镜像。", "讓另一肩使用此安裝點的鏡像。", "反対の肩にこのマウントを左右反転して設定します。", "다른 어깨에 이 마운트를 좌우 대칭으로 설정합니다.",
+        "Da al otro hombro la imagen reflejada de esta montura.", "Даёт другому плечу зеркальную копию этого крепления.", "Dá ao outro ombro a imagem espelhada deste suporte.", "Δίνει στον άλλο ώμο το κατοπτρικό αυτής της βάσης.",
+        "Gibt der anderen Schulter das Spiegelbild dieser Halterung.", "Donne à l'autre épaule le reflet de cette attache.", "Donne à l'autre épaule le reflet de cette attache.", "Daje drugiemu ramieniu lustrzane odbicie tego mocowania.", "Дає іншому плечу дзеркальну копію цього кріплення.";
+    mount_dropped: "The game drops this mount. Each offset must be within -10 to 10 and each rotation within -360 to 360.", "游戏会丢弃此安装点。偏移须在 -10 到 10 之间，旋转须在 -360 到 360 之间。", "遊戲會捨棄此安裝點。偏移須在 -10 到 10 之間，旋轉須在 -360 到 360 之間。", "ゲームはこのマウントを無視します。位置は -10～10、回転は -360～360 にしてください。", "게임이 이 마운트를 버립니다. 오프셋은 -10~10, 회전은 -360~360 안이어야 합니다.",
+        "El juego descarta esta montura. Cada posición debe estar entre -10 y 10 y cada rotación entre -360 y 360.", "Игра отбрасывает это крепление. Каждое смещение должно быть от -10 до 10, каждый поворот — от -360 до 360.", "O jogo descarta este suporte. Cada deslocamento deve ficar entre -10 e 10 e cada rotação entre -360 e 360.", "Το παιχνίδι απορρίπτει αυτή τη βάση. Κάθε μετατόπιση πρέπει να είναι από -10 έως 10 και κάθε περιστροφή από -360 έως 360.",
+        "Das Spiel verwirft diese Halterung. Jeder Versatz muss zwischen -10 und 10 liegen, jede Drehung zwischen -360 und 360.", "Le jeu ignore cette attache. Chaque décalage doit être entre -10 et 10, chaque rotation entre -360 et 360.", "Le jeu ignore cette attache. Chaque décalage doit être entre -10 et 10, chaque rotation entre -360 et 360.", "Gra odrzuca to mocowanie. Każde przesunięcie musi być od -10 do 10, a każdy obrót od -360 do 360.", "Гра відкидає це кріплення. Кожен зсув має бути від -10 до 10, кожен поворот — від -360 до 360.";
+    mount_adjust_help: "Show this mount on the F-4 and drag the colored arrows to move it.", "在 F-4 上显示此安装点，拖动彩色箭头移动它。", "在 F-4 上顯示此安裝點，拖曳彩色箭頭移動它。", "F-4 上にこのマウントを表示し、色付きの矢印をドラッグして動かします。", "F-4에 이 마운트를 표시하고 색깔 있는 화살표를 끌어 옮깁니다.",
+        "Muestra esta montura en el F-4 y arrastra las flechas de colores para moverla.", "Покажите это крепление на F-4 и тяните цветные стрелки, чтобы двигать его.", "Mostre este suporte no F-4 e arraste as setas coloridas para movê-lo.", "Εμφανίστε αυτή τη βάση στο F-4 και σύρετε τα χρωματιστά βέλη για να τη μετακινήσετε.",
+        "Zeige diese Halterung an der F-4 und ziehe die farbigen Pfeile, um sie zu verschieben.", "Affichez cette attache sur le F-4 et faites glisser les flèches colorées pour la déplacer.", "Affichez cette attache sur le F-4 et faites glisser les flèches colorées pour la déplacer.", "Pokaż to mocowanie na F-4 i przeciągaj kolorowe strzałki, aby je przesunąć.", "Покажіть це кріплення на F-4 і тягніть кольорові стрілки, щоб рухати його.";
+    mount_needs_kit: "Needs the F-4 body model from the modding kit in the game folder.", "需要游戏文件夹中模组工具包里的 F-4 机体模型。", "需要遊戲資料夾中模組工具包裡的 F-4 機體模型。", "ゲームフォルダーの MOD キットにある F-4 の機体モデルが必要です。", "게임 폴더의 모딩 키트에 있는 F-4 기체 모델이 필요합니다.",
+        "Necesita el modelo del cuerpo del F-4 del kit de modding en la carpeta del juego.", "Нужна модель корпуса F-4 из набора моддинга в папке игры.", "Precisa do modelo do corpo do F-4 do kit de modding na pasta do jogo.", "Χρειάζεται το μοντέλο σώματος του F-4 από το modding kit στον φάκελο του παιχνιδιού.",
+        "Benötigt das F-4-Rumpfmodell aus dem Modding-Kit im Spielordner.", "Nécessite le modèle de corps du F-4 du kit de modding dans le dossier du jeu.", "Nécessite le modèle de corps du F-4 du kit de modding dans le dossier du jeu.", "Wymaga modelu kadłuba F-4 z zestawu moderskiego w folderze gry.", "Потрібна модель корпусу F-4 з набору моддингу в теці гри.";
+    mount_fire: "Missiles", "导弹", "飛彈", "ミサイル", "미사일",
+        "Misiles", "Ракеты", "Mísseis", "Πύραυλοι",
+        "Raketen", "Missiles", "Missiles", "Rakiety", "Ракети";
+    arms_card: "Extra arms", "追加机械臂", "追加機械臂", "追加アーム", "추가 암",
+        "Brazos adicionales", "Дополнительные руки", "Braços extras", "Πρόσθετοι βραχίονες",
+        "Zusatzarme", "Bras supplémentaires", "Bras supplémentaires", "Dodatkowe ramiona", "Додаткові руки";
+    machine_fcs: "This machine aims with", "本机瞄准配置", "本機瞄準設定", "この機体の照準設定", "이 기체의 조준 설정",
+        "Esta máquina apunta con", "Эта машина целится с", "Esta máquina mira com", "Αυτό το μηχάνημα σκοπεύει με",
+        "Diese Maschine zielt mit", "Cette machine vise avec", "Cette machine vise avec", "Ta maszyna celuje z użyciem", "Ця машина цілиться з";
+    machine_fcs_help: "The profile PINTLE AUTO uses on the shoulder pylons, from game 0.7.10.", "肩部挂架的 PINTLE AUTO 使用的配置（游戏 0.7.10 起）。", "肩部掛架的 PINTLE AUTO 使用的設定檔（遊戲 0.7.10 起）。", "肩部パイロンの PINTLE AUTO が使うプロファイルです（ゲーム 0.7.10 以降）。", "어깨 파일런의 PINTLE AUTO가 쓰는 프로필입니다(게임 0.7.10부터).",
+        "El perfil que usa PINTLE AUTO en los pilones de hombro, desde el juego 0.7.10.", "Профиль, который PINTLE AUTO использует на плечевых пилонах, с версии игры 0.7.10.", "O perfil que PINTLE AUTO usa nos pilones de ombro, a partir do jogo 0.7.10.", "Το προφίλ που χρησιμοποιεί το PINTLE AUTO στους πυλώνες ώμου, από το παιχνίδι 0.7.10.",
+        "Das Profil, das PINTLE AUTO an den Schulterpylonen nutzt, ab Spielversion 0.7.10.", "Le profil utilisé par PINTLE AUTO sur les pylônes d'épaule, à partir du jeu 0.7.10.", "Le profil utilisé par PINTLE AUTO sur les pylônes d'épaule, à partir du jeu 0.7.10.", "Profil używany przez PINTLE AUTO na pylonach naramiennych, od wersji gry 0.7.10.", "Профіль, який PINTLE AUTO використовує на плечових пілонах, з версії гри 0.7.10.";
+    add_left_arm: "Add left arm", "添加左臂", "新增左臂", "左アームを追加", "왼쪽 암 추가",
+        "Añadir brazo izquierdo", "Добавить левую руку", "Adicionar braço esquerdo", "Προσθήκη αριστερού βραχίονα",
+        "Linken Arm hinzufügen", "Ajouter un bras gauche", "Ajouter un bras gauche", "Dodaj lewe ramię", "Додати ліву руку";
+    add_right_arm: "Add right arm", "添加右臂", "新增右臂", "右アームを追加", "오른쪽 암 추가",
+        "Añadir brazo derecho", "Добавить правую руку", "Adicionar braço direito", "Προσθήκη δεξιού βραχίονα",
+        "Rechten Arm hinzufügen", "Ajouter un bras droit", "Ajouter un bras droit", "Dodaj prawe ramię", "Додати праву руку";
+    arm_left: "Left arm", "左臂", "左臂", "左アーム", "왼쪽 암",
+        "Brazo izquierdo", "Левая рука", "Braço esquerdo", "Αριστερός βραχίονας",
+        "Linker Arm", "Bras gauche", "Bras gauche", "Lewe ramię", "Ліва рука";
+    arm_right: "Right arm", "右臂", "右臂", "右アーム", "오른쪽 암",
+        "Brazo derecho", "Правая рука", "Braço direito", "Δεξιός βραχίονας",
+        "Rechter Arm", "Bras droit", "Bras droit", "Prawe ramię", "Права рука";
+    remove_arm: "Remove", "移除", "移除", "削除", "제거",
+        "Quitar", "Убрать", "Remover", "Αφαίρεση",
+        "Entfernen", "Retirer", "Retirer", "Usuń", "Прибрати";
+    arm_part: "Hangs on", "安装于", "安裝於", "取り付け先", "장착 위치",
+        "Cuelga de", "Крепится к", "Preso em", "Κρέμεται από",
+        "Hängt an", "Fixé à", "Fixé à", "Zawieszone na", "Кріпиться до";
+    arm_part_help: "The part of the body the arm moves with.", "机械臂随此部位移动。", "機械臂隨此部位移動。", "アームはこの部位と一緒に動きます。", "암은 이 부위와 함께 움직입니다.",
+        "La parte del cuerpo con la que se mueve el brazo.", "Часть корпуса, вместе с которой движется рука.", "A parte do corpo com que o braço se move.", "Το μέρος του σώματος με το οποίο κινείται ο βραχίονας.",
+        "Der Körperteil, mit dem sich der Arm bewegt.", "La partie du corps avec laquelle le bras bouge.", "La partie du corps avec laquelle le bras bouge.", "Część ciała, z którą porusza się ramię.", "Частина корпусу, разом з якою рухається рука.";
+    part_torso: "Torso", "躯干", "軀幹", "胴体", "몸통",
+        "Torso", "Торс", "Torso", "Κορμός",
+        "Torso", "Torse", "Torse", "Tułów", "Торс";
+    part_hips: "Hips", "腰部", "腰部", "腰", "허리",
+        "Cadera", "Таз", "Quadril", "Γοφοί",
+        "Hüfte", "Hanches", "Hanches", "Biodra", "Стегна";
+    arm_offset: "Mount point", "安装点", "安裝點", "取り付け位置", "장착 지점",
+        "Punto de montaje", "Точка крепления", "Ponto de montagem", "Σημείο στήριξης",
+        "Befestigungspunkt", "Point de fixation", "Point de fixation", "Punkt mocowania", "Точка кріплення";
+    arm_offset_help: "Metres from the part's own origin, each within 10. x is to the machine's right, y is up and the machine faces -z.", "距该部位原点的米数，各轴在 10 以内。x 朝机体右侧，y 向上，机体朝向 -z。", "距該部位原點的公尺數，各軸在 10 以內。x 朝機體右側，y 向上，機體朝向 -z。", "部位の原点からのメートル。各軸 10 以内です。x は機体の右、y は上で、機体は -z を向きます。", "부위 원점에서의 거리(m)이며 각 축은 10 이내입니다. x는 기체의 오른쪽, y는 위이며 기체는 -z를 향합니다.",
+        "Metros desde el origen de la parte, cada uno dentro de 10. x es la derecha de la máquina, y arriba y la máquina mira hacia -z.", "Метры от начала координат части, каждое не более 10. x — вправо от машины, y — вверх, машина смотрит в -z.", "Metros a partir da origem da parte, cada um até 10. x é à direita da máquina, y para cima, e a máquina olha para -z.", "Μέτρα από την αρχή του μέρους, καθένα έως 10. x είναι δεξιά του μηχανήματος, y πάνω και το μηχάνημα κοιτά προς -z.",
+        "Meter vom Ursprung des Teils, jeweils höchstens 10. x ist rechts der Maschine, y oben, die Maschine blickt nach -z.", "Mètres depuis l'origine de la partie, 10 au plus chacun. x vers la droite de la machine, y vers le haut, la machine regarde vers -z.", "Mètres depuis l'origine de la partie, 10 au plus chacun. x vers la droite de la machine, y vers le haut, la machine regarde vers -z.", "Metry od początku układu części, każdy najwyżej 10. x to prawa strona maszyny, y w górę, a maszyna patrzy w -z.", "Метри від початку координат частини, кожне не більше 10. x — праворуч від машини, y — вгору, машина дивиться в -z.";
+    arm_rot_help: "Degrees about x, y and z. The mast rises along the mount's +y, and the gun faces its -z.", "绕 x、y、z 轴的度数。支柱沿安装点的 +y 方向伸出，枪口朝向其 -z。", "繞 x、y、z 軸的度數。支柱沿安裝點的 +y 方向伸出，槍口朝向其 -z。", "x、y、z 軸まわりの角度。マストは取り付け部の +y に伸び、銃は -z を向きます。", "x, y, z 축 기준 각도입니다. 마스트는 장착부의 +y 방향으로 뻗고 총은 -z를 향합니다.",
+        "Grados sobre x, y y z. El mástil sube por el +y de la montura y el arma mira hacia su -z.", "Градусы вокруг x, y и z. Мачта поднимается вдоль +y крепления, оружие смотрит в его -z.", "Graus em torno de x, y e z. O mastro sobe pelo +y do suporte, e a arma aponta para o -z dele.", "Μοίρες γύρω από τους x, y και z. Ο ιστός υψώνεται κατά τον +y της βάσης και το όπλο κοιτά τον -z της.",
+        "Grad um x, y und z. Der Mast ragt entlang des +y der Halterung, die Waffe zeigt nach deren -z.", "Degrés autour de x, y et z. Le mât monte selon le +y de l'attache et l'arme pointe vers son -z.", "Degrés autour de x, y et z. Le mât monte selon le +y de l'attache et l'arme pointe vers son -z.", "Stopnie wokół x, y i z. Maszt wznosi się wzdłuż +y mocowania, a broń patrzy w jego -z.", "Градуси навколо x, y та z. Щогла здіймається вздовж +y кріплення, зброя дивиться в його -z.";
+    arm_reach: "Reach", "伸展长度", "伸展長度", "リーチ", "뻗는 길이",
+        "Extensión", "Вылет", "Alcance", "Έκταση",
+        "Ausladung", "Portée", "Portée", "Wysięg", "Виліт";
+    arm_reach_help: "The length of the mast in metres. The gun sits at its tip.", "支柱长度（米）。枪位于其顶端。", "支柱長度（公尺）。槍位於其頂端。", "マストの長さ（m）。銃は先端に付きます。", "마스트 길이(m)입니다. 총은 끝에 달립니다.",
+        "La longitud del mástil en metros. El arma va en su punta.", "Длина мачты в метрах. Оружие на её конце.", "O comprimento do mastro em metros. A arma fica na ponta.", "Το μήκος του ιστού σε μέτρα. Το όπλο βρίσκεται στην άκρη του.",
+        "Die Länge des Masts in Metern. Die Waffe sitzt an der Spitze.", "La longueur du mât en mètres. L'arme est à son extrémité.", "La longueur du mât en mètres. L'arme est à son extrémité.", "Długość masztu w metrach. Broń siedzi na jego końcu.", "Довжина щогли в метрах. Зброя на її кінці.";
+    arm_stow: "Stow angle", "收起角度", "收起角度", "格納角度", "수납 각도",
+        "Ángulo de guardado", "Угол укладки", "Ângulo de recolhimento", "Γωνία αποθήκευσης",
+        "Verstauwinkel", "Angle de repli", "Angle de repli", "Kąt złożenia", "Кут складання";
+    arm_stow_help: "How far the mast swings back to stow, in degrees.", "收起时支柱向后摆动的角度。", "收起時支柱向後擺動的角度。", "格納時にマストが後ろへ回る角度です。", "수납할 때 마스트가 뒤로 젖혀지는 각도입니다.",
+        "Cuánto se echa atrás el mástil al guardarse, en grados.", "Насколько мачта отклоняется назад при укладке, в градусах.", "Quanto o mastro recua para se recolher, em graus.", "Πόσο γέρνει πίσω ο ιστός για να αποθηκευτεί, σε μοίρες.",
+        "Wie weit der Mast zum Verstauen zurückschwingt, in Grad.", "De combien le mât bascule en arrière pour se replier, en degrés.", "De combien le mât bascule en arrière pour se replier, en degrés.", "O ile maszt odchyla się do tyłu przy składaniu, w stopniach.", "Наскільки щогла відхиляється назад під час складання, у градусах.";
+    arm_turn: "Turn", "水平转角", "水平轉角", "旋回", "좌우 회전",
+        "Giro", "Поворот", "Giro", "Στροφή",
+        "Drehung", "Rotation", "Rotation", "Skręt", "Поворот";
+    arm_turn_help: "The lowest and highest angle the gun turns from forward, in degrees. Positive is to the left.", "枪从正前方水平转动的最小和最大角度。正值向左。", "槍從正前方水平轉動的最小和最大角度。正值向左。", "銃が正面から旋回できる最小と最大の角度です。正の値は左です。", "총이 정면에서 좌우로 도는 최소와 최대 각도입니다. 양수는 왼쪽입니다.",
+        "El ángulo mínimo y máximo que el arma gira desde el frente, en grados. Positivo es a la izquierda.", "Наименьший и наибольший угол поворота оружия от направления вперёд, в градусах. Положительный — влево.", "O menor e o maior ângulo que a arma gira a partir da frente, em graus. Positivo é para a esquerda.", "Η μικρότερη και μεγαλύτερη γωνία που στρέφεται το όπλο από εμπρός, σε μοίρες. Θετική είναι αριστερά.",
+        "Kleinster und größter Drehwinkel der Waffe von vorn, in Grad. Positiv ist links.", "L'angle minimal et maximal de rotation de l'arme depuis l'avant, en degrés. Positif vers la gauche.", "L'angle minimal et maximal de rotation de l'arme depuis l'avant, en degrés. Positif vers la gauche.", "Najmniejszy i największy kąt obrotu broni od przodu, w stopniach. Dodatni to w lewo.", "Найменший і найбільший кут повороту зброї від напрямку вперед, у градусах. Додатний — ліворуч.";
+    arm_tilt: "Tilt", "俯仰", "俯仰", "俯仰", "상하 각도",
+        "Inclinación", "Наклон", "Inclinação", "Κλίση",
+        "Neigung", "Inclinaison", "Inclinaison", "Nachylenie", "Нахил";
+    arm_tilt_help: "The lowest and highest angle the gun points down and up, in degrees.", "枪俯仰的最小和最大角度。", "槍俯仰的最小和最大角度。", "銃が下と上を向ける最小と最大の角度です。", "총이 아래와 위로 향하는 최소와 최대 각도입니다.",
+        "El ángulo mínimo y máximo que el arma apunta abajo y arriba, en grados.", "Наименьший и наибольший угол наведения вниз и вверх, в градусах.", "O menor e o maior ângulo que a arma aponta para baixo e para cima, em graus.", "Η μικρότερη και μεγαλύτερη γωνία που σκοπεύει το όπλο κάτω και πάνω, σε μοίρες.",
+        "Kleinster und größter Winkel, in dem die Waffe nach unten und oben zeigt, in Grad.", "L'angle minimal et maximal de pointage vers le bas et le haut, en degrés.", "L'angle minimal et maximal de pointage vers le bas et le haut, en degrés.", "Najmniejszy i największy kąt celowania w dół i w górę, w stopniach.", "Найменший і найбільший кут наведення вниз і вгору, у градусах.";
+    arm_fcs: "Aim profile", "瞄准配置", "瞄準設定", "照準設定", "조준 설정",
+        "Perfil de puntería", "Профиль прицеливания", "Perfil de mira", "Προφίλ σκόπευσης",
+        "Zielprofil", "Profil de visée", "Profil de visée", "Profil celowania", "Профіль прицілювання";
+    arm_fcs_help: "How well this arm aims by itself.", "此机械臂自动瞄准的能力。", "此機械臂自動瞄準的能力。", "このアームの自動照準の性能です。", "이 암의 자동 조준 성능입니다.",
+        "Lo bien que este brazo apunta por sí mismo.", "Насколько хорошо эта рука целится сама.", "Quão bem este braço mira sozinho.", "Πόσο καλά σκοπεύει μόνος του αυτός ο βραχίονας.",
+        "Wie gut dieser Arm selbst zielt.", "La qualité de la visée autonome de ce bras.", "La qualité de la visée autonome de ce bras.", "Jak dobrze to ramię samo celuje.", "Наскільки добре ця рука цілиться сама.";
+    arm_dropped: "The game drops this arm. Each mount point number must be within -10 to 10 and each rotation within -360 to 360.", "游戏会丢弃此机械臂。安装点各值须在 -10 到 10 之间，旋转须在 -360 到 360 之间。", "遊戲會捨棄此機械臂。安裝點各值須在 -10 到 10 之間，旋轉須在 -360 到 360 之間。", "ゲームはこのアームを無視します。取り付け位置は -10～10、回転は -360～360 にしてください。", "게임이 이 암을 버립니다. 장착 지점은 -10~10, 회전은 -360~360 안이어야 합니다.",
+        "El juego descarta este brazo. Cada número del punto de montaje debe estar entre -10 y 10 y cada rotación entre -360 y 360.", "Игра отбрасывает эту руку. Каждое число точки крепления должно быть от -10 до 10, каждый поворот — от -360 до 360.", "O jogo descarta este braço. Cada número do ponto de montagem deve ficar entre -10 e 10 e cada rotação entre -360 e 360.", "Το παιχνίδι απορρίπτει αυτόν τον βραχίονα. Κάθε αριθμός του σημείου στήριξης πρέπει να είναι από -10 έως 10 και κάθε περιστροφή από -360 έως 360.",
+        "Das Spiel verwirft diesen Arm. Jede Zahl des Befestigungspunkts muss zwischen -10 und 10 liegen, jede Drehung zwischen -360 und 360.", "Le jeu ignore ce bras. Chaque valeur du point de fixation doit être entre -10 et 10, chaque rotation entre -360 et 360.", "Le jeu ignore ce bras. Chaque valeur du point de fixation doit être entre -10 et 10, chaque rotation entre -360 et 360.", "Gra odrzuca to ramię. Każda liczba punktu mocowania musi być od -10 do 10, a każdy obrót od -360 do 360.", "Гра відкидає цю руку. Кожне число точки кріплення має бути від -10 до 10, кожен поворот — від -360 до 360.";
+    arm_turn_crossed: "Turn's first number is above its second, so the game uses its default.", "水平转角的第一个值大于第二个值，游戏将使用默认值。", "水平轉角的第一個值大於第二個值，遊戲將使用預設值。", "旋回の 1 つ目の値が 2 つ目より大きいため、ゲームは既定値を使います。", "좌우 회전의 첫 값이 둘째 값보다 커서 게임이 기본값을 씁니다.",
+        "El primer número de Giro es mayor que el segundo, así que el juego usa su valor por defecto.", "Первое число поворота больше второго, поэтому игра берёт значение по умолчанию.", "O primeiro número de Giro é maior que o segundo, então o jogo usa o padrão.", "Ο πρώτος αριθμός της Στροφής είναι μεγαλύτερος από τον δεύτερο, οπότε το παιχνίδι χρησιμοποιεί την προεπιλογή.",
+        "Die erste Zahl der Drehung liegt über der zweiten, das Spiel nutzt daher seinen Standard.", "Le premier nombre de Rotation dépasse le second, le jeu utilise donc sa valeur par défaut.", "Le premier nombre de Rotation dépasse le second, le jeu utilise donc sa valeur par défaut.", "Pierwsza liczba Skrętu jest większa od drugiej, więc gra użyje wartości domyślnej.", "Перше число повороту більше за друге, тому гра бере типове значення.";
+    arm_tilt_crossed: "Tilt's first number is above its second, so the game uses its default.", "俯仰的第一个值大于第二个值，游戏将使用默认值。", "俯仰的第一個值大於第二個值，遊戲將使用預設值。", "俯仰の 1 つ目の値が 2 つ目より大きいため、ゲームは既定値を使います。", "상하 각도의 첫 값이 둘째 값보다 커서 게임이 기본값을 씁니다.",
+        "El primer número de Inclinación es mayor que el segundo, así que el juego usa su valor por defecto.", "Первое число наклона больше второго, поэтому игра берёт значение по умолчанию.", "O primeiro número de Inclinação é maior que o segundo, então o jogo usa o padrão.", "Ο πρώτος αριθμός της Κλίσης είναι μεγαλύτερος από τον δεύτερο, οπότε το παιχνίδι χρησιμοποιεί την προεπιλογή.",
+        "Die erste Zahl der Neigung liegt über der zweiten, das Spiel nutzt daher seinen Standard.", "Le premier nombre d'Inclinaison dépasse le second, le jeu utilise donc sa valeur par défaut.", "Le premier nombre d'Inclinaison dépasse le second, le jeu utilise donc sa valeur par défaut.", "Pierwsza liczba Nachylenia jest większa od drugiej, więc gra użyje wartości domyślnej.", "Перше число нахилу більше за друге, тому гра бере типове значення.";
+    arm_adjust_help: "Show this arm's mount on the F-4 and drag the colored arrows to move it.", "在 F-4 上显示此机械臂的安装点，拖动彩色箭头移动它。", "在 F-4 上顯示此機械臂的安裝點，拖曳彩色箭頭移動它。", "F-4 上にこのアームの取り付け位置を表示し、色付きの矢印をドラッグして動かします。", "F-4에 이 암의 장착 지점을 표시하고 색깔 있는 화살표를 끌어 옮깁니다.",
+        "Muestra la montura de este brazo en el F-4 y arrastra las flechas de colores para moverla.", "Покажите крепление этой руки на F-4 и тяните цветные стрелки, чтобы двигать его.", "Mostre o suporte deste braço no F-4 e arraste as setas coloridas para movê-lo.", "Εμφανίστε τη βάση αυτού του βραχίονα στο F-4 και σύρετε τα χρωματιστά βέλη για να τη μετακινήσετε.",
+        "Zeige die Halterung dieses Arms an der F-4 und ziehe die farbigen Pfeile, um sie zu verschieben.", "Affichez l'attache de ce bras sur le F-4 et faites glisser les flèches colorées pour la déplacer.", "Affichez l'attache de ce bras sur le F-4 et faites glisser les flèches colorées pour la déplacer.", "Pokaż mocowanie tego ramienia na F-4 i przeciągaj kolorowe strzałki, aby je przesunąć.", "Покажіть кріплення цієї руки на F-4 і тягніть кольорові стрілки, щоб рухати його.";
+    arm_fire: "Gun forward", "枪口朝向", "槍口朝向", "銃の正面", "총 정면",
+        "Cañón hacia delante", "Оружие вперёд", "Arma para a frente", "Όπλο προς τα εμπρός",
+        "Waffe nach vorn", "Arme vers l'avant", "Arme vers l'avant", "Broń w przód", "Зброя вперед";
+    fcs_profiles_title: "FCS PROFILES", "火控配置", "火控設定檔", "FCS プロファイル", "FCS 프로필",
+        "PERFILES FCS", "ПРОФИЛИ FCS", "PERFIS FCS", "ΠΡΟΦΙΛ FCS",
+        "FCS-PROFILE", "PROFILS FCS", "PROFILS FCS", "PROFILE FCS", "ПРОФІЛІ FCS";
+    badge_fcs: "FCS", "火控", "火控", "FCS", "FCS",
+        "FCS", "FCS", "FCS", "FCS",
+        "FCS", "FCS", "FCS", "FCS", "FCS";
+    add_fcs: "FCS profiles", "火控配置", "火控設定檔", "FCS プロファイル", "FCS 프로필",
+        "Perfiles FCS", "Профили FCS", "Perfis FCS", "Προφίλ FCS",
+        "FCS-Profile", "Profils FCS", "Profils FCS", "Profile FCS", "Профілі FCS";
+    fcs_profile: "Profile", "配置", "設定檔", "プロファイル", "프로필",
+        "Perfil", "Профиль", "Perfil", "Προφίλ",
+        "Profil", "Profil", "Profil", "Profil", "Профіль";
+    fcs_new_hint: "New profile name", "新配置名称", "新設定檔名稱", "新しいプロファイル名", "새 프로필 이름",
+        "Nombre del nuevo perfil", "Имя нового профиля", "Nome do novo perfil", "Όνομα νέου προφίλ",
+        "Name des neuen Profils", "Nom du nouveau profil", "Nom du nouveau profil", "Nazwa nowego profilu", "Назва нового профілю";
+    fcs_new: "New profile", "新建配置", "新增設定檔", "新規プロファイル", "새 프로필",
+        "Perfil nuevo", "Новый профиль", "Novo perfil", "Νέο προφίλ",
+        "Neues Profil", "Nouveau profil", "Nouveau profil", "Nowy profil", "Новий профіль";
+    fcs_remove: "Remove profile", "删除配置", "刪除設定檔", "プロファイルを削除", "프로필 삭제",
+        "Eliminar perfil", "Удалить профиль", "Remover perfil", "Αφαίρεση προφίλ",
+        "Profil entfernen", "Supprimer le profil", "Supprimer le profil", "Usuń profil", "Вилучити профіль";
+    fcs_standard_note: "standard is the game's own profile. Changing it changes every machine.", "standard 是游戏自带的配置。更改它会影响所有机体。", "standard 是遊戲內建的設定檔。變更它會影響所有機體。", "standard はゲーム本来のプロファイルです。変更するとすべての機体に影響します。", "standard는 게임 기본 프로필입니다. 바꾸면 모든 기체에 적용됩니다.",
+        "standard es el perfil propio del juego. Cambiarlo cambia todas las máquinas.", "standard — это профиль самой игры. Его изменение затрагивает все машины.", "standard é o perfil do próprio jogo. Mudá-lo muda todas as máquinas.", "Το standard είναι το προφίλ του ίδιου του παιχνιδιού. Η αλλαγή του αλλάζει κάθε μηχάνημα.",
+        "standard ist das Profil des Spiels. Eine Änderung betrifft jede Maschine.", "standard est le profil du jeu. Le modifier change toutes les machines.", "standard est le profil du jeu. Le modifier change toutes les machines.", "standard to profil samej gry. Jego zmiana zmienia każdą maszynę.", "standard — це профіль самої гри. Його зміна зачіпає кожну машину.";
+    fcs_id_empty: "Type a name.", "请输入名称。", "請輸入名稱。", "名前を入力してください。", "이름을 입력하세요.",
+        "Escribe un nombre.", "Введите имя.", "Digite um nome.", "Πληκτρολογήστε ένα όνομα.",
+        "Gib einen Namen ein.", "Saisissez un nom.", "Saisissez un nom.", "Wpisz nazwę.", "Введіть назву.";
+    fcs_id_too_long: "A name has 40 characters at most.", "名称最多 40 个字符。", "名稱最多 40 個字元。", "名前は40文字までです。", "이름은 최대 40자입니다.",
+        "Un nombre tiene 40 caracteres como máximo.", "Имя — не более 40 символов.", "Um nome tem no máximo 40 caracteres.", "Ένα όνομα έχει το πολύ 40 χαρακτήρες.",
+        "Ein Name hat höchstens 40 Zeichen.", "Un nom compte 40 caractères au plus.", "Un nom compte 40 caractères au plus.", "Nazwa ma najwyżej 40 znaków.", "Назва — щонайбільше 40 символів.";
+    fcs_id_note: "The game reads about and names that start with _ as notes.", "游戏将 about 和以 _ 开头的名称视为备注。", "遊戲將 about 和以 _ 開頭的名稱視為備註。", "ゲームは about と _ で始まる名前をメモとして扱います。", "게임은 about과 _로 시작하는 이름을 메모로 읽습니다.",
+        "El juego lee about y los nombres que empiezan por _ como notas.", "Игра читает about и имена, начинающиеся с _, как заметки.", "O jogo lê about e nomes que começam com _ como anotações.", "Το παιχνίδι διαβάζει το about και τα ονόματα που αρχίζουν με _ ως σημειώσεις.",
+        "Das Spiel liest about und Namen, die mit _ beginnen, als Notizen.", "Le jeu lit about et les noms commençant par _ comme des notes.", "Le jeu lit about et les noms commençant par _ comme des notes.", "Gra traktuje about i nazwy zaczynające się od _ jako notatki.", "Гра читає about і назви, що починаються з _, як нотатки.";
+    fcs_id_taken: "There is already a profile with that name.", "已有同名配置。", "已有同名設定檔。", "同じ名前のプロファイルがあります。", "같은 이름의 프로필이 있습니다.",
+        "Ya existe un perfil con ese nombre.", "Профиль с таким именем уже есть.", "Já existe um perfil com esse nome.", "Υπάρχει ήδη προφίλ με αυτό το όνομα.",
+        "Es gibt bereits ein Profil mit diesem Namen.", "Un profil porte déjà ce nom.", "Un profil porte déjà ce nom.", "Profil o tej nazwie już istnieje.", "Профіль із такою назвою вже є.";
+    fcs_aiming_card: "Aiming", "瞄准", "瞄準", "照準", "조준",
+        "Puntería", "Прицеливание", "Mira", "Σκόπευση",
+        "Zielen", "Visée", "Visée", "Celowanie", "Прицілювання";
+    fcs_choosing_card: "Choosing a target", "目标选择", "目標選擇", "目標の選択", "표적 선택",
+        "Elección de objetivo", "Выбор цели", "Escolha de alvo", "Επιλογή στόχου",
+        "Zielwahl", "Choix de la cible", "Choix de la cible", "Wybór celu", "Вибір цілі";
+    fcs_classes_card: "BETA classes", "BETA 级别", "BETA 級別", "BETA の級", "BETA 등급",
+        "Clases de BETA", "Классы БЕТА", "Classes de BETA", "Κλάσεις BETA",
+        "BETA-Klassen", "Classes de BETA", "Classes de BETA", "Klasy BETA", "Класи BETA";
+    fcs_class: "BETA class", "BETA 级别", "BETA 級別", "BETA の級", "BETA 등급",
+        "Clase de BETA", "Класс БЕТА", "Classe de BETA", "Κλάση BETA",
+        "BETA-Klasse", "Classe de BETA", "Classe de BETA", "Klasa BETA", "Клас BETA";
+    fcs_score: "Score", "分值", "分值", "評価値", "점수",
+        "Puntuación", "Оценка", "Pontuação", "Βαθμός",
+        "Wertung", "Score", "Score", "Ocena", "Оцінка";
+    fcs_range: "Range", "射程", "射程", "射程", "사거리",
+        "Alcance", "Дальность", "Alcance", "Εμβέλεια",
+        "Reichweite", "Portée", "Portée", "Zasięg", "Дальність";
+    fcs_never: "never", "从不", "從不", "撃たない", "안 쏨",
+        "nunca", "никогда", "nunca", "ποτέ",
+        "nie", "jamais", "jamais", "nigdy", "ніколи";
+    fcs_classes_note: "A class needs a score and a range to be fired on. A range of 0 stops fire on it.", "级别同时有分值和射程才会被射击。射程设为 0 即停止射击。", "級別同時有分值和射程才會被射擊。射程設為 0 即停止射擊。", "評価値と射程の両方がある級だけを撃ちます。射程を 0 にすると撃ちません。", "점수와 사거리가 모두 있는 등급만 쏩니다. 사거리를 0으로 하면 쏘지 않습니다.",
+        "Una clase necesita puntuación y alcance para que le disparen. Un alcance de 0 detiene el fuego contra ella.", "Чтобы по классу стреляли, нужны оценка и дальность. Дальность 0 прекращает огонь по нему.", "Uma classe precisa de pontuação e alcance para ser alvejada. Alcance 0 para o fogo nela.", "Μια κλάση χρειάζεται βαθμό και εμβέλεια για να της ρίχνουν. Εμβέλεια 0 σταματά τα πυρά πάνω της.",
+        "Eine Klasse braucht Wertung und Reichweite, um beschossen zu werden. Reichweite 0 stellt das Feuer ein.", "Il faut un score et une portée pour tirer sur une classe. Une portée de 0 arrête le tir.", "Il faut un score et une portée pour tirer sur une classe. Une portée de 0 arrête le tir.", "Aby strzelać do klasy, potrzebne są ocena i zasięg. Zasięg 0 wstrzymuje ogień.", "Щоб по класу стріляли, потрібні оцінка й дальність. Дальність 0 припиняє вогонь по ньому.";
+    fcs_scan: "Look for targets every", "搜索目标间隔", "搜索目標間隔", "索敵の間隔", "표적 탐색 간격",
+        "Buscar objetivos cada", "Искать цели каждые", "Procurar alvos a cada", "Αναζήτηση στόχων κάθε",
+        "Ziele suchen alle", "Chercher des cibles toutes les", "Chercher des cibles toutes les", "Szukaj celów co", "Шукати цілі кожні";
+    fcs_scan_help: "Seconds between looks for targets.", "两次搜索目标之间的秒数。", "兩次搜索目標之間的秒數。", "目標を探す間隔（秒）です。", "표적을 찾는 간격(초)입니다.",
+        "Segundos entre búsquedas de objetivos.", "Секунды между поисками целей.", "Segundos entre buscas por alvos.", "Δευτερόλεπτα ανάμεσα στις αναζητήσεις στόχων.",
+        "Sekunden zwischen Zielsuchen.", "Secondes entre deux recherches de cibles.", "Secondes entre deux recherches de cibles.", "Sekundy między szukaniem celów.", "Секунди між пошуками цілей.";
+    fcs_los: "Clear-line checks a look", "每次视线检查数", "每次視線檢查數", "1回の射線確認数", "탐색당 사선 확인 수",
+        "Comprobaciones de línea despejada por búsqueda", "Проверок видимости за поиск", "Checagens de linha livre por busca", "Έλεγχοι καθαρής γραμμής ανά αναζήτηση",
+        "Sichtlinienprüfungen je Suche", "Vérifications de ligne de tir par recherche", "Vérifications de ligne de tir par recherche", "Sprawdzenia linii strzału na szukanie", "Перевірок лінії вогню за пошук";
+    fcs_los_help: "How many targets it checks for a clear line each look, the best first.", "每次搜索时按优先顺序检查多少个目标的视线。", "每次搜索時按優先順序檢查多少個目標的視線。", "索敵ごとに、評価の高い順で射線を確認する目標の数です。", "탐색할 때마다 점수가 높은 순으로 사선을 확인하는 표적 수입니다.",
+        "En cuántos objetivos comprueba la línea despejada en cada búsqueda, los mejores primero.", "Сколько целей проверяется на чистую линию огня за поиск, начиная с лучших.", "Quantos alvos ele checa por linha livre a cada busca, os melhores primeiro.", "Πόσους στόχους ελέγχει για καθαρή γραμμή σε κάθε αναζήτηση, πρώτα τους καλύτερους.",
+        "Wie viele Ziele je Suche auf freie Schusslinie geprüft werden, die besten zuerst.", "Le nombre de cibles dont la ligne de tir est vérifiée à chaque recherche, les meilleures d'abord.", "Le nombre de cibles dont la ligne de tir est vérifiée à chaque recherche, les meilleures d'abord.", "Ile celów sprawdza pod kątem czystej linii przy każdym szukaniu, od najlepszych.", "Скільки цілей перевіряє на чисту лінію вогню за пошук, починаючи з найкращих.";
+    fcs_slew: "Turn speed", "转动速度", "轉動速度", "旋回速度", "회전 속도",
+        "Velocidad de giro", "Скорость поворота", "Velocidade de giro", "Ταχύτητα στροφής",
+        "Drehtempo", "Vitesse de rotation", "Vitesse de rotation", "Szybkość obrotu", "Швидкість повороту";
+    fcs_slew_help: "Degrees a second the gun turns to follow its target.", "枪跟随目标每秒转动的度数。", "槍跟隨目標每秒轉動的度數。", "銃が目標を追う1秒あたりの角度です。", "총이 표적을 따라 1초에 도는 각도입니다.",
+        "Grados por segundo que gira el arma para seguir a su objetivo.", "Градусы в секунду, с которыми оружие следует за целью.", "Graus por segundo que a arma gira para seguir o alvo.", "Μοίρες το δευτερόλεπτο που στρέφεται το όπλο για να ακολουθεί τον στόχο.",
+        "Grad pro Sekunde, mit denen die Waffe dem Ziel folgt.", "Degrés par seconde de rotation de l'arme pour suivre sa cible.", "Degrés par seconde de rotation de l'arme pour suivre sa cible.", "Stopnie na sekundę, z jakimi broń podąża za celem.", "Градуси за секунду, з якими зброя стежить за ціллю.";
+    fcs_fire: "Fires within", "开火角度", "開火角度", "射撃開始角度", "사격 허용 각도",
+        "Dispara dentro de", "Огонь в пределах", "Dispara dentro de", "Ρίχνει εντός",
+        "Feuert innerhalb von", "Tire à moins de", "Tire à moins de", "Strzela w obrębie", "Вогонь у межах";
+    fcs_fire_help: "It fires once the barrel is this near the target.", "枪管与目标的夹角小于此值时开火。", "槍管與目標的夾角小於此值時開火。", "銃身が目標にこの角度まで近づくと撃ちます。", "총열이 표적에 이만큼 가까워지면 쏩니다.",
+        "Dispara cuando el cañón está así de cerca del objetivo.", "Стреляет, когда ствол настолько близко к цели.", "Atira quando o cano está assim tão perto do alvo.", "Ρίχνει όταν η κάννη είναι τόσο κοντά στον στόχο.",
+        "Feuert, sobald der Lauf so nah am Ziel ist.", "Il tire quand le canon est aussi proche de la cible.", "Il tire quand le canon est aussi proche de la cible.", "Strzela, gdy lufa jest tak blisko celu.", "Стріляє, коли ствол настільки близько до цілі.";
+    fcs_settle: "Hold after switching", "换目标后停火", "換目標後停火", "切替後の待機", "표적 전환 후 대기",
+        "Espera tras cambiar", "Пауза после смены", "Espera após trocar", "Αναμονή μετά την αλλαγή",
+        "Pause nach Wechsel", "Attente après changement", "Attente après changement", "Zwłoka po zmianie", "Пауза після зміни";
+    fcs_settle_help: "Seconds it holds fire after switching to a target far off its aim.", "切换到偏离较远的目标后停火的秒数。", "切換到偏離較遠的目標後停火的秒數。", "照準から大きく離れた目標に切り替えた後、射撃を待つ秒数です。", "조준에서 멀리 떨어진 표적으로 바꾼 뒤 사격을 멈추는 시간(초)입니다.",
+        "Segundos que retiene el fuego tras cambiar a un objetivo muy desviado de su puntería.", "Секунды без огня после смены на цель далеко от прицела.", "Segundos sem atirar após trocar para um alvo longe da mira.", "Δευτερόλεπτα που δεν ρίχνει αφού αλλάξει σε στόχο πολύ μακριά από τη σκόπευση.",
+        "Sekunden Feuerpause nach Wechsel auf ein weit abseits liegendes Ziel.", "Secondes sans tirer après être passé à une cible loin de la visée.", "Secondes sans tirer après être passé à une cible loin de la visée.", "Ile sekund wstrzymuje ogień po przejściu na cel daleko od celownika.", "Скільки секунд не стріляє після переходу на ціль далеко від прицілу.";
+    fcs_spread: "Extra spread", "额外散布", "額外散布", "追加の拡散", "추가 탄퍼짐",
+        "Dispersión extra", "Дополнительный разброс", "Dispersão extra", "Πρόσθετη διασπορά",
+        "Zusätzliche Streuung", "Dispersion en plus", "Dispersion en plus", "Dodatkowy rozrzut", "Додатковий розкид";
+    fcs_spread_help: "Radians the rounds open wider than the gun's own spread.", "在枪本身散布之上增加的弧度。", "在槍本身散布之上增加的弧度。", "銃本来の拡散に加わるラジアンです。", "총 자체의 탄퍼짐에 더해지는 라디안입니다.",
+        "Radianes que se abren los disparos por encima de la dispersión del arma.", "На сколько радиан расходятся выстрелы сверх разброса оружия.", "Radianos que os tiros abrem além da dispersão da arma.", "Ακτίνια που ανοίγουν οι βολές πέρα από τη διασπορά του όπλου.",
+        "Radiant, um die die Schüsse über die Waffenstreuung hinaus streuen.", "Radians d'ouverture des tirs au-delà de la dispersion de l'arme.", "Radians d'ouverture des tirs au-delà de la dispersion de l'arme.", "O ile radianów pociski rozchodzą się ponad rozrzut broni.", "На скільки радіанів постріли розходяться понад розкид зброї.";
+    fcs_grace: "Gives up after", "放弃目标时间", "放棄目標時間", "追跡をやめる時間", "표적 포기 시간",
+        "Abandona tras", "Сдаётся через", "Desiste após", "Εγκαταλείπει μετά από",
+        "Gibt auf nach", "Abandonne après", "Abandonne après", "Rezygnuje po", "Відмовляється через";
+    fcs_grace_help: "Seconds a target can be out of sight or reach before it is given up.", "目标脱离视线或射界多少秒后放弃。", "目標脫離視線或射界多少秒後放棄。", "目標が見えない、または届かない状態がこの秒数続くと追跡をやめます。", "표적이 보이지 않거나 닿지 않는 상태가 이 시간(초) 이어지면 포기합니다.",
+        "Segundos que un objetivo puede estar fuera de vista o alcance antes de abandonarlo.", "Сколько секунд цель может быть вне видимости или досягаемости, прежде чем её бросят.", "Segundos que um alvo pode ficar fora de vista ou alcance antes de ser abandonado.", "Δευτερόλεπτα που ένας στόχος μπορεί να είναι εκτός θέας ή εμβέλειας πριν εγκαταλειφθεί.",
+        "Sekunden, die ein Ziel außer Sicht oder Reichweite sein darf, bevor es aufgegeben wird.", "Secondes qu'une cible peut rester hors de vue ou de portée avant abandon.", "Secondes qu'une cible peut rester hors de vue ou de portée avant abandon.", "Ile sekund cel może być niewidoczny lub poza zasięgiem, zanim zostanie porzucony.", "Скільки секунд ціль може бути поза видимістю чи досяжністю, перш ніж її покинуть.";
+    fcs_keep: "Keeps target unless", "保持目标倍率", "保持目標倍率", "目標を保持する倍率", "표적 유지 배수",
+        "Mantiene objetivo salvo que", "Держит цель, пока другая не лучше в", "Mantém o alvo, a menos que", "Κρατά τον στόχο εκτός αν",
+        "Behält Ziel, außer", "Garde sa cible sauf si", "Garde sa cible sauf si", "Trzyma cel, chyba że", "Тримає ціль, якщо інша не краща в";
+    fcs_keep_help: "It keeps its target unless another scores this many times more.", "除非另一目标的分值高出此倍数，否则保持当前目标。", "除非另一目標的分值高出此倍數，否則保持目前目標。", "別の目標の評価がこの倍数を超えない限り、今の目標を保ちます。", "다른 표적의 점수가 이 배수만큼 높지 않으면 현재 표적을 유지합니다.",
+        "Mantiene su objetivo salvo que otro puntúe tantas veces más.", "Держит цель, пока другая не наберёт во столько раз больше.", "Mantém o alvo, a menos que outro pontue tantas vezes mais.", "Κρατά τον στόχο του εκτός αν άλλος βαθμολογείται τόσες φορές περισσότερο.",
+        "Behält sein Ziel, außer ein anderes wertet so viel Mal höher.", "Il garde sa cible sauf si une autre score ce multiple de plus.", "Il garde sa cible sauf si une autre score ce multiple de plus.", "Trzyma cel, chyba że inny ma tyle razy wyższą ocenę.", "Тримає свою ціль, якщо інша не набирає в стільки разів більше.";
+    fcs_split: "Second gun splits at", "第二门炮分火阈值", "第二門砲分火閾值", "2門目が分かれる割合", "두 번째 총 분산 기준",
+        "El segundo cañón se separa en", "Второе орудие делит цели от", "A segunda arma divide em", "Το δεύτερο όπλο χωρίζει στο",
+        "Zweite Waffe teilt ab", "La seconde arme se sépare à", "La seconde arme se sépare à", "Druga broń rozdziela przy", "Друга гармата ділить цілі від";
+    fcs_split_help: "The second gun takes another target if it scores at least this share of the best one.", "若另一目标的分值达到最佳目标的此比例，第二门炮会攻击它。", "若另一目標的分值達到最佳目標的此比例，第二門砲會攻擊它。", "別の目標の評価が最良のこの割合以上なら、2門目はそれを狙います。", "다른 표적의 점수가 최고 표적의 이 비율 이상이면 두 번째 총이 그 표적을 맡습니다.",
+        "El segundo cañón toma otro objetivo si puntúa al menos esta parte del mejor.", "Второе орудие берёт другую цель, если её оценка не меньше этой доли от лучшей.", "A segunda arma pega outro alvo se ele pontuar ao menos esta parte do melhor.", "Το δεύτερο όπλο παίρνει άλλον στόχο αν βαθμολογείται τουλάχιστον σε αυτό το μερίδιο του καλύτερου.",
+        "Die zweite Waffe nimmt ein anderes Ziel, wenn es mindestens diesen Anteil des besten wertet.", "La seconde arme prend une autre cible si elle atteint au moins cette part du meilleur score.", "La seconde arme prend une autre cible si elle atteint au moins cette part du meilleur score.", "Druga broń bierze inny cel, jeśli ma co najmniej taką część oceny najlepszego.", "Друга гармата бере іншу ціль, якщо її оцінка не менша за цю частку найкращої.";
+    fcs_flank: "Fires on a Destroyer within", "突击级射击角度", "突擊級射擊角度", "突撃級を撃つ角度", "돌격급 사격 각도",
+        "Dispara a un Destroyer dentro de", "Огонь по Destroyer в пределах", "Atira num Destroyer dentro de", "Ρίχνει σε Destroyer εντός",
+        "Feuert auf Destroyer innerhalb von", "Tire sur un Destroyer à moins de", "Tire sur un Destroyer à moins de", "Strzela do Destroyera w obrębie", "Вогонь по Destroyer у межах";
+    fcs_flank_help: "A Destroyer-class is fired on only this far off its nose. 0 is never.", "只在突击级正面偏离此角度以内时射击。0 表示从不。", "只在突擊級正面偏離此角度以內時射擊。0 表示從不。", "突撃級は正面からこの角度の範囲でのみ撃ちます。0 は撃ちません。", "돌격급은 정면에서 이 각도 안에서만 쏩니다. 0이면 쏘지 않습니다.",
+        "A un clase Destroyer solo se le dispara así de cerca de su morro. 0 es nunca.", "По Destroyer стреляют только в пределах этого угла от его носа. 0 — никогда.", "Um classe Destroyer só é alvejado a até isso do nariz dele. 0 é nunca.", "Σε κλάσης Destroyer ρίχνει μόνο τόσο κοντά στη μύτη του. 0 σημαίνει ποτέ.",
+        "Auf einen Destroyer wird nur so weit abseits seiner Front gefeuert. 0 ist nie.", "On ne tire sur un Destroyer qu'à cet écart de son nez. 0 signifie jamais.", "On ne tire sur un Destroyer qu'à cet écart de son nez. 0 signifie jamais.", "Do Destroyera strzela tylko w takim odchyleniu od jego czoła. 0 to nigdy.", "По Destroyer стріляють лише в межах такого кута від його носа. 0 — ніколи.";
+    fcs_close: "Close range", "近距离范围", "近距離範圍", "接近距離", "근접 거리",
+        "Alcance cercano", "Ближняя дистанция", "Alcance curto", "Κοντινή απόσταση",
+        "Nahbereich", "Courte portée", "Courte portée", "Bliski zasięg", "Ближня дистанція";
+    fcs_close_help: "A Grappler- or Tank-class closing inside this range scores the close bonus.", "在此距离内逼近的要击级或战车级获得近距离加分。", "在此距離內逼近的要擊級或戰車級獲得近距離加分。", "この距離内で接近する要撃級と戦車級に接近ボーナスが付きます。", "이 거리 안에서 다가오는 요격급과 전차급은 근접 보너스를 받습니다.",
+        "Un Grappler o Tank que se acerca dentro de este alcance suma la bonificación de cercanía.", "Grappler или Tank, сближающийся внутри этой дистанции, получает бонус близости.", "Um Grappler ou Tank que se aproxima dentro deste alcance ganha o bônus de proximidade.", "Ένας Grappler ή Tank που πλησιάζει εντός αυτής της απόστασης παίρνει το μπόνους εγγύτητας.",
+        "Ein Grappler oder Tank, der sich in diesem Bereich nähert, erhält den Nahbonus.", "Un Grappler ou Tank qui approche à cette portée reçoit le bonus de proximité.", "Un Grappler ou Tank qui approche à cette portée reçoit le bonus de proximité.", "Grappler lub Tank zbliżający się na ten dystans dostaje premię za bliskość.", "Grappler чи Tank, що наближається в межах цієї дистанції, отримує бонус близькості.";
+    fcs_close_bonus: "Close bonus", "近距离加分", "近距離加分", "接近ボーナス", "근접 보너스",
+        "Bonificación de cercanía", "Бонус близости", "Bônus de proximidade", "Μπόνους εγγύτητας",
+        "Nahbonus", "Bonus de proximité", "Bonus de proximité", "Premia za bliskość", "Бонус близькості";
+    fcs_close_bonus_help: "Added to the score of a Grappler- or Tank-class closing inside the close range.", "加到近距离内逼近的要击级或战车级的分值上。", "加到近距離內逼近的要擊級或戰車級的分值上。", "接近距離内で迫る要撃級と戦車級の評価に加えます。", "근접 거리 안에서 다가오는 요격급과 전차급의 점수에 더합니다.",
+        "Se suma a la puntuación de un Grappler o Tank que se acerca dentro del alcance cercano.", "Добавляется к оценке Grappler или Tank, сближающегося в ближней зоне.", "Somado à pontuação de um Grappler ou Tank que se aproxima no alcance curto.", "Προστίθεται στον βαθμό ενός Grappler ή Tank που πλησιάζει στην κοντινή απόσταση.",
+        "Wird zur Wertung eines Grappler oder Tank im Nahbereich addiert.", "Ajouté au score d'un Grappler ou Tank qui approche à courte portée.", "Ajouté au score d'un Grappler ou Tank qui approche à courte portée.", "Dodawane do oceny Grapplera lub Tanka zbliżającego się na bliski zasięg.", "Додається до оцінки Grappler чи Tank, що наближається на ближню дистанцію.";
+    fcs_charge: "Charging Laser bonus", "照射中光线级加分", "照射中光線級加分", "照射中の光線級ボーナス", "조사 중 광선급 보너스",
+        "Bonificación por Laser cargando", "Бонус за заряжающийся Laser", "Bônus de Laser carregando", "Μπόνους φόρτισης Laser",
+        "Bonus für ladenden Laser", "Bonus Laser en charge", "Bonus Laser en charge", "Premia za ładujący Laser", "Бонус за Laser, що заряджається";
+    fcs_charge_help: "Added to the score of a Laser-class that is irradiating you.", "加到正在照射你的光线级的分值上。", "加到正在照射你的光線級的分值上。", "自機を照射している光線級の評価に加えます。", "자신을 조사 중인 광선급의 점수에 더합니다.",
+        "Se suma a la puntuación de un clase Laser que te está irradiando.", "Добавляется к оценке Laser, который вас облучает.", "Somado à pontuação de um classe Laser que está irradiando você.", "Προστίθεται στον βαθμό ενός κλάσης Laser που σας ακτινοβολεί.",
+        "Wird zur Wertung eines Lasers addiert, der dich bestrahlt.", "Ajouté au score d'un Laser qui vous irradie.", "Ajouté au score d'un Laser qui vous irradie.", "Dodawane do oceny Lasera, który cię naświetla.", "Додається до оцінки Laser, який вас опромінює.";
+    fcs_ahead: "Ahead bias", "前方偏重", "前方偏重", "前方優先", "전방 우선",
+        "Preferencia frontal", "Предпочтение целей впереди", "Preferência pela frente", "Προτίμηση εμπρός",
+        "Frontvorzug", "Préférence vers l'avant", "Préférence vers l'avant", "Preferencja przodu", "Перевага цілям попереду";
+    fcs_ahead_help: "At speed, a target ahead scores up to this share more and one behind this much less.", "高速时，前方目标的分值最多增加此比例，后方目标减少同样比例。", "高速時，前方目標的分值最多增加此比例，後方目標減少同樣比例。", "高速時、前方の目標は最大でこの割合だけ評価が上がり、後方は同じだけ下がります。", "고속일 때 전방 표적은 최대 이 비율만큼 점수가 오르고 후방 표적은 그만큼 내려갑니다.",
+        "A velocidad, un objetivo delante puntúa hasta esta parte más y uno detrás mucho menos.", "На скорости цель впереди получает до этой доли больше, а позади — настолько же меньше.", "Em velocidade, um alvo à frente pontua até esta parte a mais e um atrás, o mesmo a menos.", "Με ταχύτητα, ένας στόχος μπροστά βαθμολογείται έως τόσο περισσότερο και ένας πίσω τόσο λιγότερο.",
+        "Bei Tempo wertet ein Ziel voraus bis zu diesem Anteil höher und eines dahinter entsprechend niedriger.", "À vitesse élevée, une cible devant score jusqu'à cette part de plus et derrière d'autant moins.", "À vitesse élevée, une cible devant score jusqu'à cette part de plus et derrière d'autant moins.", "Przy prędkości cel z przodu dostaje do tyle więcej, a z tyłu o tyle mniej.", "На швидкості ціль попереду отримує до цієї частки більше, а позаду — настільки ж менше.";
+    fcs_ahead_from: "Bias starts at", "偏重起始速度", "偏重起始速度", "優先の開始速度", "우선 시작 속도",
+        "La preferencia empieza en", "Предпочтение с", "A preferência começa em", "Η προτίμηση αρχίζει στα",
+        "Vorzug beginnt bei", "La préférence commence à", "La préférence commence à", "Preferencja od", "Перевага з";
+    fcs_ahead_from_help: "The speed at which the ahead bias starts.", "开始偏重前方的速度。", "開始偏重前方的速度。", "前方優先が始まる速度です。", "전방 우선이 시작되는 속도입니다.",
+        "La velocidad a la que empieza la preferencia frontal.", "Скорость, с которой начинается предпочтение целей впереди.", "A velocidade em que a preferência pela frente começa.", "Η ταχύτητα στην οποία αρχίζει η προτίμηση εμπρός.",
+        "Das Tempo, ab dem der Frontvorzug beginnt.", "La vitesse à laquelle la préférence vers l'avant commence.", "La vitesse à laquelle la préférence vers l'avant commence.", "Prędkość, od której zaczyna się preferencja przodu.", "Швидкість, з якої починається перевага цілям попереду.";
+    fcs_ahead_full: "Bias full at", "偏重最大速度", "偏重最大速度", "優先が最大の速度", "우선 최대 속도",
+        "Preferencia plena en", "Полное предпочтение с", "Preferência plena em", "Πλήρης προτίμηση στα",
+        "Voller Vorzug bei", "Préférence complète à", "Préférence complète à", "Pełna preferencja od", "Повна перевага з";
+    fcs_ahead_full_help: "The speed at which the ahead bias is in full.", "前方偏重达到最大的速度。", "前方偏重達到最大的速度。", "前方優先が最大になる速度です。", "전방 우선이 최대가 되는 속도입니다.",
+        "La velocidad a la que la preferencia frontal es plena.", "Скорость, при которой предпочтение действует полностью.", "A velocidade em que a preferência pela frente é total.", "Η ταχύτητα στην οποία η προτίμηση εμπρός ισχύει πλήρως.",
+        "Das Tempo, bei dem der Frontvorzug voll wirkt.", "La vitesse à laquelle la préférence vers l'avant est complète.", "La vitesse à laquelle la préférence vers l'avant est complète.", "Prędkość, przy której preferencja przodu działa w pełni.", "Швидкість, за якої перевага діє повністю.";
+    add_mounts: "Add mounts to a machine…", "为机体添加安装点…", "為機體新增安裝點…", "機体にマウントを追加…", "기체에 마운트 추가…",
+        "Añadir monturas a una máquina…", "Добавить крепления машине…", "Adicionar suportes a uma máquina…", "Προσθήκη βάσεων σε μηχάνημα…",
+        "Halterungen zu einer Maschine hinzufügen…", "Ajouter des attaches à une machine…", "Ajouter des attaches à une machine…", "Dodaj mocowania do maszyny…", "Додати кріплення машині…";
+    body_skeleton_unreadable: "the kit's F-4 skeleton could not be read", "无法读取工具包中的 F-4 骨架", "無法讀取工具包中的 F-4 骨架", "キットの F-4 の骨格を読み込めませんでした", "키트의 F-4 골격을 읽을 수 없습니다",
+        "no se pudo leer el esqueleto del F-4 del kit", "не удалось прочитать скелет F-4 из набора", "não foi possível ler o esqueleto do F-4 do kit", "δεν ήταν δυνατή η ανάγνωση του σκελετού του F-4 από το kit",
+        "das F-4-Skelett des Kits konnte nicht gelesen werden", "impossible de lire le squelette du F-4 du kit", "impossible de lire le squelette du F-4 du kit", "nie udało się odczytać szkieletu F-4 z zestawu", "не вдалося прочитати скелет F-4 з набору";
+    drag_card: "Drag", "阻力", "阻力", "抗力", "항력",
+        "Resistencia", "Сопротивление", "Arrasto", "Οπισθέλκουσα",
+        "Luftwiderstand", "Traînée", "Traînée", "Opór", "Опір";
+    same_sides: "Same both sides", "左右相同", "左右相同", "左右同じ", "좌우 동일",
+        "Igual en ambos lados", "Одинаково с обеих сторон", "Igual dos dois lados", "Ίδιες και στις δύο πλευρές",
+        "Beide Seiten gleich", "Identique des deux côtés", "Identique des deux côtés", "Tak samo po obu stronach", "Однаково з обох боків";
+    separate_sides: "Separate", "分别设置", "分別設定", "左右別々", "좌우 개별",
+        "Separados", "Раздельно", "Separados", "Ξεχωριστές",
+        "Getrennt", "Séparés", "Séparés", "Osobno", "Окремо";
+    armour_torso: "Torso", "躯干", "軀幹", "胴体", "동체",
+        "Torso", "Торс", "Torso", "Κορμός",
+        "Torso", "Torse", "Torse", "Tułów", "Торс";
+    armour_head: "Head", "头部", "頭部", "頭部", "머리",
+        "Cabeza", "Голова", "Cabeça", "Κεφάλι",
+        "Kopf", "Tête", "Tête", "Głowa", "Голова";
+    armour_back: "Back plate", "背部装甲板", "背部裝甲板", "背部装甲板", "후면 장갑판",
+        "Placa trasera", "Задняя плита", "Placa das costas", "Πίσω πλάκα",
+        "Rückenplatte", "Plaque dorsale", "Plaque dorsale", "Płyta grzbietowa", "Задня плита";
+    armour_arms: "Arms", "双臂", "雙臂", "両腕", "양팔",
+        "Brazos", "Руки", "Braços", "Βραχίονες",
+        "Arme", "Bras", "Bras", "Ramiona", "Руки";
+    armour_l_arm: "Left arm", "左臂", "左臂", "左腕", "왼팔",
+        "Brazo izquierdo", "Левая рука", "Braço esquerdo", "Αριστερός βραχίονας",
+        "Linker Arm", "Bras gauche", "Bras gauche", "Lewe ramię", "Ліва рука";
+    armour_r_arm: "Right arm", "右臂", "右臂", "右腕", "오른팔",
+        "Brazo derecho", "Правая рука", "Braço direito", "Δεξιός βραχίονας",
+        "Rechter Arm", "Bras droit", "Bras droit", "Prawe ramię", "Права рука";
+    armour_legs: "Legs", "双腿", "雙腿", "両脚", "양다리",
+        "Patas", "Ноги", "Pernas", "Πόδια",
+        "Beine", "Pattes", "Pattes", "Nogi", "Ноги";
+    armour_l_leg: "Left leg", "左腿", "左腿", "左脚", "왼다리",
+        "Pierna izquierda", "Левая нога", "Perna esquerda", "Αριστερό πόδι",
+        "Linkes Bein", "Jambe gauche", "Jambe gauche", "Lewa noga", "Ліва нога";
+    armour_r_leg: "Right leg", "右腿", "右腿", "右脚", "오른다리",
+        "Pierna derecha", "Правая нога", "Perna direita", "Δεξί πόδι",
+        "Rechtes Bein", "Jambe droite", "Jambe droite", "Prawa noga", "Права нога";
+    armour_jumps: "Jump units", "跳跃单元", "跳躍單元", "跳躍ユニット", "도약 유닛",
+        "Unidades de salto", "Прыжковые блоки", "Unidades de salto", "Μονάδες άλματος",
+        "Sprungeinheiten", "Unités de saut", "Unités de saut", "Zespoły skokowe", "Стрибкові блоки";
+    armour_l_jump: "Left jump unit", "左跳跃单元", "左跳躍單元", "左跳躍ユニット", "왼쪽 도약 유닛",
+        "Unidad de salto izquierda", "Левый прыжковый блок", "Unidade de salto esquerda", "Αριστερή μονάδα άλματος",
+        "Linke Sprungeinheit", "Unité de saut gauche", "Unité de saut gauche", "Lewy zespół skokowy", "Лівий стрибковий блок";
+    armour_r_jump: "Right jump unit", "右跳跃单元", "右跳躍單元", "右跳躍ユニット", "오른쪽 도약 유닛",
+        "Unidad de salto derecha", "Правый прыжковый блок", "Unidade de salto direita", "Δεξιά μονάδα άλματος",
+        "Rechte Sprungeinheit", "Unité de saut droite", "Unité de saut droite", "Prawy zespół skokowy", "Правий стрибковий блок";
+    armour_pintles: "Pylon mounts", "挂架基座", "掛架基座", "パイロン基部", "파일런 마운트",
+        "Monturas de pilón", "Крепления пилонов", "Suportes de pilone", "Βάσεις πυλώνων",
+        "Pylonhalterungen", "Attaches de pylône", "Attaches de pylône", "Mocowania pylonów", "Кріплення пілонів";
+    armour_l_pintle: "Left pylon mount", "左挂架基座", "左掛架基座", "左パイロン基部", "왼쪽 파일런 마운트",
+        "Montura de pilón izquierda", "Левое крепление пилона", "Suporte de pilone esquerdo", "Αριστερή βάση πυλώνα",
+        "Linke Pylonhalterung", "Attache de pylône gauche", "Attache de pylône gauche", "Lewe mocowanie pylonu", "Ліве кріплення пілона";
+    armour_r_pintle: "Right pylon mount", "右挂架基座", "右掛架基座", "右パイロン基部", "오른쪽 파일런 마운트",
+        "Montura de pilón derecha", "Правое крепление пилона", "Suporte de pilone direito", "Δεξιά βάση πυλώνα",
+        "Rechte Pylonhalterung", "Attache de pylône droite", "Attache de pylône droite", "Prawe mocowanie pylonu", "Праве кріплення пілона";
+    move_on_foot: "On foot", "步行", "步行", "歩行", "보행",
+        "A pie", "Пешком", "A pé", "Πεζή",
+        "Zu Fuß", "À pied", "À pied", "Pieszo", "Пішки";
+    move_skim: "Skim", "贴地滑行", "貼地滑行", "地表滑走", "지면 활주",
+        "Rasante", "Скольжение", "Deslize", "Ολίσθηση",
+        "Gleiten", "Glisse", "Glisse", "Ślizg", "Ковзання";
+    move_jump_mode: "Jump mode", "跳跃模式", "跳躍模式", "ジャンプモード", "점프 모드",
+        "Modo salto", "Режим прыжка", "Modo salto", "Λειτουργία άλματος",
+        "Sprungmodus", "Mode saut", "Mode saut", "Tryb skoku", "Режим стрибка";
+    move_noe: "NOE", "NOE", "NOE", "NOE", "NOE",
+        "NOE", "NOE", "NOE", "NOE",
+        "NOE", "NOE", "NOE", "NOE", "NOE";
+    move_dash_heat: "Dash and heat", "冲刺与热量", "衝刺與熱量", "ダッシュと熱", "대시와 열",
+        "Dash y calor", "Рывок и нагрев", "Dash e calor", "Dash και θερμότητα",
+        "Dash und Hitze", "Dash et chaleur", "Dash et chaleur", "Zryw i ciepło", "Ривок і нагрів";
+    walk_speed: "Walk speed", "步行速度", "步行速度", "歩行速度", "걷기 속도",
+        "Velocidad al caminar", "Скорость ходьбы", "Velocidade de caminhada", "Ταχύτητα βάδισης",
+        "Gehtempo", "Vitesse de marche", "Vitesse de marche", "Prędkość chodu", "Швидкість ходьби";
+    run_speed: "Run speed", "奔跑速度", "奔跑速度", "走行速度", "달리기 속도",
+        "Velocidad al correr", "Скорость бега", "Velocidade de corrida", "Ταχύτητα τρεξίματος",
+        "Lauftempo", "Vitesse de course", "Vitesse de course", "Prędkość biegu", "Швидкість бігу";
+    ground_accel: "Acceleration", "加速", "加速", "加速", "가속",
+        "Aceleración", "Ускорение", "Aceleração", "Επιτάχυνση",
+        "Beschleunigung", "Accélération", "Accélération", "Przyspieszenie", "Прискорення";
+    turn: "Turn", "转向", "轉向", "旋回", "선회",
+        "Giro", "Поворот", "Giro", "Στροφή",
+        "Drehung", "Rotation", "Rotation", "Skręt", "Поворот";
+    jump: "Jump", "跳跃", "跳躍", "ジャンプ", "점프",
+        "Salto", "Прыжок", "Pulo", "Άλμα",
+        "Sprung", "Saut", "Saut", "Skok", "Стрибок";
+    hop: "Sidestep hop", "侧向跳步", "側向跳步", "サイドステップ", "사이드스텝",
+        "Salto lateral", "Боковой подскок", "Pulo lateral", "Πλάγιο πήδημα",
+        "Seitsprung", "Bond latéral", "Bond latéral", "Uskok w bok", "Боковий відскік";
+    skim_speed: "Skim speed", "滑行速度", "滑行速度", "滑走速度", "활주 속도",
+        "Velocidad rasante", "Скорость скольжения", "Velocidade de deslize", "Ταχύτητα ολίσθησης",
+        "Gleittempo", "Vitesse de glisse", "Vitesse de glisse", "Prędkość ślizgu", "Швидкість ковзання";
+    skim_accel: "Skim acceleration", "滑行加速", "滑行加速", "滑走加速", "활주 가속",
+        "Aceleración rasante", "Ускорение скольжения", "Aceleração de deslize", "Επιτάχυνση ολίσθησης",
+        "Gleitbeschleunigung", "Accélération de glisse", "Accélération de glisse", "Przyspieszenie ślizgu", "Прискорення ковзання";
+    hover_speed: "Speed", "速度", "速度", "速度", "속도",
+        "Velocidad", "Скорость", "Velocidade", "Ταχύτητα",
+        "Tempo", "Vitesse", "Vitesse", "Prędkość", "Швидкість";
+    hover_top: "Speed with Shift", "按住 Shift 速度", "按住 Shift 速度", "Shift時の速度", "Shift 속도",
+        "Velocidad con Shift", "Скорость с Shift", "Velocidade com Shift", "Ταχύτητα με Shift",
+        "Tempo mit Shift", "Vitesse avec Shift", "Vitesse avec Shift", "Prędkość z Shift", "Швидкість із Shift";
+    hover_accel: "Acceleration", "加速", "加速", "加速", "가속",
+        "Aceleración", "Ускорение", "Aceleração", "Επιτάχυνση",
+        "Beschleunigung", "Accélération", "Accélération", "Przyspieszenie", "Прискорення";
+    hover_boost: "Shift push", "Shift 推力", "Shift 推力", "Shiftの推力", "Shift 추진력",
+        "Empuje con Shift", "Тяга Shift", "Impulso do Shift", "Ώθηση Shift",
+        "Shift-Schub", "Poussée Shift", "Poussée Shift", "Pchnięcie Shift", "Поштовх Shift";
+    hover_brake: "Brake", "制动", "制動", "ブレーキ", "제동",
+        "Freno", "Тормоз", "Freio", "Φρένο",
+        "Bremse", "Frein", "Frein", "Hamulec", "Гальмо";
+    climb: "Climb", "爬升", "爬升", "上昇", "상승",
+        "Ascenso", "Набор высоты", "Subida", "Άνοδος",
+        "Steigen", "Montée", "Montée", "Wznoszenie", "Набір висоти";
+    jink: "Jet jink", "喷射急闪", "噴射急閃", "噴射回避", "분사 회피",
+        "Quiebro con jets", "Реактивный рывок в сторону", "Guinada a jato", "Ελιγμός με προωθητές",
+        "Jet-Haken", "Crochet au réacteur", "Crochet au réacteur", "Odskok na silnikach", "Реактивний ривок убік";
+    noe_speed: "Top speed", "最高速度", "最高速度", "最高速度", "최고 속도",
+        "Velocidad máxima", "Максимальная скорость", "Velocidade máxima", "Μέγιστη ταχύτητα",
+        "Höchstgeschwindigkeit", "Vitesse maximale", "Vitesse maximale", "Prędkość maksymalna", "Максимальна швидкість";
+    noe_accel: "Thrust", "推力", "推力", "推力", "추력",
+        "Empuje", "Тяга", "Empuxo", "Ώση",
+        "Schub", "Poussée", "Poussée", "Ciąg", "Тяга";
+    noe_turn: "Turn", "转向", "轉向", "旋回", "선회",
+        "Giro", "Поворот", "Giro", "Στροφή",
+        "Drehung", "Rotation", "Rotation", "Skręt", "Поворот";
+    noe_carve: "Path follows nose", "航迹跟随机首", "航跡跟隨機首", "機首への追従", "기수 추종",
+        "La trayectoria sigue al morro", "Траектория следует за носом", "A trajetória segue o nariz", "Η πορεία ακολουθεί τη μύτη",
+        "Flugbahn folgt der Nase", "La trajectoire suit le nez", "La trajectoire suit le nez", "Tor podąża za nosem", "Траєкторія йде за носом";
+    noe_strafe: "Strafe", "横移", "橫移", "横移動", "좌우 이동",
+        "Desplazamiento lateral", "Стрейф", "Deslocamento lateral", "Πλάγια κίνηση",
+        "Seitwärtsbewegung", "Déplacement latéral", "Déplacement latéral", "Ruch boczny", "Стрейф";
+    noe_brake: "Brake", "制动", "制動", "ブレーキ", "제동",
+        "Freno", "Тормоз", "Freio", "Φρένο",
+        "Bremse", "Frein", "Frein", "Hamulec", "Гальмо";
+    roll_rate: "Roll", "滚转", "滾轉", "ロール", "롤",
+        "Alabeo", "Крен", "Rolagem", "Περιστροφή",
+        "Rollen", "Roulis", "Roulis", "Przechył", "Крен";
+    dash: "Dash reach", "冲刺距离", "衝刺距離", "ダッシュ距離", "대시 거리",
+        "Alcance del dash", "Дальность рывка", "Alcance do dash", "Εμβέλεια dash",
+        "Dash-Reichweite", "Portée du dash", "Portée du dash", "Zasięg zrywu", "Дальність ривка";
+    dash_heat: "Dash heat", "冲刺热量", "衝刺熱量", "ダッシュの発熱", "대시 발열",
+        "Calor del dash", "Нагрев от рывка", "Calor do dash", "Θερμότητα dash",
+        "Dash-Hitze", "Chaleur du dash", "Chaleur du dash", "Ciepło zrywu", "Нагрів від ривка";
+    burn: "Propellant use", "推进剂消耗", "推進劑消耗", "推進剤消費", "추진제 소모",
+        "Consumo de propelente", "Расход топлива", "Consumo de propelente", "Κατανάλωση καυσίμου",
+        "Treibstoffverbrauch", "Consommation de propergol", "Consommation de propergol", "Zużycie paliwa", "Витрата палива";
+    heat: "Boost heating", "加力升温", "加力升溫", "ブーストの加熱", "부스트 가열",
+        "Calentamiento del boost", "Нагрев от ускорителя", "Aquecimento do boost", "Θέρμανση boost",
+        "Boost-Erhitzung", "Échauffement du boost", "Échauffement du boost", "Nagrzewanie dopalacza", "Нагрів від прискорювача";
+    cool: "Cooling", "冷却", "冷卻", "冷却", "냉각",
+        "Refrigeración", "Охлаждение", "Resfriamento", "Ψύξη",
+        "Kühlung", "Refroidissement", "Refroidissement", "Chłodzenie", "Охолодження";
+    drag_fwd: "Drag, nose first", "机首向前阻力", "機首向前阻力", "前進時の抗力", "전진 항력",
+        "Resistencia, de morro", "Сопротивление носом вперёд", "Arrasto, de nariz", "Οπισθέλκουσα, με τη μύτη",
+        "Widerstand, Nase voran", "Traînée, nez en avant", "Traînée, nez en avant", "Opór, nosem do przodu", "Опір носом уперед";
+    drag_side: "Drag, sideways slide", "侧滑阻力", "側滑阻力", "横滑りの抗力", "옆미끄럼 항력",
+        "Resistencia, deslizando de lado", "Сопротивление при боковом скольжении", "Arrasto, derrapando de lado", "Οπισθέλκουσα, πλάγια ολίσθηση",
+        "Widerstand, seitliches Rutschen", "Traînée, glissade latérale", "Traînée, glissade latérale", "Opór, ślizg bokiem", "Опір при боковому ковзанні";
+    drag_trial_note: "Drag works only with AIR DRAG (TRIAL) on in the game.", "阻力仅在游戏中开启 AIR DRAG (TRIAL) 时生效。", "阻力僅在遊戲中開啟 AIR DRAG (TRIAL) 時生效。", "抗力はゲームで AIR DRAG (TRIAL) をオンにしたときだけ働きます。", "항력은 게임에서 AIR DRAG (TRIAL)을 켰을 때만 적용됩니다.",
+        "La resistencia solo funciona con AIR DRAG (TRIAL) activado en el juego.", "Сопротивление действует только при включённом в игре AIR DRAG (TRIAL).", "O arrasto só funciona com AIR DRAG (TRIAL) ligado no jogo.", "Η οπισθέλκουσα λειτουργεί μόνο με το AIR DRAG (TRIAL) ενεργό στο παιχνίδι.",
+        "Luftwiderstand wirkt nur mit aktiviertem AIR DRAG (TRIAL) im Spiel.", "La traînée n'agit qu'avec AIR DRAG (TRIAL) activé dans le jeu.", "La traînée n'agit qu'avec AIR DRAG (TRIAL) activé dans le jeu.", "Opór działa tylko z włączonym w grze AIR DRAG (TRIAL).", "Опір діє лише з увімкненим у грі AIR DRAG (TRIAL).";
+    rack_drag_note: "The game doesn't count a rack's drag yet.", "游戏目前尚未计算挂架的阻力。", "遊戲目前尚未計算掛架的阻力。", "ゲームはラックの空気抵抗をまだ計算しません。", "게임은 아직 랙의 공기 저항을 계산하지 않습니다.",
+        "El juego aún no cuenta la resistencia de un contenedor.", "Игра пока не учитывает сопротивление пусковой.", "O jogo ainda não conta o arrasto de um lançador.", "Το παιχνίδι δεν υπολογίζει ακόμη την οπισθέλκουσα μιας βάσης.",
+        "Den Luftwiderstand eines Gestells berücksichtigt das Spiel noch nicht.", "Le jeu ne compte pas encore la traînée d'un rack.", "Le jeu ne compte pas encore la traînée d'un rack.", "Gra nie liczy jeszcze oporu zasobnika.", "Гра поки не враховує опір пускової.";
+    no_kit_drag: "The kit has no file for this machine, so the game's own drag for it is unknown.", "工具包中没有此机体的文件，因此无法得知游戏为它设定的阻力。", "工具包中沒有此機體的檔案，因此無法得知遊戲為它設定的阻力。", "キットにこの機体のファイルがないため、ゲーム側の抗力は不明です。", "키트에 이 기체의 파일이 없어 게임의 항력 값은 알 수 없습니다.",
+        "El kit no tiene archivo para esta máquina, así que se desconoce la resistencia que le da el juego.", "В наборе нет файла для этой машины, поэтому её сопротивление в игре неизвестно.", "O kit não tem arquivo para esta máquina, então o arrasto dela no jogo é desconhecido.", "Το kit δεν έχει αρχείο για αυτό το μηχάνημα, οπότε η οπισθέλκουσα του παιχνιδιού είναι άγνωστη.",
+        "Das Kit hat keine Datei für diese Maschine, ihr Luftwiderstand im Spiel ist daher unbekannt.", "Le kit n'a pas de fichier pour cette machine, sa traînée dans le jeu est donc inconnue.", "Le kit n'a pas de fichier pour cette machine, sa traînée dans le jeu est donc inconnue.", "Zestaw nie ma pliku dla tej maszyny, więc jej opór w grze jest nieznany.", "У наборі немає файлу для цієї машини, тому її опір у грі невідомий.";
+    players_only: "Only players' machines use these values. AI wingmen keep the standard ones.", "只有玩家的机体使用这些数值。AI 僚机保持标准值。", "只有玩家的機體使用這些數值。AI 僚機維持標準值。", "これらの値を使うのはプレイヤーの機体だけです。AI僚機は標準値のままです。", "이 값은 플레이어의 기체에만 적용됩니다. AI 윙맨은 표준값을 유지합니다.",
+        "Solo las máquinas de los jugadores usan estos valores. Los compañeros de IA mantienen los normales.", "Эти значения используют только машины игроков. Ведомые под управлением ИИ сохраняют стандартные.", "Só as máquinas dos jogadores usam estes valores. Os alas da IA mantêm os padrões.", "Μόνο τα μηχανήματα των παικτών χρησιμοποιούν αυτές τις τιμές. Οι συμπτεριτές της AI κρατούν τις τυπικές.",
+        "Nur Spielermaschinen nutzen diese Werte. KI-Flügelmänner behalten die normalen.", "Seules les machines des joueurs utilisent ces valeurs. Les ailiers IA gardent les valeurs standard.", "Seules les machines des joueurs utilisent ces valeurs. Les ailiers IA gardent les valeurs standard.", "Tych wartości używają tylko maszyny graczy. Skrzydłowi SI zachowują standardowe.", "Ці значення використовують лише машини гравців. Ведені під керуванням ШІ зберігають стандартні.";
+    add_machines: "Machines", "机体", "機體", "機体", "기체",
+        "Máquinas", "Машины", "Máquinas", "Μηχανήματα",
+        "Maschinen", "Machines", "Machines", "Maszyny", "Машини";
 }
 
 filled! {
+    built_on(machine: &str): "Built on the {machine}", "基于 {machine}", "基於 {machine}", "ベース機体：{machine}", "기반 기체: {machine}",
+        "Basada en {machine}", "Построена на {machine}", "Baseada em {machine}", "Βασισμένο στο {machine}",
+        "Basiert auf {machine}", "Basée sur {machine}", "Basée sur {machine}", "Zbudowana na {machine}", "Побудована на {machine}";
+    inherited_value(value: &str): "inherited {value}", "继承：{value}", "繼承：{value}", "継承：{value}", "상속: {value}",
+        "heredado {value}", "унаследовано: {value}", "herdado {value}", "κληρονομημένο {value}",
+        "geerbt {value}", "hérité {value}", "hérité {value}", "dziedziczone {value}", "успадковано: {value}";
+    old_custom_tsf(version: &str, since: &str): "The game is {version}. These settings need {since} or newer.", "当前游戏为 {version}。这些设置需要 {since} 或更新版本。", "目前遊戲為 {version}。這些設定需要 {since} 或更新版本。", "ゲームは {version} です。これらの設定には {since} 以降が必要です。", "게임은 {version}입니다. 이 설정에는 {since} 이상이 필요합니다.",
+        "El juego es {version}. Estos ajustes necesitan {since} o superior.", "Версия игры {version}. Этим настройкам нужна {since} или новее.", "O jogo é {version}. Estas configurações precisam de {since} ou mais novo.", "Το παιχνίδι είναι {version}. Αυτές οι ρυθμίσεις χρειάζονται {since} ή νεότερο.",
+        "Das Spiel ist {version}. Diese Einstellungen brauchen {since} oder neuer.", "Le jeu est en {version}. Ces réglages nécessitent {since} ou plus récent.", "Le jeu est en {version}. Ces réglages nécessitent {since} ou plus récent.", "Gra ma wersję {version}. Te ustawienia wymagają {since} lub nowszej.", "Версія гри {version}. Цим налаштуванням потрібна {since} або новіша.";
+    old_nozzle_shape(version: &str, since: &str): "The game is {version}. Roll, width and thickness need {since} or newer.", "当前游戏为 {version}。翻滚、宽度和厚度需要 {since} 或更新版本。", "目前遊戲為 {version}。翻滾、寬度和厚度需要 {since} 或更新版本。", "ゲームは {version} です。ロール、幅、厚みには {since} 以降が必要です。", "게임은 {version}입니다. 롤, 너비, 두께에는 {since} 이상이 필요합니다.",
+        "El juego es {version}. Alabeo, ancho y grosor necesitan {since} o superior.", "Версия игры {version}. Крену, ширине и толщине нужна {since} или новее.", "O jogo é {version}. Rolagem, largura e espessura precisam de {since} ou mais novo.", "Το παιχνίδι είναι {version}. Η περιστροφή, το πλάτος και το πάχος χρειάζονται {since} ή νεότερο.",
+        "Das Spiel ist {version}. Rollen, Breite und Dicke brauchen {since} oder neuer.", "Le jeu est en {version}. Roulis, largeur et épaisseur nécessitent {since} ou plus récent.", "Le jeu est en {version}. Roulis, largeur et épaisseur nécessitent {since} ou plus récent.", "Gra ma wersję {version}. Przechył, szerokość i grubość wymagają {since} lub nowszej.", "Версія гри {version}. Крену, ширині й товщині потрібна {since} або новіша.";
+    needs_version(since: &str): "Needs game {since} or newer.", "需要游戏 {since} 或更新版本。", "需要遊戲 {since} 或更新版本。", "ゲーム {since} 以降が必要です。", "게임 {since} 이상이 필요합니다.",
+        "Necesita el juego {since} o superior.", "Нужна игра {since} или новее.", "Precisa do jogo {since} ou mais novo.", "Χρειάζεται παιχνίδι {since} ή νεότερο.",
+        "Benötigt Spiel {since} oder neuer.", "Nécessite le jeu {since} ou plus récent.", "Nécessite le jeu {since} ou plus récent.", "Wymaga gry {since} lub nowszej.", "Потрібна гра {since} або новіша.";
+    scripts_on(n: usize): "{n} on", "已开启 {n} 个", "已開啟 {n} 個", "{n} 件オン", "{n}개 켜짐",
+        "{n} activados", "Включено: {n}", "{n} ativados", "{n} ενεργά",
+        "{n} an", "{n} activés", "{n} activés", "Włączone: {n}", "Увімкнено: {n}";
+    script_dialog_title(name: &str): "Let {name} run code?", "允许 {name} 运行代码吗？", "要允許 {name} 執行程式碼嗎？", "{name} にコードの実行を許可しますか？", "{name}의 코드 실행을 허용할까요?",
+        "¿Permitir que {name} ejecute código?", "Разрешить {name} выполнять код?", "Permitir que {name} execute código?", "Να επιτραπεί στο {name} να εκτελεί κώδικα;",
+        "{name} Code ausführen lassen?", "Laisser {name} exécuter du code ?", "Laisser {name} exécuter du code?", "Pozwolić {name} uruchamiać kod?", "Дозволити {name} виконувати код?";
     tab_user_files(on: usize, n: usize): "User files ({on}/{n})", "用户文件 ({on}/{n})", "使用者檔案 ({on}/{n})", "ユーザーファイル ({on}/{n})", "사용자 파일 ({on}/{n})",
         "Archivos de usuario ({on}/{n})", "Файлы пользователя ({on}/{n})", "Arquivos do usuário ({on}/{n})", "Αρχεία χρήστη ({on}/{n})",
         "Benutzerdateien ({on}/{n})", "Fichiers perso ({on}/{n})", "Fichiers perso ({on}/{n})", "Pliki użytkownika ({on}/{n})", "Файли користувача ({on}/{n})";
+    mp_must_match(n: usize): "Mods that must match the other players: {n}", "需要与其他玩家一致的模组：{n}", "需要與其他玩家一致的模組：{n}", "他のプレイヤーと一致が必要なMOD: {n}", "다른 플레이어와 일치해야 하는 모드: {n}",
+        "Mods que deben coincidir con los demás jugadores: {n}", "Модов, которые должны совпадать у игроков: {n}", "Mods que precisam coincidir com os outros jogadores: {n}", "Mod που πρέπει να ταιριάζουν με τους άλλους παίκτες: {n}",
+        "Mods, die mit den anderen Spielern übereinstimmen müssen: {n}", "Mods qui doivent correspondre aux autres joueurs : {n}", "Mods qui doivent correspondre aux autres joueurs : {n}", "Mody, które muszą się zgadzać z innymi graczami: {n}", "Модів, що мають збігатися з іншими гравцями: {n}";
+    mp_differences(n: usize): "Differences from the pasted list: {n}", "与粘贴列表的差异：{n}", "與貼上清單的差異：{n}", "貼り付けたリストとの違い: {n}", "붙여넣은 목록과의 차이: {n}",
+        "Diferencias con la lista pegada: {n}", "Отличий от вставленного списка: {n}", "Diferenças em relação à lista colada: {n}", "Διαφορές από την επικολλημένη λίστα: {n}",
+        "Unterschiede zur eingefügten Liste: {n}", "Différences avec la liste collée : {n}", "Différences avec la liste collée : {n}", "Różnice względem wklejonej listy: {n}", "Відмінностей від вставленого списку: {n}";
+    mp_and_more(first: &str, n: usize): "{first}, +{n} more", "{first}，另有 {n} 个", "{first}，另有 {n} 個", "{first} ほか {n} 件", "{first} 외 {n}개",
+        "{first}, +{n} más", "{first}, ещё +{n}", "{first}, +{n} mais", "{first}, +{n} ακόμη",
+        "{first}, +{n} weitere", "{first}, +{n} autres", "{first}, +{n} autres", "{first}, +{n} więcej", "{first}, ще +{n}";
+    mp_only_yours_group(n: usize): "Only on your PC ({n})", "仅影响自己（{n}）", "僅影響自己（{n}）", "自分だけに反映（{n}）", "나에게만 적용 ({n})",
+        "Solo en tu PC ({n})", "Только на вашем ПК ({n})", "Só no seu PC ({n})", "Μόνο στον υπολογιστή σας ({n})",
+        "Nur auf deinem PC ({n})", "Uniquement sur votre PC ({n})", "Uniquement sur votre PC ({n})", "Tylko na twoim PC ({n})", "Лише на вашому ПК ({n})";
+    mp_off_group(n: usize): "Off ({n})", "已关闭（{n}）", "已關閉（{n}）", "オフ（{n}）", "꺼짐 ({n})",
+        "Desactivados ({n})", "Выключены ({n})", "Desativados ({n})", "Ανενεργά ({n})",
+        "Aus ({n})", "Désactivés ({n})", "Désactivés ({n})", "Wyłączone ({n})", "Вимкнені ({n})";
+    mp_get_version(version: &str): "get {version}", "获取 {version}", "取得 {version}", "{version} を入手", "{version} 받기",
+        "consigue la {version}", "получите {version}", "pegue a {version}", "αποκτήστε την {version}",
+        "{version} besorgen", "obtenez la {version}", "obtenez la {version}", "zdobądź {version}", "отримайте {version}";
+    mp_wrong_game(name: &str, made: &str): "{name} was made for game {made}. The game will skip it.", "{name} 是为游戏 {made} 制作的，游戏会跳过它。", "{name} 是為遊戲 {made} 製作的，遊戲會略過它。", "{name} はゲーム {made} 向けです。ゲームは読み込みません。", "{name}은(는) 게임 {made}용입니다. 게임이 건너뜁니다.",
+        "{name} se hizo para el juego {made}. El juego lo omitirá.", "{name} сделан для игры {made}. Игра его пропустит.", "{name} foi feito para o jogo {made}. O jogo vai ignorá-lo.", "Το {name} φτιάχτηκε για το παιχνίδι {made}. Το παιχνίδι θα το παραλείψει.",
+        "{name} wurde für Spiel {made} erstellt. Das Spiel überspringt ihn.", "{name} a été créé pour le jeu {made}. Le jeu l'ignorera.", "{name} a été créé pour le jeu {made}. Le jeu l'ignorera.", "{name} powstał dla gry {made}. Gra go pominie.", "{name} створено для гри {made}. Гра його пропустить.";
+    mp_missing_need(name: &str, needs: &str): "{name} needs {needs}, which will not load. The game will skip it.", "{name} 需要 {needs}，但它不会加载。游戏会跳过该模组。", "{name} 需要 {needs}，但它不會載入。遊戲會略過該模組。", "{name} に必要な {needs} が読み込まれないため、ゲームはスキップします。", "{name}에 필요한 {needs}이(가) 로드되지 않아 게임이 건너뜁니다.",
+        "{name} necesita {needs}, que no se cargará. El juego lo omitirá.", "{name} требует {needs}, который не загрузится. Игра его пропустит.", "{name} precisa de {needs}, que não vai carregar. O jogo vai ignorá-lo.", "Το {name} χρειάζεται το {needs}, που δεν θα φορτώσει. Το παιχνίδι θα το παραλείψει.",
+        "{name} benötigt {needs}, das nicht geladen wird. Das Spiel überspringt ihn.", "{name} a besoin de {needs}, qui ne se chargera pas. Le jeu l'ignorera.", "{name} a besoin de {needs}, qui ne se chargera pas. Le jeu l'ignorera.", "{name} wymaga {needs}, który się nie wczyta. Gra go pominie.", "{name} потребує {needs}, який не завантажиться. Гра його пропустить.";
+    mp_duplicate(id: &str): "Two mods in your mods folder have the id {id}. Only one of them is used.", "模组文件夹中有两个 id 为 {id} 的模组，只会使用其中一个。", "模組資料夾中有兩個 id 為 {id} 的模組，只會使用其中一個。", "MODフォルダーに id {id} のMODが2つあります。使われるのは片方だけです。", "모드 폴더에 id가 {id}인 모드가 두 개 있습니다. 하나만 사용됩니다.",
+        "Dos mods de tu carpeta de mods tienen el id {id}. Solo se usa uno.", "У двух модов в вашей папке модов id {id}. Используется только один.", "Dois mods na sua pasta de mods têm o id {id}. Só um é usado.", "Δύο mod στον φάκελο mod σας έχουν το id {id}. Χρησιμοποιείται μόνο το ένα.",
+        "Zwei Mods in deinem Mod-Ordner haben die ID {id}. Nur einer wird verwendet.", "Deux mods de votre dossier ont l'id {id}. Un seul est utilisé.", "Deux mods de votre dossier ont l'id {id}. Un seul est utilisé.", "Dwa mody w twoim folderze modów mają id {id}. Używany jest tylko jeden.", "Два моди у вашій теці модів мають id {id}. Використовується лише один.";
+    mp_not_ticked(name: &str): "{name} is not ticked in the game's MODS menu. Tick it there and restart the game.", "{name} 未在游戏的 MODS 菜单中勾选。请勾选后重启游戏。", "{name} 未在遊戲的 MODS 選單中勾選。請勾選後重新啟動遊戲。", "{name} はゲームのMODSメニューでチェックされていません。チェックして再起動してください。", "{name}이(가) 게임의 MODS 메뉴에서 체크되어 있지 않습니다. 체크하고 게임을 다시 시작하세요.",
+        "{name} no está marcado en el menú MODS del juego. Márcalo ahí y reinicia el juego.", "{name} не отмечен в меню MODS в игре. Отметьте его там и перезапустите игру.", "{name} não está marcado no menu MODS do jogo. Marque-o lá e reinicie o jogo.", "Το {name} δεν είναι επιλεγμένο στο μενού MODS του παιχνιδιού. Επιλέξτε το εκεί και κάντε επανεκκίνηση.",
+        "{name} ist im MODS-Menü des Spiels nicht angehakt. Hake ihn dort an und starte das Spiel neu.", "{name} n'est pas coché dans le menu MODS du jeu. Cochez-le et redémarrez le jeu.", "{name} n'est pas coché dans le menu MODS du jeu. Cochez-le et redémarrez le jeu.", "{name} nie jest zaznaczony w menu MODS w grze. Zaznacz go tam i uruchom grę ponownie.", "{name} не позначено в меню MODS у грі. Позначте його там і перезапустіть гру.";
+    mp_added_by_hand(name: &str): "{name} is in the game's mods folder but was not added through the manager, so it is not compared. Drop it onto the manager to include it.", "{name} 在游戏的 mods 文件夹中，但不是通过管理器添加的，因此不参与比较。把它拖到管理器上即可纳入。", "{name} 在遊戲的 mods 資料夾中，但不是透過管理員新增的，因此不參與比較。把它拖到管理員上即可納入。", "{name} はゲームの mods フォルダーにありますが、マネージャーで追加していないため比較されません。マネージャーにドロップすると含まれます。", "{name}은(는) 게임의 mods 폴더에 있지만 관리자로 추가하지 않아 비교되지 않습니다. 관리자에 끌어 놓으면 포함됩니다.",
+        "{name} está en la carpeta de mods del juego pero no se añadió con el gestor, así que no se compara. Suéltalo en el gestor para incluirlo.", "{name} лежит в папке модов игры, но не добавлен через менеджер, поэтому не сравнивается. Перетащите его в менеджер, чтобы включить.", "{name} está na pasta de mods do jogo, mas não foi adicionado pelo gerenciador, então não é comparado. Solte-o no gerenciador para incluí-lo.", "Το {name} βρίσκεται στον φάκελο mod του παιχνιδιού αλλά δεν προστέθηκε μέσω του διαχειριστή, οπότε δεν συγκρίνεται. Αφήστε το στον διαχειριστή για να συμπεριληφθεί.",
+        "{name} liegt im Mod-Ordner des Spiels, wurde aber nicht über den Manager hinzugefügt und wird daher nicht verglichen. Ziehe ihn auf den Manager.", "{name} est dans le dossier mods du jeu mais n'a pas été ajouté par le gestionnaire, il n'est donc pas comparé. Déposez-le dans le gestionnaire.", "{name} est dans le dossier mods du jeu mais n'a pas été ajouté par le gestionnaire, il n'est donc pas comparé. Déposez-le dans le gestionnaire.", "{name} jest w folderze modów gry, ale nie dodano go przez menedżer, więc nie jest porównywany. Upuść go na menedżer, aby go uwzględnić.", "{name} лежить у теці модів гри, але не доданий через менеджер, тому не порівнюється. Перетягніть його в менеджер, щоб урахувати.";
+    mp_unreadable(name: &str): "{name} could not be read, so it is not compared.", "无法读取 {name}，因此不参与比较。", "無法讀取 {name}，因此不參與比較。", "{name} を読み込めないため比較されません。", "{name}을(를) 읽을 수 없어 비교되지 않습니다.",
+        "No se pudo leer {name}, así que no se compara.", "{name} не удалось прочитать, поэтому он не сравнивается.", "Não foi possível ler {name}, então não é comparado.", "Δεν ήταν δυνατή η ανάγνωση του {name}, οπότε δεν συγκρίνεται.",
+        "{name} konnte nicht gelesen werden und wird daher nicht verglichen.", "Impossible de lire {name}, il n'est donc pas comparé.", "Impossible de lire {name}, il n'est donc pas comparé.", "Nie udało się odczytać {name}, więc nie jest porównywany.", "{name} не вдалося прочитати, тому він не порівнюється.";
+    mp_order(above: &str, below: &str): "The other player loads {above} above {below}. Both change the same file, and your order differs.", "对方让 {above} 排在 {below} 之上。两者修改同一文件，而你的顺序不同。", "對方讓 {above} 排在 {below} 之上。兩者修改同一檔案，而你的順序不同。", "相手は {above} を {below} より上で読み込みます。同じファイルを変更するのに順序が違います。", "상대는 {above}을(를) {below}보다 위에서 로드합니다. 같은 파일을 바꾸는데 순서가 다릅니다.",
+        "El otro jugador carga {above} por encima de {below}. Ambos cambian el mismo archivo y tu orden es distinto.", "Другой игрок загружает {above} выше {below}. Оба меняют один файл, а порядок у вас другой.", "O outro jogador carrega {above} acima de {below}. Os dois mudam o mesmo arquivo, e sua ordem é diferente.", "Ο άλλος παίκτης φορτώνει το {above} πάνω από το {below}. Και τα δύο αλλάζουν το ίδιο αρχείο και η σειρά σας διαφέρει.",
+        "Der andere Spieler lädt {above} über {below}. Beide ändern dieselbe Datei, und deine Reihenfolge weicht ab.", "L'autre joueur charge {above} au-dessus de {below}. Les deux changent le même fichier et votre ordre diffère.", "L'autre joueur charge {above} au-dessus de {below}. Les deux changent le même fichier et votre ordre diffère.", "Drugi gracz ładuje {above} nad {below}. Oba zmieniają ten sam plik, a twoja kolejność jest inna.", "Інший гравець завантажує {above} вище за {below}. Обидва змінюють той самий файл, а порядок у вас інший.";
+    mp_other_game(theirs: &str, yours: &str): "This list is from game {theirs}. You have {yours}. Both players need the same version.", "该列表来自游戏 {theirs}，你的是 {yours}。双方需要相同版本。", "該清單來自遊戲 {theirs}，你的是 {yours}。雙方需要相同版本。", "このリストはゲーム {theirs} のものです。あなたは {yours} です。同じバージョンが必要です。", "이 목록은 게임 {theirs}의 것이고 내 게임은 {yours}입니다. 같은 버전이 필요합니다.",
+        "Esta lista es del juego {theirs}. Tú tienes {yours}. Ambos necesitan la misma versión.", "Этот список от игры {theirs}. У вас {yours}. Обоим нужна одна версия.", "Esta lista é do jogo {theirs}. Você tem {yours}. Os dois precisam da mesma versão.", "Αυτή η λίστα είναι από το παιχνίδι {theirs}. Εσείς έχετε {yours}. Χρειάζεστε και οι δύο την ίδια έκδοση.",
+        "Diese Liste stammt von Spiel {theirs}. Du hast {yours}. Beide brauchen dieselbe Version.", "Cette liste vient du jeu {theirs}. Vous avez {yours}. Les deux joueurs doivent avoir la même version.", "Cette liste vient du jeu {theirs}. Vous avez {yours}. Les deux joueurs doivent avoir la même version.", "Ta lista pochodzi z gry {theirs}. Ty masz {yours}. Obaj gracze potrzebują tej samej wersji.", "Цей список від гри {theirs}. У вас {yours}. Обом гравцям потрібна однакова версія.";
     old_game_user_files(v: &str, since: &str): "The game is {v}. Translations and music need {since} or newer.", "游戏版本为 {v}。翻译和音乐需要 {since} 或更新版本。", "遊戲版本為 {v}。翻譯和音樂需要 {since} 或更新版本。", "ゲームは {v} です。翻訳と音楽には {since} 以降が必要です。", "게임은 {v}입니다. 번역과 음악에는 {since} 이상이 필요합니다.",
         "El juego es {v}. Las traducciones y la música necesitan {since} o posterior.", "Версия игры — {v}. Для переводов и музыки нужна {since} или новее.", "O jogo é {v}. Traduções e músicas exigem {since} ou mais recente.", "Το παιχνίδι είναι {v}. Οι μεταφράσεις και η μουσική χρειάζονται {since} ή νεότερη.",
         "Das Spiel ist {v}. Übersetzungen und Musik benötigen {since} oder neuer.", "Le jeu est en {v}. Les traductions et la musique nécessitent {since} ou plus récent.", "Le jeu est en {v}. Les traductions et la musique nécessitent {since} ou plus récent.", "Gra ma wersję {v}. Tłumaczenia i muzyka wymagają {since} lub nowszej.", "Версія гри {v}. Для перекладів і музики потрібна {since} або новіша.";
@@ -1561,12 +3653,96 @@ filled! {
     stat_help(help: &str, min: f64, max: f64, default: f64): "{help}\n{min} to {max}. The game's own: {default}.", "{help}\n范围 {min} 到 {max}。游戏默认：{default}。", "{help}\n範圍 {min} 到 {max}。遊戲預設：{default}。", "{help}\n範囲 {min}～{max}。ゲーム標準：{default}。", "{help}\n{min}에서 {max}까지. 게임 기본값: {default}.",
         "{help}\nDe {min} a {max}. Valor del juego: {default}.", "{help}\nОт {min} до {max}. В игре: {default}.", "{help}\nDe {min} a {max}. Valor do jogo: {default}.", "{help}\n{min} έως {max}. Του παιχνιδιού: {default}.",
         "{help}\n{min} bis {max}. Im Spiel: {default}.", "{help}\nDe {min} à {max}. Valeur du jeu : {default}.", "{help}\nDe {min} à {max}. Valeur du jeu : {default}.", "{help}\nOd {min} do {max}. W grze: {default}.", "{help}\nВід {min} до {max}. У грі: {default}.";
+    strain_follows(leader: &str): "Follows {leader} until you set it", "设置前跟随{leader}", "設定前跟隨{leader}", "設定するまで{leader}に従います", "설정하기 전까지 {leader}을(를) 따릅니다",
+        "Sigue a {leader} hasta que lo definas", "Следует за {leader}, пока не зададите", "Segue {leader} até você definir", "Ακολουθεί το {leader} ώσπου να το ορίσετε",
+        "Folgt {leader}, bis du es setzt", "Suit {leader} tant que vous ne le définissez pas", "Suit {leader} tant que vous ne le définissez pas", "Podąża za {leader}, dopóki nie ustawisz", "Слідує за {leader}, доки не задасте";
+    game_value(value: &str): "game: {value}", "游戏：{value}", "遊戲：{value}", "ゲーム：{value}", "게임: {value}",
+        "juego: {value}", "игра: {value}", "jogo: {value}", "παιχνίδι: {value}",
+        "Spiel: {value}", "jeu : {value}", "jeu : {value}", "gra: {value}", "гра: {value}";
+    mod_id(id: &str): "Id: {id}", "ID：{id}", "ID：{id}", "ID：{id}", "ID: {id}",
+        "Id: {id}", "Id: {id}", "Id: {id}", "Id: {id}",
+        "ID: {id}", "Id : {id}", "Id : {id}", "Id: {id}", "Id: {id}";
+    id_reserved(id: &str): "The game keeps the name \"{id}\" for itself.", "名称“{id}”由游戏保留。", "名稱「{id}」由遊戲保留。", "「{id}」という名前はゲームが使っています。", "\"{id}\" 이름은 게임이 사용합니다.",
+        "El juego se reserva el nombre \"{id}\".", "Игра оставляет имя \"{id}\" за собой.", "O jogo reserva o nome \"{id}\" para si.", "Το παιχνίδι κρατά το όνομα \"{id}\" για τον εαυτό του.",
+        "Das Spiel behält den Namen \"{id}\" für sich.", "Le jeu se réserve le nom \"{id}\".", "Le jeu se réserve le nom \"{id}\".", "Gra zastrzega nazwę \"{id}\" dla siebie.", "Гра залишає назву \"{id}\" за собою.";
+    no_game_files(path: &dyn Display): "Found no game guns or shields in {path}.", "在 {path} 中未找到游戏的枪械或盾牌。", "在 {path} 中找不到遊戲的槍械或盾牌。", "{path} にゲームの銃やシールドがありません。", "{path}에서 게임의 총기나 방패를 찾지 못했습니다.",
+        "No se encontraron armas ni escudos del juego en {path}.", "В {path} не найдено игровое оружие или щиты.", "Nenhuma arma ou escudo do jogo encontrado em {path}.", "Δεν βρέθηκαν όπλα ή ασπίδες του παιχνιδιού στο {path}.",
+        "Keine Spielwaffen oder -schilde in {path} gefunden.", "Aucune arme ni aucun bouclier du jeu dans {path}.", "Aucune arme ni aucun bouclier du jeu dans {path}.", "Nie znaleziono broni ani tarcz z gry w {path}.", "У {path} не знайдено ігрової зброї чи щитів.";
     uses(value: &str): "uses {value}", "实际 {value}", "實際 {value}", "実際 {value}", "실제 {value}",
         "usa {value}", "фактически {value}", "usa {value}", "χρησιμοποιεί {value}",
         "nutzt {value}", "réel : {value}", "réel : {value}", "używa {value}", "фактично {value}";
     old_game(version: &str, since: &str): "The game is {version}. Pellets, round speed, reload, sounds, scope and the handling numbers need {since} or newer.", "当前游戏为 {version}。弹丸数、弹速、装填、音效、瞄准镜和操控数值需要 {since} 或更新版本。", "目前遊戲為 {version}。彈丸數、彈速、裝填、音效、瞄準鏡和操控數值需要 {since} 或更新版本。", "ゲームは {version} です。ペレット数、弾速、リロード、サウンド、スコープ、操作性の値には {since} 以降が必要です。", "게임은 {version}입니다. 탄환 수, 탄속, 재장전, 사운드, 조준경 및 조작성 수치에는 {since} 이상이 필요합니다.",
         "El juego es {version}. Perdigones, velocidad del proyectil, recarga, sonidos, mira y valores de manejo necesitan {since} o posterior.", "Версия игры — {version}. Дробины, скорость снаряда, перезарядка, звуки, прицел и параметры управляемости требуют {since} или новее.", "O jogo é {version}. Projéteis, velocidade do projétil, recarga, sons, luneta e valores de manuseio exigem {since} ou mais recente.", "Το παιχνίδι είναι {version}. Σκάγια, ταχύτητα βλήματος, επαναγέμιση, ήχοι, διόπτρα και τιμές χειρισμού χρειάζονται {since} ή νεότερη.",
         "Das Spiel ist {version}. Schrotkugeln, Geschossgeschwindigkeit, Nachladen, Sounds, Zielfernrohr und Handhabungswerte benötigen {since} oder neuer.", "Le jeu est en {version}. Plombs, vitesse du projectile, rechargement, sons, lunette et maniabilité nécessitent {since} ou plus récent.", "Le jeu est en {version}. Plombs, vitesse du projectile, rechargement, sons, lunette et maniabilité nécessitent {since} ou plus récent.", "Gra ma wersję {version}. Śruciny, prędkość pocisku, przeładowanie, dźwięki, celownik i obsługa wymagają {since} lub nowszej.", "Версія гри {version}. Дробини, швидкість снаряда, перезаряджання, звуки, приціл і параметри керованості потребують {since} або новішої.";
+    pylon_old_game(version: &str, since: &str): "The game is {version}. It offers a gun on a back pylon from {since}.", "当前游戏为 {version}。从 {since} 起才能在背部挂架上装备枪械。", "目前遊戲為 {version}。從 {since} 起才能在背部掛架上裝備槍械。", "ゲームは {version} です。背部パイロンへの銃の装備は {since} 以降です。", "게임은 {version}입니다. 후방 파일런에 총을 장착하는 기능은 {since}부터입니다.",
+        "El juego es {version}. Ofrece armas en un pilón trasero desde la {since}.", "Версия игры {version}. Оружие на заднем пилоне она предлагает с {since}.", "O jogo é {version}. Ele oferece arma em pilone traseiro a partir da {since}.", "Το παιχνίδι είναι {version}. Προσφέρει όπλο σε πίσω πυλώνα από την {since}.",
+        "Das Spiel ist {version}. Waffen auf Rückenpylonen bietet es ab {since} an.", "Le jeu est en {version}. Il propose une arme sur pylône arrière à partir de {since}.", "Le jeu est en {version}. Il propose une arme sur pylône arrière à partir de {since}.", "Gra ma wersję {version}. Broń na tylnym pylonie proponuje od {since}.", "Версія гри {version}. Зброю на задньому пілоні вона пропонує з {since}.";
+    patch_note(target: &str): "A patch: it changes only the keys it names in {target}. The editor has no form for it yet.", "这是补丁：它只更改 {target} 中它列出的键。编辑器暂时没有它的编辑表单。", "這是修補檔：它只變更 {target} 中它列出的鍵。編輯器暫時沒有它的編輯表單。", "これはパッチです。{target} のうち、指定したキーだけを変更します。エディターに編集フォームはまだありません。", "패치입니다. {target}에서 지정한 키만 변경합니다. 편집기에는 아직 편집 양식이 없습니다.",
+        "Un parche: solo cambia las claves que nombra en {target}. El editor aún no tiene formulario para él.", "Это патч: меняет только названные в нём ключи в {target}. Формы для него в редакторе пока нет.", "Um patch: muda apenas as chaves que nomeia em {target}. O editor ainda não tem formulário para ele.", "Ένα patch: αλλάζει μόνο τα κλειδιά που ονομάζει στο {target}. Ο επεξεργαστής δεν έχει ακόμη φόρμα για αυτό.",
+        "Ein Patch: ändert nur die darin genannten Schlüssel in {target}. Der Editor hat noch kein Formular dafür.", "Un patch : il ne change que les clés qu'il nomme dans {target}. L'éditeur n'a pas encore de formulaire.", "Un patch : il ne change que les clés qu'il nomme dans {target}. L'éditeur n'a pas encore de formulaire.", "Łatka: zmienia tylko klucze wymienione w {target}. Edytor nie ma jeszcze dla niej formularza.", "Це патч: змінює лише названі в ньому ключі в {target}. Форми для нього в редакторі поки немає.";
+    old_projectile(version: &str, since: &str): "The game is {version}. Projectile settings need {since} or newer.", "当前游戏为 {version}。弹体设置需要 {since} 或更新版本。", "目前遊戲為 {version}。彈體設定需要 {since} 或更新版本。", "ゲームは {version} です。弾体の設定には {since} 以降が必要です。", "게임은 {version}입니다. 발사체 설정에는 {since} 이상이 필요합니다.",
+        "El juego es {version}. Los ajustes de proyectil necesitan {since} o superior.", "Версия игры {version}. Настройкам снаряда нужна {since} или новее.", "O jogo é {version}. As configurações de projétil precisam de {since} ou mais novo.", "Το παιχνίδι είναι {version}. Οι ρυθμίσεις βλήματος χρειάζονται {since} ή νεότερο.",
+        "Das Spiel ist {version}. Projektileinstellungen brauchen {since} oder neuer.", "Le jeu est en {version}. Les réglages de projectile nécessitent {since} ou plus récent.", "Le jeu est en {version}. Les réglages de projectile nécessitent {since} ou plus récent.", "Gra ma wersję {version}. Ustawienia pocisku wymagają {since} lub nowszej.", "Версія гри {version}. Налаштуванням снаряда потрібна {since} або новіша.";
+    old_hangar(version: &str, since: &str): "The game is {version}. The hangar tab, research locks and drag need {since} or newer.", "当前游戏为 {version}。机库分类、研发解锁和阻力需要 {since} 或更新版本。", "目前遊戲為 {version}。機庫分類、研發解鎖和阻力需要 {since} 或更新版本。", "ゲームは {version} です。格納庫のタブ、研究による解禁、空気抵抗には {since} 以降が必要です。", "게임은 {version}입니다. 격납고 탭, 연구 해금, 공기 저항에는 {since} 이상이 필요합니다.",
+        "El juego es {version}. La pestaña del hangar, los bloqueos por investigación y la resistencia necesitan {since} o superior.", "Версия игры {version}. Вкладке ангара, блокировкам исследований и сопротивлению нужна {since} или новее.", "O jogo é {version}. A aba do hangar, as travas de pesquisa e o arrasto precisam de {since} ou mais novo.", "Το παιχνίδι είναι {version}. Η καρτέλα υποστέγου, τα κλειδώματα έρευνας και η οπισθέλκουσα χρειάζονται {since} ή νεότερο.",
+        "Das Spiel ist {version}. Hangar-Tab, Forschungssperren und Luftwiderstand brauchen {since} oder neuer.", "Le jeu est en {version}. L'onglet du hangar, les verrous de recherche et la traînée nécessitent {since} ou plus récent.", "Le jeu est en {version}. L'onglet du hangar, les verrous de recherche et la traînée nécessitent {since} ou plus récent.", "Gra ma wersję {version}. Karta hangaru, blokady badań i opór wymagają {since} lub nowszej.", "Версія гри {version}. Вкладці ангара, блокуванням досліджень та опору потрібна {since} або новіша.";
+    research_missing(id: &str): "No installed mod has research named {id}, so this item stays locked.", "已安装的模组中没有名为 {id} 的研发项目，因此此装备会一直处于锁定状态。", "已安裝的模組中沒有名為 {id} 的研發項目，因此此裝備會一直處於鎖定狀態。", "インストール済みのMODに {id} という研究がないため、この装備は解禁されません。", "설치된 모드에 {id}라는 연구가 없으므로 이 장비는 계속 잠겨 있습니다.",
+        "Ningún mod instalado tiene una investigación llamada {id}, así que este objeto sigue bloqueado.", "Ни в одном установленном моде нет исследования {id}, поэтому предмет остаётся заблокированным.", "Nenhum mod instalado tem pesquisa chamada {id}, então este item continua bloqueado.", "Κανένα εγκατεστημένο mod δεν έχει έρευνα με όνομα {id}, οπότε το αντικείμενο μένει κλειδωμένο.",
+        "Kein installierter Mod hat eine Forschung namens {id}, daher bleibt der Gegenstand gesperrt.", "Aucun mod installé n'a de recherche nommée {id}, cet objet reste donc verrouillé.", "Aucun mod installé n'a de recherche nommée {id}, cet objet reste donc verrouillé.", "Żaden zainstalowany mod nie ma badania o nazwie {id}, więc przedmiot pozostaje zablokowany.", "Жоден встановлений мод не має дослідження {id}, тому предмет лишається заблокованим.";
+    unnamed_machine(id: &str): "TSF {id}", "战术机 {id}", "戰術機 {id}", "戦術機 {id}", "전술기 {id}",
+        "TSF {id}", "TSF {id}", "TSF {id}", "TSF {id}",
+        "TSF {id}", "TSF {id}", "TSF {id}", "TSF {id}", "TSF {id}";
+    grade_row(grades: &str): "Grade {grades}", "评级 {grades}", "評級 {grades}", "評価 {grades}", "등급 {grades}",
+        "Nota {grades}", "Оценка {grades}", "Nota {grades}", "Βαθμός {grades}",
+        "Note {grades}", "Note {grades}", "Note {grades}", "Ocena {grades}", "Оцінка {grades}";
+    locked_by(name: &str, node: &str): "{name} (locked by {node})", "{name}（已由 {node} 锁定）", "{name}（已由 {node} 鎖定）", "{name}（{node} で解禁）", "{name} ({node}에서 해금)",
+        "{name} (bloqueado por {node})", "{name} (заблокировано: {node})", "{name} (bloqueado por {node})", "{name} (κλειδωμένο από {node})",
+        "{name} (gesperrt durch {node})", "{name} (verrouillé par {node})", "{name} (verrouillé par {node})", "{name} (zablokowane przez {node})", "{name} (заблоковано: {node})";
+    from_mod(name: &str, mod_name: &str): "{name} ({mod_name})", "{name}（{mod_name}）", "{name}（{mod_name}）", "{name}（{mod_name}）", "{name} ({mod_name})",
+        "{name} ({mod_name})", "{name} ({mod_name})", "{name} ({mod_name})", "{name} ({mod_name})",
+        "{name} ({mod_name})", "{name} ({mod_name})", "{name} ({mod_name})", "{name} ({mod_name})", "{name} ({mod_name})";
+    points_from(points: &str, mod_name: &str): "{points} comes from {mod_name}. Players need that mod too.", "{points} 来自 {mod_name}。玩家也需要该模组。", "{points} 來自 {mod_name}。玩家也需要該模組。", "{points} は {mod_name} のものです。プレイヤーにはそのMODも必要です。", "{points}은(는) {mod_name}의 것입니다. 플레이어에게 그 모드도 필요합니다.",
+        "{points} viene de {mod_name}. Los jugadores también necesitan ese mod.", "{points} берётся из {mod_name}. Игрокам нужен и этот мод.", "{points} vem de {mod_name}. Os jogadores também precisam desse mod.", "Το {points} προέρχεται από το {mod_name}. Οι παίκτες χρειάζονται κι εκείνο το mod.",
+        "{points} stammt aus {mod_name}. Spieler brauchen auch diesen Mod.", "{points} vient de {mod_name}. Les joueurs ont aussi besoin de ce mod.", "{points} vient de {mod_name}. Les joueurs ont aussi besoin de ce mod.", "{points} pochodzi z {mod_name}. Gracze potrzebują też tego moda.", "{points} походить з {mod_name}. Гравцям потрібен і цей мод.";
+    points_unknown(points: &str, node: &str): "No mod defines the points {points}, so {node} can't be researched.", "没有模组定义点数 {points}，因此无法研发 {node}。", "沒有模組定義點數 {points}，因此無法研發 {node}。", "ポイント {points} を定義するMODがないため、{node} は研究できません。", "포인트 {points}을(를) 정의한 모드가 없어 {node}은(는) 연구할 수 없습니다.",
+        "Ningún mod define los puntos {points}, así que {node} no se puede investigar.", "Ни один мод не задаёт очки {points}, поэтому {node} нельзя исследовать.", "Nenhum mod define os pontos {points}, então {node} não pode ser pesquisado.", "Κανένα mod δεν ορίζει τους πόντους {points}, οπότε το {node} δεν μπορεί να ερευνηθεί.",
+        "Kein Mod definiert die Punkte {points}, daher kann {node} nicht erforscht werden.", "Aucun mod ne définit les points {points}, {node} ne peut donc pas être recherché.", "Aucun mod ne définit les points {points}, {node} ne peut donc pas être recherché.", "Żaden mod nie definiuje punktów {points}, więc {node} nie można zbadać.", "Жоден мод не визначає очки {points}, тому {node} не можна дослідити.";
+    node_missing(node: &str, wanted: &str): "{node} needs {wanted}, and no node has that name.", "{node} 需要 {wanted}，但没有该节点。", "{node} 需要 {wanted}，但沒有該節點。", "{node} には {wanted} が必要ですが、そのノードはありません。", "{node}에는 {wanted}이(가) 필요하지만 그런 노드가 없습니다.",
+        "{node} necesita {wanted}, y ningún nodo tiene ese nombre.", "{node} требует {wanted}, а узла с таким именем нет.", "{node} precisa de {wanted}, e nenhum nó tem esse nome.", "Το {node} χρειάζεται το {wanted}, και κανένας κόμβος δεν έχει αυτό το όνομα.",
+        "{node} benötigt {wanted}, und kein Knoten heißt so.", "{node} nécessite {wanted}, et aucun nœud ne porte ce nom.", "{node} nécessite {wanted}, et aucun nœud ne porte ce nom.", "{node} wymaga {wanted}, a żaden węzeł nie ma takiej nazwy.", "{node} потребує {wanted}, а вузла з такою назвою немає.";
+    node_needs_itself(node: &str): "{node} needs itself, so it can't be researched.", "{node} 以自身为前置，因此无法研发。", "{node} 以自身為前置，因此無法研發。", "{node} は自分自身が前提のため、研究できません。", "{node}은(는) 자기 자신이 선행이라 연구할 수 없습니다.",
+        "{node} se necesita a sí mismo, así que no se puede investigar.", "{node} требует сам себя, поэтому его нельзя исследовать.", "{node} precisa de si mesmo, então não pode ser pesquisado.", "Το {node} χρειάζεται τον εαυτό του, οπότε δεν μπορεί να ερευνηθεί.",
+        "{node} benötigt sich selbst und kann daher nicht erforscht werden.", "{node} a besoin de lui-même, il ne peut donc pas être recherché.", "{node} a besoin de lui-même, il ne peut donc pas être recherché.", "{node} wymaga samego siebie, więc nie można go zbadać.", "{node} потребує самого себе, тому його не можна дослідити.";
+    nodes_loop(names: &str): "{names} need each other, so none of them can be researched.", "{names} 互为前置，因此都无法研发。", "{names} 互為前置，因此都無法研發。", "{names} は互いが前提のため、どれも研究できません。", "{names}은(는) 서로가 선행이라 모두 연구할 수 없습니다.",
+        "{names} se necesitan entre sí, así que ninguno se puede investigar.", "{names} требуют друг друга, поэтому ни один нельзя исследовать.", "{names} precisam um do outro, então nenhum pode ser pesquisado.", "Τα {names} χρειάζονται το ένα το άλλο, οπότε κανένα δεν μπορεί να ερευνηθεί.",
+        "{names} benötigen einander, daher kann keiner erforscht werden.", "{names} ont besoin les uns des autres, aucun ne peut donc être recherché.", "{names} ont besoin les uns des autres, aucun ne peut donc être recherché.", "{names} wymagają się nawzajem, więc żadnego nie można zbadać.", "{names} потребують одне одного, тому жодне не можна дослідити.";
+    old_research(version: &str, since: &str): "The game is {version}. These settings need {since} or newer.", "当前游戏为 {version}。这些设置需要 {since} 或更新版本。", "目前遊戲為 {version}。這些設定需要 {since} 或更新版本。", "ゲームは {version} です。これらの設定には {since} 以降が必要です。", "게임은 {version}입니다. 이 설정에는 {since} 이상이 필요합니다.",
+        "El juego es {version}. Estos ajustes necesitan {since} o superior.", "Версия игры {version}. Этим настройкам нужна {since} или новее.", "O jogo é {version}. Estas configurações precisam de {since} ou mais novo.", "Το παιχνίδι είναι {version}. Αυτές οι ρυθμίσεις χρειάζονται {since} ή νεότερο.",
+        "Das Spiel ist {version}. Diese Einstellungen brauchen {since} oder neuer.", "Le jeu est en {version}. Ces réglages nécessitent {since} ou plus récent.", "Le jeu est en {version}. Ces réglages nécessitent {since} ou plus récent.", "Gra ma wersję {version}. Te ustawienia wymagają {since} lub nowszej.", "Версія гри {version}. Цим налаштуванням потрібна {since} або новіша.";
+    save_item_first(name: &str): "Save or discard your changes to {name} first.", "请先保存或放弃对 {name} 的更改。", "請先儲存或放棄對 {name} 的變更。", "先に {name} の変更を保存するか破棄してください。", "먼저 {name}의 변경 사항을 저장하거나 버리세요.",
+        "Guarda o descarta primero tus cambios en {name}.", "Сначала сохраните или отмените изменения в {name}.", "Salve ou descarte primeiro suas alterações em {name}.", "Αποθηκεύστε ή απορρίψτε πρώτα τις αλλαγές σας στο {name}.",
+        "Speichere oder verwirf zuerst deine Änderungen an {name}.", "Enregistrez ou annulez d'abord vos changements dans {name}.", "Enregistrez ou annulez d'abord vos changements dans {name}.", "Najpierw zapisz lub odrzuć zmiany w {name}.", "Спершу збережіть або відкиньте зміни в {name}.";
+    old_racks(version: &str, since: &str): "The game is {version}. Racks need {since} or newer.", "当前游戏为 {version}。挂架需要 {since} 或更新版本。", "目前遊戲為 {version}。掛架需要 {since} 或更新版本。", "ゲームは {version} です。ラックには {since} 以降が必要です。", "게임은 {version}입니다. 랙에는 {since} 이상이 필요합니다.",
+        "El juego es {version}. Los contenedores necesitan {since} o superior.", "Версия игры {version}. Пусковым нужна {since} или новее.", "O jogo é {version}. Os lançadores precisam de {since} ou mais novo.", "Το παιχνίδι είναι {version}. Οι βάσεις χρειάζονται {since} ή νεότερο.",
+        "Das Spiel ist {version}. Gestelle brauchen {since} oder neuer.", "Le jeu est en {version}. Les racks nécessitent {since} ou plus récent.", "Le jeu est en {version}. Les racks nécessitent {since} ou plus récent.", "Gra ma wersję {version}. Zasobniki wymagają {since} lub nowszej.", "Версія гри {version}. Пусковим потрібна {since} або новіша.";
+    rack_cannot_fire(kind: &str): "A rack can't fire {kind}. The game skips this rack. Pick Missile or Explosive.", "挂架无法发射 {kind}。游戏会跳过此挂架。请选择导弹或爆炸弹。", "掛架無法發射 {kind}。遊戲會略過此掛架。請選擇飛彈或爆炸彈。", "ラックは {kind} を撃てません。ゲームはこのラックを読み飛ばします。ミサイルか炸裂弾を選んでください。", "랙은 {kind}을(를) 발사할 수 없습니다. 게임이 이 랙을 건너뜁니다. 미사일이나 폭발탄을 고르세요.",
+        "Un contenedor no puede disparar {kind}. El juego omite este contenedor. Elige Misil o Explosivo.", "Пусковая не может стрелять {kind}. Игра пропускает эту пусковую. Выберите «Ракета» или «Фугас».", "Um lançador não pode disparar {kind}. O jogo ignora este lançador. Escolha Míssil ou Explosivo.", "Μια βάση δεν μπορεί να ρίξει {kind}. Το παιχνίδι παραλείπει αυτή τη βάση. Διαλέξτε Πύραυλος ή Εκρηκτικό.",
+        "Ein Gestell kann kein {kind} verschießen. Das Spiel überspringt es. Wähle Rakete oder Sprenggeschoss.", "Un rack ne peut pas tirer {kind}. Le jeu ignore ce rack. Choisissez Missile ou Explosif.", "Un rack ne peut pas tirer {kind}. Le jeu ignore ce rack. Choisissez Missile ou Explosif.", "Zasobnik nie może strzelać rodzajem {kind}. Gra go pomija. Wybierz Rakietę lub Wybuchowy.", "Пускова не може стріляти {kind}. Гра пропускає цю пускову. Виберіть «Ракета» або «Фугас».";
+    unknown_projectile_kind(kind: &str): "The file's kind, {kind}, is not one the manager knows. It is kept until you pick one.", "文件中的类型 {kind} 无法识别。在您选择类型之前会保持原样。", "檔案中的類型 {kind} 無法辨識。在您選擇類型之前會保持原樣。", "ファイルの種類 {kind} は未対応です。種類を選ぶまでそのまま保持します。", "파일의 종류 {kind}은(는) 매니저가 모르는 값입니다. 종류를 고를 때까지 그대로 둡니다.",
+        "El tipo del archivo, {kind}, no es uno que conozca el gestor. Se conserva hasta que elijas uno.", "Тип в файле, {kind}, менеджеру неизвестен. Он сохраняется, пока вы не выберете другой.", "O tipo do arquivo, {kind}, não é conhecido pelo gerenciador. Ele é mantido até você escolher um.", "Το είδος του αρχείου, {kind}, δεν είναι γνωστό στον διαχειριστή. Διατηρείται ώσπου να διαλέξετε ένα.",
+        "Die Art {kind} der Datei kennt der Manager nicht. Sie bleibt, bis du eine wählst.", "Le type du fichier, {kind}, est inconnu du gestionnaire. Il est conservé tant que vous n'en choisissez pas un.", "Le type du fichier, {kind}, est inconnu du gestionnaire. Il est conservé tant que vous n'en choisissez pas un.", "Menedżer nie zna rodzaju {kind} z pliku. Zostaje, dopóki nie wybierzesz innego.", "Тип у файлі, {kind}, менеджеру невідомий. Він зберігається, доки ви не виберете інший.";
+    old_pilot_style(version: &str, since: &str): "The game is {version}. Fighting style needs {since} or newer.", "当前游戏为 {version}。战斗风格需要 {since} 或更新版本。", "目前遊戲為 {version}。戰鬥風格需要 {since} 或更新版本。", "ゲームは {version} です。戦闘スタイルには {since} 以降が必要です。", "게임은 {version}입니다. 전투 스타일에는 {since} 이상이 필요합니다.",
+        "El juego es {version}. El estilo de combate necesita {since} o superior.", "Версия игры {version}. Стилю боя нужна {since} или новее.", "O jogo é {version}. O estilo de luta precisa de {since} ou mais novo.", "Το παιχνίδι είναι {version}. Το στιλ μάχης χρειάζεται {since} ή νεότερο.",
+        "Das Spiel ist {version}. Der Kampfstil braucht {since} oder neuer.", "Le jeu est en {version}. Le style de combat nécessite {since} ou plus récent.", "Le jeu est en {version}. Le style de combat nécessite {since} ou plus récent.", "Gra ma wersję {version}. Styl walki wymaga {since} lub nowszej.", "Версія гри {version}. Стилю бою потрібна {since} або новіша.";
+    old_lock_on(version: &str, since: &str): "The game is {version}. Lock-on settings need {since} or newer.", "当前游戏为 {version}。锁定设置需要 {since} 或更新版本。", "目前遊戲為 {version}。鎖定設定需要 {since} 或更新版本。", "ゲームは {version} です。ロックオンの設定には {since} 以降が必要です。", "게임은 {version}입니다. 록온 설정에는 {since} 이상이 필요합니다.",
+        "El juego es {version}. Los ajustes de fijado de blanco necesitan {since} o superior.", "Версия игры {version}. Настройкам захвата цели нужна {since} или новее.", "O jogo é {version}. As configurações de trava de mira precisam de {since} ou mais novo.", "Το παιχνίδι είναι {version}. Οι ρυθμίσεις κλειδώματος χρειάζονται {since} ή νεότερο.",
+        "Das Spiel ist {version}. Zielerfassungs-Einstellungen brauchen {since} oder neuer.", "Le jeu est en {version}. Les réglages de verrouillage nécessitent {since} ou plus récent.", "Le jeu est en {version}. Les réglages de verrouillage nécessitent {since} ou plus récent.", "Gra ma wersję {version}. Ustawienia namierzania wymagają {since} lub nowszej.", "Версія гри {version}. Налаштуванням захоплення цілі потрібна {since} або новіша.";
+    unknown_target_class(name: &str): "{name} (unknown)", "{name}（未知）", "{name}（未知）", "{name}（不明）", "{name} (알 수 없음)",
+        "{name} (desconocido)", "{name} (неизвестно)", "{name} (desconhecido)", "{name} (άγνωστο)",
+        "{name} (unbekannt)", "{name} (inconnu)", "{name} (inconnu)", "{name} (nieznany)", "{name} (невідомо)";
+    old_game_files(version: &str, since: &str): "The game is {version}. This file needs {since} or newer.", "当前游戏为 {version}。此文件需要 {since} 或更新版本。", "目前遊戲為 {version}。此檔案需要 {since} 或更新版本。", "ゲームは {version} です。このファイルには {since} 以降が必要です。", "게임은 {version}입니다. 이 파일에는 {since} 이상이 필요합니다.",
+        "El juego es {version}. Este archivo necesita {since} o superior.", "Версия игры {version}. Этому файлу нужна {since} или новее.", "O jogo é {version}. Este arquivo precisa de {since} ou mais novo.", "Το παιχνίδι είναι {version}. Αυτό το αρχείο χρειάζεται {since} ή νεότερο.",
+        "Das Spiel ist {version}. Diese Datei braucht {since} oder neuer.", "Le jeu est en {version}. Ce fichier nécessite {since} ou plus récent.", "Le jeu est en {version}. Ce fichier nécessite {since} ou plus récent.", "Gra ma wersję {version}. Ten plik wymaga {since} lub nowszej.", "Версія гри {version}. Цьому файлу потрібна {since} або новіша.";
     presses_left(left: u8, s: &str): "Press {left} more time{s} to enable Mod Editor", "再按 {left} 次即可启用模组编辑器", "再按 {left} 次即可啟用模組編輯器", "あと {left} 回押すとMODエディターが有効になります", "{left}번 더 누르면 모드 편집기가 활성화됩니다",
         "Pulsaciones restantes para activar el Editor de mods: {left}", "Осталось нажатий до включения редактора модов: {left}", "Toques restantes para ativar o Editor de mods: {left}", "Πατήματα που απομένουν για την ενεργοποίηση του Επεξεργαστή mod: {left}",
         "Noch {left}-mal drücken, um den Mod-Editor zu aktivieren", "Appuis restants pour activer l'éditeur de mods : {left}", "Clics restants pour activer l'éditeur de mods : {left}", "Pozostałe naciśnięcia do włączenia Edytora modów: {left}", "Залишилося натискань до ввімкнення редактора модів: {left}";
@@ -1591,9 +3767,9 @@ filled! {
     refreshed(mods: usize, linked: usize, pilots: usize): "Refreshed: {mods} mods, {linked} linked, {pilots} pilots.", "已刷新：{mods} 个模组，{linked} 个已链接，{pilots} 名驾驶员。", "已重新整理：{mods} 個模組，{linked} 個已連結，{pilots} 名駕駛員。", "更新しました：MOD {mods} 件、リンク {linked} 件、パイロット {pilots} 人。", "새로고침됨: 모드 {mods}개, 링크됨 {linked}개, 파일럿 {pilots}명.",
         "Actualizado. Mods: {mods}; enlazados: {linked}; pilotos: {pilots}.", "Обновлено. Модов: {mods}; подключено: {linked}; пилотов: {pilots}.", "Atualizado. Mods: {mods}; vinculados: {linked}; pilotos: {pilots}.", "Ανανεώθηκε. Mod: {mods}· συνδεδεμένα: {linked}· πιλότοι: {pilots}.",
         "Aktualisiert. Mods: {mods}; verknüpft: {linked}; Piloten: {pilots}.", "Actualisé. Mods : {mods} ; liés : {linked} ; pilotes : {pilots}.", "Actualisé. Mods : {mods}; liés : {linked}; pilotes : {pilots}.", "Odświeżono. Mody: {mods}; podłączone: {linked}; piloci: {pilots}.", "Оновлено. Модів: {mods}; підключено: {linked}; пілотів: {pilots}.";
-    saved_background(name: &str): "Saved the background of {name}.", "已保存 {name} 的背景设定。", "已儲存 {name} 的背景設定。", "{name} の背景設定を保存しました。", "{name}의 배경 설정을 저장했습니다.",
-        "Se guardó la historia de {name}.", "Биография {name} сохранена.", "Histórico de {name} salvo.", "Αποθηκεύτηκε το ιστορικό του {name}.",
-        "Hintergrund von {name} gespeichert.", "Histoire de {name} enregistrée.", "Histoire de {name} enregistrée.", "Zapisano tło postaci {name}.", "Збережено передісторію {name}.";
+    saved_pilot(name: &str): "Saved {name}.", "已保存 {name}。", "已儲存 {name}。", "{name} を保存しました。", "{name}을(를) 저장했습니다.",
+        "Se guardó {name}.", "Сохранено: {name}.", "{name} salvo.", "Αποθηκεύτηκε το {name}.",
+        "{name} gespeichert.", "{name} enregistré.", "{name} enregistré.", "Zapisano {name}.", "Збережено {name}.";
     not_in_folder_now(id: &str): "{id} is not in the mods folder right now", "{id} 目前不在模组文件夹中", "{id} 目前不在模組資料夾中", "{id} は現在MODフォルダーにありません", "{id}이(가) 지금 모드 폴더에 없습니다",
         "{id} no está ahora mismo en la carpeta de mods", "{id} сейчас отсутствует в папке модов", "{id} não está na pasta de mods no momento", "Το {id} δεν βρίσκεται τώρα στον φάκελο mod",
         "{id} ist gerade nicht im Mod-Ordner", "{id} n'est pas dans le dossier des mods pour le moment", "{id} n'est pas dans le dossier des mods pour le moment", "{id} nie ma teraz w folderze modów", "{id} зараз немає в теці модів";
@@ -1612,15 +3788,33 @@ filled! {
     restored_item(what: &str, name: &str): "Restored {what} in {name}.", "已在 {name} 中恢复 {what}。", "已在 {name} 中復原 {what}。", "{name} の {what} を元に戻しました。", "{name}의 {what}을(를) 복원했습니다.",
         "Se restauró {what} en {name}.", "Восстановлено: {what} в {name}.", "{what} restaurado em {name}.", "Έγινε επαναφορά του {what} στο {name}.",
         "{what} in {name} wiederhergestellt.", "{what} restauré dans {name}.", "{what} restauré dans {name}.", "Przywrócono {what} w {name}.", "Відновлено: {what} у {name}.";
-    saved_author(name: &str): "Saved the author in {name}.", "已保存 {name} 的作者。", "已儲存 {name} 的作者。", "{name} の作者を保存しました。", "{name}의 제작자를 저장했습니다.",
-        "Se guardó el autor en {name}.", "Автор сохранён в {name}.", "Autor salvo em {name}.", "Αποθηκεύτηκε ο δημιουργός στο {name}.",
-        "Autor in {name} gespeichert.", "Auteur enregistré dans {name}.", "Auteur enregistré dans {name}.", "Zapisano autora w {name}.", "Автора збережено в {name}.";
-    item_and_author(id: &str): "{id} and the author", "{id} 和作者", "{id} 和作者", "{id} と作者", "{id} 및 제작자",
-        "{id} y el autor", "{id} и автор", "{id} e o autor", "{id} και ο δημιουργός",
-        "{id} und der Autor", "{id} et l'auteur", "{id} et l'auteur", "{id} i autor", "{id} і автор";
+    saved_manifest(name: &str): "Saved mod.json in {name}.", "已保存 {name} 的 mod.json。", "已儲存 {name} 的 mod.json。", "{name} の mod.json を保存しました。", "{name}의 mod.json을 저장했습니다.",
+        "Se guardó mod.json en {name}.", "mod.json сохранён в {name}.", "mod.json salvo em {name}.", "Το mod.json αποθηκεύτηκε στο {name}.",
+        "mod.json in {name} gespeichert.", "mod.json enregistré dans {name}.", "mod.json enregistré dans {name}.", "Zapisano mod.json w {name}.", "mod.json збережено в {name}.";
+    item_and_manifest(id: &str): "{id} and mod.json", "{id} 和 mod.json", "{id} 和 mod.json", "{id} と mod.json", "{id} 및 mod.json",
+        "{id} y mod.json", "{id} и mod.json", "{id} e mod.json", "{id} και mod.json",
+        "{id} und mod.json", "{id} et mod.json", "{id} et mod.json", "{id} i mod.json", "{id} і mod.json";
+    needs_full(max: usize): "A mod can need at most {max} mods.", "一个模组最多只能依赖 {max} 个模组。", "一個模組最多只能相依 {max} 個模組。", "必要なMODは {max} 件までです。", "필요한 모드는 최대 {max}개까지입니다.",
+        "Un mod puede necesitar como máximo {max} mods.", "Моду может требоваться не более {max} модов.", "Um mod pode precisar de no máximo {max} mods.", "Ένα mod μπορεί να χρειάζεται το πολύ {max} mod.",
+        "Ein Mod kann höchstens {max} Mods benötigen.", "Un mod peut nécessiter {max} mods au plus.", "Un mod peut nécessiter {max} mods au plus.", "Mod może wymagać najwyżej {max} modów.", "Мод може потребувати щонайбільше {max} модів.";
+    needs_old_game(version: &str, since: &str): "The game is {version}. It reads the mods a mod needs from {since}.", "当前游戏为 {version}。从 {since} 起才会读取模组的依赖。", "目前遊戲為 {version}。從 {since} 起才會讀取模組的相依模組。", "ゲームは {version} です。必要なMODの指定は {since} 以降で読み込まれます。", "게임은 {version}입니다. 필요한 모드는 {since}부터 읽습니다.",
+        "El juego es {version}. Lee los mods que un mod necesita desde la {since}.", "Версия игры {version}. Зависимости модов она читает с {since}.", "O jogo é {version}. Ele lê os mods de que um mod precisa a partir da {since}.", "Το παιχνίδι είναι {version}. Διαβάζει τα mod που χρειάζεται ένα mod από την {since}.",
+        "Das Spiel ist {version}. Benötigte Mods liest es ab {since}.", "Le jeu est en {version}. Il lit les dépendances d'un mod à partir de {since}.", "Le jeu est en {version}. Il lit les dépendances d'un mod à partir de {since}.", "Gra ma wersję {version}. Wymagane mody odczytuje od {since}.", "Версія гри {version}. Залежності модів вона читає з {since}.";
     sound_refused(name: &str, why: &str): "{name} was not added: {why}.", "未添加 {name}：{why}。", "未加入 {name}：{why}。", "{name} は追加されませんでした：{why}。", "{name}을(를) 추가하지 않았습니다: {why}.",
         "No se añadió {name}: {why}.", "{name} не добавлен: {why}.", "{name} não foi adicionado: {why}.", "Το {name} δεν προστέθηκε: {why}.",
         "{name} wurde nicht hinzugefügt: {why}.", "{name} n'a pas été ajouté : {why}.", "{name} n'a pas été ajouté : {why}.", "Nie dodano {name}: {why}.", "{name} не додано: {why}.";
+    model_added(name: &str): "{name} is added to the mod when you save.", "{name} 将在保存时添加到模组。", "{name} 將在儲存時加入模組。", "{name} は保存時にMODに追加されます。", "{name}이(가) 저장할 때 모드에 추가됩니다.",
+        "{name} se añade al mod al guardar.", "{name} добавится в мод при сохранении.", "{name} é adicionado ao mod quando você salvar.", "Το {name} προστίθεται στο mod όταν αποθηκεύσετε.",
+        "{name} wird beim Speichern zum Mod hinzugefügt.", "{name} sera ajouté au mod à l'enregistrement.", "{name} sera ajouté au mod à l'enregistrement.", "{name} zostanie dodany do moda przy zapisie.", "{name} буде додано до мода під час збереження.";
+    model_refused(name: &str, why: &str): "{name} can't be used: {why}", "无法使用 {name}：{why}", "無法使用 {name}：{why}", "{name} は使用できません: {why}", "{name}은(는) 사용할 수 없습니다: {why}",
+        "No se puede usar {name}: {why}", "{name} нельзя использовать: {why}", "Não é possível usar {name}: {why}", "Το {name} δεν μπορεί να χρησιμοποιηθεί: {why}",
+        "{name} kann nicht verwendet werden: {why}", "{name} est inutilisable : {why}", "{name} est inutilisable : {why}", "Nie można użyć {name}: {why}", "{name} не можна використати: {why}";
+    model_file_missing(name: &str): "{name}, which the model needs, is not beside it", "模型所需的 {name} 不在其旁边", "模型所需的 {name} 不在其旁邊", "モデルに必要な {name} が同じ場所にありません", "모델에 필요한 {name}이(가) 옆에 없습니다",
+        "{name}, que el modelo necesita, no está junto a él", "{name}, нужный модели, отсутствует рядом с ней", "{name}, de que o modelo precisa, não está ao lado dele", "το {name}, που χρειάζεται το μοντέλο, δεν βρίσκεται δίπλα του",
+        "{name}, das das Modell braucht, liegt nicht daneben", "{name}, requis par le modèle, n'est pas à côté de lui", "{name}, requis par le modèle, n'est pas à côté de lui", "{name}, potrzebny modelowi, nie leży obok niego", "{name}, потрібного моделі, немає поруч із нею";
+    model_file_outside(name: &str): "the model names {name}, which is outside its folder", "模型引用了文件夹之外的 {name}", "模型參照了資料夾之外的 {name}", "モデルがフォルダー外の {name} を参照しています", "모델이 폴더 밖의 {name}을(를) 참조합니다",
+        "el modelo nombra {name}, que está fuera de su carpeta", "модель ссылается на {name} вне своей папки", "o modelo cita {name}, que está fora da pasta dele", "το μοντέλο αναφέρει το {name}, που είναι έξω από τον φάκελό του",
+        "das Modell verweist auf {name} außerhalb seines Ordners", "le modèle cite {name}, qui est hors de son dossier", "le modèle cite {name}, qui est hors de son dossier", "model wskazuje {name} spoza swojego folderu", "модель посилається на {name} поза своєю текою";
     sound_added(name: &str, seconds: f64): "{name} ({seconds:.1} s) is added to the mod when you save.", "{name}（{seconds:.1} 秒）将在保存时添加到模组。", "{name}（{seconds:.1} 秒）將在儲存時加入模組。", "{name}（{seconds:.1} 秒）は保存時にMODに追加されます。", "{name}({seconds:.1}초)이(가) 저장할 때 모드에 추가됩니다.",
         "{name} ({seconds:.1} s) se añadirá al mod al guardar.", "{name} ({seconds:.1} с) будет добавлен в мод при сохранении.", "{name} ({seconds:.1} s) será adicionado ao mod ao salvar.", "Το {name} ({seconds:.1} δ) θα προστεθεί στο mod κατά την αποθήκευση.",
         "{name} ({seconds:.1} s) wird beim Speichern zum Mod hinzugefügt.", "{name} ({seconds:.1} s) sera ajouté au mod à l'enregistrement.", "{name} ({seconds:.1} s) sera ajouté au mod à l'enregistrement.", "{name} ({seconds:.1} s) zostanie dodany do moda przy zapisie.", "{name} ({seconds:.1} с) буде додано в мод під час збереження.";
@@ -1721,6 +3915,28 @@ filled! {
         "supera los {max} bytes", "больше {max} байт", "é maior que {max} bytes", "ξεπερνά τα {max} byte",
         "größer als {max} Bytes", "il dépasse {max} octets", "il dépasse {max} octets", "większy niż {max} bajtów", "більший за {max} байтів";
 
+    replacement_added(path: &str, name: &str): "{path} replaced in {name}.", "已在 {name} 中替换 {path}。", "已在 {name} 中取代 {path}。", "{name} で {path} を差し替えました。", "{name}에서 {path}을(를) 교체했습니다.",
+        "Se reemplazó {path} en {name}.", "{path} заменён в {name}.", "{path} substituído em {name}.", "Το {path} αντικαταστάθηκε στο {name}.",
+        "{path} in {name} ersetzt.", "{path} remplacé dans {name}.", "{path} remplacé dans {name}.", "Podmieniono {path} w {name}.", "{path} замінено в {name}.";
+    replacement_wrong_ending(extension: &str): "pick a .{extension} file, like the game's", "请选择与游戏文件相同的 .{extension} 文件", "請選擇與遊戲檔案相同的 .{extension} 檔案", "ゲームと同じ .{extension} ファイルを選んでください", "게임 파일과 같은 .{extension} 파일을 선택하세요",
+        "elige un archivo .{extension}, como el del juego", "выберите файл .{extension}, как в игре", "escolha um arquivo .{extension}, como o do jogo", "διαλέξτε αρχείο .{extension}, όπως του παιχνιδιού",
+        "wähle eine .{extension}-Datei, wie die des Spiels", "choisissez un fichier .{extension}, comme celui du jeu", "choisissez un fichier .{extension}, comme celui du jeu", "wybierz plik .{extension}, taki jak w grze", "виберіть файл .{extension}, як у грі";
+    replacement_too_big(mb: u64, max: u64): "it is {mb} MB, and the manager takes up to {max} MB", "文件大小为 {mb} MB，管理器最多接受 {max} MB", "檔案大小為 {mb} MB，管理器最多接受 {max} MB", "{mb} MB あります。マネージャーが扱えるのは {max} MB までです", "{mb} MB이며, 매니저는 최대 {max} MB까지 받습니다",
+        "ocupa {mb} MB y el gestor admite hasta {max} MB", "он занимает {mb} МБ, а менеджер принимает до {max} МБ", "tem {mb} MB, e o gerenciador aceita até {max} MB", "είναι {mb} MB, και ο διαχειριστής δέχεται έως {max} MB",
+        "sie ist {mb} MB groß, der Manager nimmt bis zu {max} MB", "il pèse {mb} Mo, et le gestionnaire accepte jusqu'à {max} Mo", "il pèse {mb} Mo, et le gestionnaire accepte jusqu'à {max} Mo", "ma {mb} MB, a menedżer przyjmuje do {max} MB", "він займає {mb} МБ, а менеджер приймає до {max} МБ";
+    not_that_picture(extension: &str): "its contents are not a {extension} picture", "文件内容不是 {extension} 图片", "檔案內容不是 {extension} 圖片", "中身が {extension} 画像ではありません", "내용이 {extension} 그림이 아닙니다",
+        "su contenido no es una imagen {extension}", "содержимое не является изображением {extension}", "o conteúdo não é uma imagem {extension}", "τα περιεχόμενα δεν είναι εικόνα {extension}",
+        "der Inhalt ist kein {extension}-Bild", "son contenu n'est pas une image {extension}", "son contenu n'est pas une image {extension}", "zawartość nie jest obrazem {extension}", "вміст не є зображенням {extension}";
+    too_many_pixels(max: u32): "the picture is over {max} px on a side", "图片某一边超过 {max} 像素", "圖片某一邊超過 {max} 像素", "画像の一辺が {max} px を超えています", "그림의 한 변이 {max}px를 넘습니다",
+        "la imagen supera los {max} px por lado", "сторона изображения больше {max} px", "a imagem passa de {max} px de lado", "η εικόνα ξεπερνά τα {max} px στη μία πλευρά",
+        "das Bild ist an einer Seite größer als {max} px", "l'image dépasse {max} px de côté", "l'image dépasse {max} px de côté", "obraz przekracza {max} px na bok", "сторона зображення більша за {max} px";
+    replacement_has_export(path: &str): "The mod has {path}.import, a Godot export, so the game would ignore a plain {path}.", "模组中有 Godot 导出的 {path}.import，游戏会忽略普通的 {path}。", "模組中有 Godot 匯出的 {path}.import，遊戲會忽略一般的 {path}。", "MODには Godot でエクスポートした {path}.import があるため、ゲームは通常の {path} を無視します。", "모드에 Godot에서 내보낸 {path}.import가 있어 게임이 일반 {path} 파일을 무시합니다.",
+        "El mod tiene {path}.import, una exportación de Godot, así que el juego ignoraría un {path} suelto.", "В моде есть {path}.import, экспорт Godot, поэтому обычный {path} игра проигнорирует.", "O mod tem {path}.import, uma exportação do Godot, então o jogo ignoraria um {path} comum.", "Το mod έχει το {path}.import, μια εξαγωγή του Godot, οπότε το παιχνίδι θα αγνοούσε ένα απλό {path}.",
+        "Der Mod enthält {path}.import, einen Godot-Export, das Spiel würde daher eine einfache {path} ignorieren.", "Le mod contient {path}.import, un export Godot, le jeu ignorerait donc un simple {path}.", "Le mod contient {path}.import, un export Godot, le jeu ignorerait donc un simple {path}.", "Mod ma {path}.import, eksport Godota, więc gra zignorowałaby zwykły {path}.", "У моді є {path}.import, експорт Godot, тому звичайний {path} гра проігнорує.";
+    replacement_old_game(version: &str, since: &str): "The game is {version}. It reads plain replacement files from {since}.", "当前游戏为 {version}。从 {since} 起才会读取普通的替换文件。", "目前遊戲為 {version}。從 {since} 起才會讀取一般的取代檔案。", "ゲームは {version} です。通常の差し替えファイルは {since} から読み込まれます。", "게임은 {version}입니다. 일반 교체 파일은 {since}부터 읽습니다.",
+        "El juego es {version}. Lee archivos de reemplazo sueltos desde la {since}.", "Версия игры {version}. Обычные файлы замены она читает с {since}.", "O jogo é {version}. Ele lê arquivos comuns de substituição a partir da {since}.", "Το παιχνίδι είναι {version}. Διαβάζει απλά αρχεία αντικατάστασης από την {since}.",
+        "Das Spiel ist {version}. Einfache Ersatzdateien liest es ab {since}.", "Le jeu est en {version}. Il lit les fichiers de remplacement simples à partir de {since}.", "Le jeu est en {version}. Il lit les fichiers de remplacement simples à partir de {since}.", "Gra ma wersję {version}. Zwykłe pliki zamienne odczytuje od {since}.", "Версія гри {version}. Звичайні файли заміни вона читає з {since}.";
+
     mod_json_too_big(max_mb: u64): "mod.json is larger than {max_mb} MB", "mod.json 大于 {max_mb} MB", "mod.json 大於 {max_mb} MB", "mod.json が {max_mb} MB を超えています", "mod.json이(가) {max_mb} MB보다 큽니다",
         "mod.json supera {max_mb} MB", "mod.json больше {max_mb} МБ", "mod.json é maior que {max_mb} MB", "το mod.json ξεπερνά τα {max_mb} MB",
         "mod.json ist größer als {max_mb} MB", "mod.json dépasse {max_mb} Mo", "mod.json dépasse {max_mb} Mo", "mod.json jest większy niż {max_mb} MB", "mod.json більший за {max_mb} МБ";
@@ -1797,6 +4013,15 @@ filled! {
     sheet_preview_failed(why: String): "The finished sheet could not be shown: {why}", "无法显示已完成的联系表：{why}", "無法顯示已完成的聯絡表：{why}", "完成したシートを表示できません：{why}", "완성된 시트를 표시할 수 없습니다: {why}",
         "No se pudo mostrar la hoja terminada: {why}", "Не удалось показать готовый лист: {why}", "Não foi possível mostrar a folha pronta: {why}", "Δεν εμφανίστηκε το έτοιμο φύλλο: {why}",
         "Der fertige Bogen konnte nicht angezeigt werden: {why}", "Impossible d'afficher la planche terminée : {why}", "Impossible d'afficher la planche terminée : {why}", "Nie można wyświetlić gotowego arkusza: {why}", "Не вдалося показати готовий аркуш: {why}";
+    standard_value(value: &str): "standard {value}", "标准：{value}", "標準：{value}", "標準：{value}", "표준: {value}",
+        "estándar {value}", "стандарт: {value}", "padrão {value}", "τυπικό {value}",
+        "Standard {value}", "standard {value}", "standard {value}", "standard {value}", "стандарт: {value}";
+    machine_range(min: f64, max: f64): "{min} to {max}. The game uses the nearest value in range.", "范围 {min} 到 {max}。超出时游戏使用最接近的值。", "範圍 {min} 到 {max}。超出時遊戲使用最接近的值。", "範囲 {min}～{max}。範囲外は最も近い値になります。", "{min}에서 {max}까지. 범위를 벗어나면 가장 가까운 값을 사용합니다.",
+        "{min} a {max}. El juego usa el valor más cercano dentro del rango.", "От {min} до {max}. Игра берёт ближайшее значение в этих пределах.", "{min} a {max}. O jogo usa o valor mais próximo na faixa.", "{min} έως {max}. Το παιχνίδι χρησιμοποιεί την πλησιέστερη τιμή εντός ορίων.",
+        "{min} bis {max}. Das Spiel nutzt den nächsten Wert im Bereich.", "De {min} à {max}. Le jeu utilise la valeur la plus proche dans la plage.", "De {min} à {max}. Le jeu utilise la valeur la plus proche dans la plage.", "Od {min} do {max}. Gra użyje najbliższej wartości z zakresu.", "Від {min} до {max}. Гра бере найближче значення в цих межах.";
+    fcs_missing(name: &str): "No file has a profile named {name}, so the game uses standard.", "没有文件包含名为 {name} 的配置，游戏将使用 standard。", "沒有檔案包含名為 {name} 的設定檔，遊戲將使用 standard。", "{name} というプロファイルはどのファイルにもないため、ゲームは standard を使います。", "{name} 프로필이 있는 파일이 없어 게임은 standard를 씁니다.",
+        "Ningún archivo tiene un perfil llamado {name}, así que el juego usa standard.", "Ни в одном файле нет профиля {name}, поэтому игра использует standard.", "Nenhum arquivo tem um perfil chamado {name}, então o jogo usa standard.", "Κανένα αρχείο δεν έχει προφίλ με όνομα {name}, οπότε το παιχνίδι χρησιμοποιεί το standard.",
+        "Keine Datei hat ein Profil namens {name}, daher nutzt das Spiel standard.", "Aucun fichier n'a de profil nommé {name}, le jeu utilise donc standard.", "Aucun fichier n'a de profil nommé {name}, le jeu utilise donc standard.", "Żaden plik nie ma profilu {name}, więc gra użyje standard.", "Жоден файл не має профілю {name}, тому гра використовує standard.";
 }
 
 #[cfg(test)]

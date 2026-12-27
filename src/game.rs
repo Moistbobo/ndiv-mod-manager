@@ -81,8 +81,18 @@ pub const TRANSLATION_EXTENSION: &str = "po";
 pub const MUSIC_MAX_MEGABYTES: u64 = 100;
 /// 0.7.6 (CHANGELOG.txt): translations and your own music in `user-dropbox/`.
 pub const USER_FILES_SINCE: &str = "0.7.6";
+/// 0.7.10 compares the finished data when a player joins, and ships `mod_reference.json`.
+pub const MULTIPLAYER_TAB_SINCE: &str = "0.7.10";
 /// The version whose music folders are `MusicPlace`.
 pub const MUSIC_FOLDERS_SINCE: &str = "0.7.10";
+/// 0.7.10 (MODDING.txt "A gun's projectile"): a gun's "projectile" block.
+pub const PROJECTILE_SINCE: &str = "0.7.10";
+/// The first version that reads a pilot's own `skill`, `melee` and `style`.
+pub const PILOT_AI_SINCE: &str = "0.7.10";
+/// The first version with missile lock-on.
+pub const LOCK_SINCE: &str = "0.7.10";
+/// The first version with pauldron racks.
+pub const RACK_SINCE: &str = "0.7.10";
 
 /// Where the game plays a song. 0.7.10 (CHANGELOG.txt): "put songs in user-dropbox/menu, base or
 /// combat to give the title screen, the base and sorties their own music. Loose songs still play
@@ -160,6 +170,11 @@ pub fn mods_dir(game_dir: &Path) -> PathBuf {
     game_dir.join(MODS_DIR)
 }
 
+/// Every path a mod can replace, written by the game when started with `--mods-list-files`.
+pub fn game_files_list(game_dir: &Path) -> PathBuf {
+    mods_dir(game_dir).join("game_files.txt")
+}
+
 /// The modding kit's README, which gives the limits of guns and shields.
 pub fn modding_kit_files(game_dir: &Path) -> PathBuf {
     mods_dir(game_dir).join("MODDING_KIT").join("game_files")
@@ -190,13 +205,22 @@ pub fn settings_file() -> Option<PathBuf> {
 /// has none. MODDING.txt, "How overriding works": "Ticks and order are saved in
 /// `user://settings.cfg` under `[mods]`."
 pub fn mods_list_order(settings: &str) -> Vec<String> {
+    mods_list(settings, "order=")
+}
+
+/// The mod ids ticked in the game's MODS menu.
+pub fn mods_list_ticked(settings: &str) -> Vec<String> {
+    mods_list(settings, "enabled=")
+}
+
+fn mods_list(settings: &str, key: &str) -> Vec<String> {
     settings
         .lines()
         .map(str::trim)
         .skip_while(|line| *line != "[mods]")
         .skip(1)
         .take_while(|line| !line.starts_with('['))
-        .find_map(|line| line.strip_prefix("order="))
+        .find_map(|line| line.strip_prefix(key))
         .and_then(|list| serde_json::from_str(list).ok())
         .unwrap_or_default()
 }
@@ -215,6 +239,27 @@ pub const GUN_SETTINGS_SINCE: &str = "0.7.6";
 
 /// The first version that reads `requires` in mod.json. An older one loads the mod regardless.
 pub const REQUIRES_SINCE: &str = "0.7.10";
+
+/// The first version that reads `patches/` in a mod, and the kit's example racks.
+pub const PATCHES_SINCE: &str = "0.7.10";
+
+/// The first version that reads a plain picture or sound in a mod (MODDING.txt "Replacing a
+/// texture or a sound").
+pub const REPLACEMENT_SINCE: &str = "0.7.10";
+
+/// The first version that offers a gun with a `pylon` block on the back pylons.
+pub const PYLON_SINCE: &str = "0.7.10";
+
+/// A custom TSF's `nozzle` block, cockpit voice, research lock and stat blocks.
+pub const NOZZLE_SINCE: &str = "0.7.10";
+
+/// The `nozzle` block's `roll`, `width` and `thickness`.
+pub const NOZZLE_SHAPE_SINCE: &str = "0.7.11";
+
+/// The hangar's picker tabs, research locks and carried drag. `order` and `issued` are older.
+pub const HANGAR_SINCE: &str = "0.7.10";
+/// The first version with research trees.
+pub const RESEARCH_SINCE: &str = "0.7.10";
 
 /// From 0.7.8 a two-handed gun may leave out `two_support`, `two_palm` and `two_butt`: it is then
 /// held the way the Type 87 Support is.
@@ -289,6 +334,7 @@ mod tests {
     fn the_mods_list_order_is_read_from_its_own_section() {
         let text = "[ai]\r\n\r\norder=[\"x\"]\r\n\r\n[mods]\r\n\r\nenabled=[\"b\"]\r\norder=[\"a\", \"b\"]\r\n";
         assert_eq!(mods_list_order(text), ["a", "b"]);
+        assert_eq!(mods_list_ticked(text), ["b"]);
         for none in [
             "",
             "[mods]\nenabled=[]\n[menu]\norder=[\"x\"]",

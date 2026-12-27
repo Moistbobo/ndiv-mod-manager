@@ -185,7 +185,7 @@ fn decode(extension: &str, bytes: &[u8], max_pcm_bytes: u64) -> Result<Pcm, Stri
 /// Whether any WAV `fmt ` chunk in the bytes has a channel count whose block alignment overflows
 /// the 16-bit field the decoder computes it in. The probe scans for RIFF anchors anywhere in the
 /// input, so this checks every anchor, not only the start of the file.
-fn wav_fmt_overflows(bytes: &[u8]) -> bool {
+pub(crate) fn wav_fmt_overflows(bytes: &[u8]) -> bool {
     for start in 0..bytes.len().saturating_sub(12) {
         let head = &bytes[start..start + 12];
         if &head[..4] != b"RIFF" || &head[8..] != b"WAVE" {

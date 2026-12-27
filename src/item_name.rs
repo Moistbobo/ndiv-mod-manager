@@ -3,12 +3,12 @@
 
 use std::path::Path;
 
-use serde::Deserialize;
 use serde_json::Value;
 
 use crate::equipment;
 use crate::game;
 use crate::link;
+use crate::reference::Reference;
 use crate::store::StoreMod;
 
 /// The machines whose `data/tsf_stats/<id>.json` has no name in it, as the game's text (`ndiv.pot` in
@@ -20,16 +20,10 @@ const MACHINES: &[(&str, &str)] = &[
     ("data/tsf_stats/t94.json", "TYPE-94 SHIRANUI"),
 ];
 
-/// `mod_reference.json`: a title for each file a mod can change (kit 0.7.10 and newer).
-#[derive(Deserialize)]
-struct Reference {
-    files: Vec<FileEntry>,
-}
-
-#[derive(Deserialize)]
-struct FileEntry {
-    path: String,
-    title: String,
+/// The name of a machine the game ships, when its file is `path`.
+pub fn machine_name(path: &str) -> Option<&'static str> {
+    let machine = MACHINES.iter().find(|(file, _)| *file == path);
+    machine.map(|(_, name)| *name)
 }
 
 /// The name of each of `paths`, in the same order; `None` for one that has no known name. The
@@ -39,22 +33,18 @@ pub fn names(paths: &[&str], mods: &[&StoreMod], game_dir: Option<&Path>) -> Vec
     let mut found: Vec<Option<String>> = paths
         .iter()
         .map(|path| {
-            let machine = MACHINES.iter().find(|(file, _)| file == path);
-            machine
-                .map(|(_, name)| name.to_string())
+            machine_name(path)
+                .map(str::to_owned)
                 .or_else(|| from_kit(path, game_dir))
                 .or_else(|| from_mods(path, mods))
         })
         .collect();
     if found.iter().any(Option::is_none)
-        && let Some(reference) = game_dir.and_then(reference)
+        && let Some(reference) =
+            game_dir.and_then(|dir| Reference::load(&game::modding_kit_reference(dir)))
     {
         for (name, path) in found.iter_mut().zip(paths).filter(|(n, _)| n.is_none()) {
-            *name = reference
-                .files
-                .iter()
-                .find(|f| f.path == *path)
-                .map(|f| short(&f.title).to_owned());
+            *name = reference.title(path).map(|title| short(title).to_owned());
         }
     }
     found
@@ -86,13 +76,6 @@ fn name_in(bytes: &[u8]) -> Option<String> {
     let file: Value = serde_json::from_slice(bytes).ok()?;
     let name = file.get("name")?.as_str()?.trim();
     (!name.is_empty()).then(|| name.to_owned())
-}
-
-fn reference(game_dir: &Path) -> Option<Reference> {
-    let bytes = std::fs::read(game::modding_kit_reference(game_dir)).ok()?;
-    serde_json::from_slice(&bytes)
-        .inspect_err(|e| log::warn!("mod_reference.json: {e}"))
-        .ok()
 }
 
 #[cfg(test)]

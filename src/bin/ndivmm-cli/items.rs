@@ -9,6 +9,7 @@ use ndiv_mod_manager::equipment::{
 };
 use ndiv_mod_manager::game;
 use ndiv_mod_manager::limits::Limits;
+use ndiv_mod_manager::manifest::ManifestEdit;
 use ndiv_mod_manager::score;
 use ndiv_mod_manager::session::Session;
 use ndiv_mod_manager::store::StoreMod;
@@ -57,7 +58,15 @@ fn kind(kind: Kind) -> &'static str {
     match kind {
         Kind::Gun => "gun",
         Kind::Shield => "shield",
+        _ => "other",
     }
+}
+
+/// The items this command works on: whole guns and shields, not patches or the editor's others.
+fn guns_and_shields(m: &StoreMod) -> Result<Vec<ItemRef>, Failure> {
+    let mut items = equipment::items(m)?;
+    items.retain(|i| matches!(i.kind, Kind::Gun | Kind::Shield) && !i.is_patch());
+    Ok(items)
 }
 
 pub fn the_mod(
@@ -70,7 +79,7 @@ pub fn the_mod(
 }
 
 pub fn the_item(m: &StoreMod, name: &str) -> Result<ItemRef, Failure> {
-    let items = equipment::items(m)?;
+    let items = guns_and_shields(m)?;
     let matching: Vec<&ItemRef> = items
         .iter()
         .filter(|i| i.id() == name || format!("{}:{}", kind(i.kind), i.id()) == name)
@@ -275,7 +284,7 @@ pub fn run(session: &mut Session, command: Command, warnings: &mut Vec<String>) 
         Command::List { id } => {
             let m = the_mod(session, &id, warnings)?;
             let limits = limits(session);
-            let items: Vec<Value> = equipment::items(&m)?
+            let items: Vec<Value> = guns_and_shields(&m)?
                 .iter()
                 .map(|item| match read(&m, item) {
                     Ok((_, doc)) => json!({
@@ -319,7 +328,11 @@ pub fn run(session: &mut Session, command: Command, warnings: &mut Vec<String>) 
             let new = doc.to_bytes();
             let sounds = Default::default();
             let file = Some((opened.as_slice(), new.as_slice(), &sounds));
-            locked.write_item(&m, &item, file, author.as_deref())?;
+            let edit = author.map(|author| ManifestEdit {
+                author: Some(author),
+                requires: None,
+            });
+            locked.write_item(&m, &item, file, edit.as_ref())?;
             show(&locked, &m, &item)
         }
         Command::Restore { id, item } => {
@@ -413,7 +426,7 @@ pub fn check(session: &Session, id: &str, warnings: &mut Vec<String>) -> Output 
             problems.push(format!("needs {need}, which is not in the mods folder"));
         }
     }
-    let items = equipment::items(m)?;
+    let items = guns_and_shields(m)?;
     if items.len() > MAX_CHECKED_ITEMS {
         problems.push(format!(
             "{} items; only the first {MAX_CHECKED_ITEMS} are checked",

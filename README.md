@@ -45,9 +45,10 @@ Each release also attaches `ndiv_mod_manager.cdx.json`, a CycloneDX SBOM listing
 | Tab | What you do there |
 |---|---|
 | **Mods** | Turn mods on and off, and keep profiles |
-| **Custom Pilots** | Turn `.glb` pilot models on and off, preview them, and edit their background |
+| **Custom Pilots** | Turn `.glb` pilot models on and off, preview them, and edit their background and fighting style |
 | **User files** | Install `.po` translations and your own music (`.mp3`, `.ogg`, `.wav`) into the game's `user-dropbox` folder |
-| **Mod Editor** | Change the stats of a mod's guns and shields, preview their models, and check their balance score. Hidden until you [enable it](#mod-editor) |
+| **Multiplayer** | See which of your mods other players need, and compare your list with theirs. Needs game 0.7.10 and the modding kit |
+| **Mod Editor** | Change the stats of a mod's guns, shields, pauldron racks, machines, custom TSFs and aim profiles, edit its research tree, pilot classes and servo strain, preview models, and check the balance score of guns and shields. It also lists a mod's BETA numbers and patches. Hidden until you [enable it](#mod-editor) |
 
 The gear button holds the settings: folders, theme, and language. The manager is available in
 English, 简体中文, 繁體中文, 日本語, 한국어, Español, Русский, Português (Brasil), Ελληνικά, Deutsch,
@@ -89,11 +90,19 @@ change the **Mods folder**. Otherwise mods are kept in `store\` beside the exe.
   to add them all. The manager looks for mod folders and zips in that folder and in its `mods`
   folder, and asks before adding them. It does not install scripts or an `override.cfg` that come
   with a package, so some features may be missing.
-- **Mods using `override.cfg`.** If `override.cfg` beside the game loads a script from outside the
-  game's `mods` folder, the Mods tab shows a caution that those mods aren't covered by the manager
-  or the modding kit. Its button steps through **I understand**, **Really???**, **Truly???**, and
-  **OK!!!!**; the last click hides the caution for that game folder. Nothing is changed and Launch
-  isn't blocked.
+- **Mods using `override.cfg`.** When `override.cfg` beside the game loads scripts from outside the
+  game's `mods` folder, **SCRIPT MODS** on the Mods tab lists each one with its path. Untick one to
+  stop it loading from the next game start. Ticking it asks first, because a script can do anything
+  your Windows account can. To switch a script off, the manager puts `;ndivmm-off ` in front of its
+  lines, and takes only that away to switch it on. A line you commented out yourself is not listed.
+  Boxes work only when every line of the file is blank, a `;` comment, a `[section]`, or a plain
+  `key=value` whose value is a number, `true`, `false`, `null` or a `"..."` string with no `\` in it.
+  A multi-line value such as an input map, a byte order mark, or a setting that makes the game load
+  a second file greys every box: the scripts are listed but must be switched by hand. A script
+  whose name also has a line that loads from `mods` or sets nothing is greyed on its own.
+  **CHANGED** marks a script whose `.gd` files differ from when you last allowed them; click it to
+  allow them again. Launch isn't blocked. The manager doesn't check, install or update these
+  scripts.
 - **New builds.** When a ticked mod is rebuilt, the manager links the new build. If the game is
   running, it waits until the game closes.
 - **Refresh** reads your folders again. It changes no links.
@@ -107,6 +116,20 @@ apply it.
 - **Rename…** and **Delete…** act on the current profile. Deleting a profile keeps the mods.
 - Profiles don't cover pilots, user files, or load order.
 
+## Multiplayer
+
+Players can join each other only if their mods change the game's data the same way. This tab lists
+your ticked mods that do, each with a code made from the files that count.
+
+1. The host presses **Copy my list** and sends the text to the group.
+2. Each player presses **Compare with a pasted list** and pastes it.
+3. Each mod shows **SAME** or **DOESN'T MATCH**, with what to do. Fix those, then launch. The
+   manager changes no ticks itself. **Copy actions** copies what to do as text.
+
+The list is text only, so get missing mod files from each other or from the author. The code is the
+manager's own, not the game's join code, and the game has the final say when you join. Mods you put
+in the game's `mods` folder yourself are named but not compared.
+
 ## Mod Editor
 
 The Mod Editor is hidden until you enable it. Open the settings (the gear button) and press the
@@ -118,17 +141,95 @@ Change the values, then press **Save** with the game closed.
 
 ![The Mod Editor tab, in the light theme](docs/screenshots/mod-editor.png)
 
+The list shows these files under each mod:
+
+- **Guns, shields and racks:** `data/equipment/guns`, `shields` and `racks`
+- **Machines:** `data/tsf_stats`, and each custom TSF's `tsf/<folder>/tsf.json`
+- **Aim profiles:** `data/pylon_fcs.json`, listed as **FCS PROFILES**
+- **BETA numbers:** `data/beta_kinds.json`
+- **Patches:** every `.json` under `patches/<mod id>/data`, marked **PATCH** and named after the game
+  file it changes
+
+Whole gun, shield, rack, machine and aim profile files have a form, and so do patches of the game's
+guns, shields, machines and aim profiles. A machine's page sets its armour, movement, drag, rack
+mounts and extra pylon arms. A rack patch has none, as the game
+has no rack to read it on. The page of any other file says what it is and lets you set the mod's
+author. Racks and patches need game version 0.7.10.
+
+**Add… > FCS profiles** patches the profiles that decide how well pylon guns aim by themselves (game
+0.7.10). Each profile has its aiming and target numbers, and a score and a range for each BETA class.
+Pick one for a machine or for one of its extra arms on the machine's page.
+
+**Add… > Pilot classes** patches the flying, shooting and sword values of ROOKIE, PILOT, VETERAN and
+ACE (game 0.7.10). The modding kit does not include the game's file of these, so only the VETERAN
+sword values are shown before you set them.
+
+**Add… > Servo strain** patches what the special sword moves cost: the bar's numbers, and each move's
+cost and joints (game 0.7.10). The values shown as the game's come from the modding kit's
+`MODDING.txt` and `mod_reference.json`, so the moves listed match your game version. Only the values
+you change are saved.
+
+**Add… > BETA classes** patches the health, movement, attacks and armour of the 7 BETA classes
+(game 0.7.10). Each class shows the settings it has, with the game's value beside each, and a saved
+patch holds only what you changed. It needs the modding kit's `beta_kinds.json`. A mod's whole
+`beta_kinds.json` has no form, and the `fire` settings of 0.7.12 are kept but not edited.
+
+### Replace a texture or sound
+
+On game version 0.7.10 or newer, choose **Add… > Replace a texture or sound** on a mod. Pick one of
+the game's paths and then your file with the same ending. The manager checks the file, copies it into
+the mod, and lists it under **Replacements**. The list of paths is `mods\game_files.txt`, which the
+game writes when you start it once with `NDIV.exe -- --mods-list-files`.
+
+### Change a game gun or shield
+
+A patch holds only the values you change, so you don't copy the whole game file.
+
+1. Press **New mod…** below the list and type a name, or use a mod you already have.
+2. Press **Add…** on the mod's header and pick a gun or a shield.
+3. Change the values and press **Save**.
+
+Each row of a patch's form shows the game's value. **Reset** takes your change out of the patch.
+
+**Add…** lists only the files that the modding kit in your game folder includes. The form shows the
+kit's file with this mod's patch on it, and not what other mods change in the same file. Tick the mod
+on the **Mods** tab to use it in the game.
+
 You can change:
 
 - **The mod:** author
 - **Guns:** name, description, the 13 `stats`, fire modes, scope zoom, alternate fire, fire and
-  reload sounds, and whether it's held with one hand or two
+  reload sounds, whether it's held with one hand or two, whether it can ride a back pylon, and
+  what it fires (rounds, explosive shells, beams or missiles, game 0.7.10) with its tracer, and how a
+  missile gun locks on
 - **Shields:** name, description, style, plates, and block lift
+- **Pauldron racks:** name, description, missiles, salvo size and gap, launch point, what it fires
+  (missiles or explosive rockets), and how missiles lock on. The page warns when no ticked mod gives
+  a machine rack mounts, and links to the F-4 in the rack's mod. **Preview model** reads `.glb`
+  models, not `.tscn` scenes
+- **Machines:** armour, movement, drag, and a rack mount on each shoulder with its offset and
+  rotation (game 0.7.10)
+- **Custom TSFs:** everything a machine has, plus where each jump unit's exhaust flame sits, the
+  cockpit voice and block, and the research that unlocks it (game 0.7.10; flame roll, width and
+  thickness 0.7.11). Joints and the model are still set in the game's TSF BUILDER
+- **In the hangar, for guns, shields and racks:** whether it is offered. From game 0.7.10 also the
+  picker tab it goes under and the research that unlocks it. The page warns when no mod has that
+  research
+- **Research tree** (game 0.7.10): the points a mod pays, what a sortie earns, and the nodes that
+  unlock guns, shields, racks or machines. **Add…** on the mod creates the tree. **Save** writes
+  the tree and each unlocked item's `requires_tech` together. **Restore original** restores only
+  the tree file
+- **Drag, for guns, shields and racks:** what carrying it adds with the game's AIR DRAG (TRIAL) on.
+  The game doesn't count a rack's yet
 
 **Balance score.** Each gun and shield gets a score from 0.0 to 10.0, to show when one is too strong.
 The game's own gun or shield of the same kind is 5. The colour goes from grey (weak) through green to
 red (overpowered). It updates as you edit. It is the manager's estimate, not a number the game uses.
-Edged shields always score 5, as their files hold nothing to compare.
+Edged shields always score 5, as their files hold nothing to compare. Racks have no score, as the game
+has no rack of its own to compare with.
+
+A gun's score also counts what it fires: its blast, pierce and homing. It shows a dash when the
+manager doesn't know what the gun fires, or the radius or damage of its blast.
 
 ![A weapon's 3D model in the preview window, with its balance score](docs/screenshots/model-preview.png)
 
@@ -136,6 +237,12 @@ Good to know:
 
 - **Fire rate** can be typed in rounds a second or rounds a minute. The file always stores rounds a
   second.
+- **Models** for a gun's projectile, a pauldron rack and a rack's missiles can be your own `.glb`,
+  `.gltf` (with its `.bin` and textures beside it) or `.tscn` file, on game version 0.7.10 or newer. The
+  manager converts a `.glb` or `.gltf` when you pick it, so you don't need Godot. Only still meshes and
+  base colour textures are kept, and textures are shrunk to 1024 pixels. Set which way the model's nose
+  points before you save. Name objects `Missile1`, `Missile2` and so on in a rack's model to have each
+  missile leave from its own place.
 - **Sounds** can be one of the game's own, or your own `.ogg` (Vorbis), `.wav`, or `.mp3` file up to
   4 MB. **Save** copies your file into the mod.
 - **Play** beside a sound plays your own file. The game's sounds are packed inside the game, so the
@@ -151,6 +258,20 @@ Good to know:
   rotate the view. An orange arrow from the point shows the direction alternate fire travels (out
   of the barrel, along the model's -Z). **Save** writes the result into the item file; the `.glb`
   is not changed.
+- **Back pylon** on a gun's page adds or removes its `pylon` block, which lets the gun ride a back
+  pylon from game 0.7.10. You can set its offset, rotation and scale there. **Adjust in 3D** shows
+  the gun against the F-4 pylon from the modding kit, and dragging an arrow moves the offset. That
+  view is approximate, so check the placement in the game.
+- **Rack mounts** on a machine's page adds or removes its `pauldron_mounts`, without which the
+  hangar offers no pauldron rack. **Copy to other side** mirrors a mount. On the F-4, **Adjust in
+  3D** shows the body from the modding kit, and dragging an arrow moves the offset. The rack itself
+  is not drawn, and the view is approximate, so check the placement in the game.
+- **Custom TSF stats** start from the base machine's. Once you change one number in a group (drag,
+  armour or movement), the whole group is written to `tsf.json`, so the rest of the group keeps the
+  value you saw.
+- **Adjust in 3D** on a custom TSF's **NOZZLE** card shows its model in plain grey, and dragging an
+  arrow moves the exhaust flame. It needs a `.glb` with both nozzle joints. The view is
+  approximate, so check the placement in the game.
 - **Generate Contact Sheet** is in the right-click menu of every item in the Mod Editor's list. It
   renders the same nine-view JPG as a pilot's sheet, previews it in the contact sheet window, and
   suggests `<item> contact sheet.jpg` when saving. It needs the same `.glb` as **Preview model**.
@@ -159,8 +280,9 @@ Good to know:
 - A value marked **default** is left to the game. **Reset** returns a value to that.
 - **Calibre** is what the LORE HUD shows for the gun: 57 shows 57mm, or up to 8 characters such as `.50 CAL`. It needs game version 0.7.8.
 - **Ranges and defaults** come from `mods\MODDING_KIT\README.txt` in your game folder. From game
-  version 0.7.7 the sound names come from `mods\MODDING_KIT\reference\gun_sounds.txt`. If the manager
-  can't read them, a banner says so, the sliders keep the 0.7.8 ranges, and you can type any number.
+  version 0.7.7 the sound names come from `mods\MODDING_KIT\reference\gun_sounds.txt`. From 0.7.10,
+  the values in `mods\MODDING_KIT\mod_reference.json` replace the README's. If the manager can't read
+  the README, a banner says so, the sliders keep the 0.7.8 ranges, and you can type any number.
 - **Ctrl+Z** undoes your last unsaved change to the item, and **Ctrl+Y** or **Ctrl+Shift+Z** redoes it. It works only in the Mod Editor tab. Save, Discard, Restore and Overwrite defaults are not undone.
 - **Restore original** undoes everything since your first save. It asks first, because it can't be undone.
 - Rebuilding or updating a mod replaces your edits.
@@ -181,7 +303,11 @@ Click a pilot to open the side panel:
 - **Profile image** shows `portrait.png` from the pilot's folder.
 - **Model** is a 3D preview. Drag to rotate, scroll to zoom, right-drag to move, and double-click to
   reset.
-- **Background** is the text the game's AI chat reads. **Save** needs the game closed.
+- **Background** is the text the game's AI chat reads.
+- **Fighting style** sets the pilot's name and height, how far from the BETA it fights, and how
+  readily it takes up the sword. **Advanced** holds its flying, shooting and sword values. A value
+  you never set is left to the pilot's class. Needs game version 0.7.10 or newer.
+- **Save** writes the background and style to `pilot.json`, and needs the game closed.
 
 Right-click the pilot row and choose **Generate Contact Sheet** (Mod Editor items have the same
 entry in their list's right-click menu):
@@ -434,11 +560,14 @@ the last release as notes, if that version has no release yet.
 | `package.rs` | Finding the mods in a dropped folder |
 | `deploy.rs`, `link.rs` | Planning and making junctions, hard links, and copies |
 | `pilots.rs` | Custom pilots |
+| `pilot_style.rs` | The flying and fighting values of a custom pilot or a pilot class |
 | `dropbox.rs` | Translations and music in the game's `user-dropbox` folder |
-| `equipment.rs` | Reading and saving gun and shield files |
+| `equipment.rs` | Reading and saving the files the Mod Editor edits, servo strain among them |
 | `limits.rs` | Reading ranges and defaults from the modding kit |
+| `reference.rs` | Reading the modding kit's `mod_reference.json` |
 | `sound.rs` | Checking sound files |
 | `requires.rs` | Mods that need other mods |
+| `multiplayer.rs` | Which files must match between players, and comparing two lists |
 | `conflict.rs`, `patch.rs` | Files replaced, and keys patched, by more than one mod |
 | `item_name.rs` | What a game file is called in the game |
 | `watch.rs` | Noticing new builds |

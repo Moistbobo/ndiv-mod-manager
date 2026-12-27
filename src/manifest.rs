@@ -26,6 +26,13 @@ pub struct ModManifest {
     pub requires: Vec<String>,
 }
 
+/// Unsaved changes to a mod's mod.json. `None` means the field is as saved.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct ManifestEdit {
+    pub author: Option<String>,
+    pub requires: Option<Vec<String>>,
+}
+
 /// A list of ids, or one id as a word, as the game takes it. Anything else is left out rather than
 /// refusing the mod.
 fn ids<'de, D: Deserializer<'de>>(de: D) -> std::result::Result<Vec<String>, D::Error> {

@@ -14,16 +14,21 @@ use crate::collection;
 use crate::config::{self, AppPaths, Config};
 use crate::deploy::{Deployment, SyncReport};
 use crate::dropbox::{self, AddOutcome, Dropbox, FileState, UserFile};
-use crate::equipment::{Backups, ItemRef, PendingSounds};
+use crate::equipment::{self, Locks};
+use crate::equipment::{Backups, ItemRef, PendingFiles};
 use crate::error::{Error, Result};
 use crate::game::{self, MusicPlace};
 use crate::link::LinkKind;
+use crate::manifest::ManifestEdit;
 use crate::manifest::ModManifest;
+use crate::override_cfg;
+use crate::pilot_style::Edits;
 use crate::pilots::{PilotState, Pilots};
 use crate::profiles::Profiles;
 use crate::requires;
 use crate::store::{self, Scan, Store, StoreMod};
 use crate::text;
+use serde_json::{Map, Value};
 
 pub struct Session {
     pub paths: AppPaths,
@@ -432,11 +437,19 @@ impl Session {
 
     /// The ids of the mods in the game's folder that the manager did not put there.
     pub fn mods_put_in_game(&self, deployed: &[(String, LinkKind)]) -> BTreeSet<String> {
+        self.mods_added_by_hand(deployed)
+            .into_iter()
+            .map(|m| m.id)
+            .collect()
+    }
+
+    /// The mods in the game's folder that the manager did not put there.
+    pub fn mods_added_by_hand(&self, deployed: &[(String, LinkKind)]) -> Vec<ModManifest> {
         let Some(dir) = self.config.game_dir.as_deref().map(game::mods_dir) else {
-            return BTreeSet::new();
+            return Vec::new();
         };
         let Ok(entries) = std::fs::read_dir(dir) else {
-            return BTreeSet::new();
+            return Vec::new();
         };
         let ours: HashSet<&str> = deployed.iter().map(|(n, _)| n.as_str()).collect();
         entries
@@ -446,7 +459,7 @@ impl Session {
                 !game::is_reserved_entry(&name) && !ours.contains(name.as_str())
             })
             .filter_map(|e| store::read_manifest(&e.path()).ok())
-            .map(|(manifest, _)| manifest.id)
+            .map(|(manifest, _)| manifest)
             .collect()
     }
 
@@ -458,6 +471,17 @@ impl Session {
 impl Locked<'_> {
     pub fn save_config(&self) -> Result<()> {
         config::save(&self.paths.config, &self.config)
+    }
+
+    /// Switches an `override.cfg` script on or off, if the file still holds `seen`.
+    pub fn switch_script(&self, seen: &[u8], name: &str, on: bool) -> Result<()> {
+        self.refuse_while_running(text::running_no_script_change())?;
+        let game_dir = self.config.game_dir.as_deref().ok_or(Error::GameNotFound)?;
+        override_cfg::replace(
+            &game_dir.join(override_cfg::OVERRIDE_FILE),
+            seen,
+            &override_cfg::switched(seen, name, on),
+        )
     }
 
     pub fn save_profiles(&self) -> Result<()> {
@@ -759,22 +783,40 @@ impl Locked<'_> {
         Ok(outcome)
     }
 
-    /// `opened` is the background the new one was edited from.
-    pub fn set_background(&self, pilot: &str, opened: &str, background: &str) -> Result<()> {
-        self.refuse_while_running(text::close_before_background())?;
+    /// Writes a research tree, as `(bytes it was read as, new bytes)`, the unlocks that go with it
+    /// into the items' own files, and what was changed in the mod's mod.json.
+    pub fn write_tree(
+        &self,
+        m: &StoreMod,
+        item: &ItemRef,
+        (opened, new): (&[u8], &[u8]),
+        locks: &Locks,
+        edit: Option<&ManifestEdit>,
+    ) -> Result<()> {
+        self.refuse_while_running(text::close_before_mod())?;
+        self.backups().save_tree(m, item, opened, new, locks)?;
+        if let Some(edit) = edit {
+            self.backups().set_manifest(m, edit)?;
+        }
+        Ok(())
+    }
+
+    /// `opened` is the pilot's record as it was when the edits began.
+    pub fn set_pilot(&self, pilot: &str, opened: &Map<String, Value>, edits: &Edits) -> Result<()> {
+        self.refuse_while_running(text::close_before_pilot_save())?;
         let pilots = self.pilots().ok_or(Error::GameNotFound)?;
         let listed = pilots.list()?;
         if let Some(found) = listed
             .iter()
             .find(|p| p.name.to_lowercase() == pilot.to_lowercase())
-            && found.background()? != opened
+            && found.record()? != *opened
         {
             return Err(Error::ChangedOnDisk {
                 path: found.path.clone(),
                 file: game::PILOT_RECORD.into(),
             });
         }
-        pilots.set_background(pilot, background)
+        pilots.save(pilot, edits)
     }
 
     /// Switches on or off those of `files` that are not already there.
@@ -873,21 +915,50 @@ impl Locked<'_> {
         Ok((place, outcome))
     }
 
-    /// Writes an item file, as `(bytes it was read as, new bytes, sounds to add)`, and the mod's
-    /// author.
+    /// Adds an empty mod to the mods folder.
+    pub fn create_mod(&self, name: &str) -> Result<StoreMod> {
+        self.store.create(name)
+    }
+
+    /// Adds a patch of a game file to a mod.
+    pub fn add_patch(&self, m: &StoreMod, target: &str) -> Result<ItemRef> {
+        self.refuse_while_running(text::close_before_mod())?;
+        self.with_default(equipment::add_patch(m, target)?)
+    }
+
+    /// Adds a research tree to a mod.
+    pub fn add_tree(&self, m: &StoreMod) -> Result<ItemRef> {
+        self.refuse_while_running(text::close_before_mod())?;
+        self.with_default(equipment::add_tree(m)?)
+    }
+
+    /// An earlier mod of this id may have left backups under a new file's path.
+    fn with_default(&self, item: ItemRef) -> Result<ItemRef> {
+        self.backups().make_default(&item)?;
+        Ok(item)
+    }
+
+    /// Copies a file into a mod at the game path `target`.
+    pub fn replace_file(&self, m: &StoreMod, target: &str, bytes: Vec<u8>) -> Result<()> {
+        self.refuse_while_running(text::close_before_mod())?;
+        equipment::replace_file(m, target, bytes, &self.backups())
+    }
+
+    /// Writes an item file, as `(bytes it was read as, new bytes, files to add)`, and what was
+    /// changed in the mod's mod.json.
     pub fn write_item(
         &self,
         m: &StoreMod,
         item: &ItemRef,
-        file: Option<(&[u8], &[u8], &PendingSounds)>,
-        author: Option<&str>,
+        file: Option<(&[u8], &[u8], &PendingFiles)>,
+        edit: Option<&ManifestEdit>,
     ) -> Result<()> {
         self.refuse_while_running(text::close_before_mod())?;
-        if let Some((opened, new, sounds)) = file {
-            self.backups().save(m, item, opened, new, sounds)?;
+        if let Some((opened, new, files)) = file {
+            self.backups().save(m, item, opened, new, files)?;
         }
-        if let Some(author) = author {
-            self.backups().set_author(m, author.trim())?;
+        if let Some(edit) = edit {
+            self.backups().set_manifest(m, edit)?;
         }
         Ok(())
     }

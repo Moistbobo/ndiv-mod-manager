@@ -106,9 +106,8 @@ pub struct Config {
     /// The version the player chose, by mod id. A mod that is not here uses its highest version.
     /// Added like `mods_source`: a file without it loads as empty.
     pub mod_versions: BTreeMap<String, String>,
-    /// Game folder whose external-install notice the player dismissed with "OK!!!!". The notice
-    /// stays hidden for that folder and is evaluated fresh in a different one.
-    pub external_install_acknowledged_for: Option<PathBuf>,
+    /// Hash of each `override.cfg` entry's scripts as last allowed, by game folder, then entry name.
+    pub script_hashes: BTreeMap<PathBuf, BTreeMap<String, String>>,
     /// Window theme. Added like `mods_source`: a file without it loads as `System`.
     pub theme: ThemeChoice,
     /// The mod editor shows and takes fire rates in rounds a minute, not a second.
@@ -184,7 +183,7 @@ impl Default for Config {
             user_dropbox_source: None,
             enabled: BTreeSet::new(),
             mod_versions: BTreeMap::new(),
-            external_install_acknowledged_for: None,
+            script_hashes: BTreeMap::new(),
             theme: ThemeChoice::System,
             rpm: false,
             mod_editor: false,
@@ -362,20 +361,21 @@ mod tests {
     }
 
     #[test]
-    fn acknowledged_external_install_notice_roundtrips() {
+    fn script_hashes_load_over_the_old_notice_key_and_roundtrip() {
         let t = tempfile::tempdir().unwrap();
         let p = t.path().join("config.json");
-        fs::write(&p, r#"{"version": 1, "enabled": []}"#).unwrap();
+        fs::write(
+            &p,
+            r#"{"version": 2, "external_install_acknowledged_for": "D:/Games/ndiv"}"#,
+        )
+        .unwrap();
         let mut c = load::<Config>(&p).unwrap();
-        assert_eq!(c.external_install_acknowledged_for, None);
-        c.external_install_acknowledged_for = Some(PathBuf::from(r"D:\Games\ndiv"));
+        assert!(c.script_hashes.is_empty());
+        let hashes = BTreeMap::from([("Name".to_owned(), "abc".to_owned())]);
+        c.script_hashes
+            .insert(PathBuf::from(r"D:\Games\ndiv"), hashes);
         save(&p, &c).unwrap();
-        assert_eq!(
-            load::<Config>(&p)
-                .unwrap()
-                .external_install_acknowledged_for,
-            Some(PathBuf::from(r"D:\Games\ndiv"))
-        );
+        assert_eq!(load::<Config>(&p).unwrap().script_hashes, c.script_hashes);
     }
 
     #[test]

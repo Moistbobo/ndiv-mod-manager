@@ -8,6 +8,35 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use crate::manifest::ModManifest;
 
+/// The most mods one mod can need.
+pub const MAX_REQUIRES: usize = 32;
+
+/// Why a mod may not come to need another.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Refusal {
+    /// The two would need each other, directly or through other mods, so neither would load.
+    Loop,
+    Full,
+}
+
+/// Why `me` may not change what it needs from `before` to `after`. Only what is added can be
+/// refused, so a list that is already too long or loops can still be trimmed.
+pub fn refusal(
+    mods: &[&ModManifest],
+    me: &str,
+    before: &[String],
+    after: &[String],
+) -> Option<Refusal> {
+    let mut added = after.iter().filter(|id| !before.contains(id)).peekable();
+    added.peek()?;
+    if after.len() > MAX_REQUIRES {
+        return Some(Refusal::Full);
+    }
+    added
+        .any(|id| id == me || needs_of(mods, &BTreeSet::from([id.clone()])).contains(me))
+        .then_some(Refusal::Loop)
+}
+
 /// Every installed mod that `ids` need, directly or through another mod. `ids` themselves are left
 /// out.
 pub fn needs_of(mods: &[&ModManifest], ids: &BTreeSet<String>) -> BTreeSet<String> {
@@ -160,6 +189,47 @@ mod tests {
             ["x", "core", "lib", "gun", "y"]
         );
         assert_eq!(order(&["core", "x", "gun"]), ["core", "x", "gun"]);
+    }
+
+    fn ids(list: &[&str]) -> Vec<String> {
+        list.iter().map(|s| s.to_string()).collect()
+    }
+
+    #[test]
+    fn a_mod_may_not_come_to_need_one_that_already_needs_it() {
+        let all = [
+            m("a", r#"["b"]"#),
+            m("b", r#"["c"]"#),
+            m("c", "[]"),
+            m("d", "[]"),
+        ];
+        let all: Vec<&ModManifest> = all.iter().collect();
+        let add = |me: &str, id: &str| refusal(&all, me, &[], &ids(&[id]));
+        assert_eq!(add("b", "a"), Some(Refusal::Loop), "direct");
+        assert_eq!(add("c", "a"), Some(Refusal::Loop), "through b");
+        assert_eq!(add("c", "c"), Some(Refusal::Loop), "itself");
+        assert_eq!(add("a", "c"), None);
+        assert_eq!(add("c", "d"), None);
+        assert_eq!(add("c", "gone"), None);
+    }
+
+    #[test]
+    fn a_mod_may_need_no_more_than_the_game_reads() {
+        let listed: Vec<String> = (0..=MAX_REQUIRES).map(|n| format!("m{n}")).collect();
+        let change = |from: usize, to: usize| refusal(&[], "me", &listed[..from], &listed[..to]);
+        assert_eq!(change(MAX_REQUIRES - 1, MAX_REQUIRES), None);
+        assert_eq!(change(MAX_REQUIRES, MAX_REQUIRES + 1), Some(Refusal::Full));
+    }
+
+    #[test]
+    fn what_is_already_wrong_on_disk_can_be_trimmed_or_left() {
+        let all = [m("a", r#"["b"]"#), m("b", r#"["a"]"#)];
+        let all: Vec<&ModManifest> = all.iter().collect();
+        let long: Vec<String> = (0..MAX_REQUIRES + 2).map(|n| format!("m{n}")).collect();
+        let looping = ids(&["b", "gone"]);
+        assert_eq!(refusal(&all, "a", &looping, &looping), None);
+        assert_eq!(refusal(&all, "a", &looping, &looping[..1]), None);
+        assert_eq!(refusal(&all, "a", &long, &long[..long.len() - 1]), None);
     }
 
     #[test]

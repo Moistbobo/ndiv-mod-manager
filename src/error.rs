@@ -57,6 +57,10 @@ pub enum Error {
     ChangedOnDisk { path: PathBuf, file: String },
     #[error("{}", text::err_too_large(.path.display().to_string(), .max_bytes.to_string()))]
     TooLarge { path: PathBuf, max_bytes: u64 },
+    #[error("{}", text::override_changed())]
+    OverrideChanged,
+    #[error("{}", text::override_read_only())]
+    OverrideReadOnly,
     #[error("{}", text::game_not_found())]
     GameNotFound,
     /// Refused because the game is running; the message says what to close it for.
