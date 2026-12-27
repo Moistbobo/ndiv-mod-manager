@@ -31,6 +31,13 @@ pub fn section_header(ui: &mut egui::Ui, title: &str, right: &str) {
     header_with_room(ui, title, right, 0.0);
 }
 
+/// The width of a button that shows `text`.
+pub fn button_width(ui: &egui::Ui, text: &str) -> f32 {
+    let font = egui::TextStyle::Button.resolve(ui.style());
+    let text_w = galley(ui, text, font, Color32::PLACEHOLDER).size().x;
+    text_w + 2.0 * ui.spacing().button_padding.x
+}
+
 /// A section header that keeps `room` free at its right end, and returns that area.
 pub fn header_with_room(ui: &mut egui::Ui, title: &str, right: &str, room: f32) -> Rect {
     let pal = Palette::of(ui);
