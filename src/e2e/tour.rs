@@ -293,3 +293,66 @@ fn pilot_names(files: &[std::path::PathBuf]) -> Vec<String> {
         .filter_map(|f| Some(f.file_stem()?.to_str()?.to_owned()))
         .collect()
 }
+
+#[test]
+#[ignore = "takes pictures: set NDIV_SHOTS"]
+fn deleting_and_details() {
+    tour("deleting_and_details", |gui| {
+        drop_new(gui, "Alva.glb", b"model");
+        drop_new(gui, "fr.po", b"po");
+        gui.click_starting("Mods");
+        gui.tick("Delta Patch");
+        gui.tick("Echo Patch");
+        if gui.sees(text::conflicts_details()) {
+            gui.click(text::conflicts_details());
+            gui.shot("80_conflict_details");
+            gui.click_topmost("✕");
+        }
+        gui.right_click("Alpha Base");
+        gui.click_topmost(text::delete());
+        gui.shot("81_delete_a_needed_mod");
+        gui.click_topmost(text::cancel());
+        gui.click_starting("Custom Pilots");
+        gui.right_click("Alva");
+        gui.shot("82_pilot_menu");
+        gui.click_topmost(text::delete());
+        gui.shot("83_delete_a_pilot");
+        gui.click_topmost(text::cancel());
+        gui.click_starting("User files");
+        gui.right_click("fr.po");
+        gui.click_topmost(text::delete());
+        gui.shot("84_delete_a_translation");
+        gui.click_topmost(text::cancel());
+        gui.click_starting("Mods");
+        gui.click(text::new());
+        let at = gui.below(text::new_profile());
+        gui.type_at(at, "Second");
+        gui.shot("85_new_profile_made");
+        if gui.sees(text::delete_more()) {
+            gui.click(text::delete_more());
+            gui.shot("86_delete_a_profile");
+        }
+    });
+}
+
+#[test]
+#[ignore = "takes pictures: set NDIV_SHOTS"]
+fn every_other_language() {
+    tour("every_other_language", |gui| {
+        for (language, lang, code) in [
+            (LanguageChoice::ZhHant, text::Lang::ZhHant, "zht"),
+            (LanguageChoice::Ko, text::Lang::Ko, "ko"),
+            (LanguageChoice::Es, text::Lang::Es, "es"),
+            (LanguageChoice::Ru, text::Lang::Ru, "ru"),
+            (LanguageChoice::PtBr, text::Lang::PtBr, "ptbr"),
+            (LanguageChoice::El, text::Lang::El, "el"),
+            (LanguageChoice::De, text::Lang::De, "de"),
+            (LanguageChoice::Fr, text::Lang::Fr, "fr"),
+            (LanguageChoice::FrCa, text::Lang::FrCa, "frca"),
+            (LanguageChoice::Pl, text::Lang::Pl, "pl"),
+            (LanguageChoice::Uk, text::Lang::Uk, "uk"),
+        ] {
+            in_language(gui, language, lang, code);
+        }
+    });
+}
