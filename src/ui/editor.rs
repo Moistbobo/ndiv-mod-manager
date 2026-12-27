@@ -823,7 +823,7 @@ pub fn list(app: &mut App, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
                     ui,
                     &m.manifest.name.to_uppercase(),
                     &m.manifest.version,
-                    ADD_W,
+                    widgets::button_width(ui, text::add_more()),
                 );
                 add_menu(app, ui, slot, m, actions);
                 for (n, item) in items.into_iter().enumerate() {
@@ -894,8 +894,6 @@ pub fn list(app: &mut App, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
             }
         });
 }
-
-const ADD_W: f32 = 64.0;
 
 /// The `Add…` menu on a mod's header: the game's guns, shields and machines that the mod has no
 /// file for.
@@ -3214,6 +3212,76 @@ mod tests {
              An .ogg, .wav or .mp3 up to 4 MB works.\n",
         );
         Limits::parse(&readme, None).unwrap()
+    }
+
+    /// The language is one setting for the whole process, so this runs in a process of its own.
+    #[test]
+    fn a_mods_version_stays_clear_of_add_in_every_language() {
+        const ALONE: &str = "NDIV_HEADER_ALONE";
+        const NAME: &str = "ui::editor::tests::a_mods_version_stays_clear_of_add_in_every_language";
+        if std::env::var_os(ALONE).is_none() {
+            let status = std::process::Command::new(std::env::current_exe().unwrap())
+                .args(["--exact", NAME, "--nocapture"])
+                .env(ALONE, "1")
+                .status()
+                .unwrap();
+            assert!(status.success(), "see the output above");
+            return;
+        }
+
+        let tmp = tempfile::tempdir().unwrap();
+        let dir = tmp.path().join("store").join("m");
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(
+            dir.join("mod.json"),
+            r#"{"id":"m","name":"M","version":"9.9.9"}"#,
+        )
+        .unwrap();
+        let mut app = App::new(AppPaths::in_dir(tmp.path()), tmp.path());
+
+        let mut broken = Vec::new();
+        for lang in text::Lang::ALL {
+            text::set_lang(lang);
+            let ctx = egui::Context::default();
+            crate::ui::fonts::install(&ctx, lang);
+            crate::ui::theme::install(&ctx);
+            let mut shapes = Vec::new();
+            for _ in 0..3 {
+                let input = egui::RawInput {
+                    screen_rect: Some(egui::Rect::from_min_size(
+                        egui::Pos2::ZERO,
+                        vec2(300.0, 600.0),
+                    )),
+                    ..Default::default()
+                };
+                let mut output = ctx.run_ui(input, |ui| {
+                    list(&mut app, ui, &mut Vec::new());
+                });
+                output.textures_delta.clear();
+                shapes = output.shapes;
+            }
+            let find = |wanted: &str| {
+                shapes
+                    .iter()
+                    .find_map(|c| match &c.shape {
+                        egui::epaint::Shape::Text(t) if t.galley.text() == wanted => {
+                            Some(t.visual_bounding_rect())
+                        }
+                        _ => None,
+                    })
+                    .unwrap_or_else(|| panic!("{wanted:?} is not drawn"))
+            };
+            let version = find("9.9.9");
+            let add = find(text::add_more());
+            let padding = ctx.global_style().spacing.button_padding.x;
+            if version.right() > add.left() - padding {
+                broken.push(format!("{lang:?}"));
+            }
+        }
+        assert!(
+            broken.is_empty(),
+            "the button covers the version: {broken:?}"
+        );
     }
 
     /// The language is one setting for the whole process, so this runs in a process of its own.
