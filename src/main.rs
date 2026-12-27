@@ -193,6 +193,7 @@ struct App {
     load_order: Vec<String>,
     pilot_list: Vec<Pilot>,
     messages: Vec<String>,
+    toasts: ui::toasts::Toasts,
     errors: Vec<String>,
     ctx: Option<egui::Context>,
     watcher: Option<Watcher>,
@@ -284,6 +285,7 @@ impl App {
             load_order: Vec::new(),
             pilot_list: Vec::new(),
             messages: Vec::new(),
+            toasts: Default::default(),
             errors,
             ctx: None,
             watcher: None,
@@ -350,7 +352,7 @@ impl App {
         for rolled in rolled {
             match rolled {
                 Ok(names) if !names.is_empty() => {
-                    self.messages.push(text::rolled_back(&names.join(", ")));
+                    self.note(text::rolled_back(&names.join(", ")));
                 }
                 Ok(_) => {}
                 Err(e) => self.fail(e),
@@ -1815,7 +1817,7 @@ impl App {
         }
         match self.session.lock().and_then(|mut s| s.add_mod(path)) {
             Ok(AddedMod { added, saved }) => {
-                self.messages.push(text::added_mod(&added.manifest.name));
+                self.note(text::added_mod(&added.manifest.name));
                 if let Err(e) = saved {
                     self.fail(e);
                 }
@@ -1870,6 +1872,7 @@ impl App {
 
     fn note(&mut self, message: String) {
         log::info!("{message}");
+        self.toasts.push(&message);
         self.messages.push(message);
         if self.messages.len() > MAX_MESSAGES {
             self.messages.remove(0);
@@ -2242,6 +2245,7 @@ impl App {
                 // the folders again.
                 self.errors.clear();
                 self.messages.clear();
+                self.toasts.clear();
                 self.refresh();
             }
             Action::DismissErrors => self.errors.clear(),

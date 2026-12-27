@@ -20,6 +20,7 @@ mod scripts;
 mod selection;
 mod sheet_queue;
 pub mod theme;
+pub mod toasts;
 mod versions;
 mod widgets;
 
@@ -231,6 +232,7 @@ pub fn draw(app: &mut App, root: &mut egui::Ui) -> Vec<Action> {
     profiles::dialog(app, root, &mut actions);
     editor::new_mod_dialog(app, root, &mut actions);
     editor::replace::dialog(app, root, &mut actions);
+    app.toasts.show(root.ctx());
     status_bar(app, root);
     let page = egui::Frame::new().fill(root.visuals().panel_fill);
     match app.tab {
@@ -900,11 +902,6 @@ fn status_bar(app: &App, root: &mut egui::Ui) {
                     ui.label(
                         RichText::new(text::updates_waiting(app.waiting.len())).color(pal.warn),
                     );
-                }
-                if let Some(m) = app.messages.last() {
-                    divider(ui);
-                    ui.add(egui::Label::new(RichText::new(m).color(pal.dim)).truncate())
-                        .on_hover_text(app.messages.join("\n"));
                 }
             });
         });

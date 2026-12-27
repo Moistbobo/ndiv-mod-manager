@@ -102,11 +102,29 @@ pub fn status_dot(ui: &mut egui::Ui, color: Color32, text: RichText) {
 /// The green call-to-action button.
 pub fn primary_button(ui: &mut egui::Ui, text: &str, enabled: bool) -> Response {
     let pal = Palette::of(ui);
+    let usual = ui.visuals().widgets.clone();
+    // Set per state, not on the button, so that hovering and pressing show.
+    let w = &mut ui.visuals_mut().widgets;
+    let lighter = pal.accent.lerp_to_gamma(Color32::WHITE, 0.18);
+    let darker = pal.accent.lerp_to_gamma(Color32::BLACK, 0.3);
+    for (state, fill) in [
+        (&mut w.noninteractive, pal.accent),
+        (&mut w.inactive, pal.accent),
+        (&mut w.hovered, lighter),
+        (&mut w.active, darker),
+    ] {
+        state.weak_bg_fill = fill;
+        state.bg_stroke = Stroke::new(1.0, pal.accent.gamma_multiply(1.3));
+    }
+    w.hovered.bg_stroke = Stroke::new(1.0, pal.accent_text);
+    w.active.expansion = -1.5;
     let button = egui::Button::new(RichText::new(text).color(pal.accent_text).strong())
-        .fill(pal.accent)
-        .stroke(Stroke::new(1.0, pal.accent.gamma_multiply(1.3)))
         .min_size(vec2(0.0, 28.0));
-    ui.add_enabled(enabled, button)
+    let response = ui
+        .add_enabled(enabled, button)
+        .on_hover_cursor(egui::CursorIcon::PointingHand);
+    ui.visuals_mut().widgets = usual;
+    response
 }
 
 /// A checkbox painted inside a row, so the whole row can be the click target.
@@ -182,4 +200,48 @@ pub fn gear_button(ui: &mut egui::Ui) -> Response {
         p.line_segment([c + d * 5.0, c + d * 7.6], Stroke::new(2.6, color));
     }
     resp
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_primary_button_looks_different_when_hovered_and_pressed() {
+        let ctx = egui::Context::default();
+        let mut at = egui::Rect::NOTHING;
+        let mut fill_with = |events: Vec<egui::Event>| {
+            let mut shapes = Vec::new();
+            // The hit test uses the widgets of the frame before.
+            for events in [events, Vec::new()] {
+                let input = egui::RawInput {
+                    events,
+                    ..Default::default()
+                };
+                let mut output = ctx.run_ui(input, |ui| {
+                    at = primary_button(ui, "Go", true).rect;
+                });
+                output.textures_delta.clear();
+                shapes = output.shapes;
+            }
+            let fill = shapes
+                .iter()
+                .find_map(|c| match &c.shape {
+                    egui::epaint::Shape::Rect(r) if r.fill != Color32::TRANSPARENT => Some(r.fill),
+                    _ => None,
+                })
+                .unwrap();
+            (fill, at.center())
+        };
+
+        let (idle, center) = fill_with(Vec::new());
+        let (hovered, _) = fill_with(vec![egui::Event::PointerMoved(center)]);
+        let (pressed, _) = fill_with(vec![egui::Event::PointerButton {
+            pos: center,
+            button: egui::PointerButton::Primary,
+            pressed: true,
+            modifiers: egui::Modifiers::NONE,
+        }]);
+        assert!(idle != hovered && hovered != pressed && idle != pressed);
+    }
 }
