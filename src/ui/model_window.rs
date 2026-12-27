@@ -8,6 +8,7 @@ use ndiv_mod_manager::body::{BodyFiles, F4_FILE};
 use ndiv_mod_manager::equipment::{
     ArmKey, Document, ItemRef, Kind, MUZZLE2, NOZZLE, Side, nozzle_direction,
 };
+use ndiv_mod_manager::limits::Limits;
 use ndiv_mod_manager::pylon::KitFiles;
 use ndiv_mod_manager::text;
 
@@ -235,7 +236,7 @@ pub fn show(app: &mut App, root: &egui::Ui, actions: &mut Vec<Action>) {
     let title = editor::item_name(app, &item).to_owned();
     let pal = Palette::of(root);
     let mut shown = true;
-    let offset_range = editor::pylon_offset_range(app.limits.as_ref());
+    let offset_range = Limits::pylon_offset_range(app.limits.as_ref());
     let mount_range = editor::mount_offset_range(app.limits.as_ref());
     let arm_range = editor::arm_range(app.limits.as_ref(), ArmKey::Offset);
     let nozzle_ranges: [(f64, f64); 3] = std::array::from_fn(|i| {

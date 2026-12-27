@@ -189,6 +189,9 @@ pub const RACK_FIELDS: &[FieldSpec] = fields! {
     TOP "salvo_gap" rack_salvo_gap rack_salvo_gap_help Control::Number(2), " s", 0.05 2.0, &ProjectileKind::ALL;
 };
 
+/// The word a file names each tab of the hangar's equipment picker by, in the tabs' order.
+pub const HANGAR_TABS: [&str; 5] = ["one_handed", "two_handed", "blade", "shield", "other"];
+
 /// What a gun's, shield's or rack's file says of its place in the hangar, in keys of its own.
 pub const HANGAR_FIELDS: &[FieldSpec] = fields! {
     TOP "drag" hangar_drag hangar_drag_help Control::Number(2), "", 0.0 0.3, &ProjectileKind::ALL;

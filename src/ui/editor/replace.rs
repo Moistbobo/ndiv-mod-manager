@@ -8,7 +8,7 @@ use eframe::egui::{
     self, Align, Align2, FontId, Layout, RichText, Sense, Stroke, TextureHandle, TextureOptions,
     vec2,
 };
-use ndiv_mod_manager::replacement::{self, Media};
+use ndiv_mod_manager::replacement::{self, LIST_COMMAND, Media};
 use ndiv_mod_manager::store::StoreMod;
 use ndiv_mod_manager::{equipment, game, picture, text};
 
@@ -20,8 +20,6 @@ use crate::ui::{Action, keyed_row, paint_selected, widgets};
 const THUMB: u32 = 96;
 const PAGE_ROW_H: f32 = THUMB as f32 + 8.0;
 const DIALOG_LIST_H: f32 = 320.0;
-/// What makes the game write its list of files.
-const LIST_COMMAND: &str = "NDIV.exe -- --mods-list-files";
 
 /// The open dialog.
 pub struct Dialog {

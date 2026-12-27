@@ -25,7 +25,7 @@ use crate::override_cfg;
 use crate::pilot_style::Edits;
 use crate::pilots::{PilotState, Pilots};
 use crate::profiles::Profiles;
-use crate::requires;
+use crate::requires::{self, Refusal};
 use crate::store::{self, Scan, Store, StoreMod};
 use crate::text;
 use serde_json::{Map, Value};
@@ -144,6 +144,16 @@ fn settle_game_dir(config: &mut Config, exe_dir: &Path) {
 pub struct Outcome {
     pub done: Vec<String>,
     pub errors: Vec<Error>,
+}
+
+/// One name `override.cfg` loads scripts under, as the files are now.
+#[derive(Debug)]
+pub struct ScriptStatus {
+    pub entry: override_cfg::Entry,
+    /// `None` when the files cannot be fingerprinted.
+    pub print: Option<override_cfg::Fingerprint>,
+    /// The fingerprint the player last allowed.
+    pub allowed: Option<String>,
 }
 
 /// What ticking or unticking mods did.
@@ -488,6 +498,32 @@ impl Session {
             .collect()
     }
 
+    /// `override.cfg` beside the game and the scripts it loads. A missing file is an empty list.
+    pub fn scripts(&self) -> std::io::Result<(Vec<u8>, Vec<ScriptStatus>)> {
+        let game_dir = self.config.game_dir.as_deref();
+        let Some(game_dir) = game_dir.filter(|dir| game::is_game_dir(dir)) else {
+            return Ok(Default::default());
+        };
+        let bytes = match override_cfg::read(game_dir) {
+            Ok(bytes) => bytes,
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => Vec::new(),
+            Err(e) => return Err(e),
+        };
+        let settings = game::settings_file();
+        let user_dir = settings.as_deref().and_then(Path::parent);
+        let allowed = self.config.script_hashes.get(game_dir);
+        let mut prints = override_cfg::Fingerprinter::new(game_dir, user_dir);
+        let found = override_cfg::entries(&bytes)
+            .into_iter()
+            .map(|entry| ScriptStatus {
+                print: prints.of(&entry.targets),
+                allowed: allowed.and_then(|a| a.get(&entry.name)).cloned(),
+                entry,
+            })
+            .collect();
+        Ok((bytes, found))
+    }
+
     pub fn refuse_launch_while_running(&self) -> Result<()> {
         self.refuse_while_running(text::running_no_launch())
     }
@@ -643,6 +679,39 @@ impl Locked<'_> {
     fn save_choices(&self) -> Result<()> {
         config::load::<Config>(&self.paths.config)?;
         self.save_config()
+    }
+
+    /// Puts one installed version of a mod in use; `false` when that version is not installed.
+    /// The game gets it the next time the mods are linked.
+    pub fn use_version(&mut self, id: &str, version: &str) -> Result<bool> {
+        let scan = self.store.scan()?;
+        let installed = store::installed(&scan.mods, &scan.versions, id);
+        let Some(found) = installed.iter().find(|m| m.is_version(version)) else {
+            return Ok(false);
+        };
+        let version = found.manifest.version.clone();
+        self.config.mod_versions.insert(id.to_owned(), version);
+        self.save_choices()?;
+        Ok(true)
+    }
+
+    /// Writes what `m` needs into its mod.json.
+    pub fn set_needs(&self, m: &StoreMod, needs: Vec<String>) -> Result<()> {
+        self.refuse_while_running(text::close_before_mod())?;
+        let scan = self.scan()?;
+        let mods: Vec<&ModManifest> = scan.mods.iter().map(|m| &m.manifest).collect();
+        let before = &m.manifest.requires;
+        if let Some(refused) = requires::refusal(&mods, &m.manifest.id, before, &needs) {
+            return Err(Error::UserFile(match refused {
+                Refusal::Loop => text::needs_loop().into(),
+                Refusal::Full => text::needs_full(requires::MAX_REQUIRES),
+            }));
+        }
+        let edit = ManifestEdit {
+            author: None,
+            requires: Some(needs),
+        };
+        self.backups().set_manifest(m, &edit)
     }
 
     /// Copies a mod into the mods folder. Another version of one already there becomes the one in

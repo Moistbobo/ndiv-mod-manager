@@ -850,6 +850,18 @@ pub fn game_files(game_dir: &Path) -> BTreeMap<String, Rc<Map<String, Value>>> {
     found
 }
 
+/// The game files a new patch can be of, given the kit's copies in `game_files`. The pilot
+/// classes and the servo strain need no copy.
+pub fn patch_targets(game_files: &BTreeMap<String, Rc<Map<String, Value>>>) -> BTreeSet<String> {
+    let mut targets: BTreeSet<String> = game_files.keys().cloned().collect();
+    targets.extend([PILOT_RANKS_FILE, SERVO_STRAIN_FILE].map(str::to_owned));
+    // The game ships it, so it can be patched without a copy in the kit.
+    if !game_files.is_empty() {
+        targets.insert(FCS_FILE.to_owned());
+    }
+    targets
+}
+
 /// Adds an empty patch of the game file `target` to the mod. A patch that is there is kept.
 pub fn add_patch(m: &StoreMod, target: &str) -> Result<ItemRef> {
     let rel = format!("patches/{}/{target}", m.manifest.id);

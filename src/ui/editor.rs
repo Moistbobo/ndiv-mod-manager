@@ -55,7 +55,6 @@ use crate::{App, Confirm};
 
 pub(super) use machine::arm_range;
 pub(super) use machine::offset_range as mount_offset_range;
-pub(super) use pylon::offset_range as pylon_offset_range;
 
 /// A picked model that was converted, kept so that it can be turned until it is saved.
 #[derive(Clone)]
@@ -912,6 +911,7 @@ fn add_menu(
     ui.spacing_mut().interact_size.y = slot.height() - 4.0;
     ui.menu_button(text::add_more(), |ui| {
         let pal = Palette::of(ui);
+        let offered = equipment::patch_targets(&app.editor.game_files);
         if ui.button(text::replace_menu()).clicked() {
             actions.push(Action::AskReplace(m.manifest.id.clone()));
             ui.close();
@@ -949,7 +949,7 @@ fn add_menu(
             actions.push(Action::AddPatch(id, SERVO_STRAIN_FILE.to_owned()));
             ui.close();
         }
-        if app.editor.game_files.contains_key(BETA_FILE)
+        if offered.contains(BETA_FILE)
             && !app.editor.has_target(&m.manifest.id, BETA_FILE)
             && ui.button(text::beta_classes()).clicked()
         {
@@ -964,7 +964,9 @@ fn add_menu(
             ui.label(text::no_game_files(&kit.display()));
             return;
         }
-        if !app.editor.has_target(&m.manifest.id, FCS_FILE) && ui.button(text::add_fcs()).clicked()
+        if offered.contains(FCS_FILE)
+            && !app.editor.has_target(&m.manifest.id, FCS_FILE)
+            && ui.button(text::add_fcs()).clicked()
         {
             let id = m.manifest.id.clone();
             actions.push(Action::AddPatch(id, FCS_FILE.to_owned()));
@@ -975,15 +977,14 @@ fn add_menu(
             (text::add_shields(), "data/equipment/shields/"),
             (text::add_machines(), "data/tsf_stats/"),
         ] {
-            let mut missing: Vec<(&str, &String)> = app
-                .editor
-                .game_files
+            let mut missing: Vec<(&str, &String)> = offered
                 .iter()
-                .filter(|(target, _)| target.starts_with(folder))
-                .filter(|(target, _)| !app.editor.has_target(&m.manifest.id, target))
-                .map(|(target, file)| {
+                .filter(|target| target.starts_with(folder))
+                .filter(|target| !app.editor.has_target(&m.manifest.id, target))
+                .map(|target| {
+                    let file = app.editor.game_files.get(target);
                     let name = item_name::machine_name(target)
-                        .or_else(|| file.get("name").and_then(Value::as_str));
+                        .or_else(|| file?.get("name").and_then(Value::as_str));
                     let id = target.trim_start_matches(folder).trim_end_matches(".json");
                     (name.filter(|n| !n.is_empty()).unwrap_or(id), target)
                 })
