@@ -2398,6 +2398,13 @@ fn jpg_path(mut path: PathBuf) -> PathBuf {
 
 impl eframe::App for App {
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
+        self.frame(ui);
+    }
+}
+
+impl App {
+    /// One frame of the window, which is all of `ui`: the end-to-end tests draw it with no window.
+    fn frame(&mut self, ui: &mut egui::Ui) {
         let dropped: Vec<PathBuf> = ui.input(|i| {
             i.raw
                 .dropped_files
@@ -2466,6 +2473,9 @@ impl eframe::App for App {
         }
     }
 }
+
+#[cfg(all(test, windows))]
+mod e2e;
 
 #[cfg(test)]
 mod tests {

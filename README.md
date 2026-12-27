@@ -524,6 +524,20 @@ cargo build --release          # target\release\ndiv_mod_manager.exe
 .\check.ps1                    # fmt, clippy, tests
 ```
 
+### End-to-end tests
+
+```powershell
+cargo test e2e               # a few seconds once built
+```
+
+They drive the whole window with no window: clicks, typing and dropped files go in, and the tests
+read the screen and the files that result. Nothing takes your mouse or keyboard, so they also run
+with the screen locked, and `check.ps1` and CI include them. Each runs against a throwaway folder
+and a stand-in for the game, and never reads or writes your saves.
+
+They do not cover the real window, the file pickers, how things look, or the game itself. They are
+in `src/e2e/`.
+
 Two tests read real mods and the installed modding kit. They are skipped by default. To run them:
 
 ```powershell

@@ -1,0 +1,129 @@
+//! Ticking mods, profiles, launching, adding and deleting.
+
+use std::io::Write;
+
+use ndiv_mod_manager::text;
+
+use super::journey;
+
+#[test]
+fn ticked_mods_are_linked_at_launch_and_unlinked_once_unticked() {
+    journey(
+        module_path!(),
+        "ticked_mods_are_linked_at_launch_and_unlinked_once_unticked",
+        |gui| {
+            assert!(gui.sees("0.7.12"), "{}", gui.screen());
+            assert!(gui.sees(&text::tab_mods(4)), "{}", gui.screen());
+            assert!(gui.linked_mods().is_empty());
+
+            gui.tick("Bravo Addon");
+            let on: Vec<&str> = gui
+                .app
+                .session
+                .enabled()
+                .iter()
+                .map(String::as_str)
+                .collect();
+            assert_eq!(on, ["alpha", "bravo"], "a mod's needs are ticked with it");
+            gui.tick("Delta Patch");
+            gui.tick("Echo Patch");
+            assert_eq!(gui.app.game_conflicts().count(), 1);
+            assert!(
+                gui.linked_mods().is_empty(),
+                "nothing is linked before Launch"
+            );
+
+            gui.click(text::launch());
+            assert_eq!(
+                gui.linked_mods(),
+                ["alpha", "bravo", "delta", "echo"],
+                "{}",
+                gui.screen()
+            );
+            assert!(gui.sees_part(text::game_started()), "{}", gui.screen());
+            assert!(gui.app.errors.is_empty(), "{:?}", gui.app.errors);
+
+            gui.restart();
+            assert_eq!(gui.app.session.enabled().len(), 4, "the ticks are saved");
+            gui.click(text::select_all());
+            gui.click(text::disable());
+            assert!(gui.app.session.enabled().is_empty());
+            gui.click(text::launch());
+            assert!(gui.linked_mods().is_empty(), "{}", gui.screen());
+        },
+    );
+}
+
+#[test]
+fn each_profile_keeps_its_own_ticks() {
+    journey(module_path!(), "each_profile_keeps_its_own_ticks", |gui| {
+        let first = gui
+            .app
+            .session
+            .profiles
+            .as_ref()
+            .unwrap()
+            .active()
+            .to_owned();
+        gui.tick("Alpha Base");
+        gui.click(text::new());
+        let name_box = gui.below(text::new_profile());
+        gui.type_at(name_box, "Second");
+        assert_eq!(
+            gui.app.session.profiles.as_ref().unwrap().active(),
+            "Second"
+        );
+        gui.tick("Alpha Base");
+        assert!(gui.app.session.enabled().is_empty());
+
+        gui.click("Second");
+        gui.click(&first);
+        assert_eq!(gui.app.session.enabled().len(), 1, "{}", gui.screen());
+
+        gui.click(&first);
+        gui.click_last("Second");
+        gui.click(text::delete_more());
+        gui.click_last(text::delete());
+        assert_eq!(
+            gui.app.session.profiles.as_ref().unwrap().names(),
+            [first.as_str()]
+        );
+    });
+}
+
+#[test]
+fn a_dropped_zip_is_added_and_a_right_click_deletes_it() {
+    journey(
+        module_path!(),
+        "a_dropped_zip_is_added_and_a_right_click_deletes_it",
+        |gui| {
+            let zip = gui.dir.join("foxtrot.zip");
+            let mut archive = zip::ZipWriter::new(std::fs::File::create(&zip).unwrap());
+            archive
+                .start_file("mod.json", zip::write::SimpleFileOptions::default())
+                .unwrap();
+            archive
+                .write_all(br#"{"id":"foxtrot","name":"Foxtrot Pack","version":"2.0"}"#)
+                .unwrap();
+            archive.finish().unwrap();
+
+            gui.drop_file(&zip);
+            assert!(gui.sees("Foxtrot Pack"), "{}", gui.screen());
+            assert!(gui.sees(&text::tab_mods(5)), "{}", gui.screen());
+
+            gui.right_click("Foxtrot Pack");
+            gui.click(text::delete());
+            assert!(
+                gui.sees(text::delete_permanent()),
+                "it asks first:\n{}",
+                gui.screen()
+            );
+            gui.click_last(text::delete());
+            assert!(!gui.sees("Foxtrot Pack"), "{}", gui.screen());
+            assert_eq!(
+                super::gui::names(&gui.dir.join("store"), ""),
+                ["alpha", "bravo", "delta", "echo"]
+            );
+        },
+    );
+}
