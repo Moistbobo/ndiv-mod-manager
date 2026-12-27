@@ -21,7 +21,7 @@ The mod itself stays where it is.
 **The first time you use a mod**, also tick it in the game's MODS menu and restart the game. After
 that, the tick in the manager is enough.
 
-If you change the game folder later, the pilots, translations and music you had on are switched on
+If you change the game folder later, the pilots, translations, music and decals you had on are switched on
 in the new folder. If the game is running, this happens when it closes. A file or pilot of the same
 name already in the new folder is kept, and the manager tells you. If your pilots or user files
 folder cannot be reached, the manager finishes once it is back.
@@ -46,7 +46,7 @@ Each release also attaches `ndiv_mod_manager.cdx.json`, a CycloneDX SBOM listing
 |---|---|
 | **Mods** | Turn mods on and off, and keep profiles |
 | **Custom Pilots** | Turn `.glb` pilot models on and off, preview them, and edit their background and fighting style |
-| **User files** | Install `.po` translations and your own music (`.mp3`, `.ogg`, `.wav`) into the game's `user-dropbox` folder |
+| **User files** | Install `.po` translations and your own music (`.mp3`, `.ogg`, `.wav`) into the game's `user-dropbox` folder, and your own decals (`.png`, `.jpg`) into its `decals` folder |
 | **Multiplayer** | See which of your mods other players need, and compare your list with theirs. Needs game 0.7.10 and the modding kit |
 | **Mod Editor** | Change the stats of a mod's guns, shields, pauldron racks, machines, custom TSFs and aim profiles, edit its research tree, pilot classes and servo strain, preview models, and check the balance score of guns and shields. It also lists a mod's BETA numbers and patches. Hidden until you [enable it](#mod-editor) |
 
@@ -341,7 +341,7 @@ against game version 0.7.3.
 
 ## User files
 
-The **User files** tab has two panels: **Translations** on the left and **Music** on the right. Both
+The **User files** tab has two panels: **Translations** or **Decals** on the left, and **Music** on the right. All
 work the same way and need game version 0.7.6 or newer.
 
 - **Translations:** drop a `.po` file onto the window, then tick it. In the game, pick the language
@@ -352,6 +352,11 @@ work the same way and need game version 0.7.6 or newer.
 - **Where a song plays:** right-click a song and pick **Play in**: Anywhere, Title screen, Base or
   Sorties. It moves to the `menu`, `base` or `combat` folder in your User Dropbox folder and the
   game's. Needs game version 0.7.10 or newer.
+- **Decals:** switch the left panel to **DECALS**, or drop a `.png` or `.jpg` onto the window. A new
+  decal is copied in and switched on straight away. In the game, place it on your TSF in the hangar's
+  DECALS tab. Ticked decals go into the game's `decals` folder; unticked ones stay in the `decals`
+  folder of your User Dropbox folder. Decals already in another game folder are not picked up by
+  themselves: drop them onto the window once.
 
 Each panel has its own filter, **All / Enabled / Disabled** switch, **Select All** / **Deselect All**,
 **Enable** / **Disable**, and right-click menu (show in Explorer, delete).
@@ -384,7 +389,7 @@ include your build output. If an entry is a junction, only the link is removed.
 - **Launch** does nothing while the game is running.
 
 The manager doesn't change the game's own files. It adds and removes entries in `mods`,
-`custom_pilots`, and `user-dropbox`.
+`custom_pilots`, `user-dropbox` and `decals`.
 
 ## Command line
 
@@ -477,9 +482,10 @@ Everything sits beside the exe, so you can move the whole setup as one folder.
 | `profiles.json` | Your profiles |
 | `store\` | Mods, unless you chose another folder |
 | `custom_pilots\` | Pilots, unless you chose another folder |
-| `user_dropbox\` | Translations and music, unless you chose another folder |
+| `user_dropbox\` | Translations, music and (in `decals\`) decals, unless you chose another folder |
 | `deployed.json`, `deployed_pilots.json`, `deployed_localizations.json` | The links the manager made (`deployed_localizations.json` covers both translations and music) |
 | `deployed_music_menu.json`, `deployed_music_base.json`, `deployed_music_combat.json` | The links to songs in the game's music folders |
+| `deployed_decals.json` | The links to decals in the game's `decals` folder |
 | `added.json` | When each item was first seen |
 | `edit_backups\` | The originals for **Restore original** |
 | `ndiv_mod_manager.log` | What the manager did |

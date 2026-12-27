@@ -61,11 +61,11 @@ impl From<Place> for MusicPlace {
 
 fn listed(session: &Session) -> Result<Vec<UserFile>, Failure> {
     let mut listed = Vec::new();
-    for place in MusicPlace::ALL {
-        let dropbox = session
-            .dropbox_at(place)
-            .ok_or(ndiv_mod_manager::Error::GameNotFound)?;
-        listed.extend(dropbox.list()?);
+    if session.dropbox().is_none() {
+        return Err(ndiv_mod_manager::Error::GameNotFound.into());
+    }
+    for shelf in session.shelves() {
+        listed.extend(shelf.list()?);
     }
     Ok(listed)
 }
@@ -91,6 +91,7 @@ fn kind(kind: FileKind) -> &'static str {
     match kind {
         FileKind::Translation => "translation",
         FileKind::Music => "music",
+        FileKind::Decal => "decal",
     }
 }
 
@@ -113,11 +114,11 @@ fn added(outcome: &AddOutcome) -> (&str, &'static str) {
             };
             (&file.name, what)
         }
-        AddOutcome::MusicAddedAndOn(f) => (&f.name, "added_on"),
-        AddOutcome::MusicAddedWaiting(f) => (&f.name, "added_off_game_running"),
-        AddOutcome::MusicUpdatedRelinked(f) => (&f.name, "updated"),
-        AddOutcome::MusicUpdatedWaiting(f) => (&f.name, "updated_link_waits_for_game_to_close"),
-        AddOutcome::MusicUpdatedOff(f) => (&f.name, "updated_off"),
+        AddOutcome::AddedAndOn(f) => (&f.name, "added_on"),
+        AddOutcome::AddedWaiting(f) => (&f.name, "added_off_game_running"),
+        AddOutcome::UpdatedRelinked(f) => (&f.name, "updated"),
+        AddOutcome::UpdatedWaiting(f) => (&f.name, "updated_link_waits_for_game_to_close"),
+        AddOutcome::UpdatedOff(f) => (&f.name, "updated_off"),
     }
 }
 
@@ -180,7 +181,7 @@ pub fn run(session: &mut Session, command: Command, warnings: &mut Vec<String>) 
                 let mut paths = Vec::new();
                 for file in &files {
                     let dropbox = locked
-                        .dropbox_at(file.place)
+                        .shelf(file.kind, file.place)
                         .ok_or(ndiv_mod_manager::Error::GameNotFound)?;
                     paths.extend(dropbox.files(&file.name)?);
                 }

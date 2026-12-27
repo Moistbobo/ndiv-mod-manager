@@ -13,7 +13,7 @@ use crate::agent;
 use crate::collection;
 use crate::config::{self, AppPaths, Config};
 use crate::deploy::{Deployment, SyncReport};
-use crate::dropbox::{self, AddOutcome, Dropbox, FileState, UserFile};
+use crate::dropbox::{self, AddOutcome, Dropbox, FileKind, FileState, UserFile};
 use crate::equipment::{self, Locks};
 use crate::equipment::{Backups, ItemRef, PendingFiles};
 use crate::error::{Error, Result};
@@ -362,6 +362,31 @@ impl Session {
         self.dropbox().map(|d| d.at(place))
     }
 
+    /// The decals of the User Dropbox.
+    pub fn decals(&self) -> Option<Dropbox> {
+        Some(Dropbox::decals(
+            &self.config.user_dropbox_dir(&self.paths),
+            self.config.game_dir.as_deref()?,
+            &self.paths.dropbox_journal,
+        ))
+    }
+
+    /// Where a file of this kind lives. `place` only matters for music.
+    pub fn shelf(&self, kind: FileKind, place: MusicPlace) -> Option<Dropbox> {
+        match kind {
+            FileKind::Decal => self.decals(),
+            FileKind::Translation | FileKind::Music => self.dropbox_at(place),
+        }
+    }
+
+    /// Every folder of user files: one for each `MusicPlace`, and the decals.
+    pub fn shelves(&self) -> impl Iterator<Item = Dropbox> {
+        MusicPlace::ALL
+            .into_iter()
+            .filter_map(|p| self.dropbox_at(p))
+            .chain(self.decals())
+    }
+
     pub fn backups(&self) -> Backups {
         Backups::new(&self.paths.edit_backups)
     }
@@ -502,7 +527,7 @@ impl Locked<'_> {
     /// game's folders, or why that folder could not be recovered.
     pub fn recover(&self) -> Vec<Result<Vec<String>>> {
         let pilots = self.pilots().map(|p| p.deployment());
-        let folders = MusicPlace::ALL.map(|p| self.dropbox_at(p).map(|d| d.deployment()));
+        let folders = self.shelves().map(|d| Some(d.deployment()));
         [self.deployment(), pilots]
             .into_iter()
             .chain(folders)
@@ -524,10 +549,9 @@ impl Locked<'_> {
         // With nothing recorded yet, there is no earlier folder to restore from.
         if self.config.linked_game_dir.is_some() {
             let pilots = self.pilots();
-            let files = MusicPlace::ALL.map(|p| self.dropbox_at(p));
+            let files: Vec<Dropbox> = self.shelves().collect();
             let (ready_pilots, away_pilots) = lacking(pilots.iter().map(Pilots::deployment));
-            let (ready_files, away_files) =
-                lacking(files.iter().flatten().map(Dropbox::deployment));
+            let (ready_files, away_files) = lacking(files.iter().map(Dropbox::deployment));
             if running {
                 return Restore::Waiting {
                     pilots: ready_pilots,
@@ -543,7 +567,7 @@ impl Locked<'_> {
                 };
             }
             report.pilots = pilots.map_or(0, |p| report.count(p.restore()));
-            for files in files.into_iter().flatten() {
+            for files in files {
                 report.files += report.count(files.restore());
             }
             if away > 0 {
@@ -824,7 +848,9 @@ impl Locked<'_> {
         self.refuse_while_running(text::close_before_user_files())?;
         let mut outcome = Outcome::default();
         for file in files.iter().filter(|f| (f.state != FileState::Off) != on) {
-            let dropbox = self.dropbox_at(file.place).ok_or(Error::GameNotFound)?;
+            let dropbox = self
+                .shelf(file.kind, file.place)
+                .ok_or(Error::GameNotFound)?;
             match dropbox.set(&file.name, on) {
                 Ok(()) => outcome.done.push(file.name.clone()),
                 Err(e) => outcome.errors.push(e),
@@ -833,12 +859,13 @@ impl Locked<'_> {
         Ok(outcome)
     }
 
-    /// Switches on songs that were waiting for the game to close. One whose library file is
+    /// Switches on songs and decals that were waiting for the game to close. One whose library file is
     /// gone is skipped.
     pub fn switch_on_songs(&self, songs: &BTreeSet<(MusicPlace, String)>) -> Outcome {
         let mut outcome = Outcome::default();
         for (place, name) in songs {
-            let Some(files) = self.dropbox_at(*place) else {
+            let shelf = dropbox::kind_of(Path::new(name)).and_then(|k| self.shelf(k, *place));
+            let Some(files) = shelf else {
                 continue;
             };
             if !files.library().join(name).is_file() {
@@ -885,7 +912,9 @@ impl Locked<'_> {
         self.refuse_while_running(text::close_before_delete())?;
         let mut outcome = Outcome::default();
         for file in files {
-            let dropbox = self.dropbox_at(file.place).ok_or(Error::GameNotFound)?;
+            let dropbox = self
+                .shelf(file.kind, file.place)
+                .ok_or(Error::GameNotFound)?;
             if let Err(e) = dropbox.delete(&file.name) {
                 outcome.errors.push(e);
                 continue;
@@ -895,6 +924,7 @@ impl Locked<'_> {
             if let Some(added) = &mut self.added {
                 added.music.remove(&key);
                 added.localizations.remove(&key);
+                added.decals.remove(&key);
             }
             outcome.done.push(key);
         }
@@ -902,7 +932,7 @@ impl Locked<'_> {
         Ok(outcome)
     }
 
-    /// Copies a translation or song into the User Dropbox folder. `listed` is the songs already
+    /// Copies a translation, song or decal into the User Dropbox folder. `listed` is the songs already
     /// there, which decide where an update goes.
     pub fn add_user_file(
         &self,
@@ -910,7 +940,9 @@ impl Locked<'_> {
         path: &Path,
     ) -> Result<(MusicPlace, AddOutcome)> {
         let place = dropbox::place_for_drop(listed, path);
-        let files = self.dropbox_at(place).ok_or(Error::GameNotFound)?;
+        let kind = dropbox::kind_of(path)
+            .ok_or_else(|| Error::UserFile(text::not_a_user_file(&path.display()).to_string()))?;
+        let files = self.shelf(kind, place).ok_or(Error::GameNotFound)?;
         let outcome = files.add_for_drop(path, self.game_running())?;
         Ok((place, outcome))
     }

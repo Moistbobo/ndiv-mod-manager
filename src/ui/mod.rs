@@ -330,9 +330,11 @@ fn top_bar(app: &App, root: &mut egui::Ui, actions: &mut Vec<Action>) {
                     .translation_list
                     .iter()
                     .chain(&app.music_list)
+                    .chain(&app.decal_list)
                     .filter(|l| l.state != FileState::Off)
                     .count();
-                let files_total = app.translation_list.len() + app.music_list.len();
+                let files_total =
+                    app.translation_list.len() + app.music_list.len() + app.decal_list.len();
                 let editor = app.session.config.mod_editor.then(|| {
                     let label = if app.editor.has_unsaved() {
                         format!("{} •", text::tab_editor())
@@ -743,6 +745,9 @@ fn delete_dialog(app: &App, root: &egui::Ui, actions: &mut Vec<Action>) {
         (many, Tab::Pilots) => text::delete_pilots_q(many.len()),
         (many, Tab::UserFiles) if pending.file_kind == Some(FileKind::Music) => {
             text::delete_music_q(many.len())
+        }
+        (many, Tab::UserFiles) if pending.file_kind == Some(FileKind::Decal) => {
+            text::delete_decals_q(many.len())
         }
         (many, Tab::UserFiles) => text::delete_translations_q(many.len()),
     };
