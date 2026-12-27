@@ -22,6 +22,7 @@ pub fn journey(module: &str, name: &str, body: impl FnOnce(&mut Gui)) {
         let sandbox = PathBuf::from(std::env::var_os("NDIV_E2E_DIR").unwrap());
         let mut gui = Gui::new(&sandbox);
         body(&mut gui);
+        write(&sandbox.join("done"), "");
         return;
     }
     let sandbox = tempfile::tempdir().unwrap();
@@ -29,13 +30,15 @@ pub fn journey(module: &str, name: &str, body: impl FnOnce(&mut Gui)) {
     let dir = std::fs::canonicalize(sandbox.path()).unwrap();
     let dir = PathBuf::from(dir.to_string_lossy().trim_start_matches(r"\\?\").to_owned());
     let status = Command::new(std::env::current_exe().unwrap())
-        .args(["--exact", &test, "--nocapture"])
+        .args(["--exact", &test, "--nocapture", "--include-ignored"])
         .env(ALONE, &test)
         .env("NDIV_E2E_DIR", &dir)
         .env("APPDATA", dir.join("appdata"))
         .status()
         .unwrap();
     assert!(status.success(), "see the output above");
+    // A child that matched no test ends well too.
+    assert!(dir.join("done").is_file(), "{test} did not run");
 }
 
 pub fn write(path: &Path, bytes: impl AsRef<[u8]>) {
