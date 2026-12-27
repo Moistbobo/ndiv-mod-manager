@@ -3564,6 +3564,9 @@ filled! {
     manager_version(version: &str): "Mod manager {version}", "模组管理器 {version}", "模組管理器 {version}", "MODマネージャー {version}", "모드 매니저 {version}",
         "Gestor de mods {version}", "Менеджер модов {version}", "Gerenciador de mods {version}", "Διαχειριστής mod {version}",
         "Mod-Manager {version}", "Gestionnaire de mods {version}", "Gestionnaire de mods {version}", "Menedżer modów {version}", "Менеджер модів {version}";
+    delete_breaks(needed: &str, stops: &str): "These mods need {needed} and will stop working:\n{stops}", "以下模组需要 {needed}，删除后将无法运行：\n{stops}", "以下模組需要 {needed}，刪除後將無法運作：\n{stops}", "次のMODは {needed} を必要とするため、動作しなくなります：\n{stops}", "다음 모드는 {needed}이(가) 필요하므로 작동하지 않게 됩니다:\n{stops}",
+        "Estos mods necesitan {needed} y dejarán de funcionar:\n{stops}", "Эти моды требуют {needed} и перестанут работать:\n{stops}", "Estes mods precisam de {needed} e vão parar de funcionar:\n{stops}", "Αυτά τα mod χρειάζονται το {needed} και θα σταματήσουν να λειτουργούν:\n{stops}",
+        "Diese Mods benötigen {needed} und funktionieren dann nicht mehr:\n{stops}", "Ces mods ont besoin de {needed} et ne fonctionneront plus :\n{stops}", "Ces mods ont besoin de {needed} et ne fonctionneront plus :\n{stops}", "Te mody wymagają {needed} i przestaną działać:\n{stops}", "Ці моди потребують {needed} і перестануть працювати:\n{stops}";
     delete_one(name: &str): "Delete {name}?", "删除 {name}？", "刪除 {name}？", "{name} を削除しますか？", "{name}을(를) 삭제할까요?",
         "¿Eliminar {name}?", "Удалить {name}?", "Excluir {name}?", "Διαγραφή του {name};",
         "{name} löschen?", "Supprimer {name} ?", "Supprimer {name}?", "Usunąć {name}?", "Видалити {name}?";

@@ -41,7 +41,7 @@ use ndiv_mod_manager::link::LinkKind;
 use ndiv_mod_manager::pilots::PilotState;
 use ndiv_mod_manager::text;
 
-use crate::{App, ProfileDialog, Tab, UNLOCK_PRESSES};
+use crate::{App, Breaks, ProfileDialog, Tab, UNLOCK_PRESSES};
 pub use editor::EditorPane;
 pub(crate) use editor::Turn;
 pub use model_window::ModelWindow;
@@ -764,6 +764,11 @@ fn delete_dialog(app: &App, root: &egui::Ui, actions: &mut Vec<Action>) {
                 .max_height(240.0)
                 .show(ui, |ui| {
                     ui.set_width(ui.available_width());
+                    let Breaks { needed, stops } = &pending.breaks;
+                    if !stops.is_empty() {
+                        let warning = text::delete_breaks(&needed.join(", "), &stops.join(", "));
+                        ui.add(egui::Label::new(RichText::new(warning).color(pal.warn)).wrap());
+                    }
                     for item in &pending.items {
                         let versions = item.paths.len();
                         let heading = if pending.tab == Tab::Mods && versions > 1 {
