@@ -1,13 +1,10 @@
-//! A mod's guns and shields: what is in them, what they score, changing them, and what is wrong.
-
-use std::collections::BTreeMap;
+//! A mod's guns and shields: what is in them, what they score, and changing them.
 
 use clap::Subcommand;
 use ndiv_mod_manager::conflict::{self, ConflictKind, Outcome};
 use ndiv_mod_manager::equipment::{
     self, Backup, CALIBRE_CHARS, Document, HOLD_POINTS, ItemRef, Kind, MODES, MUZZLE2, STATS,
 };
-use ndiv_mod_manager::game;
 use ndiv_mod_manager::limits::Limits;
 use ndiv_mod_manager::manifest::ManifestEdit;
 use ndiv_mod_manager::score;
@@ -49,9 +46,8 @@ pub enum Command {
     Restore { id: String, item: String },
 }
 
-fn limits(session: &Session) -> Option<Limits> {
-    let dir = session.config.game_dir.as_deref()?;
-    Limits::load(&game::modding_kit_readme(dir))
+pub fn limits(session: &Session) -> Option<Limits> {
+    Limits::for_game(session.config.game_dir.as_deref()?)
 }
 
 fn kind(kind: Kind) -> &'static str {
@@ -406,121 +402,4 @@ pub fn conflicts(session: &Session, warnings: &mut Vec<String>) -> Output {
 }
 
 /// The sounds the game reads from an item.
-const SOUND_KEYS: [&str; 2] = ["fire", "reload"];
-/// How much of one mod `check` looks at, so that a mod made to be slow cannot hang it.
-const MAX_CHECKED_ITEMS: usize = 200;
-const MAX_CHECKED_FILES: usize = 32;
-
-/// What is wrong with one mod's items and needs.
-pub fn check(session: &Session, id: &str, warnings: &mut Vec<String>) -> Output {
-    let mods = scan(session, warnings)?;
-    let m = find(&mods, &[id.to_owned()])?[0];
-    let limits = limits(session);
-    if limits.is_none() {
-        warnings.push("the modding kit could not be read, so ranges are not checked".into());
-    }
-    let game_dir = session.config.game_dir.as_deref();
-    let mut problems = Vec::new();
-    for need in &m.manifest.requires {
-        if !mods.iter().any(|other| other.manifest.id == *need) {
-            problems.push(format!("needs {need}, which is not in the mods folder"));
-        }
-    }
-    let items = guns_and_shields(m)?;
-    if items.len() > MAX_CHECKED_ITEMS {
-        problems.push(format!(
-            "{} items; only the first {MAX_CHECKED_ITEMS} are checked",
-            items.len()
-        ));
-    }
-    // Each file is looked for once, however many items name it: looking lists the whole mod.
-    let mut models = BTreeMap::new();
-    let mut sounds = BTreeMap::new();
-    for item in items.into_iter().take(MAX_CHECKED_ITEMS) {
-        let rel = item.rel.clone();
-        let doc = match read(m, &item) {
-            Ok((_, doc)) => doc,
-            Err(Failure(error)) => {
-                problems.push(error["error"].as_str().unwrap_or(&rel).to_owned());
-                continue;
-            }
-        };
-        if doc.text("name").trim().is_empty() {
-            problems.push(format!("{rel}: no name"));
-        }
-        if let Some(l) = &limits {
-            if item.kind == Kind::Gun {
-                for spec in STATS {
-                    let range = l.stat(spec.key);
-                    if let Some(value) = doc.stat(spec.key)
-                        && !(range.min..=range.max).contains(&value)
-                    {
-                        problems.push(format!(
-                            "{rel}: {} is {value}, outside {} to {}",
-                            spec.key, range.min, range.max
-                        ));
-                    }
-                }
-            } else if let Some(plates) = doc.integer("plates")
-                && !l.plates.contains(&plates)
-            {
-                problems.push(format!(
-                    "{rel}: plates is {plates}, outside {} to {}",
-                    l.plates.start(),
-                    l.plates.end()
-                ));
-            }
-        }
-        let model = doc.text("model").to_owned();
-        if !model.is_empty() {
-            if !models.contains_key(&model) && models.len() < MAX_CHECKED_FILES {
-                let found = equipment::model_source(m, &model, game_dir)?.is_some();
-                models.insert(model.clone(), found);
-            }
-            if models.get(&model) == Some(&false) {
-                warnings.push(format!(
-                    "{rel}: no {model} to preview, in the mod or the modding kit"
-                ));
-            }
-        }
-        let unknown = doc
-            .sounds()
-            .filter(|(key, _)| !SOUND_KEYS.contains(key))
-            .count();
-        if unknown > 0 {
-            problems.push(format!(
-                "{rel}: {unknown} sounds are not {SOUND_KEYS:?}, so the game does not read them"
-            ));
-        }
-        for key in SOUND_KEYS {
-            let Some(sound) = doc.sound(key) else {
-                continue;
-            };
-            if !sound.starts_with("res://") {
-                if let Some(l) = &limits
-                    && !l.sounds.iter().any(|s| s == sound)
-                {
-                    problems.push(format!("{rel}: sound {key} is {sound:?}, not a game sound"));
-                }
-                continue;
-            }
-            if !sounds.contains_key(sound) {
-                if sounds.len() >= MAX_CHECKED_FILES {
-                    continue;
-                }
-                let max = limits.as_ref().map(|l| l.sound_megabytes);
-                let wrong =
-                    match equipment::sound_bytes(m, sound, &Default::default(), game_dir, max) {
-                        Ok(Some(_)) => None,
-                        Ok(None) => Some(format!("is missing: {sound}")),
-                        Err(e) => Some(e.to_string()),
-                    };
-                sounds.insert(sound.to_owned(), wrong);
-            }
-            if let Some(Some(wrong)) = sounds.get(sound) {
-                problems.push(format!("{rel}: sound {key} {wrong}"));
-            }
-        }
-    }
-    Ok(json!({ "mod": id, "problems": problems }))
-}
+pub const SOUND_KEYS: [&str; 2] = ["fire", "reload"];

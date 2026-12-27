@@ -12,6 +12,7 @@ use ndiv_mod_manager::text::{self, Lang};
 use ndiv_mod_manager::{game, logger};
 use serde_json::{Value, json};
 
+mod check;
 mod files;
 mod items;
 mod mods;
@@ -59,7 +60,7 @@ enum Command {
     Items(items::Command),
     /// Where ticked mods replace the same file or set the same key, and which one wins
     Conflicts,
-    /// Look for mistakes in a mod: needs, ranges, sounds
+    /// Look for mistakes in a mod: its needs, and every file as far as the manager understands it
     Check { id: String },
     /// Save a contact sheet of a pilot's or an item's model
     #[command(subcommand)]
@@ -201,7 +202,7 @@ fn run(cli: Cli, warnings: &mut Vec<String>) -> Output {
         Command::Files(command) => files::run(&mut session, command, warnings),
         Command::Items(command) => items::run(&mut session, command, warnings),
         Command::Conflicts => items::conflicts(&session, warnings),
-        Command::Check { id } => items::check(&session, &id, warnings),
+        Command::Check { id } => check::run(&session, &id, warnings),
         Command::Sheet(command) => sheet::run(&session, command, warnings),
         Command::Sync => mods::sync(&mut session, warnings),
         Command::Launch => mods::launch(&mut session, warnings),
