@@ -1186,7 +1186,7 @@ impl App {
         let Some(m) = self.mods.iter().find(|m| m.manifest.id == mod_id) else {
             return self.fail(text::not_in_folder_now(mod_id));
         };
-        let added = equipment::add_patch(m, target);
+        let added = self.session.lock().and_then(|s| s.add_patch(m, target));
         self.show_added(added);
     }
 
@@ -1199,16 +1199,11 @@ impl App {
         let Some(m) = self.mods.iter().find(|m| m.manifest.id == mod_id) else {
             return self.fail(text::not_in_folder_now(mod_id));
         };
-        let added = equipment::add_tree(m);
+        let added = self.session.lock().and_then(|s| s.add_tree(m));
         self.show_added(added);
     }
 
     fn show_added(&mut self, added: ndiv_mod_manager::Result<ItemRef>) {
-        let added = added.and_then(|item| {
-            // An earlier mod of this id may have left backups under the same path.
-            self.session.backups().make_default(&item)?;
-            Ok(item)
-        });
         match added {
             Ok(item) => {
                 self.refresh();
@@ -1258,7 +1253,11 @@ impl App {
             Ok(bytes) => bytes,
             Err(why) => return self.fail(text::sound_refused(&file, &why)),
         };
-        if let Err(e) = equipment::replace_file(m, target, bytes, &self.session.backups()) {
+        let replaced = self
+            .session
+            .lock()
+            .and_then(|s| s.replace_file(m, target, bytes));
+        if let Err(e) = replaced {
             return self.fail(e);
         }
         log::info!("editor: replaced {target} in {name}");
@@ -1294,7 +1293,8 @@ impl App {
             return;
         };
         self.errors.clear();
-        match self.session.store.create(&name) {
+        let created = self.session.lock().and_then(|s| s.create_mod(&name));
+        match created {
             Ok(_) => {
                 self.refresh();
                 self.editor.show_all();
@@ -2980,6 +2980,25 @@ mod tests {
         assert_eq!(on(&app), ["one", "two"]);
         other.lock().unwrap();
         assert_eq!(other.enabled().len(), 2);
+    }
+
+    #[test]
+    fn a_new_mod_goes_to_the_mods_folder_another_process_chose() {
+        let tmp = tempfile::tempdir().unwrap();
+        let mut app = app_with_mods(tmp.path(), &[("one", "[]")]);
+        app.change_config(|_| {});
+        let (mut other, errors) = Session::open(AppPaths::in_dir(tmp.path()), tmp.path());
+        assert!(errors.is_empty(), "{errors:?}");
+        let moved = tmp.path().join("moved");
+        {
+            let mut locked = other.lock().unwrap();
+            locked.config.mods_source = Some(moved.clone());
+            locked.save_config().unwrap();
+        }
+        app.new_mod = Some("Fresh".into());
+        app.create_mod();
+        assert!(app.errors.is_empty(), "{:?}", app.errors);
+        assert!(moved.join("fresh/mod.json").is_file());
     }
 
     #[test]
