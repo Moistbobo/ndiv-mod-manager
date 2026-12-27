@@ -51,6 +51,18 @@ fn write(path: &Path, text: &str) {
     fs::write(path, text).unwrap();
 }
 
+/// The smallest `.glb` there is: a header and a JSON chunk.
+fn glb() -> Vec<u8> {
+    let json = br#"{"asset":{"version":"2.0"}} "#;
+    let mut file = b"glTF".to_vec();
+    file.extend(2u32.to_le_bytes());
+    file.extend((20 + json.len() as u32).to_le_bytes());
+    file.extend((json.len() as u32).to_le_bytes());
+    file.extend(b"JSON");
+    file.extend(json);
+    file
+}
+
 fn read(path: &Path) -> String {
     fs::read_to_string(path).unwrap()
 }
@@ -163,14 +175,33 @@ fn nothing_is_overwritten_when_both_sides_have_a_folder() {
 fn added_models_are_copied_and_never_clobber() {
     let f = Fixture::new();
     let incoming = f.tmp.path().join("downloads/c.glb");
-    write(&incoming, "c");
+    fs::create_dir_all(incoming.parent().unwrap()).unwrap();
+    fs::write(&incoming, glb()).unwrap();
     assert_eq!(f.pilots.add(&incoming).unwrap(), "c");
-    assert_eq!(read(&f.library("c.glb")), "c");
+    assert_eq!(fs::read(f.library("c.glb")).unwrap(), glb());
     assert!(f.pilots.add(&incoming).is_err());
     let vrm = f.tmp.path().join("downloads/d.vrm");
     write(&vrm, "d");
     assert!(f.pilots.add(&vrm).is_err());
     assert!(f.pilots.add(&f.tmp.path().join("x.zip")).is_err());
+}
+
+#[test]
+fn a_file_that_is_not_a_model_is_refused_and_not_copied() {
+    let f = Fixture::new();
+    let incoming = f.tmp.path().join("downloads/Alva.glb");
+    write(&incoming, "just some text, long enough to fill a header");
+    let why = f.pilots.add(&incoming).unwrap_err().to_string();
+    assert!(why.contains("Alva.glb"), "{why}");
+    assert!(why.contains("not a binary glTF file"), "{why}");
+    assert!(!f.library("Alva.glb").exists());
+
+    let whole = glb();
+    for length in [8, 16, whole.len() - 1] {
+        fs::write(&incoming, &whole[..length]).unwrap();
+        assert!(f.pilots.add(&incoming).is_err(), "cut to {length} bytes");
+        assert!(!f.library("Alva.glb").exists(), "cut to {length} bytes");
+    }
 }
 
 #[test]

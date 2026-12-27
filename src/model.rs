@@ -6,6 +6,7 @@ use crate::archive;
 use crate::bounded;
 use crate::text;
 use std::collections::{BTreeSet, HashMap};
+use std::io::Read;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, OnceLock};
 use std::time::SystemTime;
@@ -759,17 +760,42 @@ fn validate_accessors(doc: &gltf::Document) -> Result<(), String> {
     Ok(())
 }
 
+/// Whether `file`, `len` bytes long, is a whole `.glb` with a readable JSON chunk. The binary
+/// chunk is not read, so any size will do.
+pub fn check_container(mut file: impl Read, len: u64) -> Result<(), String> {
+    let mut head = Vec::new();
+    let mut read = |head: &mut Vec<u8>, count: u64| {
+        (&mut file)
+            .take(count)
+            .read_to_end(head)
+            .map_err(|e| e.to_string())
+    };
+    read(&mut head, 20)?;
+    let json_len = head
+        .get(12..20)
+        .filter(|chunk| &chunk[4..] == b"JSON")
+        .map(|chunk| u32::from_le_bytes([chunk[0], chunk[1], chunk[2], chunk[3]]));
+    if let Some(json_len) = json_len {
+        read(&mut head, u64::from(json_len).min(MAX_MODEL_BYTES))?;
+    }
+    check_glb(&head, len)?;
+    match json_len {
+        Some(json_len) if head.len() as u64 == 20 + u64::from(json_len) => Ok(()),
+        _ => Err(text::model_damaged().into()),
+    }
+}
+
 /// Checks the GLB magic, declared length, and POSITION accessor references before the glTF
-/// crate's validation reads them.
-fn check_glb(bytes: &[u8]) -> Result<(), String> {
+/// crate's validation reads them. `bytes` is the start of a file `len` bytes long.
+fn check_glb(bytes: &[u8], len: u64) -> Result<(), String> {
     if !bytes.starts_with(b"glTF") {
         return Err(text::not_glb().into());
     }
     let Some(header) = bytes.get(..12) else {
         return Err(text::model_damaged().into());
     };
-    let declared = u32::from_le_bytes([header[8], header[9], header[10], header[11]]) as usize;
-    if declared < 12 || declared > bytes.len() {
+    let declared = u32::from_le_bytes([header[8], header[9], header[10], header[11]]);
+    if declared < 12 || u64::from(declared) > len {
         return Err(text::model_damaged().into());
     }
     let Some(chunk) = bytes.get(12..20) else {
@@ -816,7 +842,7 @@ fn parse_library(bytes: &[u8]) -> Result<AnimationLibrary, String> {
     if bytes.len() as u64 > MAX_MODEL_BYTES {
         return Err(text::model_too_large().into());
     }
-    check_glb(bytes)?;
+    check_glb(bytes, bytes.len() as u64)?;
     let parsed = gltf::Gltf::from_slice(bytes).map_err(|e| e.to_string())?;
     let doc = &parsed.document;
     validate_accessors(doc)?;
@@ -837,7 +863,7 @@ fn parse_library(bytes: &[u8]) -> Result<AnimationLibrary, String> {
 /// when the file can't be read or lacks one of them.
 pub fn nozzle_joints(source: &Source) -> Option<[Vec3; 2]> {
     let bytes = source.read().ok()?;
-    check_glb(&bytes).ok()?;
+    check_glb(&bytes, bytes.len() as u64).ok()?;
     let gltf = gltf::Gltf::from_slice(&bytes).ok()?;
     let nodes = read_nodes(&gltf.document);
     let locals: Vec<_> = nodes
@@ -1043,7 +1069,7 @@ fn parse(bytes: &[u8], place: &dyn Fn(Option<&str>) -> Option<Mat4>) -> Result<A
         return Err(text::model_too_large().into());
     }
     // Without this the parser reads anything else as JSON, and says so in those terms.
-    check_glb(bytes)?;
+    check_glb(bytes, bytes.len() as u64)?;
     let gltf::Gltf {
         document: doc,
         blob,

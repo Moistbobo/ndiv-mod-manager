@@ -320,6 +320,10 @@ impl Pilots {
         if fs::symlink_metadata(&dst).is_ok() || fs::symlink_metadata(&folder).is_ok() {
             return Err(refuse(text::already_in_pilots(&name)));
         }
+        let source = fs::File::open(model).map_err(Error::io(model))?;
+        let len = source.metadata().map_err(Error::io(model))?.len();
+        crate::model::check_container(source, len)
+            .map_err(|why| refuse(text::not_a_model(&dst_name, &why)))?;
         fs::create_dir_all(&self.library).map_err(Error::io(&self.library))?;
         link::create(LinkKind::Copy, model, &dst)?;
         Ok(name)
