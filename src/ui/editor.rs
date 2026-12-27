@@ -2432,7 +2432,7 @@ fn fire_control(
                     .speed(0.1)
                     .suffix("×");
                 changed |= ui.add(drag).changed();
-                if ui.small_button("✕").on_hover_text(text::remove()).clicked() {
+                if widgets::cross_button(ui, 20.0, text::remove()).clicked() {
                     remove = Some(i);
                 }
             }
