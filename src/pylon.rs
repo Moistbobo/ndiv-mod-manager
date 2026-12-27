@@ -1,6 +1,7 @@
-//! A gun on the F-4's back pylon, for the 3D view. The kit does not state how the game mounts it,
-//! so this is inferred from `f4_pylons.json`: the gun's origin is at `gun_at`, the plate's pivot at
-//! `ct`, and the gun keeps its own size.
+//! A gun on the F-4's back pylon, for the 3D view. The kit does not state how the game mounts it.
+//! The plate's turn and size come from `f4_pylons.json`, where its head is drawn `k` times as large
+//! as the gun. Where the head sits against the gun was measured in the game, version 0.7.12: the
+//! pylons deployed, seen from the side, with two different guns.
 
 use std::path::{Path, PathBuf};
 
@@ -12,8 +13,12 @@ use crate::game;
 use crate::model::{self, Model, Part, Source, Vertex};
 use crate::text;
 
-/// The native gun side of `f4_pylons.glb`; the game mirrors it for the other side.
+/// The nodes of the native gun side of `f4_pylons.glb`; the game mirrors them for the other side.
 const PLATE_NODES: &str = "gaplatel";
+const JAW_NODES: &str = "gajawl";
+/// Where each node's origin is in the gun's own frame, before the gun's `pylon` block moves it.
+const PLATE_AT: Vec3 = Vec3::new(0.0, 3.0, 4.9);
+const JAWS_AT: Vec3 = Vec3::new(0.0, 2.5, 3.35);
 /// The glb has no materials.
 const PLATE_COLOR: [f32; 4] = [0.18, 0.19, 0.2, 1.0];
 const MAX_PIVOT_BYTES: u64 = 1024 * 1024;
@@ -68,23 +73,38 @@ impl KitFiles {
     }
 }
 
-/// Where the pylon's plate is in the gun's own frame, with the pylon out to the front.
+/// Where the pylon's head is in the gun's own frame, with the pylon out to the front.
 #[derive(Debug, Clone, Copy, PartialEq)]
-pub struct Mount(Mat4);
+pub struct Mount {
+    plate: Mat4,
+    jaws: Mat4,
+}
 
 impl Mount {
     pub fn parse(pivots: &[u8]) -> Option<Self> {
         let json: Value = serde_json::from_slice(pivots).ok()?;
-        let mode = json.pointer("/modes/fwd")?;
-        let numbers = |key: &str| -> Option<Vec<f32>> {
-            let list = mode.get(key)?.as_array()?;
-            list.iter().map(|v| Some(v.as_f64()? as f32)).collect()
-        };
-        let three = |key| Some(Vec3::from(<[f32; 3]>::try_from(numbers(key)?).ok()?));
-        let turn = Quat::from_array(<[f32; 4]>::try_from(numbers("plate")?).ok()?);
-        let place = three("ct")? - three("gun_at")?;
-        (turn.length_squared() > f32::EPSILON)
-            .then(|| Self(Mat4::from_rotation_translation(turn.normalize(), place)))
+        let turn = json.pointer("/modes/fwd/plate")?.as_array()?;
+        let turn: Vec<f32> = turn
+            .iter()
+            .map(|v| Some(v.as_f64()? as f32))
+            .collect::<Option<_>>()?;
+        let turn = Quat::from_array(turn.try_into().ok()?);
+        let size = json.pointer("/modes/over/k")?.as_f64()? as f32;
+        let size = Vec3::splat(size);
+        (turn.length_squared() > f32::EPSILON && size.x > 0.0).then(|| Self {
+            plate: Mat4::from_scale_rotation_translation(size, turn.normalize(), PLATE_AT),
+            // The jaws are modelled along the gun already.
+            jaws: Mat4::from_scale_rotation_translation(size, Quat::IDENTITY, JAWS_AT),
+        })
+    }
+
+    /// Where the node called `name` goes, when it is part of the head.
+    fn node(&self, name: &str) -> Option<Mat4> {
+        if name.starts_with(PLATE_NODES) {
+            Some(self.plate)
+        } else {
+            name.starts_with(JAW_NODES).then_some(self.jaws)
+        }
     }
 }
 
@@ -101,13 +121,12 @@ impl Mounted {
         let pivots = bounded::read_file(&kit.pivots, MAX_PIVOT_BYTES).map_err(|e| e.to_string())?;
         let mount =
             Mount::parse(&pivots).ok_or_else(|| text::pylon_pivots_unreadable().to_owned())?;
-        let plate = model::load_nodes(&Source::File(kit.glb.clone()), PLATE_NODES)?;
-        Ok(Self::new(plate, mount, model::load(gun)?))
+        let head = model::load_placed(&Source::File(kit.glb.clone()), |name| mount.node(name?))?;
+        Ok(Self::new(head, model::load(gun)?))
     }
 
-    pub fn new(mut plate: Model, mount: Mount, gun: Model) -> Self {
+    pub fn new(mut plate: Model, gun: Model) -> Self {
         for vertex in &mut plate.vertices {
-            move_vertex(vertex, mount.0);
             vertex.color = PLATE_COLOR;
         }
         let first_vertex = plate.vertices.len() as u32;
@@ -176,9 +195,10 @@ fn move_vertex(vertex: &mut Vertex, matrix: Mat4) {
 mod tests {
     use super::*;
 
-    const PIVOTS: &str = r#"{"modes": {"fwd": {
-        "ct": [-2.0, 2.0, 1.0], "gun_at": [-2.0, 1.5, 0.0], "plate": [0.707107, 0.0, 0.0, 0.707107]
-    }}}"#;
+    const PIVOTS: &str = r#"{"modes": {
+        "fwd": {"plate": [0.707107, 0.0, 0.0, 0.707107]},
+        "over": {"k": 2.0}
+    }}"#;
 
     fn near(a: [f32; 3], b: [f32; 3]) -> bool {
         Vec3::from(a).distance(Vec3::from(b)) < 1e-4
@@ -206,10 +226,14 @@ mod tests {
     }
 
     #[test]
-    fn the_plate_sits_where_the_pivots_put_it_from_the_gun() {
+    fn the_head_is_as_large_as_the_pylon_is_drawn_and_behind_and_above_the_gun() {
         let mount = Mount::parse(PIVOTS.as_bytes()).unwrap();
-        let point = mount.0.transform_point3(Vec3::Y);
-        assert!(near(point.to_array(), [0.0, 0.5, 2.0]), "{point}");
+        // The plate's mesh lies along its own y, which the pylon turns to lie along the gun.
+        let end = mount.node("gaplatel_dk").unwrap().transform_point3(Vec3::Y);
+        assert!(near(end.to_array(), [0.0, 3.0, 6.9]), "{end}");
+        let jaw = mount.node("gajawl_lt").unwrap().transform_point3(Vec3::Z);
+        assert!(near(jaw.to_array(), [0.0, 2.5, 5.35]), "{jaw}");
+        assert!(mount.node("galink1ml_fr").is_none());
         assert!(Mount::parse(b"{}").is_none());
     }
 
@@ -236,8 +260,7 @@ mod tests {
 
     #[test]
     fn a_new_placement_moves_the_gun_and_leaves_the_plate() {
-        let mount = Mount::parse(PIVOTS.as_bytes()).unwrap();
-        let mut mounted = Mounted::new(triangle([0.0; 3]), mount, triangle([0.0, 0.0, -1.0]));
+        let mut mounted = Mounted::new(triangle([0.0; 3]), triangle([0.0, 0.0, -1.0]));
         let plate = mounted.model().vertices[0].position;
         assert_eq!(mounted.model().indices, [0, 1, 2, 3, 4, 5]);
         assert_eq!(mounted.model().parts[1].first, 3);
