@@ -3123,6 +3123,7 @@ mod tests {
     #[test]
     fn a_mod_is_a_new_build_only_once_its_link_is_replaced() {
         let tmp = tempfile::tempdir().unwrap();
+        std::fs::create_dir_all(tmp.path().join("game/mods")).unwrap();
         let mut app = app_with_mods(tmp.path(), &[("b", "[]")]);
         let zip = app.session.paths.store.join("a.zip");
         write_zip_version(&zip, "a", "1");
