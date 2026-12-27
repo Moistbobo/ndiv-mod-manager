@@ -1937,7 +1937,7 @@ impl App {
                 for name in &report.apply.source_missing {
                     self.note(text::source_missing(game::entry_id(name)));
                 }
-                for name in report.created() {
+                for name in report.redeployed() {
                     self.note(text::build_deployed(game::entry_id(name)));
                 }
                 self.refresh_deployed();
@@ -3118,6 +3118,30 @@ mod tests {
             .unwrap();
         std::io::Write::write_all(&mut zip, json.as_bytes()).unwrap();
         zip.finish().unwrap();
+    }
+
+    #[test]
+    fn a_mod_is_a_new_build_only_once_its_link_is_replaced() {
+        let tmp = tempfile::tempdir().unwrap();
+        let mut app = app_with_mods(tmp.path(), &[("b", "[]")]);
+        let zip = app.session.paths.store.join("a.zip");
+        write_zip_version(&zip, "a", "1");
+        app.refresh();
+        app.set_mods(vec!["a".into()], true);
+        let said = text::build_deployed("a");
+
+        assert!(app.sync_now());
+        assert!(!app.messages.contains(&said), "{:?}", app.messages);
+
+        std::fs::remove_file(&zip).unwrap();
+        write_zip_version(&zip, "a", "2");
+        app.refresh();
+        assert!(app.sync_now());
+        assert!(app.messages.contains(&said), "{:?}", app.messages);
+
+        app.messages.clear();
+        assert!(app.sync_now());
+        assert!(app.messages.is_empty(), "{:?}", app.messages);
     }
 
     /// Drops version `version` of the mod `a` on the window.

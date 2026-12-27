@@ -231,13 +231,14 @@ fn rebuild(f: &Fixture, id: &str, extra: &str) {
 #[test]
 fn replaced_source_zip_replaces_the_hardlink() {
     let f = fixture();
-    sync(&f, &["zipmod"]);
+    assert!(sync(&f, &["zipmod"]).redeployed().is_empty());
     let deployed = f.mods_dir.join("zipmod.zip");
     let old = fs::read(&deployed).unwrap();
 
     rebuild(&f, "zipmod", "second build");
     let r = sync(&f, &["zipmod"]);
     assert_eq!(r.created(), vec!["zipmod.zip"], "{:?}", r.planned);
+    assert_eq!(r.redeployed(), vec!["zipmod.zip"], "{:?}", r.planned);
     assert!(r.apply.refused.is_empty() && r.apply.failed.is_empty());
     let new = fs::read(&deployed).unwrap();
     assert_ne!(old, new);
