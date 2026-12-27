@@ -94,7 +94,7 @@ fn machine_fcs(ui: &mut egui::Ui, item: &ItemRef, doc: &mut Document, profiles: 
 /// what the game does about it. Returns a newly picked one.
 fn profile_row(
     ui: &mut egui::Ui,
-    salt: impl std::hash::Hash + std::fmt::Debug,
+    id: impl std::hash::Hash + std::fmt::Debug,
     label: &str,
     current: &str,
     profiles: &BTreeSet<String>,
@@ -102,7 +102,7 @@ fn profile_row(
     let mut picked = None;
     ui.horizontal(|ui| {
         row_label(ui, label, text::arm_fcs_help());
-        egui::ComboBox::from_id_salt(salt)
+        egui::ComboBox::from_id_salt(id)
             .selected_text(current)
             .show_ui(ui, |ui| {
                 let all =
