@@ -43,6 +43,8 @@ struct Snapshot {
     clashing: BTreeSet<(String, String)>,
     /// What is wrong whatever list is compared.
     warnings: Vec<String>,
+    /// What is wrong with your own mods, shown only while no list is compared.
+    own_warnings: Vec<String>,
 }
 
 impl Snapshot {
@@ -71,6 +73,7 @@ impl Snapshot {
 fn snapshot(app: &App, reference: &Reference, ticked: &[String]) -> Snapshot {
     let game_version = app.game_version.as_deref();
     let mut warnings = Vec::new();
+    let mut own_warnings = Vec::new();
     let mut ordered: Vec<&StoreMod> = app.mods.iter().collect();
     ordered.sort_by_cached_key(|m| {
         let at = app.load_order.iter().position(|id| *id == m.manifest.id);
@@ -102,7 +105,7 @@ fn snapshot(app: &App, reference: &Reference, ticked: &[String]) -> Snapshot {
         }
         let loads = enabled && right_game && !app.unmet.contains_key(&manifest.id);
         if loads && print.counts() && !ticked.contains(&manifest.id) {
-            warnings.push(text::mp_not_ticked(&manifest.name));
+            own_warnings.push(text::mp_not_ticked(&manifest.name));
         }
         let entry = Entry {
             id: manifest.id.clone(),
@@ -122,7 +125,7 @@ fn snapshot(app: &App, reference: &Reference, ticked: &[String]) -> Snapshot {
         .into_iter()
         .map(|m| m.name)
     {
-        warnings.push(text::mp_added_by_hand(&name));
+        own_warnings.push(text::mp_added_by_hand(&name));
     }
     let counted = |id: &String, path: &str| {
         // A conflict names a sound by the path it replaces, without a Godot export's `.import`.
@@ -146,6 +149,7 @@ fn snapshot(app: &App, reference: &Reference, ticked: &[String]) -> Snapshot {
         mods,
         clashing,
         warnings,
+        own_warnings,
     }
 }
 
@@ -225,7 +229,12 @@ pub fn page(app: &mut App, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
                     }
                     match &rows {
                         Some(rows) => recommended(ui, snapshot, rows, actions),
-                        None => own_mods(ui, snapshot),
+                        None => {
+                            for line in &snapshot.own_warnings {
+                                warning(ui, line);
+                            }
+                            own_mods(ui, snapshot);
+                        }
                     }
                     ui.label(RichText::new(text::mp_tick_hint()).color(pal.dim));
                 });
@@ -342,10 +351,12 @@ fn fold(ui: &mut egui::Ui, id: &str, mods: &[&Mod], title: fn(usize) -> String) 
 fn differences(ui: &mut egui::Ui, snapshot: &Snapshot, rows: &[Row]) {
     let pal = Palette::of(ui);
     egui::Grid::new("mp_differences")
-        .num_columns(5)
+        .num_columns(6)
+        .min_col_width(0.0)
         .striped(true)
         .spacing(vec2(16.0, 6.0))
         .show(ui, |ui| {
+            ui.label("");
             for title in [
                 text::mp_name(),
                 text::mp_yours(),
@@ -361,6 +372,12 @@ fn differences(ui: &mut egui::Ui, snapshot: &Snapshot, rows: &[Row]) {
                     Difference::Same => (text::mp_same(), pal.accent),
                     _ => (text::mp_mismatch(), pal.warn),
                 };
+                if row.difference == Difference::Same {
+                    ui.label("");
+                } else {
+                    ui.label(RichText::new("⚠").color(pal.warn))
+                        .on_hover_text(text::mp_mismatch());
+                }
                 ui.label(&row.name);
                 let yours = row.yours.as_deref().unwrap_or(text::mp_not_installed());
                 ui.label(RichText::new(yours).color(pal.dim));
