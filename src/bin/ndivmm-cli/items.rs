@@ -8,7 +8,7 @@ use ndiv_mod_manager::equipment::{
 use ndiv_mod_manager::limits::Limits;
 use ndiv_mod_manager::manifest::ManifestEdit;
 use ndiv_mod_manager::score;
-use ndiv_mod_manager::session::Session;
+use ndiv_mod_manager::session::{Locked, Session};
 use ndiv_mod_manager::store::StoreMod;
 use serde_json::{Map, Value, json};
 
@@ -44,6 +44,14 @@ pub enum Command {
     },
     /// Put an item back to what it was before the manager's edits
     Restore { id: String, item: String },
+    /// Add an empty patch of a game file to a mod
+    Patch {
+        id: String,
+        /// The game file, such as data/equipment/guns/NAME.json
+        target: String,
+    },
+    /// Add an empty research tree to a mod
+    Tree { id: String },
 }
 
 pub fn limits(session: &Session) -> Option<Limits> {
@@ -346,7 +354,51 @@ pub fn run(session: &mut Session, command: Command, warnings: &mut Vec<String>) 
             locked.write_item(&m, &item, file, None)?;
             show(&locked, &m, &item)
         }
+        Command::Patch { id, target } => {
+            let locked = prepare(session, warnings)?;
+            add_patch(&locked, &id, &target, warnings)
+        }
+        Command::Tree { id } => {
+            let locked = prepare(session, warnings)?;
+            add_tree(&locked, &id, warnings)
+        }
     }
+}
+
+fn add_patch(locked: &Locked, id: &str, target: &str, warnings: &mut Vec<String>) -> Output {
+    let m = the_mod(locked, id, warnings)?;
+    let game_dir = locked.config.game_dir.as_deref();
+    let game_files = game_dir.map(equipment::game_files).unwrap_or_default();
+    let offered = equipment::patch_targets(&game_files);
+    if !offered.contains(target) {
+        return Err(Failure::with(
+            format!("the game has no file to patch at {target}"),
+            "targets",
+            json!(offered),
+        ));
+    }
+    let has_it = equipment::items(&m)?
+        .iter()
+        .any(|i| i.target().eq_ignore_ascii_case(target));
+    if has_it {
+        return Err(Failure::new(format!(
+            "{id} already has a file for {target}"
+        )));
+    }
+    let item = locked.add_patch(&m, target)?;
+    Ok(json!({ "mod": id, "path": item.rel }))
+}
+
+fn add_tree(locked: &Locked, id: &str, warnings: &mut Vec<String>) -> Output {
+    let m = the_mod(locked, id, warnings)?;
+    let has_tree = equipment::items(&m)?
+        .iter()
+        .any(|i| i.kind == Kind::Research);
+    if has_tree {
+        return Err(Failure::new(format!("{id} already has a research tree")));
+    }
+    let item = locked.add_tree(&m)?;
+    Ok(json!({ "mod": id, "path": item.rel }))
 }
 
 pub fn conflicts(session: &Session, warnings: &mut Vec<String>) -> Output {

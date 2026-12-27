@@ -1,9 +1,10 @@
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use clap::Subcommand;
-use ndiv_mod_manager::session::{AddedMod, Session};
+use ndiv_mod_manager::package::{self, Package};
+use ndiv_mod_manager::session::{AddedMod, AddedMods, Locked, Session};
 use ndiv_mod_manager::store::{self, Scan, StoreMod};
-use ndiv_mod_manager::{game, text};
+use ndiv_mod_manager::{game, replacement, text};
 use serde_json::{Value, json};
 
 use crate::{Failure, MAX_NAME_CHARS, Output, cut, prepare};
@@ -14,8 +15,28 @@ pub enum Mods {
     /// names all of them when there are several
     List,
     /// Copy a mod zip or folder into the mods folder. Another version of a mod already there is
-    /// kept beside it and becomes the one in use
+    /// kept beside it and becomes the one in use. A folder that holds mods adds each one that is
+    /// not there yet, and no scripts
     Add { path: PathBuf },
+    /// Make an empty mod
+    New { name: String },
+    /// Show the mods a mod needs, or change them
+    Needs {
+        id: String,
+        /// Need exactly these mods
+        #[arg(long, value_delimiter = ',', conflicts_with = "clear")]
+        set: Option<Vec<String>>,
+        /// Need no mods
+        #[arg(long)]
+        clear: bool,
+    },
+    /// Put a picture or sound into a mod in place of one of the game's
+    Replace {
+        id: String,
+        /// The game's path, as the game's own list of files has it
+        game_path: String,
+        file: PathBuf,
+    },
     /// Tick mods in the active profile, and the mods they need. `sync` or `launch` links them
     Enable {
         #[arg(required = true)]
@@ -106,6 +127,91 @@ fn no_version(installed: &[StoreMod], version: &str) -> Failure {
     )
 }
 
+fn add_package(locked: &mut Locked, found: Package, warnings: &mut Vec<String>) -> Output {
+    let AddedMods { results, saved } = locked.add_mods(&found.new)?;
+    let mut added = Vec::new();
+    let mut installed = found.installed;
+    let mut errors: Vec<String> = found
+        .unreadable
+        .iter()
+        .map(|name| format!("could not read {name}"))
+        .collect();
+    for (path, result) in found.new.iter().zip(results) {
+        match result {
+            Ok(m) => added.push(json!({ "id": m.manifest.id, "path": m.path })),
+            Err(ndiv_mod_manager::Error::AlreadyInStore { .. }) => installed += 1,
+            Err(e) => errors.push(format!("{}: {e}", path.display())),
+        }
+    }
+    errors.extend(saved.err().map(|e| e.to_string()));
+    if found.has_scripts {
+        warnings.push("the scripts in this folder are not installed".into());
+    }
+    Ok(json!({ "added_mods": added, "already_installed": installed, "errors": errors }))
+}
+
+fn needs(
+    session: &mut Session,
+    id: &str,
+    set: Option<Vec<String>>,
+    warnings: &mut Vec<String>,
+) -> Output {
+    let Some(set) = set else {
+        let mods = scan(session, warnings)?;
+        let m = find(&mods, &[id.to_owned()])?[0];
+        return Ok(json!({ "mod": id, "requires": m.manifest.requires }));
+    };
+    let locked = prepare(session, warnings)?;
+    let mods = scan(&locked, warnings)?;
+    let m = find(&mods, &[id.to_owned()])?[0];
+    let mut needed: Vec<String> = Vec::new();
+    for need in set {
+        if !need.is_empty() && !needed.contains(&need) {
+            needed.push(need);
+        }
+    }
+    // The window offers only installed mods; one already named may stay.
+    let added: Vec<String> = needed
+        .iter()
+        .filter(|need| !m.manifest.requires.contains(need))
+        .cloned()
+        .collect();
+    find(&mods, &added)?;
+    locked.set_needs(m, needed.clone())?;
+    Ok(json!({ "mod": id, "requires": needed }))
+}
+
+fn replace(
+    session: &mut Session,
+    id: &str,
+    target: &str,
+    file: &Path,
+    warnings: &mut Vec<String>,
+) -> Output {
+    let locked = prepare(session, warnings)?;
+    let mods = scan(&locked, warnings)?;
+    let m = find(&mods, &[id.to_owned()])?[0];
+    let game_dir = locked.config.game_dir.as_deref();
+    let listed = game_dir
+        .and_then(replacement::read_game_files)
+        .ok_or_else(|| {
+            Failure::new(format!(
+                "{} {}",
+                text::replace_no_list(),
+                replacement::LIST_COMMAND
+            ))
+        })?;
+    if !listed.contains(target) {
+        return Err(Failure::new(format!(
+            "{target} is not in the game's list of files a mod can replace"
+        )));
+    }
+    let bytes = replacement::load(file, target)
+        .map_err(|why| Failure::new(format!("{}: {why}", file.display())))?;
+    locked.replace_file(m, target, bytes)?;
+    Ok(json!({ "mod": id, "replaced": target }))
+}
+
 fn list(session: &Session, warnings: &mut Vec<String>) -> Output {
     let Scan { mods, versions, .. } = scan_versions(session, warnings)?;
     let deployed = session.deployed()?;
@@ -155,8 +261,28 @@ fn tick(session: &mut Session, ids: Vec<String>, on: bool, warnings: &mut Vec<St
 pub fn run(session: &mut Session, command: Mods, warnings: &mut Vec<String>) -> Output {
     match command {
         Mods::List => list(session, warnings),
+        Mods::New { name } => {
+            let locked = prepare(session, warnings)?;
+            let added = locked.create_mod(&name)?;
+            Ok(json!({ "added": added.manifest.id, "path": added.path }))
+        }
+        Mods::Needs { id, set, clear } => {
+            let set = set.or(clear.then(Vec::new));
+            needs(session, &id, set, warnings)
+        }
+        Mods::Replace {
+            id,
+            game_path,
+            file,
+        } => replace(session, &id, &game_path, &file, warnings),
         Mods::Add { path } => {
             let mut locked = prepare(session, warnings)?;
+            if path.is_dir()
+                && !path.join(game::MANIFEST_FILE).is_file()
+                && let Some(found) = package::read(&locked.store, &path)?
+            {
+                return add_package(&mut locked, found, warnings);
+            }
             let AddedMod { added, saved } = locked.add_mod(&path)?;
             let errors: Vec<String> = saved.err().iter().map(ToString::to_string).collect();
             Ok(json!({ "added": added.manifest.id, "path": added.path, "errors": errors }))

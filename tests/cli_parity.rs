@@ -3,9 +3,15 @@
 
 mod common;
 
+use std::collections::BTreeMap;
 use std::path::Path;
+use std::process::{Command, Stdio};
 
 use common::*;
+use ndiv_mod_manager::config::AppPaths;
+use ndiv_mod_manager::replacement;
+use ndiv_mod_manager::session::{Locked, Session};
+use ndiv_mod_manager::store::StoreMod;
 use serde_json::{Value, json};
 
 fn put(dir: &Path, rel: &str, value: &Value) {
@@ -175,4 +181,279 @@ fn status_tells_each_script_apart_and_records_nothing() {
         std::fs::read(&config).unwrap(),
         saved.to_string().as_bytes()
     );
+}
+
+/// Every file of the mods, their backups and the pilots, by its path under the app folder.
+fn files(dir: &Path) -> BTreeMap<String, Vec<u8>> {
+    fn walk(at: &Path, app: &Path, found: &mut BTreeMap<String, Vec<u8>>) {
+        for entry in std::fs::read_dir(at).into_iter().flatten().flatten() {
+            let path = entry.path();
+            if path.is_dir() {
+                walk(&path, app, found);
+            } else {
+                let rel = path.strip_prefix(app).unwrap().display().to_string();
+                found.insert(rel, std::fs::read(path).unwrap());
+            }
+        }
+    }
+    let app = dir.join("app");
+    let mut found = BTreeMap::new();
+    for folder in ["store", "edit_backups", "custom_pilots"] {
+        walk(&app.join(folder), &app, &mut found);
+    }
+    found
+}
+
+/// The window's side of a comparison: the library, on a sandbox of its own.
+fn window(dir: &Path, change: impl FnOnce(&mut Locked, &[StoreMod])) {
+    let app = dir.join("app");
+    let (mut session, errors) = Session::open(AppPaths::in_dir(&app), &app);
+    assert_eq!(errors, Vec::<String>::new());
+    let mut locked = session.lock().unwrap();
+    let mods = locked.scan().unwrap().mods;
+    change(&mut locked, &mods);
+}
+
+/// Two sandboxes alike, one changed by the command line and one as the window does it, which
+/// must end up with the same files.
+fn alike(
+    prepare: impl Fn(&Path),
+    args: &[&str],
+    change: impl FnOnce(&Path, &mut Locked, &[StoreMod]),
+) -> (Sandbox, Value) {
+    let [cli_side, window_side] = [0, 1].map(|_| {
+        let tmp = setup(&[("core", "[]"), ("extra", "[]")]);
+        kit(tmp.path());
+        prepare(tmp.path());
+        tmp
+    });
+    let printed = ok(cli_side.path(), args);
+    window(window_side.path(), |locked, mods| {
+        change(window_side.path(), locked, mods);
+    });
+    let (made, wanted) = (files(cli_side.path()), files(window_side.path()));
+    assert_eq!(
+        made.keys().collect::<Vec<_>>(),
+        wanted.keys().collect::<Vec<_>>()
+    );
+    for (rel, bytes) in &made {
+        assert_eq!(
+            String::from_utf8_lossy(bytes),
+            String::from_utf8_lossy(&wanted[rel]),
+            "{rel}"
+        );
+        assert_eq!(bytes, &wanted[rel], "{rel}");
+    }
+    (cli_side, printed)
+}
+
+fn core(mods: &[StoreMod]) -> &StoreMod {
+    mods.iter().find(|m| m.manifest.id == "core").unwrap()
+}
+
+const GAME_GUN: &str = "data/equipment/guns/type87.json";
+
+fn game_gun(dir: &Path) {
+    put(
+        dir,
+        &format!("mods/MODDING_KIT/game_files/{GAME_GUN}"),
+        &json!({ "name": "Type 87" }),
+    );
+}
+
+fn replaceable(dir: &Path) {
+    write(&dir.join("mods/game_files.txt"), b"res://assets/sign.png\n");
+    image::RgbaImage::new(2, 2)
+        .save(dir.join("sign.png"))
+        .unwrap();
+}
+
+#[test]
+fn a_mod_is_made_as_the_window_makes_it() {
+    let (_tmp, printed) = alike(
+        |_| {},
+        &["mods", "new", "My Mod"],
+        |_, locked, _| {
+            locked.create_mod("My Mod").unwrap();
+        },
+    );
+    assert_eq!(printed["added"], "my_mod");
+}
+
+#[test]
+fn a_patch_and_a_tree_are_added_once() {
+    let (tmp, printed) = alike(
+        game_gun,
+        &["items", "patch", "core", GAME_GUN],
+        |_, locked, mods| {
+            locked.add_patch(core(mods), GAME_GUN).unwrap();
+        },
+    );
+    assert_eq!(printed["path"], format!("patches/core/{GAME_GUN}"));
+    let again = refused(tmp.path(), &["items", "patch", "core", GAME_GUN]);
+    assert!(again["error"].as_str().unwrap().contains("already"));
+    let unknown = refused(tmp.path(), &["items", "patch", "core", "data/nope.json"]);
+    let targets = says(&unknown, "targets");
+    for target in [GAME_GUN, "data/pilot_ranks.json", "data/servo_strain.json"] {
+        assert!(targets.contains(target), "{targets}");
+    }
+
+    let (tmp, _) = alike(
+        |_| {},
+        &["items", "tree", "core"],
+        |_, locked, mods| {
+            locked.add_tree(core(mods)).unwrap();
+        },
+    );
+    refused(tmp.path(), &["items", "tree", "core"]);
+}
+
+#[test]
+fn needs_are_written_and_a_loop_is_refused() {
+    let (tmp, _) = alike(
+        |_| {},
+        &["mods", "needs", "core", "--set", "extra"],
+        |_, locked, mods| {
+            locked.set_needs(core(mods), vec!["extra".into()]).unwrap();
+        },
+    );
+    let dir = tmp.path();
+    assert_eq!(
+        ok(dir, &["mods", "needs", "core"])["requires"],
+        json!(["extra"])
+    );
+    let before = files(dir);
+    refused(dir, &["mods", "needs", "extra", "--set", "core"]);
+    refused(dir, &["mods", "needs", "core", "--set", "extra,nowhere"]);
+    assert_eq!(files(dir), before);
+    ok(dir, &["mods", "needs", "core", "--clear"]);
+    assert_eq!(ok(dir, &["mods", "needs", "core"])["requires"], json!([]));
+}
+
+#[test]
+fn a_picture_is_replaced_as_the_window_does_it() {
+    let tmp = setup(&[("core", "[]")]);
+    let dir = tmp.path();
+    let file = dir.join("sign.png").display().to_string();
+    let no_list = refused(dir, &["mods", "replace", "core", "assets/sign.png", &file]);
+    assert!(
+        no_list["error"]
+            .as_str()
+            .unwrap()
+            .contains("--mods-list-files")
+    );
+
+    let picked = tempfile::tempdir().unwrap();
+    let source = picked.path().join("sign.png");
+    image::RgbaImage::new(2, 2).save(&source).unwrap();
+    let (tmp, _) = alike(
+        replaceable,
+        &[
+            "mods",
+            "replace",
+            "core",
+            "assets/sign.png",
+            &source.display().to_string(),
+        ],
+        |_, locked, mods| {
+            let bytes = replacement::load(&source, "assets/sign.png").unwrap();
+            locked
+                .replace_file(core(mods), "assets/sign.png", bytes)
+                .unwrap();
+        },
+    );
+    let other = ["mods", "replace", "core", "assets/other.png"];
+    refused(
+        tmp.path(),
+        &[&other[..], &[&source.display().to_string()]].concat(),
+    );
+}
+
+#[test]
+fn a_folder_of_mods_adds_each_one_and_no_scripts() {
+    let tmp = setup(&[("core", "[]")]);
+    let dir = tmp.path();
+    let package = dir.join("package");
+    for id in ["core", "one", "two"] {
+        put(
+            &package,
+            &format!("mods/{id}/mod.json"),
+            &json!({ "id": id, "name": id, "version": "1" }),
+        );
+    }
+    write(&package.join("override.cfg"), b"[autoload]\n");
+    let added = ok(dir, &["mods", "add", &package.display().to_string()]);
+    let ids: Vec<&Value> = added["added_mods"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|m| &m["id"])
+        .collect();
+    assert_eq!(ids, ["one", "two"]);
+    assert_eq!(added["already_installed"], 1);
+    assert!(says(&added, "warnings").contains("scripts"));
+    assert!(dir.join("app/store/two/mod.json").is_file());
+    assert!(!dir.join("app/store/override.cfg").exists());
+}
+
+/// A process from `NDIV.exe` in the sandbox, so that its game counts as running.
+struct Running(std::process::Child);
+
+impl Running {
+    fn start(dir: &Path) -> Self {
+        let system = std::env::var("SystemRoot").unwrap();
+        let game = dir.join("NDIV.exe");
+        std::fs::copy(Path::new(&system).join("System32/PING.EXE"), &game).unwrap();
+        let child = Command::new(game)
+            .args(["-n", "120", "127.0.0.1"])
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .spawn()
+            .unwrap();
+        Self(child)
+    }
+}
+
+impl Drop for Running {
+    fn drop(&mut self) {
+        let _ = self.0.kill();
+        let _ = self.0.wait();
+    }
+}
+
+#[test]
+fn nothing_the_window_refuses_while_the_game_runs_is_done() {
+    let tmp = setup(&[("extra", "[]")]);
+    let dir = tmp.path();
+    kit(dir);
+    game_gun(dir);
+    replaceable(dir);
+    add_version(dir, "1.0");
+    add_version(dir, "2.0");
+    put(
+        dir,
+        "app/store/extra/data/equipment/guns/rifle.json",
+        &json!({ "name": "Rifle" }),
+    );
+    let before = files(dir);
+    let sign = dir.join("sign.png").display().to_string();
+    let running = Running::start(dir);
+    assert_eq!(ok(dir, &["status"])["game_running"], true);
+    let refusals: &[&[&str]] = &[
+        &["mods", "needs", "core", "--set", "extra"],
+        &["mods", "replace", "core", "assets/sign.png", &sign],
+        &["mods", "delete", "core", "--version", "1.0", "--yes"],
+        &["items", "patch", "core", GAME_GUN],
+        &["items", "tree", "core"],
+        &["items", "set", "extra", "rifle", "name=Other"],
+    ];
+    for args in refusals {
+        let error = refused(dir, args);
+        assert!(
+            error["error"].as_str().unwrap().contains("lose"),
+            "{args:?}: {error}"
+        );
+    }
+    drop(running);
+    assert_eq!(files(dir), before);
 }

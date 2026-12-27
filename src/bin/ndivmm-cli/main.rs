@@ -43,7 +43,7 @@ struct Cli {
 enum Command {
     /// The folders in use, the game's version, what is on, and the scripts override.cfg loads
     Status,
-    /// List, add, tick, untick and delete mods
+    /// List, add, make, tick, untick and delete mods, and what goes into them
     #[command(subcommand)]
     Mods(mods::Mods),
     /// List, switch, create, rename and delete profiles
