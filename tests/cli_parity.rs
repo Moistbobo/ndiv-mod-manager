@@ -6,12 +6,19 @@ mod common;
 use std::collections::BTreeMap;
 use std::path::Path;
 use std::process::{Command, Stdio};
+use std::rc::Rc;
 
 use common::*;
 use ndiv_mod_manager::config::AppPaths;
+use ndiv_mod_manager::equipment::{self, Document, ModelSlot, PendingFiles};
+use ndiv_mod_manager::limits::Limits;
+use ndiv_mod_manager::projectile::{
+    FIELDS, FieldSpec, HANGAR_FIELDS, LOCK_FIELDS, PRIORITY, ProjectileKind,
+};
 use ndiv_mod_manager::replacement;
 use ndiv_mod_manager::session::{Locked, Session};
 use ndiv_mod_manager::store::StoreMod;
+use ndiv_mod_manager::tscn::{self, Layout, Nose, Picked};
 use serde_json::{Value, json};
 
 fn put(dir: &Path, rel: &str, value: &Value) {
@@ -456,4 +463,194 @@ fn nothing_the_window_refuses_while_the_game_runs_is_done() {
     }
     drop(running);
     assert_eq!(files(dir), before);
+}
+
+const RIFLE: &str = "data/equipment/guns/rifle.json";
+/// The ranges `mod_reference.json` states for what the README leaves out.
+const REFERENCE: &str = r#"{"format":1,"files":[
+    {"path":"data/equipment/guns/<id>.json","title":"Gun","keys":[
+        {"key":"projectile.damage","min":0,"max":500},
+        {"key":"lock.time_s","min":0.05,"max":5},
+        {"key":"drag","min":0,"max":0.3}
+    ]}
+]}"#;
+
+fn rifle(dir: &Path) {
+    write(
+        &dir.join("mods/MODDING_KIT/mod_reference.json"),
+        REFERENCE.as_bytes(),
+    );
+    put(
+        dir,
+        &format!("{CORE}/{RIFLE}"),
+        &json!({ "name": "Rifle", "stats": { "dmg": 2 } }),
+    );
+    put(
+        dir,
+        &format!("{CORE}/data/research/core.json"),
+        &json!({ "nodes": [{ "id": "core_node" }] }),
+    );
+}
+
+/// Saves what `change` makes of the rifle, as the editor's Save does.
+fn edit(
+    locked: &mut Locked,
+    mods: &[StoreMod],
+    change: impl FnOnce(&mut Document, &Limits, &StoreMod, &mut PendingFiles),
+) {
+    let m = core(mods);
+    let items = equipment::items(m).unwrap();
+    let item = items.iter().find(|i| i.rel == RIFLE).unwrap();
+    let opened = equipment::read(m, &item.rel).unwrap();
+    let mut doc = Document::parse(&opened).unwrap();
+    let limits = Limits::for_game(locked.config.game_dir.as_deref().unwrap()).unwrap();
+    let mut added = PendingFiles::new();
+    change(&mut doc, &limits, m, &mut added);
+    let new = doc.to_bytes();
+    let file = Some((opened.as_slice(), new.as_slice(), &added));
+    locked.write_item(m, item, file, None).unwrap();
+}
+
+fn field(key: &str) -> &'static FieldSpec {
+    FIELDS
+        .iter()
+        .chain(LOCK_FIELDS)
+        .chain(HANGAR_FIELDS)
+        .find(|spec| spec.path().join(".") == key)
+        .unwrap()
+}
+
+fn set(args: &[&'static str]) -> Vec<&'static str> {
+    [&["items", "set", "core", "rifle"], args].concat()
+}
+
+#[test]
+fn gun_settings_are_written_as_the_window_writes_them() {
+    let args = set(&[
+        "projectile.kind=missile",
+        "projectile.damage=40",
+        "projectile.smoke=false",
+        "projectile.tracer.color=#ff8000",
+        "lock.time_s=1.5",
+        "lock.priority=tank,laser",
+        "pylon=true",
+        "pylon.offset=1,2,3",
+        "pylon.scale=2",
+        "drag=0.1",
+        "issued=true",
+        "picker=other",
+        "requires_tech=core_node",
+    ]);
+    alike(rifle, &args, |_, locked, mods| {
+        edit(locked, mods, |doc, limits, _, _| {
+            doc.set_projectile_kind(ProjectileKind::Missile);
+            doc.set_field_number(field("projectile.damage"), 40.0, Some(limits));
+            doc.set_field_flag(field("projectile.smoke"), false);
+            doc.set_tracer_color([255, 128, 0]);
+            doc.set_field_number(field("lock.time_s"), 1.5, Some(limits));
+            let order = ["tank", "laser", "tsf", "destroyer", "grappler", "warrior"];
+            doc.set_value(PRIORITY, Some(json!(order)));
+            doc.set_pylon(true);
+            doc.set_pylon_offset([1.0, 2.0, 3.0]);
+            doc.set_pylon_scale(2.0);
+            doc.set_field_number(field("drag"), 0.1, Some(limits));
+            doc.set_field_flag(field("issued"), true);
+            doc.set_text("picker", "other");
+            doc.set_text("requires_tech", "core_node");
+        });
+    });
+}
+
+#[test]
+fn an_empty_value_resets_and_a_bad_one_writes_nothing() {
+    let tmp = setup(&[("core", "[]")]);
+    let dir = tmp.path();
+    kit(dir);
+    rifle(dir);
+    let file = dir.join(GUN);
+    let original = std::fs::read(&file).unwrap();
+    for bad in [
+        &["projectile.radius=5"][..],
+        &["lock.time_s=1"],
+        &["projectile.kind=laser"],
+        &["projectile.kind=missile", "projectile.damage=501"],
+        &["pylon.scale=2"],
+        &["pylon=true", "pylon.scale=9"],
+        &["requires_tech=nowhere"],
+        &["picker=pocket"],
+        &["drag=1"],
+    ] {
+        refused(dir, &set(bad));
+    }
+    refused(
+        dir,
+        &[&set(&["name=Other"])[..], &["--nose", "up"]].concat(),
+    );
+    assert_eq!(std::fs::read(&file).unwrap(), original);
+    ok(dir, &[&set(&["drag=1"])[..], &["--force"]].concat());
+    ok(dir, &set(&["pylon=true", "projectile.kind=beam"]));
+    let shown = ok(dir, &set(&["pylon=", "projectile.kind=", "drag="]));
+    assert_eq!(shown["file"]["pylon"], Value::Null);
+    assert_eq!(shown["file"]["drag"], Value::Null);
+    assert_eq!(shown["file"]["projectile"]["kind"], Value::Null);
+}
+
+#[test]
+fn a_projectile_model_is_converted_as_the_window_converts_it() {
+    let picked = tempfile::tempdir().unwrap();
+    let source = picked.path().join("shot.glb");
+    write(&source, &triangle());
+    let arg = format!("projectile.model={}", source.display());
+    let args = ["items", "set", "core", "rifle", &arg, "--nose", "up"];
+    let (tmp, _) = alike(rifle, &args, |_, locked, mods| {
+        edit(locked, mods, |doc, _, m, added| {
+            let Picked::Model(model) = tscn::load(&source).unwrap() else {
+                panic!("a .glb is converted");
+            };
+            let scene = tscn::write(&model, Nose::Up, Layout::Single)
+                .unwrap()
+                .into_bytes();
+            let rel = equipment::model_path(m, added, "shot.glb", &scene).unwrap();
+            doc.set_model(ModelSlot::Projectile, &format!("res://{rel}"));
+            added.insert(rel, Rc::new(scene));
+        });
+    });
+    assert!(
+        tmp.path()
+            .join(CORE)
+            .join("assets/mods/core/editor_models/shot.tscn")
+            .is_file()
+    );
+}
+
+/// A `.glb` of one triangle.
+fn triangle() -> Vec<u8> {
+    let corners: [f32; 9] = [0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0, 0.0];
+    let binary: Vec<u8> = corners.iter().flat_map(|c| c.to_le_bytes()).collect();
+    let mut json = json!({
+        "asset": { "version": "2.0" },
+        "buffers": [{ "byteLength": binary.len() }],
+        "bufferViews": [{ "buffer": 0, "byteLength": binary.len() }],
+        "accessors": [{ "bufferView": 0, "componentType": 5126, "count": 3, "type": "VEC3",
+            "min": [0, 0, 0], "max": [1, 1, 0] }],
+        "meshes": [{ "primitives": [{ "attributes": { "POSITION": 0 } }] }],
+        "nodes": [{ "mesh": 0 }],
+        "scenes": [{ "nodes": [0] }],
+        "scene": 0,
+    })
+    .to_string()
+    .into_bytes();
+    json.resize(json.len().next_multiple_of(4), b' ');
+    let length = 12 + 8 + json.len() + 8 + binary.len();
+    let word = |n: usize| (n as u32).to_le_bytes();
+    let mut glb = b"glTF".to_vec();
+    glb.extend(word(2));
+    glb.extend(word(length));
+    glb.extend(word(json.len()));
+    glb.extend(b"JSON");
+    glb.extend(json);
+    glb.extend(word(binary.len()));
+    glb.extend(b"BIN\0");
+    glb.extend(binary);
+    glb
 }

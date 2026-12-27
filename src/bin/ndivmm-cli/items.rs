@@ -3,7 +3,8 @@
 use clap::Subcommand;
 use ndiv_mod_manager::conflict::{self, ConflictKind, Outcome};
 use ndiv_mod_manager::equipment::{
-    self, Backup, CALIBRE_CHARS, Document, HOLD_POINTS, ItemRef, Kind, MODES, MUZZLE2, STATS,
+    self, Backup, CALIBRE_CHARS, Document, HOLD_POINTS, ItemRef, Kind, MODES, MUZZLE2,
+    PendingFiles, STATS,
 };
 use ndiv_mod_manager::limits::Limits;
 use ndiv_mod_manager::manifest::ManifestEdit;
@@ -13,6 +14,7 @@ use ndiv_mod_manager::store::StoreMod;
 use serde_json::{Map, Value, json};
 
 use crate::mods::{find, scan};
+use crate::settings::{NoseArg, Settings};
 use crate::{Failure, MAX_NAME_CHARS, Output, cut, prepare};
 
 #[derive(Subcommand)]
@@ -30,6 +32,23 @@ pub enum Command {
     /// Keys: name, about; a gun's stats (see `show`), calibre, two_hand, modes (AUTO,SEMI,BURST),
     /// scope (2,4), point.two_palm, point.two_support, point.two_butt, point.muzzle2 (x,y,z),
     /// sound.NAME; a shield's style (plates or edged), plates, block_lift.
+    ///
+    /// A gun's projectile: projectile.kind (round, explosive, beam, missile), then by kind
+    /// projectile.speed, .gravity, .pierce, .radius, .damage, .falloff (0 to 1), .range, .width,
+    /// .accel, .launch_speed, .turn, .fuel, .arm, .smoke (true or false), .tracer.width,
+    /// .tracer.length, .tracer.color (#rrggbb or r,g,b), .model (a .glb, .gltf or .tscn file, see
+    /// --nose), .model_scale.
+    ///
+    /// A missile gun's lock-on: lock.time_s, lock.max_locks, lock.per_target, lock.drop_s,
+    /// lock.tones, lock.priority (tsf,destroyer,grappler,laser,tank,warrior), projectile.lock_range,
+    /// projectile.lock_cone.
+    ///
+    /// A gun's pylon mounting: pylon (true or false), then pylon.offset (x,y,z), pylon.rot
+    /// (x,y,z), pylon.scale.
+    ///
+    /// A gun's or shield's place in the hangar: drag, issued (true or false), picker (one_handed,
+    /// two_handed, blade, shield, other), requires_tech (a research id).
+    #[command(verbatim_doc_comment)]
     Set {
         id: String,
         item: String,
@@ -41,6 +60,9 @@ pub enum Command {
         /// Write values outside the ranges the game allows
         #[arg(long)]
         force: bool,
+        /// Which way the nose of the model given as projectile.model points [default: forward]
+        #[arg(long)]
+        nose: Option<NoseArg>,
     },
     /// Put an item back to what it was before the manager's edits
     Restore { id: String, item: String },
@@ -145,7 +167,7 @@ fn show(session: &Session, m: &StoreMod, item: &ItemRef) -> Output {
     }))
 }
 
-fn numbers(value: &str) -> Result<Vec<f64>, Failure> {
+pub fn numbers(value: &str) -> Result<Vec<f64>, Failure> {
     value
         .split(',')
         .map(|v| {
@@ -158,14 +180,14 @@ fn numbers(value: &str) -> Result<Vec<f64>, Failure> {
         .collect()
 }
 
-fn number(value: &str) -> Result<f64, Failure> {
+pub fn number(value: &str) -> Result<f64, Failure> {
     match numbers(value)?.as_slice() {
         [one] => Ok(*one),
         _ => Err(Failure::new(format!("{value:?} is not one number"))),
     }
 }
 
-fn within(key: &str, value: f64, min: f64, max: f64, force: bool) -> Result<(), Failure> {
+pub fn within(key: &str, value: f64, min: f64, max: f64, force: bool) -> Result<(), Failure> {
     if force || (min..=max).contains(&value) {
         Ok(())
     } else {
@@ -176,17 +198,15 @@ fn within(key: &str, value: f64, min: f64, max: f64, force: bool) -> Result<(), 
 }
 
 /// Makes one `KEY=VALUE` change to `doc`.
-fn change(
-    doc: &mut Document,
-    item_kind: Kind,
-    change: &str,
-    limits: Option<&Limits>,
-    force: bool,
-) -> Result<(), Failure> {
+fn change(doc: &mut Document, change: &str, settings: &mut Settings) -> Result<(), Failure> {
     let (key, value) = change
         .split_once('=')
         .ok_or_else(|| Failure::new(format!("{change:?} is not KEY=VALUE")))?;
     let value = value.trim();
+    if settings.change(doc, key, value)? {
+        return Ok(());
+    }
+    let (item_kind, limits, force) = (settings.kind, settings.limits, settings.force);
     let set = (!value.is_empty()).then_some(value);
     let gun = item_kind == Kind::Gun;
     match key {
@@ -316,6 +336,7 @@ pub fn run(session: &mut Session, command: Command, warnings: &mut Vec<String>) 
             changes,
             author,
             force,
+            nose,
         } => {
             let locked = prepare(session, warnings)?;
             let m = the_mod(&locked, &id, warnings)?;
@@ -326,12 +347,28 @@ pub fn run(session: &mut Session, command: Command, warnings: &mut Vec<String>) 
                 warnings
                     .push("the modding kit could not be read, so ranges are not checked".into());
             }
+            if nose.is_some()
+                && !changes
+                    .iter()
+                    .any(|c| c.starts_with("projectile.model=") && !c.ends_with('='))
+            {
+                return Err(Failure::new("--nose goes with projectile.model=FILE"));
+            }
+            let mods = scan(&locked, &mut Vec::new())?;
+            let mut settings = Settings {
+                m: &m,
+                kind: item.kind,
+                limits: limits.as_ref(),
+                research: mods.iter().flat_map(equipment::research_unlocks).collect(),
+                nose: nose.map(Into::into),
+                force,
+                files: PendingFiles::new(),
+            };
             for one in &changes {
-                change(&mut doc, item.kind, one, limits.as_ref(), force)?;
+                change(&mut doc, one, &mut settings)?;
             }
             let new = doc.to_bytes();
-            let sounds = Default::default();
-            let file = Some((opened.as_slice(), new.as_slice(), &sounds));
+            let file = Some((opened.as_slice(), new.as_slice(), &settings.files));
             let edit = author.map(|author| ManifestEdit {
                 author: Some(author),
                 requires: None,

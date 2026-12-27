@@ -17,6 +17,7 @@ mod files;
 mod items;
 mod mods;
 mod pilots;
+mod settings;
 mod sheet;
 
 /// Manage Never Die in Vain mods, pilots and user files.
