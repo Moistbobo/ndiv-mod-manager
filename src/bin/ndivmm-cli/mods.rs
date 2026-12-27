@@ -30,9 +30,14 @@ pub enum Mods {
     Delete {
         #[arg(required = true)]
         ids: Vec<String>,
+        /// Delete only this version of one mod that has others
+        #[arg(long)]
+        version: Option<String>,
         #[arg(long)]
         yes: bool,
     },
+    /// Put one installed version of a mod in use. `sync` or `launch` links it
+    Use { id: String, version: String },
 }
 
 #[derive(Subcommand)]
@@ -87,6 +92,18 @@ pub fn find<'a>(mods: &'a [StoreMod], ids: &[String]) -> Result<Vec<&'a StoreMod
         .iter()
         .filter(|m| ids.contains(&m.manifest.id))
         .collect())
+}
+
+fn no_version(installed: &[StoreMod], version: &str) -> Failure {
+    let known: Vec<String> = installed
+        .iter()
+        .map(|m| cut(&m.manifest.version, MAX_NAME_CHARS))
+        .collect();
+    Failure::with(
+        format!("no such version: {version}"),
+        "versions",
+        json!(known),
+    )
 }
 
 fn list(session: &Session, warnings: &mut Vec<String>) -> Output {
@@ -146,14 +163,31 @@ pub fn run(session: &mut Session, command: Mods, warnings: &mut Vec<String>) -> 
         }
         Mods::Enable { ids } => tick(session, ids, true, warnings),
         Mods::Disable { ids } => tick(session, ids, false, warnings),
-        Mods::Delete { ids, yes } => {
+        Mods::Delete { ids, version, yes } => {
             let mut locked = prepare(session, warnings)?;
             let Scan { mods, versions, .. } = scan_versions(&locked, warnings)?;
-            let targets: Vec<StoreMod> = find(&mods, &ids)?
-                .into_iter()
-                .flat_map(|m| store::installed(&mods, &versions, &m.manifest.id))
-                .cloned()
-                .collect();
+            let found = find(&mods, &ids)?;
+            let targets: Vec<StoreMod> = match &version {
+                None => found
+                    .into_iter()
+                    .flat_map(|m| store::installed(&mods, &versions, &m.manifest.id))
+                    .cloned()
+                    .collect(),
+                Some(version) => {
+                    let [id] = ids.as_slice() else {
+                        return Err(Failure::new("--version takes exactly one mod"));
+                    };
+                    let installed = store::installed(&mods, &versions, id);
+                    let one = installed.iter().find(|m| m.is_version(version));
+                    let one = one.ok_or_else(|| no_version(installed, version))?;
+                    if installed.len() == 1 {
+                        return Err(Failure::new(
+                            "this is the only version; delete the mod without --version",
+                        ));
+                    }
+                    vec![one.clone()]
+                }
+            };
             if !yes {
                 let paths: Vec<&PathBuf> = targets.iter().map(|m| &m.path).collect();
                 return Err(Failure::with(
@@ -163,16 +197,33 @@ pub fn run(session: &mut Session, command: Mods, warnings: &mut Vec<String>) -> 
                 ));
             }
             let report = locked.delete_mods(&targets)?;
-            // Only when another version could not be deleted, which is in `errors`.
-            let versions = report.versions.iter();
-            warnings.extend(versions.map(|m| text::deleted_version(&m.name, &m.version)));
+            if version.is_none() {
+                // Only when another version could not be deleted, which is in `errors`.
+                let versions = report.versions.iter();
+                warnings.extend(versions.map(|m| text::deleted_version(&m.name, &m.version)));
+            }
             let errors: Vec<String> = report
                 .kept
                 .iter()
                 .map(|(name, why)| format!("{name}: {why}"))
                 .chain(report.errors.iter().map(ToString::to_string))
                 .collect();
-            Ok(json!({ "deleted": report.ids, "errors": errors }))
+            let mut printed = json!({ "deleted": report.ids, "errors": errors });
+            if version.is_some() {
+                let versions = report.versions.iter().map(|m| &m.version);
+                printed["deleted_versions"] = json!(versions.collect::<Vec<_>>());
+            }
+            Ok(printed)
+        }
+        Mods::Use { id, version } => {
+            let mut locked = prepare(session, warnings)?;
+            let Scan { mods, versions, .. } = scan_versions(&locked, warnings)?;
+            find(&mods, std::slice::from_ref(&id))?;
+            if !locked.use_version(&id, &version)? {
+                let installed = store::installed(&mods, &versions, &id);
+                return Err(no_version(installed, &version));
+            }
+            Ok(json!({ "mod": id, "version": version }))
         }
     }
 }

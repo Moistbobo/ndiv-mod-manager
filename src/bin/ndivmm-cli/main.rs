@@ -9,7 +9,7 @@ use ndiv_mod_manager::agent::Access;
 use ndiv_mod_manager::config::AppPaths;
 use ndiv_mod_manager::session::{Locked, Restore, Session};
 use ndiv_mod_manager::text::{self, Lang};
-use ndiv_mod_manager::{game, logger};
+use ndiv_mod_manager::{game, logger, override_cfg};
 use serde_json::{Value, json};
 
 mod check;
@@ -41,7 +41,7 @@ struct Cli {
 
 #[derive(Subcommand)]
 enum Command {
-    /// The folders in use, the game's version, and what is on
+    /// The folders in use, the game's version, what is on, and the scripts override.cfg loads
     Status,
     /// List, add, tick, untick and delete mods
     #[command(subcommand)]
@@ -134,7 +134,29 @@ pub fn prepare<'a>(
     Ok(locked)
 }
 
-fn status(session: &Session) -> Output {
+fn scripts(session: &Session, warnings: &mut Vec<String>) -> Vec<Value> {
+    let (_, found) = session.scripts().unwrap_or_else(|e| {
+        warnings.push(format!("{}: {e}", override_cfg::OVERRIDE_FILE));
+        Default::default()
+    });
+    found
+        .into_iter()
+        .map(|script| {
+            let print = script.print.as_ref();
+            let targets = script.entry.targets.iter();
+            // Nothing is recorded here: that would allow a script without the player.
+            json!({
+                "name": cut(&script.entry.name, MAX_NAME_CHARS),
+                "targets": targets.map(|t| cut(t, MAX_NAME_CHARS)).collect::<Vec<_>>(),
+                "on": script.entry.on,
+                "changed": print.map(|p| script.allowed.as_ref().is_some_and(|a| *a != p.hash)),
+                "missing": print.map(|p| p.missing),
+            })
+        })
+        .collect()
+}
+
+fn status(session: &Session, warnings: &mut Vec<String>) -> Output {
     let game_dir = session.config.game_dir.as_deref();
     Ok(json!({
         "game_dir": game_dir,
@@ -146,6 +168,7 @@ fn status(session: &Session) -> Output {
         "profile": session.profiles.as_ref().map(|p| p.active()),
         "ticked": session.enabled(),
         "linked": session.deployed()?.into_iter().map(|(name, _)| name).collect::<Vec<_>>(),
+        "scripts": scripts(session, warnings),
     }))
 }
 
@@ -195,7 +218,7 @@ fn run(cli: Cli, warnings: &mut Vec<String>) -> Output {
         session.lock()?.save_config()?;
     }
     match cli.command {
-        Command::Status => status(&session),
+        Command::Status => status(&session, warnings),
         Command::Mods(command) => mods::run(&mut session, command, warnings),
         Command::Profiles(command) => mods::profiles(&mut session, command, warnings),
         Command::Pilots(command) => pilots::run(&mut session, command, warnings),
