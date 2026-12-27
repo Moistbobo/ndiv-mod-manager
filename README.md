@@ -530,6 +530,36 @@ cargo build --release          # target\release\ndiv_mod_manager.exe
 .\check.ps1                    # fmt, clippy, tests
 ```
 
+### End-to-end tests
+
+```powershell
+cargo test e2e               # a few seconds once built
+```
+
+They drive the whole window with no window: clicks, typing and dropped files go in, and the tests
+read the screen and the files that result. Nothing takes your mouse or keyboard, so they also run
+with the screen locked, and `check.ps1` and CI include them. Each runs against a throwaway folder
+and a stand-in for the game, and never reads or writes your saves.
+
+They do not cover the real window, the file pickers or how things look. They are in `src/e2e/`.
+
+One more, skipped by default, needs the game. It puts a small mod into the game folder, starts the
+game with no window, checks that the game loaded the mod, and takes it out again:
+
+```powershell
+$env:NDIV_GAME_DIR = "C:\path\to\game"
+cargo test the_game_loads -- --ignored
+```
+
+To look over the window itself, this saves a picture of each screen:
+
+```powershell
+$env:NDIV_SHOTS = "C:\path\for\pictures"
+cargo test e2e::tour -- --ignored
+```
+
+`NDIV_SHOTS_CONTENT` can name a folder of real mods, pilots and user files to fill the window with.
+
 Two tests read real mods and the installed modding kit. They are skipped by default. To run them:
 
 ```powershell

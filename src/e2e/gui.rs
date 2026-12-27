@@ -1,0 +1,434 @@
+//! The window, a sandbox for it, and the few things a player can do.
+
+use std::path::{Path, PathBuf};
+use std::process::{Child, Command, Stdio};
+use std::sync::Arc;
+
+use eframe::egui::{self, Event, Key, Modifiers, PointerButton, Pos2, Rect, epaint::Shape, vec2};
+use ndiv_mod_manager::agent::Access;
+use ndiv_mod_manager::config::{AppPaths, LanguageChoice};
+use ndiv_mod_manager::text;
+
+use super::camera::Camera;
+use crate::{App, ui};
+
+const SCREEN: egui::Vec2 = vec2(1600.0, 1000.0);
+const ALONE: &str = "NDIV_E2E";
+
+/// Runs `body` in a process of its own. `name` is the test's path, without the crate.
+pub fn journey(module: &str, name: &str, body: impl FnOnce(&mut Gui)) {
+    let module = module.split_once("::").map_or(module, |(_, rest)| rest);
+    let test = format!("{module}::{name}");
+    if std::env::var(ALONE).is_ok_and(|running| running == test) {
+        let sandbox = PathBuf::from(std::env::var_os("NDIV_E2E_DIR").unwrap());
+        let mut gui = Gui::new(&sandbox);
+        body(&mut gui);
+        write(&sandbox.join("done"), "");
+        return;
+    }
+    let sandbox = tempfile::tempdir().unwrap();
+    // The long form of the path, which is how a running program's path reads.
+    let dir = std::fs::canonicalize(sandbox.path()).unwrap();
+    let dir = PathBuf::from(dir.to_string_lossy().trim_start_matches(r"\\?\").to_owned());
+    let status = Command::new(std::env::current_exe().unwrap())
+        .args(["--exact", &test, "--nocapture", "--include-ignored"])
+        .env(ALONE, &test)
+        .env("NDIV_E2E_DIR", &dir)
+        .env("APPDATA", dir.join("appdata"))
+        .status()
+        .unwrap();
+    assert!(status.success(), "see the output above");
+    // A child that matched no test ends well too.
+    assert!(dir.join("done").is_file(), "{test} did not run");
+}
+
+pub fn write(path: &Path, bytes: impl AsRef<[u8]>) {
+    std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+    std::fs::write(path, bytes).unwrap();
+}
+
+#[derive(Debug)]
+struct Dropped(PathBuf);
+
+impl egui::DroppedFile for Dropped {
+    fn path(&self) -> &Path {
+        &self.0
+    }
+
+    fn bytes(&self) -> Result<Vec<u8>, String> {
+        std::fs::read(&self.0).map_err(|e| e.to_string())
+    }
+}
+
+/// The stand-in game while it runs. Dropping it closes it.
+pub struct Running(Child);
+
+impl Drop for Running {
+    fn drop(&mut self) {
+        let _ = self.0.kill();
+        let _ = self.0.wait();
+    }
+}
+
+pub struct Gui {
+    pub dir: PathBuf,
+    pub app: App,
+    ctx: egui::Context,
+    time: f64,
+    /// Every text on screen, with where it is.
+    seen: Vec<(String, Rect)>,
+    /// Where the mouse was last clicked.
+    pub pointer: Pos2,
+    /// What was last put on the clipboard.
+    pub copied: String,
+    /// The size of the window that is drawn.
+    pub size: egui::Vec2,
+    camera: Option<Camera>,
+}
+
+impl Gui {
+    fn new(dir: &Path) -> Self {
+        sandbox(dir);
+        // The first start writes the settings that the journeys begin with.
+        let mut first = App::new(AppPaths::in_dir(dir), dir);
+        first.session.config.game_dir = Some(dir.join("game"));
+        first.session.config.language = LanguageChoice::En;
+        first.session.config.mod_editor = true;
+        first.session.lock().unwrap().save_config().unwrap();
+        drop(first);
+        text::set_lang(text::Lang::En);
+        let mut gui = Self {
+            dir: dir.to_owned(),
+            app: start(dir),
+            ctx: egui::Context::default(),
+            time: 0.0,
+            seen: Vec::new(),
+            pointer: Pos2::ZERO,
+            copied: String::new(),
+            size: SCREEN,
+            camera: Camera::from_env(),
+        };
+        ui::fonts::install(&gui.ctx, text::lang());
+        ui::theme::install(&gui.ctx);
+        gui.plug_in_camera();
+        gui.settle();
+        gui
+    }
+
+    /// Closes the manager and opens it again.
+    pub fn restart(&mut self) {
+        self.app = start(&self.dir);
+        self.plug_in_camera();
+        self.settle();
+    }
+
+    fn frame(&mut self, events: Vec<Event>, dropped: Vec<PathBuf>) {
+        self.time += 0.5;
+        let input = egui::RawInput {
+            screen_rect: Some(Rect::from_min_size(Pos2::ZERO, self.size)),
+            time: Some(self.time),
+            focused: true,
+            events,
+            dropped_files: dropped
+                .into_iter()
+                .map(|p| Arc::new(Dropped(p)) as egui::DroppedFileHandle)
+                .collect(),
+            ..Default::default()
+        };
+        let app = &mut self.app;
+        let mut output = self.ctx.run_ui(input, |ui| app.frame(ui));
+        if let Some(camera) = &mut self.camera {
+            camera.follow(&output);
+        }
+        output.textures_delta.clear();
+        for command in &output.platform_output.commands {
+            if let egui::OutputCommand::CopyText(text) = command {
+                self.copied.clone_from(text);
+            }
+        }
+        self.seen.clear();
+        for clipped in &output.shapes {
+            collect(&clipped.shape, clipped.clip_rect, &mut self.seen);
+        }
+    }
+
+    pub fn ctx(&self) -> &egui::Context {
+        &self.ctx
+    }
+
+    /// What the window does with its graphics card: the 3D view and the contact sheets.
+    fn plug_in_camera(&mut self) {
+        if let Some(camera) = &self.camera {
+            self.app.pane.preview.render_state = Some(camera.gpu.clone());
+            self.app.model_window.preview.render_state = Some(camera.gpu.clone());
+            self.app.sheets.set_gpu(Some(&camera.gpu));
+            // As `main` does, so that a picture has the player's theme and the folder watcher.
+            ui::theme::apply(&self.ctx, self.app.session.config.theme);
+            self.app.start_watch(self.ctx.clone());
+        }
+    }
+
+    /// Clicks the first text that starts with `prefix`, such as a tab with a count in its name.
+    #[track_caller]
+    pub fn click_starting(&mut self, prefix: &str) {
+        let at = self.seen.iter().find(|(seen, _)| seen.starts_with(prefix));
+        let at = at
+            .unwrap_or_else(|| panic!("{prefix:?} is not on screen:\n{}", self.screen()))
+            .1;
+        self.click_at(at.center());
+    }
+
+    /// Saves a picture of the window as it is now, when pictures are being taken.
+    pub fn shot(&mut self, name: &str) {
+        if let Some(camera) = &mut self.camera {
+            camera.take(&self.ctx, self.size, name);
+        }
+    }
+
+    /// One event of the player's, such as a paste.
+    pub fn send(&mut self, event: Event) {
+        self.frame(vec![event], Vec::new());
+        self.settle();
+    }
+
+    /// Frames with no input, for layouts that take more than one to settle.
+    pub fn settle(&mut self) {
+        for _ in 0..3 {
+            self.frame(Vec::new(), Vec::new());
+        }
+    }
+
+    /// Where `text` is, top to bottom and then left to right.
+    pub fn all(&self, text: &str) -> Vec<Rect> {
+        let mut found: Vec<Rect> = self
+            .seen
+            .iter()
+            .filter(|(seen, _)| seen == text)
+            .map(|(_, at)| *at)
+            .collect();
+        found.sort_by(|a, b| {
+            (a.top(), a.left())
+                .partial_cmp(&(b.top(), b.left()))
+                .unwrap()
+        });
+        found
+    }
+
+    pub fn sees(&self, text: &str) -> bool {
+        !self.all(text).is_empty()
+    }
+
+    /// Whether some text on screen holds `part`.
+    pub fn sees_part(&self, part: &str) -> bool {
+        self.seen.iter().any(|(seen, _)| seen.contains(part))
+    }
+
+    pub fn screen(&self) -> String {
+        self.seen
+            .iter()
+            .map(|(text, at)| format!("{:>5.0},{:<5.0} {text}", at.left(), at.top()))
+            .collect::<Vec<_>>()
+            .join("\n")
+    }
+
+    #[track_caller]
+    pub fn at(&self, text: &str) -> Rect {
+        match self.all(text).first() {
+            Some(at) => *at,
+            None => panic!("{text:?} is not on screen:\n{}", self.screen()),
+        }
+    }
+
+    fn press(&mut self, pos: Pos2, button: PointerButton, modifiers: Modifiers) {
+        let event = |pressed| Event::PointerButton {
+            pos,
+            button,
+            pressed,
+            modifiers,
+        };
+        self.pointer = pos;
+        self.frame(vec![Event::PointerMoved(pos)], Vec::new());
+        self.frame(vec![event(true)], Vec::new());
+        self.frame(vec![event(false)], Vec::new());
+        self.settle();
+    }
+
+    pub fn click_at(&mut self, pos: Pos2) {
+        self.press(pos, PointerButton::Primary, Modifiers::NONE);
+    }
+
+    #[track_caller]
+    pub fn click(&mut self, text: &str) {
+        let at = self.at(text).center();
+        self.click_at(at);
+    }
+
+    /// The last of several, such as the button of a dialog drawn over one of the same name.
+    #[track_caller]
+    pub fn click_last(&mut self, text: &str) {
+        let at = *self
+            .all(text)
+            .last()
+            .unwrap_or_else(|| panic!("{text:?} is not on screen:\n{}", self.screen()));
+        self.click_at(at.center());
+    }
+
+    /// The one drawn last, so on top: an entry of a menu rather than what is under it.
+    #[track_caller]
+    pub fn click_topmost(&mut self, text: &str) {
+        let at = self.seen.iter().rev().find(|(seen, _)| seen == text);
+        let at = at
+            .unwrap_or_else(|| panic!("{text:?} is not on screen:\n{}", self.screen()))
+            .1;
+        self.click_at(at.center());
+    }
+
+    /// Turns the mouse wheel over `pos`, towards the end of the page.
+    pub fn scroll_down(&mut self, pos: Pos2) {
+        self.frame(vec![Event::PointerMoved(pos)], Vec::new());
+        self.send(Event::MouseWheel {
+            unit: egui::MouseWheelUnit::Point,
+            delta: vec2(0.0, -2000.0),
+            phase: egui::TouchPhase::Move,
+            source: egui::MouseWheelSource::Wheel,
+            modifiers: Modifiers::NONE,
+        });
+        for _ in 0..6 {
+            self.settle();
+        }
+    }
+
+    #[track_caller]
+    pub fn right_click(&mut self, text: &str) {
+        let at = self.at(text).center();
+        self.press(at, PointerButton::Secondary, Modifiers::NONE);
+    }
+
+    /// The checkbox of the list row that shows `name`.
+    #[track_caller]
+    pub fn tick(&mut self, name: &str) {
+        let at = self.at(name);
+        self.click_at(Pos2::new(at.left() - 16.0, at.center().y));
+    }
+
+    /// Replaces what is in the text box or number at `pos`.
+    pub fn type_at(&mut self, pos: Pos2, text: &str) {
+        self.click_at(pos);
+        let key = |key, modifiers| Event::Key {
+            key,
+            physical_key: None,
+            pressed: true,
+            repeat: false,
+            modifiers,
+        };
+        let select_all = key(Key::A, Modifiers::COMMAND);
+        self.frame(vec![select_all], Vec::new());
+        self.frame(vec![Event::Text(text.to_owned())], Vec::new());
+        self.frame(vec![key(Key::Enter, Modifiers::NONE)], Vec::new());
+        self.settle();
+    }
+
+    /// A spot just under a title, where a dialog has its text box.
+    #[track_caller]
+    pub fn below(&self, title: &str) -> Pos2 {
+        let at = self.at(title);
+        Pos2::new(at.left() + 20.0, at.bottom() + 20.0)
+    }
+
+    /// Drags a file from Explorer onto the window.
+    pub fn drop_file(&mut self, path: &Path) {
+        self.frame(Vec::new(), vec![path.to_owned()]);
+        self.settle();
+    }
+
+    pub fn run_game(&mut self) -> Running {
+        let exe = self.dir.join("game/NDIV.exe");
+        let child = Command::new(exe)
+            .args(["-n", "120", "127.0.0.1"])
+            .stdout(Stdio::null())
+            .spawn()
+            .unwrap();
+        Running(child)
+    }
+
+    /// The names of the mods linked into the game, without the folder of the modding kit.
+    pub fn linked_mods(&self) -> Vec<String> {
+        names(&self.dir.join("game/mods"), "MODDING_KIT")
+    }
+}
+
+/// The names in a folder, sorted, without `skip`. None when there is no such folder.
+pub fn names(dir: &Path, skip: &str) -> Vec<String> {
+    let mut found: Vec<String> = std::fs::read_dir(dir)
+        .into_iter()
+        .flatten()
+        .map(|e| e.unwrap().file_name().to_string_lossy().into_owned())
+        .filter(|name| name != skip)
+        .collect();
+    found.sort();
+    found
+}
+
+fn start(dir: &Path) -> App {
+    let mut app = App::new(AppPaths::in_dir(dir), dir);
+    // Never the player's own permission for `ndivmm-cli`.
+    app.agent_access = Access::at(r"Software\ndiv_mod_manager\e2e-never-written");
+    app
+}
+
+fn collect(shape: &Shape, clip: Rect, found: &mut Vec<(String, Rect)>) {
+    match shape {
+        Shape::Text(t) => {
+            let at = t.visual_bounding_rect();
+            if clip.contains(at.center()) {
+                found.push((t.galley.text().to_owned(), at));
+            }
+        }
+        Shape::Vec(shapes) => shapes.iter().for_each(|s| collect(s, clip, found)),
+        _ => {}
+    }
+}
+
+/// A game of version 0.7.12 with a modding kit, and a handful of mods.
+fn sandbox(dir: &Path) {
+    let game = dir.join("game");
+    std::fs::create_dir_all(&game).unwrap();
+    // A program that ends at once without arguments, standing in for the game.
+    let ping = Path::new(&std::env::var_os("SystemRoot").unwrap()).join("System32/PING.EXE");
+    std::fs::copy(ping, game.join("NDIV.exe")).unwrap();
+    write(&game.join("CHANGELOG.txt"), "0.7.12\n");
+    let kit = game.join("mods/MODDING_KIT");
+    write(
+        &kit.join("mod_reference.json"),
+        r#"{"format":1,"files":[]}"#,
+    );
+    write(
+        &kit.join("game_files/data/equipment/guns/stock.json"),
+        r#"{"name":"STOCK RIFLE","stats":{"rate":10,"dmg":4}}"#,
+    );
+    let store = dir.join("store");
+    for (id, name, requires) in [
+        ("alpha", "Alpha Base", "[]"),
+        ("bravo", "Bravo Addon", r#"["alpha"]"#),
+        ("delta", "Delta Patch", "[]"),
+        ("echo", "Echo Patch", "[]"),
+    ] {
+        write(
+            &store.join(id).join("mod.json"),
+            format!(r#"{{"id":"{id}","name":"{name}","version":"1.0","requires":{requires}}}"#),
+        );
+    }
+    write(
+        &store.join("alpha/data/equipment/guns/rifle.json"),
+        r#"{"name":"ALPHA RIFLE","stats":{"rate":10,"dmg":3}}"#,
+    );
+    // Two patches of one value, which is a conflict.
+    for (id, dmg) in [("delta", 5), ("echo", 9)] {
+        write(
+            &store
+                .join(id)
+                .join(format!("patches/{id}/data/equipment/guns/stock.json")),
+            format!(r#"{{"stats":{{"dmg":{dmg}}}}}"#),
+        );
+    }
+}
