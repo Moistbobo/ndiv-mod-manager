@@ -429,7 +429,7 @@ fn top_bar(app: &App, root: &mut egui::Ui, actions: &mut Vec<Action>) {
             });
         });
 
-    if !app.errors.is_empty() {
+    if !app.settings_open && app.problems_here().next().is_some() {
         let strip = egui::Frame::new()
             .fill(pal.danger.gamma_multiply(0.16))
             .inner_margin(egui::Margin::symmetric(12, 6))
@@ -439,11 +439,7 @@ fn top_bar(app: &App, root: &mut egui::Ui, actions: &mut Vec<Action>) {
             .frame(strip)
             .show(root, |ui| {
                 ui.horizontal(|ui| {
-                    ui.vertical(|ui| {
-                        for e in &app.errors {
-                            ui.label(RichText::new(e).color(pal.danger));
-                        }
-                    });
+                    ui.vertical(|ui| problem_lines(app, ui, pal.danger));
                     ui.with_layout(Layout::right_to_left(Align::Min), |ui| {
                         if ui.button(text::dismiss()).clicked() {
                             actions.push(Action::DismissErrors);
@@ -451,6 +447,16 @@ fn top_bar(app: &App, root: &mut egui::Ui, actions: &mut Vec<Action>) {
                     });
                 });
             });
+    }
+}
+
+/// The errors that belong to the page in front, each with its path and cause on hover.
+fn problem_lines(app: &App, ui: &mut egui::Ui, color: egui::Color32) {
+    for problem in app.problems_here() {
+        let line = ui.label(RichText::new(&problem.message).color(color));
+        if let Some(detail) = &problem.detail {
+            line.on_hover_text(detail);
+        }
     }
 }
 
@@ -600,9 +606,12 @@ fn settings(app: &App, root: &egui::Ui, actions: &mut Vec<Action>) {
                 });
             });
             ui.add_space(6.0);
+            let top = ui.cursor().top();
+            problem_lines(app, ui, pal.danger);
+            let taken = ui.cursor().top() - top;
 
             // A short window scrolls the settings and keeps Done in view.
-            let room = ui.ctx().content_rect().height() - 140.0;
+            let room = ui.ctx().content_rect().height() - 140.0 - taken;
             // The bar is always drawn and the fade is strong, or nothing shows there is more.
             ui.spacing_mut().scroll = egui::style::ScrollStyle {
                 foreground_color: true,
@@ -965,7 +974,7 @@ fn package_dialog(app: &App, root: &egui::Ui, actions: &mut Vec<Action>) {
                 egui::ScrollArea::vertical()
                     .max_height(160.0)
                     .show(ui, |ui| {
-                        let names = text::package_unreadable(&found.unreadable.join(", "));
+                        let names = text::package_unreadable(&found.unreadable_names().join(", "));
                         ui.label(RichText::new(names).color(pal.danger));
                     });
             }
@@ -2095,6 +2104,7 @@ mod tests {
         self, Event, Modifiers, PointerButton, Pos2, RawInput, Rect, epaint::Shape, pos2, vec2,
     };
     use ndiv_mod_manager::config::AppPaths;
+    use ndiv_mod_manager::error::Error;
     use ndiv_mod_manager::manifest::ModManifest;
     use ndiv_mod_manager::package::Package;
     use std::path::Path;
@@ -2508,7 +2518,7 @@ mod tests {
         screen.app.pending_packages.push(Package {
             new: vec!["one".into(), "two".into()],
             installed: 5,
-            unreadable: vec!["broken.zip".into()],
+            unreadable: vec![("broken.zip".into(), Error::OverrideChanged)],
             has_scripts: true,
         });
         let ctx = screen.ctx.clone();

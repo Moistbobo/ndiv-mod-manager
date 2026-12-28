@@ -11,6 +11,7 @@
 mod camera;
 mod delete;
 mod editor;
+mod errors;
 mod export;
 mod gui;
 mod import;

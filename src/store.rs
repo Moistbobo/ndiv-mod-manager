@@ -585,7 +585,7 @@ mod tests {
         let cut = t.path().join("cut");
         fs::create_dir_all(&cut).unwrap();
         fs::write(cut.join("mod.json"), br#"{"id":"a","name":"A""#).unwrap();
-        assert!(matches!(read_manifest(&cut), Err(Error::Manifest(_))));
+        assert!(matches!(read_manifest(&cut), Err(Error::ManifestSyntax(_))));
 
         let write_zip = |path: &Path, body: &[u8]| {
             let mut z = zip::ZipWriter::new(fs::File::create(path).unwrap());
