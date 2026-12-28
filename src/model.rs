@@ -1106,33 +1106,28 @@ fn check_expansion(doc: &gltf::Document, limits: &Limits) -> Result<(), String> 
     Ok(())
 }
 
-/// Adds up the decoded size of every picture from its header. One whose header can't be read is
-/// left for the decoder to refuse. A picture named by a URI is never decoded here.
-fn check_image_sizes(
+/// What `gltf::import_images` does, counting each picture as it is decoded. Sizing them from their
+/// headers first would mean choosing each decoder exactly as the glTF crate does.
+fn import_images(
     doc: &gltf::Document,
     buffers: &[buffer::Data],
     mut left: u64,
-) -> Result<(), String> {
-    use ::image::{ImageDecoder, ImageReader};
-    for image in doc.images() {
-        let image::Source::View { view, .. } = image.source() else {
-            continue;
-        };
-        let encoded = buffers
-            .get(view.buffer().index())
-            .and_then(|b| b.0.get(view.offset()..view.offset() + view.length()));
-        let Some(decoder) = encoded.and_then(|encoded| {
-            let reader = ImageReader::new(std::io::Cursor::new(encoded));
-            reader.with_guessed_format().ok()?.into_decoder().ok()
-        }) else {
-            continue;
-        };
-        let (width, height) = decoder.dimensions();
+) -> Result<Vec<image::Data>, String> {
+    let mut images = Vec::new();
+    for entry in doc.images() {
+        let picture =
+            image::Data::from_source(entry.source(), None, buffers).map_err(|e| match e {
+                gltf::Error::Image(::image::ImageError::Limits(_)) => {
+                    text::model_too_large().to_owned()
+                }
+                e => e.to_string(),
+            })?;
         // The preview keeps four bytes a pixel, whatever the file holds.
-        let rgba = u64::from(width) * u64::from(height) * 4;
-        take(&mut left, decoder.total_bytes().max(rgba))?;
+        let rgba = u64::from(picture.width) * u64::from(picture.height) * 4;
+        take(&mut left, rgba.max(picture.pixels.len() as u64))?;
+        images.push(picture);
     }
-    Ok(())
+    Ok(images)
 }
 
 /// Every image has to say where it is, within its buffer: the glTF crate unwraps the one and
@@ -1182,8 +1177,7 @@ fn parse_within(
     } = gltf::Gltf::from_slice(bytes).map_err(|e| e.to_string())?;
     check_images(&doc)?;
     let buffers = gltf::import_buffers(&doc, None, blob).map_err(|e| e.to_string())?;
-    check_image_sizes(&doc, &buffers, limits.image_bytes)?;
-    let images = gltf::import_images(&doc, None, &buffers).map_err(|e| e.to_string())?;
+    let images = import_images(&doc, &buffers, limits.image_bytes)?;
     validate_accessors(&doc)?;
     check_expansion(&doc, limits)?;
 
@@ -1977,11 +1971,15 @@ mod tests {
         ::image::GrayImage::new(side, side)
             .write_to(&mut png, ::image::ImageFormat::Png)
             .unwrap();
+        repeated_picture(nodes, images, png.get_ref(), "image/png")
+    }
+
+    fn repeated_picture(nodes: usize, images: usize, picture: &[u8], mime: &str) -> Vec<u8> {
         let mut bin = Bin::new();
         let positions = bin.floats(&[0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0, 0.0], 3, "VEC3");
         bin.accessors[positions] =
             bin.accessors[positions].replace("}", r#","min":[0,0,0],"max":[1,1,0]}"#);
-        let view = bin.view(png.get_ref());
+        let view = bin.view(picture);
         let list = |item: String, count: usize| vec![item; count].join(",");
         let body = format!(
             r#""scenes":[{{"nodes":[{}]}}],"nodes":[{}],"images":[{}],
@@ -1992,7 +1990,7 @@ mod tests {
                 .join(","),
             list(r#"{"mesh":0}"#.into(), nodes),
             list(
-                format!(r#"{{"bufferView":{view},"mimeType":"image/png"}}"#),
+                format!(r#"{{"bufferView":{view},"mimeType":"{mime}"}}"#),
                 images
             ),
         );
@@ -2031,6 +2029,32 @@ mod tests {
         ] {
             assert_eq!(load_within(&bytes, over), too_large);
         }
+    }
+
+    #[test]
+    fn a_picture_that_its_bytes_do_not_give_away_is_still_counted() {
+        let mut jpeg = std::io::Cursor::new(Vec::new());
+        ::image::GrayImage::new(8, 8)
+            .write_to(&mut jpeg, ::image::ImageFormat::Jpeg)
+            .unwrap();
+        let mut jpeg = jpeg.into_inner();
+        // The decoder skips a stray byte after the start marker. Format guessing does not.
+        jpeg.insert(2, 0);
+        assert!(::image::guess_format(&jpeg).is_err());
+        let bytes = repeated_picture(1, 4, &jpeg, "image/jpeg");
+        let fits = Limits {
+            image_bytes: 1024,
+            ..LIMITS
+        };
+        assert_eq!(load_within(&bytes, fits), Ok(()));
+        let over = Limits {
+            image_bytes: 1023,
+            ..fits
+        };
+        assert_eq!(
+            load_within(&bytes, over),
+            Err(text::model_too_large().to_owned())
+        );
     }
 
     #[test]
