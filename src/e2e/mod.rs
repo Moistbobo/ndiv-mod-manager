@@ -9,8 +9,11 @@
 //! is covered only by `real_game`, which is skipped by default.
 
 mod camera;
+mod delete;
 mod editor;
+mod export;
 mod gui;
+mod import;
 mod library;
 mod mods;
 mod multiplayer;

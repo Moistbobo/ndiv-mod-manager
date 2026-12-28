@@ -69,12 +69,12 @@ fn junction_create(_: &Path, _: &Path) -> std::io::Result<()> {
 }
 
 #[cfg(windows)]
-fn junction_target(path: &Path) -> std::io::Result<std::path::PathBuf> {
+pub(crate) fn junction_target(path: &Path) -> std::io::Result<std::path::PathBuf> {
     junction::get_target(path)
 }
 
 #[cfg(not(windows))]
-fn junction_target(_: &Path) -> std::io::Result<std::path::PathBuf> {
+pub(crate) fn junction_target(_: &Path) -> std::io::Result<std::path::PathBuf> {
     Err(std::io::Error::new(
         std::io::ErrorKind::Unsupported,
         "junctions are only supported on Windows",
@@ -414,6 +414,7 @@ pub fn remove(kind: LinkKind, recorded: &Identity, dst: &Path) -> Result<()> {
                 return Err(not_ours());
             }
             if meta.is_dir() {
+                check_deletable(dst)?;
                 fs::remove_dir_all(dst).map_err(Error::io(dst))
             } else if meta.is_file() {
                 fs::remove_file(dst).map_err(Error::io(dst))
@@ -423,6 +424,36 @@ pub fn remove(kind: LinkKind, recorded: &Identity, dst: &Path) -> Result<()> {
         }
     }
 }
+/// Fails while anything in the tree is held in a way that would stop its removal, because a folder
+/// copy that is only half removed no longer matches its record.
+#[cfg(windows)]
+fn check_deletable(path: &Path) -> Result<()> {
+    use std::os::windows::fs::OpenOptionsExt;
+    const DELETE: u32 = 0x0001_0000;
+    const BACKUP_SEMANTICS: u32 = 0x0200_0000;
+    const OPEN_REPARSE_POINT: u32 = 0x0020_0000;
+    fs::OpenOptions::new()
+        .access_mode(DELETE)
+        .custom_flags(BACKUP_SEMANTICS | OPEN_REPARSE_POINT)
+        .open(path)
+        .map_err(Error::io(path))?;
+    if fs::symlink_metadata(path)
+        .map_err(Error::io(path))?
+        .is_dir()
+        && !is_reparse_or_symlink(path)
+    {
+        for entry in fs::read_dir(path).map_err(Error::io(path))? {
+            check_deletable(&entry.map_err(Error::io(path))?.path())?;
+        }
+    }
+    Ok(())
+}
+
+#[cfg(not(windows))]
+fn check_deletable(_: &Path) -> Result<()> {
+    Ok(())
+}
+
 /// Deletes a file or a folder tree for good. A junction is only unlinked, at the top or anywhere
 /// inside: what it points to is never touched.
 pub(crate) fn delete_path(path: &Path) -> Result<()> {

@@ -9,7 +9,9 @@
 //! time they are switched on. Which character a pilot replaces is set in the game, and this module
 //! never touches that record.
 
+use crate::agent;
 use crate::bounded;
+use crate::config;
 use crate::text;
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
@@ -195,6 +197,28 @@ fn format_of(dir: &Path) -> String {
         .unwrap_or_default()
 }
 
+/// Whether an entry of a pilots library is a pilot, as `Pilots::list` reads one.
+pub(crate) fn is_library_pilot(path: &Path) -> bool {
+    !link::is_reparse_or_symlink(path)
+        && (model_in(path).is_some()
+            || (path.is_file()
+                && model_extension(path).is_some()
+                && path
+                    .file_stem()
+                    .is_some_and(|s| link::is_plain_name(&s.to_string_lossy()))))
+}
+
+/// Writes to `record` that the manager made `library`, unless that is the game's folder.
+pub(crate) fn record_made(library: &Path, in_game: Option<&Path>, record: &Path) -> Result<()> {
+    let games_own = in_game.is_some_and(|dir| agent::same_folder(library, dir))
+        || library.parent().is_some_and(game::is_game_dir);
+    if games_own {
+        return Ok(());
+    }
+    let path = library.to_string_lossy();
+    fs::write(record, path.as_bytes()).map_err(Error::io(record))
+}
+
 fn is_junction(path: &Path) -> bool {
     crate::link::junction_exists(path)
 }
@@ -206,6 +230,16 @@ impl Pilots {
             in_game: game::pilots_dir(game_dir),
             journal: journal.into(),
         }
+    }
+
+    /// Creates the library and records that the manager made it, unless it is the game's folder.
+    fn make_library(&self) -> Result<()> {
+        if self.library.is_dir() {
+            return Ok(());
+        }
+        fs::create_dir_all(&self.library).map_err(Error::io(&self.library))?;
+        let record = self.journal.with_file_name(config::PILOTS_MADE);
+        record_made(&self.library, Some(&self.in_game), &record)
     }
 
     pub fn deployment(&self) -> Deployment {
@@ -324,7 +358,7 @@ impl Pilots {
         let len = source.metadata().map_err(Error::io(model))?.len();
         crate::model::check_container(source, len)
             .map_err(|why| refuse(text::not_a_model(&dst_name, &why)))?;
-        fs::create_dir_all(&self.library).map_err(Error::io(&self.library))?;
+        self.make_library()?;
         link::create(LinkKind::Copy, model, &dst)?;
         Ok(name)
     }
@@ -556,7 +590,7 @@ impl Pilots {
         if fs::symlink_metadata(&dst).is_ok() {
             return Err(refuse(text::in_both(name)));
         }
-        fs::create_dir_all(&self.library).map_err(Error::io(&self.library))?;
+        self.make_library()?;
         if fs::rename(&src, &dst).is_err() {
             // Another drive. The original goes only once the whole copy is there.
             link::copy_dir(&src, &dst)?;
