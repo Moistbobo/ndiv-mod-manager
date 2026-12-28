@@ -3,7 +3,7 @@
 use ndiv_mod_manager::config::LanguageChoice;
 use ndiv_mod_manager::text;
 
-use super::gui::{Gui, names, write};
+use super::gui::{Gui, glb, names, write};
 use super::journey;
 
 fn drop_new(gui: &mut Gui, name: &str, bytes: &[u8]) {
@@ -62,8 +62,8 @@ fn dropped_pilots_go_into_the_game_and_come_out_again() {
         module_path!(),
         "dropped_pilots_go_into_the_game_and_come_out_again",
         |gui| {
-            drop_new(gui, "Alva.glb", b"model");
-            drop_new(gui, "Brin.glb", b"model");
+            drop_new(gui, "Alva.glb", &glb());
+            drop_new(gui, "Brin.glb", &glb());
             assert!(gui.sees("Alva") && gui.sees("Brin"), "{}", gui.screen());
             assert!(pilots_in_game(gui).is_empty());
 
@@ -85,12 +85,31 @@ fn dropped_pilots_go_into_the_game_and_come_out_again() {
 }
 
 #[test]
+fn a_dropped_file_that_is_not_a_model_is_refused() {
+    journey(
+        module_path!(),
+        "a_dropped_file_that_is_not_a_model_is_refused",
+        |gui| {
+            drop_new(gui, "Alva.glb", b"just some text");
+            assert_eq!(gui.app.errors.len(), 1, "{:?}", gui.app.errors);
+            assert!(
+                !gui.sees_part(&text::added_pilot("Alva")),
+                "{}",
+                gui.screen()
+            );
+            assert!(!gui.sees("Alva"), "{}", gui.screen());
+            assert!(files_under(&gui.dir.join("custom_pilots")).is_empty());
+        },
+    );
+}
+
+#[test]
 fn nothing_is_switched_while_the_game_runs() {
     journey(
         module_path!(),
         "nothing_is_switched_while_the_game_runs",
         |gui| {
-            drop_new(gui, "Alva.glb", b"model");
+            drop_new(gui, "Alva.glb", &glb());
             let game = gui.run_game();
             gui.tick("Alva");
             assert!(pilots_in_game(gui).is_empty(), "{}", gui.screen());
@@ -174,7 +193,7 @@ fn a_pilots_background_is_saved_unless_the_file_changed_meanwhile() {
         module_path!(),
         "a_pilots_background_is_saved_unless_the_file_changed_meanwhile",
         |gui| {
-            drop_new(gui, "Alva.glb", b"model");
+            drop_new(gui, "Alva.glb", &glb());
             gui.click("Alva");
             let record = gui.dir.join("custom_pilots/Alva/pilot.json");
 

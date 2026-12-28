@@ -3885,6 +3885,9 @@ filled! {
     exe_not_there(exe: &str): "{exe} is not in that folder", "该文件夹中没有 {exe}", "該資料夾中沒有 {exe}", "そのフォルダーに {exe} がありません", "그 폴더에 {exe}이(가) 없습니다",
         "{exe} no está en esa carpeta", "В этой папке нет {exe}", "{exe} não está nessa pasta", "Το {exe} δεν υπάρχει σε αυτόν τον φάκελο",
         "{exe} ist nicht in diesem Ordner", "{exe} n'est pas dans ce dossier", "{exe} n'est pas dans ce dossier", "W tym folderze nie ma {exe}", "У цій теці немає {exe}";
+    not_a_model(name: &str, why: &str): "{name} was not added. It is not a 3D model ({why}).", "未添加 {name}。它不是 3D 模型（{why}）。", "未加入 {name}。它不是 3D 模型（{why}）。", "{name} は追加されませんでした。3Dモデルではありません（{why}）。", "{name}을(를) 추가하지 않았습니다. 3D 모델이 아닙니다({why}).",
+        "No se añadió {name}. No es un modelo 3D ({why}).", "{name} не добавлен. Это не 3D-модель ({why}).", "{name} não foi adicionado. Não é um modelo 3D ({why}).", "Το {name} δεν προστέθηκε. Δεν είναι τρισδιάστατο μοντέλο ({why}).",
+        "{name} wurde nicht hinzugefügt. Es ist kein 3D-Modell ({why}).", "{name} n'a pas été ajouté. Ce n'est pas un modèle 3D ({why}).", "{name} n'a pas été ajouté. Ce n'est pas un modèle 3D ({why}).", "Nie dodano {name}. To nie jest model 3D ({why}).", "{name} не додано. Це не 3D-модель ({why}).";
     not_a_glb(path: &dyn Display): "{path}: not a .glb", "{path}：不是 .glb 文件", "{path}：不是 .glb 檔案", "{path}：.glb ではありません", "{path}: .glb가 아닙니다",
         "{path}: no es un .glb", "{path}: не .glb", "{path}: não é um .glb", "{path}: δεν είναι .glb",
         "{path}: keine .glb", "{path} : pas un .glb", "{path} : pas un .glb", "{path}: to nie .glb", "{path}: не .glb";

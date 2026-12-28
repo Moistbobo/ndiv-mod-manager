@@ -244,11 +244,23 @@ fn changes_made_at_the_same_time_are_all_kept() {
     assert_eq!(ok(dir, &["status"])["ticked"], json!(ids));
 }
 
+/// The smallest `.glb` there is: a header and a JSON chunk.
+fn glb() -> Vec<u8> {
+    let json = br#"{"asset":{"version":"2.0"}} "#;
+    let mut file = b"glTF".to_vec();
+    file.extend(2u32.to_le_bytes());
+    file.extend((20 + json.len() as u32).to_le_bytes());
+    file.extend((json.len() as u32).to_le_bytes());
+    file.extend(b"JSON");
+    file.extend(json);
+    file
+}
+
 #[test]
 fn pilots_and_user_files_go_in_and_out_of_the_game() {
     let tmp = setup(&[]);
     let dir = tmp.path();
-    write(&dir.join("sources/Aiko.glb"), b"glb");
+    write(&dir.join("sources/Aiko.glb"), &glb());
     write(&dir.join("sources/el.po"), b"po");
     let source = |name: &str| dir.join("sources").join(name).display().to_string();
 

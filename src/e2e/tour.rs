@@ -9,7 +9,7 @@ use eframe::egui::{Pos2, vec2};
 use ndiv_mod_manager::config::{LanguageChoice, ThemeChoice};
 use ndiv_mod_manager::text;
 
-use super::gui::{Gui, write};
+use super::gui::{Gui, glb, write};
 use super::journey;
 
 const WINDOW: eframe::egui::Vec2 = vec2(1280.0, 800.0);
@@ -298,7 +298,7 @@ fn pilot_names(files: &[std::path::PathBuf]) -> Vec<String> {
 #[ignore = "takes pictures: set NDIV_SHOTS"]
 fn deleting_and_details() {
     tour("deleting_and_details", |gui| {
-        drop_new(gui, "Alva.glb", b"model");
+        drop_new(gui, "Alva.glb", &glb());
         drop_new(gui, "fr.po", b"po");
         gui.click_starting("Mods");
         gui.tick("Delta Patch");
