@@ -24,6 +24,7 @@ pub mod toasts;
 mod versions;
 mod widgets;
 
+use std::borrow::Cow;
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::PathBuf;
 
@@ -38,7 +39,9 @@ use ndiv_mod_manager::equipment::{ItemRef, Side};
 use ndiv_mod_manager::game;
 use ndiv_mod_manager::game::MusicPlace;
 use ndiv_mod_manager::link::LinkKind;
+use ndiv_mod_manager::manifest::ModManifest;
 use ndiv_mod_manager::pilots::PilotState;
+use ndiv_mod_manager::store::StoreMod;
 use ndiv_mod_manager::text;
 
 use crate::{App, Breaks, ProfileDialog, Tab, UNLOCK_PRESSES};
@@ -1606,7 +1609,11 @@ fn mod_list(app: &mut App, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
                 );
                 if !mf.requires.is_empty() {
                     hover.push('\n');
-                    hover.push_str(&text::mod_needs(&mf.requires.join(", ")));
+                    hover.push_str(&text::mod_needs(&mod_names(
+                        &app.mods,
+                        &app.by_hand,
+                        &mf.requires,
+                    )));
                 }
                 let needs: BTreeSet<&str> = ids
                     .iter()
@@ -1615,19 +1622,21 @@ fn mod_list(app: &mut App, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
                     .map(String::as_str)
                     .collect();
                 if !needs.is_empty() {
-                    let needs: Vec<&str> = needs.into_iter().collect();
                     hover.push_str("\n\n");
-                    hover.push_str(&text::mod_unmet(&needs.join(", ")));
+                    hover.push_str(&text::mod_unmet(&mod_names(&app.mods, &app.by_hand, needs)));
                 }
                 if !clashes_with.is_empty() {
-                    let names: Vec<&str> = app
+                    let rivals = app
                         .mods
                         .iter()
-                        .filter(|other| clashes_with.contains(other.manifest.id.as_str()))
-                        .map(|other| other.manifest.name.as_str())
-                        .collect();
+                        .map(|other| &other.manifest.id)
+                        .filter(|id| clashes_with.contains(id.as_str()));
                     hover.push_str("\n\n");
-                    hover.push_str(&text::mod_rivals(&names.join(", ")));
+                    hover.push_str(&text::mod_rivals(&mod_names(
+                        &app.mods,
+                        &app.by_hand,
+                        rivals,
+                    )));
                 }
                 let tick = tick_box(ui, rect, cols.name, key);
                 let fold = collection.map(|(.., open)| {
@@ -1717,12 +1726,64 @@ fn mod_list(app: &mut App, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
         });
 }
 
-fn link_badge(pal: &Palette, kind: LinkKind) -> (&'static str, egui::Color32) {
-    match kind {
-        LinkKind::Junction => (text::badge_junction(), pal.info),
-        LinkKind::Hardlink => (text::badge_hardlink(), pal.accent),
-        LinkKind::Copy => (text::badge_copy(), pal.warn),
+/// The name of a mod in the mods folder or the game's, or the id of one in neither. A name that
+/// two mods have is followed by the id. Takes the two lists, for where `App` is partly borrowed.
+fn mod_name<'a>(mods: &'a [StoreMod], by_hand: &'a [ModManifest], id: &'a str) -> Cow<'a, str> {
+    let known = mods.iter().map(|m| &m.manifest).chain(by_hand);
+    let Some(found) = known.clone().find(|m| m.id == id) else {
+        return id.into();
+    };
+    let mut known = known;
+    if known.any(|m| m.id != id && m.name == found.name) {
+        format!("{} ({id})", found.name).into()
+    } else {
+        found.name.as_str().into()
     }
+}
+
+fn mod_names(
+    mods: &[StoreMod],
+    by_hand: &[ModManifest],
+    ids: impl IntoIterator<Item = impl AsRef<str>>,
+) -> String {
+    let names: Vec<String> = ids
+        .into_iter()
+        .map(|id| mod_name(mods, by_hand, id.as_ref()).into_owned())
+        .collect();
+    names.join(", ")
+}
+
+fn link_label(kind: LinkKind) -> &'static str {
+    match kind {
+        LinkKind::Junction => text::badge_junction(),
+        LinkKind::Hardlink => text::badge_hardlink(),
+        LinkKind::Copy => text::badge_copy(),
+    }
+}
+
+/// A mod's name in a side pane row, cut short of the badge at the row's right end.
+fn side_name(
+    ui: &egui::Ui,
+    rect: egui::Rect,
+    name: &str,
+    color: egui::Color32,
+    badge: Option<&str>,
+) -> egui::Rect {
+    let left = rect.left() + 62.0;
+    let badge = badge.map_or(0.0, |badge| badge_width(ui, badge) + 8.0);
+    let mut job = egui::text::LayoutJob::simple_singleline(
+        name.to_owned(),
+        FontId::proportional(13.0),
+        color,
+    );
+    job.wrap = egui::text::TextWrapping::truncate_at_width(rect.right() - 10.0 - badge - left);
+    let g = ui.painter().layout_job(job);
+    let at = egui::Rect::from_min_size(
+        egui::pos2(left, rect.center().y - g.size().y / 2.0),
+        g.size(),
+    );
+    ui.painter().galley(at.min, g, color);
+    at
 }
 
 fn side_pane(app: &App, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
@@ -1756,7 +1817,7 @@ fn side_pane(app: &App, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
                 .filter(|(n, _)| app.session.enabled().contains(game::entry_id(n)))
                 .count();
             section_header(ui, text::in_game_folder(), &text::linked_count(live));
-            if app.deployed.is_empty() && to_add.is_empty() {
+            if app.deployed.is_empty() && to_add.is_empty() && app.by_hand.is_empty() {
                 ui.add_space(8.0);
                 ui.label(RichText::new(text::nothing_linked()).color(pal.dim));
                 ui.add_space(8.0);
@@ -1783,28 +1844,16 @@ fn side_pane(app: &App, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
                 );
                 paint_check(ui, rect.left_center() + vec2(46.0, 0.0), on);
                 let color = if on { pal.text } else { pal.faint };
-                let g = p.layout_no_wrap(
-                    game::entry_id(name).to_owned(),
-                    FontId::monospace(12.5),
-                    color,
-                );
-                let pos = rect.left_center() + vec2(62.0, -g.size().y / 2.0);
-                let width = g.size().x;
-                p.galley(pos, g, color);
+                let full = app.mod_name(game::entry_id(name));
+                let at = side_name(ui, rect, &full, color, None);
+                let mut hover = format!("{full}\n{name} · {}", link_label(*kind));
                 if !on {
                     let y = rect.center().y;
-                    p.hline(pos.x..=pos.x + width, y, Stroke::new(1.0, color));
+                    ui.painter().hline(at.x_range(), y, Stroke::new(1.0, color));
+                    hover.push('\n');
+                    hover.push_str(text::ticked_off_hover());
                 }
-                let (label, c) = link_badge(&pal, *kind);
-                paint_badge(
-                    ui,
-                    rect.right_center() - vec2(10.0, 0.0),
-                    label,
-                    if on { c } else { pal.faint },
-                );
-                if !on {
-                    resp.on_hover_text(text::ticked_off_hover());
-                }
+                resp.on_hover_text(hover);
             }
             for m in &to_add {
                 let (rect, resp) = row(ui, i);
@@ -1817,20 +1866,24 @@ fn side_pane(app: &App, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
                     FontId::monospace(11.0),
                     pal.accent,
                 );
-                p.text(
-                    rect.left_center() + vec2(62.0, 0.0),
-                    Align2::LEFT_CENTER,
-                    m.manifest.id.as_str(),
-                    FontId::monospace(12.5),
-                    pal.dim,
-                );
-                paint_badge(
-                    ui,
-                    rect.right_center() - vec2(10.0, 0.0),
-                    text::badge_on_launch(),
-                    pal.dim,
-                );
-                resp.on_hover_text(text::on_launch_hover());
+                let full = app.mod_name(&m.manifest.id);
+                let badge = text::badge_on_launch();
+                side_name(ui, rect, &full, pal.dim, Some(badge));
+                paint_badge(ui, rect.right_center() - vec2(10.0, 0.0), badge, pal.dim);
+                resp.on_hover_text(format!(
+                    "{full}\n{}\n{}",
+                    m.manifest.id,
+                    text::on_launch_hover()
+                ));
+            }
+            for m in &app.by_hand {
+                let (rect, resp) = row(ui, i);
+                i += 1;
+                let full = app.mod_name(&m.id);
+                let badge = text::badge_added_in_game();
+                side_name(ui, rect, &full, pal.text, Some(badge));
+                paint_badge(ui, rect.right_center() - vec2(10.0, 0.0), badge, pal.info);
+                resp.on_hover_text(format!("{full}\n{}", text::added_by_hand_hover()));
             }
 
             let conflicts: Vec<_> = app.game_conflicts().collect();
@@ -1844,9 +1897,8 @@ fn side_pane(app: &App, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
                     // By name: the rows of the list above are keyed by number.
                     let (rect, resp) = keyed_row(ui, i, (&c.path, c.keys.is_empty()));
                     let p = ui.painter();
-                    let mods: Vec<&str> = c.mod_ids.iter().map(|id| app.mod_name(id)).collect();
                     let mut job = egui::text::LayoutJob::simple_singleline(
-                        mods.join(", "),
+                        app.mod_names(&c.mod_ids),
                         FontId::proportional(11.5),
                         pal.danger,
                     );
@@ -1913,8 +1965,8 @@ fn conflict_hover(app: &App, c: &Conflict) -> String {
         .iter()
         .take(MOST)
         .map(|k| {
-            let ids: Vec<&str> = k.changes.iter().map(|(id, _)| app.mod_name(id)).collect();
-            format!("{}: {}", k.key, ids.join(", "))
+            let ids = k.changes.iter().map(|(id, _)| id);
+            format!("{}: {}", k.key, app.mod_names(ids))
         })
         .collect();
     if c.keys.len() > MOST {
@@ -1935,12 +1987,20 @@ fn help_lines(ui: &mut egui::Ui, lines: &[&str]) {
 }
 
 impl App {
-    /// The mod's name, or its id when it is not in the mods folder.
-    pub(crate) fn mod_name<'a>(&'a self, id: &'a str) -> &'a str {
-        self.mods
-            .iter()
-            .find(|m| m.manifest.id == id)
-            .map_or(id, |m| &m.manifest.name)
+    pub(crate) fn mod_name<'a>(&'a self, id: &'a str) -> Cow<'a, str> {
+        mod_name(&self.mods, &self.by_hand, id)
+    }
+
+    pub(crate) fn mod_names(&self, ids: impl IntoIterator<Item = impl AsRef<str>>) -> String {
+        mod_names(&self.mods, &self.by_hand, ids)
+    }
+
+    /// A journal entry as a mod's name. Pilots and user files keep their own.
+    pub(crate) fn entry_label<'a>(&'a self, entry: &'a str) -> Cow<'a, str> {
+        match self.mods.iter().find(|m| m.entry_name() == entry) {
+            Some(m) => self.mod_name(&m.manifest.id),
+            None => entry.into(),
+        }
     }
 
     pub(crate) fn game_conflicts(&self) -> impl Iterator<Item = &Conflict> {
@@ -1953,8 +2013,8 @@ impl App {
 #[cfg(test)]
 mod tests {
     use super::{
-        Action, App, FilterField, INDENT, Palette, Shown, mod_list, package_dialog, rival_tint,
-        text,
+        Action, App, FilterField, INDENT, Palette, Shown, mod_list, mod_names, package_dialog,
+        rival_tint, text,
     };
     use eframe::egui::{
         self, Event, Modifiers, PointerButton, Pos2, RawInput, Rect, epaint::Shape, pos2, vec2,
@@ -2428,5 +2488,20 @@ mod tests {
         assert_eq!(pick(FilterField::Author, "MOIST"), ["Hailstorm"]);
         assert_eq!(pick(FilterField::Name, "gun"), ["Old Gun"]);
         assert_eq!(pick(FilterField::Name, "moist"), Vec::<&str>::new());
+    }
+
+    #[test]
+    fn a_mod_is_called_by_its_name_and_by_the_id_too_when_two_share_one() {
+        let manifest = |id: &str, name: &str| ModManifest {
+            id: id.into(),
+            ..m(name, "1.0", "", "")
+        };
+        let known = [
+            manifest("alpha", "Skins"),
+            manifest("bravo", "Skins"),
+            manifest("delta", "Sounds"),
+        ];
+        let said = mod_names(&[], &known, ["alpha", "delta", "missing"]);
+        assert_eq!(said, "Skins (alpha), Sounds, missing");
     }
 }
