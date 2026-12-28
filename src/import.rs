@@ -1487,6 +1487,18 @@ mod tests {
     }
 
     #[test]
+    fn a_header_over_the_limit_is_refused() {
+        let tmp = tempfile::tempdir().unwrap();
+        let zip = tmp.path().join("a.zip");
+        let padding = " ".repeat(config::MAX_CONFIG_BYTES as usize);
+        let body = format!(r#"{{"version":1}}{padding}"#);
+        hostile(&zip, Some(("added.json", &body)), &[]);
+        assert!(inspect(&zip).is_err());
+        hostile(&zip, None, &[]);
+        assert!(inspect(&zip).is_ok());
+    }
+
+    #[test]
     fn an_archive_cannot_bring_in_script_approvals_or_a_game_folder() {
         let tmp = tempfile::tempdir().unwrap();
         let (to, zip) = (tmp.path().join("to"), tmp.path().join("a.zip"));

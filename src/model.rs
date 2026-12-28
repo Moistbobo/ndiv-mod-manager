@@ -2073,6 +2073,26 @@ mod tests {
     }
 
     #[test]
+    fn a_damaged_model_gives_no_nozzle_joints() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("m.glb");
+        let whole = pilot_with_grips();
+        let joints = |bytes: &[u8]| {
+            std::fs::write(&path, bytes).unwrap();
+            nozzle_joints(&Source::File(path.clone()))
+        };
+        for cut in (0..whole.len()).step_by(7) {
+            assert_eq!(joints(&whole[..cut]), None, "{cut}");
+        }
+        // Whatever one broken byte says, reading it must not panic.
+        for at in (0..whole.len()).step_by(3) {
+            let mut bytes = whole.clone();
+            bytes[at] ^= 0x35;
+            joints(&bytes);
+        }
+    }
+
+    #[test]
     fn a_damaged_file_is_an_error() {
         assert!(load_bytes("a.glb", b"model").is_err());
         let whole = glb("", false);

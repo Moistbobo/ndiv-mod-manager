@@ -202,6 +202,20 @@ fn a_scene_is_copied_as_it_is_unless_it_needs_other_files() {
     assert_eq!(refusal(&path), text::not_a_scene());
 }
 
+#[test]
+fn a_picked_file_over_the_limit_or_cut_short_is_refused() {
+    let t = tempfile::tempdir().unwrap();
+    for name in ["m.glb", "m.gltf", "m.tscn"] {
+        let path = t.path().join(name);
+        let file = fs::File::create(&path).unwrap();
+        file.set_len(ndiv_mod_manager::model::MAX_MODEL_BYTES + 1)
+            .unwrap();
+        assert_eq!(refusal(&path), text::model_too_large(), "{name}");
+        fs::write(&path, "[gd_").unwrap();
+        assert!(tscn::load(&path).is_err(), "{name}");
+    }
+}
+
 const GUN: &str = "data/equipment/guns/g.json";
 
 fn gun_mod(root: &Path, zipped: bool) -> StoreMod {
