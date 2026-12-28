@@ -89,7 +89,7 @@ fn lock_file(paths: &AppPaths, wait: Duration) -> Result<File> {
     }
 }
 
-const LOCK_FILE: &str = "ndiv_mod_manager.lock";
+pub(crate) const LOCK_FILE: &str = "ndiv_mod_manager.lock";
 /// Long enough for another's change to finish, and short enough that a stuck one does not hang.
 const LOCK_WAIT: Duration = Duration::from_secs(10);
 

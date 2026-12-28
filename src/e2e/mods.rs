@@ -25,6 +25,9 @@ fn ticked_mods_are_linked_at_launch_and_unlinked_once_unticked() {
                 .map(String::as_str)
                 .collect();
             assert_eq!(on, ["alpha", "bravo"], "a mod's needs are ticked with it");
+            let said = text::also_ticked("Alpha Base");
+            assert!(gui.sees_part(&said), "{}", gui.screen());
+            gui.shot("also_ticked");
             gui.tick("Delta Patch");
             gui.tick("Echo Patch");
             assert_eq!(gui.app.game_conflicts().count(), 1);
@@ -43,9 +46,18 @@ fn ticked_mods_are_linked_at_launch_and_unlinked_once_unticked() {
             assert!(gui.sees_part(text::game_started()), "{}", gui.screen());
             assert!(gui.app.errors.is_empty(), "{:?}", gui.app.errors);
             gui.shot("launched");
-            for id in ["alpha", "bravo", "delta", "echo"] {
+            // Once in the list and once in the side pane.
+            assert_eq!(gui.all("Alpha Base").len(), 2, "{}", gui.screen());
+            for badge in [
+                text::badge_junction(),
+                text::badge_hardlink(),
+                text::badge_copy(),
+            ] {
+                assert!(!gui.sees(badge), "{}", gui.screen());
+            }
+            for name in ["Alpha Base", "Bravo Addon", "Delta Patch", "Echo Patch"] {
                 assert!(
-                    !gui.sees_part(&text::build_deployed(id)),
+                    !gui.sees_part(&text::build_deployed(name)),
                     "{}",
                     gui.screen()
                 );
@@ -58,6 +70,28 @@ fn ticked_mods_are_linked_at_launch_and_unlinked_once_unticked() {
             assert!(gui.app.session.enabled().is_empty());
             gui.click(text::launch());
             assert!(gui.linked_mods().is_empty(), "{}", gui.screen());
+        },
+    );
+}
+
+#[test]
+fn a_mod_put_in_the_game_by_hand_is_listed_by_name() {
+    journey(
+        module_path!(),
+        "a_mod_put_in_the_game_by_hand_is_listed_by_name",
+        |gui| {
+            assert!(gui.sees(text::nothing_linked()), "{}", gui.screen());
+
+            super::gui::write(
+                &gui.dir.join("game/mods/by_hand/mod.json"),
+                r#"{"id":"by_hand","name":"Golf Skins Remastered for Every Pilot, Night Operations Edition","version":"1.0"}"#,
+            );
+            gui.click(text::refresh());
+
+            assert!(gui.sees_part("Golf Skins"), "{}", gui.screen());
+            assert!(gui.sees(text::badge_added_in_game()), "{}", gui.screen());
+            assert!(!gui.sees(text::nothing_linked()), "{}", gui.screen());
+            gui.shot("added_in_game");
         },
     );
 }
@@ -153,6 +187,63 @@ fn deleting_a_needed_mod_names_the_mods_that_will_stop_working() {
             gui.click(text::delete());
             assert!(gui.sees(text::delete_permanent()), "{}", gui.screen());
             assert!(!gui.sees_part("will stop working"), "{}", gui.screen());
+        },
+    );
+}
+
+#[test]
+fn launch_says_the_game_is_running() {
+    journey(module_path!(), "launch_says_the_game_is_running", |gui| {
+        gui.tick("Alpha Base");
+        let game = gui.run_game();
+        gui.click(text::refresh());
+        assert!(gui.sees(text::launch_running()), "{}", gui.screen());
+        assert!(!gui.sees(text::launch()), "{}", gui.screen());
+
+        gui.click(text::launch_running());
+        assert!(gui.linked_mods().is_empty());
+        assert!(gui.app.errors.is_empty(), "{:?}", gui.app.errors);
+
+        drop(game);
+        gui.click(text::refresh());
+        assert!(gui.sees(text::launch()), "{}", gui.screen());
+        assert!(!gui.sees(text::launch_running()), "{}", gui.screen());
+    });
+}
+
+#[test]
+fn a_tick_while_the_game_runs_says_when_it_applies() {
+    journey(
+        module_path!(),
+        "a_tick_while_the_game_runs_says_when_it_applies",
+        |gui| {
+            gui.tick("Alpha Base");
+            gui.click(text::launch());
+            let game = gui.run_game();
+            gui.click(text::refresh());
+            let at_launch = text::running_apply_at_launch();
+            assert!(!gui.sees(at_launch), "{}", gui.screen());
+
+            gui.tick("Alpha Base");
+            assert!(gui.sees(at_launch), "{}", gui.screen());
+            assert_eq!(gui.linked_mods(), ["alpha"]);
+            gui.tick("Alpha Base");
+            assert!(!gui.sees(at_launch), "{}", gui.screen());
+            gui.tick("Delta Patch");
+            assert!(gui.sees(at_launch), "{}", gui.screen());
+
+            // A rebuilt mod is linked, with every tick, as soon as the game closes.
+            gui.app.waiting.insert("alpha".to_owned());
+            gui.settle();
+            assert!(gui.sees(text::running_apply_at_close()), "{}", gui.screen());
+            assert!(!gui.sees(at_launch), "{}", gui.screen());
+            gui.app.waiting.clear();
+
+            drop(game);
+            gui.click(text::refresh());
+            assert!(!gui.sees(at_launch), "{}", gui.screen());
+            gui.click(text::launch());
+            assert_eq!(gui.linked_mods(), ["alpha", "delta"], "{}", gui.screen());
         },
     );
 }

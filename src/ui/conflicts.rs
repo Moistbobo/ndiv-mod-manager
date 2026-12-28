@@ -167,7 +167,8 @@ fn sides<'a>(
                         Layout::left_to_right(Align::Center),
                         |ui| {
                             ui.set_min_width(230.0);
-                            ui.add(egui::Label::new(name).truncate()).on_hover_text(id);
+                            ui.add(egui::Label::new(&*name).truncate())
+                                .on_hover_text(id);
                         },
                     );
                     let mut value = RichText::new(value).monospace();

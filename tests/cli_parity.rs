@@ -624,6 +624,21 @@ fn a_projectile_model_is_converted_as_the_window_converts_it() {
     );
 }
 
+#[test]
+fn an_emptied_projectile_model_takes_its_size_with_it() {
+    let tmp = setup(&[("core", "[]")]);
+    let dir = tmp.path();
+    kit(dir);
+    put(
+        dir,
+        GUN,
+        &json!({ "projectile": { "model": "res://shot.tscn", "model_scale": 3 } }),
+    );
+    let shown = ok(dir, &set(&["projectile.model="]));
+    assert_eq!(shown["file"]["projectile"]["model"], Value::Null);
+    assert_eq!(shown["file"]["projectile"]["model_scale"], Value::Null);
+}
+
 /// A `.glb` of one triangle.
 fn triangle() -> Vec<u8> {
     let corners: [f32; 9] = [0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0, 0.0];

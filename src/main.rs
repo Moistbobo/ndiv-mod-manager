@@ -14,7 +14,11 @@ use ndiv_mod_manager::config::{AppPaths, Config};
 use ndiv_mod_manager::conflict::{self, Conflict};
 use ndiv_mod_manager::dropbox::{self, AddOutcome, FileKind, UserFile};
 use ndiv_mod_manager::equipment::{self, Backup, ItemRef, ModelSlot};
+use ndiv_mod_manager::error::Error;
+use ndiv_mod_manager::error::short_name;
+use ndiv_mod_manager::export::{self, Source as ExportSource};
 use ndiv_mod_manager::game::MusicPlace;
+use ndiv_mod_manager::import::{self, Destination};
 use ndiv_mod_manager::limits::Limits;
 use ndiv_mod_manager::link::LinkKind;
 use ndiv_mod_manager::manifest::ModManifest;
@@ -24,6 +28,7 @@ use ndiv_mod_manager::package::{self, Package};
 use ndiv_mod_manager::pilots::Pilot;
 use ndiv_mod_manager::profiles::Profiles;
 use ndiv_mod_manager::reference::Reference;
+use ndiv_mod_manager::removal::{self, Level};
 use ndiv_mod_manager::replacement;
 use ndiv_mod_manager::requires::{self, Refusal};
 use ndiv_mod_manager::session::{AddedMod, AddedMods, Restore, ScriptStatus, Session};
@@ -45,6 +50,16 @@ enum Tab {
     Editor,
     UserFiles,
     Multiplayer,
+}
+
+/// An error on screen, and where it was raised.
+#[derive(Debug, Clone)]
+struct Problem {
+    tab: Tab,
+    in_settings: bool,
+    message: String,
+    /// The full path and technical cause, where `message` leaves them out.
+    detail: Option<String>,
 }
 
 /// How often the game-running check repeats, which is also how often a waiting update retries.
@@ -203,7 +218,7 @@ struct App {
     pilot_list: Vec<Pilot>,
     messages: Vec<String>,
     toasts: ui::toasts::Toasts,
-    errors: Vec<String>,
+    errors: Vec<Problem>,
     ctx: Option<egui::Context>,
     watcher: Option<Watcher>,
     /// The mods folder the window last set out to watch.
@@ -272,6 +287,12 @@ struct App {
     limits: Option<Limits>,
     /// Whether the settings dialog is open.
     settings_open: bool,
+    /// The export that is running, or whose result is on screen.
+    export: Option<ui::ExportJob>,
+    /// Set while the delete all data dialog is open.
+    delete_all: Option<ui::DeleteDialog>,
+    /// The import being asked about, running, or whose result is on screen.
+    import: Option<ui::ImportJob>,
     /// Presses on the version text since the settings were opened. At `UNLOCK_PRESSES` the dialog
     /// that enables the Mod Editor is open.
     version_presses: u8,
@@ -282,6 +303,8 @@ struct App {
     pending_script: Option<PendingScript>,
     /// What the journal says is linked into the game's mods folder.
     deployed: Vec<(String, LinkKind)>,
+    /// The mods in the game's folder that the manager did not put there.
+    by_hand: Vec<ModManifest>,
 }
 
 impl App {
@@ -301,7 +324,15 @@ impl App {
             pilot_list: Vec::new(),
             messages: Vec::new(),
             toasts: Default::default(),
-            errors,
+            errors: errors
+                .into_iter()
+                .map(|message| Problem {
+                    tab: Tab::Mods,
+                    in_settings: false,
+                    message,
+                    detail: None,
+                })
+                .collect(),
             ctx: None,
             watcher: None,
             watched: None,
@@ -350,11 +381,19 @@ impl App {
             duplicates: BTreeSet::new(),
             limits: None,
             settings_open: false,
+            export: None,
+            delete_all: None,
+            import: None,
             version_presses: 0,
+            #[cfg(not(test))]
             agent_access: Access::default(),
+            // No test may reach the player's own permission.
+            #[cfg(test)]
+            agent_access: Access::at(r"Software\NDIVModManagerTest\unset"),
             scripts: Scripts::default(),
             pending_script: None,
             deployed: Vec::new(),
+            by_hand: Vec::new(),
         };
         app.read_game_version();
         app.refresh();
@@ -372,6 +411,7 @@ impl App {
         for rolled in rolled {
             match rolled {
                 Ok(names) if !names.is_empty() => {
+                    let names: Vec<_> = names.iter().map(|n| self.entry_label(n)).collect();
                     self.note(text::rolled_back(&names.join(", ")));
                 }
                 Ok(_) => {}
@@ -453,7 +493,44 @@ impl App {
 
     fn fail(&mut self, e: impl std::fmt::Display) {
         log::error!("{e}");
-        self.errors.push(e.to_string());
+        self.report(e.to_string(), None);
+    }
+
+    /// `fail` for a file that could not be added: the window leads with its name.
+    fn fail_add(&mut self, path: &Path, e: ndiv_mod_manager::Error) {
+        log::error!("{}: {e}", path.display());
+        let message = e.not_added(&short_name(path));
+        let detail = Some(e.to_string()).filter(|detail| *detail != message);
+        self.report(message, detail);
+    }
+
+    fn report(&mut self, message: String, detail: Option<String>) {
+        self.errors.push(Problem {
+            tab: self.tab,
+            in_settings: self.settings_open,
+            message,
+            detail,
+        });
+    }
+
+    /// Whether `problem` belongs to what is in front: the settings, or else the tab.
+    fn shows(&self, problem: &Problem) -> bool {
+        if self.settings_open {
+            problem.in_settings
+        } else {
+            !problem.in_settings && problem.tab == self.tab
+        }
+    }
+
+    fn problems_here(&self) -> impl Iterator<Item = &Problem> {
+        self.errors.iter().filter(|problem| self.shows(problem))
+    }
+
+    /// Drops the errors in front. The others wait on their own tabs.
+    fn clear_errors(&mut self) {
+        let mut errors = std::mem::take(&mut self.errors);
+        errors.retain(|problem| !self.shows(problem));
+        self.errors = errors;
     }
 
     /// Changes the config as it is on disk now, and saves it.
@@ -624,7 +701,7 @@ impl App {
 
     /// A script's box. Off is written at once; on only asks.
     fn toggle_script(&mut self, name: &str) {
-        self.errors.clear();
+        self.clear_errors();
         if self.session.game_running() {
             self.fail(text::running_no_script_change());
             return self.refresh_scripts();
@@ -683,7 +760,7 @@ impl App {
         let Some(asked) = self.pending_script.take() else {
             return;
         };
-        self.errors.clear();
+        self.clear_errors();
         if self.session.config.game_dir.as_ref() != Some(&asked.game_dir) {
             return;
         }
@@ -830,7 +907,7 @@ impl App {
 
     /// Ticks or unticks files in one panel of the User files page.
     fn set_user_files(&mut self, kind: FileKind, keys: &[String], on: bool) {
-        self.errors.clear();
+        self.clear_errors();
         self.restore_links();
         let list = match kind {
             FileKind::Translation => &self.translation_list,
@@ -869,7 +946,7 @@ impl App {
 
     /// Moves songs to the folder the game plays at `place`.
     fn move_music(&mut self, keys: &[String], place: MusicPlace) {
-        self.errors.clear();
+        self.clear_errors();
         self.restore_links();
         let moving: Vec<UserFile> = self
             .music_list
@@ -946,7 +1023,7 @@ impl App {
         {
             Ok(added) => added,
             Err(e) => {
-                self.fail(e);
+                self.fail_add(path, e);
                 return self.refresh_user_files();
             }
         };
@@ -1031,7 +1108,7 @@ impl App {
     }
 
     fn save_pilot(&mut self) {
-        self.errors.clear();
+        self.clear_errors();
         let Some(key) = self.pane.selected.clone() else {
             return;
         };
@@ -1082,6 +1159,199 @@ impl App {
             && self.editor.replace.dialog.is_none()
             && !self.settings_open
             && !self.conflicts_open
+            && self.export.is_none()
+            && self.import.is_none()
+            && self.delete_all.is_none()
+    }
+
+    fn ask_delete_all(&mut self) {
+        if self.export.is_some() || self.import.is_some() {
+            return;
+        }
+        self.settings_open = false;
+        self.version_presses = 0;
+        if removal::game_running(&self.session) {
+            return self.fail(Error::GameRunning(text::delete_close_game()));
+        }
+        match removal::preview(&self.session) {
+            Ok(preview) => self.delete_all = Some(ui::DeleteDialog::ask(preview)),
+            Err(e) => self.fail(e),
+        }
+    }
+
+    /// Removes the manager from the game, and with `Level::Everything` deletes its data.
+    fn delete_all(&mut self, level: Level) {
+        // Neither may hold a folder or file that is to go.
+        self.watcher = None;
+        self.player.stop();
+        let done = self
+            .session
+            .lock()
+            .and_then(|mut session| session.delete_all(level, &self.agent_access));
+        match done {
+            Ok(report) => {
+                self.waiting.clear();
+                self.pending_music.clear();
+                let dialog = ui::DeleteDialog::Done { level, report };
+                let erased = dialog.erased();
+                self.delete_all = Some(dialog);
+                if erased {
+                    return;
+                }
+            }
+            Err(e) => {
+                self.delete_all = None;
+                self.fail(e);
+            }
+        }
+        self.refresh();
+        self.refresh_deployed();
+        self.refresh_pilots();
+        self.refresh_user_files();
+        self.restart_watch();
+    }
+
+    fn ask_export(&mut self) {
+        let today = chrono::Local::now().format("%Y-%m-%d");
+        let picked = rfd::FileDialog::new()
+            .add_filter("zip", &["zip"])
+            .set_file_name(format!("ndiv-backup-{today}.zip"))
+            .save_file();
+        if let Some(path) = picked {
+            self.start_export(path);
+        }
+    }
+
+    /// Writes everything the manager holds for the player to `dest`, on a thread of its own.
+    fn start_export(&mut self, dest: PathBuf) {
+        if self.export.is_some() || self.import.is_some() {
+            return;
+        }
+        match self
+            .session
+            .lock()
+            .and_then(|s| ExportSource::from_session(&s))
+        {
+            Ok(source) => {
+                self.settings_open = false;
+                self.version_presses = 0;
+                let running = ui::Job::start(move |step| export::write(&source, &dest, step));
+                self.export = Some(ui::ExportJob::Running(running));
+            }
+            Err(e) => self.fail(e),
+        }
+    }
+
+    /// Takes over the result of an export that has ended.
+    fn follow_export(&mut self, ctx: &egui::Context) {
+        let running = match self.export.take() {
+            Some(ui::ExportJob::Running(running)) if running.is_finished() => running,
+            other => {
+                if matches!(other, Some(ui::ExportJob::Running(_))) {
+                    ctx.request_repaint_after(Duration::from_millis(100));
+                }
+                self.export = other;
+                return;
+            }
+        };
+        match running.finish() {
+            Ok(Some(report)) => self.export = Some(ui::ExportJob::Done(report)),
+            Ok(None) => self.note(text::export_cancelled().into()),
+            Err(e) => self.fail(e),
+        }
+    }
+
+    fn ask_import(&mut self) {
+        let picked = rfd::FileDialog::new()
+            .add_filter("zip", &["zip"])
+            .pick_file();
+        if let Some(path) = picked {
+            self.open_import(&path);
+        }
+    }
+
+    /// Checks the export at `path`, then asks where it should go.
+    fn open_import(&mut self, path: &Path) {
+        if self.export.is_some() || self.import.is_some() || self.delete_all.is_some() {
+            return;
+        }
+        let archive = match import::inspect(path) {
+            Ok(archive) => archive,
+            Err(e) => return self.refuse_import(e),
+        };
+        self.settings_open = false;
+        self.version_presses = 0;
+        let name = self
+            .session
+            .profiles
+            .as_ref()
+            .map_or_else(String::new, |p| {
+                import::free_profile_name(p, text::import_profile_default())
+            });
+        self.import = Some(ui::ImportJob::Asking(Box::new(ui::ImportQuestion {
+            archive,
+            new_profile: false,
+            name,
+        })));
+    }
+
+    fn refuse_import(&mut self, why: impl std::fmt::Display) {
+        self.fail(text::import_refused(&why.to_string()));
+    }
+
+    /// Unpacks the export beside the library, on a thread of its own.
+    fn start_import(&mut self) {
+        let asking = match self.import.take() {
+            Some(ui::ImportJob::Asking(asking)) => asking,
+            other => return self.import = other,
+        };
+        self.errors.clear();
+        let target = asking.target();
+        match self
+            .session
+            .lock()
+            .and_then(|s| Destination::from_session(&s))
+        {
+            Ok(to) => {
+                let archive = asking.archive;
+                let running = ui::Job::start(move |step| {
+                    import::stage(archive, &to, import::free_space, step)
+                });
+                self.import = Some(ui::ImportJob::Running(running, target));
+            }
+            Err(e) => self.refuse_import(e),
+        }
+    }
+
+    /// Puts an unpacked export into the library once its thread has ended.
+    fn follow_import(&mut self, ctx: &egui::Context) {
+        let (running, target) = match self.import.take() {
+            Some(ui::ImportJob::Running(running, target)) if running.is_finished() => {
+                (running, target)
+            }
+            other => {
+                if matches!(other, Some(ui::ImportJob::Running(..))) {
+                    ctx.request_repaint_after(Duration::from_millis(100));
+                }
+                self.import = other;
+                return;
+            }
+        };
+        let done = running.finish().and_then(|staged| {
+            let Some(staged) = staged else {
+                return Ok(None);
+            };
+            let mut session = self.session.lock()?;
+            import::commit(staged, target, &mut session).map(Some)
+        });
+        match done {
+            Ok(Some(report)) => {
+                self.show_reloaded(ctx);
+                self.import = Some(ui::ImportJob::Done(report));
+            }
+            Ok(None) => self.note(text::import_cancelled().into()),
+            Err(e) => self.refuse_import(e),
+        }
     }
 
     fn undo_item(&mut self) {
@@ -1123,7 +1393,7 @@ impl App {
 
     /// Returns whether it was written.
     fn write_item(&mut self, what: ItemWrite) -> bool {
-        self.errors.clear();
+        self.clear_errors();
         let Some(item) = self.editor.selected.clone() else {
             return false;
         };
@@ -1227,7 +1497,7 @@ impl App {
 
     /// Adds a patch of a game file to a mod, and selects it.
     fn add_patch(&mut self, mod_id: &str, target: &str) {
-        self.errors.clear();
+        self.clear_errors();
         if self.session.game_running() {
             return self.fail(text::close_before_mod());
         }
@@ -1240,7 +1510,7 @@ impl App {
 
     /// Adds a research tree to a mod, and selects it.
     fn add_research(&mut self, mod_id: &str) {
-        self.errors.clear();
+        self.clear_errors();
         if self.session.game_running() {
             return self.fail(text::close_before_mod());
         }
@@ -1286,7 +1556,7 @@ impl App {
 
     /// Checks the file and copies it into the mod at the game path `target`.
     fn add_replacement(&mut self, mod_id: &str, target: &str, path: &Path) {
-        self.errors.clear();
+        self.clear_errors();
         if self.session.game_running() {
             return self.fail(text::close_before_mod());
         }
@@ -1316,7 +1586,7 @@ impl App {
     }
 
     fn play_replacement(&mut self, mod_id: String, rel: String) {
-        self.errors.clear();
+        self.clear_errors();
         let Some(m) = self.mods.iter().find(|m| m.manifest.id == mod_id) else {
             return self.fail(text::not_in_folder_now(&mod_id));
         };
@@ -1340,7 +1610,7 @@ impl App {
         let Some(name) = self.new_mod.take() else {
             return;
         };
-        self.errors.clear();
+        self.clear_errors();
         let created = self.session.lock().and_then(|s| s.create_mod(&name));
         match created {
             Ok(_) => {
@@ -1353,7 +1623,7 @@ impl App {
 
     /// Puts a sound file the user picks on the selected gun. It reaches the mod on Save.
     fn pick_sound(&mut self, key: &str) {
-        self.errors.clear();
+        self.clear_errors();
         let Some(item) = self.editor.selected.clone() else {
             return;
         };
@@ -1393,7 +1663,7 @@ impl App {
 
     /// Puts a model file the user picks on the selected gun or rack. It reaches the mod on Save.
     fn pick_model(&mut self, slot: ModelSlot) {
-        self.errors.clear();
+        self.clear_errors();
         let Some(item) = self.editor.selected.clone() else {
             return;
         };
@@ -1432,7 +1702,7 @@ impl App {
 
     /// Converts the picked model again with its nose pointing another way.
     fn turn_model(&mut self, slot: ModelSlot, nose: Nose) {
-        self.errors.clear();
+        self.clear_errors();
         let Some(item) = self.editor.selected.clone() else {
             return;
         };
@@ -1507,7 +1777,7 @@ impl App {
     }
 
     fn play_sound(&mut self, key: &'static str) {
-        self.errors.clear();
+        self.clear_errors();
         let Some(item) = self.editor.selected.clone() else {
             return;
         };
@@ -1561,11 +1831,11 @@ impl App {
         }
         self.refresh();
         if !ticked.also.is_empty() {
-            let ids = ticked.also.join(", ");
+            let names = self.mod_names(&ticked.also);
             self.note(if on {
-                text::also_ticked(&ids)
+                text::also_ticked(&names)
             } else {
-                text::also_unticked(&ids)
+                text::also_unticked(&names)
             });
         }
     }
@@ -1585,7 +1855,7 @@ impl App {
     }
 
     fn set_pilots(&mut self, names: &[String], on: bool) {
-        self.errors.clear();
+        self.clear_errors();
         self.restore_links();
         let outcome = match self.session.lock().and_then(|s| s.set_pilots(names, on)) {
             Ok(outcome) => outcome,
@@ -1643,7 +1913,7 @@ impl App {
 
     /// Opens the delete dialog for these mod entry names, pilot or user file keys.
     fn ask_delete(&mut self, tab: Tab, keys: Vec<String>) {
-        self.errors.clear();
+        self.clear_errors();
         if self.session.game_running() {
             return self.fail(text::close_before_delete());
         }
@@ -1727,7 +1997,7 @@ impl App {
 
     /// Opens the delete dialog for one version of a mod.
     fn ask_delete_version(&mut self, id: &str, path: &Path) {
-        self.errors.clear();
+        self.clear_errors();
         if self.session.game_running() {
             return self.fail(text::close_before_delete());
         }
@@ -1752,7 +2022,7 @@ impl App {
         let Some(pending) = self.pending_delete.take() else {
             return;
         };
-        self.errors.clear();
+        self.clear_errors();
         self.restore_links();
         match pending.tab {
             Tab::Mods => self.delete_mods(&pending.items),
@@ -1781,7 +2051,8 @@ impl App {
             Err(e) => return self.fail(e),
         };
         for (name, why) in &report.kept {
-            self.fail(text::mod_not_deleted(name, why));
+            let name = self.mod_name(game::entry_id(name));
+            self.fail(text::mod_not_deleted(&name, why));
         }
         for e in &report.errors {
             self.fail(e);
@@ -1872,7 +2143,9 @@ impl App {
 
     fn try_refresh_deployed(&mut self) -> ndiv_mod_manager::Result<()> {
         self.deployed.clear();
+        self.by_hand.clear();
         self.deployed = self.session.deployed()?;
+        self.by_hand = self.session.mods_added_by_hand(&self.deployed);
         Ok(())
     }
 
@@ -1901,7 +2174,7 @@ impl App {
             });
             match added {
                 Ok(name) => self.note(text::added_pilot(&name)),
-                Err(e) => self.fail(e),
+                Err(e) => self.fail_add(path, e),
             }
             return self.refresh_pilots();
         }
@@ -1910,7 +2183,7 @@ impl App {
                 Ok(Some(found)) => return self.pending_packages.push(found),
                 // Refused below, like any folder that is no mod.
                 Ok(None) => {}
-                Err(e) => return self.fail(e),
+                Err(e) => return self.fail_add(path, e),
             }
         }
         match self.session.lock().and_then(|mut s| s.add_mod(path)) {
@@ -1920,7 +2193,7 @@ impl App {
                     self.fail(e);
                 }
             }
-            Err(e) => self.fail(e),
+            Err(e) => self.fail_add(path, e),
         }
         self.refresh();
     }
@@ -1931,31 +2204,28 @@ impl App {
             return;
         }
         let found = self.pending_packages.remove(0);
-        self.errors.clear();
+        // A model dropped with the folder may have moved the tab.
+        self.tab = Tab::Mods;
+        self.clear_errors();
         let added = self.session.lock().and_then(|mut s| s.add_mods(&found.new));
         let AddedMods { results, saved } = match added {
             Ok(added) => added,
             Err(e) => return self.fail(e),
         };
         let mut count = 0;
-        let mut failed = found.unreadable;
+        for (path, e) in found.unreadable {
+            self.fail_add(&path, e);
+        }
         for (path, result) in found.new.iter().zip(results) {
             match result {
                 Ok(_) => count += 1,
                 // Added since the folder was read, so there is nothing to say.
                 Err(ndiv_mod_manager::Error::AlreadyInStore { .. }) => {}
-                Err(e) => {
-                    log::error!("{}: {e}", path.display());
-                    let name = path.file_name().unwrap_or(path.as_os_str());
-                    failed.push(name.to_string_lossy().into_owned());
-                }
+                Err(e) => self.fail_add(path, e),
             }
         }
         let s = if count == 1 { "" } else { "s" };
         self.note(text::added_mods(count, s));
-        if !failed.is_empty() {
-            self.fail(text::could_not_add(failed.len(), &failed.join(", ")));
-        }
         if let Err(e) = saved {
             self.fail(e);
         }
@@ -1985,16 +2255,20 @@ impl App {
             Ok(report) => {
                 self.waiting.clear();
                 for n in &report.rolled_back {
-                    self.note(text::rolled_back(n));
+                    let n = self.entry_label(n).into_owned();
+                    self.note(text::rolled_back(&n));
                 }
                 for (name, why) in report.apply.refused.iter().chain(&report.apply.failed) {
+                    let name = self.mod_name(game::entry_id(name));
                     self.fail(format!("{name}: {why}"));
                 }
                 for name in &report.apply.source_missing {
-                    self.note(text::source_missing(game::entry_id(name)));
+                    let name = self.mod_name(game::entry_id(name)).into_owned();
+                    self.note(text::source_missing(&name));
                 }
                 for name in report.redeployed() {
-                    self.note(text::build_deployed(game::entry_id(name)));
+                    let name = self.mod_name(game::entry_id(name)).into_owned();
+                    self.note(text::build_deployed(&name));
                 }
                 self.refresh_deployed();
                 true
@@ -2063,9 +2337,13 @@ impl App {
                 self.note_once(e.to_string());
             }
         }
-        if !self.session.take_reloaded() {
-            return;
+        if self.session.take_reloaded() {
+            self.show_reloaded(ctx);
         }
+    }
+
+    /// Shows the settings, profiles and library as they are now.
+    fn show_reloaded(&mut self, ctx: &egui::Context) {
         // Installing fonts reads large files, so only a changed language does it.
         let lang = self.session.config.language.lang();
         if lang != text::lang() {
@@ -2091,7 +2369,8 @@ impl App {
         for r in ready {
             log::info!("watch: {} is ready", r.id);
             if !known.contains(&r.id) {
-                self.note(text::new_mod(&r.id));
+                let name = self.mod_name(&r.id).into_owned();
+                self.note(text::new_mod(&name));
             }
             if self.session.enabled().contains(&r.id) {
                 deploy_now = true;
@@ -2165,7 +2444,7 @@ impl App {
             Action::DefaultModsSource => self.set_mods_source(None),
             Action::SetPilots(names, on) => self.set_pilots(&names, on),
             Action::OpenLocation(path) => {
-                self.errors.clear();
+                self.clear_errors();
                 if !path.exists() {
                     self.fail(text::no_longer_there(&path.display().to_string()));
                 } else if let Err(e) = ndiv_mod_manager::reveal::reveal(&path) {
@@ -2346,7 +2625,7 @@ impl App {
                 self.toasts.clear();
                 self.refresh();
             }
-            Action::DismissErrors => self.errors.clear(),
+            Action::DismissErrors => self.clear_errors(),
             Action::ToggleScript(name) => self.toggle_script(&name),
             Action::ReallowScript(name) => self.ask_script(&name, false),
             Action::ConfirmScript => self.confirm_script(),
@@ -2355,7 +2634,29 @@ impl App {
             Action::CloseSettings => {
                 self.settings_open = false;
                 self.version_presses = 0;
+                // Else an error raised there would be lost unseen.
+                for problem in &mut self.errors {
+                    problem.in_settings = false;
+                }
             }
+            Action::AskExport => self.ask_export(),
+            Action::CancelExport => {
+                if let Some(ui::ExportJob::Running(running)) = &self.export {
+                    running.cancel();
+                }
+            }
+            Action::CloseExport => self.export = None,
+            Action::AskDeleteAll => self.ask_delete_all(),
+            Action::DeleteAll(level) => self.delete_all(level),
+            Action::CloseDeleteAll => self.delete_all = None,
+            Action::CloseManager => ctx.send_viewport_cmd(egui::ViewportCommand::Close),
+            Action::AskImport => self.ask_import(),
+            Action::StartImport => self.start_import(),
+            Action::CancelImport => match &self.import {
+                Some(ui::ImportJob::Running(running, _)) => running.cancel(),
+                _ => self.import = None,
+            },
+            Action::CloseImport => self.import = None,
             Action::PressVersion => {
                 if !self.session.config.mod_editor {
                     self.version_presses = (self.version_presses + 1).min(UNLOCK_PRESSES);
@@ -2507,6 +2808,15 @@ impl eframe::App for App {
 impl App {
     /// One frame of the window, which is all of `ui`: the end-to-end tests draw it with no window.
     fn frame(&mut self, ui: &mut egui::Ui) {
+        // Once everything is deleted, reading or showing anything would write it back.
+        if let Some(state) = self.delete_all.as_mut().filter(|d| d.erased()) {
+            let mut actions = Vec::new();
+            ui::delete_all_dialog(state, ui, &mut actions);
+            if actions.iter().any(|a| matches!(a, Action::CloseManager)) {
+                ui.ctx().send_viewport_cmd(egui::ViewportCommand::Close);
+            }
+            return;
+        }
         let dropped: Vec<PathBuf> = ui.input(|i| {
             i.raw
                 .dropped_files
@@ -2515,8 +2825,16 @@ impl App {
                 .filter(|p| !p.as_os_str().is_empty())
                 .collect()
         });
+        let before = self.errors.len();
         for p in dropped {
             self.add_dropped(&p);
+        }
+        // Several files can end on a tab other than the one with the error.
+        let new = &self.errors[before..];
+        if let Some(first) = new.first()
+            && !new.iter().any(|problem| self.shows(problem))
+        {
+            self.tab = first.tab;
         }
         while let Ok(event) = self.rx.try_recv() {
             match event {
@@ -2532,6 +2850,8 @@ impl App {
             self.refresh_scripts();
         }
         ui.request_repaint_after(WAIT_POLL);
+        self.follow_export(ui.ctx());
+        self.follow_import(ui.ctx());
 
         // Redo has to be checked first: egui ignores an extra Shift on Ctrl+Z.
         if self.editor_shortcuts_enabled(ui.ctx()) {
@@ -2611,6 +2931,10 @@ mod tests {
         app.session.enabled().iter().map(String::as_str).collect()
     }
 
+    fn messages(app: &App) -> Vec<&str> {
+        app.errors.iter().map(|p| p.message.as_str()).collect()
+    }
+
     #[test]
     fn a_good_file_is_added_at_the_games_path_and_listed() {
         let tmp = tempfile::tempdir().unwrap();
@@ -2642,7 +2966,7 @@ mod tests {
         write(&picked, b"not a picture");
         app.add_replacement("skin", "assets/a.png", &picked);
         let why = text::not_that_picture("png");
-        assert_eq!(app.errors, [text::sound_refused("mine.png", &why)]);
+        assert_eq!(messages(&app), [text::sound_refused("mine.png", &why)]);
         assert!(!app.session.paths.store.join("skin/assets").exists());
     }
 
@@ -2950,10 +3274,11 @@ mod tests {
         let package = package_folder(tmp.path());
         write(&package.join("mods/broken.zip"), b"not a zip");
         app.add_dropped(&package);
-        assert_eq!(app.pending_packages[0].unreadable, ["broken.zip"]);
+        assert_eq!(app.pending_packages[0].unreadable_names(), ["broken.zip"]);
         app.act(Action::ConfirmPackage, &egui::Context::default());
         assert_eq!(app.mods.len(), 3);
-        assert_eq!(app.errors, [text::could_not_add(1, "broken.zip")]);
+        let damaged = text::not_added("broken.zip", text::add_zip_damaged());
+        assert_eq!(messages(&app), [damaged]);
     }
 
     #[test]
@@ -2980,7 +3305,7 @@ mod tests {
         app.add_dropped(&empty);
         assert!(app.pending_packages.is_empty());
         assert_eq!(app.errors.len(), 1, "{:?}", app.errors);
-        assert!(app.errors[0].contains(text::no_mod_json_folder()));
+        assert!(app.errors[0].message.contains(text::no_mod_json_folder()));
     }
 
     #[test]
@@ -3010,7 +3335,7 @@ mod tests {
         open.locks.insert(target, Some("n".into()));
 
         assert!(!app.write_item(ItemWrite::Draft));
-        assert_eq!(app.errors, [text::save_item_first("Renamed")]);
+        assert_eq!(messages(&app), [text::save_item_first("Renamed")]);
         assert_eq!(std::fs::read(&gun).unwrap(), br#"{"name":"G"}"#);
 
         app.editor.forget(&item);
@@ -3048,7 +3373,7 @@ mod tests {
         app.editor.set_edit("b", edit.clone());
 
         assert!(!app.write_item(ItemWrite::Draft));
-        assert_eq!(app.errors, [text::needs_loop()]);
+        assert_eq!(messages(&app), [text::needs_loop()]);
         assert_eq!(std::fs::read(&manifest).unwrap(), saved);
         assert_eq!(app.editor.manifest_edit("b"), Some(&edit));
     }
@@ -3151,7 +3476,7 @@ mod tests {
         app.session.config.game_dir = Some(dir.join("new"));
         app.restore_links();
         assert_eq!(std::fs::read(&theirs).unwrap(), b"theirs");
-        assert_eq!(app.errors, [text::not_restored("el.po")]);
+        assert_eq!(messages(&app), [text::not_restored("el.po")]);
         assert_eq!(states(&app), (PilotState::Linked, FileState::InGame));
         assert_eq!(app.messages.last(), Some(&text::links_restored(1, 0)));
     }
@@ -3312,7 +3637,7 @@ mod tests {
         write_zip_version(&zip, "a", "1");
         app.refresh();
         app.set_mods(vec!["a".into()], true);
-        let said = text::build_deployed("a");
+        let said = text::build_deployed("Mod a");
 
         assert!(app.sync_now());
         assert!(!app.messages.contains(&said), "{:?}", app.messages);
@@ -3432,8 +3757,8 @@ mod tests {
         let marker = app.session.paths.store.join("a/marker");
         write(&marker, b"mine");
         drop_version(&mut app, "0.1.0");
-        let refused = text::err_already_stored("a".into(), "0.1.0".into());
-        assert_eq!(app.errors, [refused]);
+        let refused = text::not_added("a", &text::add_already_stored("0.1.0"));
+        assert_eq!(messages(&app), [refused]);
         assert_eq!(std::fs::read(&marker).unwrap(), b"mine");
         assert!(installed(&app, "a").is_empty());
         assert_eq!(
@@ -3704,7 +4029,7 @@ mod tests {
         std::fs::write(&cfg, &edited).unwrap();
         do_all(&mut app, [toggle("One")]);
         assert_eq!(read(&cfg), edited);
-        assert_eq!(app.errors, [text::override_changed()]);
+        assert_eq!(messages(&app), [text::override_changed()]);
         assert_eq!(app.scripts.bytes, edited.as_bytes());
 
         do_all(&mut app, [toggle("One"), toggle("One")]);
@@ -3716,7 +4041,7 @@ mod tests {
         app.refresh_scripts();
         do_all(&mut app, [Action::ConfirmScript]);
         assert_eq!(read(&cfg), edited);
-        assert_eq!(app.errors, [text::override_changed()]);
+        assert_eq!(messages(&app), [text::override_changed()]);
     }
 
     #[test]
@@ -3734,13 +4059,13 @@ mod tests {
             .unwrap();
         let running = app.session.game_running();
         do_all(&mut app, [Action::ConfirmScript]);
-        let confirmed = (read(&cfg), app.errors.clone());
+        let confirmed = (read(&cfg), messages(&app).join("\n"));
         do_all(&mut app, [toggle("One")]);
-        let toggled = (read(&cfg), app.errors.clone());
+        let toggled = (read(&cfg), messages(&app).join("\n"));
         game.kill().unwrap();
         game.wait().unwrap();
         assert!(running);
-        let refused = vec![text::running_no_script_change().to_owned()];
+        let refused = text::running_no_script_change().to_owned();
         assert_eq!(confirmed, (before.clone(), refused.clone()));
         assert_eq!(toggled, (before, refused));
     }

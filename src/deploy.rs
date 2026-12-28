@@ -247,6 +247,74 @@ impl SyncReport {
     }
 }
 
+/// What `withdraw` did.
+#[derive(Debug, Default)]
+pub struct Withdrawn {
+    pub removed: usize,
+    /// Something that is not ours is under a journalled name; it stays.
+    pub not_ours: Vec<PathBuf>,
+    /// What could not be removed. Its journal entry stays, so that a later run can finish.
+    pub left: Vec<(PathBuf, String)>,
+}
+
+/// Removes everything one journal records from each of `folders`. An entry is forgotten only once
+/// no folder still holds it. Unlike `Deployment::unlink`, a link that cannot be read is kept.
+pub fn withdraw(journal_path: &Path, folders: &[PathBuf]) -> Result<Withdrawn> {
+    let mut journal: Journal = config::load(journal_path)?;
+    for folder in folders {
+        journal = Deployment::new(folder, journal_path).load_journal()?;
+    }
+    let mut out = Withdrawn::default();
+    for (name, entry) in journal.entries.clone() {
+        let stuck = out.left.len();
+        if folders.is_empty() {
+            let why = text::delete_no_game_folder().to_string();
+            out.left.push((PathBuf::from(&name), why));
+        }
+        for folder in folders {
+            if let Ok(dst) = link::child(folder, &name) {
+                take_out(&entry, &dst, &mut out);
+            }
+        }
+        if out.left.len() == stuck {
+            journal.entries.remove(&name);
+            config::save(journal_path, &journal)?;
+        }
+    }
+    Ok(out)
+}
+
+fn take_out(entry: &JournalEntry, dst: &Path, out: &mut Withdrawn) {
+    let drive_there = dst.ancestors().last().is_some_and(Path::exists);
+    if !drive_there {
+        let why = text::delete_drive_away().to_string();
+        return out.left.push((dst.to_path_buf(), why));
+    }
+    match fs::symlink_metadata(dst) {
+        Ok(_) => {}
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return,
+        Err(e) => return out.left.push((dst.to_path_buf(), e.to_string())),
+    }
+    let Some(recorded) = &entry.identity else {
+        return out.not_ours.push(dst.to_path_buf());
+    };
+    let removed = match link::identity(entry.kind, dst) {
+        Ok(now) if &now == recorded => link::remove(entry.kind, recorded, dst),
+        Err(Error::Io { path, source }) if source.kind() != std::io::ErrorKind::NotFound => {
+            Err(Error::Io { path, source })
+        }
+        _ => Err(Error::NotOurs {
+            path: dst.to_path_buf(),
+        }),
+    };
+    match removed {
+        Ok(()) => out.removed += 1,
+        Err(Error::NotOurs { .. }) => out.not_ours.push(dst.to_path_buf()),
+        Err(Error::Io { source, .. }) => out.left.push((dst.to_path_buf(), source.to_string())),
+        Err(e) => out.left.push((dst.to_path_buf(), e.to_string())),
+    }
+}
+
 pub struct Deployment {
     pub mods_dir: PathBuf,
     pub journal_path: PathBuf,

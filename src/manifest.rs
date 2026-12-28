@@ -57,7 +57,7 @@ impl ModManifest {
             )));
         }
         let m: ModManifest =
-            serde_json::from_slice(bytes).map_err(|e| Error::Manifest(e.to_string()))?;
+            serde_json::from_slice(bytes).map_err(|e| Error::ManifestSyntax(e.to_string()))?;
         if !game::is_valid_id(&m.id) {
             return Err(Error::Manifest(text::bad_mod_id(&m.id)));
         }
@@ -108,7 +108,7 @@ mod tests {
 
         assert!(matches!(
             ModManifest::parse(br#"{"id":"a","name":"A""#),
-            Err(Error::Manifest(_))
+            Err(Error::ManifestSyntax(_))
         ));
 
         let deep = format!(
@@ -118,7 +118,7 @@ mod tests {
         );
         assert!(matches!(
             ModManifest::parse(deep.as_bytes()),
-            Err(Error::Manifest(_))
+            Err(Error::ManifestSyntax(_))
         ));
     }
 
@@ -134,7 +134,10 @@ mod tests {
             b"not json",
         ] {
             assert!(
-                matches!(ModManifest::parse(bad), Err(Error::Manifest(_))),
+                matches!(
+                    ModManifest::parse(bad),
+                    Err(Error::Manifest(_) | Error::ManifestSyntax(_))
+                ),
                 "{}",
                 String::from_utf8_lossy(bad)
             );
