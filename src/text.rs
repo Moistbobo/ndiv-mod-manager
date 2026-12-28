@@ -165,9 +165,9 @@ macro_rules! filled {
 
 fixed! {
     // The Multiplayer page.
-    tab_multiplayer: "Multiplayer", "联机", "連線遊玩", "マルチプレイ", "멀티플레이",
-        "Multijugador", "Мультиплеер", "Multijogador", "Πολλοί παίκτες",
-        "Mehrspieler", "Multijoueur", "Multijoueur", "Gra wieloosobowa", "Мережева гра";
+    tab_multiplayer: "Multiplayer (Experimental)", "联机（实验性）", "連線遊玩（實驗性）", "マルチプレイ（試験的）", "멀티플레이 (실험적)",
+        "Multijugador (experimental)", "Мультиплеер (β)", "Multijogador (experimental)", "Πολλοί παίκτες (πειρ.)",
+        "Mehrspieler (experimentell)", "Multijoueur (expérimental)", "Multijoueur (expérimental)", "Gra wieloosobowa (eksp.)", "Мережева гра (експ.)";
     mp_nothing: "Your enabled mods are all your own. You can join an unmodded host.", "已启用的模组都只影响你自己。可以加入未装模组的主机。", "已啟用的模組都只影響你自己。可以加入未裝模組的主機。", "有効なMODはすべて自分だけのものです。MODなしのホストに参加できます。", "켜진 모드는 모두 나에게만 적용됩니다. 모드가 없는 호스트에 참가할 수 있습니다.",
         "Los mods que tienes activos solo te afectan a ti. Puedes unirte a un anfitrión sin mods.", "Все включённые моды влияют только на вас. Можно подключаться к хосту без модов.", "Seus mods ativados afetam só você. Você pode entrar em um host sem mods.", "Τα ενεργά mod σας αφορούν μόνο εσάς. Μπορείτε να συνδεθείτε σε host χωρίς mod.",
         "Deine aktivierten Mods betreffen nur dich. Du kannst einem Host ohne Mods beitreten.", "Vos mods activés ne concernent que vous. Vous pouvez rejoindre un hôte sans mods.", "Vos mods activés ne concernent que vous. Vous pouvez rejoindre un hôte sans mods.", "Twoje włączone mody dotyczą tylko ciebie. Możesz dołączyć do hosta bez modów.", "Увімкнені моди стосуються лише вас. Можна приєднатися до хоста без модів.";
