@@ -242,3 +242,40 @@ fn a_script_is_turned_off_at_once_and_on_only_after_asking() {
         },
     );
 }
+
+#[test]
+fn a_renamed_song_is_named_once_after_the_game_folder_moves() {
+    journey(
+        module_path!(),
+        "a_renamed_song_is_named_once_after_the_game_folder_moves",
+        |gui| {
+            drop_new(gui, "Alva.glb", &glb());
+            gui.tick("Alva");
+            drop_new(gui, "anthem.wav", &silence());
+            assert!(gui.app.errors.is_empty(), "{:?}", gui.app.errors);
+
+            let library = gui.dir.join("user_dropbox");
+            std::fs::rename(library.join("anthem.wav"), library.join("march.wav")).unwrap();
+            let moved = gui.dir.join("moved");
+            write(&moved.join("NDIV.exe"), b"");
+            gui.app.session.config.game_dir = Some(moved.clone());
+            gui.app.session.lock().unwrap().save_config().unwrap();
+            gui.restart();
+
+            let gone = text::restore_gone("anthem.wav");
+            let waiting = text::restore_unreachable(0, 1);
+            let shown: Vec<&str> = gui.app.errors.iter().map(|p| p.message.as_str()).collect();
+            assert_eq!(shown, [gone.as_str()], "{}", gui.screen());
+            assert!(gui.sees_part(&gone), "{}", gui.screen());
+            assert!(!gui.sees_part(&waiting), "{}", gui.screen());
+            assert_eq!(names(&moved.join("custom_pilots"), "").len(), 1);
+            gui.shot("162-named-once");
+
+            gui.restart();
+            assert!(gui.app.errors.is_empty(), "{:?}", gui.app.errors);
+            assert!(!gui.sees_part(&gone), "{}", gui.screen());
+            assert!(!gui.sees_part(&waiting), "{}", gui.screen());
+            gui.shot("162-second-start");
+        },
+    );
+}

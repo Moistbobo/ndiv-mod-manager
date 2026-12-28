@@ -615,6 +615,27 @@ impl Deployment {
         Ok((there.len(), away.len()))
     }
 
+    /// Drops the entries with nothing in the folder whose source was renamed or deleted, and
+    /// returns their names. A source whose own folder cannot be reached is kept.
+    pub fn forget_gone(&self) -> Result<Vec<String>> {
+        let mut journal = self.load_journal()?;
+        let gone: Vec<String> = journal
+            .entries
+            .iter()
+            .filter(|(name, e)| {
+                !self.holds(name)
+                    && matches!(e.src.try_exists(), Ok(false))
+                    && e.src.parent().is_some_and(Path::is_dir)
+            })
+            .map(|(name, _)| name.clone())
+            .collect();
+        if !gone.is_empty() {
+            journal.entries.retain(|name, _| !gone.contains(name));
+            self.save(&journal)?;
+        }
+        Ok(gone)
+    }
+
     fn holds(&self, name: &str) -> bool {
         fs::symlink_metadata(self.mods_dir.join(name)).is_ok()
     }
