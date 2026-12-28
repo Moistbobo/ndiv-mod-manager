@@ -2,9 +2,11 @@
 
 use std::alloc::{GlobalAlloc, Layout, System};
 use std::fs;
+use std::io::Write;
 use std::sync::atomic::{AtomicUsize, Ordering::SeqCst};
 
 use ndiv_mod_manager::dropbox::Dropbox;
+use ndiv_mod_manager::store::read_manifest;
 
 struct Counting;
 
@@ -28,6 +30,11 @@ unsafe impl GlobalAlloc for Counting {
 static ALLOCATOR: Counting = Counting;
 
 #[test]
+fn large_inputs_are_not_held_in_memory() {
+    adding_a_large_file_again_compares_it_without_holding_it();
+    a_zip_with_too_many_entries_is_refused_before_its_list_is_read();
+}
+
 fn adding_a_large_file_again_compares_it_without_holding_it() {
     const SIZE: u64 = 64 * 1024 * 1024;
     let t = tempfile::tempdir().unwrap();
@@ -45,4 +52,25 @@ fn adding_a_large_file_again_compares_it_without_holding_it() {
     assert!(dropbox.add(&dropped).unwrap().existed);
     let used = PEAK.load(SeqCst) - before;
     assert!(used < 16 * 1024 * 1024, "{used} bytes");
+}
+
+fn a_zip_with_too_many_entries_is_refused_before_its_list_is_read() {
+    let t = tempfile::tempdir().unwrap();
+    let path = t.path().join("many.zip");
+    let mut zip = zip::ZipWriter::new(fs::File::create(&path).unwrap());
+    let options = zip::write::SimpleFileOptions::default();
+    zip.start_file("mod.json", options).unwrap();
+    zip.write_all(br#"{"id":"many","name":"Many","version":"1"}"#)
+        .unwrap();
+    for i in 0..100_000 {
+        zip.start_file(format!("{i}"), options).unwrap();
+    }
+    zip.finish().unwrap();
+
+    let before = HELD.load(SeqCst);
+    PEAK.store(before, SeqCst);
+    let error = read_manifest(&path).unwrap_err().to_string();
+    let used = PEAK.load(SeqCst) - before;
+    assert!(error.contains("more than 10000 entries"), "{error}");
+    assert!(used < 8 * 1024 * 1024, "{used} bytes");
 }
