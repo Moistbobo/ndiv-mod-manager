@@ -4,7 +4,7 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use crate::error::{Error, Result};
+use crate::error::{Error, Result, short_name};
 use crate::manifest::ModManifest;
 use crate::store::{self, Store};
 
@@ -21,8 +21,8 @@ pub struct Package {
     pub new: Vec<PathBuf>,
     /// How many of its mods are there already.
     pub installed: usize,
-    /// Entry names that look like mods but cannot be read.
-    pub unreadable: Vec<String>,
+    /// Entries that look like mods but cannot be read, and why.
+    pub unreadable: Vec<(PathBuf, Error)>,
     pub has_scripts: bool,
 }
 
@@ -56,14 +56,22 @@ pub fn read(store: &Store, dir: &Path) -> Result<Option<Package>> {
             Err(Error::NotAMod { .. }) => {}
             Err(e) => {
                 log::warn!("package: {}: {e}", path.display());
-                let name = path.file_name().unwrap_or(path.as_os_str());
-                package.unreadable.push(name.to_string_lossy().into_owned());
+                package.unreadable.push((path, e));
             }
         }
     }
     let holds_a_mod =
         !package.new.is_empty() || package.installed > 0 || !package.unreadable.is_empty();
     Ok(holds_a_mod.then_some(package))
+}
+
+impl Package {
+    pub fn unreadable_names(&self) -> Vec<String> {
+        self.unreadable
+            .iter()
+            .map(|(path, _)| short_name(path).into_owned())
+            .collect()
+    }
 }
 
 /// The direct entries of `dir`, by path.
@@ -123,7 +131,7 @@ mod tests {
         let found = read(&store, &dir).unwrap().unwrap();
         assert_eq!(found.new, [dir.join("entry"), dir.join("mods/grown")]);
         assert_eq!(found.installed, 2);
-        assert_eq!(found.unreadable, ["bad", "broken.zip"]);
+        assert_eq!(found.unreadable_names(), ["bad", "broken.zip"]);
         assert!(!found.has_scripts);
     }
 

@@ -132,7 +132,7 @@ fn add_package(locked: &mut Locked, found: Package, warnings: &mut Vec<String>) 
     let mut added = Vec::new();
     let mut installed = found.installed;
     let mut errors: Vec<String> = found
-        .unreadable
+        .unreadable_names()
         .iter()
         .map(|name| format!("could not read {name}"))
         .collect();

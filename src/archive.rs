@@ -27,14 +27,22 @@ pub(crate) fn open(path: &Path) -> Result<zip::ZipArchive<fs::File>> {
 }
 
 pub(crate) fn open_reader<R: Read + Seek>(reader: R, path: &Path) -> Result<zip::ZipArchive<R>> {
+    open_reader_within(reader, path, MAX_ENTRIES)
+}
+
+pub(crate) fn open_reader_within<R: Read + Seek>(
+    reader: R,
+    path: &Path,
+    max_entries: usize,
+) -> Result<zip::ZipArchive<R>> {
     let zip = zip::ZipArchive::new(reader).map_err(|source| Error::Zip {
         path: path.to_path_buf(),
         source,
     })?;
-    if zip.len() > MAX_ENTRIES {
+    if zip.len() > max_entries {
         return Err(Error::ZipLimit {
             path: path.to_path_buf(),
-            reason: text::zip_too_many_entries(MAX_ENTRIES),
+            reason: text::zip_too_many_entries(max_entries),
         });
     }
     Ok(zip)

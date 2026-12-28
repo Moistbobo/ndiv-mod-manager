@@ -93,6 +93,8 @@ pub struct Gui {
     pub pointer: Pos2,
     /// What was last put on the clipboard.
     pub copied: String,
+    /// Whether the window has asked to be closed.
+    pub closed: bool,
     /// The size of the window that is drawn.
     pub size: egui::Vec2,
     camera: Option<Camera>,
@@ -117,6 +119,7 @@ impl Gui {
             seen: Vec::new(),
             pointer: Pos2::ZERO,
             copied: String::new(),
+            closed: false,
             size: SCREEN,
             camera: Camera::from_env(),
         };
@@ -153,6 +156,10 @@ impl Gui {
             camera.follow(&output);
         }
         output.textures_delta.clear();
+        let asked = output.viewport_output.values().flat_map(|v| &v.commands);
+        self.closed |= asked
+            .into_iter()
+            .any(|c| *c == egui::ViewportCommand::Close);
         for command in &output.platform_output.commands {
             if let egui::OutputCommand::CopyText(text) = command {
                 self.copied.clone_from(text);
@@ -310,16 +317,24 @@ impl Gui {
         }
     }
 
+    /// The leftmost of several: the list's row rather than the side pane's, which names mods too.
+    #[track_caller]
+    fn leftmost(&self, text: &str) -> Rect {
+        let found = self.all(text).into_iter();
+        let at = found.min_by(|a, b| a.left().total_cmp(&b.left()));
+        at.unwrap_or_else(|| panic!("{text:?} is not on screen:\n{}", self.screen()))
+    }
+
     #[track_caller]
     pub fn right_click(&mut self, text: &str) {
-        let at = self.at(text).center();
+        let at = self.leftmost(text).center();
         self.press(at, PointerButton::Secondary, Modifiers::NONE);
     }
 
     /// The checkbox of the list row that shows `name`.
     #[track_caller]
     pub fn tick(&mut self, name: &str) {
-        let at = self.at(name);
+        let at = self.leftmost(name);
         self.click_at(Pos2::new(at.left() - 16.0, at.center().y));
     }
 
@@ -349,7 +364,13 @@ impl Gui {
 
     /// Drags a file from Explorer onto the window.
     pub fn drop_file(&mut self, path: &Path) {
-        self.frame(Vec::new(), vec![path.to_owned()]);
+        self.drop_files(&[path]);
+    }
+
+    /// Drags several at once.
+    pub fn drop_files(&mut self, paths: &[&Path]) {
+        let paths = paths.iter().map(|p| p.to_path_buf()).collect();
+        self.frame(Vec::new(), paths);
         self.settle();
     }
 
