@@ -42,6 +42,14 @@ fn ticked_mods_are_linked_at_launch_and_unlinked_once_unticked() {
             );
             assert!(gui.sees_part(text::game_started()), "{}", gui.screen());
             assert!(gui.app.errors.is_empty(), "{:?}", gui.app.errors);
+            gui.shot("launched");
+            for id in ["alpha", "bravo", "delta", "echo"] {
+                assert!(
+                    !gui.sees_part(&text::build_deployed(id)),
+                    "{}",
+                    gui.screen()
+                );
+            }
 
             gui.restart();
             assert_eq!(gui.app.session.enabled().len(), 4, "the ticks are saved");

@@ -225,6 +225,26 @@ impl SyncReport {
             })
             .collect()
     }
+
+    /// Entry names whose link this sync replaced with a new one.
+    pub fn redeployed(&self) -> Vec<&str> {
+        let removed: BTreeSet<&str> = self
+            .planned
+            .iter()
+            .filter_map(|a| match a {
+                Action::Remove { name } => Some(game::entry_id(name)),
+                _ => None,
+            })
+            .collect();
+        let not_done = |name: &str| {
+            let mut problems = self.apply.refused.iter().chain(&self.apply.failed);
+            problems.any(|(n, _)| n == name)
+        };
+        self.created()
+            .into_iter()
+            .filter(|name| removed.contains(game::entry_id(name)) && !not_done(name))
+            .collect()
+    }
 }
 
 pub struct Deployment {
