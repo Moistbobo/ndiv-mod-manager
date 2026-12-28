@@ -14,6 +14,7 @@ use ndiv_mod_manager::config::{AppPaths, Config};
 use ndiv_mod_manager::conflict::{self, Conflict};
 use ndiv_mod_manager::dropbox::{self, AddOutcome, FileKind, UserFile};
 use ndiv_mod_manager::equipment::{self, Backup, ItemRef, ModelSlot};
+use ndiv_mod_manager::error::Error;
 use ndiv_mod_manager::export::Source as ExportSource;
 use ndiv_mod_manager::game::MusicPlace;
 use ndiv_mod_manager::limits::Limits;
@@ -25,6 +26,7 @@ use ndiv_mod_manager::package::{self, Package};
 use ndiv_mod_manager::pilots::Pilot;
 use ndiv_mod_manager::profiles::Profiles;
 use ndiv_mod_manager::reference::Reference;
+use ndiv_mod_manager::removal::{self, Level};
 use ndiv_mod_manager::replacement;
 use ndiv_mod_manager::requires::{self, Refusal};
 use ndiv_mod_manager::session::{AddedMod, AddedMods, Restore, ScriptStatus, Session};
@@ -275,6 +277,8 @@ struct App {
     settings_open: bool,
     /// The export that is running, or whose result is on screen.
     export: Option<ui::ExportJob>,
+    /// Set while the delete all data dialog is open.
+    delete_all: Option<ui::DeleteDialog>,
     /// Presses on the version text since the settings were opened. At `UNLOCK_PRESSES` the dialog
     /// that enables the Mod Editor is open.
     version_presses: u8,
@@ -354,8 +358,13 @@ impl App {
             limits: None,
             settings_open: false,
             export: None,
+            delete_all: None,
             version_presses: 0,
+            #[cfg(not(test))]
             agent_access: Access::default(),
+            // No test may reach the player's own permission.
+            #[cfg(test)]
+            agent_access: Access::at(r"Software\NDIVModManagerTest\unset"),
             scripts: Scripts::default(),
             pending_script: None,
             deployed: Vec::new(),
@@ -1084,6 +1093,51 @@ impl App {
             && !self.settings_open
             && !self.conflicts_open
             && self.export.is_none()
+            && self.delete_all.is_none()
+    }
+
+    fn ask_delete_all(&mut self) {
+        self.settings_open = false;
+        self.version_presses = 0;
+        if removal::game_running(&self.session) {
+            return self.fail(Error::GameRunning(text::delete_close_game()));
+        }
+        match removal::preview(&self.session) {
+            Ok(preview) => self.delete_all = Some(ui::DeleteDialog::ask(preview)),
+            Err(e) => self.fail(e),
+        }
+    }
+
+    /// Removes the manager from the game, and with `Level::Everything` deletes its data.
+    fn delete_all(&mut self, level: Level) {
+        // Neither may hold a folder or file that is to go.
+        self.watcher = None;
+        self.player.stop();
+        let done = self
+            .session
+            .lock()
+            .and_then(|mut session| session.delete_all(level, &self.agent_access));
+        match done {
+            Ok(report) => {
+                self.waiting.clear();
+                self.pending_music.clear();
+                let dialog = ui::DeleteDialog::Done { level, report };
+                let erased = dialog.erased();
+                self.delete_all = Some(dialog);
+                if erased {
+                    return;
+                }
+            }
+            Err(e) => {
+                self.delete_all = None;
+                self.fail(e);
+            }
+        }
+        self.refresh();
+        self.refresh_deployed();
+        self.refresh_pilots();
+        self.refresh_user_files();
+        self.restart_watch();
     }
 
     fn ask_export(&mut self) {
@@ -2415,6 +2469,10 @@ impl App {
                 }
             }
             Action::CloseExport => self.export = None,
+            Action::AskDeleteAll => self.ask_delete_all(),
+            Action::DeleteAll(level) => self.delete_all(level),
+            Action::CloseDeleteAll => self.delete_all = None,
+            Action::CloseManager => ctx.send_viewport_cmd(egui::ViewportCommand::Close),
             Action::PressVersion => {
                 if !self.session.config.mod_editor {
                     self.version_presses = (self.version_presses + 1).min(UNLOCK_PRESSES);
@@ -2566,6 +2624,15 @@ impl eframe::App for App {
 impl App {
     /// One frame of the window, which is all of `ui`: the end-to-end tests draw it with no window.
     fn frame(&mut self, ui: &mut egui::Ui) {
+        // Once everything is deleted, reading or showing anything would write it back.
+        if let Some(state) = self.delete_all.as_mut().filter(|d| d.erased()) {
+            let mut actions = Vec::new();
+            ui::delete_all_dialog(state, ui, &mut actions);
+            if actions.iter().any(|a| matches!(a, Action::CloseManager)) {
+                ui.ctx().send_viewport_cmd(egui::ViewportCommand::Close);
+            }
+            return;
+        }
         let dropped: Vec<PathBuf> = ui.input(|i| {
             i.raw
                 .dropped_files

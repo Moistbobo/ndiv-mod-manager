@@ -387,6 +387,23 @@ Only files the manager recognizes are exported. Anything else in your folders is
 export ends. Pilots added from the game's own menu live in the game folder and are not included.
 There is no import yet.
 
+## Remove the manager
+
+In the settings, **Delete all data…** offers two levels. The game must be closed.
+
+- **Remove from the game** takes out every link and copy the manager made in `mods`,
+  `custom_pilots`, `user-dropbox` and `decals`, and unticks the mods of the active profile. The
+  library, profiles and settings stay.
+- **Also delete the library and settings** then deletes the `store`, `custom_pilots`,
+  `user_dropbox` and `edit_backups` folders beside the manager, its settings, journals and log, and
+  the permission for `ndivmm-cli`. It is permanent, and you type `DELETE` first.
+
+Your own files in the game, the game's saves and the manager's `.exe` stay. So does any mods, pilots
+or user files folder you chose yourself, and a data folder that is also a folder of the game, as
+`custom_pilots` is when the manager sits beside `NDIV.exe`. Marks the manager made in
+`override.cfg` to switch scripts off stay too. If something is in use, the dialog names it, and
+**Try again** picks up where it stopped.
+
 ## Deleting
 
 **Delete** is permanent. Nothing goes to the Recycle Bin.
@@ -623,6 +640,7 @@ the last release as notes, if that version has no release yet.
 | `pilot_style.rs` | The flying and fighting values of a custom pilot or a pilot class |
 | `dropbox.rs` | Translations and music in the game's `user-dropbox` folder |
 | `export.rs` | Writing all of the player's data into one zip |
+| `removal.rs` | Taking the manager out of the game, and deleting its data |
 | `equipment.rs` | Reading and saving the files the Mod Editor edits, servo strain among them |
 | `limits.rs` | Reading ranges and defaults from the modding kit |
 | `reference.rs` | Reading the modding kit's `mod_reference.json` |

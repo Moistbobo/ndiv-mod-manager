@@ -2,6 +2,7 @@
 //! user does comes back as an `Action` for `App::act` to carry out.
 
 mod conflicts;
+mod delete;
 mod dropbox;
 mod editor;
 mod export;
@@ -40,9 +41,12 @@ use ndiv_mod_manager::game;
 use ndiv_mod_manager::game::MusicPlace;
 use ndiv_mod_manager::link::LinkKind;
 use ndiv_mod_manager::pilots::PilotState;
+use ndiv_mod_manager::removal::Level;
 use ndiv_mod_manager::text;
 
 use crate::{App, Breaks, ProfileDialog, Tab, UNLOCK_PRESSES};
+pub use delete::DeleteDialog;
+pub(crate) use delete::dialog as delete_all_dialog;
 pub use editor::EditorPane;
 pub(crate) use editor::Turn;
 pub use export::{ExportJob, Running as RunningExport};
@@ -190,6 +194,12 @@ pub enum Action {
     AskExport,
     CancelExport,
     CloseExport,
+    /// Opens the dialog that removes the manager from the game or deletes its data.
+    AskDeleteAll,
+    DeleteAll(Level),
+    CloseDeleteAll,
+    /// Closes the window once all of the manager's data is gone.
+    CloseManager,
     /// A press on the version text in the settings, which counts towards the Mod Editor.
     PressVersion,
     /// The answers to the dialog that enables the Mod Editor.
@@ -224,6 +234,12 @@ pub fn draw(app: &mut App, root: &mut egui::Ui) -> Vec<Action> {
     }
     if app.pending_delete.is_some() {
         delete_dialog(app, root, &mut actions);
+    }
+    // An export started from the dialog is shown in its place.
+    if app.export.is_none()
+        && let Some(state) = &mut app.delete_all
+    {
+        delete_all_dialog(state, root, &mut actions);
     }
     package_dialog(app, root, &mut actions);
     if let Some(confirm) = app.pending_confirm {
@@ -707,7 +723,8 @@ fn settings(app: &App, root: &egui::Ui, actions: &mut Vec<Action>) {
                     });
                     ui.add_space(10.0);
 
-                    ui.horizontal(|ui| {
+                    // Wraps, as the labels are long in some languages.
+                    ui.horizontal_wrapped(|ui| {
                         caps_label(ui, text::your_data());
                         if ui
                             .button(text::export_all())
@@ -715,6 +732,10 @@ fn settings(app: &App, root: &egui::Ui, actions: &mut Vec<Action>) {
                             .clicked()
                         {
                             actions.push(Action::AskExport);
+                        }
+                        let delete_all = RichText::new(text::delete_all_button()).color(pal.danger);
+                        if ui.button(delete_all).clicked() {
+                            actions.push(Action::AskDeleteAll);
                         }
                     });
                     ui.add_space(4.0);
