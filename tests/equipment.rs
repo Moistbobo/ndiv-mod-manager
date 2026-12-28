@@ -425,6 +425,49 @@ fn a_readme_that_leaves_something_out_gives_no_limits() {
 }
 
 #[test]
+fn an_oversized_readme_or_sound_list_gives_no_limits() {
+    let t = tempfile::tempdir().unwrap();
+    let path = t.path().join("README.txt");
+    let grow = |path: &Path| {
+        let file = fs::File::options().write(true).open(path).unwrap();
+        file.set_len(MAX_REFERENCE_BYTES + 1).unwrap();
+    };
+    fs::write(&path, readme()).unwrap();
+    assert!(Limits::load(&path).is_some());
+    grow(&path);
+    assert_eq!(Limits::load(&path), None);
+
+    fs::write(&path, readme_077()).unwrap();
+    let list = t.path().join("reference/gun_sounds.txt");
+    fs::create_dir_all(list.parent().unwrap()).unwrap();
+    fs::write(&list, "GUN SOUNDS\n").unwrap();
+    grow(&list);
+    assert_eq!(Limits::load(&path), None);
+}
+
+#[test]
+fn a_backup_too_large_to_be_an_item_file_is_ignored() {
+    let f = fixture();
+    let (m, item) = f.get("foldermod");
+    let current = equipment::read(&m, &item.rel).unwrap();
+    let edited = [&current[..], b" "].concat();
+    f.backups
+        .save(&m, &item, &current, &edited, &none())
+        .unwrap();
+    assert!(matches!(
+        f.backups.state(&item, &edited),
+        Backup::Edited { .. }
+    ));
+    let original = f
+        .tmp
+        .path()
+        .join(format!("backups/foldermod/{}.orig", item.rel));
+    let file = fs::File::options().write(true).open(original).unwrap();
+    file.set_len(2 * 1024 * 1024).unwrap();
+    assert_eq!(f.backups.state(&item, &edited), Backup::Untouched);
+}
+
+#[test]
 fn defaults_depend_on_the_hands_and_the_kits_limits_apply() {
     let limits = Limits::parse(&readme(), None).unwrap();
     let limits = Some(&limits);

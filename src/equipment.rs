@@ -1377,8 +1377,9 @@ impl Backups {
         let Ok(saved) = self.path(item, "saved") else {
             return Backup::Untouched;
         };
-        let original = fs::read(original);
-        let saved = fs::read(saved);
+        // An import brings backups from outside, so one may be of any size.
+        let original = bounded::read_file(&original, MAX_ITEM_BYTES);
+        let saved = bounded::read_file(&saved, MAX_ITEM_BYTES);
         match (original, saved) {
             (Ok(original), Ok(saved)) if current == saved && current != original => {
                 Backup::Edited { original }
@@ -1417,7 +1418,7 @@ impl Backups {
         let originals: Vec<Vec<u8>> = items(m)?
             .iter()
             .filter_map(|i| self.path(i, "orig").ok())
-            .filter_map(|p| fs::read(p).ok())
+            .filter_map(|p| bounded::read_file(&p, MAX_ITEM_BYTES).ok())
             .collect();
         apply(m, &changes(m, item, new, sounds, &originals)?, &item.rel)?;
         self.keep(item, "saved", new)
