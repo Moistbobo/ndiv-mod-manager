@@ -1,4 +1,5 @@
-#![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+// The test build keeps its console, so that the programs it starts open no window of their own.
+#![cfg_attr(not(any(debug_assertions, test)), windows_subsystem = "windows")]
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};

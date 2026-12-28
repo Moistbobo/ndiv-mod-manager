@@ -111,6 +111,9 @@ fn nothing_is_switched_while_the_game_runs() {
         |gui| {
             drop_new(gui, "Alva.glb", &glb());
             let game = gui.run_game();
+            // Puts off the poll, so the window still offers Launch when it is clicked below, however
+            // long a busy computer takes to get there.
+            gui.app.last_poll = std::time::Instant::now() + std::time::Duration::from_secs(3600);
             gui.tick("Alva");
             assert!(pilots_in_game(gui).is_empty(), "{}", gui.screen());
             assert_eq!(gui.app.errors.len(), 1, "{:?}", gui.app.errors);
@@ -120,7 +123,8 @@ fn nothing_is_switched_while_the_game_runs() {
             gui.click(text::launch());
             assert!(gui.linked_mods().is_empty(), "{:?}", gui.app.errors);
             drop(game);
-            gui.click(text::launch());
+            gui.click(text::refresh());
+            gui.launch();
             assert_eq!(gui.linked_mods(), ["alpha"], "{:?}", gui.app.errors);
         },
     );

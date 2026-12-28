@@ -18,6 +18,11 @@ pub enum ExportJob {
     Done(Report),
 }
 
+/// While set, a job stops midway, in the user files, until it is cancelled. A journey that cancels
+/// one could otherwise find it already ended.
+#[cfg(test)]
+pub static HOLD_MIDWAY: AtomicBool = AtomicBool::new(false);
+
 #[derive(Default)]
 struct Shared {
     cancel: AtomicBool,
@@ -45,6 +50,14 @@ impl<T: Send + 'static> Running<T> {
                     .progress
                     .lock()
                     .unwrap_or_else(PoisonError::into_inner) = Some((section, done, total));
+                #[cfg(test)]
+                while HOLD_MIDWAY.load(Ordering::Relaxed)
+                    && section == Section::UserFiles
+                    && done >= total / 2
+                    && !worker.cancel.load(Ordering::Relaxed)
+                {
+                    std::thread::sleep(std::time::Duration::from_millis(1));
+                }
                 !worker.cancel.load(Ordering::Relaxed)
             })
         });

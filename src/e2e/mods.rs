@@ -36,7 +36,7 @@ fn ticked_mods_are_linked_at_launch_and_unlinked_once_unticked() {
                 "nothing is linked before Launch"
             );
 
-            gui.click(text::launch());
+            gui.launch();
             assert_eq!(
                 gui.linked_mods(),
                 ["alpha", "bravo", "delta", "echo"],
@@ -68,7 +68,7 @@ fn ticked_mods_are_linked_at_launch_and_unlinked_once_unticked() {
             gui.click(text::select_all());
             gui.click(text::disable());
             assert!(gui.app.session.enabled().is_empty());
-            gui.click(text::launch());
+            gui.launch();
             assert!(gui.linked_mods().is_empty(), "{}", gui.screen());
         },
     );
@@ -218,7 +218,7 @@ fn a_tick_while_the_game_runs_says_when_it_applies() {
         "a_tick_while_the_game_runs_says_when_it_applies",
         |gui| {
             gui.tick("Alpha Base");
-            gui.click(text::launch());
+            gui.launch();
             let game = gui.run_game();
             gui.click(text::refresh());
             let at_launch = text::running_apply_at_launch();
@@ -242,7 +242,7 @@ fn a_tick_while_the_game_runs_says_when_it_applies() {
             drop(game);
             gui.click(text::refresh());
             assert!(!gui.sees(at_launch), "{}", gui.screen());
-            gui.click(text::launch());
+            gui.launch();
             assert_eq!(gui.linked_mods(), ["alpha", "delta"], "{}", gui.screen());
         },
     );
