@@ -687,8 +687,8 @@ mod tests {
         let folder = dir.file_name().unwrap().to_str().unwrap();
         for name in wanted.iter().filter(|n| n.ends_with(".json")) {
             let text = String::from_utf8(read(&dest, name)).unwrap();
-            for secret in [folder, "script_hashes", "game_dir", "_source"] {
-                assert!(!text.contains(secret), "{name} holds {secret}: {text}");
+            for needle in [folder, "script_hashes", "game_dir", "_source"] {
+                assert!(!text.contains(needle), "{name} holds {needle}: {text}");
             }
         }
         let settings: serde_json::Value =
