@@ -2,13 +2,14 @@
 //! list it opens, to use another or delete one.
 
 use eframe::egui::{
-    self, Align2, FontId, Popup, Rect, RectAlign, Response, Sense, Shape, Stroke, WidgetInfo,
+    self, FontId, Popup, Rect, RectAlign, Response, Sense, Shape, Stroke, WidgetInfo,
     accesskit::Role, pos2, text::LayoutJob, text::TextWrapping, vec2,
 };
 use ndiv_mod_manager::store::StoreMod;
 use ndiv_mod_manager::text;
 
 use super::theme::Palette;
+use super::widgets::paint_cross;
 use super::{Action, ROW_H};
 
 const BUTTON_H: f32 = 20.0;
@@ -143,13 +144,7 @@ fn line(ui: &mut egui::Ui, v: &StoreMod, in_use: bool, version_w: f32, actions: 
     if delete.hovered() || delete.has_focus() {
         p.rect_filled(rect.with_min_x(split), 3.0, pal.danger.gamma_multiply(0.2));
     }
-    p.text(
-        pos2(split + DELETE_W / 2.0, rect.center().y),
-        Align2::CENTER_CENTER,
-        "✕",
-        FontId::proportional(12.0),
-        pal.danger,
-    );
+    paint_cross(p, pos2(split + DELETE_W / 2.0, rect.center().y), pal.danger);
 
     if pick.clicked() {
         actions.push(Action::UseVersion(mf.id.clone(), mf.version.clone()));
@@ -195,13 +190,17 @@ mod tests {
             Self { app, ctx }
         }
 
-        /// One frame: what was asked for, the texts painted, and the names of the controls.
-        fn frame(&mut self, events: Vec<Event>) -> (Vec<Action>, Vec<(String, Pos2)>, Vec<String>) {
-            let input = RawInput {
+        fn input(events: Vec<Event>) -> RawInput {
+            RawInput {
                 screen_rect: Some(Rect::from_min_size(Pos2::ZERO, vec2(1200.0, 800.0))),
                 events,
                 ..Default::default()
-            };
+            }
+        }
+
+        /// One frame: what was asked for, the texts painted, and the names of the controls.
+        fn frame(&mut self, events: Vec<Event>) -> (Vec<Action>, Vec<(String, Pos2)>, Vec<String>) {
+            let input = Self::input(events);
             let mut actions = Vec::new();
             let mut output = self
                 .ctx
@@ -227,6 +226,20 @@ mod tests {
             let found = texts.iter().rev().find(|(t, _)| t == text);
             let at = found.unwrap_or_else(|| panic!("{text} in {texts:?}")).1;
             self.click_at(at)
+        }
+
+        /// Clicks the middle of the control a screen reader calls `name`.
+        fn click_named(&mut self, name: &str) -> Vec<Action> {
+            let mut output = self.ctx.run_ui(Self::input(Vec::new()), |ui| {
+                mod_list(&mut self.app, ui, &mut Vec::new())
+            });
+            output.textures_delta.clear();
+            let nodes = output.platform_output.accesskit_update.unwrap().nodes;
+            let found = nodes.iter().find(|(_, n)| n.label() == Some(name));
+            let at = found.and_then(|(_, n)| n.bounds()).expect(name);
+            let x = (at.x0 + at.x1) / 2.0;
+            let y = (at.y0 + at.y1) / 2.0;
+            self.click_at(pos2(x as f32, y as f32))
         }
 
         fn click_at(&mut self, pos: Pos2) -> Vec<Action> {
@@ -272,7 +285,7 @@ mod tests {
         assert!(!texts.iter().any(|(t, _)| t == "0.1.0"), "the list closes");
 
         screen.click("0.2.0");
-        let actions = screen.click("✕");
+        let actions = screen.click_named(&text::delete_version("0.1.0"));
         let lower = tmp.path().join("store").join("a1");
         assert!(
             matches!(&actions[..], [Action::AskDeleteVersion(id, p)] if id == "a" && *p == lower),

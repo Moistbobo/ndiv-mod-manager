@@ -306,7 +306,13 @@ fn deleting_and_details() {
         if gui.sees(text::conflicts_details()) {
             gui.click(text::conflicts_details());
             gui.shot("80_conflict_details");
-            gui.click_topmost("✕");
+            gui.send(eframe::egui::Event::Key {
+                key: eframe::egui::Key::Escape,
+                physical_key: None,
+                pressed: true,
+                repeat: false,
+                modifiers: eframe::egui::Modifiers::NONE,
+            });
         }
         gui.right_click("Alpha Base");
         gui.click_topmost(text::delete());

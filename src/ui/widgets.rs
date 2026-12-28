@@ -1,6 +1,9 @@
 //! Small painted pieces shared by the panels.
 
-use eframe::egui::{self, Align2, Color32, FontId, Rect, Response, RichText, Sense, Stroke, vec2};
+use eframe::egui::{
+    self, Align2, Color32, FontId, Rect, Response, RichText, Sense, Stroke, WidgetInfo,
+    accesskit::Role, vec2,
+};
 
 use super::theme::Palette;
 
@@ -202,9 +205,56 @@ pub fn gear_button(ui: &mut egui::Ui) -> Response {
     resp
 }
 
+/// A cross of two lines centred on `center`.
+pub fn paint_cross(painter: &egui::Painter, center: egui::Pos2, color: Color32) {
+    for arm in [vec2(4.5, 4.5), vec2(4.5, -4.5)] {
+        painter.line_segment([center - arm, center + arm], Stroke::new(1.6, color));
+    }
+}
+
+/// A square button with a painted cross. `name` is its tooltip and what a screen reader says.
+pub fn cross_button(ui: &mut egui::Ui, side: f32, name: &str) -> Response {
+    let resp = ui.add(
+        egui::Button::new("")
+            .small()
+            .min_size(egui::Vec2::splat(side)),
+    );
+    resp.widget_info(|| WidgetInfo::labeled(Role::Button, ui.is_enabled(), name));
+    let color = ui.style().interact(&resp).fg_stroke.color;
+    paint_cross(ui.painter(), resp.rect.center(), color);
+    resp.on_hover_text(name)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_cross_button_is_square_with_its_mark_in_the_middle_and_no_text() {
+        for side in [24.0, 20.0] {
+            let ctx = egui::Context::default();
+            crate::ui::theme::install(&ctx);
+            let mut at = Rect::NOTHING;
+            let mut output = ctx.run_ui(egui::RawInput::default(), |ui| {
+                at = cross_button(ui, side, "Close").rect;
+            });
+            output.textures_delta.clear();
+
+            let mut mark = Rect::NOTHING;
+            for clipped in &output.shapes {
+                match &clipped.shape {
+                    egui::epaint::Shape::LineSegment { points, .. } => {
+                        points.iter().for_each(|p| mark.extend_with(*p));
+                    }
+                    egui::epaint::Shape::Text(text) => assert_eq!(text.galley.text(), ""),
+                    _ => {}
+                }
+            }
+            assert_eq!(at.size(), egui::Vec2::splat(side));
+            assert!(at.contains_rect(mark), "{mark:?} in {at:?}");
+            assert!((mark.center() - at.center()).length() < 0.5);
+        }
+    }
 
     #[test]
     fn a_primary_button_looks_different_when_hovered_and_pressed() {

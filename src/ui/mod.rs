@@ -52,8 +52,8 @@ pub use selection::Selection;
 pub use sheet_queue::SheetQueue;
 use theme::Palette;
 use widgets::{
-    badge_width, caps_label, paint_badge, paint_check, paint_fold, paint_partial, section_header,
-    status_dot,
+    badge_width, caps_label, cross_button, paint_badge, paint_check, paint_fold, paint_partial,
+    section_header, status_dot,
 };
 
 pub use ndiv_mod_manager::render::SheetKey;
@@ -509,7 +509,7 @@ fn settings(app: &App, root: &egui::Ui, actions: &mut Vec<Action>) {
             ui.horizontal(|ui| {
                 ui.label(RichText::new(text::settings()).size(17.0).strong());
                 ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                    if ui.button("✕").on_hover_text(text::close()).clicked() {
+                    if cross_button(ui, 24.0, text::close()).clicked() {
                         actions.push(Action::CloseSettings);
                     }
                 });
