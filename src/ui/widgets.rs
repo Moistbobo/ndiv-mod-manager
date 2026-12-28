@@ -126,6 +126,11 @@ pub fn status_dot(ui: &mut egui::Ui, color: Color32, text: RichText) {
 
 /// The green call-to-action button.
 pub fn primary_button(ui: &mut egui::Ui, text: &str, enabled: bool) -> Response {
+    // Faded white on faded green is unreadable on a light background.
+    if !enabled && !ui.visuals().dark_mode {
+        let button = egui::Button::new(RichText::new(text).strong()).min_size(vec2(0.0, 28.0));
+        return ui.add_enabled(false, button);
+    }
     let pal = Palette::of(ui);
     let usual = ui.visuals().widgets.clone();
     // Set per state, not on the button, so that hovering and pressing show.
@@ -250,6 +255,7 @@ pub fn cross_button(ui: &mut egui::Ui, side: f32, name: &str) -> Response {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::ui::theme::tests::contrast;
 
     #[test]
     fn a_cross_button_is_square_with_its_mark_in_the_middle_and_no_text() {
@@ -276,6 +282,39 @@ mod tests {
             assert!(at.contains_rect(mark), "{mark:?} in {at:?}");
             assert!((mark.center() - at.center()).length() < 0.5);
         }
+    }
+
+    #[test]
+    fn a_disabled_primary_button_is_readable_in_the_light_theme() {
+        let ctx = egui::Context::default();
+        crate::ui::theme::install(&ctx);
+        ctx.set_theme(egui::Theme::Light);
+        let mut behind = Color32::TRANSPARENT;
+        let mut output = ctx.run_ui(egui::RawInput::default(), |ui| {
+            behind = ui.visuals().panel_fill;
+            primary_button(ui, "Save", false);
+        });
+        output.textures_delta.clear();
+
+        let mut fill = behind;
+        let mut label = None;
+        for clipped in &output.shapes {
+            match &clipped.shape {
+                egui::epaint::Shape::Rect(r) => fill = fill.blend(r.fill),
+                egui::epaint::Shape::Text(t) => {
+                    let color = t.override_text_color.unwrap_or_else(|| {
+                        match t.galley.job.sections[0].format.color {
+                            Color32::PLACEHOLDER => t.fallback_color,
+                            color => color,
+                        }
+                    });
+                    label = Some(color.gamma_multiply(t.opacity_factor));
+                }
+                _ => {}
+            }
+        }
+        let ratio = contrast(fill.blend(label.unwrap()), fill);
+        assert!(ratio >= 4.5, "{ratio:.2}:1");
     }
 
     #[test]
