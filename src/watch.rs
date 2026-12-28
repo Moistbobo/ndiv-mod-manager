@@ -48,7 +48,7 @@ pub fn ready_entries(root: &Path, paths: &[PathBuf]) -> Vec<ReadyMod> {
     let entries: BTreeSet<PathBuf> = paths.iter().filter_map(|p| top_entry(root, p)).collect();
     let mut ready = Vec::new();
     for path in entries {
-        if !path.exists() {
+        if !path.exists() || store::is_staging(&path) {
             continue;
         }
         let is_zip = path
