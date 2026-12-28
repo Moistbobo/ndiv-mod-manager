@@ -23,7 +23,7 @@ fn tour(name: &str, body: impl FnOnce(&mut Gui)) {
     });
 }
 
-fn open_settings(gui: &mut Gui) {
+pub(super) fn open_settings(gui: &mut Gui) {
     let gear = gui.at(text::refresh()).left_center() - vec2(28.0, 0.0);
     gui.click_at(gear);
 }
