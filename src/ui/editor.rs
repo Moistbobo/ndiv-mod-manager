@@ -1148,7 +1148,8 @@ fn form(app: &mut App, ui: &mut egui::Ui, actions: &mut Vec<Action>, item: &Item
             }
         }
     });
-    bar(ui, open, manifest_dirty, preview, actions);
+    let bar_top = bar(ui, open, manifest_dirty, preview, actions);
+    app.toasts.keep_above(bar_top);
     egui::ScrollArea::vertical()
         .id_salt(item)
         .auto_shrink(false)
@@ -1496,14 +1497,14 @@ fn bar(
     manifest_dirty: bool,
     preview: Option<Preview>,
     actions: &mut Vec<Action>,
-) {
+) -> f32 {
     let dirty = open.dirty() || manifest_dirty;
     let pal = Palette::of(ui);
     let frame = egui::Frame::new()
         .fill(pal.panel)
         .inner_margin(egui::Margin::symmetric(16, 8))
         .stroke(Stroke::new(1.0, pal.line));
-    egui::Panel::bottom("editor_bar")
+    let bar = egui::Panel::bottom("editor_bar")
         .resizable(false)
         .frame(frame)
         .show(ui, |ui| {
@@ -1546,6 +1547,7 @@ fn bar(
                 ui.horizontal(|ui| restore_buttons(ui, open, actions));
             }
         });
+    bar.response.rect.top()
 }
 
 /// The width `restore_buttons` takes.
