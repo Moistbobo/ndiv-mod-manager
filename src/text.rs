@@ -3486,6 +3486,9 @@ fixed! {
     delete_kept_game: "Kept, because it is a folder of the game:", "保留，因为这是游戏的文件夹：", "保留，因為這是遊戲的資料夾：", "ゲームのフォルダーのため残します：", "게임의 폴더이므로 유지:",
         "Se conserva porque es una carpeta del juego:", "Сохраняется, так как это папка игры:", "Mantida, porque é uma pasta do jogo:", "Διατηρείται, επειδή είναι φάκελος του παιχνιδιού:",
         "Bleibt, weil es ein Ordner des Spiels ist:", "Conservé, car c'est un dossier du jeu :", "Conservé, car c'est un dossier du jeu :", "Zostaje, bo to folder gry:", "Залишається, бо це тека гри:";
+    delete_kept_unproven: "Kept, because the manager cannot tell whether it made this folder:", "保留，因为管理器无法确定这个文件夹是否由它创建：", "保留，因為管理器無法確定這個資料夾是否由它建立：", "マネージャーが作成したフォルダーか確認できないため残します：", "매니저가 만든 폴더인지 확인할 수 없으므로 유지:",
+        "Se conserva porque el gestor no puede saber si creó esta carpeta:", "Сохраняется, так как менеджер не может определить, создал ли он эту папку:", "Mantida, porque o gerenciador não sabe se criou esta pasta:", "Διατηρείται, επειδή ο διαχειριστής δεν μπορεί να ξέρει αν δημιούργησε αυτόν τον φάκελο:",
+        "Bleibt, weil der Manager nicht erkennen kann, ob er diesen Ordner angelegt hat:", "Conservé, car le gestionnaire ne peut pas savoir s'il a créé ce dossier :", "Conservé, car le gestionnaire ne peut pas savoir s'il a créé ce dossier :", "Zostaje, bo menedżer nie wie, czy sam utworzył ten folder:", "Залишається, бо менеджер не може визначити, чи сам створив цю теку:";
     delete_export_first: "Export first…", "先导出…", "先匯出…", "先に書き出す…", "먼저 내보내기…",
         "Exportar antes…", "Сначала экспортировать…", "Exportar antes…", "Πρώτα εξαγωγή…",
         "Zuerst exportieren…", "Exporter d'abord…", "Exporter d'abord…", "Najpierw eksportuj…", "Спочатку експортувати…";

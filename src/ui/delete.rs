@@ -136,6 +136,7 @@ fn kept(ui: &mut egui::Ui, kept: &[(PathBuf, KeptWhy)]) {
     for (why, heading) in [
         (KeptWhy::ChosenFolder, text::delete_kept_chosen()),
         (KeptWhy::GameFolder, text::delete_kept_game()),
+        (KeptWhy::Unproven, text::delete_kept_unproven()),
     ] {
         let mut folders = kept.iter().filter(|(_, w)| *w == why).peekable();
         if folders.peek().is_some() {

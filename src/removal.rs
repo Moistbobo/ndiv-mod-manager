@@ -29,6 +29,8 @@ pub enum KeptWhy {
     ChosenFolder,
     /// A data folder that is also a folder of the game.
     GameFolder,
+    /// A pilots folder with no record that the manager made it.
+    Unproven,
 }
 
 #[derive(Debug, Default)]
@@ -153,7 +155,8 @@ fn overlap(a: &Path, b: &Path) -> bool {
 }
 
 /// Which of the data folders `Level::Everything` deletes. A folder the player chose is never one,
-/// nor is one that is a folder of the game, as `custom_pilots` is beside `NDIV.exe`.
+/// nor is one that is a folder of the game, as `custom_pilots` is beside `NDIV.exe`. The game may
+/// be gone and forgotten, so `custom_pilots` also needs the record that the manager made it.
 fn data_folders(session: &Session, games: &[PathBuf]) -> Data {
     let paths = &session.paths;
     let config = &session.config;
@@ -174,6 +177,8 @@ fn data_folders(session: &Session, games: &[PathBuf]) -> Data {
         .map(|dir| ((*dir).clone(), KeptWhy::ChosenFolder))
         .collect();
     let mut delete = Vec::new();
+    let made_pilots = fs::read_to_string(&paths.pilots_made)
+        .is_ok_and(|made| agent::same_folder(Path::new(&made), &paths.pilots));
     for folder in [
         paths.store.clone(),
         paths.pilots.clone(),
@@ -201,6 +206,8 @@ fn data_folders(session: &Session, games: &[PathBuf]) -> Data {
             if !chosen.iter().any(|dir| agent::same_folder(dir, &folder)) {
                 kept.push((folder, KeptWhy::ChosenFolder));
             }
+        } else if folder == paths.pilots && !made_pilots {
+            kept.push((folder, KeptWhy::Unproven));
         } else {
             if let Ok(target) = link::junction_target(&folder) {
                 kept.push((target, KeptWhy::ChosenFolder));
@@ -223,6 +230,7 @@ fn state_files(session: &Session) -> Vec<PathBuf> {
     let tmp: Vec<PathBuf> = json.iter().map(|p| p.with_extension("json.tmp")).collect();
     json.extend(tmp);
     json.push(paths.log.clone());
+    json.push(paths.pilots_made.clone());
     json
 }
 
@@ -461,6 +469,16 @@ mod tests {
             config::save(&path, &recorded).unwrap();
         }
 
+        /// Records `custom_pilots` as made by the manager, as adding the first pilot does.
+        fn made_pilots(&self) {
+            let paths = self.paths();
+            fs::write(
+                &paths.pilots_made,
+                paths.pilots.to_string_lossy().as_bytes(),
+            )
+            .unwrap();
+        }
+
         /// One link of every journal and kind. Returns where each is in the game.
         fn link_everything(&self, game: &Path) -> Vec<PathBuf> {
             let paths = self.paths();
@@ -600,9 +618,21 @@ mod tests {
     #[test]
     fn everything_deletes_the_data_and_this_folders_permission_only() {
         let s = Sandbox::new();
+        let paths = s.paths();
+        let model = s.tmp.path().join("own.glb");
+        let json = br#"{"asset":{"version":"2.0"}} "#;
+        let mut glb = b"glTF".to_vec();
+        for n in [2, 20 + json.len() as u32, json.len() as u32] {
+            glb.extend(n.to_le_bytes());
+        }
+        glb.extend(b"JSON");
+        glb.extend(json);
+        fs::write(&model, glb).unwrap();
+        Pilots::new(&paths.pilots, &s.game, &paths.pilot_journal)
+            .add(&model)
+            .unwrap();
         let linked = s.link_everything(&s.game);
         players_files(&s.game);
-        let paths = s.paths();
         write(&paths.edit_backups.join("a.json"), "backup");
         write(&s.app.join("localizations/old.po"), "old");
         write(&paths.added.with_extension("json.tmp"), "half");
@@ -670,6 +700,22 @@ mod tests {
         assert!(!there(&s.paths().store));
         assert!(s.game.join(game::EXE_NAME).is_file());
         assert_eq!(report.kept, [(s.paths().pilots, KeptWhy::GameFolder)]);
+    }
+
+    #[test]
+    fn pilots_stay_when_the_game_beside_the_manager_is_forgotten() {
+        let s = Sandbox::with(|root| (root.join("game"), root.join("game")));
+        players_files(&s.game);
+        write(&s.paths().store.join("m/mod.json"), "m");
+        fs::remove_file(s.game.join(game::EXE_NAME)).unwrap();
+        fs::remove_file(s.paths().config).unwrap();
+
+        let report = s.run(Level::Everything).unwrap();
+
+        assert_eq!(report.left, []);
+        assert_players_files(&s.game);
+        assert!(!there(&s.paths().store));
+        assert_eq!(report.kept, [(s.paths().pilots, KeptWhy::Unproven)]);
     }
 
     #[test]
@@ -814,6 +860,7 @@ mod tests {
         fs::create_dir_all(s.paths().store.join("m")).unwrap();
         junction::create(&outside, s.paths().store.join("m/link")).unwrap();
         junction::create(&outside, &s.paths().pilots).unwrap();
+        s.made_pilots();
 
         let report = s.run(Level::Everything).unwrap();
 

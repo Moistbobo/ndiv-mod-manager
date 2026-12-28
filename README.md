@@ -400,7 +400,9 @@ In the settings, **Delete all data…** offers two levels. The game must be clos
 
 Your own files in the game, the game's saves and the manager's `.exe` stay. So does any mods, pilots
 or user files folder you chose yourself, and a data folder that is also a folder of the game, as
-`custom_pilots` is when the manager sits beside `NDIV.exe`. Marks the manager made in
+`custom_pilots` is when the manager sits beside `NDIV.exe`. Because the game has a folder of that
+name, `custom_pilots` also stays unless the manager recorded that it made it. A folder that was
+already there, including one from an earlier version of the manager, is kept. Marks the manager made in
 `override.cfg` to switch scripts off stay too. If something is in use, the dialog names it, and
 **Try again** picks up where it stopped.
 

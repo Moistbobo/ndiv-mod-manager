@@ -9,7 +9,9 @@
 //! time they are switched on. Which character a pilot replaces is set in the game, and this module
 //! never touches that record.
 
+use crate::agent;
 use crate::bounded;
+use crate::config;
 use crate::text;
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
@@ -219,6 +221,22 @@ impl Pilots {
         }
     }
 
+    /// Creates the library and records that the manager made it, unless it is the game's folder.
+    fn make_library(&self) -> Result<()> {
+        if self.library.is_dir() {
+            return Ok(());
+        }
+        fs::create_dir_all(&self.library).map_err(Error::io(&self.library))?;
+        let games_own = agent::same_folder(&self.library, &self.in_game)
+            || self.library.parent().is_some_and(game::is_game_dir);
+        if !games_own {
+            let made = self.journal.with_file_name(config::PILOTS_MADE);
+            let path = self.library.to_string_lossy();
+            fs::write(&made, path.as_bytes()).map_err(Error::io(&made))?;
+        }
+        Ok(())
+    }
+
     pub fn deployment(&self) -> Deployment {
         Deployment::new(&self.in_game, &self.journal)
     }
@@ -335,7 +353,7 @@ impl Pilots {
         let len = source.metadata().map_err(Error::io(model))?.len();
         crate::model::check_container(source, len)
             .map_err(|why| refuse(text::not_a_model(&dst_name, &why)))?;
-        fs::create_dir_all(&self.library).map_err(Error::io(&self.library))?;
+        self.make_library()?;
         link::create(LinkKind::Copy, model, &dst)?;
         Ok(name)
     }
@@ -567,7 +585,7 @@ impl Pilots {
         if fs::symlink_metadata(&dst).is_ok() {
             return Err(refuse(text::in_both(name)));
         }
-        fs::create_dir_all(&self.library).map_err(Error::io(&self.library))?;
+        self.make_library()?;
         if fs::rename(&src, &dst).is_err() {
             // Another drive. The original goes only once the whole copy is there.
             link::copy_dir(&src, &dst)?;
