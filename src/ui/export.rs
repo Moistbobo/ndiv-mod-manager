@@ -1,6 +1,5 @@
-//! The export job and the dialog that follows it.
+//! The export job and the dialog that follows it. The job and its progress serve the import too.
 
-use std::path::PathBuf;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Mutex, PoisonError};
@@ -8,14 +7,14 @@ use std::thread::JoinHandle;
 
 use eframe::egui::{self, Align, Layout, RichText, Stroke, vec2};
 use ndiv_mod_manager::Result;
-use ndiv_mod_manager::export::{self, Report, Section, Source};
+use ndiv_mod_manager::export::{Report, Section};
 use ndiv_mod_manager::text;
 
 use super::theme::Palette;
 use super::{Action, widgets};
 
 pub enum ExportJob {
-    Running(Running),
+    Running(Running<Report>),
     Done(Report),
 }
 
@@ -26,18 +25,22 @@ struct Shared {
     progress: Mutex<Option<(Section, u64, u64)>>,
 }
 
-/// An export on a thread of its own. Dropping it cancels and waits, so that no part file is left.
-pub struct Running {
+/// An export, or the unpacking of an import, on a thread of its own. Dropping it cancels and
+/// waits, so that no part file is left.
+pub struct Running<T> {
     shared: Arc<Shared>,
-    thread: Option<JoinHandle<Result<Option<Report>>>>,
+    thread: Option<JoinHandle<Result<Option<T>>>>,
 }
 
-impl Running {
-    pub fn start(source: Source, dest: PathBuf) -> Self {
+/// Takes the section and the bytes done and in all, and returns false to cancel.
+pub type Step<'a> = &'a mut dyn FnMut(Section, u64, u64) -> bool;
+
+impl<T: Send + 'static> Running<T> {
+    pub fn start(work: impl FnOnce(Step) -> Result<Option<T>> + Send + 'static) -> Self {
         let shared = Arc::new(Shared::default());
         let worker = shared.clone();
         let thread = std::thread::spawn(move || {
-            export::write(&source, &dest, |section, done, total| {
+            work(&mut |section, done, total| {
                 *worker
                     .progress
                     .lock()
@@ -51,16 +54,12 @@ impl Running {
         }
     }
 
-    pub fn cancel(&self) {
-        self.shared.cancel.store(true, Ordering::Relaxed);
-    }
-
     pub fn is_finished(&self) -> bool {
         self.thread.as_ref().is_none_or(JoinHandle::is_finished)
     }
 
-    /// Waits for the export. `Ok(None)` is a cancelled one.
-    pub fn finish(mut self) -> Result<Option<Report>> {
+    /// Waits for the job. `Ok(None)` is a cancelled one.
+    pub fn finish(mut self) -> Result<Option<T>> {
         match self.thread.take().map(JoinHandle::join) {
             Some(Ok(result)) => result,
             Some(Err(panic)) => std::panic::resume_unwind(panic),
@@ -69,7 +68,13 @@ impl Running {
     }
 }
 
-impl Drop for Running {
+impl<T> Running<T> {
+    pub fn cancel(&self) {
+        self.shared.cancel.store(true, Ordering::Relaxed);
+    }
+}
+
+impl<T> Drop for Running<T> {
     fn drop(&mut self) {
         self.cancel();
         if let Some(thread) = self.thread.take() {
@@ -78,31 +83,11 @@ impl Drop for Running {
     }
 }
 
-fn size(bytes: u64) -> String {
-    const KB: f64 = 1024.0;
-    let n = bytes as f64;
-    if n < KB {
-        format!("{bytes} B")
-    } else if n < KB * KB {
-        format!("{:.0} KB", n / KB)
-    } else if n < KB * KB * KB {
-        format!("{:.0} MB", n / (KB * KB))
-    } else {
-        format!("{:.1} GB", n / (KB * KB * KB))
-    }
-}
-
 /// Over a backdrop. Escape or a click outside closes a finished export, and does nothing to a
 /// running one.
 pub(super) fn dialog(job: &ExportJob, root: &egui::Ui, actions: &mut Vec<Action>) {
-    let pal = Palette::of(root);
-    let frame = egui::Frame::new()
-        .fill(pal.panel)
-        .stroke(Stroke::new(1.0, pal.line))
-        .corner_radius(6)
-        .inner_margin(egui::Margin::same(18));
     let response = egui::Modal::new(egui::Id::unique("export"))
-        .frame(frame)
+        .frame(modal_frame(root))
         .show(root.ctx(), |ui| {
             ui.set_width(480.0);
             ui.spacing_mut().item_spacing.y = 8.0;
@@ -112,7 +97,9 @@ pub(super) fn dialog(job: &ExportJob, root: &egui::Ui, actions: &mut Vec<Action>
             };
             ui.label(RichText::new(title).size(17.0).strong());
             match job {
-                ExportJob::Running(running) => progress(running, ui, actions),
+                ExportJob::Running(running) => {
+                    progress(running, ui, Action::CancelExport, actions);
+                }
                 ExportJob::Done(report) => finished(report, ui, actions),
             }
         });
@@ -121,7 +108,30 @@ pub(super) fn dialog(job: &ExportJob, root: &egui::Ui, actions: &mut Vec<Action>
     }
 }
 
-fn progress(running: &Running, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
+pub(super) fn modal_frame(ui: &egui::Ui) -> egui::Frame {
+    let pal = Palette::of(ui);
+    egui::Frame::new()
+        .fill(pal.panel)
+        .stroke(Stroke::new(1.0, pal.line))
+        .corner_radius(6)
+        .inner_margin(egui::Margin::same(18))
+}
+
+fn section_label(section: Section) -> &'static str {
+    match section {
+        Section::Mods => text::export_mods(),
+        Section::Pilots => text::export_pilots(),
+        Section::UserFiles => text::export_user_files(),
+        Section::EditBackups => text::export_edit_backups(),
+    }
+}
+
+pub(super) fn progress<T>(
+    running: &Running<T>,
+    ui: &mut egui::Ui,
+    cancel: Action,
+    actions: &mut Vec<Action>,
+) {
     let pal = Palette::of(ui);
     let progress = *running
         .shared
@@ -140,16 +150,14 @@ fn progress(running: &Running, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
                 .add(egui::Button::new(text::cancel()).min_size(vec2(0.0, 28.0)))
                 .clicked()
             {
-                actions.push(Action::CancelExport);
+                actions.push(cancel);
             }
             if let Some((section, done, total)) = progress {
-                let section = match section {
-                    Section::Mods => text::export_mods(),
-                    Section::Pilots => text::export_pilots(),
-                    Section::UserFiles => text::export_user_files(),
-                    Section::EditBackups => text::export_edit_backups(),
-                };
-                let line = text::export_progress(section, &size(done), &size(total));
+                let line = text::export_progress(
+                    section_label(section),
+                    &text::size(done),
+                    &text::size(total),
+                );
                 ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
                     ui.label(RichText::new(line).color(pal.dim));
                 });
@@ -160,7 +168,7 @@ fn progress(running: &Running, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
 
 fn finished(report: &Report, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
     let pal = Palette::of(ui);
-    ui.label(text::export_written(&size(report.size)));
+    ui.label(text::export_written(&text::size(report.size)));
     egui::Frame::new()
         .fill(ui.visuals().panel_fill)
         .stroke(Stroke::new(1.0, pal.line))

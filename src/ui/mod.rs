@@ -7,6 +7,7 @@ mod editor;
 mod export;
 pub mod fonts;
 pub mod icon;
+mod import;
 mod model_window;
 mod multiplayer;
 mod pilot_pane;
@@ -45,7 +46,8 @@ use ndiv_mod_manager::text;
 use crate::{App, Breaks, ProfileDialog, Tab, UNLOCK_PRESSES};
 pub use editor::EditorPane;
 pub(crate) use editor::Turn;
-pub use export::{ExportJob, Running as RunningExport};
+pub use export::{ExportJob, Running as Job};
+pub use import::{Asking as ImportQuestion, ImportJob};
 pub use model_window::ModelWindow;
 pub use multiplayer::MultiplayerPane;
 pub use pilot_pane::PilotPane;
@@ -190,6 +192,11 @@ pub enum Action {
     AskExport,
     CancelExport,
     CloseExport,
+    /// Asks which export to read, then shows what it holds.
+    AskImport,
+    StartImport,
+    CancelImport,
+    CloseImport,
     /// A press on the version text in the settings, which counts towards the Mod Editor.
     PressVersion,
     /// The answers to the dialog that enables the Mod Editor.
@@ -240,6 +247,9 @@ pub fn draw(app: &mut App, root: &mut egui::Ui) -> Vec<Action> {
     editor::replace::dialog(app, root, &mut actions);
     if let Some(job) = &app.export {
         export::dialog(job, root, &mut actions);
+    }
+    if let Some(job) = &mut app.import {
+        import::dialog(job, app.session.profiles.as_ref(), root, &mut actions);
     }
     status_bar(app, root);
     let page = egui::Frame::new().fill(root.visuals().panel_fill);
@@ -526,7 +536,7 @@ fn settings(app: &App, root: &egui::Ui, actions: &mut Vec<Action>) {
             ui.add_space(6.0);
 
             // A short window scrolls the settings and keeps Done in view.
-            let room = ui.ctx().content_rect().height() - 160.0;
+            let room = ui.ctx().content_rect().height() - 140.0;
             // The bar is always drawn and the fade is strong, or nothing shows there is more.
             ui.spacing_mut().scroll = egui::style::ScrollStyle {
                 foreground_color: true,
@@ -716,8 +726,14 @@ fn settings(app: &App, root: &egui::Ui, actions: &mut Vec<Action>) {
                         {
                             actions.push(Action::AskExport);
                         }
+                        if ui.button(text::import_data()).clicked() {
+                            actions.push(Action::AskImport);
+                        }
                     });
-                    ui.add_space(4.0);
+                    let note = RichText::new(text::your_data_note())
+                        .color(pal.dim)
+                        .size(12.0);
+                    ui.label(note);
 
                     if app.session.config.mod_editor {
                         let mut allowed = app.agents_allowed();

@@ -12,6 +12,7 @@ mod camera;
 mod editor;
 mod export;
 mod gui;
+mod import;
 mod library;
 mod mods;
 mod multiplayer;

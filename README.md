@@ -385,7 +385,14 @@ permission for `ndivmm-cli`, the log and the game's saves are not in it.
 
 Only files the manager recognizes are exported. Anything else in your folders is listed when the
 export ends. Pilots added from the game's own menu live in the game folder and are not included.
-There is no import yet.
+
+**Import data…** reads such a file and adds what it holds. Nothing is deleted or replaced: a mod
+version, pilot, file or profile you already have is kept and listed as skipped. If you already have
+another version of a mod, the new one is added and yours stays in use. An install with nothing set
+up also takes the archive's profiles, settings and what was switched on. **Into a new profile** puts
+the archive's ticked mods in a profile of their own and leaves your other profiles and settings as
+they are. A damaged file, one from a newer manager, a running game or too little free space changes
+nothing. Allowed scripts and the permission for `ndivmm-cli` are never imported.
 
 ## Deleting
 
@@ -623,6 +630,7 @@ the last release as notes, if that version has no release yet.
 | `pilot_style.rs` | The flying and fighting values of a custom pilot or a pilot class |
 | `dropbox.rs` | Translations and music in the game's `user-dropbox` folder |
 | `export.rs` | Writing all of the player's data into one zip |
+| `import.rs` | Checking such a zip and adding what it holds to the library |
 | `equipment.rs` | Reading and saving the files the Mod Editor edits, servo strain among them |
 | `limits.rs` | Reading ranges and defaults from the modding kit |
 | `reference.rs` | Reading the modding kit's `mod_reference.json` |
