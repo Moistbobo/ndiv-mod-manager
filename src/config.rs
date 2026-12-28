@@ -232,6 +232,10 @@ impl Config {
     }
 }
 
+/// Beside the journals. `custom_pilots` is also a folder of the game, so only one that this file
+/// names is known to be the manager's.
+pub(crate) const PILOTS_MADE: &str = "pilots_made.txt";
+
 /// Where everything lives, all beside the exe.
 #[derive(Debug, Clone)]
 pub struct AppPaths {
@@ -242,6 +246,8 @@ pub struct AppPaths {
     pub store: PathBuf,
     pub pilots: PathBuf,
     pub pilot_journal: PathBuf,
+    /// Names the pilots folder the manager made itself. See `PILOTS_MADE`.
+    pub pilots_made: PathBuf,
     /// The User Dropbox folder: translations and music.
     pub user_dropbox: PathBuf,
     /// The journal for links in the game's `user-dropbox/`. The file name is the one translations
@@ -262,6 +268,7 @@ impl AppPaths {
             store: dir.join("store"),
             pilots: dir.join("custom_pilots"),
             pilot_journal: dir.join("deployed_pilots.json"),
+            pilots_made: dir.join(PILOTS_MADE),
             user_dropbox: dir.join("user_dropbox"),
             dropbox_journal: dir.join("deployed_localizations.json"),
             log: dir.join("ndiv_mod_manager.log"),

@@ -9,13 +9,17 @@
 //! is covered only by `real_game`, which is skipped by default.
 
 mod camera;
+mod delete;
 mod editor;
+mod export;
 mod gui;
+mod import;
 mod library;
 mod mods;
 mod multiplayer;
 mod real_game;
 mod settings;
+mod side_panel;
 mod tour;
 
 use gui::journey;
