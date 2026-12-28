@@ -2,10 +2,13 @@
 //! user does comes back as an `Action` for `App::act` to carry out.
 
 mod conflicts;
+mod delete;
 mod dropbox;
 mod editor;
+mod export;
 pub mod fonts;
 pub mod icon;
+mod import;
 mod model_window;
 mod multiplayer;
 mod pilot_pane;
@@ -39,11 +42,17 @@ use ndiv_mod_manager::game;
 use ndiv_mod_manager::game::MusicPlace;
 use ndiv_mod_manager::link::LinkKind;
 use ndiv_mod_manager::pilots::PilotState;
+use ndiv_mod_manager::removal::Level;
+use ndiv_mod_manager::store::StoreMod;
 use ndiv_mod_manager::text;
 
 use crate::{App, Breaks, ProfileDialog, Tab, UNLOCK_PRESSES};
+pub use delete::DeleteDialog;
+pub(crate) use delete::dialog as delete_all_dialog;
 pub use editor::EditorPane;
 pub(crate) use editor::Turn;
+pub use export::{ExportJob, Running as Job};
+pub use import::{Asking as ImportQuestion, ImportJob};
 pub use model_window::ModelWindow;
 pub use multiplayer::MultiplayerPane;
 pub use pilot_pane::PilotPane;
@@ -52,8 +61,8 @@ pub use selection::Selection;
 pub use sheet_queue::SheetQueue;
 use theme::Palette;
 use widgets::{
-    badge_width, caps_label, cross_button, paint_badge, paint_check, paint_fold, paint_partial,
-    section_header, status_dot,
+    badge_width, caps_label, cross_button, full_text_on_hover, paint_badge, paint_check,
+    paint_fold, paint_partial, section_header, status_dot, truncated,
 };
 
 pub use ndiv_mod_manager::render::SheetKey;
@@ -184,6 +193,21 @@ pub enum Action {
     CancelScript,
     OpenSettings,
     CloseSettings,
+    /// Asks where to write the export, then starts it.
+    AskExport,
+    CancelExport,
+    CloseExport,
+    /// Asks which export to read, then shows what it holds.
+    AskImport,
+    StartImport,
+    CancelImport,
+    CloseImport,
+    /// Opens the dialog that removes the manager from the game or deletes its data.
+    AskDeleteAll,
+    DeleteAll(Level),
+    CloseDeleteAll,
+    /// Closes the window once all of the manager's data is gone.
+    CloseManager,
     /// A press on the version text in the settings, which counts towards the Mod Editor.
     PressVersion,
     /// The answers to the dialog that enables the Mod Editor.
@@ -219,6 +243,12 @@ pub fn draw(app: &mut App, root: &mut egui::Ui) -> Vec<Action> {
     if app.pending_delete.is_some() {
         delete_dialog(app, root, &mut actions);
     }
+    // An export started from the dialog is shown in its place.
+    if app.export.is_none()
+        && let Some(state) = &mut app.delete_all
+    {
+        delete_all_dialog(state, root, &mut actions);
+    }
     package_dialog(app, root, &mut actions);
     if let Some(confirm) = app.pending_confirm {
         editor::confirm_dialog(app, confirm, root, &mut actions);
@@ -232,6 +262,12 @@ pub fn draw(app: &mut App, root: &mut egui::Ui) -> Vec<Action> {
     profiles::dialog(app, root, &mut actions);
     editor::new_mod_dialog(app, root, &mut actions);
     editor::replace::dialog(app, root, &mut actions);
+    if let Some(job) = &app.export {
+        export::dialog(job, root, &mut actions);
+    }
+    if let Some(job) = &mut app.import {
+        import::dialog(job, app.session.profiles.as_ref(), root, &mut actions);
+    }
     status_bar(app, root);
     let page = egui::Frame::new().fill(root.visuals().panel_fill);
     match app.tab {
@@ -376,6 +412,10 @@ fn top_bar(app: &App, root: &mut egui::Ui, actions: &mut Vec<Action>) {
                 }
 
                 ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                    if app.running {
+                        game_running_mark(ui);
+                        return;
+                    }
                     let launch = widgets::primary_button(
                         ui,
                         text::launch(),
@@ -418,6 +458,51 @@ fn problem_lines(app: &App, ui: &mut egui::Ui, color: egui::Color32) {
             line.on_hover_text(detail);
         }
     }
+}
+
+/// Stands where Launch is while the game runs. Not a disabled button, which would fade.
+fn game_running_mark(ui: &mut egui::Ui) {
+    let pal = Palette::of(ui);
+    let text = RichText::new(text::launch_running())
+        .color(pal.warn)
+        .strong();
+    ui.add(
+        egui::Button::new(text)
+            .fill(egui::Color32::TRANSPARENT)
+            .stroke(Stroke::new(1.0, pal.warn))
+            .sense(Sense::hover())
+            .min_size(vec2(0.0, 28.0)),
+    )
+    .on_hover_text(text::launch_running_hover());
+}
+
+/// Says along the bottom of the mod list when ticks made during a game take effect. At the
+/// bottom, so that showing it moves no row.
+fn running_strip(app: &App, ui: &mut egui::Ui) -> Option<f32> {
+    if !app.running || !app.ticks_waiting() {
+        return None;
+    }
+    let pal = Palette::of(ui);
+    let text = if app.waiting.is_empty() {
+        text::running_apply_at_launch()
+    } else {
+        text::running_apply_at_close()
+    };
+    let frame = egui::Frame::new()
+        .fill(pal.warn.gamma_multiply(0.10))
+        .stroke(Stroke::new(1.0, pal.warn.gamma_multiply(0.55)))
+        .corner_radius(4)
+        .inner_margin(egui::Margin::symmetric(10, 8))
+        .outer_margin(egui::Margin::symmetric(10, 8));
+    let strip = egui::Panel::bottom("game_running_strip")
+        .resizable(false)
+        .show_separator_line(false)
+        .frame(frame)
+        .show(ui, |ui| {
+            ui.set_width(ui.available_width());
+            ui.add(egui::Label::new(RichText::new(text).color(pal.warn)).wrap());
+        });
+    Some(strip.response.rect.top())
 }
 
 /// Warns that unsaved edits won't be part of the launch; Escape or a click outside cancels.
@@ -526,7 +611,7 @@ fn settings(app: &App, root: &egui::Ui, actions: &mut Vec<Action>) {
             let taken = ui.cursor().top() - top;
 
             // A short window scrolls the settings and keeps Done in view.
-            let room = ui.ctx().content_rect().height() - 160.0 - taken;
+            let room = ui.ctx().content_rect().height() - 140.0 - taken;
             // The bar is always drawn and the fade is strong, or nothing shows there is more.
             ui.spacing_mut().scroll = egui::style::ScrollStyle {
                 foreground_color: true,
@@ -706,6 +791,29 @@ fn settings(app: &App, root: &egui::Ui, actions: &mut Vec<Action>) {
                         }
                     });
                     ui.add_space(10.0);
+
+                    // Wraps, as the labels are long in some languages.
+                    ui.horizontal_wrapped(|ui| {
+                        caps_label(ui, text::your_data());
+                        if ui
+                            .button(text::export_all())
+                            .on_hover_text(text::export_note())
+                            .clicked()
+                        {
+                            actions.push(Action::AskExport);
+                        }
+                        if ui.button(text::import_data()).clicked() {
+                            actions.push(Action::AskImport);
+                        }
+                        let delete_all = RichText::new(text::delete_all_button()).color(pal.danger);
+                        if ui.button(delete_all).clicked() {
+                            actions.push(Action::AskDeleteAll);
+                        }
+                    });
+                    let note = RichText::new(text::your_data_note())
+                        .color(pal.dim)
+                        .size(12.0);
+                    ui.label(note);
 
                     if app.session.config.mod_editor {
                         let mut allowed = app.agents_allowed();
@@ -1407,6 +1515,10 @@ fn mod_list(app: &mut App, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
         ]
     });
 
+    if let Some(top) = running_strip(app, ui) {
+        app.toasts.keep_above(top);
+    }
+
     let rivals = conflict::rivals(app.game_conflicts());
     // A copy, because the rows below also change the selection.
     let enabled = app.session.enabled().clone();
@@ -1734,6 +1846,19 @@ fn link_badge(pal: &Palette, kind: LinkKind) -> (&'static str, egui::Color32) {
     }
 }
 
+/// The id in a side pane row, cut short of the badge at its right.
+fn row_id(
+    ui: &egui::Ui,
+    rect: egui::Rect,
+    id: &str,
+    color: egui::Color32,
+    badge: &str,
+) -> std::sync::Arc<egui::Galley> {
+    let job =
+        egui::text::LayoutJob::simple_singleline(id.to_owned(), FontId::monospace(12.5), color);
+    truncated(ui, job, rect.width() - 62.0 - badge_width(ui, badge) - 18.0)
+}
+
 fn side_pane(app: &App, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
     let pal = Palette::of(ui);
     ui.spacing_mut().item_spacing.y = 0.0;
@@ -1746,19 +1871,7 @@ fn side_pane(app: &App, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
         .auto_shrink(false)
         .show(ui, |ui| {
             scripts::section(app, ui, actions);
-            let linked: std::collections::BTreeSet<&str> = app
-                .deployed
-                .iter()
-                .map(|(n, _)| game::entry_id(n))
-                .collect();
-            let to_add: Vec<_> = app
-                .mods
-                .iter()
-                .filter(|m| {
-                    app.session.enabled().contains(&m.manifest.id)
-                        && !linked.contains(m.manifest.id.as_str())
-                })
-                .collect();
+            let to_add: Vec<_> = app.to_add().collect();
             let live = app
                 .deployed
                 .iter()
@@ -1792,11 +1905,9 @@ fn side_pane(app: &App, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
                 );
                 paint_check(ui, rect.left_center() + vec2(46.0, 0.0), on);
                 let color = if on { pal.text } else { pal.faint };
-                let g = p.layout_no_wrap(
-                    game::entry_id(name).to_owned(),
-                    FontId::monospace(12.5),
-                    color,
-                );
+                let (label, c) = link_badge(&pal, *kind);
+                let g = row_id(ui, rect, game::entry_id(name), color, label);
+                let resp = full_text_on_hover(resp, &g);
                 let pos = rect.left_center() + vec2(62.0, -g.size().y / 2.0);
                 let width = g.size().x;
                 p.galley(pos, g, color);
@@ -1804,7 +1915,6 @@ fn side_pane(app: &App, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
                     let y = rect.center().y;
                     p.hline(pos.x..=pos.x + width, y, Stroke::new(1.0, color));
                 }
-                let (label, c) = link_badge(&pal, *kind);
                 paint_badge(
                     ui,
                     rect.right_center() - vec2(10.0, 0.0),
@@ -1826,11 +1936,11 @@ fn side_pane(app: &App, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
                     FontId::monospace(11.0),
                     pal.accent,
                 );
-                p.text(
-                    rect.left_center() + vec2(62.0, 0.0),
-                    Align2::LEFT_CENTER,
-                    m.manifest.id.as_str(),
-                    FontId::monospace(12.5),
+                let g = row_id(ui, rect, &m.manifest.id, pal.dim, text::badge_on_launch());
+                let resp = full_text_on_hover(resp, &g);
+                p.galley(
+                    rect.left_center() + vec2(62.0, -g.size().y / 2.0),
+                    g,
                     pal.dim,
                 );
                 paint_badge(
@@ -1867,15 +1977,18 @@ fn side_pane(app: &App, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
                         ids_g,
                         pal.danger,
                     );
-                    p.with_clip_rect(egui::Rect::from_x_y_ranges(
-                        rect.left()..=rect.right() - ids_w - 20.0,
-                        rect.y_range(),
-                    ))
-                    .text(
-                        rect.left_center() + vec2(10.0, 0.0),
-                        Align2::LEFT_CENTER,
-                        conflict_title(c),
-                        FontId::monospace(11.5),
+                    let title_g = truncated(
+                        ui,
+                        egui::text::LayoutJob::simple_singleline(
+                            conflict_title(c),
+                            FontId::monospace(11.5),
+                            pal.text,
+                        ),
+                        rect.width() - ids_w - 30.0,
+                    );
+                    p.galley(
+                        rect.left_center() + vec2(10.0, -title_g.size().y / 2.0),
+                        title_g,
                         pal.text,
                     );
                     resp.on_hover_text(conflict_hover(app, c));
@@ -1944,6 +2057,28 @@ fn help_lines(ui: &mut egui::Ui, lines: &[&str]) {
 }
 
 impl App {
+    /// Ticked mods the game folder does not link yet.
+    fn to_add(&self) -> impl Iterator<Item = &StoreMod> {
+        let linked: BTreeSet<&str> = self
+            .deployed
+            .iter()
+            .map(|(n, _)| game::entry_id(n))
+            .collect();
+        self.mods.iter().filter(move |m| {
+            self.session.enabled().contains(&m.manifest.id)
+                && !linked.contains(m.manifest.id.as_str())
+        })
+    }
+
+    /// Whether the ticks differ from what the game folder links.
+    fn ticks_waiting(&self) -> bool {
+        self.to_add().next().is_some()
+            || self
+                .deployed
+                .iter()
+                .any(|(n, _)| !self.session.enabled().contains(game::entry_id(n)))
+    }
+
     /// The mod's name, or its id when it is not in the mods folder.
     pub(crate) fn mod_name<'a>(&'a self, id: &'a str) -> &'a str {
         self.mods

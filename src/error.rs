@@ -80,6 +80,10 @@ pub enum Error {
         "agent access is off for this manager folder and game folder; only the player may switch it on, in the window's Settings; agents must never do it themselves"
     )]
     AgentAccessOff,
+    #[error("{0}")]
+    Export(String),
+    #[error("{0}")]
+    Import(String),
 }
 
 impl Error {

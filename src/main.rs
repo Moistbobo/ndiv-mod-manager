@@ -14,8 +14,11 @@ use ndiv_mod_manager::config::{AppPaths, Config};
 use ndiv_mod_manager::conflict::{self, Conflict};
 use ndiv_mod_manager::dropbox::{self, AddOutcome, FileKind, UserFile};
 use ndiv_mod_manager::equipment::{self, Backup, ItemRef, ModelSlot};
+use ndiv_mod_manager::error::Error;
 use ndiv_mod_manager::error::short_name;
+use ndiv_mod_manager::export::{self, Source as ExportSource};
 use ndiv_mod_manager::game::MusicPlace;
+use ndiv_mod_manager::import::{self, Destination};
 use ndiv_mod_manager::limits::Limits;
 use ndiv_mod_manager::link::LinkKind;
 use ndiv_mod_manager::manifest::ModManifest;
@@ -25,6 +28,7 @@ use ndiv_mod_manager::package::{self, Package};
 use ndiv_mod_manager::pilots::Pilot;
 use ndiv_mod_manager::profiles::Profiles;
 use ndiv_mod_manager::reference::Reference;
+use ndiv_mod_manager::removal::{self, Level};
 use ndiv_mod_manager::replacement;
 use ndiv_mod_manager::requires::{self, Refusal};
 use ndiv_mod_manager::session::{AddedMod, AddedMods, Restore, ScriptStatus, Session};
@@ -283,6 +287,12 @@ struct App {
     limits: Option<Limits>,
     /// Whether the settings dialog is open.
     settings_open: bool,
+    /// The export that is running, or whose result is on screen.
+    export: Option<ui::ExportJob>,
+    /// Set while the delete all data dialog is open.
+    delete_all: Option<ui::DeleteDialog>,
+    /// The import being asked about, running, or whose result is on screen.
+    import: Option<ui::ImportJob>,
     /// Presses on the version text since the settings were opened. At `UNLOCK_PRESSES` the dialog
     /// that enables the Mod Editor is open.
     version_presses: u8,
@@ -369,8 +379,15 @@ impl App {
             duplicates: BTreeSet::new(),
             limits: None,
             settings_open: false,
+            export: None,
+            delete_all: None,
+            import: None,
             version_presses: 0,
+            #[cfg(not(test))]
             agent_access: Access::default(),
+            // No test may reach the player's own permission.
+            #[cfg(test)]
+            agent_access: Access::at(r"Software\NDIVModManagerTest\unset"),
             scripts: Scripts::default(),
             pending_script: None,
             deployed: Vec::new(),
@@ -1135,6 +1152,199 @@ impl App {
             && self.editor.replace.dialog.is_none()
             && !self.settings_open
             && !self.conflicts_open
+            && self.export.is_none()
+            && self.import.is_none()
+            && self.delete_all.is_none()
+    }
+
+    fn ask_delete_all(&mut self) {
+        if self.export.is_some() || self.import.is_some() {
+            return;
+        }
+        self.settings_open = false;
+        self.version_presses = 0;
+        if removal::game_running(&self.session) {
+            return self.fail(Error::GameRunning(text::delete_close_game()));
+        }
+        match removal::preview(&self.session) {
+            Ok(preview) => self.delete_all = Some(ui::DeleteDialog::ask(preview)),
+            Err(e) => self.fail(e),
+        }
+    }
+
+    /// Removes the manager from the game, and with `Level::Everything` deletes its data.
+    fn delete_all(&mut self, level: Level) {
+        // Neither may hold a folder or file that is to go.
+        self.watcher = None;
+        self.player.stop();
+        let done = self
+            .session
+            .lock()
+            .and_then(|mut session| session.delete_all(level, &self.agent_access));
+        match done {
+            Ok(report) => {
+                self.waiting.clear();
+                self.pending_music.clear();
+                let dialog = ui::DeleteDialog::Done { level, report };
+                let erased = dialog.erased();
+                self.delete_all = Some(dialog);
+                if erased {
+                    return;
+                }
+            }
+            Err(e) => {
+                self.delete_all = None;
+                self.fail(e);
+            }
+        }
+        self.refresh();
+        self.refresh_deployed();
+        self.refresh_pilots();
+        self.refresh_user_files();
+        self.restart_watch();
+    }
+
+    fn ask_export(&mut self) {
+        let today = chrono::Local::now().format("%Y-%m-%d");
+        let picked = rfd::FileDialog::new()
+            .add_filter("zip", &["zip"])
+            .set_file_name(format!("ndiv-backup-{today}.zip"))
+            .save_file();
+        if let Some(path) = picked {
+            self.start_export(path);
+        }
+    }
+
+    /// Writes everything the manager holds for the player to `dest`, on a thread of its own.
+    fn start_export(&mut self, dest: PathBuf) {
+        if self.export.is_some() || self.import.is_some() {
+            return;
+        }
+        match self
+            .session
+            .lock()
+            .and_then(|s| ExportSource::from_session(&s))
+        {
+            Ok(source) => {
+                self.settings_open = false;
+                self.version_presses = 0;
+                let running = ui::Job::start(move |step| export::write(&source, &dest, step));
+                self.export = Some(ui::ExportJob::Running(running));
+            }
+            Err(e) => self.fail(e),
+        }
+    }
+
+    /// Takes over the result of an export that has ended.
+    fn follow_export(&mut self, ctx: &egui::Context) {
+        let running = match self.export.take() {
+            Some(ui::ExportJob::Running(running)) if running.is_finished() => running,
+            other => {
+                if matches!(other, Some(ui::ExportJob::Running(_))) {
+                    ctx.request_repaint_after(Duration::from_millis(100));
+                }
+                self.export = other;
+                return;
+            }
+        };
+        match running.finish() {
+            Ok(Some(report)) => self.export = Some(ui::ExportJob::Done(report)),
+            Ok(None) => self.note(text::export_cancelled().into()),
+            Err(e) => self.fail(e),
+        }
+    }
+
+    fn ask_import(&mut self) {
+        let picked = rfd::FileDialog::new()
+            .add_filter("zip", &["zip"])
+            .pick_file();
+        if let Some(path) = picked {
+            self.open_import(&path);
+        }
+    }
+
+    /// Checks the export at `path`, then asks where it should go.
+    fn open_import(&mut self, path: &Path) {
+        if self.export.is_some() || self.import.is_some() || self.delete_all.is_some() {
+            return;
+        }
+        let archive = match import::inspect(path) {
+            Ok(archive) => archive,
+            Err(e) => return self.refuse_import(e),
+        };
+        self.settings_open = false;
+        self.version_presses = 0;
+        let name = self
+            .session
+            .profiles
+            .as_ref()
+            .map_or_else(String::new, |p| {
+                import::free_profile_name(p, text::import_profile_default())
+            });
+        self.import = Some(ui::ImportJob::Asking(Box::new(ui::ImportQuestion {
+            archive,
+            new_profile: false,
+            name,
+        })));
+    }
+
+    fn refuse_import(&mut self, why: impl std::fmt::Display) {
+        self.fail(text::import_refused(&why.to_string()));
+    }
+
+    /// Unpacks the export beside the library, on a thread of its own.
+    fn start_import(&mut self) {
+        let asking = match self.import.take() {
+            Some(ui::ImportJob::Asking(asking)) => asking,
+            other => return self.import = other,
+        };
+        self.errors.clear();
+        let target = asking.target();
+        match self
+            .session
+            .lock()
+            .and_then(|s| Destination::from_session(&s))
+        {
+            Ok(to) => {
+                let archive = asking.archive;
+                let running = ui::Job::start(move |step| {
+                    import::stage(archive, &to, import::free_space, step)
+                });
+                self.import = Some(ui::ImportJob::Running(running, target));
+            }
+            Err(e) => self.refuse_import(e),
+        }
+    }
+
+    /// Puts an unpacked export into the library once its thread has ended.
+    fn follow_import(&mut self, ctx: &egui::Context) {
+        let (running, target) = match self.import.take() {
+            Some(ui::ImportJob::Running(running, target)) if running.is_finished() => {
+                (running, target)
+            }
+            other => {
+                if matches!(other, Some(ui::ImportJob::Running(..))) {
+                    ctx.request_repaint_after(Duration::from_millis(100));
+                }
+                self.import = other;
+                return;
+            }
+        };
+        let done = running.finish().and_then(|staged| {
+            let Some(staged) = staged else {
+                return Ok(None);
+            };
+            let mut session = self.session.lock()?;
+            import::commit(staged, target, &mut session).map(Some)
+        });
+        match done {
+            Ok(Some(report)) => {
+                self.show_reloaded(ctx);
+                self.import = Some(ui::ImportJob::Done(report));
+            }
+            Ok(None) => self.note(text::import_cancelled().into()),
+            Err(e) => self.refuse_import(e),
+        }
     }
 
     fn undo_item(&mut self) {
@@ -2113,9 +2323,13 @@ impl App {
                 self.note_once(e.to_string());
             }
         }
-        if !self.session.take_reloaded() {
-            return;
+        if self.session.take_reloaded() {
+            self.show_reloaded(ctx);
         }
+    }
+
+    /// Shows the settings, profiles and library as they are now.
+    fn show_reloaded(&mut self, ctx: &egui::Context) {
         // Installing fonts reads large files, so only a changed language does it.
         let lang = self.session.config.language.lang();
         if lang != text::lang() {
@@ -2410,6 +2624,24 @@ impl App {
                     problem.in_settings = false;
                 }
             }
+            Action::AskExport => self.ask_export(),
+            Action::CancelExport => {
+                if let Some(ui::ExportJob::Running(running)) = &self.export {
+                    running.cancel();
+                }
+            }
+            Action::CloseExport => self.export = None,
+            Action::AskDeleteAll => self.ask_delete_all(),
+            Action::DeleteAll(level) => self.delete_all(level),
+            Action::CloseDeleteAll => self.delete_all = None,
+            Action::CloseManager => ctx.send_viewport_cmd(egui::ViewportCommand::Close),
+            Action::AskImport => self.ask_import(),
+            Action::StartImport => self.start_import(),
+            Action::CancelImport => match &self.import {
+                Some(ui::ImportJob::Running(running, _)) => running.cancel(),
+                _ => self.import = None,
+            },
+            Action::CloseImport => self.import = None,
             Action::PressVersion => {
                 if !self.session.config.mod_editor {
                     self.version_presses = (self.version_presses + 1).min(UNLOCK_PRESSES);
@@ -2561,6 +2793,15 @@ impl eframe::App for App {
 impl App {
     /// One frame of the window, which is all of `ui`: the end-to-end tests draw it with no window.
     fn frame(&mut self, ui: &mut egui::Ui) {
+        // Once everything is deleted, reading or showing anything would write it back.
+        if let Some(state) = self.delete_all.as_mut().filter(|d| d.erased()) {
+            let mut actions = Vec::new();
+            ui::delete_all_dialog(state, ui, &mut actions);
+            if actions.iter().any(|a| matches!(a, Action::CloseManager)) {
+                ui.ctx().send_viewport_cmd(egui::ViewportCommand::Close);
+            }
+            return;
+        }
         let dropped: Vec<PathBuf> = ui.input(|i| {
             i.raw
                 .dropped_files
@@ -2594,6 +2835,8 @@ impl App {
             self.refresh_scripts();
         }
         ui.request_repaint_after(WAIT_POLL);
+        self.follow_export(ui.ctx());
+        self.follow_import(ui.ctx());
 
         // Redo has to be checked first: egui ignores an extra Shift on Ctrl+Z.
         if self.editor_shortcuts_enabled(ui.ctx()) {

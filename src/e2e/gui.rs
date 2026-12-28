@@ -93,6 +93,8 @@ pub struct Gui {
     pub pointer: Pos2,
     /// What was last put on the clipboard.
     pub copied: String,
+    /// Whether the window has asked to be closed.
+    pub closed: bool,
     /// The size of the window that is drawn.
     pub size: egui::Vec2,
     camera: Option<Camera>,
@@ -117,6 +119,7 @@ impl Gui {
             seen: Vec::new(),
             pointer: Pos2::ZERO,
             copied: String::new(),
+            closed: false,
             size: SCREEN,
             camera: Camera::from_env(),
         };
@@ -153,6 +156,10 @@ impl Gui {
             camera.follow(&output);
         }
         output.textures_delta.clear();
+        let asked = output.viewport_output.values().flat_map(|v| &v.commands);
+        self.closed |= asked
+            .into_iter()
+            .any(|c| *c == egui::ViewportCommand::Close);
         for command in &output.platform_output.commands {
             if let egui::OutputCommand::CopyText(text) = command {
                 self.copied.clone_from(text);
@@ -319,7 +326,12 @@ impl Gui {
     /// The checkbox of the list row that shows `name`.
     #[track_caller]
     pub fn tick(&mut self, name: &str) {
-        let at = self.at(name);
+        // The leftmost: the side pane names linked mods too.
+        let found = self.all(name);
+        let at = found
+            .into_iter()
+            .min_by(|a, b| a.left().total_cmp(&b.left()));
+        let at = at.unwrap_or_else(|| panic!("{name:?} is not on screen:\n{}", self.screen()));
         self.click_at(Pos2::new(at.left() - 16.0, at.center().y));
     }
 
