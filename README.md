@@ -65,6 +65,8 @@ change the **Mods folder**. Otherwise mods are kept in `store\` beside the exe.
 - **Select several.** Shift+click selects a range. Ctrl+click adds or removes one. **Enable** and
   **Disable** act on the selection.
 - **Right-click** a mod to edit it, show it in Explorer, or delete it.
+- **In the game folder.** The side panel lists mods by name. A mod you put in the game's `mods`
+  folder yourself shows **ADDED IN GAME**; the manager does not change it.
 - **Several versions.** Drop another version of a mod onto the window to keep both. The **VERSION**
   column then has a list: click a version to use it from the next launch, or **✕** to delete only
   that one. All profiles use the same version. Deleting the mod from its row deletes every version.
@@ -377,6 +379,43 @@ The game must be closed to tick, untick or delete.
 - Music is checked when it is added: the extension, the 100 MB limit, that the contents match the
   extension, and that an `.ogg` is Vorbis rather than Opus or FLAC.
 
+## Back up your data
+
+In the settings, **Export all data…** writes one zip file with your mods, pilots and their records,
+translations, music, decals, profiles, dates added, Mod Editor originals, and settings. It also
+records what is switched on. Folder paths, the links the manager made, allowed scripts, the
+permission for `ndivmm-cli`, the log and the game's saves are not in it.
+
+Only files the manager recognizes are exported. Anything else in your folders is listed when the
+export ends. Pilots added from the game's own menu live in the game folder and are not included.
+
+**Import data…** reads such a file and adds what it holds. Nothing is deleted or replaced: a mod
+version, pilot, file or profile you already have is kept and listed as skipped. If you already have
+another version of a mod, the new one is added and yours stays in use. An install with nothing set
+up also takes the archive's profiles, settings and what was switched on. **Into a new profile** puts
+the archive's ticked mods in a profile of their own and leaves your other profiles and settings as
+they are. A damaged file, one from a newer manager, a running game or too little free space changes
+nothing. Allowed scripts and the permission for `ndivmm-cli` are never imported.
+
+## Remove the manager
+
+In the settings, **Delete all data…** offers two levels. The game must be closed.
+
+- **Remove from the game** takes out every link and copy the manager made in `mods`,
+  `custom_pilots`, `user-dropbox` and `decals`, and unticks the mods of the active profile. The
+  library, profiles and settings stay.
+- **Also delete the library and settings** then deletes the `store`, `custom_pilots`,
+  `user_dropbox` and `edit_backups` folders beside the manager, its settings, journals and log, and
+  the permission for `ndivmm-cli`. It is permanent, and you type `DELETE` first.
+
+Your own files in the game, the game's saves and the manager's `.exe` stay. So does any mods, pilots
+or user files folder you chose yourself, and a data folder that is also a folder of the game, as
+`custom_pilots` is when the manager sits beside `NDIV.exe`. Because the game has a folder of that
+name, `custom_pilots` also stays unless the manager recorded that it made it. A folder that was
+already there, including one from an earlier version of the manager, is kept. Marks the manager made in
+`override.cfg` to switch scripts off stay too. If something is in use, the dialog names it, and
+**Try again** picks up where it stopped.
+
 ## Deleting
 
 **Delete** is permanent. Nothing goes to the Recycle Bin.
@@ -388,7 +427,8 @@ include your build output. If an entry is a junction, only the link is removed.
 
 - **Load order** is set by the game. When two mods replace the same file, the one lower in the MODS
   list wins. A mod you turn off and on again moves to the bottom.
-- **Launch** does nothing while the game is running.
+- While the game is running, the **Launch** button reads **Game running** and does nothing. If
+  your ticks differ from the mods in the game, the Mods tab says when they apply.
 
 The manager doesn't change the game's own files. It adds and removes entries in `mods`,
 `custom_pilots`, `user-dropbox` and `decals`.
@@ -612,6 +652,9 @@ the last release as notes, if that version has no release yet.
 | `pilots.rs` | Custom pilots |
 | `pilot_style.rs` | The flying and fighting values of a custom pilot or a pilot class |
 | `dropbox.rs` | Translations and music in the game's `user-dropbox` folder |
+| `export.rs` | Writing all of the player's data into one zip |
+| `import.rs` | Checking such a zip and adding what it holds to the library |
+| `removal.rs` | Taking the manager out of the game, and deleting its data |
 | `equipment.rs` | Reading and saving the files the Mod Editor edits, servo strain among them |
 | `limits.rs` | Reading ranges and defaults from the modding kit |
 | `reference.rs` | Reading the modding kit's `mod_reference.json` |

@@ -2,12 +2,46 @@
 
 use std::path::{Path, PathBuf};
 
-use eframe::egui::Pos2;
+use eframe::egui::{Event, Key, Modifiers, Pos2};
+use ndiv_mod_manager::config::LanguageChoice;
 use ndiv_mod_manager::equipment::ModelSlot;
 use ndiv_mod_manager::text;
 
 use super::gui::{Gui, write};
 use super::journey;
+use super::tour::speak;
+
+const LANGUAGES: [(LanguageChoice, text::Lang); 14] = [
+    (LanguageChoice::En, text::Lang::En),
+    (LanguageChoice::ZhHans, text::Lang::ZhHans),
+    (LanguageChoice::ZhHant, text::Lang::ZhHant),
+    (LanguageChoice::Ja, text::Lang::Ja),
+    (LanguageChoice::Ko, text::Lang::Ko),
+    (LanguageChoice::Es, text::Lang::Es),
+    (LanguageChoice::Ru, text::Lang::Ru),
+    (LanguageChoice::PtBr, text::Lang::PtBr),
+    (LanguageChoice::El, text::Lang::El),
+    (LanguageChoice::De, text::Lang::De),
+    (LanguageChoice::Fr, text::Lang::Fr),
+    (LanguageChoice::FrCa, text::Lang::FrCa),
+    (LanguageChoice::Pl, text::Lang::Pl),
+    (LanguageChoice::Uk, text::Lang::Uk),
+];
+
+/// The list's `Add…` buttons stay clear of the divider at its right.
+fn add_buttons_clear_the_divider(gui: &Gui) {
+    const LIST_WIDTH: f32 = 300.0;
+    let buttons = gui.all(text::add_more());
+    assert!(!buttons.is_empty(), "{}", gui.screen());
+    for at in buttons {
+        let button_right = at.right() + gui.ctx().global_style().spacing.button_padding.x;
+        assert!(
+            button_right <= LIST_WIDTH - 8.0,
+            "{:?}: ends at {button_right}",
+            text::lang()
+        );
+    }
+}
 
 /// The number to the right of a row's label.
 fn number_beside(gui: &Gui, label: &str, value: &str) -> Pos2 {
@@ -93,6 +127,141 @@ fn a_mod_takes_a_research_tree() {
         let tree = gui.dir.join("store/alpha/data/research/alpha.json");
         assert!(tree.is_file(), "{:?} {}", gui.app.errors, gui.screen());
     });
+}
+
+#[test]
+fn the_small_editor_fits_every_language() {
+    journey(
+        module_path!(),
+        "the_small_editor_fits_every_language",
+        |gui| {
+            for (language, lang) in LANGUAGES {
+                speak(gui, language, lang);
+                gui.click_starting(text::tab_editor());
+                add_buttons_clear_the_divider(gui);
+                gui.click("ALPHA RIFLE");
+
+                let preview = gui.at(text::preview_model());
+                let more = if gui.sees(text::restore()) {
+                    text::restore()
+                } else {
+                    "…"
+                };
+                let right = gui.at(more);
+                assert!(
+                    (preview.center().y - right.center().y).abs() < 8.0,
+                    "{lang:?}: two rows\n{}",
+                    gui.screen()
+                );
+                assert!(
+                    right.left() > preview.right(),
+                    "{lang:?}: the buttons overlap\n{}",
+                    gui.screen()
+                );
+                if more == "…" {
+                    gui.click("…");
+                    assert!(gui.sees(text::restore()), "{}", gui.screen());
+                    assert!(gui.sees(text::overwrite_defaults()), "{}", gui.screen());
+                }
+            }
+        },
+    );
+}
+
+#[test]
+fn the_restore_buttons_are_inline_when_there_is_room() {
+    journey(
+        module_path!(),
+        "the_restore_buttons_are_inline_when_there_is_room",
+        |gui| {
+            gui.click(text::tab_editor());
+            gui.click("ALPHA RIFLE");
+            assert!(gui.sees(text::restore()), "{}", gui.screen());
+            assert!(gui.sees(text::overwrite_defaults()), "{}", gui.screen());
+            assert!(!gui.sees("…"), "{}", gui.screen());
+        },
+    );
+}
+
+#[test]
+fn a_long_card_title_stays_on_one_line() {
+    journey(
+        module_path!(),
+        "a_long_card_title_stays_on_one_line",
+        |gui| {
+            speak(gui, LanguageChoice::Uk, text::Lang::Uk);
+            gui.click_starting(text::tab_editor());
+            gui.click("ALPHA RIFLE");
+            let rounds = gui.at("600").center().y;
+            let dashes = gui.all("—");
+            assert!(!dashes.is_empty(), "{}", gui.screen());
+            for dash in dashes
+                .iter()
+                .filter(|d| (d.center().y - rounds).abs() < 40.0)
+            {
+                assert!((dash.center().y - rounds).abs() < 4.0, "{}", gui.screen());
+            }
+        },
+    );
+}
+
+#[test]
+fn greek_translates_the_patch_badge_and_the_mods_header() {
+    journey(
+        module_path!(),
+        "greek_translates_the_patch_badge_and_the_mods_header",
+        |gui| {
+            speak(gui, LanguageChoice::El, text::Lang::El);
+            assert!(gui.sees("ΤΡΟΠΟΠΟΙΗΣΕΙΣ"), "{}", gui.screen());
+            assert!(!gui.sees("MODS"), "{}", gui.screen());
+            gui.click_starting(text::tab_editor());
+            assert!(gui.sees("ΔΙΟΡΘΩΣΗ"), "{}", gui.screen());
+            assert!(!gui.sees("PATCH"), "{}", gui.screen());
+        },
+    );
+}
+
+#[test]
+fn undo_brings_back_a_reset_projectile_model_and_saving_the_reset_drops_its_size() {
+    journey(
+        module_path!(),
+        "undo_brings_back_a_reset_projectile_model_and_saving_the_reset_drops_its_size",
+        |gui| {
+            let file = gui.dir.join("store/alpha/data/equipment/guns/rifle.json");
+            let model = "res://assets/mods/alpha/shot.tscn";
+            write(
+                &file,
+                format!(
+                    r#"{{"name":"ALPHA RIFLE","projectile":{{"model":"{model}","model_scale":3}}}}"#
+                ),
+            );
+            let projectile = || -> serde_json::Value {
+                let saved: serde_json::Value =
+                    serde_json::from_slice(&std::fs::read(&file).unwrap()).unwrap();
+                saved["projectile"].clone()
+            };
+            gui.click(text::tab_editor());
+            gui.click("ALPHA RIFLE");
+
+            let reset = number_beside(gui, text::model_row(), text::reset());
+            gui.click_at(reset);
+            gui.send(Event::Key {
+                key: Key::Z,
+                physical_key: None,
+                pressed: true,
+                repeat: false,
+                modifiers: Modifiers::COMMAND,
+            });
+            assert!(gui.sees("shot.tscn"), "{}", gui.screen());
+            number_beside(gui, text::model_scale_label(), "3.00");
+
+            let reset = number_beside(gui, text::model_row(), text::reset());
+            gui.click_at(reset);
+            gui.click(text::save());
+            assert_eq!(projectile()["model"], serde_json::Value::Null);
+            assert_eq!(projectile()["model_scale"], serde_json::Value::Null);
+        },
+    );
 }
 
 /// Writes a `.gltf` and its `.bin`: three corners, drawn `triangles` times over.
