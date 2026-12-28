@@ -64,7 +64,7 @@ use crate::link;
 use crate::manifest::{ManifestEdit, ModManifest};
 use crate::model::Source;
 use crate::patch;
-use crate::projectile::Launcher;
+use crate::projectile::{Launcher, MODEL_SCALE};
 use crate::replacement;
 use crate::sound;
 use crate::store::{ModKind, StoreMod};
@@ -652,6 +652,14 @@ impl Document {
 
     pub fn set_model(&mut self, slot: ModelSlot, model: &str) {
         self.set(slot.path(), Some(model.into()));
+    }
+
+    /// Takes a model out. A projectile's size goes with its model.
+    pub fn reset_model(&mut self, slot: ModelSlot) {
+        self.reset(slot.path());
+        if slot == ModelSlot::Projectile {
+            self.reset(&MODEL_SCALE[0].path());
+        }
     }
 
     pub fn sound(&self, key: &str) -> Option<&str> {

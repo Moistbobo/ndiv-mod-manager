@@ -1,9 +1,9 @@
 //! The Mod Editor: changing an item, putting it back, and making new things.
 
-use eframe::egui::Pos2;
+use eframe::egui::{Event, Key, Modifiers, Pos2};
 use ndiv_mod_manager::text;
 
-use super::gui::Gui;
+use super::gui::{Gui, write};
 use super::journey;
 
 /// The number to the right of a row's label.
@@ -90,4 +90,47 @@ fn a_mod_takes_a_research_tree() {
         let tree = gui.dir.join("store/alpha/data/research/alpha.json");
         assert!(tree.is_file(), "{:?} {}", gui.app.errors, gui.screen());
     });
+}
+
+#[test]
+fn undo_brings_back_a_reset_projectile_model_and_saving_the_reset_drops_its_size() {
+    journey(
+        module_path!(),
+        "undo_brings_back_a_reset_projectile_model_and_saving_the_reset_drops_its_size",
+        |gui| {
+            let file = gui.dir.join("store/alpha/data/equipment/guns/rifle.json");
+            let model = "res://assets/mods/alpha/shot.tscn";
+            write(
+                &file,
+                format!(
+                    r#"{{"name":"ALPHA RIFLE","projectile":{{"model":"{model}","model_scale":3}}}}"#
+                ),
+            );
+            let projectile = || -> serde_json::Value {
+                let saved: serde_json::Value =
+                    serde_json::from_slice(&std::fs::read(&file).unwrap()).unwrap();
+                saved["projectile"].clone()
+            };
+            gui.click(text::tab_editor());
+            gui.click("ALPHA RIFLE");
+
+            let reset = number_beside(gui, text::model_row(), text::reset());
+            gui.click_at(reset);
+            gui.send(Event::Key {
+                key: Key::Z,
+                physical_key: None,
+                pressed: true,
+                repeat: false,
+                modifiers: Modifiers::COMMAND,
+            });
+            assert!(gui.sees("shot.tscn"), "{}", gui.screen());
+            number_beside(gui, text::model_scale_label(), "3.00");
+
+            let reset = number_beside(gui, text::model_row(), text::reset());
+            gui.click_at(reset);
+            gui.click(text::save());
+            assert_eq!(projectile()["model"], serde_json::Value::Null);
+            assert_eq!(projectile()["model_scale"], serde_json::Value::Null);
+        },
+    );
 }
