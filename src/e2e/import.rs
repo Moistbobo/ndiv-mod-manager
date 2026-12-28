@@ -2,6 +2,7 @@
 //! dialog would give.
 
 use std::path::{Path, PathBuf};
+use std::sync::atomic::Ordering;
 use std::time::{Duration, Instant};
 
 use eframe::egui::vec2;
@@ -11,6 +12,7 @@ use ndiv_mod_manager::text;
 use super::gui::{Gui, glb, names, write};
 use super::journey;
 use super::tour::open_settings;
+use crate::ui::HOLD_MIDWAY;
 
 #[track_caller]
 fn wait_for(gui: &mut Gui, done: impl Fn(&Gui) -> bool) {
@@ -226,12 +228,13 @@ fn a_cancelled_import_changes_nothing() {
                 .write(true)
                 .open(&song)
                 .unwrap()
-                .set_len(512 * 1024 * 1024)
+                .set_len(8 * 1024 * 1024)
                 .unwrap();
             let zip = exported(gui);
             std::fs::remove_file(&song).unwrap();
 
             open(gui, &zip);
+            HOLD_MIDWAY.store(true, Ordering::Relaxed);
             gui.click(text::import_button());
             let copying = format!("{} ·", text::export_user_files());
             wait_for(gui, |gui| gui.sees_part(&copying));

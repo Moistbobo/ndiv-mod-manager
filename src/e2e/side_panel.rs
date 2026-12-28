@@ -40,7 +40,7 @@ fn a_long_mod_name_stops_short_of_its_badge_and_hover_shows_it_all() {
                 gui.screen()
             );
 
-            gui.click(text::launch());
+            gui.launch();
             gui.shot("long_name_linked");
             let name = in_side_panel(gui, LONG_NAME);
             assert!(name.right() <= SMALLEST.x - 10.0, "{}", gui.screen());

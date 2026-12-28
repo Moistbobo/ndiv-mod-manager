@@ -8,7 +8,7 @@ use std::time::{Duration, Instant};
 use eframe::egui::{self, Event, Key, Modifiers, PointerButton, Pos2, Rect, epaint::Shape, vec2};
 use ndiv_mod_manager::agent::Access;
 use ndiv_mod_manager::config::{AppPaths, LanguageChoice};
-use ndiv_mod_manager::text;
+use ndiv_mod_manager::{game, text};
 
 use super::camera::Camera;
 use crate::{App, ui};
@@ -404,6 +404,22 @@ impl Gui {
             .spawn()
             .unwrap();
         Running(child)
+    }
+
+    /// Clicks Launch and waits for the stand-in game that it starts to end. Until then the
+    /// manager sees the game as running.
+    #[track_caller]
+    pub fn launch(&mut self) {
+        self.click(text::launch());
+        let game = self.dir.join("game");
+        let started = Instant::now();
+        while game::is_running(&game, game::running_exes().iter().map(PathBuf::as_path)) {
+            assert!(
+                started.elapsed() < Duration::from_secs(60),
+                "the stand-in game did not end"
+            );
+            std::thread::sleep(Duration::from_millis(5));
+        }
     }
 
     /// The names of the mods linked into the game, without the folder of the modding kit.

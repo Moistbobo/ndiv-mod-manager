@@ -53,6 +53,8 @@ pub use delete::DeleteDialog;
 pub(crate) use delete::dialog as delete_all_dialog;
 pub use editor::EditorPane;
 pub(crate) use editor::Turn;
+#[cfg(test)]
+pub use export::HOLD_MIDWAY;
 pub use export::{ExportJob, Running as Job};
 pub use import::{Asking as ImportQuestion, ImportJob};
 pub use model_window::ModelWindow;

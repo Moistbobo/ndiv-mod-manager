@@ -13,12 +13,11 @@ use super::journey;
 use super::tour::open_settings;
 use crate::ui::Action;
 
-/// Ticks a mod and launches, which links it. The stand-in game ends at once.
+/// Ticks a mod and launches, which links it.
 fn link_a_mod(gui: &mut Gui) {
     gui.tick("Alpha Base");
-    gui.click(text::launch());
+    gui.launch();
     assert_eq!(gui.linked_mods(), ["alpha"]);
-    std::thread::sleep(Duration::from_secs(1));
 }
 
 fn ask(gui: &mut Gui) {
