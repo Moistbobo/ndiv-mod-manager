@@ -394,6 +394,25 @@ the archive's ticked mods in a profile of their own and leaves your other profil
 they are. A damaged file, one from a newer manager, a running game or too little free space changes
 nothing. Allowed scripts and the permission for `ndivmm-cli` are never imported.
 
+## Remove the manager
+
+In the settings, **Delete all data…** offers two levels. The game must be closed.
+
+- **Remove from the game** takes out every link and copy the manager made in `mods`,
+  `custom_pilots`, `user-dropbox` and `decals`, and unticks the mods of the active profile. The
+  library, profiles and settings stay.
+- **Also delete the library and settings** then deletes the `store`, `custom_pilots`,
+  `user_dropbox` and `edit_backups` folders beside the manager, its settings, journals and log, and
+  the permission for `ndivmm-cli`. It is permanent, and you type `DELETE` first.
+
+Your own files in the game, the game's saves and the manager's `.exe` stay. So does any mods, pilots
+or user files folder you chose yourself, and a data folder that is also a folder of the game, as
+`custom_pilots` is when the manager sits beside `NDIV.exe`. Because the game has a folder of that
+name, `custom_pilots` also stays unless the manager recorded that it made it. A folder that was
+already there, including one from an earlier version of the manager, is kept. Marks the manager made in
+`override.cfg` to switch scripts off stay too. If something is in use, the dialog names it, and
+**Try again** picks up where it stopped.
+
 ## Deleting
 
 **Delete** is permanent. Nothing goes to the Recycle Bin.
@@ -631,6 +650,7 @@ the last release as notes, if that version has no release yet.
 | `dropbox.rs` | Translations and music in the game's `user-dropbox` folder |
 | `export.rs` | Writing all of the player's data into one zip |
 | `import.rs` | Checking such a zip and adding what it holds to the library |
+| `removal.rs` | Taking the manager out of the game, and deleting its data |
 | `equipment.rs` | Reading and saving the files the Mod Editor edits, servo strain among them |
 | `limits.rs` | Reading ranges and defaults from the modding kit |
 | `reference.rs` | Reading the modding kit's `mod_reference.json` |

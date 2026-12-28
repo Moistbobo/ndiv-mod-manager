@@ -31,6 +31,7 @@ pub mod profiles;
 pub mod projectile;
 pub mod pylon;
 pub mod reference;
+pub mod removal;
 pub mod render;
 pub mod replacement;
 pub mod requires;

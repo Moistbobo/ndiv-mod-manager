@@ -106,6 +106,34 @@ fn an_import_into_an_empty_manager_brings_the_library_back() {
 }
 
 #[test]
+fn deleting_everything_after_an_import_takes_what_the_import_made() {
+    journey(
+        module_path!(),
+        "deleting_everything_after_an_import_takes_what_the_import_made",
+        |gui| {
+            let zip = exported(gui);
+            empty(gui);
+            open(gui, &zip);
+            run(gui);
+            gui.click(text::done());
+
+            open_settings(gui);
+            gui.click(text::delete_all_button());
+            gui.click(text::delete_level_all());
+            gui.settle();
+            gui.type_at(gui.below(text::delete_type_confirm()), "DELETE");
+            gui.click(text::delete_everything());
+
+            assert!(gui.sees(text::delete_done_all()), "{}", gui.screen());
+            for gone in ["store", "custom_pilots", "user_dropbox", "pilots_made.txt"] {
+                assert!(!gui.dir.join(gone).exists(), "{gone}");
+            }
+            assert!(!gui.dir.join("game/custom_pilots/Ace").exists());
+        },
+    );
+}
+
+#[test]
 fn an_import_into_a_new_profile_leaves_the_old_one_as_it_was() {
     journey(
         module_path!(),

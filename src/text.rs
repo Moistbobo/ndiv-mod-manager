@@ -3458,6 +3458,88 @@ fixed! {
     export_unread: "Could not export: your settings, profiles or dates added could not be read.", "无法导出：无法读取设置、配置档或添加日期。", "無法匯出：無法讀取設定、設定檔或新增日期。", "書き出せません：設定、プロファイル、または追加日を読み込めませんでした。", "내보낼 수 없습니다: 설정, 프로필 또는 추가 날짜를 읽지 못했습니다.",
         "No se pudo exportar: no se pudieron leer los ajustes, los perfiles o las fechas de alta.", "Не удалось экспортировать: не прочитаны настройки, профили или даты добавления.", "Não foi possível exportar: não foi possível ler as configurações, os perfis ou as datas de adição.", "Αδύνατη η εξαγωγή: δεν διαβάστηκαν οι ρυθμίσεις, τα προφίλ ή οι ημερομηνίες προσθήκης.",
         "Export nicht möglich: Einstellungen, Profile oder Hinzufügedaten konnten nicht gelesen werden.", "Exportation impossible : les paramètres, les profils ou les dates d'ajout sont illisibles.", "Exportation impossible : les paramètres, les profils ou les dates d'ajout sont illisibles.", "Nie można wyeksportować: nie udało się odczytać ustawień, profili lub dat dodania.", "Не вдалося експортувати: не прочитано налаштування, профілі або дати додавання.";
+    // Delete all data.
+    delete_all_button: "Delete all data…", "删除所有数据…", "刪除所有資料…", "すべてのデータを削除…", "모든 데이터 삭제…",
+        "Eliminar todos los datos…", "Удалить все данные…", "Excluir todos os dados…", "Διαγραφή όλων των δεδομένων…",
+        "Alle Daten löschen…", "Supprimer toutes les données…", "Supprimer toutes les données…", "Usuń wszystkie dane…", "Видалити всі дані…";
+    delete_all_title: "Delete all data", "删除所有数据", "刪除所有資料", "すべてのデータを削除", "모든 데이터 삭제",
+        "Eliminar todos los datos", "Удаление всех данных", "Excluir todos os dados", "Διαγραφή όλων των δεδομένων",
+        "Alle Daten löschen", "Supprimer toutes les données", "Supprimer toutes les données", "Usuwanie wszystkich danych", "Видалення всіх даних";
+    delete_level_game: "Remove from the game", "从游戏中移除", "從遊戲中移除", "ゲームから取り除く", "게임에서 제거",
+        "Quitar del juego", "Убрать из игры", "Remover do jogo", "Αφαίρεση από το παιχνίδι",
+        "Aus dem Spiel entfernen", "Retirer du jeu", "Retirer du jeu", "Usuń z gry", "Прибрати з гри";
+    delete_level_game_note: "Takes out every link and copy the manager made. Your library is kept.", "移除管理器创建的所有链接和副本。你的库会保留。", "移除管理器建立的所有連結和副本。你的資料庫會保留。", "マネージャーが作成したリンクとコピーをすべて取り除きます。ライブラリは残ります。", "매니저가 만든 모든 링크와 복사본을 제거합니다. 라이브러리는 유지됩니다.",
+        "Quita todos los enlaces y copias que creó el gestor. Tu biblioteca se conserva.", "Удаляет все ссылки и копии, созданные менеджером. Библиотека сохраняется.", "Tira todos os links e cópias que o gerenciador criou. Sua biblioteca é mantida.", "Αφαιρεί κάθε σύνδεσμο και αντίγραφο που έφτιαξε ο διαχειριστής. Η βιβλιοθήκη σας διατηρείται.",
+        "Entfernt alle Verknüpfungen und Kopien, die der Manager angelegt hat. Deine Bibliothek bleibt erhalten.", "Retire tous les liens et copies créés par le gestionnaire. Votre bibliothèque est conservée.", "Retire tous les liens et copies créés par le gestionnaire. Votre bibliothèque est conservée.", "Usuwa wszystkie dowiązania i kopie utworzone przez menedżera. Biblioteka zostaje.", "Прибирає всі посилання та копії, створені менеджером. Бібліотека залишається.";
+    delete_level_all: "Also delete the library and settings", "同时删除库和设置", "同時刪除資料庫和設定", "ライブラリと設定も削除する", "라이브러리와 설정도 삭제",
+        "Eliminar también la biblioteca y los ajustes", "Также удалить библиотеку и настройки", "Excluir também a biblioteca e as configurações", "Διαγραφή και της βιβλιοθήκης και των ρυθμίσεων",
+        "Auch Bibliothek und Einstellungen löschen", "Supprimer aussi la bibliothèque et les paramètres", "Supprimer aussi la bibliothèque et les paramètres", "Usuń też bibliotekę i ustawienia", "Також видалити бібліотеку та налаштування";
+    delete_level_all_note: "Permanent. Nothing goes to the Recycle Bin.", "永久删除。不会移到回收站。", "永久刪除。不會移到資源回收筒。", "完全に削除されます。ごみ箱には移されません。", "영구 삭제됩니다. 휴지통으로 이동하지 않습니다.",
+        "Permanente. Nada va a la Papelera de reciclaje.", "Навсегда. Ничего не попадёт в корзину.", "Permanente. Nada vai para a Lixeira.", "Οριστικό. Τίποτα δεν πηγαίνει στον Κάδο Ανακύκλωσης.",
+        "Endgültig. Nichts landet im Papierkorb.", "Définitif. Rien ne va dans la corbeille.", "Définitif. Rien ne va à la corbeille.", "Trwale. Nic nie trafia do Kosza.", "Назавжди. Ніщо не потрапляє до кошика.";
+    delete_will_remove: "Will be removed from the game", "将从游戏中移除", "將從遊戲中移除", "ゲームから取り除かれるもの", "게임에서 제거될 항목",
+        "Se quitará del juego", "Будет убрано из игры", "Será removido do jogo", "Θα αφαιρεθούν από το παιχνίδι",
+        "Wird aus dem Spiel entfernt", "Sera retiré du jeu", "Sera retiré du jeu", "Zostanie usunięte z gry", "Буде прибрано з гри";
+    delete_cannot_undo: "This cannot be undone.", "此操作无法撤销。", "此操作無法復原。", "この操作は元に戻せません。", "이 작업은 되돌릴 수 없습니다.",
+        "Esto no se puede deshacer.", "Это действие нельзя отменить.", "Isto não pode ser desfeito.", "Αυτό δεν αναιρείται.",
+        "Das kann nicht rückgängig gemacht werden.", "Cette action est irréversible.", "Cette action est irréversible.", "Tego nie można cofnąć.", "Цю дію не можна скасувати.";
+    delete_will_delete: "Will be deleted", "将删除", "將刪除", "削除されるもの", "삭제될 항목",
+        "Se eliminará", "Будет удалено", "Será excluído", "Θα διαγραφούν",
+        "Wird gelöscht", "Sera supprimé", "Sera supprimé", "Zostanie usunięte", "Буде видалено";
+    delete_links_row: "Links in the game", "游戏中的链接", "遊戲中的連結", "ゲーム内のリンク", "게임 안의 링크",
+        "Enlaces en el juego", "Ссылки в игре", "Links no jogo", "Σύνδεσμοι στο παιχνίδι",
+        "Verknüpfungen im Spiel", "Liens dans le jeu", "Liens dans le jeu", "Dowiązania w grze", "Посилання в грі";
+    delete_data_row: "Mods, pilots, user files", "模组、驾驶员、用户文件", "模組、駕駛員、使用者檔案", "MOD、パイロット、ユーザーファイル", "모드, 파일럿, 사용자 파일",
+        "Mods, pilotos, archivos de usuario", "Моды, пилоты, файлы пользователя", "Mods, pilotos, arquivos do usuário", "Mod, πιλότοι, αρχεία χρήστη",
+        "Mods, Piloten, Benutzerdateien", "Mods, pilotes, fichiers utilisateur", "Mods, pilotes, fichiers utilisateur", "Mody, piloci, pliki użytkownika", "Моди, пілоти, файли користувача";
+    delete_settings_row: "Profiles, settings, registry entry", "配置档、设置、注册表项", "設定檔、設定、登錄項目", "プロファイル、設定、レジストリ項目", "프로필, 설정, 레지스트리 항목",
+        "Perfiles, ajustes, entrada del registro", "Профили, настройки, запись в реестре", "Perfis, configurações, entrada do registro", "Προφίλ, ρυθμίσεις, καταχώριση μητρώου",
+        "Profile, Einstellungen, Registrierungseintrag", "Profils, paramètres, entrée du registre", "Profils, paramètres, entrée du registre", "Profile, ustawienia, wpis w rejestrze", "Профілі, налаштування, запис у реєстрі";
+    delete_kept_chosen: "Kept, because you chose this folder:", "保留，因为这是你指定的文件夹：", "保留，因為這是你指定的資料夾：", "指定されたフォルダーのため残します：", "직접 지정한 폴더이므로 유지:",
+        "Se conserva porque elegiste esta carpeta:", "Сохраняется, так как эту папку выбрали вы:", "Mantida, porque você escolheu esta pasta:", "Διατηρείται, επειδή επιλέξατε αυτόν τον φάκελο:",
+        "Bleibt, weil du diesen Ordner gewählt hast:", "Conservé, car vous avez choisi ce dossier :", "Conservé, car vous avez choisi ce dossier :", "Zostaje, bo to wybrany przez ciebie folder:", "Залишається, бо цю теку обрали ви:";
+    delete_kept_game: "Kept, because it is a folder of the game:", "保留，因为这是游戏的文件夹：", "保留，因為這是遊戲的資料夾：", "ゲームのフォルダーのため残します：", "게임의 폴더이므로 유지:",
+        "Se conserva porque es una carpeta del juego:", "Сохраняется, так как это папка игры:", "Mantida, porque é uma pasta do jogo:", "Διατηρείται, επειδή είναι φάκελος του παιχνιδιού:",
+        "Bleibt, weil es ein Ordner des Spiels ist:", "Conservé, car c'est un dossier du jeu :", "Conservé, car c'est un dossier du jeu :", "Zostaje, bo to folder gry:", "Залишається, бо це тека гри:";
+    delete_kept_unproven: "Kept, because the manager cannot tell whether it made this folder:", "保留，因为管理器无法确定这个文件夹是否由它创建：", "保留，因為管理器無法確定這個資料夾是否由它建立：", "マネージャーが作成したフォルダーか確認できないため残します：", "매니저가 만든 폴더인지 확인할 수 없으므로 유지:",
+        "Se conserva porque el gestor no puede saber si creó esta carpeta:", "Сохраняется, так как менеджер не может определить, создал ли он эту папку:", "Mantida, porque o gerenciador não sabe se criou esta pasta:", "Διατηρείται, επειδή ο διαχειριστής δεν μπορεί να ξέρει αν δημιούργησε αυτόν τον φάκελο:",
+        "Bleibt, weil der Manager nicht erkennen kann, ob er diesen Ordner angelegt hat:", "Conservé, car le gestionnaire ne peut pas savoir s'il a créé ce dossier :", "Conservé, car le gestionnaire ne peut pas savoir s'il a créé ce dossier :", "Zostaje, bo menedżer nie wie, czy sam utworzył ten folder:", "Залишається, бо менеджер не може визначити, чи сам створив цю теку:";
+    delete_export_first: "Export first…", "先导出…", "先匯出…", "先に書き出す…", "먼저 내보내기…",
+        "Exportar antes…", "Сначала экспортировать…", "Exportar antes…", "Πρώτα εξαγωγή…",
+        "Zuerst exportieren…", "Exporter d'abord…", "Exporter d'abord…", "Najpierw eksportuj…", "Спочатку експортувати…";
+    delete_type_confirm: "Type DELETE to confirm", "输入 DELETE 以确认", "輸入 DELETE 以確認", "確認のため DELETE と入力してください", "확인하려면 DELETE를 입력하세요",
+        "Escribe DELETE para confirmar", "Введите DELETE для подтверждения", "Digite DELETE para confirmar", "Πληκτρολογήστε DELETE για επιβεβαίωση",
+        "Zum Bestätigen DELETE eingeben", "Tapez DELETE pour confirmer", "Tapez DELETE pour confirmer", "Wpisz DELETE, aby potwierdzić", "Введіть DELETE для підтвердження";
+    delete_everything: "Delete everything", "全部删除", "全部刪除", "すべて削除", "모두 삭제",
+        "Eliminar todo", "Удалить всё", "Excluir tudo", "Διαγραφή όλων",
+        "Alles löschen", "Tout supprimer", "Tout supprimer", "Usuń wszystko", "Видалити все";
+    delete_left_title: "Not everything was removed", "未能全部移除", "未能全部移除", "一部を削除できませんでした", "일부를 제거하지 못했습니다",
+        "No se quitó todo", "Удалено не всё", "Nem tudo foi removido", "Δεν αφαιρέθηκαν όλα",
+        "Nicht alles wurde entfernt", "Tout n'a pas été supprimé", "Tout n'a pas été supprimé", "Nie wszystko usunięto", "Видалено не все";
+    delete_left_note: "Close whatever is using these, then try again. It picks up where it stopped.", "请关闭正在使用这些内容的程序，然后重试。会从中断处继续。", "請關閉正在使用這些項目的程式，然後重試。會從中斷處繼續。", "使用中のプログラムを閉じてから、もう一度お試しください。中断したところから再開します。", "사용 중인 프로그램을 닫고 다시 시도하세요. 중단된 지점부터 이어집니다.",
+        "Cierra lo que los esté usando y vuelve a intentarlo. Continúa donde se quedó.", "Закройте то, что их использует, и повторите. Работа продолжится с места остановки.", "Feche o que estiver usando estes itens e tente de novo. Continua de onde parou.", "Κλείστε ό,τι τα χρησιμοποιεί και δοκιμάστε ξανά. Συνεχίζει από εκεί που σταμάτησε.",
+        "Schließe, was diese verwendet, und versuche es erneut. Es geht dort weiter, wo es aufgehört hat.", "Fermez ce qui les utilise, puis réessayez. La suppression reprend où elle s'est arrêtée.", "Fermez ce qui les utilise, puis réessayez. La suppression reprend où elle s'est arrêtée.", "Zamknij to, co ich używa, i spróbuj ponownie. Usuwanie ruszy od miejsca przerwania.", "Закрийте те, що їх використовує, і спробуйте ще раз. Роботу буде продовжено з місця зупинки.";
+    try_again: "Try again", "重试", "重試", "もう一度試す", "다시 시도",
+        "Reintentar", "Повторить", "Tentar de novo", "Δοκιμή ξανά",
+        "Erneut versuchen", "Réessayer", "Réessayer", "Spróbuj ponownie", "Спробувати ще раз";
+    delete_done_game: "Removed from the game", "已从游戏中移除", "已從遊戲中移除", "ゲームから取り除きました", "게임에서 제거했습니다",
+        "Quitado del juego", "Убрано из игры", "Removido do jogo", "Αφαιρέθηκαν από το παιχνίδι",
+        "Aus dem Spiel entfernt", "Retiré du jeu", "Retiré du jeu", "Usunięto z gry", "Прибрано з гри";
+    delete_done_all: "Everything was deleted", "已全部删除", "已全部刪除", "すべて削除しました", "모두 삭제했습니다",
+        "Se eliminó todo", "Всё удалено", "Tudo foi excluído", "Όλα διαγράφηκαν",
+        "Alles wurde gelöscht", "Tout a été supprimé", "Tout a été supprimé", "Wszystko usunięto", "Усе видалено";
+    delete_not_ours: "Left alone, because the manager did not put it there:", "未改动，因为这不是管理器放置的：", "未變更，因為這不是管理器放置的：", "マネージャーが置いたものではないため残しました：", "매니저가 넣은 것이 아니므로 그대로 둠:",
+        "No se tocó, porque el gestor no lo puso ahí:", "Не тронуто, так как это поместил не менеджер:", "Não alterado, porque não foi o gerenciador que colocou:", "Δεν πειράχτηκαν, επειδή δεν τα έβαλε εκεί ο διαχειριστής:",
+        "Unverändert, weil der Manager es nicht dort abgelegt hat:", "Laissé en place, car le gestionnaire ne l'a pas mis là :", "Laissé en place, car le gestionnaire ne l'a pas mis là :", "Pozostawiono, bo nie umieścił tego menedżer:", "Залишено, бо це поклав туди не менеджер:";
+    delete_close_game: "Close the game to delete data.", "关闭游戏后才能删除数据。", "關閉遊戲後才能刪除資料。", "データを削除するにはゲームを閉じてください。", "데이터를 삭제하려면 게임을 닫으세요.",
+        "Cierra el juego para eliminar datos.", "Закройте игру, чтобы удалить данные.", "Feche o jogo para excluir dados.", "Κλείστε το παιχνίδι για να διαγράψετε δεδομένα.",
+        "Schließe das Spiel, um Daten zu löschen.", "Fermez le jeu pour supprimer des données.", "Fermez le jeu pour supprimer des données.", "Zamknij grę, aby usunąć dane.", "Закрийте гру, щоб видалити дані.";
+    delete_no_game_folder: "The game folder is not known.", "游戏文件夹未知。", "遊戲資料夾不明。", "ゲームフォルダーが不明です。", "게임 폴더를 알 수 없습니다.",
+        "No se conoce la carpeta del juego.", "Папка игры неизвестна.", "A pasta do jogo não é conhecida.", "Ο φάκελος του παιχνιδιού δεν είναι γνωστός.",
+        "Der Spielordner ist nicht bekannt.", "Le dossier du jeu est inconnu.", "Le dossier du jeu est inconnu.", "Folder gry jest nieznany.", "Тека гри невідома.";
+    delete_drive_away: "The drive is not connected.", "该驱动器未连接。", "該磁碟機未連接。", "ドライブが接続されていません。", "드라이브가 연결되어 있지 않습니다.",
+        "La unidad no está conectada.", "Диск не подключён.", "A unidade não está conectada.", "Η μονάδα δίσκου δεν είναι συνδεδεμένη.",
+        "Das Laufwerk ist nicht angeschlossen.", "Le lecteur n'est pas connecté.", "Le lecteur n'est pas connecté.", "Dysk nie jest podłączony.", "Диск не під'єднано.";
     // Import.
     import_data: "Import data…", "导入数据…", "匯入資料…", "データを読み込む…", "데이터 가져오기…", "Importar datos…", "Импортировать данные…", "Importar dados…", "Εισαγωγή δεδομένων…", "Daten importieren…", "Importer des données…", "Importer des données…", "Importuj dane…", "Імпортувати дані…";
     your_data_note: "Back up your library, or move it to another PC.", "备份你的库，或将其转移到另一台电脑。", "備份你的收藏庫，或將其移到另一台電腦。", "ライブラリをバックアップしたり、別のPCへ移したりできます。", "라이브러리를 백업하거나 다른 PC로 옮깁니다.", "Haz una copia de tu biblioteca o llévala a otro PC.", "Сделайте копию библиотеки или перенесите её на другой ПК.", "Faça backup da sua biblioteca ou leve-a para outro PC.", "Κρατήστε αντίγραφο της βιβλιοθήκης σας ή μεταφέρετέ τη σε άλλο PC.", "Sichere deine Bibliothek oder übertrage sie auf einen anderen PC.", "Sauvegardez votre bibliothèque ou transférez-la sur un autre PC.", "Sauvegardez votre bibliothèque ou transférez-la sur un autre PC.", "Zrób kopię biblioteki lub przenieś ją na inny komputer.", "Зробіть копію бібліотеки або перенесіть її на інший ПК.";
@@ -3483,6 +3565,9 @@ fixed! {
 }
 
 filled! {
+    delete_counts(mods: usize, pilots: usize, files: usize, decals: usize): "Mods: {mods} · Pilots: {pilots} · User files: {files} · Decals: {decals}", "模组：{mods} · 驾驶员：{pilots} · 用户文件：{files} · 贴花：{decals}", "模組：{mods} · 駕駛員：{pilots} · 使用者檔案：{files} · 貼花：{decals}", "MOD：{mods} · パイロット：{pilots} · ユーザーファイル：{files} · デカール：{decals}", "모드: {mods} · 파일럿: {pilots} · 사용자 파일: {files} · 데칼: {decals}",
+        "Mods: {mods} · Pilotos: {pilots} · Archivos de usuario: {files} · Calcomanías: {decals}", "Моды: {mods} · Пилоты: {pilots} · Файлы пользователя: {files} · Декали: {decals}", "Mods: {mods} · Pilotos: {pilots} · Arquivos do usuário: {files} · Decalques: {decals}", "Mod: {mods} · Πιλότοι: {pilots} · Αρχεία χρήστη: {files} · Decal: {decals}",
+        "Mods: {mods} · Piloten: {pilots} · Benutzerdateien: {files} · Abziehbilder: {decals}", "Mods : {mods} · Pilotes : {pilots} · Fichiers utilisateur : {files} · Décalcomanies : {decals}", "Mods : {mods} · Pilotes : {pilots} · Fichiers utilisateur : {files} · Décalques : {decals}", "Mody: {mods} · Piloci: {pilots} · Pliki użytkownika: {files} · Kalkomanie: {decals}", "Моди: {mods} · Пілоти: {pilots} · Файли користувача: {files} · Декалі: {decals}";
     built_on(machine: &str): "Built on the {machine}", "基于 {machine}", "基於 {machine}", "ベース機体：{machine}", "기반 기체: {machine}",
         "Basada en {machine}", "Построена на {machine}", "Baseada em {machine}", "Βασισμένο στο {machine}",
         "Basiert auf {machine}", "Basée sur {machine}", "Basée sur {machine}", "Zbudowana na {machine}", "Побудована на {machine}";

@@ -1002,8 +1002,26 @@ pub fn commit(staged: Staged, target: Target, session: &mut Locked) -> Result<Re
         return Err(e);
     }
 
+    record_pilots_library(&staged, session);
     switch_on(&staged, session, untouched, ticks_changed, &mut placed);
     Ok(placed.report)
+}
+
+/// Records a pilots folder that this import made, so that deleting all data takes it too. A failed
+/// write only means the folder is kept and named then.
+fn record_pilots_library(staged: &Staged, session: &Session) {
+    let made = staged
+        .folders
+        .iter()
+        .find(|(section, _)| *section == Section::Pilots)
+        .and_then(|(_, staging)| staging.made.as_deref());
+    let Some(library) = made.filter(|dir| taken(dir)) else {
+        return;
+    };
+    let in_game = session.config.game_dir.as_deref().map(game::pilots_dir);
+    if let Err(e) = pilots::record_made(library, in_game.as_deref(), &session.paths.pilots_made) {
+        log::warn!("import: {e}");
+    }
 }
 
 /// Switches on the pilots and user files that were on where the export was made, and links the
