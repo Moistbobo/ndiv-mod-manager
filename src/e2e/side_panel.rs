@@ -1,48 +1,57 @@
 //! Long names and headings in the side panel, at the smallest window.
 
-use eframe::egui::{Event, vec2};
+use eframe::egui::{Event, Rect, vec2};
 use ndiv_mod_manager::config::LanguageChoice;
 use ndiv_mod_manager::text;
 
-use super::gui::write;
+use super::gui::{Gui, write};
 use super::journey;
 
 const SMALLEST: eframe::egui::Vec2 = vec2(1060.0, 520.0);
-const LONG_ID: &str = "2_dogs_on_a_toyota_hilux_mbb";
+const LONG_NAME: &str = "Two Dogs On A Toyota Hilux Chasing The Whole Convoy";
+
+/// The side panel's copy of a text that the mod list shows too.
+#[track_caller]
+fn in_side_panel(gui: &Gui, text: &str) -> Rect {
+    let found = gui.all(text).into_iter();
+    found
+        .max_by(|a, b| a.left().total_cmp(&b.left()))
+        .unwrap_or_else(|| panic!("{text:?} is not on screen:\n{}", gui.screen()))
+}
 
 #[test]
-fn a_long_mod_id_stops_short_of_its_badge_and_hover_shows_it_all() {
+fn a_long_mod_name_stops_short_of_its_badge_and_hover_shows_it_all() {
     journey(
         module_path!(),
-        "a_long_mod_id_stops_short_of_its_badge_and_hover_shows_it_all",
+        "a_long_mod_name_stops_short_of_its_badge_and_hover_shows_it_all",
         |gui| {
             write(
-                &gui.dir.join("store").join(LONG_ID).join("mod.json"),
-                format!(r#"{{"id":"{LONG_ID}","name":"Hilux","version":"1.0"}}"#),
+                &gui.dir.join("store/hilux/mod.json"),
+                format!(r#"{{"id":"hilux","name":"{LONG_NAME}","version":"1.0"}}"#),
             );
             gui.restart();
             gui.size = SMALLEST;
             gui.settle();
-            gui.tick("Hilux");
-            gui.shot("long_id_on_launch");
+            gui.tick(LONG_NAME);
+            gui.shot("long_name_on_launch");
             assert!(
-                gui.at(LONG_ID).right() <= gui.at(text::badge_on_launch()).left(),
+                in_side_panel(gui, LONG_NAME).right() <= gui.at(text::badge_on_launch()).left(),
                 "{}",
                 gui.screen()
             );
 
             gui.click(text::launch());
-            gui.shot("long_id_linked");
-            let id = gui.at(LONG_ID);
-            let badge = [text::badge_junction(), text::badge_hardlink()]
-                .into_iter()
-                .find_map(|badge| gui.all(badge).first().copied())
-                .unwrap_or_else(|| panic!("no link badge:\n{}", gui.screen()));
-            assert!(id.right() <= badge.left(), "{}", gui.screen());
+            gui.shot("long_name_linked");
+            let name = in_side_panel(gui, LONG_NAME);
+            assert!(name.right() <= SMALLEST.x - 10.0, "{}", gui.screen());
 
-            gui.send(Event::PointerMoved(id.center()));
-            gui.shot("long_id_hover");
-            assert_eq!(gui.all(LONG_ID).len(), 2, "{}", gui.screen());
+            gui.send(Event::PointerMoved(name.center()));
+            gui.shot("long_name_hover");
+            assert!(
+                gui.sees_part(&format!("{LONG_NAME}\nhilux")),
+                "{}",
+                gui.screen()
+            );
         },
     );
 }

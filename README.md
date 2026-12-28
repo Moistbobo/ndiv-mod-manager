@@ -65,6 +65,8 @@ change the **Mods folder**. Otherwise mods are kept in `store\` beside the exe.
 - **Select several.** Shift+click selects a range. Ctrl+click adds or removes one. **Enable** and
   **Disable** act on the selection.
 - **Right-click** a mod to edit it, show it in Explorer, or delete it.
+- **In the game folder.** The side panel lists mods by name. A mod you put in the game's `mods`
+  folder yourself shows **ADDED IN GAME**; the manager does not change it.
 - **Several versions.** Drop another version of a mod onto the window to keep both. The **VERSION**
   column then has a list: click a version to use it from the next launch, or **✕** to delete only
   that one. All profiles use the same version. Deleting the mod from its row deletes every version.

@@ -303,6 +303,8 @@ struct App {
     pending_script: Option<PendingScript>,
     /// What the journal says is linked into the game's mods folder.
     deployed: Vec<(String, LinkKind)>,
+    /// The mods in the game's folder that the manager did not put there.
+    by_hand: Vec<ModManifest>,
 }
 
 impl App {
@@ -391,6 +393,7 @@ impl App {
             scripts: Scripts::default(),
             pending_script: None,
             deployed: Vec::new(),
+            by_hand: Vec::new(),
         };
         app.read_game_version();
         app.refresh();
@@ -408,6 +411,7 @@ impl App {
         for rolled in rolled {
             match rolled {
                 Ok(names) if !names.is_empty() => {
+                    let names: Vec<_> = names.iter().map(|n| self.entry_label(n)).collect();
                     self.note(text::rolled_back(&names.join(", ")));
                 }
                 Ok(_) => {}
@@ -1824,11 +1828,11 @@ impl App {
         }
         self.refresh();
         if !ticked.also.is_empty() {
-            let ids = ticked.also.join(", ");
+            let names = self.mod_names(&ticked.also);
             self.note(if on {
-                text::also_ticked(&ids)
+                text::also_ticked(&names)
             } else {
-                text::also_unticked(&ids)
+                text::also_unticked(&names)
             });
         }
     }
@@ -2044,7 +2048,8 @@ impl App {
             Err(e) => return self.fail(e),
         };
         for (name, why) in &report.kept {
-            self.fail(text::mod_not_deleted(name, why));
+            let name = self.mod_name(game::entry_id(name));
+            self.fail(text::mod_not_deleted(&name, why));
         }
         for e in &report.errors {
             self.fail(e);
@@ -2135,7 +2140,9 @@ impl App {
 
     fn try_refresh_deployed(&mut self) -> ndiv_mod_manager::Result<()> {
         self.deployed.clear();
+        self.by_hand.clear();
         self.deployed = self.session.deployed()?;
+        self.by_hand = self.session.mods_added_by_hand(&self.deployed);
         Ok(())
     }
 
@@ -2245,16 +2252,20 @@ impl App {
             Ok(report) => {
                 self.waiting.clear();
                 for n in &report.rolled_back {
-                    self.note(text::rolled_back(n));
+                    let n = self.entry_label(n).into_owned();
+                    self.note(text::rolled_back(&n));
                 }
                 for (name, why) in report.apply.refused.iter().chain(&report.apply.failed) {
+                    let name = self.mod_name(game::entry_id(name));
                     self.fail(format!("{name}: {why}"));
                 }
                 for name in &report.apply.source_missing {
-                    self.note(text::source_missing(game::entry_id(name)));
+                    let name = self.mod_name(game::entry_id(name)).into_owned();
+                    self.note(text::source_missing(&name));
                 }
                 for name in report.redeployed() {
-                    self.note(text::build_deployed(game::entry_id(name)));
+                    let name = self.mod_name(game::entry_id(name)).into_owned();
+                    self.note(text::build_deployed(&name));
                 }
                 self.refresh_deployed();
                 true
@@ -2355,7 +2366,8 @@ impl App {
         for r in ready {
             log::info!("watch: {} is ready", r.id);
             if !known.contains(&r.id) {
-                self.note(text::new_mod(&r.id));
+                let name = self.mod_name(&r.id).into_owned();
+                self.note(text::new_mod(&name));
             }
             if self.session.enabled().contains(&r.id) {
                 deploy_now = true;
@@ -3561,7 +3573,7 @@ mod tests {
         write_zip_version(&zip, "a", "1");
         app.refresh();
         app.set_mods(vec!["a".into()], true);
-        let said = text::build_deployed("a");
+        let said = text::build_deployed("Mod a");
 
         assert!(app.sync_now());
         assert!(!app.messages.contains(&said), "{:?}", app.messages);

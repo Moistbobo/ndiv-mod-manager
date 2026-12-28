@@ -317,21 +317,24 @@ impl Gui {
         }
     }
 
+    /// The leftmost of several: the list's row rather than the side pane's, which names mods too.
+    #[track_caller]
+    fn leftmost(&self, text: &str) -> Rect {
+        let found = self.all(text).into_iter();
+        let at = found.min_by(|a, b| a.left().total_cmp(&b.left()));
+        at.unwrap_or_else(|| panic!("{text:?} is not on screen:\n{}", self.screen()))
+    }
+
     #[track_caller]
     pub fn right_click(&mut self, text: &str) {
-        let at = self.at(text).center();
+        let at = self.leftmost(text).center();
         self.press(at, PointerButton::Secondary, Modifiers::NONE);
     }
 
     /// The checkbox of the list row that shows `name`.
     #[track_caller]
     pub fn tick(&mut self, name: &str) {
-        // The leftmost: the side pane names linked mods too.
-        let found = self.all(name);
-        let at = found
-            .into_iter()
-            .min_by(|a, b| a.left().total_cmp(&b.left()));
-        let at = at.unwrap_or_else(|| panic!("{name:?} is not on screen:\n{}", self.screen()));
+        let at = self.leftmost(name);
         self.click_at(Pos2::new(at.left() - 16.0, at.center().y));
     }
 
