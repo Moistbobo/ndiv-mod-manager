@@ -2759,6 +2759,24 @@ fixed! {
     refuse_unsafe_name: "this name would leave its folder", "此名称会超出其文件夹范围", "此名稱會超出其資料夾範圍", "この名前はフォルダーの外を指します", "이 이름은 해당 폴더를 벗어납니다",
         "este nombre se saldría de su carpeta", "это имя вывело бы за пределы папки", "este nome sairia da pasta", "αυτό το όνομα θα έβγαινε από τον φάκελό του",
         "dieser Name würde seinen Ordner verlassen", "ce nom sortirait de son dossier", "ce nom sortirait de son dossier", "ta nazwa wyszłaby poza folder", "ця назва вивела б за межі теки";
+    add_zip_unsupported: "The zip is packed in a way the manager can't read. Zip it again without a password.", "这个 zip 的打包方式无法读取。请不设密码重新压缩。", "這個 zip 的封裝方式無法讀取。請不設密碼重新壓縮。", "このzipは読み込めない方式で圧縮されています。パスワードなしで圧縮し直してください。", "매니저가 읽을 수 없는 방식으로 압축된 zip입니다. 암호 없이 다시 압축하세요.",
+        "El zip está comprimido de una forma que el gestor no puede leer. Vuelve a comprimirlo sin contraseña.", "Менеджер не может прочитать такой способ упаковки zip. Упакуйте заново без пароля.", "O zip foi compactado de um jeito que o gerenciador não consegue ler. Compacte novamente sem senha.", "Το zip έχει συμπιεστεί με τρόπο που ο διαχειριστής δεν διαβάζει. Συμπιέστε το ξανά χωρίς κωδικό.",
+        "Die zip ist auf eine Art gepackt, die der Manager nicht lesen kann. Packe sie ohne Passwort neu.", "Le zip est compressé d'une façon que le gestionnaire ne peut pas lire. Recompressez-le sans mot de passe.", "Le zip est compressé d'une façon que le gestionnaire ne peut pas lire. Recompressez-le sans mot de passe.", "Ten zip spakowano w sposób, którego menedżer nie odczyta. Spakuj go ponownie bez hasła.", "Менеджер не може прочитати такий спосіб пакування zip. Запакуйте знову без пароля.";
+    add_zip_damaged: "The zip is damaged or incomplete. Download it again.", "这个 zip 已损坏或不完整。请重新下载。", "這個 zip 已損毀或不完整。請重新下載。", "zipが壊れているか不完全です。ダウンロードし直してください。", "zip이 손상되었거나 불완전합니다. 다시 내려받으세요.",
+        "El zip está dañado o incompleto. Descárgalo de nuevo.", "Zip-архив повреждён или неполный. Скачайте его заново.", "O zip está danificado ou incompleto. Baixe novamente.", "Το zip είναι κατεστραμμένο ή ελλιπές. Κατεβάστε το ξανά.",
+        "Die zip ist beschädigt oder unvollständig. Lade sie erneut herunter.", "Le zip est endommagé ou incomplet. Téléchargez-le à nouveau.", "Le zip est endommagé ou incomplet. Téléchargez-le à nouveau.", "Ten zip jest uszkodzony lub niekompletny. Pobierz go ponownie.", "Zip-архів пошкоджений або неповний. Завантажте його знову.";
+    add_manifest_damaged: "Its mod.json is damaged or incomplete.", "它的 mod.json 已损坏或不完整。", "它的 mod.json 已損毀或不完整。", "mod.json が壊れているか不完全です。", "mod.json이 손상되었거나 불완전합니다.",
+        "Su mod.json está dañado o incompleto.", "Его mod.json повреждён или неполный.", "O mod.json dele está danificado ou incompleto.", "Το mod.json του είναι κατεστραμμένο ή ελλιπές.",
+        "Seine mod.json ist beschädigt oder unvollständig.", "Son mod.json est endommagé ou incomplet.", "Son mod.json est endommagé ou incomplet.", "Jego mod.json jest uszkodzony lub niekompletny.", "Його mod.json пошкоджений або неповний.";
+    add_denied: "Windows did not let the manager read or copy it. Close any program using it and try again.", "Windows 不允许管理器读取或复制它。请关闭正在使用它的程序后重试。", "Windows 不允許管理器讀取或複製它。請關閉正在使用它的程式後再試一次。", "Windows が読み取りやコピーを許可しませんでした。使用中のプログラムを閉じて、もう一度お試しください。", "Windows가 읽기 또는 복사를 허용하지 않았습니다. 사용 중인 프로그램을 닫고 다시 시도하세요.",
+        "Windows no permitió que el gestor lo leyera o copiara. Cierra el programa que lo esté usando e inténtalo de nuevo.", "Windows не дал менеджеру прочитать или скопировать его. Закройте программу, которая его использует, и повторите.", "O Windows não deixou o gerenciador ler ou copiar. Feche o programa que está usando e tente novamente.", "Τα Windows δεν επέτρεψαν στον διαχειριστή να το διαβάσει ή να το αντιγράψει. Κλείστε το πρόγραμμα που το χρησιμοποιεί και δοκιμάστε ξανά.",
+        "Windows hat dem Manager das Lesen oder Kopieren nicht erlaubt. Schließe das Programm, das es verwendet, und versuche es erneut.", "Windows a empêché le gestionnaire de le lire ou de le copier. Fermez le programme qui l'utilise et réessayez.", "Windows a empêché le gestionnaire de le lire ou de le copier. Fermez le programme qui l'utilise et réessayez.", "Windows nie pozwolił menedżerowi go odczytać ani skopiować. Zamknij program, który go używa, i spróbuj ponownie.", "Windows не дав менеджеру прочитати або скопіювати його. Закрийте програму, яка його використовує, і спробуйте знову.";
+    add_disk_full: "The disk is full.", "磁盘已满。", "磁碟已滿。", "ディスクがいっぱいです。", "디스크가 가득 찼습니다.",
+        "El disco está lleno.", "Диск заполнен.", "O disco está cheio.", "Ο δίσκος είναι γεμάτος.",
+        "Der Datenträger ist voll.", "Le disque est plein.", "Le disque est plein.", "Dysk jest pełny.", "Диск заповнений.";
+    add_copy_failed: "It could not be read or copied.", "无法读取或复制它。", "無法讀取或複製它。", "読み取りまたはコピーができませんでした。", "읽거나 복사할 수 없었습니다.",
+        "No se pudo leer ni copiar.", "Его не удалось прочитать или скопировать.", "Não foi possível ler nem copiar.", "Δεν ήταν δυνατή η ανάγνωση ή η αντιγραφή του.",
+        "Es konnte nicht gelesen oder kopiert werden.", "Impossible de le lire ou de le copier.", "Impossible de le lire ou de le copier.", "Nie udało się go odczytać ani skopiować.", "Його не вдалося прочитати або скопіювати.";
     no_mod_json_folder: "no mod.json in the folder", "文件夹中没有 mod.json", "資料夾中沒有 mod.json", "フォルダーに mod.json がありません", "폴더에 mod.json이 없습니다",
         "no hay mod.json en la carpeta", "в папке нет mod.json", "não há mod.json na pasta", "δεν υπάρχει mod.json στον φάκελο",
         "keine mod.json im Ordner", "aucun mod.json dans le dossier", "aucun mod.json dans le dossier", "brak mod.json w folderze", "у теці немає mod.json";
@@ -3591,9 +3609,6 @@ filled! {
     package_unreadable(names: &str): "Could not be read: {names}", "无法读取：{names}", "無法讀取：{names}", "読み込めません：{names}", "읽을 수 없음: {names}",
         "No se pudieron leer: {names}", "Не удалось прочитать: {names}", "Não foi possível ler: {names}", "Δεν διαβάστηκαν: {names}",
         "Nicht lesbar: {names}", "Illisibles : {names}", "Illisibles : {names}", "Nie można odczytać: {names}", "Не вдалося прочитати: {names}";
-    could_not_add(n: usize, names: &str): "{n} could not be added: {names}", "{n} 个无法添加：{names}", "{n} 個無法新增：{names}", "{n} 件を追加できませんでした：{names}", "{n}개를 추가하지 못했습니다: {names}",
-        "No se pudieron añadir ({n}): {names}", "Не удалось добавить ({n}): {names}", "Não foi possível adicionar ({n}): {names}", "Δεν προστέθηκαν ({n}): {names}",
-        "Nicht hinzugefügt ({n}): {names}", "Non ajoutés ({n}) : {names}", "Non ajoutés ({n}) : {names}", "Nie dodano ({n}): {names}", "Не вдалося додати ({n}): {names}";
     version_of(name: &str): "Version of {name}", "{name} 的版本", "{name} 的版本", "{name} のバージョン", "{name}의 버전",
         "Versión de {name}", "Версия {name}", "Versão de {name}", "Έκδοση του {name}",
         "Version von {name}", "Version de {name}", "Version de {name}", "Wersja {name}", "Версія {name}";
@@ -3970,6 +3985,27 @@ filled! {
         "{entry} ist keine normale Datei", "{entry} n'est pas un fichier ordinaire", "{entry} n'est pas un fichier ordinaire", "{entry} nie jest zwykłym plikiem", "{entry} не є звичайним файлом";
 
     // Errors. Their values arrive as text.
+    not_added(name: &str, why: &str): "{name} was not added. {why}", "{name} 未添加。{why}", "{name} 未加入。{why}", "{name} は追加されませんでした。{why}", "{name}을(를) 추가하지 않았습니다. {why}",
+        "{name} no se añadió. {why}", "{name} не добавлен. {why}", "{name} não foi adicionado. {why}", "Το {name} δεν προστέθηκε. {why}",
+        "{name} wurde nicht hinzugefügt. {why}", "{name} n'a pas été ajouté. {why}", "{name} n'a pas été ajouté. {why}", "{name} nie został dodany. {why}", "{name} не додано. {why}";
+    add_not_a_mod(why: &str): "It is not a mod: {why}.", "它不是模组：{why}。", "它不是模組：{why}。", "MODではありません：{why}。", "모드가 아닙니다: {why}.",
+        "No es un mod: {why}.", "Это не мод: {why}.", "Não é um mod: {why}.", "Δεν είναι mod: {why}.",
+        "Es ist kein Mod: {why}.", "Ce n'est pas un mod : {why}.", "Ce n'est pas un mod : {why}.", "To nie jest mod: {why}.", "Це не мод: {why}.";
+    add_zip_unusable(why: &str): "The zip cannot be used: {why}.", "无法使用这个 zip：{why}。", "無法使用這個 zip：{why}。", "このzipは使えません：{why}。", "이 zip은 사용할 수 없습니다: {why}.",
+        "No se puede usar el zip: {why}.", "Этот zip нельзя использовать: {why}.", "Não é possível usar o zip: {why}.", "Το zip δεν μπορεί να χρησιμοποιηθεί: {why}.",
+        "Die zip kann nicht verwendet werden: {why}.", "Le zip ne peut pas être utilisé : {why}.", "Le zip ne peut pas être utilisé : {why}.", "Nie można użyć tego zipa: {why}.", "Цей zip не можна використати: {why}.";
+    add_manifest_unusable(why: &str): "Its mod.json cannot be used: {why}.", "无法使用它的 mod.json：{why}。", "無法使用它的 mod.json：{why}。", "mod.json を使えません：{why}。", "mod.json을 사용할 수 없습니다: {why}.",
+        "No se puede usar su mod.json: {why}.", "Его mod.json нельзя использовать: {why}.", "Não é possível usar o mod.json dele: {why}.", "Το mod.json του δεν μπορεί να χρησιμοποιηθεί: {why}.",
+        "Seine mod.json kann nicht verwendet werden: {why}.", "Son mod.json ne peut pas être utilisé : {why}.", "Son mod.json ne peut pas être utilisé : {why}.", "Nie można użyć jego mod.json: {why}.", "Його mod.json не можна використати: {why}.";
+    add_already_stored(version: &str): "Version {version} is already in the mods folder.", "版本 {version} 已在模组文件夹中。", "版本 {version} 已在模組資料夾中。", "バージョン {version} はすでにMODフォルダーにあります。", "버전 {version}은(는) 이미 모드 폴더에 있습니다.",
+        "La versión {version} ya está en la carpeta de mods.", "Версия {version} уже есть в папке модов.", "A versão {version} já está na pasta de mods.", "Η έκδοση {version} υπάρχει ήδη στον φάκελο mods.",
+        "Version {version} ist bereits im Mod-Ordner.", "La version {version} est déjà dans le dossier des mods.", "La version {version} est déjà dans le dossier des mods.", "Wersja {version} jest już w folderze modów.", "Версія {version} уже є в теці модів.";
+    add_too_large(kb: u64): "It is too large (limit {kb} KB).", "它太大了（上限 {kb} KB）。", "它太大了（上限 {kb} KB）。", "大きすぎます（上限 {kb} KB）。", "너무 큽니다(한도 {kb} KB).",
+        "Es demasiado grande (límite: {kb} KB).", "Он слишком большой (предел {kb} КБ).", "É grande demais (limite de {kb} KB).", "Είναι πολύ μεγάλο (όριο {kb} KB).",
+        "Es ist zu groß (Grenze {kb} KB).", "Il est trop volumineux (limite : {kb} Ko).", "Il est trop volumineux (limite : {kb} Ko).", "Jest za duży (limit {kb} KB).", "Він завеликий (межа {kb} КБ).";
+    add_unsafe_name(file: &str): "It holds a file with an unsafe name ({file}).", "其中有名称不安全的文件（{file}）。", "其中有名稱不安全的檔案（{file}）。", "安全でない名前のファイルが含まれています（{file}）。", "안전하지 않은 이름의 파일이 들어 있습니다({file}).",
+        "Contiene un archivo con un nombre no seguro ({file}).", "Внутри есть файл с небезопасным именем ({file}).", "Contém um arquivo com nome inseguro ({file}).", "Περιέχει αρχείο με μη ασφαλές όνομα ({file}).",
+        "Es enthält eine Datei mit unsicherem Namen ({file}).", "Il contient un fichier au nom dangereux ({file}).", "Il contient un fichier au nom dangereux ({file}).", "Zawiera plik o niebezpiecznej nazwie ({file}).", "Усередині є файл із небезпечною назвою ({file}).";
     err_json(path: String, why: String): "{path}: invalid JSON: {why}", "{path}：JSON 无效：{why}", "{path}：JSON 無效：{why}", "{path}：JSONが不正です：{why}", "{path}: 잘못된 JSON: {why}",
         "{path}: JSON no válido: {why}", "{path}: неверный JSON: {why}", "{path}: JSON inválido: {why}", "{path}: μη έγκυρο JSON: {why}",
         "{path}: ungültiges JSON: {why}", "{path} : JSON invalide : {why}", "{path} : JSON invalide : {why}", "{path}: nieprawidłowy JSON: {why}", "{path}: некоректний JSON: {why}";

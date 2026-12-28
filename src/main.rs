@@ -14,6 +14,7 @@ use ndiv_mod_manager::config::{AppPaths, Config};
 use ndiv_mod_manager::conflict::{self, Conflict};
 use ndiv_mod_manager::dropbox::{self, AddOutcome, FileKind, UserFile};
 use ndiv_mod_manager::equipment::{self, Backup, ItemRef, ModelSlot};
+use ndiv_mod_manager::error::short_name;
 use ndiv_mod_manager::game::MusicPlace;
 use ndiv_mod_manager::limits::Limits;
 use ndiv_mod_manager::link::LinkKind;
@@ -45,6 +46,16 @@ enum Tab {
     Editor,
     UserFiles,
     Multiplayer,
+}
+
+/// An error on screen, and where it was raised.
+#[derive(Debug, Clone)]
+struct Problem {
+    tab: Tab,
+    in_settings: bool,
+    message: String,
+    /// The full path and technical cause, where `message` leaves them out.
+    detail: Option<String>,
 }
 
 /// How often the game-running check repeats, which is also how often a waiting update retries.
@@ -203,7 +214,7 @@ struct App {
     pilot_list: Vec<Pilot>,
     messages: Vec<String>,
     toasts: ui::toasts::Toasts,
-    errors: Vec<String>,
+    errors: Vec<Problem>,
     ctx: Option<egui::Context>,
     watcher: Option<Watcher>,
     /// The mods folder the window last set out to watch.
@@ -301,7 +312,15 @@ impl App {
             pilot_list: Vec::new(),
             messages: Vec::new(),
             toasts: Default::default(),
-            errors,
+            errors: errors
+                .into_iter()
+                .map(|message| Problem {
+                    tab: Tab::Mods,
+                    in_settings: false,
+                    message,
+                    detail: None,
+                })
+                .collect(),
             ctx: None,
             watcher: None,
             watched: None,
@@ -450,7 +469,44 @@ impl App {
 
     fn fail(&mut self, e: impl std::fmt::Display) {
         log::error!("{e}");
-        self.errors.push(e.to_string());
+        self.report(e.to_string(), None);
+    }
+
+    /// `fail` for a file that could not be added: the window leads with its name.
+    fn fail_add(&mut self, path: &Path, e: ndiv_mod_manager::Error) {
+        log::error!("{}: {e}", path.display());
+        let message = e.not_added(&short_name(path));
+        let detail = Some(e.to_string()).filter(|detail| *detail != message);
+        self.report(message, detail);
+    }
+
+    fn report(&mut self, message: String, detail: Option<String>) {
+        self.errors.push(Problem {
+            tab: self.tab,
+            in_settings: self.settings_open,
+            message,
+            detail,
+        });
+    }
+
+    /// Whether `problem` belongs to what is in front: the settings, or else the tab.
+    fn shows(&self, problem: &Problem) -> bool {
+        if self.settings_open {
+            problem.in_settings
+        } else {
+            !problem.in_settings && problem.tab == self.tab
+        }
+    }
+
+    fn problems_here(&self) -> impl Iterator<Item = &Problem> {
+        self.errors.iter().filter(|problem| self.shows(problem))
+    }
+
+    /// Drops the errors in front. The others wait on their own tabs.
+    fn clear_errors(&mut self) {
+        let mut errors = std::mem::take(&mut self.errors);
+        errors.retain(|problem| !self.shows(problem));
+        self.errors = errors;
     }
 
     /// Changes the config as it is on disk now, and saves it.
@@ -621,7 +677,7 @@ impl App {
 
     /// A script's box. Off is written at once; on only asks.
     fn toggle_script(&mut self, name: &str) {
-        self.errors.clear();
+        self.clear_errors();
         if self.session.game_running() {
             self.fail(text::running_no_script_change());
             return self.refresh_scripts();
@@ -680,7 +736,7 @@ impl App {
         let Some(asked) = self.pending_script.take() else {
             return;
         };
-        self.errors.clear();
+        self.clear_errors();
         if self.session.config.game_dir.as_ref() != Some(&asked.game_dir) {
             return;
         }
@@ -827,7 +883,7 @@ impl App {
 
     /// Ticks or unticks files in one panel of the User files page.
     fn set_user_files(&mut self, kind: FileKind, keys: &[String], on: bool) {
-        self.errors.clear();
+        self.clear_errors();
         self.restore_links();
         let list = match kind {
             FileKind::Translation => &self.translation_list,
@@ -866,7 +922,7 @@ impl App {
 
     /// Moves songs to the folder the game plays at `place`.
     fn move_music(&mut self, keys: &[String], place: MusicPlace) {
-        self.errors.clear();
+        self.clear_errors();
         self.restore_links();
         let moving: Vec<UserFile> = self
             .music_list
@@ -943,7 +999,7 @@ impl App {
         {
             Ok(added) => added,
             Err(e) => {
-                self.fail(e);
+                self.fail_add(path, e);
                 return self.refresh_user_files();
             }
         };
@@ -1028,7 +1084,7 @@ impl App {
     }
 
     fn save_pilot(&mut self) {
-        self.errors.clear();
+        self.clear_errors();
         let Some(key) = self.pane.selected.clone() else {
             return;
         };
@@ -1120,7 +1176,7 @@ impl App {
 
     /// Returns whether it was written.
     fn write_item(&mut self, what: ItemWrite) -> bool {
-        self.errors.clear();
+        self.clear_errors();
         let Some(item) = self.editor.selected.clone() else {
             return false;
         };
@@ -1224,7 +1280,7 @@ impl App {
 
     /// Adds a patch of a game file to a mod, and selects it.
     fn add_patch(&mut self, mod_id: &str, target: &str) {
-        self.errors.clear();
+        self.clear_errors();
         if self.session.game_running() {
             return self.fail(text::close_before_mod());
         }
@@ -1237,7 +1293,7 @@ impl App {
 
     /// Adds a research tree to a mod, and selects it.
     fn add_research(&mut self, mod_id: &str) {
-        self.errors.clear();
+        self.clear_errors();
         if self.session.game_running() {
             return self.fail(text::close_before_mod());
         }
@@ -1283,7 +1339,7 @@ impl App {
 
     /// Checks the file and copies it into the mod at the game path `target`.
     fn add_replacement(&mut self, mod_id: &str, target: &str, path: &Path) {
-        self.errors.clear();
+        self.clear_errors();
         if self.session.game_running() {
             return self.fail(text::close_before_mod());
         }
@@ -1313,7 +1369,7 @@ impl App {
     }
 
     fn play_replacement(&mut self, mod_id: String, rel: String) {
-        self.errors.clear();
+        self.clear_errors();
         let Some(m) = self.mods.iter().find(|m| m.manifest.id == mod_id) else {
             return self.fail(text::not_in_folder_now(&mod_id));
         };
@@ -1337,7 +1393,7 @@ impl App {
         let Some(name) = self.new_mod.take() else {
             return;
         };
-        self.errors.clear();
+        self.clear_errors();
         let created = self.session.lock().and_then(|s| s.create_mod(&name));
         match created {
             Ok(_) => {
@@ -1350,7 +1406,7 @@ impl App {
 
     /// Puts a sound file the user picks on the selected gun. It reaches the mod on Save.
     fn pick_sound(&mut self, key: &str) {
-        self.errors.clear();
+        self.clear_errors();
         let Some(item) = self.editor.selected.clone() else {
             return;
         };
@@ -1390,7 +1446,7 @@ impl App {
 
     /// Puts a model file the user picks on the selected gun or rack. It reaches the mod on Save.
     fn pick_model(&mut self, slot: ModelSlot) {
-        self.errors.clear();
+        self.clear_errors();
         let Some(item) = self.editor.selected.clone() else {
             return;
         };
@@ -1429,7 +1485,7 @@ impl App {
 
     /// Converts the picked model again with its nose pointing another way.
     fn turn_model(&mut self, slot: ModelSlot, nose: Nose) {
-        self.errors.clear();
+        self.clear_errors();
         let Some(item) = self.editor.selected.clone() else {
             return;
         };
@@ -1504,7 +1560,7 @@ impl App {
     }
 
     fn play_sound(&mut self, key: &'static str) {
-        self.errors.clear();
+        self.clear_errors();
         let Some(item) = self.editor.selected.clone() else {
             return;
         };
@@ -1582,7 +1638,7 @@ impl App {
     }
 
     fn set_pilots(&mut self, names: &[String], on: bool) {
-        self.errors.clear();
+        self.clear_errors();
         self.restore_links();
         let outcome = match self.session.lock().and_then(|s| s.set_pilots(names, on)) {
             Ok(outcome) => outcome,
@@ -1640,7 +1696,7 @@ impl App {
 
     /// Opens the delete dialog for these mod entry names, pilot or user file keys.
     fn ask_delete(&mut self, tab: Tab, keys: Vec<String>) {
-        self.errors.clear();
+        self.clear_errors();
         if self.session.game_running() {
             return self.fail(text::close_before_delete());
         }
@@ -1724,7 +1780,7 @@ impl App {
 
     /// Opens the delete dialog for one version of a mod.
     fn ask_delete_version(&mut self, id: &str, path: &Path) {
-        self.errors.clear();
+        self.clear_errors();
         if self.session.game_running() {
             return self.fail(text::close_before_delete());
         }
@@ -1749,7 +1805,7 @@ impl App {
         let Some(pending) = self.pending_delete.take() else {
             return;
         };
-        self.errors.clear();
+        self.clear_errors();
         self.restore_links();
         match pending.tab {
             Tab::Mods => self.delete_mods(&pending.items),
@@ -1898,7 +1954,7 @@ impl App {
             });
             match added {
                 Ok(name) => self.note(text::added_pilot(&name)),
-                Err(e) => self.fail(e),
+                Err(e) => self.fail_add(path, e),
             }
             return self.refresh_pilots();
         }
@@ -1907,7 +1963,7 @@ impl App {
                 Ok(Some(found)) => return self.pending_packages.push(found),
                 // Refused below, like any folder that is no mod.
                 Ok(None) => {}
-                Err(e) => return self.fail(e),
+                Err(e) => return self.fail_add(path, e),
             }
         }
         match self.session.lock().and_then(|mut s| s.add_mod(path)) {
@@ -1917,7 +1973,7 @@ impl App {
                     self.fail(e);
                 }
             }
-            Err(e) => self.fail(e),
+            Err(e) => self.fail_add(path, e),
         }
         self.refresh();
     }
@@ -1928,31 +1984,28 @@ impl App {
             return;
         }
         let found = self.pending_packages.remove(0);
-        self.errors.clear();
+        // A model dropped with the folder may have moved the tab.
+        self.tab = Tab::Mods;
+        self.clear_errors();
         let added = self.session.lock().and_then(|mut s| s.add_mods(&found.new));
         let AddedMods { results, saved } = match added {
             Ok(added) => added,
             Err(e) => return self.fail(e),
         };
         let mut count = 0;
-        let mut failed = found.unreadable;
+        for (path, e) in found.unreadable {
+            self.fail_add(&path, e);
+        }
         for (path, result) in found.new.iter().zip(results) {
             match result {
                 Ok(_) => count += 1,
                 // Added since the folder was read, so there is nothing to say.
                 Err(ndiv_mod_manager::Error::AlreadyInStore { .. }) => {}
-                Err(e) => {
-                    log::error!("{}: {e}", path.display());
-                    let name = path.file_name().unwrap_or(path.as_os_str());
-                    failed.push(name.to_string_lossy().into_owned());
-                }
+                Err(e) => self.fail_add(path, e),
             }
         }
         let s = if count == 1 { "" } else { "s" };
         self.note(text::added_mods(count, s));
-        if !failed.is_empty() {
-            self.fail(text::could_not_add(failed.len(), &failed.join(", ")));
-        }
         if let Err(e) = saved {
             self.fail(e);
         }
@@ -2162,7 +2215,7 @@ impl App {
             Action::DefaultModsSource => self.set_mods_source(None),
             Action::SetPilots(names, on) => self.set_pilots(&names, on),
             Action::OpenLocation(path) => {
-                self.errors.clear();
+                self.clear_errors();
                 if !path.exists() {
                     self.fail(text::no_longer_there(&path.display().to_string()));
                 } else if let Err(e) = ndiv_mod_manager::reveal::reveal(&path) {
@@ -2343,7 +2396,7 @@ impl App {
                 self.toasts.clear();
                 self.refresh();
             }
-            Action::DismissErrors => self.errors.clear(),
+            Action::DismissErrors => self.clear_errors(),
             Action::ToggleScript(name) => self.toggle_script(&name),
             Action::ReallowScript(name) => self.ask_script(&name, false),
             Action::ConfirmScript => self.confirm_script(),
@@ -2352,6 +2405,10 @@ impl App {
             Action::CloseSettings => {
                 self.settings_open = false;
                 self.version_presses = 0;
+                // Else an error raised there would be lost unseen.
+                for problem in &mut self.errors {
+                    problem.in_settings = false;
+                }
             }
             Action::PressVersion => {
                 if !self.session.config.mod_editor {
@@ -2512,8 +2569,16 @@ impl App {
                 .filter(|p| !p.as_os_str().is_empty())
                 .collect()
         });
+        let before = self.errors.len();
         for p in dropped {
             self.add_dropped(&p);
+        }
+        // Several files can end on a tab other than the one with the error.
+        let new = &self.errors[before..];
+        if let Some(first) = new.first()
+            && !new.iter().any(|problem| self.shows(problem))
+        {
+            self.tab = first.tab;
         }
         while let Ok(event) = self.rx.try_recv() {
             match event {
@@ -2608,6 +2673,10 @@ mod tests {
         app.session.enabled().iter().map(String::as_str).collect()
     }
 
+    fn messages(app: &App) -> Vec<&str> {
+        app.errors.iter().map(|p| p.message.as_str()).collect()
+    }
+
     #[test]
     fn a_good_file_is_added_at_the_games_path_and_listed() {
         let tmp = tempfile::tempdir().unwrap();
@@ -2639,7 +2708,7 @@ mod tests {
         write(&picked, b"not a picture");
         app.add_replacement("skin", "assets/a.png", &picked);
         let why = text::not_that_picture("png");
-        assert_eq!(app.errors, [text::sound_refused("mine.png", &why)]);
+        assert_eq!(messages(&app), [text::sound_refused("mine.png", &why)]);
         assert!(!app.session.paths.store.join("skin/assets").exists());
     }
 
@@ -2947,10 +3016,11 @@ mod tests {
         let package = package_folder(tmp.path());
         write(&package.join("mods/broken.zip"), b"not a zip");
         app.add_dropped(&package);
-        assert_eq!(app.pending_packages[0].unreadable, ["broken.zip"]);
+        assert_eq!(app.pending_packages[0].unreadable_names(), ["broken.zip"]);
         app.act(Action::ConfirmPackage, &egui::Context::default());
         assert_eq!(app.mods.len(), 3);
-        assert_eq!(app.errors, [text::could_not_add(1, "broken.zip")]);
+        let damaged = text::not_added("broken.zip", text::add_zip_damaged());
+        assert_eq!(messages(&app), [damaged]);
     }
 
     #[test]
@@ -2977,7 +3047,7 @@ mod tests {
         app.add_dropped(&empty);
         assert!(app.pending_packages.is_empty());
         assert_eq!(app.errors.len(), 1, "{:?}", app.errors);
-        assert!(app.errors[0].contains(text::no_mod_json_folder()));
+        assert!(app.errors[0].message.contains(text::no_mod_json_folder()));
     }
 
     #[test]
@@ -3007,7 +3077,7 @@ mod tests {
         open.locks.insert(target, Some("n".into()));
 
         assert!(!app.write_item(ItemWrite::Draft));
-        assert_eq!(app.errors, [text::save_item_first("Renamed")]);
+        assert_eq!(messages(&app), [text::save_item_first("Renamed")]);
         assert_eq!(std::fs::read(&gun).unwrap(), br#"{"name":"G"}"#);
 
         app.editor.forget(&item);
@@ -3045,7 +3115,7 @@ mod tests {
         app.editor.set_edit("b", edit.clone());
 
         assert!(!app.write_item(ItemWrite::Draft));
-        assert_eq!(app.errors, [text::needs_loop()]);
+        assert_eq!(messages(&app), [text::needs_loop()]);
         assert_eq!(std::fs::read(&manifest).unwrap(), saved);
         assert_eq!(app.editor.manifest_edit("b"), Some(&edit));
     }
@@ -3148,7 +3218,7 @@ mod tests {
         app.session.config.game_dir = Some(dir.join("new"));
         app.restore_links();
         assert_eq!(std::fs::read(&theirs).unwrap(), b"theirs");
-        assert_eq!(app.errors, [text::not_restored("el.po")]);
+        assert_eq!(messages(&app), [text::not_restored("el.po")]);
         assert_eq!(states(&app), (PilotState::Linked, FileState::InGame));
         assert_eq!(app.messages.last(), Some(&text::links_restored(1, 0)));
     }
@@ -3368,8 +3438,8 @@ mod tests {
         let marker = app.session.paths.store.join("a/marker");
         write(&marker, b"mine");
         drop_version(&mut app, "0.1.0");
-        let refused = text::err_already_stored("a".into(), "0.1.0".into());
-        assert_eq!(app.errors, [refused]);
+        let refused = text::not_added("a", &text::add_already_stored("0.1.0"));
+        assert_eq!(messages(&app), [refused]);
         assert_eq!(std::fs::read(&marker).unwrap(), b"mine");
         assert!(installed(&app, "a").is_empty());
         assert_eq!(
@@ -3640,7 +3710,7 @@ mod tests {
         std::fs::write(&cfg, &edited).unwrap();
         do_all(&mut app, [toggle("One")]);
         assert_eq!(read(&cfg), edited);
-        assert_eq!(app.errors, [text::override_changed()]);
+        assert_eq!(messages(&app), [text::override_changed()]);
         assert_eq!(app.scripts.bytes, edited.as_bytes());
 
         do_all(&mut app, [toggle("One"), toggle("One")]);
@@ -3652,7 +3722,7 @@ mod tests {
         app.refresh_scripts();
         do_all(&mut app, [Action::ConfirmScript]);
         assert_eq!(read(&cfg), edited);
-        assert_eq!(app.errors, [text::override_changed()]);
+        assert_eq!(messages(&app), [text::override_changed()]);
     }
 
     #[test]
@@ -3670,13 +3740,13 @@ mod tests {
             .unwrap();
         let running = app.session.game_running();
         do_all(&mut app, [Action::ConfirmScript]);
-        let confirmed = (read(&cfg), app.errors.clone());
+        let confirmed = (read(&cfg), messages(&app).join("\n"));
         do_all(&mut app, [toggle("One")]);
-        let toggled = (read(&cfg), app.errors.clone());
+        let toggled = (read(&cfg), messages(&app).join("\n"));
         game.kill().unwrap();
         game.wait().unwrap();
         assert!(running);
-        let refused = vec![text::running_no_script_change().to_owned()];
+        let refused = text::running_no_script_change().to_owned();
         assert_eq!(confirmed, (before.clone(), refused.clone()));
         assert_eq!(toggled, (before, refused));
     }

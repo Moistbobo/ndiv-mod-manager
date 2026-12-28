@@ -10,6 +10,7 @@
 
 mod camera;
 mod editor;
+mod errors;
 mod gui;
 mod library;
 mod mods;

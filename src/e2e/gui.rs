@@ -349,7 +349,13 @@ impl Gui {
 
     /// Drags a file from Explorer onto the window.
     pub fn drop_file(&mut self, path: &Path) {
-        self.frame(Vec::new(), vec![path.to_owned()]);
+        self.drop_files(&[path]);
+    }
+
+    /// Drags several at once.
+    pub fn drop_files(&mut self, paths: &[&Path]) {
+        let paths = paths.iter().map(|p| p.to_path_buf()).collect();
+        self.frame(Vec::new(), paths);
         self.settle();
     }
 
