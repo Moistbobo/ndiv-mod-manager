@@ -28,6 +28,16 @@ pub(super) fn open_settings(gui: &mut Gui) {
     gui.click_at(gear);
 }
 
+fn escape() -> eframe::egui::Event {
+    eframe::egui::Event::Key {
+        key: eframe::egui::Key::Escape,
+        physical_key: None,
+        pressed: true,
+        repeat: false,
+        modifiers: eframe::egui::Modifiers::NONE,
+    }
+}
+
 fn drop_new(gui: &mut Gui, name: &str, bytes: &[u8]) {
     let path = gui.dir.join("downloads").join(name);
     write(&path, bytes);
@@ -209,18 +219,28 @@ fn light_and_small() {
     });
 }
 
-fn in_language(gui: &mut Gui, language: LanguageChoice, lang: text::Lang, code: &str) {
+/// Restarts in `language`, in the smallest window there is.
+pub(super) fn speak(gui: &mut Gui, language: LanguageChoice, lang: text::Lang) {
     gui.app.session.config.language = language;
     gui.app.session.lock().unwrap().save_config().unwrap();
     gui.restart();
     crate::ui::fonts::install(gui.ctx(), lang);
     gui.size = SMALLEST;
     gui.settle();
+}
+
+fn in_language(gui: &mut Gui, language: LanguageChoice, lang: text::Lang, code: &str) {
+    speak(gui, language, lang);
     gui.tick("Bravo Addon");
     gui.shot(&format!("60_{code}_mods"));
     gui.click_starting(text::tab_editor());
     gui.click("ALPHA RIFLE");
     gui.shot(&format!("61_{code}_editor"));
+    if gui.sees("…") {
+        gui.click("…");
+        gui.shot(&format!("61_{code}_editor_menu"));
+        gui.send(escape());
+    }
     gui.click_starting(text::tab_multiplayer());
     gui.shot(&format!("62_{code}_multiplayer"));
     open_settings(gui);
@@ -306,13 +326,7 @@ fn deleting_and_details() {
         if gui.sees(text::conflicts_details()) {
             gui.click(text::conflicts_details());
             gui.shot("80_conflict_details");
-            gui.send(eframe::egui::Event::Key {
-                key: eframe::egui::Key::Escape,
-                physical_key: None,
-                pressed: true,
-                repeat: false,
-                modifiers: eframe::egui::Modifiers::NONE,
-            });
+            gui.send(escape());
         }
         gui.right_click("Alpha Base");
         gui.click_topmost(text::delete());

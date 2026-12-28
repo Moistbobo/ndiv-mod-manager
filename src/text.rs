@@ -777,7 +777,7 @@ fixed! {
         "Marcado, pero ahora mismo no está en la carpeta de mods. Haz clic para desmarcarlo.", "Отмечен, но сейчас отсутствует в папке модов. Нажмите, чтобы снять отметку.", "Marcado, mas não está na pasta de mods agora. Clique para desmarcar.", "Επιλεγμένο, αλλά δεν βρίσκεται τώρα στον φάκελο mod. Κάντε κλικ για αποεπιλογή.",
         "Angehakt, aber gerade nicht im Mod-Ordner. Klicke, um den Haken zu entfernen.", "Coché, mais absent du dossier des mods pour le moment. Cliquez pour le décocher.", "Coché, mais absent du dossier des mods pour le moment. Cliquez pour le décocher.", "Zaznaczony, ale teraz nie ma go w folderze modów. Kliknij, aby odznaczyć.", "Позначений, але зараз його немає в теці модів. Натисніть, щоб зняти позначку.";
     mods_header: "MODS", "模组", "模組", "MOD", "모드",
-        "MODS", "МОДЫ", "MODS", "MODS",
+        "MODS", "МОДЫ", "MODS", "ΤΡΟΠΟΠΟΙΗΣΕΙΣ",
         "MODS", "MODS", "MODS", "MODY", "МОДИ";
     no_mods: "No mods yet.", "还没有模组。", "還沒有模組。", "MODはまだありません。", "아직 모드가 없습니다.",
         "Todavía no hay mods.", "Модов пока нет.", "Ainda não há mods.", "Δεν υπάρχουν mod ακόμη.",
@@ -1625,7 +1625,7 @@ fixed! {
         "El estilo de hoja de un ACE (ace_styles) puede sustituir estos valores de espada.", "Стиль клинка аса (ace_styles) может перекрывать эти значения меча.", "O estilo de lâmina de um ACE (ace_styles) pode substituir estes valores de espada.", "Το στιλ λεπίδας ενός ACE (ace_styles) μπορεί να υπερισχύσει αυτών των τιμών σπαθιού.",
         "Der Klingenstil eines ACE (ace_styles) kann diese Schwertwerte überschreiben.", "Le style de lame d'un ACE (ace_styles) peut remplacer ces valeurs d'épée.", "Le style de lame d'un ACE (ace_styles) peut remplacer ces valeurs d'épée.", "Styl ostrza asa (ace_styles) może nadpisać te wartości miecza.", "Стиль клинка аса (ace_styles) може перекривати ці значення меча.";
     badge_patch: "PATCH", "补丁", "修補檔", "パッチ", "패치",
-        "PARCHE", "ПАТЧ", "PATCH", "PATCH",
+        "PARCHE", "ПАТЧ", "PATCH", "ΔΙΟΡΘΩΣΗ",
         "PATCH", "PATCH", "PATCH", "ŁATKA", "ПАТЧ";
     beta_classes: "BETA classes", "BETA 种类", "BETA 種類", "BETA の種類", "BETA 종류",
         "Clases de BETA", "Классы БЕТА", "Classes de BETA", "Κλάσεις BETA",
