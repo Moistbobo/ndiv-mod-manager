@@ -937,8 +937,19 @@ impl App {
         }
         self.record_added();
         self.sync_pane();
-        self.auto_sync(checked.running);
+        // The game may have started since the worker looked, so a deploy looks again.
+        let running = checked.running || (self.may_deploy() && self.session.game_running());
+        self.auto_sync(running);
         self.refresh_scripts();
+    }
+
+    /// Whether `auto_sync` has anything to put into the game, if it is closed.
+    fn may_deploy(&self) -> bool {
+        let config = &self.session.config;
+        config.game_dir.is_some()
+            && (!self.waiting.is_empty()
+                || !self.pending_music.is_empty()
+                || config.linked_game_dir != config.game_dir)
     }
 
     /// Ticks or unticks files in one panel of the User files page.
@@ -4216,6 +4227,40 @@ mod tests {
         assert_eq!(held, []);
         check_until(&mut app, &ctx, |app| app.waiting.is_empty());
         assert_eq!(in_game(dir), [entry("skin", "1")], "{:?}", app.errors);
+    }
+
+    #[test]
+    fn a_check_that_saw_no_game_does_not_deploy_once_it_has_started() {
+        let tmp = tempfile::tempdir().unwrap();
+        let dir = tmp.path();
+        let mut app = app_with_mods(dir, &[("skin", "[]")]);
+        app.set_mods(vec!["skin".into()], true);
+        let exe = dir.join("game/NDIV.exe");
+        std::fs::copy(r"C:\Windows\System32\PING.EXE", &exe).unwrap();
+        let mut game = std::process::Command::new(&exe)
+            .args(["-n", "60", "127.0.0.1"])
+            .stdout(std::process::Stdio::null())
+            .spawn()
+            .unwrap();
+        app.on_ready(vec![ReadyMod {
+            id: "skin".into(),
+            path: app.session.paths.store.join("skin"),
+        }]);
+        // A check that looked before the game started, and is only now read.
+        let (tx, rx) = channel();
+        tx.send(poll::Checked {
+            pilots: Ok(Vec::new()),
+            files: Ok(Default::default()),
+            running: false,
+        })
+        .unwrap();
+        app.check = Some(rx);
+        frame(&mut app, &window());
+        let held = in_game(dir);
+        game.kill().unwrap();
+        game.wait().unwrap();
+        assert_eq!(held, []);
+        assert!(app.running);
     }
 
     #[test]

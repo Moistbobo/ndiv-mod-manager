@@ -35,6 +35,7 @@ zip = { version = "9.9.0", default-features = false, features = ["deflate"] }
 
 # Where the permission for `ndivmm-cli` is kept. The library also builds on Linux, to be fuzzed.
 [target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.61.2", features = ["Win32_Storage_FileSystem", "Win32_System_SystemServices"] }
 winreg = "0.56.0"
 
 [build-dependencies]
