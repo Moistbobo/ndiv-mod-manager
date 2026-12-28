@@ -262,7 +262,7 @@ impl Dropbox {
         }
     }
 
-    fn accepts(&self, kind: FileKind) -> bool {
+    pub(crate) fn accepts(&self, kind: FileKind) -> bool {
         match kind {
             FileKind::Translation => !self.decals && self.place == MusicPlace::Anywhere,
             FileKind::Music => !self.decals,

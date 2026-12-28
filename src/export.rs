@@ -37,6 +37,7 @@ use crate::config::{self, LanguageChoice, ThemeChoice, Versioned};
 use crate::deploy::Journal;
 use crate::dropbox;
 use crate::error::{Error, Result};
+use crate::import::STAGING_PREFIX;
 use crate::link;
 use crate::pilots;
 use crate::profiles::Profiles;
@@ -84,13 +85,14 @@ pub struct On {
     pub files: Vec<String>,
 }
 
-#[derive(Serialize)]
-struct Settings {
-    theme: ThemeChoice,
-    language: LanguageChoice,
-    rpm: bool,
-    mod_editor: bool,
-    mod_versions: BTreeMap<String, String>,
+/// What an export keeps of the settings, and all an import can change.
+#[derive(Serialize, Deserialize)]
+pub(crate) struct Settings {
+    pub(crate) theme: ThemeChoice,
+    pub(crate) language: LanguageChoice,
+    pub(crate) rpm: bool,
+    pub(crate) mod_editor: bool,
+    pub(crate) mod_versions: BTreeMap<String, String>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -242,6 +244,10 @@ impl Contents {
         let mut found = Vec::new();
         for entry in listing {
             let entry = entry.map_err(Error::io(dir))?;
+            let file_name = entry.file_name();
+            if file_name.to_string_lossy().starts_with(STAGING_PREFIX) {
+                continue;
+            }
             match entry.file_name().to_str() {
                 Some(name) => found.push((entry.path(), format!("{prefix}/{name}"))),
                 None => self.leave_out(format!("{prefix}/{}", entry.file_name().to_string_lossy())),

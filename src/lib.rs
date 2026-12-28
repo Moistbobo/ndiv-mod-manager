@@ -13,6 +13,7 @@ pub mod error;
 pub mod export;
 pub mod game;
 pub mod gltf_pack;
+pub mod import;
 pub mod item_name;
 pub mod limits;
 pub mod link;
