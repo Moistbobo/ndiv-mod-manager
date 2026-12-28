@@ -135,3 +135,24 @@ fn a_dropped_zip_is_added_and_a_right_click_deletes_it() {
         },
     );
 }
+
+#[test]
+fn deleting_a_needed_mod_names_the_mods_that_will_stop_working() {
+    journey(
+        module_path!(),
+        "deleting_a_needed_mod_names_the_mods_that_will_stop_working",
+        |gui| {
+            let warning = text::delete_breaks("Alpha Base", "Bravo Addon");
+
+            gui.right_click("Alpha Base");
+            gui.click(text::delete());
+            assert!(gui.sees(&warning), "{}", gui.screen());
+            gui.click(text::cancel());
+
+            gui.right_click("Delta Patch");
+            gui.click(text::delete());
+            assert!(gui.sees(text::delete_permanent()), "{}", gui.screen());
+            assert!(!gui.sees_part("will stop working"), "{}", gui.screen());
+        },
+    );
+}

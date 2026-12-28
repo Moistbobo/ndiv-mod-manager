@@ -62,6 +62,15 @@ struct PendingDelete {
     /// For the User files page: which panel the items came from, for the dialog's wording.
     file_kind: Option<FileKind>,
     items: Vec<DeleteItem>,
+    breaks: Breaks,
+}
+
+/// The names of the mods a deletion leaves without what they need, and of the deleted mods they
+/// need.
+#[derive(Default)]
+struct Breaks {
+    needed: Vec<String>,
+    stops: Vec<String>,
 }
 
 struct DeleteItem {
@@ -1592,6 +1601,43 @@ impl App {
         self.refresh_pilots();
     }
 
+    /// A mod that keeps a version, or has a copy put in the game by hand, is still there for the
+    /// mods that need it.
+    fn breaks(&self, items: &[DeleteItem]) -> Breaks {
+        let by_hand = self.session.mods_added_by_hand(&self.deployed);
+        let going: BTreeSet<String> = items
+            .iter()
+            .filter(|item| {
+                let mut versions = self.installed(&item.key).iter();
+                versions.all(|v| item.paths.contains(&v.path))
+                    && by_hand.iter().all(|m| m.id != item.key)
+            })
+            .map(|item| item.key.clone())
+            .collect();
+        let manifests: Vec<&ModManifest> = self
+            .mods
+            .iter()
+            .map(|m| &m.manifest)
+            .chain(&by_hand)
+            .collect();
+        let stops = requires::dependents_of(&manifests, &going);
+        let needed = going
+            .into_iter()
+            .filter(|id| {
+                let one = BTreeSet::from([id.clone()]);
+                !requires::dependents_of(&manifests, &one).is_disjoint(&stops)
+            })
+            .collect();
+        let names = |mut ids: BTreeSet<String>| {
+            let listed = manifests.iter().filter(|m| ids.remove(&m.id));
+            listed.map(|m| m.name.clone()).collect()
+        };
+        Breaks {
+            needed: names(needed),
+            stops: names(stops),
+        }
+    }
+
     /// Opens the delete dialog for these mod entry names, pilot or user file keys.
     fn ask_delete(&mut self, tab: Tab, keys: Vec<String>) {
         self.errors.clear();
@@ -1663,9 +1709,14 @@ impl App {
             }
         }
         if !items.is_empty() {
+            let breaks = match tab {
+                Tab::Mods => self.breaks(&items),
+                _ => Breaks::default(),
+            };
             self.pending_delete = Some(PendingDelete {
                 tab,
                 file_kind,
+                breaks,
                 items,
             });
         }
@@ -1680,14 +1731,16 @@ impl App {
         let Some(m) = self.installed(id).iter().find(|m| m.path == path) else {
             return;
         };
+        let items = vec![DeleteItem {
+            key: m.manifest.id.clone(),
+            name: format!("{} {}", m.manifest.name, m.manifest.version),
+            paths: vec![m.path.clone()],
+        }];
         self.pending_delete = Some(PendingDelete {
             tab: Tab::Mods,
             file_kind: None,
-            items: vec![DeleteItem {
-                key: m.manifest.id.clone(),
-                name: format!("{} {}", m.manifest.name, m.manifest.version),
-                paths: vec![m.path.clone()],
-            }],
+            breaks: self.breaks(&items),
+            items,
         });
     }
 
@@ -2678,6 +2731,72 @@ mod tests {
         );
         app.refresh();
         assert!(app.unmet.is_empty(), "{:?}", app.unmet);
+    }
+
+    fn stops(app: &mut App, keys: &[&str]) -> Vec<String> {
+        app.ask_delete(Tab::Mods, keys.iter().map(|k| k.to_string()).collect());
+        app.pending_delete.take().unwrap().breaks.stops
+    }
+
+    #[test]
+    fn deleting_a_mod_names_everything_that_needs_it_and_is_not_going_too() {
+        let tmp = tempfile::tempdir().unwrap();
+        let mut app = app_with_mods(
+            tmp.path(),
+            &[
+                ("core", "[]"),
+                ("lib", r#"["core"]"#),
+                ("gun", r#"["lib"]"#),
+            ],
+        );
+        assert_eq!(stops(&mut app, &["core"]), ["gun", "lib"]);
+        assert_eq!(stops(&mut app, &["core", "lib"]), ["gun"]);
+        assert!(stops(&mut app, &["gun"]).is_empty());
+    }
+
+    #[test]
+    fn a_needed_mod_with_a_copy_put_in_the_game_by_hand_stops_nothing() {
+        let tmp = tempfile::tempdir().unwrap();
+        let mut app = app_with_mods(tmp.path(), &[("core", "[]"), ("gun", r#"["core"]"#)]);
+        write(
+            &tmp.path().join("game/mods/by_hand/mod.json"),
+            br#"{"id":"core","name":"Core","version":"1"}"#,
+        );
+        app.refresh();
+        assert!(stops(&mut app, &["core"]).is_empty());
+    }
+
+    #[test]
+    fn a_mod_put_in_the_game_by_hand_is_named_when_its_need_is_deleted() {
+        let tmp = tempfile::tempdir().unwrap();
+        let mut app = app_with_mods(tmp.path(), &[("core", "[]")]);
+        write(
+            &tmp.path().join("game/mods/by_hand/mod.json"),
+            br#"{"id":"gun","name":"Hand Gun","version":"1","requires":["core"]}"#,
+        );
+        app.refresh();
+        assert_eq!(stops(&mut app, &["core"]), ["Hand Gun"]);
+    }
+
+    #[test]
+    fn deleting_one_of_two_versions_of_a_needed_mod_stops_nothing() {
+        let tmp = tempfile::tempdir().unwrap();
+        let mut app = app_with_versions(tmp.path(), &["0.1.0", "0.2.0"]);
+        write(
+            &app.session.paths.store.join("gun/mod.json"),
+            br#"{"id":"gun","name":"gun","version":"1","requires":["a"]}"#,
+        );
+        app.refresh();
+        let path = app.installed("a")[0].path.clone();
+        app.ask_delete_version("a", &path);
+        assert!(app.pending_delete.take().unwrap().breaks.stops.is_empty());
+        let entry = app
+            .mods
+            .iter()
+            .find(|m| m.manifest.id == "a")
+            .unwrap()
+            .entry_name();
+        assert_eq!(stops(&mut app, &[entry.as_str()]), ["gun"]);
     }
 
     /// A collection `all` of `a` and `b`, a mod by another author that needs `a`, and a patch by
