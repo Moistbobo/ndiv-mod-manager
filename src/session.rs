@@ -216,6 +216,8 @@ pub struct Restored {
     pub refused: Vec<String>,
     pub failed: Vec<(String, String)>,
     pub errors: Vec<Error>,
+    /// Pilots and files dropped because they were renamed or deleted.
+    pub gone: Vec<String>,
     /// Pilots and files still to restore because their sources cannot be reached.
     pub away: Option<(usize, usize)>,
 }
@@ -586,6 +588,14 @@ impl Locked<'_> {
         if self.config.linked_game_dir.is_some() {
             let pilots = self.pilots();
             let files: Vec<Dropbox> = self.shelves().collect();
+            if !running {
+                let pilots = pilots.iter().map(Pilots::deployment);
+                report.gone = pilots
+                    .chain(files.iter().map(Dropbox::deployment))
+                    .filter_map(|d| d.forget_gone().ok())
+                    .flatten()
+                    .collect();
+            }
             let (ready_pilots, away_pilots) = lacking(pilots.iter().map(Pilots::deployment));
             let (ready_files, away_files) = lacking(files.iter().map(Dropbox::deployment));
             if running {
@@ -596,7 +606,7 @@ impl Locked<'_> {
             }
             let away = away_pilots + away_files;
             // A retry with nothing new to make is left alone, as this runs on every poll.
-            if away > 0 && ready_pilots + ready_files == 0 {
+            if away > 0 && ready_pilots + ready_files == 0 && report.gone.is_empty() {
                 return Restore::Unreachable {
                     pilots: away_pilots,
                     files: away_files,

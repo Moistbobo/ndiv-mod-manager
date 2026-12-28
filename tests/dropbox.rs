@@ -711,3 +711,20 @@ fn a_decal_the_player_put_in_the_game_is_kept_when_unticked() {
     assert!(!theirs.exists());
     assert_eq!(fs::read(f.library("decals/mine.png")).unwrap(), png());
 }
+
+#[test]
+fn switching_another_file_keeps_a_record_whose_source_is_away() {
+    let f = Fixture::new();
+    write(&f.library("el.po"), "el");
+    write(&f.library("fr.po"), "fr");
+    f.db.set("el.po", true).unwrap();
+    fs::remove_file(f.game("el.po")).unwrap();
+    let away = f.tmp.path().join("away.po");
+    fs::rename(f.library("el.po"), &away).unwrap();
+
+    f.db.set("fr.po", true).unwrap();
+    fs::rename(&away, f.library("el.po")).unwrap();
+    f.db.restore().unwrap();
+
+    assert_eq!(read(&f.game("el.po")), "el");
+}

@@ -125,6 +125,7 @@ pub fn prepare<'a>(
         }
         Restore::Ran(report) => {
             warnings.extend(report.refused.iter().map(|n| text::not_restored(n)));
+            warnings.extend(report.gone.iter().map(|n| text::restore_gone(n)));
             warnings.extend(report.failed.iter().map(|(n, why)| format!("{n}: {why}")));
             warnings.extend(report.errors.iter().map(ToString::to_string));
             if let Some((pilots, files)) = report.away {

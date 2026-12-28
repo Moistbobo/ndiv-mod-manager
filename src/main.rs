@@ -402,6 +402,9 @@ impl App {
                 for name in &report.refused {
                     self.fail(text::not_restored(name));
                 }
+                for name in &report.gone {
+                    self.fail(text::restore_gone(name));
+                }
                 for (name, why) in &report.failed {
                     self.fail(format!("{name}: {why}"));
                 }
@@ -3209,18 +3212,79 @@ mod tests {
         let dir = tmp.path();
         let mut app = app_with_links(dir);
         std::fs::rename(dir.join("custom_pilots"), dir.join("away")).unwrap();
-        std::fs::rename(dir.join("user_dropbox/el.po"), dir.join("away.po")).unwrap();
+        std::fs::rename(dir.join("user_dropbox"), dir.join("away_dropbox")).unwrap();
         app.session.config.game_dir = Some(dir.join("new"));
         app.restore_links();
         assert_eq!(app.messages.last(), Some(&text::restore_unreachable(1, 1)));
-        // Another tick in the meantime must not drop what is still to be restored.
-        write(&dir.join("user_dropbox/fr.po"), b"po");
-        app.set_user_files(FileKind::Translation, &["fr.po".into()], true);
-        assert!(app.errors.is_empty(), "{:?}", app.errors);
         std::fs::rename(dir.join("away"), dir.join("custom_pilots")).unwrap();
-        std::fs::rename(dir.join("away.po"), dir.join("user_dropbox/el.po")).unwrap();
+        std::fs::rename(dir.join("away_dropbox"), dir.join("user_dropbox")).unwrap();
         app.restore_links();
         assert_eq!(in_new(dir), (true, true), "{:?}", app.errors);
+        assert_eq!(app.session.config.linked_game_dir, Some(dir.join("new")));
+    }
+
+    /// Renames the ticked pilot and translation while the folders that hold them stay.
+    fn rename_links(dir: &Path) {
+        let pilots = dir.join("custom_pilots");
+        std::fs::rename(pilots.join("Aiko"), pilots.join("Beni")).unwrap();
+        let files = dir.join("user_dropbox");
+        std::fs::rename(files.join("el.po"), files.join("de.po")).unwrap();
+    }
+
+    fn both_gone() -> [String; 2] {
+        [text::restore_gone("Aiko"), text::restore_gone("el.po")]
+    }
+
+    #[test]
+    fn a_renamed_item_is_named_once_and_the_others_are_restored() {
+        let tmp = tempfile::tempdir().unwrap();
+        let dir = tmp.path();
+        write(&dir.join("user_dropbox/fr.po"), b"po");
+        let mut app = app_with_links(dir);
+        app.set_user_files(FileKind::Translation, &["fr.po".into()], true);
+        rename_links(dir);
+        app.session.config.game_dir = Some(dir.join("new"));
+        app.restore_links();
+        assert_eq!(app.errors, both_gone());
+        assert!(
+            game::translations_dir(&dir.join("new"))
+                .join("fr.po")
+                .is_file()
+        );
+        assert_eq!(app.session.config.linked_game_dir, Some(dir.join("new")));
+        app.restore_links();
+        assert_eq!(app.errors, both_gone());
+    }
+
+    #[test]
+    fn an_install_stuck_on_renamed_items_is_cleared_at_start() {
+        let tmp = tempfile::tempdir().unwrap();
+        let dir = tmp.path();
+        let mut app = app_with_links(dir);
+        rename_links(dir);
+        app.session.config.game_dir = Some(dir.join("new"));
+        app.change_config(|_| {});
+        drop(app);
+        let app = App::new(AppPaths::in_dir(dir), &dir.join("new"));
+        assert_eq!(app.errors, both_gone());
+        assert_eq!(app.session.config.linked_game_dir, Some(dir.join("new")));
+    }
+
+    #[test]
+    fn a_gone_item_is_named_while_another_waits_for_its_folder() {
+        let tmp = tempfile::tempdir().unwrap();
+        let dir = tmp.path();
+        let mut app = app_with_links(dir);
+        std::fs::rename(dir.join("custom_pilots"), dir.join("away")).unwrap();
+        std::fs::remove_file(dir.join("user_dropbox/el.po")).unwrap();
+        app.session.config.game_dir = Some(dir.join("new"));
+        app.restore_links();
+        assert_eq!(app.errors, [text::restore_gone("el.po")]);
+        assert_eq!(app.messages.last(), Some(&text::restore_unreachable(1, 0)));
+        std::fs::rename(dir.join("away"), dir.join("custom_pilots")).unwrap();
+        app.restore_links();
+        assert!(in_new(dir).0, "{:?}", app.errors);
+        assert_eq!(app.errors, [text::restore_gone("el.po")]);
         assert_eq!(app.session.config.linked_game_dir, Some(dir.join("new")));
     }
 
