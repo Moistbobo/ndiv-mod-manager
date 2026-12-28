@@ -121,6 +121,16 @@ pub struct Dropbox {
     journal: PathBuf,
 }
 
+/// Each folder of the library at `library`, with its journal, for reading them when there may be
+/// no game folder. `journal` is the one `Dropbox::new` takes. Only the library side may be used.
+pub(crate) fn library_shelves(library: &Path, journal: &Path) -> impl Iterator<Item = Dropbox> {
+    let no_game = Path::new("");
+    MusicPlace::ALL
+        .into_iter()
+        .map(move |place| Dropbox::new(library, no_game, journal).at(place))
+        .chain([Dropbox::decals(library, no_game, journal)])
+}
+
 fn refuse(message: impl Into<String>) -> Error {
     Error::UserFile(message.into())
 }
@@ -252,7 +262,7 @@ impl Dropbox {
         }
     }
 
-    fn accepts(&self, kind: FileKind) -> bool {
+    pub(crate) fn accepts(&self, kind: FileKind) -> bool {
         match kind {
             FileKind::Translation => !self.decals && self.place == MusicPlace::Anywhere,
             FileKind::Music => !self.decals,
@@ -307,6 +317,25 @@ impl Dropbox {
     /// The library folder the manager keeps its copies in.
     pub fn library(&self) -> &Path {
         &self.library
+    }
+
+    /// The files of the library folder that this `Dropbox` holds.
+    pub(crate) fn library_files(&self) -> Result<Vec<PathBuf>> {
+        self.accepted_in(&self.library)
+    }
+
+    pub(crate) fn journal_path(&self) -> &Path {
+        &self.journal
+    }
+
+    /// The folder of the User Dropbox folder that this one's library is, unless it is the folder
+    /// itself.
+    pub(crate) fn folder(&self) -> Option<&'static str> {
+        if self.decals {
+            Some(DECALS_LIBRARY)
+        } else {
+            self.place.folder()
+        }
     }
 
     /// Whether the game's `name` is the link or copy the journal says we made, from the library.
