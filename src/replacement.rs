@@ -104,6 +104,9 @@ pub fn parse_game_files(list: &str) -> BTreeSet<String> {
         .collect()
 }
 
+/// How the game is made to write the list of files a mod can replace.
+pub const LIST_COMMAND: &str = "NDIV.exe -- --mods-list-files";
+
 /// The paths a mod can replace; `None` when the game has not written its list.
 pub fn read_game_files(game_dir: &Path) -> Option<BTreeSet<String>> {
     let path = game::game_files_list(game_dir);

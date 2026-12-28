@@ -6,7 +6,7 @@ use eframe::egui::{self, RichText};
 use ndiv_mod_manager::equipment::{Document, Kind};
 use ndiv_mod_manager::game;
 use ndiv_mod_manager::limits::Limits;
-use ndiv_mod_manager::projectile::{Control, HANGAR_FIELDS};
+use ndiv_mod_manager::projectile::{Control, HANGAR_FIELDS, HANGAR_TABS};
 use ndiv_mod_manager::text;
 
 use super::projectile::{flag_row, number_row};
@@ -21,11 +21,11 @@ type Tab = (&'static str, fn() -> &'static str);
 
 /// The tabs of the hangar's equipment picker, by the word a file names each with.
 const TABS: [Tab; 5] = [
-    ("one_handed", text::tab_one_handed),
-    ("two_handed", text::tab_two_handed),
-    ("blade", text::tab_blade),
-    ("shield", text::tab_shield),
-    ("other", text::tab_other),
+    (HANGAR_TABS[0], text::tab_one_handed),
+    (HANGAR_TABS[1], text::tab_two_handed),
+    (HANGAR_TABS[2], text::tab_blade),
+    (HANGAR_TABS[3], text::tab_shield),
+    (HANGAR_TABS[4], text::tab_other),
 ];
 
 /// The tab the game picks for a file that names none.

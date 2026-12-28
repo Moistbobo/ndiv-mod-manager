@@ -12,12 +12,6 @@ use super::{POINT_W, card, game_shown, note, row_end, row_label};
 use crate::ui::Action;
 use crate::ui::theme::Palette;
 
-pub(in crate::ui) fn offset_range(limits: Option<&Limits>) -> RangeInclusive<f64> {
-    limits
-        .and_then(|l| l.pylon_offset.clone())
-        .unwrap_or(-50.0..=50.0)
-}
-
 /// What the 3D view needs before it can show the gun on the pylon.
 #[derive(Clone, Copy)]
 pub(super) struct Adjust {
@@ -56,21 +50,17 @@ pub(super) fn show(
             return;
         }
         let placement = doc.pylon_placement();
-        let range = offset_range(limits);
+        let range = Limits::pylon_offset_range(limits);
         let labels = (text::pylon_offset(), text::pylon_offset_help());
         if let Some(offset) = three(ui, doc, "offset", labels, placement.offset, range, 2) {
             doc.set_pylon_offset(offset);
         }
-        let range = limits
-            .and_then(|l| l.pylon_rot.clone())
-            .unwrap_or(-360.0..=360.0);
+        let range = Limits::pylon_rot_range(limits);
         let labels = (text::pylon_rot(), text::pylon_rot_help());
         if let Some(rot) = three(ui, doc, "rot", labels, placement.rot, range, 1) {
             doc.set_pylon_rot(rot);
         }
-        let range = limits
-            .and_then(|l| l.pylon_scale.clone())
-            .unwrap_or(0.1..=5.0);
+        let range = Limits::pylon_scale_range(limits);
         scale(ui, doc, placement.scale, range);
         adjust_button(ui, can_adjust, actions);
     });

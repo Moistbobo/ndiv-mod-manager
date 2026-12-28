@@ -26,7 +26,7 @@ use ndiv_mod_manager::profiles::Profiles;
 use ndiv_mod_manager::reference::Reference;
 use ndiv_mod_manager::replacement;
 use ndiv_mod_manager::requires::{self, Refusal};
-use ndiv_mod_manager::session::{AddedMod, AddedMods, Restore, Session};
+use ndiv_mod_manager::session::{AddedMod, AddedMods, Restore, ScriptStatus, Session};
 use ndiv_mod_manager::sound;
 use ndiv_mod_manager::store::{self, Store, StoreMod};
 use ndiv_mod_manager::text;
@@ -566,36 +566,35 @@ impl App {
     /// Reads `override.cfg` beside the game and the scripts it loads. A script that is on and
     /// was never seen for this game folder already runs, so its files are recorded unasked.
     fn refresh_scripts(&mut self) {
-        let config = &self.session.config;
-        let Some(game_dir) = config.game_dir.clone().filter(|d| game::is_game_dir(d)) else {
+        let game_dir = self.session.config.game_dir.clone();
+        let Some(game_dir) = game_dir.filter(|d| game::is_game_dir(d)) else {
             self.scripts = Scripts::default();
             return;
         };
-        let bytes = override_cfg::read(&game_dir).unwrap_or_else(|e| {
-            if e.kind() != std::io::ErrorKind::NotFound {
-                log::warn!("{}: {e}", override_cfg::OVERRIDE_FILE);
-            }
-            Vec::new()
+        let (bytes, found) = self.session.scripts().unwrap_or_else(|e| {
+            log::warn!("{}: {e}", override_cfg::OVERRIDE_FILE);
+            Default::default()
         });
-        let settings = game::settings_file();
-        let user_dir = settings.as_deref().and_then(Path::parent);
-        let allowed = config.script_hashes.get(&game_dir);
         let mut first_seen = Vec::new();
-        let mut prints = override_cfg::Fingerprinter::new(&game_dir, user_dir);
-        let rows = override_cfg::entries(&bytes)
+        let rows = found
             .into_iter()
-            .map(|entry| {
-                let print = prints.of(&entry.targets);
-                let seen = allowed.and_then(|a| a.get(&entry.name));
+            .map(|script| {
+                let ScriptStatus {
+                    entry,
+                    print,
+                    allowed,
+                } = script;
                 let badge = match &print {
                     _ if !entry.on => Badge::Off,
                     Some(p) if p.missing => Badge::Missing,
-                    Some(p) if seen.is_some_and(|hash| *hash != p.hash) => Badge::Changed,
+                    Some(p) if allowed.as_ref().is_some_and(|hash| *hash != p.hash) => {
+                        Badge::Changed
+                    }
                     _ => Badge::RunsCode,
                 };
                 let hash = print.map(|p| p.hash);
                 if entry.on
-                    && seen.is_none()
+                    && allowed.is_none()
                     && let Some(hash) = &hash
                 {
                     first_seen.push((entry.name.clone(), hash.clone()));
@@ -1575,9 +1574,10 @@ impl App {
 
     /// Puts one version of a mod in use. The game gets it the next time the mods are linked.
     fn use_version(&mut self, id: String, version: String) {
-        self.change_config(|config| {
-            config.mod_versions.insert(id, version);
-        });
+        let used = self.session.lock();
+        if let Err(e) = used.and_then(|mut s| s.use_version(&id, &version)) {
+            self.fail(e);
+        }
         self.refresh();
     }
 

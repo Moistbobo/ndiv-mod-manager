@@ -318,6 +318,27 @@ impl Limits {
         self.fcs.get(key)
     }
 
+    /// Where a gun may sit on the pylon, on each axis.
+    pub fn pylon_offset_range(limits: Option<&Self>) -> RangeInclusive<f64> {
+        limits
+            .and_then(|l| l.pylon_offset.clone())
+            .unwrap_or(-50.0..=50.0)
+    }
+
+    /// How a gun may be turned on the pylon, in degrees.
+    pub fn pylon_rot_range(limits: Option<&Self>) -> RangeInclusive<f64> {
+        limits
+            .and_then(|l| l.pylon_rot.clone())
+            .unwrap_or(-360.0..=360.0)
+    }
+
+    /// How large a gun may be drawn on the pylon.
+    pub fn pylon_scale_range(limits: Option<&Self>) -> RangeInclusive<f64> {
+        limits
+            .and_then(|l| l.pylon_scale.clone())
+            .unwrap_or(0.1..=5.0)
+    }
+
     /// `None` without a `mod_reference.json` that has the key, such as `armour.torso`.
     pub fn machine(&self, key: &str) -> Option<&ProjectileLimit> {
         self.machine.get(key)

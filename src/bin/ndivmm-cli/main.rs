@@ -9,13 +9,15 @@ use ndiv_mod_manager::agent::Access;
 use ndiv_mod_manager::config::AppPaths;
 use ndiv_mod_manager::session::{Locked, Restore, Session};
 use ndiv_mod_manager::text::{self, Lang};
-use ndiv_mod_manager::{game, logger};
+use ndiv_mod_manager::{game, logger, override_cfg};
 use serde_json::{Value, json};
 
+mod check;
 mod files;
 mod items;
 mod mods;
 mod pilots;
+mod settings;
 mod sheet;
 
 /// Manage Never Die in Vain mods, pilots and user files.
@@ -40,15 +42,15 @@ struct Cli {
 
 #[derive(Subcommand)]
 enum Command {
-    /// The folders in use, the game's version, and what is on
+    /// The folders in use, the game's version, what is on, and the scripts override.cfg loads
     Status,
-    /// List, add, tick, untick and delete mods
+    /// List, add, make, tick, untick and delete mods, and what goes into them
     #[command(subcommand)]
     Mods(mods::Mods),
     /// List, switch, create, rename and delete profiles
     #[command(subcommand)]
     Profiles(mods::Profile),
-    /// List, add, switch and delete custom pilots, and edit their backgrounds
+    /// List, add, switch and delete custom pilots, and edit their backgrounds and styles
     #[command(subcommand)]
     Pilots(pilots::Command),
     /// Translations and music in the game's user-dropbox folder
@@ -59,7 +61,7 @@ enum Command {
     Items(items::Command),
     /// Where ticked mods replace the same file or set the same key, and which one wins
     Conflicts,
-    /// Look for mistakes in a mod: needs, ranges, sounds
+    /// Look for mistakes in a mod: its needs, and every file as far as the manager understands it
     Check { id: String },
     /// Save a contact sheet of a pilot's or an item's model
     #[command(subcommand)]
@@ -133,7 +135,29 @@ pub fn prepare<'a>(
     Ok(locked)
 }
 
-fn status(session: &Session) -> Output {
+fn scripts(session: &Session, warnings: &mut Vec<String>) -> Vec<Value> {
+    let (_, found) = session.scripts().unwrap_or_else(|e| {
+        warnings.push(format!("{}: {e}", override_cfg::OVERRIDE_FILE));
+        Default::default()
+    });
+    found
+        .into_iter()
+        .map(|script| {
+            let print = script.print.as_ref();
+            let targets = script.entry.targets.iter();
+            // Nothing is recorded here: that would allow a script without the player.
+            json!({
+                "name": cut(&script.entry.name, MAX_NAME_CHARS),
+                "targets": targets.map(|t| cut(t, MAX_NAME_CHARS)).collect::<Vec<_>>(),
+                "on": script.entry.on,
+                "changed": print.map(|p| script.allowed.as_ref().is_some_and(|a| *a != p.hash)),
+                "missing": print.map(|p| p.missing),
+            })
+        })
+        .collect()
+}
+
+fn status(session: &Session, warnings: &mut Vec<String>) -> Output {
     let game_dir = session.config.game_dir.as_deref();
     Ok(json!({
         "game_dir": game_dir,
@@ -145,6 +169,7 @@ fn status(session: &Session) -> Output {
         "profile": session.profiles.as_ref().map(|p| p.active()),
         "ticked": session.enabled(),
         "linked": session.deployed()?.into_iter().map(|(name, _)| name).collect::<Vec<_>>(),
+        "scripts": scripts(session, warnings),
     }))
 }
 
@@ -194,14 +219,14 @@ fn run(cli: Cli, warnings: &mut Vec<String>) -> Output {
         session.lock()?.save_config()?;
     }
     match cli.command {
-        Command::Status => status(&session),
+        Command::Status => status(&session, warnings),
         Command::Mods(command) => mods::run(&mut session, command, warnings),
         Command::Profiles(command) => mods::profiles(&mut session, command, warnings),
         Command::Pilots(command) => pilots::run(&mut session, command, warnings),
         Command::Files(command) => files::run(&mut session, command, warnings),
         Command::Items(command) => items::run(&mut session, command, warnings),
         Command::Conflicts => items::conflicts(&session, warnings),
-        Command::Check { id } => items::check(&session, &id, warnings),
+        Command::Check { id } => check::run(&session, &id, warnings),
         Command::Sheet(command) => sheet::run(&session, command, warnings),
         Command::Sync => mods::sync(&mut session, warnings),
         Command::Launch => mods::launch(&mut session, warnings),
