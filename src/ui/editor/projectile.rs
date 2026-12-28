@@ -118,7 +118,7 @@ pub(super) fn model_row(
                 Some(saved) if slot == ModelSlot::Rack && !doc.is_patch() => {
                     doc.set_model(slot, saved);
                 }
-                _ => doc.reset(slot.path()),
+                _ => doc.reset_model(slot),
             }
         }
     });

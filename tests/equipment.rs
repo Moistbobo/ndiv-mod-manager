@@ -8,7 +8,7 @@ use ndiv_mod_manager::Error;
 use ndiv_mod_manager::conflict;
 use ndiv_mod_manager::deploy::Deployment;
 use ndiv_mod_manager::equipment::{
-    self, Backup, Backups, Document, ItemRef, Kind, PendingFiles, STATS,
+    self, Backup, Backups, Document, ItemRef, Kind, ModelSlot, PendingFiles, STATS,
 };
 use ndiv_mod_manager::game;
 use ndiv_mod_manager::limits::{Limits, StatLimit};
@@ -1724,6 +1724,15 @@ fn a_patch_writes_only_the_picked_tracer_colour_and_reset_empties_it() {
     );
     doc.reset(&color);
     assert!(!doc.is_set(&color));
+    assert_eq!(written(&doc), serde_json::json!({}));
+}
+
+#[test]
+fn resetting_a_patched_projectile_model_returns_it_and_its_size_to_the_game() {
+    let game = r#"{"projectile":{"model":"res://game.tscn","model_scale":2}}"#;
+    let patch = r#"{"projectile":{"model":"res://mine.tscn","model_scale":3}}"#;
+    let mut doc = gun_patch(game, patch);
+    doc.reset_model(ModelSlot::Projectile);
     assert_eq!(written(&doc), serde_json::json!({}));
 }
 

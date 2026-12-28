@@ -188,7 +188,7 @@ impl Settings<'_> {
     fn model(&mut self, doc: &mut Document, set: Option<&str>) -> Result<(), Failure> {
         let slot = ModelSlot::Projectile;
         let Some(path) = set else {
-            doc.reset(slot.path());
+            doc.reset_model(slot);
             return Ok(());
         };
         fired_by(doc, "projectile.model", MODEL_SCALE[0].kinds)?;
