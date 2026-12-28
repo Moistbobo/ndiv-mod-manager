@@ -88,6 +88,21 @@ pub fn lang() -> Lang {
     Lang::ALL[usize::from(LANG.load(Ordering::Relaxed))]
 }
 
+/// A number of bytes, such as `1.4 GB`.
+pub fn size(bytes: u64) -> String {
+    const KB: f64 = 1024.0;
+    let n = bytes as f64;
+    if n < KB {
+        format!("{bytes} B")
+    } else if n < KB * KB {
+        format!("{:.0} KB", n / KB)
+    } else if n < KB * KB * KB {
+        format!("{:.0} MB", n / (KB * KB))
+    } else {
+        format!("{:.1} GB", n / (KB * KB * KB))
+    }
+}
+
 /// Fixed text.
 macro_rules! fixed {
     ($($name:ident: $en:literal, $hans:literal, $hant:literal, $ja:literal, $ko:literal,
@@ -594,6 +609,18 @@ fixed! {
     launch: "Launch", "启动游戏", "啟動遊戲", "ゲーム起動", "게임 실행",
         "Iniciar", "Запустить", "Iniciar", "Εκκίνηση",
         "Starten", "Lancer", "Démarrer", "Uruchom", "Запустити";
+    launch_running: "Game running", "游戏运行中", "遊戲執行中", "ゲーム実行中", "게임 실행 중",
+        "Juego en ejecución", "Игра запущена", "Jogo em execução", "Το παιχνίδι εκτελείται",
+        "Spiel läuft", "Jeu en cours", "Jeu en cours", "Gra uruchomiona", "Гру запущено";
+    launch_running_hover: "Close the game to launch again", "关闭游戏后才能再次启动", "關閉遊戲後才能再次啟動", "再び起動するにはゲームを閉じてください", "다시 실행하려면 게임을 닫으세요",
+        "Cierra el juego para volver a iniciarlo", "Закройте игру, чтобы запустить её снова", "Feche o jogo para iniciar de novo", "Κλείστε το παιχνίδι για να το εκκινήσετε ξανά",
+        "Schließe das Spiel, um es erneut zu starten", "Fermez le jeu pour le relancer", "Fermez le jeu pour le relancer", "Zamknij grę, aby uruchomić ją ponownie", "Закрийте гру, щоб запустити її знову";
+    running_apply_at_launch: "The game is running. Changes to mods apply the next time you press Launch, after you close the game.", "游戏正在运行。模组改动将在你关闭游戏后，下次按「启动游戏」时生效。", "遊戲正在執行。模組變更會在你關閉遊戲後，下次按「啟動遊戲」時生效。", "ゲームが実行中です。MODの変更は、ゲームを閉じた後、次に「ゲーム起動」を押したときに反映されます。", "게임이 실행 중입니다. 모드 변경 사항은 게임을 닫은 뒤 다음에 「게임 실행」을 누를 때 적용됩니다.",
+        "El juego está en ejecución. Los cambios en los mods se aplican la próxima vez que pulses Iniciar, después de cerrar el juego.", "Игра запущена. Изменения модов вступят в силу, когда вы в следующий раз нажмёте «Запустить», закрыв игру.", "O jogo está em execução. As mudanças nos mods valem na próxima vez que você clicar em Iniciar, depois de fechar o jogo.", "Το παιχνίδι εκτελείται. Οι αλλαγές στα mod εφαρμόζονται την επόμενη φορά που θα πατήσετε Εκκίνηση, αφού κλείσετε το παιχνίδι.",
+        "Das Spiel läuft. Änderungen an Mods gelten beim nächsten Klick auf „Starten“, nachdem du das Spiel geschlossen hast.", "Le jeu est en cours. Les changements de mods s’appliqueront au prochain clic sur Lancer, après la fermeture du jeu.", "Le jeu est en cours. Les changements de mods s’appliqueront au prochain clic sur Démarrer, après la fermeture du jeu.", "Gra jest uruchomiona. Zmiany modów zadziałają przy następnym kliknięciu „Uruchom”, po zamknięciu gry.", "Гру запущено. Зміни модів набудуть чинності, коли ви наступного разу натиснете «Запустити», закривши гру.";
+    running_apply_at_close: "The game is running. Changes to mods apply when you close the game.", "游戏正在运行。模组改动将在你关闭游戏时生效。", "遊戲正在執行。模組變更會在你關閉遊戲時生效。", "ゲームが実行中です。MODの変更は、ゲームを閉じると反映されます。", "게임이 실행 중입니다. 모드 변경 사항은 게임을 닫으면 적용됩니다.",
+        "El juego está en ejecución. Los cambios en los mods se aplican cuando cierres el juego.", "Игра запущена. Изменения модов вступят в силу, когда вы закроете игру.", "O jogo está em execução. As mudanças nos mods valem quando você fechar o jogo.", "Το παιχνίδι εκτελείται. Οι αλλαγές στα mod εφαρμόζονται όταν κλείσετε το παιχνίδι.",
+        "Das Spiel läuft. Änderungen an Mods gelten, sobald du das Spiel schließt.", "Le jeu est en cours. Les changements de mods s’appliqueront à la fermeture du jeu.", "Le jeu est en cours. Les changements de mods s’appliqueront à la fermeture du jeu.", "Gra jest uruchomiona. Zmiany modów zadziałają po zamknięciu gry.", "Гру запущено. Зміни модів набудуть чинності, коли ви закриєте гру.";
     launch_hover: "Deploy the ticked mods, then start the game", "部署勾选的模组，然后启动游戏", "部署勾選的模組，然後啟動遊戲", "チェックしたMODを配置してからゲームを起動します", "체크한 모드를 배포한 다음 게임을 시작합니다",
         "Instalar los mods marcados y abrir el juego", "Установить отмеченные моды и запустить игру", "Instalar os mods marcados e abrir o jogo", "Εγκατάσταση των επιλεγμένων mod και εκκίνηση του παιχνιδιού",
         "Angehakte Mods bereitstellen und das Spiel starten", "Installer les mods cochés, puis lancer le jeu", "Installer les mods cochés, puis lancer le jeu", "Zainstaluj zaznaczone mody i uruchom grę", "Встановити позначені моди й запустити гру";
@@ -783,7 +810,7 @@ fixed! {
         "Marcado, pero ahora mismo no está en la carpeta de mods. Haz clic para desmarcarlo.", "Отмечен, но сейчас отсутствует в папке модов. Нажмите, чтобы снять отметку.", "Marcado, mas não está na pasta de mods agora. Clique para desmarcar.", "Επιλεγμένο, αλλά δεν βρίσκεται τώρα στον φάκελο mod. Κάντε κλικ για αποεπιλογή.",
         "Angehakt, aber gerade nicht im Mod-Ordner. Klicke, um den Haken zu entfernen.", "Coché, mais absent du dossier des mods pour le moment. Cliquez pour le décocher.", "Coché, mais absent du dossier des mods pour le moment. Cliquez pour le décocher.", "Zaznaczony, ale teraz nie ma go w folderze modów. Kliknij, aby odznaczyć.", "Позначений, але зараз його немає в теці модів. Натисніть, щоб зняти позначку.";
     mods_header: "MODS", "模组", "模組", "MOD", "모드",
-        "MODS", "МОДЫ", "MODS", "MODS",
+        "MODS", "МОДЫ", "MODS", "ΤΡΟΠΟΠΟΙΗΣΕΙΣ",
         "MODS", "MODS", "MODS", "MODY", "МОДИ";
     no_mods: "No mods yet.", "还没有模组。", "還沒有模組。", "MODはまだありません。", "아직 모드가 없습니다.",
         "Todavía no hay mods.", "Модов пока нет.", "Ainda não há mods.", "Δεν υπάρχουν mod ακόμη.",
@@ -848,6 +875,9 @@ fixed! {
     ticked_off_hover: "Ticked off: removed from the game's mods folder on Launch.", "已取消勾选：启动时会从游戏的模组文件夹中移除。", "已取消勾選：啟動時會從遊戲的模組資料夾中移除。", "チェックを外したため、起動時にゲームのMODフォルダーから削除されます。", "체크 해제됨: 게임 실행 시 게임의 모드 폴더에서 제거됩니다.",
         "Desmarcado: se quitará de la carpeta de mods del juego al Iniciar.", "Отметка снята: при запуске будет удалён из папки модов игры.", "Desmarcado: será removido da pasta de mods do jogo ao Iniciar.", "Αποεπιλεγμένο: θα αφαιρεθεί από τον φάκελο mod του παιχνιδιού κατά την Εκκίνηση.",
         "Haken entfernt: wird beim Starten aus dem Mod-Ordner des Spiels entfernt.", "Décoché : sera retiré du dossier mods du jeu au lancement.", "Décoché : sera retiré du dossier mods du jeu au lancement.", "Odznaczony: po uruchomieniu zostanie usunięty z folderu modów gry.", "Позначку знято: під час запуску буде прибрано з теки модів гри.";
+    added_by_hand_hover: "You put this mod in the game's mods folder yourself. The manager does not change it.", "这个模组是你自己放进游戏的 mods 文件夹的。管理器不会改动它。", "這個模組是你自己放進遊戲的 mods 資料夾的。管理員不會更動它。", "このMODはゲームの mods フォルダーに自分で入れたものです。マネージャーは変更しません。", "이 모드는 직접 게임의 mods 폴더에 넣은 것입니다. 관리자는 변경하지 않습니다.",
+        "Este mod lo pusiste tú en la carpeta de mods del juego. El gestor no lo cambia.", "Вы сами положили этот мод в папку модов игры. Менеджер его не меняет.", "Você mesmo colocou este mod na pasta de mods do jogo. O gerenciador não o altera.", "Εσείς βάλατε αυτό το mod στον φάκελο mod του παιχνιδιού. Ο διαχειριστής δεν το αλλάζει.",
+        "Diesen Mod hast du selbst in den Mod-Ordner des Spiels gelegt. Der Manager ändert ihn nicht.", "Vous avez placé ce mod vous-même dans le dossier mods du jeu. Le gestionnaire ne le modifie pas.", "Vous avez placé ce mod vous-même dans le dossier mods du jeu. Le gestionnaire ne le modifie pas.", "Ten mod został przez ciebie dodany do folderu modów gry. Menedżer go nie zmienia.", "Ви самі поклали цей мод у теку модів гри. Менеджер його не змінює.";
     badge_on_launch: "ON LAUNCH", "启动时", "啟動時", "起動時", "실행 시",
         "AL INICIAR", "ПРИ ЗАПУСКЕ", "AO INICIAR", "ΣΤΗΝ ΕΚΚΙΝΗΣΗ",
         "BEIM START", "AU LANCEMENT", "AU LANCEMENT", "PRZY STARCIE", "ПІД ЧАС ЗАПУСКУ";
@@ -1631,7 +1661,7 @@ fixed! {
         "El estilo de hoja de un ACE (ace_styles) puede sustituir estos valores de espada.", "Стиль клинка аса (ace_styles) может перекрывать эти значения меча.", "O estilo de lâmina de um ACE (ace_styles) pode substituir estes valores de espada.", "Το στιλ λεπίδας ενός ACE (ace_styles) μπορεί να υπερισχύσει αυτών των τιμών σπαθιού.",
         "Der Klingenstil eines ACE (ace_styles) kann diese Schwertwerte überschreiben.", "Le style de lame d'un ACE (ace_styles) peut remplacer ces valeurs d'épée.", "Le style de lame d'un ACE (ace_styles) peut remplacer ces valeurs d'épée.", "Styl ostrza asa (ace_styles) może nadpisać te wartości miecza.", "Стиль клинка аса (ace_styles) може перекривати ці значення меча.";
     badge_patch: "PATCH", "补丁", "修補檔", "パッチ", "패치",
-        "PARCHE", "ПАТЧ", "PATCH", "PATCH",
+        "PARCHE", "ПАТЧ", "PATCH", "ΔΙΟΡΘΩΣΗ",
         "PATCH", "PATCH", "PATCH", "ŁATKA", "ПАТЧ";
     beta_classes: "BETA classes", "BETA 种类", "BETA 種類", "BETA の種類", "BETA 종류",
         "Clases de BETA", "Классы БЕТА", "Classes de BETA", "Κλάσεις BETA",
@@ -2765,6 +2795,24 @@ fixed! {
     refuse_unsafe_name: "this name would leave its folder", "此名称会超出其文件夹范围", "此名稱會超出其資料夾範圍", "この名前はフォルダーの外を指します", "이 이름은 해당 폴더를 벗어납니다",
         "este nombre se saldría de su carpeta", "это имя вывело бы за пределы папки", "este nome sairia da pasta", "αυτό το όνομα θα έβγαινε από τον φάκελό του",
         "dieser Name würde seinen Ordner verlassen", "ce nom sortirait de son dossier", "ce nom sortirait de son dossier", "ta nazwa wyszłaby poza folder", "ця назва вивела б за межі теки";
+    add_zip_unsupported: "The zip is packed in a way the manager can't read. Zip it again without a password.", "这个 zip 的打包方式无法读取。请不设密码重新压缩。", "這個 zip 的封裝方式無法讀取。請不設密碼重新壓縮。", "このzipは読み込めない方式で圧縮されています。パスワードなしで圧縮し直してください。", "매니저가 읽을 수 없는 방식으로 압축된 zip입니다. 암호 없이 다시 압축하세요.",
+        "El zip está comprimido de una forma que el gestor no puede leer. Vuelve a comprimirlo sin contraseña.", "Менеджер не может прочитать такой способ упаковки zip. Упакуйте заново без пароля.", "O zip foi compactado de um jeito que o gerenciador não consegue ler. Compacte novamente sem senha.", "Το zip έχει συμπιεστεί με τρόπο που ο διαχειριστής δεν διαβάζει. Συμπιέστε το ξανά χωρίς κωδικό.",
+        "Die zip ist auf eine Art gepackt, die der Manager nicht lesen kann. Packe sie ohne Passwort neu.", "Le zip est compressé d'une façon que le gestionnaire ne peut pas lire. Recompressez-le sans mot de passe.", "Le zip est compressé d'une façon que le gestionnaire ne peut pas lire. Recompressez-le sans mot de passe.", "Ten zip spakowano w sposób, którego menedżer nie odczyta. Spakuj go ponownie bez hasła.", "Менеджер не може прочитати такий спосіб пакування zip. Запакуйте знову без пароля.";
+    add_zip_damaged: "The zip is damaged or incomplete. Download it again.", "这个 zip 已损坏或不完整。请重新下载。", "這個 zip 已損毀或不完整。請重新下載。", "zipが壊れているか不完全です。ダウンロードし直してください。", "zip이 손상되었거나 불완전합니다. 다시 내려받으세요.",
+        "El zip está dañado o incompleto. Descárgalo de nuevo.", "Zip-архив повреждён или неполный. Скачайте его заново.", "O zip está danificado ou incompleto. Baixe novamente.", "Το zip είναι κατεστραμμένο ή ελλιπές. Κατεβάστε το ξανά.",
+        "Die zip ist beschädigt oder unvollständig. Lade sie erneut herunter.", "Le zip est endommagé ou incomplet. Téléchargez-le à nouveau.", "Le zip est endommagé ou incomplet. Téléchargez-le à nouveau.", "Ten zip jest uszkodzony lub niekompletny. Pobierz go ponownie.", "Zip-архів пошкоджений або неповний. Завантажте його знову.";
+    add_manifest_damaged: "Its mod.json is damaged or incomplete.", "它的 mod.json 已损坏或不完整。", "它的 mod.json 已損毀或不完整。", "mod.json が壊れているか不完全です。", "mod.json이 손상되었거나 불완전합니다.",
+        "Su mod.json está dañado o incompleto.", "Его mod.json повреждён или неполный.", "O mod.json dele está danificado ou incompleto.", "Το mod.json του είναι κατεστραμμένο ή ελλιπές.",
+        "Seine mod.json ist beschädigt oder unvollständig.", "Son mod.json est endommagé ou incomplet.", "Son mod.json est endommagé ou incomplet.", "Jego mod.json jest uszkodzony lub niekompletny.", "Його mod.json пошкоджений або неповний.";
+    add_denied: "Windows did not let the manager read or copy it. Close any program using it and try again.", "Windows 不允许管理器读取或复制它。请关闭正在使用它的程序后重试。", "Windows 不允許管理器讀取或複製它。請關閉正在使用它的程式後再試一次。", "Windows が読み取りやコピーを許可しませんでした。使用中のプログラムを閉じて、もう一度お試しください。", "Windows가 읽기 또는 복사를 허용하지 않았습니다. 사용 중인 프로그램을 닫고 다시 시도하세요.",
+        "Windows no permitió que el gestor lo leyera o copiara. Cierra el programa que lo esté usando e inténtalo de nuevo.", "Windows не дал менеджеру прочитать или скопировать его. Закройте программу, которая его использует, и повторите.", "O Windows não deixou o gerenciador ler ou copiar. Feche o programa que está usando e tente novamente.", "Τα Windows δεν επέτρεψαν στον διαχειριστή να το διαβάσει ή να το αντιγράψει. Κλείστε το πρόγραμμα που το χρησιμοποιεί και δοκιμάστε ξανά.",
+        "Windows hat dem Manager das Lesen oder Kopieren nicht erlaubt. Schließe das Programm, das es verwendet, und versuche es erneut.", "Windows a empêché le gestionnaire de le lire ou de le copier. Fermez le programme qui l'utilise et réessayez.", "Windows a empêché le gestionnaire de le lire ou de le copier. Fermez le programme qui l'utilise et réessayez.", "Windows nie pozwolił menedżerowi go odczytać ani skopiować. Zamknij program, który go używa, i spróbuj ponownie.", "Windows не дав менеджеру прочитати або скопіювати його. Закрийте програму, яка його використовує, і спробуйте знову.";
+    add_disk_full: "The disk is full.", "磁盘已满。", "磁碟已滿。", "ディスクがいっぱいです。", "디스크가 가득 찼습니다.",
+        "El disco está lleno.", "Диск заполнен.", "O disco está cheio.", "Ο δίσκος είναι γεμάτος.",
+        "Der Datenträger ist voll.", "Le disque est plein.", "Le disque est plein.", "Dysk jest pełny.", "Диск заповнений.";
+    add_copy_failed: "It could not be read or copied.", "无法读取或复制它。", "無法讀取或複製它。", "読み取りまたはコピーができませんでした。", "읽거나 복사할 수 없었습니다.",
+        "No se pudo leer ni copiar.", "Его не удалось прочитать или скопировать.", "Não foi possível ler nem copiar.", "Δεν ήταν δυνατή η ανάγνωση ή η αντιγραφή του.",
+        "Es konnte nicht gelesen oder kopiert werden.", "Impossible de le lire ou de le copier.", "Impossible de le lire ou de le copier.", "Nie udało się go odczytać ani skopiować.", "Його не вдалося прочитати або скопіювати.";
     no_mod_json_folder: "no mod.json in the folder", "文件夹中没有 mod.json", "資料夾中沒有 mod.json", "フォルダーに mod.json がありません", "폴더에 mod.json이 없습니다",
         "no hay mod.json en la carpeta", "в папке нет mod.json", "não há mod.json na pasta", "δεν υπάρχει mod.json στον φάκελο",
         "keine mod.json im Ordner", "aucun mod.json dans le dossier", "aucun mod.json dans le dossier", "brak mod.json w folderze", "у теці немає mod.json";
@@ -3409,9 +3457,156 @@ fixed! {
     add_machines: "Machines", "机体", "機體", "機体", "기체",
         "Máquinas", "Машины", "Máquinas", "Μηχανήματα",
         "Maschinen", "Machines", "Machines", "Maszyny", "Машини";
+    // Export.
+    your_data: "YOUR DATA", "你的数据", "你的資料", "あなたのデータ", "내 데이터",
+        "TUS DATOS", "ВАШИ ДАННЫЕ", "SEUS DADOS", "ΤΑ ΔΕΔΟΜΕΝΑ ΣΑΣ",
+        "DEINE DATEN", "VOS DONNÉES", "VOS DONNÉES", "TWOJE DANE", "ВАШІ ДАНІ";
+    export_all: "Export all data…", "导出所有数据…", "匯出所有資料…", "すべてのデータを書き出す…", "모든 데이터 내보내기…",
+        "Exportar todos los datos…", "Экспортировать все данные…", "Exportar todos os dados…", "Εξαγωγή όλων των δεδομένων…",
+        "Alle Daten exportieren…", "Exporter toutes les données…", "Exporter toutes les données…", "Eksportuj wszystkie dane…", "Експортувати всі дані…";
+    export_note: "Writes your mods, pilots, translations, music, decals, profiles and settings into one zip file.", "将模组、驾驶员、翻译、音乐、贴花、配置档和设置写入一个 zip 文件。", "將模組、駕駛員、翻譯、音樂、貼花、設定檔與設定寫入一個 zip 檔案。", "MOD、パイロット、翻訳、音楽、デカール、プロファイル、設定を 1 つの zip ファイルに書き出します。", "모드, 파일럿, 번역, 음악, 데칼, 프로필, 설정을 하나의 zip 파일로 저장합니다.",
+        "Guarda tus mods, pilotos, traducciones, música, calcomanías, perfiles y ajustes en un solo archivo zip.", "Записывает моды, пилотов, переводы, музыку, декали, профили и настройки в один zip-файл.", "Grava seus mods, pilotos, traduções, músicas, decalques, perfis e configurações em um único arquivo zip.", "Γράφει τα mod, τους πιλότους, τις μεταφράσεις, τη μουσική, τα decal, τα προφίλ και τις ρυθμίσεις σας σε ένα αρχείο zip.",
+        "Schreibt deine Mods, Piloten, Übersetzungen, Musik, Abziehbilder, Profile und Einstellungen in eine zip-Datei.", "Enregistre vos mods, pilotes, traductions, musiques, décalcomanies, profils et paramètres dans un seul fichier zip.", "Enregistre vos mods, pilotes, traductions, musiques, décalcomanies, profils et paramètres dans un seul fichier zip.", "Zapisuje twoje mody, pilotów, tłumaczenia, muzykę, kalkomanie, profile i ustawienia w jednym pliku zip.", "Записує моди, пілотів, переклади, музику, декалі, профілі та налаштування в один zip-файл.";
+    exporting: "Exporting", "正在导出", "正在匯出", "書き出し中", "내보내는 중",
+        "Exportando", "Экспорт", "Exportando", "Γίνεται εξαγωγή",
+        "Wird exportiert", "Exportation en cours", "Exportation en cours", "Eksportowanie", "Експорт";
+    export_finished: "Export finished", "导出完成", "匯出完成", "書き出しが完了しました", "내보내기 완료",
+        "Exportación terminada", "Экспорт завершён", "Exportação concluída", "Η εξαγωγή ολοκληρώθηκε",
+        "Export abgeschlossen", "Exportation terminée", "Exportation terminée", "Eksport zakończony", "Експорт завершено";
+    show_in_folder: "Show in folder", "在文件夹中显示", "在資料夾中顯示", "フォルダーで表示", "폴더에서 보기",
+        "Mostrar en la carpeta", "Показать в папке", "Mostrar na pasta", "Εμφάνιση στον φάκελο",
+        "Im Ordner anzeigen", "Afficher dans le dossier", "Afficher dans le dossier", "Pokaż w folderze", "Показати в теці";
+    export_left_out: "Not recognized, so not included:", "无法识别，因此未包含：", "無法辨識，因此未包含：", "認識できないため含まれていません：", "인식할 수 없어 포함하지 않음:",
+        "No reconocido, así que no se incluyó:", "Не распознано и поэтому не включено:", "Não reconhecido, portanto não incluído:", "Δεν αναγνωρίστηκαν, οπότε δεν συμπεριλήφθηκαν:",
+        "Nicht erkannt und daher nicht enthalten:", "Non reconnu, donc non inclus :", "Non reconnu, donc non inclus :", "Nierozpoznane, więc pominięte:", "Не розпізнано, тому не включено:";
+    export_cancelled: "Export cancelled.", "已取消导出。", "已取消匯出。", "書き出しをキャンセルしました。", "내보내기를 취소했습니다.",
+        "Exportación cancelada.", "Экспорт отменён.", "Exportação cancelada.", "Η εξαγωγή ακυρώθηκε.",
+        "Export abgebrochen.", "Exportation annulée.", "Exportation annulée.", "Eksport anulowany.", "Експорт скасовано.";
+    export_mods: "Mods", "模组", "模組", "MOD", "모드",
+        "Mods", "Моды", "Mods", "Mod",
+        "Mods", "Mods", "Mods", "Mody", "Моди";
+    export_pilots: "Pilots", "驾驶员", "駕駛員", "パイロット", "파일럿",
+        "Pilotos", "Пилоты", "Pilotos", "Πιλότοι",
+        "Piloten", "Pilotes", "Pilotes", "Piloci", "Пілоти";
+    export_user_files: "User files", "用户文件", "使用者檔案", "ユーザーファイル", "사용자 파일",
+        "Archivos de usuario", "Пользовательские файлы", "Arquivos do usuário", "Αρχεία χρήστη",
+        "Benutzerdateien", "Fichiers utilisateur", "Fichiers utilisateur", "Pliki użytkownika", "Файли користувача";
+    export_edit_backups: "Mod Editor backups", "模组编辑器备份", "模組編輯器備份", "MODエディターのバックアップ", "모드 편집기 백업",
+        "Copias del editor de mods", "Копии редактора модов", "Backups do editor de mods", "Αντίγραφα του επεξεργαστή mod",
+        "Sicherungen des Mod-Editors", "Sauvegardes de l'éditeur de mods", "Sauvegardes de l'éditeur de mods", "Kopie z edytora modów", "Копії редактора модів";
+    export_unread: "Could not export: your settings, profiles or dates added could not be read.", "无法导出：无法读取设置、配置档或添加日期。", "無法匯出：無法讀取設定、設定檔或新增日期。", "書き出せません：設定、プロファイル、または追加日を読み込めませんでした。", "내보낼 수 없습니다: 설정, 프로필 또는 추가 날짜를 읽지 못했습니다.",
+        "No se pudo exportar: no se pudieron leer los ajustes, los perfiles o las fechas de alta.", "Не удалось экспортировать: не прочитаны настройки, профили или даты добавления.", "Não foi possível exportar: não foi possível ler as configurações, os perfis ou as datas de adição.", "Αδύνατη η εξαγωγή: δεν διαβάστηκαν οι ρυθμίσεις, τα προφίλ ή οι ημερομηνίες προσθήκης.",
+        "Export nicht möglich: Einstellungen, Profile oder Hinzufügedaten konnten nicht gelesen werden.", "Exportation impossible : les paramètres, les profils ou les dates d'ajout sont illisibles.", "Exportation impossible : les paramètres, les profils ou les dates d'ajout sont illisibles.", "Nie można wyeksportować: nie udało się odczytać ustawień, profili lub dat dodania.", "Не вдалося експортувати: не прочитано налаштування, профілі або дати додавання.";
+    // Delete all data.
+    delete_all_button: "Delete all data…", "删除所有数据…", "刪除所有資料…", "すべてのデータを削除…", "모든 데이터 삭제…",
+        "Eliminar todos los datos…", "Удалить все данные…", "Excluir todos os dados…", "Διαγραφή όλων των δεδομένων…",
+        "Alle Daten löschen…", "Supprimer toutes les données…", "Supprimer toutes les données…", "Usuń wszystkie dane…", "Видалити всі дані…";
+    delete_all_title: "Delete all data", "删除所有数据", "刪除所有資料", "すべてのデータを削除", "모든 데이터 삭제",
+        "Eliminar todos los datos", "Удаление всех данных", "Excluir todos os dados", "Διαγραφή όλων των δεδομένων",
+        "Alle Daten löschen", "Supprimer toutes les données", "Supprimer toutes les données", "Usuwanie wszystkich danych", "Видалення всіх даних";
+    delete_level_game: "Remove from the game", "从游戏中移除", "從遊戲中移除", "ゲームから取り除く", "게임에서 제거",
+        "Quitar del juego", "Убрать из игры", "Remover do jogo", "Αφαίρεση από το παιχνίδι",
+        "Aus dem Spiel entfernen", "Retirer du jeu", "Retirer du jeu", "Usuń z gry", "Прибрати з гри";
+    delete_level_game_note: "Takes out every link and copy the manager made. Your library is kept.", "移除管理器创建的所有链接和副本。你的库会保留。", "移除管理器建立的所有連結和副本。你的資料庫會保留。", "マネージャーが作成したリンクとコピーをすべて取り除きます。ライブラリは残ります。", "매니저가 만든 모든 링크와 복사본을 제거합니다. 라이브러리는 유지됩니다.",
+        "Quita todos los enlaces y copias que creó el gestor. Tu biblioteca se conserva.", "Удаляет все ссылки и копии, созданные менеджером. Библиотека сохраняется.", "Tira todos os links e cópias que o gerenciador criou. Sua biblioteca é mantida.", "Αφαιρεί κάθε σύνδεσμο και αντίγραφο που έφτιαξε ο διαχειριστής. Η βιβλιοθήκη σας διατηρείται.",
+        "Entfernt alle Verknüpfungen und Kopien, die der Manager angelegt hat. Deine Bibliothek bleibt erhalten.", "Retire tous les liens et copies créés par le gestionnaire. Votre bibliothèque est conservée.", "Retire tous les liens et copies créés par le gestionnaire. Votre bibliothèque est conservée.", "Usuwa wszystkie dowiązania i kopie utworzone przez menedżera. Biblioteka zostaje.", "Прибирає всі посилання та копії, створені менеджером. Бібліотека залишається.";
+    delete_level_all: "Also delete the library and settings", "同时删除库和设置", "同時刪除資料庫和設定", "ライブラリと設定も削除する", "라이브러리와 설정도 삭제",
+        "Eliminar también la biblioteca y los ajustes", "Также удалить библиотеку и настройки", "Excluir também a biblioteca e as configurações", "Διαγραφή και της βιβλιοθήκης και των ρυθμίσεων",
+        "Auch Bibliothek und Einstellungen löschen", "Supprimer aussi la bibliothèque et les paramètres", "Supprimer aussi la bibliothèque et les paramètres", "Usuń też bibliotekę i ustawienia", "Також видалити бібліотеку та налаштування";
+    delete_level_all_note: "Permanent. Nothing goes to the Recycle Bin.", "永久删除。不会移到回收站。", "永久刪除。不會移到資源回收筒。", "完全に削除されます。ごみ箱には移されません。", "영구 삭제됩니다. 휴지통으로 이동하지 않습니다.",
+        "Permanente. Nada va a la Papelera de reciclaje.", "Навсегда. Ничего не попадёт в корзину.", "Permanente. Nada vai para a Lixeira.", "Οριστικό. Τίποτα δεν πηγαίνει στον Κάδο Ανακύκλωσης.",
+        "Endgültig. Nichts landet im Papierkorb.", "Définitif. Rien ne va dans la corbeille.", "Définitif. Rien ne va à la corbeille.", "Trwale. Nic nie trafia do Kosza.", "Назавжди. Ніщо не потрапляє до кошика.";
+    delete_will_remove: "Will be removed from the game", "将从游戏中移除", "將從遊戲中移除", "ゲームから取り除かれるもの", "게임에서 제거될 항목",
+        "Se quitará del juego", "Будет убрано из игры", "Será removido do jogo", "Θα αφαιρεθούν από το παιχνίδι",
+        "Wird aus dem Spiel entfernt", "Sera retiré du jeu", "Sera retiré du jeu", "Zostanie usunięte z gry", "Буде прибрано з гри";
+    delete_cannot_undo: "This cannot be undone.", "此操作无法撤销。", "此操作無法復原。", "この操作は元に戻せません。", "이 작업은 되돌릴 수 없습니다.",
+        "Esto no se puede deshacer.", "Это действие нельзя отменить.", "Isto não pode ser desfeito.", "Αυτό δεν αναιρείται.",
+        "Das kann nicht rückgängig gemacht werden.", "Cette action est irréversible.", "Cette action est irréversible.", "Tego nie można cofnąć.", "Цю дію не можна скасувати.";
+    delete_will_delete: "Will be deleted", "将删除", "將刪除", "削除されるもの", "삭제될 항목",
+        "Se eliminará", "Будет удалено", "Será excluído", "Θα διαγραφούν",
+        "Wird gelöscht", "Sera supprimé", "Sera supprimé", "Zostanie usunięte", "Буде видалено";
+    delete_links_row: "Links in the game", "游戏中的链接", "遊戲中的連結", "ゲーム内のリンク", "게임 안의 링크",
+        "Enlaces en el juego", "Ссылки в игре", "Links no jogo", "Σύνδεσμοι στο παιχνίδι",
+        "Verknüpfungen im Spiel", "Liens dans le jeu", "Liens dans le jeu", "Dowiązania w grze", "Посилання в грі";
+    delete_data_row: "Mods, pilots, user files", "模组、驾驶员、用户文件", "模組、駕駛員、使用者檔案", "MOD、パイロット、ユーザーファイル", "모드, 파일럿, 사용자 파일",
+        "Mods, pilotos, archivos de usuario", "Моды, пилоты, файлы пользователя", "Mods, pilotos, arquivos do usuário", "Mod, πιλότοι, αρχεία χρήστη",
+        "Mods, Piloten, Benutzerdateien", "Mods, pilotes, fichiers utilisateur", "Mods, pilotes, fichiers utilisateur", "Mody, piloci, pliki użytkownika", "Моди, пілоти, файли користувача";
+    delete_settings_row: "Profiles, settings, registry entry", "配置档、设置、注册表项", "設定檔、設定、登錄項目", "プロファイル、設定、レジストリ項目", "프로필, 설정, 레지스트리 항목",
+        "Perfiles, ajustes, entrada del registro", "Профили, настройки, запись в реестре", "Perfis, configurações, entrada do registro", "Προφίλ, ρυθμίσεις, καταχώριση μητρώου",
+        "Profile, Einstellungen, Registrierungseintrag", "Profils, paramètres, entrée du registre", "Profils, paramètres, entrée du registre", "Profile, ustawienia, wpis w rejestrze", "Профілі, налаштування, запис у реєстрі";
+    delete_kept_chosen: "Kept, because you chose this folder:", "保留，因为这是你指定的文件夹：", "保留，因為這是你指定的資料夾：", "指定されたフォルダーのため残します：", "직접 지정한 폴더이므로 유지:",
+        "Se conserva porque elegiste esta carpeta:", "Сохраняется, так как эту папку выбрали вы:", "Mantida, porque você escolheu esta pasta:", "Διατηρείται, επειδή επιλέξατε αυτόν τον φάκελο:",
+        "Bleibt, weil du diesen Ordner gewählt hast:", "Conservé, car vous avez choisi ce dossier :", "Conservé, car vous avez choisi ce dossier :", "Zostaje, bo to wybrany przez ciebie folder:", "Залишається, бо цю теку обрали ви:";
+    delete_kept_game: "Kept, because it is a folder of the game:", "保留，因为这是游戏的文件夹：", "保留，因為這是遊戲的資料夾：", "ゲームのフォルダーのため残します：", "게임의 폴더이므로 유지:",
+        "Se conserva porque es una carpeta del juego:", "Сохраняется, так как это папка игры:", "Mantida, porque é uma pasta do jogo:", "Διατηρείται, επειδή είναι φάκελος του παιχνιδιού:",
+        "Bleibt, weil es ein Ordner des Spiels ist:", "Conservé, car c'est un dossier du jeu :", "Conservé, car c'est un dossier du jeu :", "Zostaje, bo to folder gry:", "Залишається, бо це тека гри:";
+    delete_kept_unproven: "Kept, because the manager cannot tell whether it made this folder:", "保留，因为管理器无法确定这个文件夹是否由它创建：", "保留，因為管理器無法確定這個資料夾是否由它建立：", "マネージャーが作成したフォルダーか確認できないため残します：", "매니저가 만든 폴더인지 확인할 수 없으므로 유지:",
+        "Se conserva porque el gestor no puede saber si creó esta carpeta:", "Сохраняется, так как менеджер не может определить, создал ли он эту папку:", "Mantida, porque o gerenciador não sabe se criou esta pasta:", "Διατηρείται, επειδή ο διαχειριστής δεν μπορεί να ξέρει αν δημιούργησε αυτόν τον φάκελο:",
+        "Bleibt, weil der Manager nicht erkennen kann, ob er diesen Ordner angelegt hat:", "Conservé, car le gestionnaire ne peut pas savoir s'il a créé ce dossier :", "Conservé, car le gestionnaire ne peut pas savoir s'il a créé ce dossier :", "Zostaje, bo menedżer nie wie, czy sam utworzył ten folder:", "Залишається, бо менеджер не може визначити, чи сам створив цю теку:";
+    delete_export_first: "Export first…", "先导出…", "先匯出…", "先に書き出す…", "먼저 내보내기…",
+        "Exportar antes…", "Сначала экспортировать…", "Exportar antes…", "Πρώτα εξαγωγή…",
+        "Zuerst exportieren…", "Exporter d'abord…", "Exporter d'abord…", "Najpierw eksportuj…", "Спочатку експортувати…";
+    delete_type_confirm: "Type DELETE to confirm", "输入 DELETE 以确认", "輸入 DELETE 以確認", "確認のため DELETE と入力してください", "확인하려면 DELETE를 입력하세요",
+        "Escribe DELETE para confirmar", "Введите DELETE для подтверждения", "Digite DELETE para confirmar", "Πληκτρολογήστε DELETE για επιβεβαίωση",
+        "Zum Bestätigen DELETE eingeben", "Tapez DELETE pour confirmer", "Tapez DELETE pour confirmer", "Wpisz DELETE, aby potwierdzić", "Введіть DELETE для підтвердження";
+    delete_everything: "Delete everything", "全部删除", "全部刪除", "すべて削除", "모두 삭제",
+        "Eliminar todo", "Удалить всё", "Excluir tudo", "Διαγραφή όλων",
+        "Alles löschen", "Tout supprimer", "Tout supprimer", "Usuń wszystko", "Видалити все";
+    delete_left_title: "Not everything was removed", "未能全部移除", "未能全部移除", "一部を削除できませんでした", "일부를 제거하지 못했습니다",
+        "No se quitó todo", "Удалено не всё", "Nem tudo foi removido", "Δεν αφαιρέθηκαν όλα",
+        "Nicht alles wurde entfernt", "Tout n'a pas été supprimé", "Tout n'a pas été supprimé", "Nie wszystko usunięto", "Видалено не все";
+    delete_left_note: "Close whatever is using these, then try again. It picks up where it stopped.", "请关闭正在使用这些内容的程序，然后重试。会从中断处继续。", "請關閉正在使用這些項目的程式，然後重試。會從中斷處繼續。", "使用中のプログラムを閉じてから、もう一度お試しください。中断したところから再開します。", "사용 중인 프로그램을 닫고 다시 시도하세요. 중단된 지점부터 이어집니다.",
+        "Cierra lo que los esté usando y vuelve a intentarlo. Continúa donde se quedó.", "Закройте то, что их использует, и повторите. Работа продолжится с места остановки.", "Feche o que estiver usando estes itens e tente de novo. Continua de onde parou.", "Κλείστε ό,τι τα χρησιμοποιεί και δοκιμάστε ξανά. Συνεχίζει από εκεί που σταμάτησε.",
+        "Schließe, was diese verwendet, und versuche es erneut. Es geht dort weiter, wo es aufgehört hat.", "Fermez ce qui les utilise, puis réessayez. La suppression reprend où elle s'est arrêtée.", "Fermez ce qui les utilise, puis réessayez. La suppression reprend où elle s'est arrêtée.", "Zamknij to, co ich używa, i spróbuj ponownie. Usuwanie ruszy od miejsca przerwania.", "Закрийте те, що їх використовує, і спробуйте ще раз. Роботу буде продовжено з місця зупинки.";
+    try_again: "Try again", "重试", "重試", "もう一度試す", "다시 시도",
+        "Reintentar", "Повторить", "Tentar de novo", "Δοκιμή ξανά",
+        "Erneut versuchen", "Réessayer", "Réessayer", "Spróbuj ponownie", "Спробувати ще раз";
+    delete_done_game: "Removed from the game", "已从游戏中移除", "已從遊戲中移除", "ゲームから取り除きました", "게임에서 제거했습니다",
+        "Quitado del juego", "Убрано из игры", "Removido do jogo", "Αφαιρέθηκαν από το παιχνίδι",
+        "Aus dem Spiel entfernt", "Retiré du jeu", "Retiré du jeu", "Usunięto z gry", "Прибрано з гри";
+    delete_done_all: "Everything was deleted", "已全部删除", "已全部刪除", "すべて削除しました", "모두 삭제했습니다",
+        "Se eliminó todo", "Всё удалено", "Tudo foi excluído", "Όλα διαγράφηκαν",
+        "Alles wurde gelöscht", "Tout a été supprimé", "Tout a été supprimé", "Wszystko usunięto", "Усе видалено";
+    delete_not_ours: "Left alone, because the manager did not put it there:", "未改动，因为这不是管理器放置的：", "未變更，因為這不是管理器放置的：", "マネージャーが置いたものではないため残しました：", "매니저가 넣은 것이 아니므로 그대로 둠:",
+        "No se tocó, porque el gestor no lo puso ahí:", "Не тронуто, так как это поместил не менеджер:", "Não alterado, porque não foi o gerenciador que colocou:", "Δεν πειράχτηκαν, επειδή δεν τα έβαλε εκεί ο διαχειριστής:",
+        "Unverändert, weil der Manager es nicht dort abgelegt hat:", "Laissé en place, car le gestionnaire ne l'a pas mis là :", "Laissé en place, car le gestionnaire ne l'a pas mis là :", "Pozostawiono, bo nie umieścił tego menedżer:", "Залишено, бо це поклав туди не менеджер:";
+    delete_close_game: "Close the game to delete data.", "关闭游戏后才能删除数据。", "關閉遊戲後才能刪除資料。", "データを削除するにはゲームを閉じてください。", "데이터를 삭제하려면 게임을 닫으세요.",
+        "Cierra el juego para eliminar datos.", "Закройте игру, чтобы удалить данные.", "Feche o jogo para excluir dados.", "Κλείστε το παιχνίδι για να διαγράψετε δεδομένα.",
+        "Schließe das Spiel, um Daten zu löschen.", "Fermez le jeu pour supprimer des données.", "Fermez le jeu pour supprimer des données.", "Zamknij grę, aby usunąć dane.", "Закрийте гру, щоб видалити дані.";
+    delete_no_game_folder: "The game folder is not known.", "游戏文件夹未知。", "遊戲資料夾不明。", "ゲームフォルダーが不明です。", "게임 폴더를 알 수 없습니다.",
+        "No se conoce la carpeta del juego.", "Папка игры неизвестна.", "A pasta do jogo não é conhecida.", "Ο φάκελος του παιχνιδιού δεν είναι γνωστός.",
+        "Der Spielordner ist nicht bekannt.", "Le dossier du jeu est inconnu.", "Le dossier du jeu est inconnu.", "Folder gry jest nieznany.", "Тека гри невідома.";
+    delete_drive_away: "The drive is not connected.", "该驱动器未连接。", "該磁碟機未連接。", "ドライブが接続されていません。", "드라이브가 연결되어 있지 않습니다.",
+        "La unidad no está conectada.", "Диск не подключён.", "A unidade não está conectada.", "Η μονάδα δίσκου δεν είναι συνδεδεμένη.",
+        "Das Laufwerk ist nicht angeschlossen.", "Le lecteur n'est pas connecté.", "Le lecteur n'est pas connecté.", "Dysk nie jest podłączony.", "Диск не під'єднано.";
+    // Import.
+    import_data: "Import data…", "导入数据…", "匯入資料…", "データを読み込む…", "데이터 가져오기…", "Importar datos…", "Импортировать данные…", "Importar dados…", "Εισαγωγή δεδομένων…", "Daten importieren…", "Importer des données…", "Importer des données…", "Importuj dane…", "Імпортувати дані…";
+    your_data_note: "Back up your library, or move it to another PC.", "备份你的库，或将其转移到另一台电脑。", "備份你的收藏庫，或將其移到另一台電腦。", "ライブラリをバックアップしたり、別のPCへ移したりできます。", "라이브러리를 백업하거나 다른 PC로 옮깁니다.", "Haz una copia de tu biblioteca o llévala a otro PC.", "Сделайте копию библиотеки или перенесите её на другой ПК.", "Faça backup da sua biblioteca ou leve-a para outro PC.", "Κρατήστε αντίγραφο της βιβλιοθήκης σας ή μεταφέρετέ τη σε άλλο PC.", "Sichere deine Bibliothek oder übertrage sie auf einen anderen PC.", "Sauvegardez votre bibliothèque ou transférez-la sur un autre PC.", "Sauvegardez votre bibliothèque ou transférez-la sur un autre PC.", "Zrób kopię biblioteki lub przenieś ją na inny komputer.", "Зробіть копію бібліотеки або перенесіть її на інший ПК.";
+    import_title: "Import data", "导入数据", "匯入資料", "データの読み込み", "데이터 가져오기", "Importar datos", "Импорт данных", "Importar dados", "Εισαγωγή δεδομένων", "Daten importieren", "Importer des données", "Importer des données", "Import danych", "Імпорт даних";
+    import_adds: "Importing adds to what is here. Nothing is deleted or replaced.", "导入只会在现有内容上添加，不会删除或替换任何内容。", "匯入只會在現有內容上新增，不會刪除或取代任何內容。", "読み込みは今ある内容に追加するだけです。削除や置き換えはしません。", "가져오기는 지금 있는 것에 추가만 합니다. 아무것도 삭제하거나 바꾸지 않습니다.", "Importar solo añade a lo que hay. No se borra ni se reemplaza nada.", "Импорт только добавляет к имеющемуся. Ничего не удаляется и не заменяется.", "Importar apenas acrescenta ao que já existe. Nada é apagado ou substituído.", "Η εισαγωγή προσθέτει σε όσα υπάρχουν. Τίποτα δεν διαγράφεται ούτε αντικαθίσταται.", "Der Import fügt nur hinzu. Nichts wird gelöscht oder ersetzt.", "L'importation ajoute à ce qui est déjà là. Rien n'est supprimé ni remplacé.", "L'importation ajoute à ce qui est déjà là. Rien n'est supprimé ni remplacé.", "Import tylko dodaje do tego, co już jest. Nic nie jest usuwane ani zastępowane.", "Імпорт лише додає до наявного. Нічого не видаляється й не замінюється.";
+    import_merge: "Add to my library", "添加到我的库", "新增至我的收藏庫", "ライブラリに追加", "내 라이브러리에 추가", "Añadir a mi biblioteca", "Добавить в мою библиотеку", "Adicionar à minha biblioteca", "Προσθήκη στη βιβλιοθήκη μου", "Zu meiner Bibliothek hinzufügen", "Ajouter à ma bibliothèque", "Ajouter à ma bibliothèque", "Dodaj do mojej biblioteki", "Додати до моєї бібліотеки";
+    import_into_profile: "Into a new profile", "导入到新配置档", "匯入至新設定檔", "新しいプロファイルに読み込む", "새 프로필로 가져오기", "En un perfil nuevo", "В новый профиль", "Em um novo perfil", "Σε νέο προφίλ", "In ein neues Profil", "Dans un nouveau profil", "Dans un nouveau profil", "Do nowego profilu", "У новий профіль";
+    import_profile_default: "Imported", "已导入", "已匯入", "読み込み", "가져옴", "Importado", "Импортированный", "Importado", "Εισαγμένο", "Importiert", "Importé", "Importé", "Zaimportowany", "Імпортований";
+    import_button: "Import", "导入", "匯入", "読み込む", "가져오기", "Importar", "Импортировать", "Importar", "Εισαγωγή", "Importieren", "Importer", "Importer", "Importuj", "Імпортувати";
+    importing: "Importing", "正在导入", "正在匯入", "読み込み中", "가져오는 중", "Importando", "Импорт", "Importando", "Γίνεται εισαγωγή", "Wird importiert", "Importation en cours", "Importation en cours", "Importowanie", "Імпорт";
+    import_finished: "Import finished", "导入完成", "匯入完成", "読み込みが完了しました", "가져오기 완료", "Importación terminada", "Импорт завершён", "Importação concluída", "Η εισαγωγή ολοκληρώθηκε", "Import abgeschlossen", "Importation terminée", "Importation terminée", "Import zakończony", "Імпорт завершено";
+    import_added: "Added", "已添加", "已新增", "追加しました", "추가됨", "Añadido", "Добавлено", "Adicionado", "Προστέθηκαν", "Hinzugefügt", "Ajouté", "Ajouté", "Dodano", "Додано";
+    import_profiles: "Profiles", "配置档", "設定檔", "プロファイル", "프로필", "Perfiles", "Профили", "Perfis", "Προφίλ", "Profile", "Profils", "Profils", "Profile", "Профілі";
+    import_skipped: "Skipped, you already have these:", "已跳过，你已经有这些：", "已略過，你已經有這些：", "すでにあるためスキップしました：", "이미 있어서 건너뜀:", "Omitidos porque ya los tienes:", "Пропущено, это у вас уже есть:", "Ignorados, você já tem estes:", "Παραλείφθηκαν, τα έχετε ήδη:", "Übersprungen, schon vorhanden:", "Ignorés, vous les avez déjà :", "Ignorés, vous les avez déjà :", "Pominięte, już je masz:", "Пропущено, це у вас уже є:";
+    import_kept: "Added, but you still use your version:", "已添加，但仍使用你原来的版本：", "已新增，但仍使用你原本的版本：", "追加しましたが、使うのは今のバージョンのままです：", "추가했지만 사용 중인 버전은 그대로입니다:", "Añadidos, pero sigues usando tu versión:", "Добавлено, но используется ваша версия:", "Adicionados, mas você continua usando sua versão:", "Προστέθηκαν, αλλά χρησιμοποιείτε ακόμη τη δική σας έκδοση:", "Hinzugefügt, aber du nutzt weiter deine Version:", "Ajoutés, mais vous utilisez toujours votre version :", "Ajoutés, mais vous utilisez toujours votre version :", "Dodane, ale nadal używasz swojej wersji:", "Додано, але використовується ваша версія:";
+    import_not_on: "Could not be switched on:", "未能启用：", "無法啟用：", "有効にできませんでした：", "켤 수 없었음:", "No se pudieron activar:", "Не удалось включить:", "Não foi possível ativar:", "Δεν ήταν δυνατή η ενεργοποίηση:", "Konnte nicht aktiviert werden:", "Impossible à activer :", "Impossible à activer :", "Nie udało się włączyć:", "Не вдалося ввімкнути:";
+    import_cancelled: "Import cancelled. Nothing was changed.", "已取消导入。未做任何更改。", "已取消匯入。未做任何變更。", "読み込みをキャンセルしました。何も変更していません。", "가져오기를 취소했습니다. 아무것도 바뀌지 않았습니다.", "Importación cancelada. No se cambió nada.", "Импорт отменён. Ничего не изменено.", "Importação cancelada. Nada foi alterado.", "Η εισαγωγή ακυρώθηκε. Δεν άλλαξε τίποτα.", "Import abgebrochen. Nichts wurde geändert.", "Importation annulée. Rien n'a été modifié.", "Importation annulée. Rien n'a été modifié.", "Import anulowany. Nic nie zmieniono.", "Імпорт скасовано. Нічого не змінено.";
+    import_not_export: "This file is not an export from the manager.", "此文件不是管理器导出的文件。", "此檔案不是管理器匯出的檔案。", "このファイルはマネージャーが書き出したものではありません。", "이 파일은 매니저가 내보낸 파일이 아닙니다.", "Este archivo no es una exportación del gestor.", "Этот файл не является экспортом менеджера.", "Este arquivo não é uma exportação do gerenciador.", "Αυτό το αρχείο δεν είναι εξαγωγή του διαχειριστή.", "Diese Datei ist kein Export des Managers.", "Ce fichier n'est pas un export du gestionnaire.", "Ce fichier n'est pas un export du gestionnaire.", "Ten plik nie jest eksportem z menedżera.", "Цей файл не є експортом менеджера.";
+    import_newer: "This export was made by a newer version of the manager.", "此导出文件由更新版本的管理器创建。", "此匯出檔由較新版本的管理器建立。", "このファイルは新しいバージョンのマネージャーで書き出されたものです。", "이 파일은 더 새로운 버전의 매니저에서 만들어졌습니다.", "Esta exportación es de una versión más reciente del gestor.", "Этот экспорт создан более новой версией менеджера.", "Esta exportação foi feita por uma versão mais nova do gerenciador.", "Αυτή η εξαγωγή έγινε από νεότερη έκδοση του διαχειριστή.", "Dieser Export stammt von einer neueren Version des Managers.", "Cet export vient d'une version plus récente du gestionnaire.", "Cet export vient d'une version plus récente du gestionnaire.", "Ten eksport pochodzi z nowszej wersji menedżera.", "Цей експорт створено новішою версією менеджера.";
+    import_unread: "Your settings, profiles or dates added could not be read.", "无法读取设置、配置档或添加日期。", "無法讀取設定、設定檔或新增日期。", "設定、プロファイル、または追加日を読み込めませんでした。", "설정, 프로필 또는 추가 날짜를 읽지 못했습니다.", "No se pudieron leer los ajustes, los perfiles o las fechas de alta.", "Не прочитаны настройки, профили или даты добавления.", "Não foi possível ler as configurações, os perfis ou as datas de adição.", "Δεν διαβάστηκαν οι ρυθμίσεις, τα προφίλ ή οι ημερομηνίες προσθήκης.", "Einstellungen, Profile oder Hinzufügedaten konnten nicht gelesen werden.", "Les paramètres, les profils ou les dates d'ajout sont illisibles.", "Les paramètres, les profils ou les dates d'ajout sont illisibles.", "Nie udało się odczytać ustawień, profili lub dat dodania.", "Не прочитано налаштування, профілі або дати додавання.";
+    import_running: "The game is running. Close it to import.", "游戏正在运行。请关闭游戏后再导入。", "遊戲執行中。請關閉遊戲後再匯入。", "ゲームが実行中です。読み込むにはゲームを閉じてください。", "게임이 실행 중입니다. 가져오려면 게임을 닫으세요.", "El juego está en marcha. Ciérralo para importar.", "Игра запущена. Закройте её, чтобы импортировать.", "O jogo está em execução. Feche-o para importar.", "Το παιχνίδι εκτελείται. Κλείστε το για εισαγωγή.", "Das Spiel läuft. Schließe es, um zu importieren.", "Le jeu est en cours d'exécution. Fermez-le pour importer.", "Le jeu est en cours d'exécution. Fermez-le pour importer.", "Gra jest uruchomiona. Zamknij ją, aby importować.", "Гра запущена. Закрийте її, щоб імпортувати.";
+    import_folders_changed: "The library folders changed while importing. Try again.", "导入过程中库文件夹发生了变化。请重试。", "匯入期間收藏庫資料夾已變更。請再試一次。", "読み込み中にライブラリのフォルダーが変更されました。もう一度お試しください。", "가져오는 동안 라이브러리 폴더가 바뀌었습니다. 다시 시도하세요.", "Las carpetas de la biblioteca cambiaron durante la importación. Inténtalo de nuevo.", "Папки библиотеки изменились во время импорта. Повторите попытку.", "As pastas da biblioteca mudaram durante a importação. Tente novamente.", "Οι φάκελοι της βιβλιοθήκης άλλαξαν κατά την εισαγωγή. Δοκιμάστε ξανά.", "Die Bibliotheksordner haben sich während des Imports geändert. Versuche es erneut.", "Les dossiers de la bibliothèque ont changé pendant l'importation. Réessayez.", "Les dossiers de la bibliothèque ont changé pendant l'importation. Réessayez.", "Foldery biblioteki zmieniły się podczas importu. Spróbuj ponownie.", "Теки бібліотеки змінилися під час імпорту. Спробуйте ще раз.";
 }
 
 filled! {
+    delete_counts(mods: usize, pilots: usize, files: usize, decals: usize): "Mods: {mods} · Pilots: {pilots} · User files: {files} · Decals: {decals}", "模组：{mods} · 驾驶员：{pilots} · 用户文件：{files} · 贴花：{decals}", "模組：{mods} · 駕駛員：{pilots} · 使用者檔案：{files} · 貼花：{decals}", "MOD：{mods} · パイロット：{pilots} · ユーザーファイル：{files} · デカール：{decals}", "모드: {mods} · 파일럿: {pilots} · 사용자 파일: {files} · 데칼: {decals}",
+        "Mods: {mods} · Pilotos: {pilots} · Archivos de usuario: {files} · Calcomanías: {decals}", "Моды: {mods} · Пилоты: {pilots} · Файлы пользователя: {files} · Декали: {decals}", "Mods: {mods} · Pilotos: {pilots} · Arquivos do usuário: {files} · Decalques: {decals}", "Mod: {mods} · Πιλότοι: {pilots} · Αρχεία χρήστη: {files} · Decal: {decals}",
+        "Mods: {mods} · Piloten: {pilots} · Benutzerdateien: {files} · Abziehbilder: {decals}", "Mods : {mods} · Pilotes : {pilots} · Fichiers utilisateur : {files} · Décalcomanies : {decals}", "Mods : {mods} · Pilotes : {pilots} · Fichiers utilisateur : {files} · Décalques : {decals}", "Mody: {mods} · Piloci: {pilots} · Pliki użytkownika: {files} · Kalkomanie: {decals}", "Моди: {mods} · Пілоти: {pilots} · Файли користувача: {files} · Декалі: {decals}";
     built_on(machine: &str): "Built on the {machine}", "基于 {machine}", "基於 {machine}", "ベース機体：{machine}", "기반 기체: {machine}",
         "Basada en {machine}", "Построена на {machine}", "Baseada em {machine}", "Βασισμένο στο {machine}",
         "Basiert auf {machine}", "Basée sur {machine}", "Basée sur {machine}", "Zbudowana na {machine}", "Побудована на {machine}";
@@ -3597,9 +3792,6 @@ filled! {
     package_unreadable(names: &str): "Could not be read: {names}", "无法读取：{names}", "無法讀取：{names}", "読み込めません：{names}", "읽을 수 없음: {names}",
         "No se pudieron leer: {names}", "Не удалось прочитать: {names}", "Não foi possível ler: {names}", "Δεν διαβάστηκαν: {names}",
         "Nicht lesbar: {names}", "Illisibles : {names}", "Illisibles : {names}", "Nie można odczytać: {names}", "Не вдалося прочитати: {names}";
-    could_not_add(n: usize, names: &str): "{n} could not be added: {names}", "{n} 个无法添加：{names}", "{n} 個無法新增：{names}", "{n} 件を追加できませんでした：{names}", "{n}개를 추가하지 못했습니다: {names}",
-        "No se pudieron añadir ({n}): {names}", "Не удалось добавить ({n}): {names}", "Não foi possível adicionar ({n}): {names}", "Δεν προστέθηκαν ({n}): {names}",
-        "Nicht hinzugefügt ({n}): {names}", "Non ajoutés ({n}) : {names}", "Non ajoutés ({n}) : {names}", "Nie dodano ({n}): {names}", "Не вдалося додати ({n}): {names}";
     version_of(name: &str): "Version of {name}", "{name} 的版本", "{name} 的版本", "{name} のバージョン", "{name}의 버전",
         "Versión de {name}", "Версия {name}", "Versão de {name}", "Έκδοση του {name}",
         "Version von {name}", "Version de {name}", "Version de {name}", "Wersja {name}", "Версія {name}";
@@ -3976,6 +4168,27 @@ filled! {
         "{entry} ist keine normale Datei", "{entry} n'est pas un fichier ordinaire", "{entry} n'est pas un fichier ordinaire", "{entry} nie jest zwykłym plikiem", "{entry} не є звичайним файлом";
 
     // Errors. Their values arrive as text.
+    not_added(name: &str, why: &str): "{name} was not added. {why}", "{name} 未添加。{why}", "{name} 未加入。{why}", "{name} は追加されませんでした。{why}", "{name}을(를) 추가하지 않았습니다. {why}",
+        "{name} no se añadió. {why}", "{name} не добавлен. {why}", "{name} não foi adicionado. {why}", "Το {name} δεν προστέθηκε. {why}",
+        "{name} wurde nicht hinzugefügt. {why}", "{name} n'a pas été ajouté. {why}", "{name} n'a pas été ajouté. {why}", "{name} nie został dodany. {why}", "{name} не додано. {why}";
+    add_not_a_mod(why: &str): "It is not a mod: {why}.", "它不是模组：{why}。", "它不是模組：{why}。", "MODではありません：{why}。", "모드가 아닙니다: {why}.",
+        "No es un mod: {why}.", "Это не мод: {why}.", "Não é um mod: {why}.", "Δεν είναι mod: {why}.",
+        "Es ist kein Mod: {why}.", "Ce n'est pas un mod : {why}.", "Ce n'est pas un mod : {why}.", "To nie jest mod: {why}.", "Це не мод: {why}.";
+    add_zip_unusable(why: &str): "The zip cannot be used: {why}.", "无法使用这个 zip：{why}。", "無法使用這個 zip：{why}。", "このzipは使えません：{why}。", "이 zip은 사용할 수 없습니다: {why}.",
+        "No se puede usar el zip: {why}.", "Этот zip нельзя использовать: {why}.", "Não é possível usar o zip: {why}.", "Το zip δεν μπορεί να χρησιμοποιηθεί: {why}.",
+        "Die zip kann nicht verwendet werden: {why}.", "Le zip ne peut pas être utilisé : {why}.", "Le zip ne peut pas être utilisé : {why}.", "Nie można użyć tego zipa: {why}.", "Цей zip не можна використати: {why}.";
+    add_manifest_unusable(why: &str): "Its mod.json cannot be used: {why}.", "无法使用它的 mod.json：{why}。", "無法使用它的 mod.json：{why}。", "mod.json を使えません：{why}。", "mod.json을 사용할 수 없습니다: {why}.",
+        "No se puede usar su mod.json: {why}.", "Его mod.json нельзя использовать: {why}.", "Não é possível usar o mod.json dele: {why}.", "Το mod.json του δεν μπορεί να χρησιμοποιηθεί: {why}.",
+        "Seine mod.json kann nicht verwendet werden: {why}.", "Son mod.json ne peut pas être utilisé : {why}.", "Son mod.json ne peut pas être utilisé : {why}.", "Nie można użyć jego mod.json: {why}.", "Його mod.json не можна використати: {why}.";
+    add_already_stored(version: &str): "Version {version} is already in the mods folder.", "版本 {version} 已在模组文件夹中。", "版本 {version} 已在模組資料夾中。", "バージョン {version} はすでにMODフォルダーにあります。", "버전 {version}은(는) 이미 모드 폴더에 있습니다.",
+        "La versión {version} ya está en la carpeta de mods.", "Версия {version} уже есть в папке модов.", "A versão {version} já está na pasta de mods.", "Η έκδοση {version} υπάρχει ήδη στον φάκελο mods.",
+        "Version {version} ist bereits im Mod-Ordner.", "La version {version} est déjà dans le dossier des mods.", "La version {version} est déjà dans le dossier des mods.", "Wersja {version} jest już w folderze modów.", "Версія {version} уже є в теці модів.";
+    add_too_large(kb: u64): "It is too large (limit {kb} KB).", "它太大了（上限 {kb} KB）。", "它太大了（上限 {kb} KB）。", "大きすぎます（上限 {kb} KB）。", "너무 큽니다(한도 {kb} KB).",
+        "Es demasiado grande (límite: {kb} KB).", "Он слишком большой (предел {kb} КБ).", "É grande demais (limite de {kb} KB).", "Είναι πολύ μεγάλο (όριο {kb} KB).",
+        "Es ist zu groß (Grenze {kb} KB).", "Il est trop volumineux (limite : {kb} Ko).", "Il est trop volumineux (limite : {kb} Ko).", "Jest za duży (limit {kb} KB).", "Він завеликий (межа {kb} КБ).";
+    add_unsafe_name(file: &str): "It holds a file with an unsafe name ({file}).", "其中有名称不安全的文件（{file}）。", "其中有名稱不安全的檔案（{file}）。", "安全でない名前のファイルが含まれています（{file}）。", "안전하지 않은 이름의 파일이 들어 있습니다({file}).",
+        "Contiene un archivo con un nombre no seguro ({file}).", "Внутри есть файл с небезопасным именем ({file}).", "Contém um arquivo com nome inseguro ({file}).", "Περιέχει αρχείο με μη ασφαλές όνομα ({file}).",
+        "Es enthält eine Datei mit unsicherem Namen ({file}).", "Il contient un fichier au nom dangereux ({file}).", "Il contient un fichier au nom dangereux ({file}).", "Zawiera plik o niebezpiecznej nazwie ({file}).", "Усередині є файл із небезпечною назвою ({file}).";
     err_json(path: String, why: String): "{path}: invalid JSON: {why}", "{path}：JSON 无效：{why}", "{path}：JSON 無效：{why}", "{path}：JSONが不正です：{why}", "{path}: 잘못된 JSON: {why}",
         "{path}: JSON no válido: {why}", "{path}: неверный JSON: {why}", "{path}: JSON inválido: {why}", "{path}: μη έγκυρο JSON: {why}",
         "{path}: ungültiges JSON: {why}", "{path} : JSON invalide : {why}", "{path} : JSON invalide : {why}", "{path}: nieprawidłowy JSON: {why}", "{path}: некоректний JSON: {why}";
@@ -4047,6 +4260,31 @@ filled! {
     fcs_missing(name: &str): "No file has a profile named {name}, so the game uses standard.", "没有文件包含名为 {name} 的配置，游戏将使用 standard。", "沒有檔案包含名為 {name} 的設定檔，遊戲將使用 standard。", "{name} というプロファイルはどのファイルにもないため、ゲームは standard を使います。", "{name} 프로필이 있는 파일이 없어 게임은 standard를 씁니다.",
         "Ningún archivo tiene un perfil llamado {name}, así que el juego usa standard.", "Ни в одном файле нет профиля {name}, поэтому игра использует standard.", "Nenhum arquivo tem um perfil chamado {name}, então o jogo usa standard.", "Κανένα αρχείο δεν έχει προφίλ με όνομα {name}, οπότε το παιχνίδι χρησιμοποιεί το standard.",
         "Keine Datei hat ein Profil namens {name}, daher nutzt das Spiel standard.", "Aucun fichier n'a de profil nommé {name}, le jeu utilise donc standard.", "Aucun fichier n'a de profil nommé {name}, le jeu utilise donc standard.", "Żaden plik nie ma profilu {name}, więc gra użyje standard.", "Жоден файл не має профілю {name}, тому гра використовує standard.";
+    // Export.
+    export_written(size: &str): "{size} written to", "已将 {size} 写入", "已將 {size} 寫入", "{size} を書き出しました：", "{size} 저장 위치:",
+        "{size} guardados en", "{size} записано в", "{size} gravados em", "Γράφτηκαν {size} στο",
+        "{size} geschrieben nach", "{size} enregistrés dans", "{size} enregistrés dans", "Zapisano {size} do", "{size} записано до";
+    export_progress(section: &str, done: &str, total: &str): "{section} · {done} of {total}", "{section} · {done} / {total}", "{section} · {done} / {total}", "{section} · {done} / {total}", "{section} · {done} / {total}",
+        "{section} · {done} de {total}", "{section} · {done} из {total}", "{section} · {done} de {total}", "{section} · {done} από {total}",
+        "{section} · {done} von {total}", "{section} · {done} sur {total}", "{section} · {done} sur {total}", "{section} · {done} z {total}", "{section} · {done} з {total}";
+    export_folder_away(path: &dyn Display): "Could not export: the folder {path} can't be reached.", "无法导出：无法访问文件夹 {path}。", "無法匯出：無法存取資料夾 {path}。", "書き出せません：フォルダー {path} にアクセスできません。", "내보낼 수 없습니다: {path} 폴더에 접근할 수 없습니다.",
+        "No se pudo exportar: no se puede acceder a la carpeta {path}.", "Не удалось экспортировать: папка {path} недоступна.", "Não foi possível exportar: a pasta {path} não está acessível.", "Αδύνατη η εξαγωγή: ο φάκελος {path} δεν είναι προσβάσιμος.",
+        "Export nicht möglich: Der Ordner {path} ist nicht erreichbar.", "Exportation impossible : le dossier {path} est inaccessible.", "Exportation impossible : le dossier {path} est inaccessible.", "Nie można wyeksportować: folder {path} jest niedostępny.", "Не вдалося експортувати: тека {path} недоступна.";
+    export_over_own(path: &dyn Display): "{path} is in one of the manager's own folders or files. Save the export somewhere else.", "{path} 位于管理器自己的文件夹或文件中。请将导出保存到其他位置。", "{path} 位於管理器自己的資料夾或檔案中。請將匯出檔儲存到其他位置。", "{path} はマネージャーが使うフォルダーまたはファイルです。別の場所に保存してください。", "{path}은(는) 매니저가 사용하는 폴더 또는 파일에 있습니다. 다른 곳에 저장하세요.",
+        "{path} está en una carpeta o archivo del propio gestor. Guarda la exportación en otro sitio.", "{path} находится в собственных папках или файлах менеджера. Сохраните экспорт в другое место.", "{path} está em uma pasta ou arquivo do próprio gerenciador. Salve a exportação em outro lugar.", "Το {path} βρίσκεται σε φάκελο ή αρχείο του ίδιου του διαχειριστή. Αποθηκεύστε την εξαγωγή αλλού.",
+        "{path} liegt in einem Ordner oder einer Datei des Managers. Speichere den Export woanders.", "{path} fait partie des dossiers ou fichiers du gestionnaire. Enregistrez l'export ailleurs.", "{path} fait partie des dossiers ou fichiers du gestionnaire. Enregistrez l'export ailleurs.", "{path} należy do folderów lub plików menedżera. Zapisz eksport gdzie indziej.", "{path} належить до власних тек або файлів менеджера. Збережіть експорт деінде.";
+    export_file_changed(path: &dyn Display): "{path} changed while it was being exported. Try again.", "导出时 {path} 发生了变化。请重试。", "匯出時 {path} 發生了變更。請再試一次。", "書き出し中に {path} が変更されました。もう一度お試しください。", "내보내는 동안 {path}이(가) 변경되었습니다. 다시 시도하세요.",
+        "{path} cambió mientras se exportaba. Inténtalo de nuevo.", "{path} изменился во время экспорта. Повторите попытку.", "{path} mudou durante a exportação. Tente novamente.", "Το {path} άλλαξε κατά την εξαγωγή. Δοκιμάστε ξανά.",
+        "{path} hat sich während des Exports geändert. Versuche es erneut.", "{path} a changé pendant l'exportation. Réessayez.", "{path} a changé pendant l'exportation. Réessayez.", "Plik {path} zmienił się podczas eksportu. Spróbuj ponownie.", "{path} змінився під час експорту. Спробуйте ще раз.";
+    export_too_many(max: usize): "Could not export: there are more than {max} files.", "无法导出：文件超过 {max} 个。", "無法匯出：檔案超過 {max} 個。", "書き出せません：ファイルが {max} 個を超えています。", "내보낼 수 없습니다: 파일이 {max}개를 넘습니다.",
+        "No se pudo exportar: hay más de {max} archivos.", "Не удалось экспортировать: файлов больше {max}.", "Não foi possível exportar: há mais de {max} arquivos.", "Αδύνατη η εξαγωγή: υπάρχουν περισσότερα από {max} αρχεία.",
+        "Export nicht möglich: Es sind mehr als {max} Dateien.", "Exportation impossible : il y a plus de {max} fichiers.", "Exportation impossible : il y a plus de {max} fichiers.", "Nie można wyeksportować: plików jest więcej niż {max}.", "Не вдалося експортувати: файлів більше ніж {max}.";
+    // Import.
+    import_damaged(file: &str): "{file}: this export is damaged.", "{file}：此导出文件已损坏。", "{file}：此匯出檔已損毀。", "{file}：このファイルは破損しています。", "{file}: 이 파일은 손상되었습니다.", "{file}: esta exportación está dañada.", "{file}: этот экспорт повреждён.", "{file}: esta exportação está danificada.", "{file}: αυτή η εξαγωγή είναι κατεστραμμένη.", "{file}: Dieser Export ist beschädigt.", "{file} : cet export est endommagé.", "{file} : cet export est endommagé.", "{file}: ten eksport jest uszkodzony.", "{file}: цей експорт пошкоджено.";
+    import_unsafe(name: &str): "The export holds a file the manager will not write: {name}", "导出文件中包含管理器不会写入的文件：{name}", "匯出檔含有管理器不會寫入的檔案：{name}", "マネージャーが書き込まないファイルが含まれています：{name}", "매니저가 쓰지 않는 파일이 들어 있습니다: {name}", "La exportación contiene un archivo que el gestor no escribirá: {name}", "В экспорте есть файл, который менеджер не будет записывать: {name}", "A exportação contém um arquivo que o gerenciador não grava: {name}", "Η εξαγωγή περιέχει αρχείο που ο διαχειριστής δεν θα γράψει: {name}", "Der Export enthält eine Datei, die der Manager nicht schreibt: {name}", "L'export contient un fichier que le gestionnaire n'écrira pas : {name}", "L'export contient un fichier que le gestionnaire n'écrira pas : {name}", "Eksport zawiera plik, którego menedżer nie zapisze: {name}", "Експорт містить файл, який менеджер не записуватиме: {name}";
+    import_folder_away(path: &dyn Display): "The folder {path} can't be reached.", "无法访问文件夹 {path}。", "無法存取資料夾 {path}。", "フォルダー {path} にアクセスできません。", "{path} 폴더에 접근할 수 없습니다.", "No se puede acceder a la carpeta {path}.", "Папка {path} недоступна.", "A pasta {path} não está acessível.", "Ο φάκελος {path} δεν είναι προσβάσιμος.", "Der Ordner {path} ist nicht erreichbar.", "Le dossier {path} est inaccessible.", "Le dossier {path} est inaccessible.", "Folder {path} jest niedostępny.", "Тека {path} недоступна.";
+    import_no_space(need: &str, drive: &str, free: &str): "Importing needs {need} free on {drive}. There is {free}.", "导入需要 {drive} 有 {need} 可用空间。当前只有 {free}。", "匯入需要 {drive} 有 {need} 可用空間。目前只有 {free}。", "読み込みには {drive} に {need} の空きが必要です。空きは {free} です。", "가져오려면 {drive}에 {need}의 여유 공간이 필요합니다. 현재 {free}입니다.", "Para importar se necesitan {need} libres en {drive}. Hay {free}.", "Для импорта нужно {need} свободного места на {drive}. Свободно {free}.", "Importar precisa de {need} livres em {drive}. Há {free}.", "Η εισαγωγή χρειάζεται {need} ελεύθερα στο {drive}. Υπάρχουν {free}.", "Der Import braucht {need} freien Speicher auf {drive}. Frei sind {free}.", "L'importation demande {need} libres sur {drive}. Il y a {free}.", "L'importation demande {need} libres sur {drive}. Il y a {free}.", "Import wymaga {need} wolnego miejsca na {drive}. Jest {free}.", "Для імпорту потрібно {need} вільного місця на {drive}. Вільно {free}.";
+    import_refused(why: &str): "{why} Nothing was changed.", "{why} 未做任何更改。", "{why} 未做任何變更。", "{why} 何も変更していません。", "{why} 아무것도 바뀌지 않았습니다.", "{why} No se cambió nada.", "{why} Ничего не изменено.", "{why} Nada foi alterado.", "{why} Δεν άλλαξε τίποτα.", "{why} Nichts wurde geändert.", "{why} Rien n'a été modifié.", "{why} Rien n'a été modifié.", "{why} Nic nie zmieniono.", "{why} Нічого не змінено.";
 }
 
 #[cfg(test)]

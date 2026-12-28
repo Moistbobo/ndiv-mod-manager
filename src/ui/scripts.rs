@@ -1,13 +1,13 @@
 //! The side pane's list of the scripts `override.cfg` loads from outside `mods/`.
 
 use eframe::egui::{
-    self, Align, Align2, FontId, Layout, Rect, RichText, Sense, Stroke, pos2, vec2,
+    self, Align, FontId, Layout, Rect, RichText, Sense, Stroke, pos2, text::LayoutJob, vec2,
 };
 use ndiv_mod_manager::text;
 
 use super::Action;
 use super::theme::Palette;
-use super::widgets::{paint_badge, paint_check, section_header};
+use super::widgets::{full_text_on_hover, paint_badge, paint_check, section_header, truncated};
 use crate::{App, Badge, PendingScript, ScriptRow};
 
 const SCRIPT_ROW_H: f32 = 40.0;
@@ -75,24 +75,25 @@ fn script_row(ui: &mut egui::Ui, index: usize, row: &ScriptRow, actions: &mut Ve
     let right = rect.right_center() - vec2(10.0, 0.0);
     let width = paint_badge(ui, right, label, color);
 
-    let room = Rect::from_x_y_ranges(rect.left()..=right.x - width - 8.0, rect.y_range());
-    let painter = ui.painter().with_clip_rect(room);
+    let text_room = right.x - width - 8.0 - rect.left() - TEXT_X;
     let name_color = if row.entry.on { pal.text } else { pal.faint };
-    painter.text(
-        pos2(rect.left() + TEXT_X, rect.top() + 12.0),
-        Align2::LEFT_CENTER,
-        one_line(&row.entry.name),
-        FontId::proportional(13.0),
-        name_color,
-    );
     let path = row.entry.targets.last().map_or("", String::as_str);
-    painter.text(
-        pos2(rect.left() + TEXT_X, rect.top() + 29.0),
-        Align2::LEFT_CENTER,
-        one_line(path.strip_prefix("res://").unwrap_or(path)),
-        FontId::monospace(11.0),
-        pal.dim,
-    );
+    let mut response = response;
+    for (text, y, font, color) in [
+        (name.as_str(), 12.0, FontId::proportional(13.0), name_color),
+        (
+            path.strip_prefix("res://").unwrap_or(path),
+            29.0,
+            FontId::monospace(11.0),
+            pal.dim,
+        ),
+    ] {
+        let job = LayoutJob::simple_singleline(one_line(text), font, color);
+        let g = truncated(ui, job, text_room);
+        response = full_text_on_hover(response, &g);
+        let pos = pos2(rect.left() + TEXT_X, rect.top() + y - g.size().y / 2.0);
+        ui.painter().galley(pos, g, color);
+    }
 
     // Added after the row, so a click on the badge is not also a click on the box.
     let badge = (row.badge == Badge::Changed).then(|| {

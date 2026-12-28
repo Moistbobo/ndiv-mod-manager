@@ -1,15 +1,34 @@
 //! Small painted pieces shared by the panels.
 
+use std::sync::Arc;
+
 use eframe::egui::{
-    self, Align2, Color32, FontId, Rect, Response, RichText, Sense, Stroke, WidgetInfo,
-    accesskit::Role, vec2,
+    self, Align2, Color32, FontId, Galley, Rect, Response, RichText, Sense, Stroke, WidgetInfo,
+    accesskit::Role,
+    text::{LayoutJob, TextWrapping},
+    vec2,
 };
 
 use super::theme::Palette;
 
 /// Text laid out for painting, with its size.
-fn galley(ui: &egui::Ui, text: &str, font: FontId, color: Color32) -> std::sync::Arc<egui::Galley> {
+fn galley(ui: &egui::Ui, text: &str, font: FontId, color: Color32) -> Arc<Galley> {
     ui.painter().layout_no_wrap(text.to_owned(), font, color)
+}
+
+/// `job` on one line, ending in an ellipsis if it is wider than `width`.
+pub fn truncated(ui: &egui::Ui, mut job: LayoutJob, width: f32) -> Arc<Galley> {
+    job.wrap = TextWrapping::truncate_at_width(width.max(0.0));
+    ui.painter().layout_job(job)
+}
+
+/// Shows on hover what `truncated` had to cut.
+pub fn full_text_on_hover(response: Response, galley: &Galley) -> Response {
+    if galley.elided {
+        response.on_hover_text(galley.text())
+    } else {
+        response
+    }
 }
 
 /// A small outlined tag such as `CONFLICT`, drawn at the right edge of `rect`'s row.
@@ -44,7 +63,7 @@ pub fn button_width(ui: &egui::Ui, text: &str) -> f32 {
 /// A section header that keeps `room` free at its right end, and returns that area.
 pub fn header_with_room(ui: &mut egui::Ui, title: &str, right: &str, room: f32) -> Rect {
     let pal = Palette::of(ui);
-    let (rect, _) = ui.allocate_exact_size(vec2(ui.available_width(), 24.0), Sense::hover());
+    let (rect, response) = ui.allocate_exact_size(vec2(ui.available_width(), 24.0), Sense::hover());
     let p = ui.painter();
     p.rect_filled(rect, 0.0, pal.panel);
     p.hline(
@@ -53,10 +72,13 @@ pub fn header_with_room(ui: &mut egui::Ui, title: &str, right: &str, room: f32) 
         Stroke::new(1.0, pal.line),
     );
     let right_w = galley(ui, right, FontId::monospace(11.0), pal.dim).size().x;
-    let g = ui.painter().layout_job(caps_job(title, 10.5, pal.dim));
-    // A long title stops short of the text on the right.
-    let title_room = rect.with_max_x(rect.right() - room - right_w - 18.0);
-    p.with_clip_rect(title_room).galley(
+    let g = truncated(
+        ui,
+        caps_job(title, 10.5, pal.dim),
+        rect.width() - room - right_w - 28.0,
+    );
+    full_text_on_hover(response, &g);
+    p.galley(
         rect.left_center() + vec2(10.0, -g.size().y / 2.0),
         g,
         pal.dim,
@@ -83,8 +105,8 @@ pub fn caps_label(ui: &mut egui::Ui, text: &str) {
 }
 
 /// Small caps text with wide letter spacing, for painted headers.
-pub fn caps_job(text: &str, size: f32, color: Color32) -> egui::text::LayoutJob {
-    egui::text::LayoutJob::single_section(
+pub fn caps_job(text: &str, size: f32, color: Color32) -> LayoutJob {
+    LayoutJob::single_section(
         text.to_owned(),
         egui::TextFormat {
             font_id: FontId::proportional(size),
@@ -104,6 +126,11 @@ pub fn status_dot(ui: &mut egui::Ui, color: Color32, text: RichText) {
 
 /// The green call-to-action button.
 pub fn primary_button(ui: &mut egui::Ui, text: &str, enabled: bool) -> Response {
+    // Faded white on faded green is unreadable on a light background.
+    if !enabled && !ui.visuals().dark_mode {
+        let button = egui::Button::new(RichText::new(text).strong()).min_size(vec2(0.0, 28.0));
+        return ui.add_enabled(false, button);
+    }
     let pal = Palette::of(ui);
     let usual = ui.visuals().widgets.clone();
     // Set per state, not on the button, so that hovering and pressing show.
@@ -228,6 +255,7 @@ pub fn cross_button(ui: &mut egui::Ui, side: f32, name: &str) -> Response {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::ui::theme::tests::contrast;
 
     #[test]
     fn a_cross_button_is_square_with_its_mark_in_the_middle_and_no_text() {
@@ -254,6 +282,39 @@ mod tests {
             assert!(at.contains_rect(mark), "{mark:?} in {at:?}");
             assert!((mark.center() - at.center()).length() < 0.5);
         }
+    }
+
+    #[test]
+    fn a_disabled_primary_button_is_readable_in_the_light_theme() {
+        let ctx = egui::Context::default();
+        crate::ui::theme::install(&ctx);
+        ctx.set_theme(egui::Theme::Light);
+        let mut behind = Color32::TRANSPARENT;
+        let mut output = ctx.run_ui(egui::RawInput::default(), |ui| {
+            behind = ui.visuals().panel_fill;
+            primary_button(ui, "Save", false);
+        });
+        output.textures_delta.clear();
+
+        let mut fill = behind;
+        let mut label = None;
+        for clipped in &output.shapes {
+            match &clipped.shape {
+                egui::epaint::Shape::Rect(r) => fill = fill.blend(r.fill),
+                egui::epaint::Shape::Text(t) => {
+                    let color = t.override_text_color.unwrap_or_else(|| {
+                        match t.galley.job.sections[0].format.color {
+                            Color32::PLACEHOLDER => t.fallback_color,
+                            color => color,
+                        }
+                    });
+                    label = Some(color.gamma_multiply(t.opacity_factor));
+                }
+                _ => {}
+            }
+        }
+        let ratio = contrast(fill.blend(label.unwrap()), fill);
+        assert!(ratio >= 4.5, "{ratio:.2}:1");
     }
 
     #[test]

@@ -180,7 +180,7 @@ fn snapshot(
             warnings.push(text::mp_wrong_game(&manifest.name, made));
         }
         if let Some(needs) = app.unmet.get(&manifest.id) {
-            warnings.push(text::mp_missing_need(&manifest.name, &needs.join(", ")));
+            warnings.push(text::mp_missing_need(&manifest.name, &app.mod_names(needs)));
         }
         if app.duplicates.contains(&manifest.id) {
             warnings.push(text::mp_duplicate(&manifest.id));
