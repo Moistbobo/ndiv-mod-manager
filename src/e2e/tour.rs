@@ -175,6 +175,7 @@ fn multiplayer() {
         gui.tick("Delta Patch");
         gui.click(text::launch());
         gui.click_starting("Multiplayer");
+        gui.wait_for_mods();
         gui.shot("40_multiplayer");
     });
 }
@@ -211,6 +212,7 @@ fn light_and_small() {
         gui.settle();
         gui.shot("52_small_editor");
         gui.click_starting("Multiplayer");
+        gui.wait_for_mods();
         gui.shot("53_small_multiplayer");
         gui.click_starting("Mods");
         gui.shot("54_small_mods");
@@ -242,6 +244,7 @@ fn in_language(gui: &mut Gui, language: LanguageChoice, lang: text::Lang, code: 
         gui.send(escape());
     }
     gui.click_starting(text::tab_multiplayer());
+    gui.wait_for_mods();
     gui.shot(&format!("62_{code}_multiplayer"));
     open_settings(gui);
     gui.shot(&format!("63_{code}_settings"));

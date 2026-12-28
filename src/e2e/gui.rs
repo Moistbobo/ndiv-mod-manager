@@ -3,6 +3,7 @@
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
 use std::sync::Arc;
+use std::time::{Duration, Instant};
 
 use eframe::egui::{self, Event, Key, Modifiers, PointerButton, Pos2, Rect, epaint::Shape, vec2};
 use ndiv_mod_manager::agent::Access;
@@ -97,6 +98,8 @@ pub struct Gui {
     pub closed: bool,
     /// The size of the window that is drawn.
     pub size: egui::Vec2,
+    /// The longest one frame has taken, which is how long the window stood still.
+    pub slowest: Duration,
     camera: Option<Camera>,
 }
 
@@ -121,6 +124,7 @@ impl Gui {
             copied: String::new(),
             closed: false,
             size: SCREEN,
+            slowest: Duration::ZERO,
             camera: Camera::from_env(),
         };
         ui::fonts::install(&gui.ctx, text::lang());
@@ -151,7 +155,9 @@ impl Gui {
             ..Default::default()
         };
         let app = &mut self.app;
+        let started = Instant::now();
         let mut output = self.ctx.run_ui(input, |ui| app.frame(ui));
+        self.slowest = self.slowest.max(started.elapsed());
         if let Some(camera) = &mut self.camera {
             camera.follow(&output);
         }
@@ -207,6 +213,22 @@ impl Gui {
     /// One event of the player's, such as a paste.
     pub fn send(&mut self, event: Event) {
         self.frame(vec![event], Vec::new());
+        self.settle();
+    }
+
+    /// Frames until the Multiplayer page has read the mods.
+    #[track_caller]
+    pub fn wait_for_mods(&mut self) {
+        let started = Instant::now();
+        while self.app.multiplayer.is_reading() {
+            assert!(
+                started.elapsed() < Duration::from_secs(120),
+                "{}",
+                self.screen()
+            );
+            std::thread::sleep(Duration::from_millis(1));
+            self.settle();
+        }
         self.settle();
     }
 
