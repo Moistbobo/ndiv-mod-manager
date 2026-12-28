@@ -208,6 +208,17 @@ pub(crate) fn is_library_pilot(path: &Path) -> bool {
                     .is_some_and(|s| link::is_plain_name(&s.to_string_lossy()))))
 }
 
+/// Writes to `record` that the manager made `library`, unless that is the game's folder.
+pub(crate) fn record_made(library: &Path, in_game: Option<&Path>, record: &Path) -> Result<()> {
+    let games_own = in_game.is_some_and(|dir| agent::same_folder(library, dir))
+        || library.parent().is_some_and(game::is_game_dir);
+    if games_own {
+        return Ok(());
+    }
+    let path = library.to_string_lossy();
+    fs::write(record, path.as_bytes()).map_err(Error::io(record))
+}
+
 fn is_junction(path: &Path) -> bool {
     crate::link::junction_exists(path)
 }
@@ -227,14 +238,8 @@ impl Pilots {
             return Ok(());
         }
         fs::create_dir_all(&self.library).map_err(Error::io(&self.library))?;
-        let games_own = agent::same_folder(&self.library, &self.in_game)
-            || self.library.parent().is_some_and(game::is_game_dir);
-        if !games_own {
-            let made = self.journal.with_file_name(config::PILOTS_MADE);
-            let path = self.library.to_string_lossy();
-            fs::write(&made, path.as_bytes()).map_err(Error::io(&made))?;
-        }
-        Ok(())
+        let record = self.journal.with_file_name(config::PILOTS_MADE);
+        record_made(&self.library, Some(&self.in_game), &record)
     }
 
     pub fn deployment(&self) -> Deployment {

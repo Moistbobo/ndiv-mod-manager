@@ -88,6 +88,17 @@ impl Profiles {
         names
     }
 
+    /// The mods ticked in the profile `name`; `None` when there is no such profile.
+    pub fn ticks(&self, name: &str) -> Option<&BTreeSet<String>> {
+        self.profiles.get(name)
+    }
+
+    /// Adds a profile with these ticks, without making it active. The caller has checked the
+    /// name with `check_name`.
+    pub(crate) fn add(&mut self, name: &str, ticked: BTreeSet<String>) {
+        self.profiles.insert(name.into(), ticked);
+    }
+
     /// The mods ticked in the active profile.
     pub fn enabled(&self) -> &BTreeSet<String> {
         &self.profiles[&self.active]

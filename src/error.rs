@@ -78,6 +78,8 @@ pub enum Error {
     AgentAccessOff,
     #[error("{0}")]
     Export(String),
+    #[error("{0}")]
+    Import(String),
 }
 
 impl Error {
