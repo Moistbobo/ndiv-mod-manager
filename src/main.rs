@@ -14,6 +14,7 @@ use ndiv_mod_manager::config::{AppPaths, Config};
 use ndiv_mod_manager::conflict::{self, Conflict};
 use ndiv_mod_manager::dropbox::{self, AddOutcome, FileKind, UserFile};
 use ndiv_mod_manager::equipment::{self, Backup, ItemRef, ModelSlot};
+use ndiv_mod_manager::export::Source as ExportSource;
 use ndiv_mod_manager::game::MusicPlace;
 use ndiv_mod_manager::limits::Limits;
 use ndiv_mod_manager::link::LinkKind;
@@ -272,6 +273,8 @@ struct App {
     limits: Option<Limits>,
     /// Whether the settings dialog is open.
     settings_open: bool,
+    /// The export that is running, or whose result is on screen.
+    export: Option<ui::ExportJob>,
     /// Presses on the version text since the settings were opened. At `UNLOCK_PRESSES` the dialog
     /// that enables the Mod Editor is open.
     version_presses: u8,
@@ -350,6 +353,7 @@ impl App {
             duplicates: BTreeSet::new(),
             limits: None,
             settings_open: false,
+            export: None,
             version_presses: 0,
             agent_access: Access::default(),
             scripts: Scripts::default(),
@@ -1079,6 +1083,57 @@ impl App {
             && self.editor.replace.dialog.is_none()
             && !self.settings_open
             && !self.conflicts_open
+            && self.export.is_none()
+    }
+
+    fn ask_export(&mut self) {
+        let today = chrono::Local::now().format("%Y-%m-%d");
+        let picked = rfd::FileDialog::new()
+            .add_filter("zip", &["zip"])
+            .set_file_name(format!("ndiv-backup-{today}.zip"))
+            .save_file();
+        if let Some(path) = picked {
+            self.start_export(path);
+        }
+    }
+
+    /// Writes everything the manager holds for the player to `dest`, on a thread of its own.
+    fn start_export(&mut self, dest: PathBuf) {
+        if self.export.is_some() {
+            return;
+        }
+        match self
+            .session
+            .lock()
+            .and_then(|s| ExportSource::from_session(&s))
+        {
+            Ok(source) => {
+                self.settings_open = false;
+                self.version_presses = 0;
+                let running = ui::RunningExport::start(source, dest);
+                self.export = Some(ui::ExportJob::Running(running));
+            }
+            Err(e) => self.fail(e),
+        }
+    }
+
+    /// Takes over the result of an export that has ended.
+    fn follow_export(&mut self, ctx: &egui::Context) {
+        let running = match self.export.take() {
+            Some(ui::ExportJob::Running(running)) if running.is_finished() => running,
+            other => {
+                if matches!(other, Some(ui::ExportJob::Running(_))) {
+                    ctx.request_repaint_after(Duration::from_millis(100));
+                }
+                self.export = other;
+                return;
+            }
+        };
+        match running.finish() {
+            Ok(Some(report)) => self.export = Some(ui::ExportJob::Done(report)),
+            Ok(None) => self.note(text::export_cancelled().into()),
+            Err(e) => self.fail(e),
+        }
     }
 
     fn undo_item(&mut self) {
@@ -2353,6 +2408,13 @@ impl App {
                 self.settings_open = false;
                 self.version_presses = 0;
             }
+            Action::AskExport => self.ask_export(),
+            Action::CancelExport => {
+                if let Some(ui::ExportJob::Running(running)) = &self.export {
+                    running.cancel();
+                }
+            }
+            Action::CloseExport => self.export = None,
             Action::PressVersion => {
                 if !self.session.config.mod_editor {
                     self.version_presses = (self.version_presses + 1).min(UNLOCK_PRESSES);
@@ -2529,6 +2591,7 @@ impl App {
             self.refresh_scripts();
         }
         ui.request_repaint_after(WAIT_POLL);
+        self.follow_export(ui.ctx());
 
         // Redo has to be checked first: egui ignores an extra Shift on Ctrl+Z.
         if self.editor_shortcuts_enabled(ui.ctx()) {

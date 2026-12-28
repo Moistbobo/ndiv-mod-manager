@@ -10,6 +10,7 @@ pub mod deploy;
 pub mod dropbox;
 pub mod equipment;
 pub mod error;
+pub mod export;
 pub mod game;
 pub mod gltf_pack;
 pub mod item_name;

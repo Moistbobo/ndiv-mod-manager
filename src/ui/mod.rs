@@ -4,6 +4,7 @@
 mod conflicts;
 mod dropbox;
 mod editor;
+mod export;
 pub mod fonts;
 pub mod icon;
 mod model_window;
@@ -44,6 +45,7 @@ use ndiv_mod_manager::text;
 use crate::{App, Breaks, ProfileDialog, Tab, UNLOCK_PRESSES};
 pub use editor::EditorPane;
 pub(crate) use editor::Turn;
+pub use export::{ExportJob, Running as RunningExport};
 pub use model_window::ModelWindow;
 pub use multiplayer::MultiplayerPane;
 pub use pilot_pane::PilotPane;
@@ -184,6 +186,10 @@ pub enum Action {
     CancelScript,
     OpenSettings,
     CloseSettings,
+    /// Asks where to write the export, then starts it.
+    AskExport,
+    CancelExport,
+    CloseExport,
     /// A press on the version text in the settings, which counts towards the Mod Editor.
     PressVersion,
     /// The answers to the dialog that enables the Mod Editor.
@@ -232,6 +238,9 @@ pub fn draw(app: &mut App, root: &mut egui::Ui) -> Vec<Action> {
     profiles::dialog(app, root, &mut actions);
     editor::new_mod_dialog(app, root, &mut actions);
     editor::replace::dialog(app, root, &mut actions);
+    if let Some(job) = &app.export {
+        export::dialog(job, root, &mut actions);
+    }
     status_bar(app, root);
     let page = egui::Frame::new().fill(root.visuals().panel_fill);
     match app.tab {
@@ -697,6 +706,18 @@ fn settings(app: &App, root: &egui::Ui, actions: &mut Vec<Action>) {
                         }
                     });
                     ui.add_space(10.0);
+
+                    ui.horizontal(|ui| {
+                        caps_label(ui, text::your_data());
+                        if ui
+                            .button(text::export_all())
+                            .on_hover_text(text::export_note())
+                            .clicked()
+                        {
+                            actions.push(Action::AskExport);
+                        }
+                    });
+                    ui.add_space(4.0);
 
                     if app.session.config.mod_editor {
                         let mut allowed = app.agents_allowed();

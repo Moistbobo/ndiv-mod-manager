@@ -3403,6 +3403,46 @@ fixed! {
     add_machines: "Machines", "机体", "機體", "機体", "기체",
         "Máquinas", "Машины", "Máquinas", "Μηχανήματα",
         "Maschinen", "Machines", "Machines", "Maszyny", "Машини";
+    // Export.
+    your_data: "YOUR DATA", "你的数据", "你的資料", "あなたのデータ", "내 데이터",
+        "TUS DATOS", "ВАШИ ДАННЫЕ", "SEUS DADOS", "ΤΑ ΔΕΔΟΜΕΝΑ ΣΑΣ",
+        "DEINE DATEN", "VOS DONNÉES", "VOS DONNÉES", "TWOJE DANE", "ВАШІ ДАНІ";
+    export_all: "Export all data…", "导出所有数据…", "匯出所有資料…", "すべてのデータを書き出す…", "모든 데이터 내보내기…",
+        "Exportar todos los datos…", "Экспортировать все данные…", "Exportar todos os dados…", "Εξαγωγή όλων των δεδομένων…",
+        "Alle Daten exportieren…", "Exporter toutes les données…", "Exporter toutes les données…", "Eksportuj wszystkie dane…", "Експортувати всі дані…";
+    export_note: "Writes your mods, pilots, translations, music, decals, profiles and settings into one zip file.", "将模组、驾驶员、翻译、音乐、贴花、配置档和设置写入一个 zip 文件。", "將模組、駕駛員、翻譯、音樂、貼花、設定檔與設定寫入一個 zip 檔案。", "MOD、パイロット、翻訳、音楽、デカール、プロファイル、設定を 1 つの zip ファイルに書き出します。", "모드, 파일럿, 번역, 음악, 데칼, 프로필, 설정을 하나의 zip 파일로 저장합니다.",
+        "Guarda tus mods, pilotos, traducciones, música, calcomanías, perfiles y ajustes en un solo archivo zip.", "Записывает моды, пилотов, переводы, музыку, декали, профили и настройки в один zip-файл.", "Grava seus mods, pilotos, traduções, músicas, decalques, perfis e configurações em um único arquivo zip.", "Γράφει τα mod, τους πιλότους, τις μεταφράσεις, τη μουσική, τα decal, τα προφίλ και τις ρυθμίσεις σας σε ένα αρχείο zip.",
+        "Schreibt deine Mods, Piloten, Übersetzungen, Musik, Abziehbilder, Profile und Einstellungen in eine zip-Datei.", "Enregistre vos mods, pilotes, traductions, musiques, décalcomanies, profils et paramètres dans un seul fichier zip.", "Enregistre vos mods, pilotes, traductions, musiques, décalcomanies, profils et paramètres dans un seul fichier zip.", "Zapisuje twoje mody, pilotów, tłumaczenia, muzykę, kalkomanie, profile i ustawienia w jednym pliku zip.", "Записує моди, пілотів, переклади, музику, декалі, профілі та налаштування в один zip-файл.";
+    exporting: "Exporting", "正在导出", "正在匯出", "書き出し中", "내보내는 중",
+        "Exportando", "Экспорт", "Exportando", "Γίνεται εξαγωγή",
+        "Wird exportiert", "Exportation en cours", "Exportation en cours", "Eksportowanie", "Експорт";
+    export_finished: "Export finished", "导出完成", "匯出完成", "書き出しが完了しました", "내보내기 완료",
+        "Exportación terminada", "Экспорт завершён", "Exportação concluída", "Η εξαγωγή ολοκληρώθηκε",
+        "Export abgeschlossen", "Exportation terminée", "Exportation terminée", "Eksport zakończony", "Експорт завершено";
+    show_in_folder: "Show in folder", "在文件夹中显示", "在資料夾中顯示", "フォルダーで表示", "폴더에서 보기",
+        "Mostrar en la carpeta", "Показать в папке", "Mostrar na pasta", "Εμφάνιση στον φάκελο",
+        "Im Ordner anzeigen", "Afficher dans le dossier", "Afficher dans le dossier", "Pokaż w folderze", "Показати в теці";
+    export_left_out: "Not recognized, so not included:", "无法识别，因此未包含：", "無法辨識，因此未包含：", "認識できないため含まれていません：", "인식할 수 없어 포함하지 않음:",
+        "No reconocido, así que no se incluyó:", "Не распознано и поэтому не включено:", "Não reconhecido, portanto não incluído:", "Δεν αναγνωρίστηκαν, οπότε δεν συμπεριλήφθηκαν:",
+        "Nicht erkannt und daher nicht enthalten:", "Non reconnu, donc non inclus :", "Non reconnu, donc non inclus :", "Nierozpoznane, więc pominięte:", "Не розпізнано, тому не включено:";
+    export_cancelled: "Export cancelled.", "已取消导出。", "已取消匯出。", "書き出しをキャンセルしました。", "내보내기를 취소했습니다.",
+        "Exportación cancelada.", "Экспорт отменён.", "Exportação cancelada.", "Η εξαγωγή ακυρώθηκε.",
+        "Export abgebrochen.", "Exportation annulée.", "Exportation annulée.", "Eksport anulowany.", "Експорт скасовано.";
+    export_mods: "Mods", "模组", "模組", "MOD", "모드",
+        "Mods", "Моды", "Mods", "Mod",
+        "Mods", "Mods", "Mods", "Mody", "Моди";
+    export_pilots: "Pilots", "驾驶员", "駕駛員", "パイロット", "파일럿",
+        "Pilotos", "Пилоты", "Pilotos", "Πιλότοι",
+        "Piloten", "Pilotes", "Pilotes", "Piloci", "Пілоти";
+    export_user_files: "User files", "用户文件", "使用者檔案", "ユーザーファイル", "사용자 파일",
+        "Archivos de usuario", "Пользовательские файлы", "Arquivos do usuário", "Αρχεία χρήστη",
+        "Benutzerdateien", "Fichiers utilisateur", "Fichiers utilisateur", "Pliki użytkownika", "Файли користувача";
+    export_edit_backups: "Mod Editor backups", "模组编辑器备份", "模組編輯器備份", "MODエディターのバックアップ", "모드 편집기 백업",
+        "Copias del editor de mods", "Копии редактора модов", "Backups do editor de mods", "Αντίγραφα του επεξεργαστή mod",
+        "Sicherungen des Mod-Editors", "Sauvegardes de l'éditeur de mods", "Sauvegardes de l'éditeur de mods", "Kopie z edytora modów", "Копії редактора модів";
+    export_unread: "Could not export: your settings, profiles or dates added could not be read.", "无法导出：无法读取设置、配置档或添加日期。", "無法匯出：無法讀取設定、設定檔或新增日期。", "書き出せません：設定、プロファイル、または追加日を読み込めませんでした。", "내보낼 수 없습니다: 설정, 프로필 또는 추가 날짜를 읽지 못했습니다.",
+        "No se pudo exportar: no se pudieron leer los ajustes, los perfiles o las fechas de alta.", "Не удалось экспортировать: не прочитаны настройки, профили или даты добавления.", "Não foi possível exportar: não foi possível ler as configurações, os perfis ou as datas de adição.", "Αδύνατη η εξαγωγή: δεν διαβάστηκαν οι ρυθμίσεις, τα προφίλ ή οι ημερομηνίες προσθήκης.",
+        "Export nicht möglich: Einstellungen, Profile oder Hinzufügedaten konnten nicht gelesen werden.", "Exportation impossible : les paramètres, les profils ou les dates d'ajout sont illisibles.", "Exportation impossible : les paramètres, les profils ou les dates d'ajout sont illisibles.", "Nie można wyeksportować: nie udało się odczytać ustawień, profili lub dat dodania.", "Не вдалося експортувати: не прочитано налаштування, профілі або дати додавання.";
 }
 
 filled! {
@@ -4041,6 +4081,25 @@ filled! {
     fcs_missing(name: &str): "No file has a profile named {name}, so the game uses standard.", "没有文件包含名为 {name} 的配置，游戏将使用 standard。", "沒有檔案包含名為 {name} 的設定檔，遊戲將使用 standard。", "{name} というプロファイルはどのファイルにもないため、ゲームは standard を使います。", "{name} 프로필이 있는 파일이 없어 게임은 standard를 씁니다.",
         "Ningún archivo tiene un perfil llamado {name}, así que el juego usa standard.", "Ни в одном файле нет профиля {name}, поэтому игра использует standard.", "Nenhum arquivo tem um perfil chamado {name}, então o jogo usa standard.", "Κανένα αρχείο δεν έχει προφίλ με όνομα {name}, οπότε το παιχνίδι χρησιμοποιεί το standard.",
         "Keine Datei hat ein Profil namens {name}, daher nutzt das Spiel standard.", "Aucun fichier n'a de profil nommé {name}, le jeu utilise donc standard.", "Aucun fichier n'a de profil nommé {name}, le jeu utilise donc standard.", "Żaden plik nie ma profilu {name}, więc gra użyje standard.", "Жоден файл не має профілю {name}, тому гра використовує standard.";
+    // Export.
+    export_written(size: &str): "{size} written to", "已将 {size} 写入", "已將 {size} 寫入", "{size} を書き出しました：", "{size} 저장 위치:",
+        "{size} guardados en", "{size} записано в", "{size} gravados em", "Γράφτηκαν {size} στο",
+        "{size} geschrieben nach", "{size} enregistrés dans", "{size} enregistrés dans", "Zapisano {size} do", "{size} записано до";
+    export_progress(section: &str, done: &str, total: &str): "{section} · {done} of {total}", "{section} · {done} / {total}", "{section} · {done} / {total}", "{section} · {done} / {total}", "{section} · {done} / {total}",
+        "{section} · {done} de {total}", "{section} · {done} из {total}", "{section} · {done} de {total}", "{section} · {done} από {total}",
+        "{section} · {done} von {total}", "{section} · {done} sur {total}", "{section} · {done} sur {total}", "{section} · {done} z {total}", "{section} · {done} з {total}";
+    export_folder_away(path: &dyn Display): "Could not export: the folder {path} can't be reached.", "无法导出：无法访问文件夹 {path}。", "無法匯出：無法存取資料夾 {path}。", "書き出せません：フォルダー {path} にアクセスできません。", "내보낼 수 없습니다: {path} 폴더에 접근할 수 없습니다.",
+        "No se pudo exportar: no se puede acceder a la carpeta {path}.", "Не удалось экспортировать: папка {path} недоступна.", "Não foi possível exportar: a pasta {path} não está acessível.", "Αδύνατη η εξαγωγή: ο φάκελος {path} δεν είναι προσβάσιμος.",
+        "Export nicht möglich: Der Ordner {path} ist nicht erreichbar.", "Exportation impossible : le dossier {path} est inaccessible.", "Exportation impossible : le dossier {path} est inaccessible.", "Nie można wyeksportować: folder {path} jest niedostępny.", "Не вдалося експортувати: тека {path} недоступна.";
+    export_over_own(path: &dyn Display): "{path} is in one of the manager's own folders or files. Save the export somewhere else.", "{path} 位于管理器自己的文件夹或文件中。请将导出保存到其他位置。", "{path} 位於管理器自己的資料夾或檔案中。請將匯出檔儲存到其他位置。", "{path} はマネージャーが使うフォルダーまたはファイルです。別の場所に保存してください。", "{path}은(는) 매니저가 사용하는 폴더 또는 파일에 있습니다. 다른 곳에 저장하세요.",
+        "{path} está en una carpeta o archivo del propio gestor. Guarda la exportación en otro sitio.", "{path} находится в собственных папках или файлах менеджера. Сохраните экспорт в другое место.", "{path} está em uma pasta ou arquivo do próprio gerenciador. Salve a exportação em outro lugar.", "Το {path} βρίσκεται σε φάκελο ή αρχείο του ίδιου του διαχειριστή. Αποθηκεύστε την εξαγωγή αλλού.",
+        "{path} liegt in einem Ordner oder einer Datei des Managers. Speichere den Export woanders.", "{path} fait partie des dossiers ou fichiers du gestionnaire. Enregistrez l'export ailleurs.", "{path} fait partie des dossiers ou fichiers du gestionnaire. Enregistrez l'export ailleurs.", "{path} należy do folderów lub plików menedżera. Zapisz eksport gdzie indziej.", "{path} належить до власних тек або файлів менеджера. Збережіть експорт деінде.";
+    export_file_changed(path: &dyn Display): "{path} changed while it was being exported. Try again.", "导出时 {path} 发生了变化。请重试。", "匯出時 {path} 發生了變更。請再試一次。", "書き出し中に {path} が変更されました。もう一度お試しください。", "내보내는 동안 {path}이(가) 변경되었습니다. 다시 시도하세요.",
+        "{path} cambió mientras se exportaba. Inténtalo de nuevo.", "{path} изменился во время экспорта. Повторите попытку.", "{path} mudou durante a exportação. Tente novamente.", "Το {path} άλλαξε κατά την εξαγωγή. Δοκιμάστε ξανά.",
+        "{path} hat sich während des Exports geändert. Versuche es erneut.", "{path} a changé pendant l'exportation. Réessayez.", "{path} a changé pendant l'exportation. Réessayez.", "Plik {path} zmienił się podczas eksportu. Spróbuj ponownie.", "{path} змінився під час експорту. Спробуйте ще раз.";
+    export_too_many(max: usize): "Could not export: there are more than {max} files.", "无法导出：文件超过 {max} 个。", "無法匯出：檔案超過 {max} 個。", "書き出せません：ファイルが {max} 個を超えています。", "내보낼 수 없습니다: 파일이 {max}개를 넘습니다.",
+        "No se pudo exportar: hay más de {max} archivos.", "Не удалось экспортировать: файлов больше {max}.", "Não foi possível exportar: há mais de {max} arquivos.", "Αδύνατη η εξαγωγή: υπάρχουν περισσότερα από {max} αρχεία.",
+        "Export nicht möglich: Es sind mehr als {max} Dateien.", "Exportation impossible : il y a plus de {max} fichiers.", "Exportation impossible : il y a plus de {max} fichiers.", "Nie można wyeksportować: plików jest więcej niż {max}.", "Не вдалося експортувати: файлів більше ніж {max}.";
 }
 
 #[cfg(test)]

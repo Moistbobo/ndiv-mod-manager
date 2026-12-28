@@ -195,6 +195,17 @@ fn format_of(dir: &Path) -> String {
         .unwrap_or_default()
 }
 
+/// Whether an entry of a pilots library is a pilot, as `Pilots::list` reads one.
+pub(crate) fn is_library_pilot(path: &Path) -> bool {
+    !link::is_reparse_or_symlink(path)
+        && (model_in(path).is_some()
+            || (path.is_file()
+                && model_extension(path).is_some()
+                && path
+                    .file_stem()
+                    .is_some_and(|s| link::is_plain_name(&s.to_string_lossy()))))
+}
+
 fn is_junction(path: &Path) -> bool {
     crate::link::junction_exists(path)
 }

@@ -376,6 +376,17 @@ The game must be closed to tick, untick or delete.
 - Music is checked when it is added: the extension, the 100 MB limit, that the contents match the
   extension, and that an `.ogg` is Vorbis rather than Opus or FLAC.
 
+## Back up your data
+
+In the settings, **Export all data…** writes one zip file with your mods, pilots and their records,
+translations, music, decals, profiles, dates added, Mod Editor originals, and settings. It also
+records what is switched on. Folder paths, the links the manager made, allowed scripts, the
+permission for `ndivmm-cli`, the log and the game's saves are not in it.
+
+Only files the manager recognizes are exported. Anything else in your folders is listed when the
+export ends. Pilots added from the game's own menu live in the game folder and are not included.
+There is no import yet.
+
 ## Deleting
 
 **Delete** is permanent. Nothing goes to the Recycle Bin.
@@ -611,6 +622,7 @@ the last release as notes, if that version has no release yet.
 | `pilots.rs` | Custom pilots |
 | `pilot_style.rs` | The flying and fighting values of a custom pilot or a pilot class |
 | `dropbox.rs` | Translations and music in the game's `user-dropbox` folder |
+| `export.rs` | Writing all of the player's data into one zip |
 | `equipment.rs` | Reading and saving the files the Mod Editor edits, servo strain among them |
 | `limits.rs` | Reading ranges and defaults from the modding kit |
 | `reference.rs` | Reading the modding kit's `mod_reference.json` |
