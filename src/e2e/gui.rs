@@ -319,7 +319,12 @@ impl Gui {
     /// The checkbox of the list row that shows `name`.
     #[track_caller]
     pub fn tick(&mut self, name: &str) {
-        let at = self.at(name);
+        // The leftmost: the side pane names linked mods too.
+        let found = self.all(name);
+        let at = found
+            .into_iter()
+            .min_by(|a, b| a.left().total_cmp(&b.left()));
+        let at = at.unwrap_or_else(|| panic!("{name:?} is not on screen:\n{}", self.screen()));
         self.click_at(Pos2::new(at.left() - 16.0, at.center().y));
     }
 

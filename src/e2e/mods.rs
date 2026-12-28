@@ -156,3 +156,60 @@ fn deleting_a_needed_mod_names_the_mods_that_will_stop_working() {
         },
     );
 }
+
+#[test]
+fn launch_says_the_game_is_running() {
+    journey(module_path!(), "launch_says_the_game_is_running", |gui| {
+        gui.tick("Alpha Base");
+        let game = gui.run_game();
+        gui.click(text::refresh());
+        assert!(gui.sees(text::launch_running()), "{}", gui.screen());
+        assert!(!gui.sees(text::launch()), "{}", gui.screen());
+
+        gui.click(text::launch_running());
+        assert!(gui.linked_mods().is_empty());
+        assert!(gui.app.errors.is_empty(), "{:?}", gui.app.errors);
+
+        drop(game);
+        gui.click(text::refresh());
+        assert!(gui.sees(text::launch()), "{}", gui.screen());
+        assert!(!gui.sees(text::launch_running()), "{}", gui.screen());
+    });
+}
+
+#[test]
+fn a_tick_while_the_game_runs_says_when_it_applies() {
+    journey(
+        module_path!(),
+        "a_tick_while_the_game_runs_says_when_it_applies",
+        |gui| {
+            gui.tick("Alpha Base");
+            gui.click(text::launch());
+            let game = gui.run_game();
+            gui.click(text::refresh());
+            let at_launch = text::running_apply_at_launch();
+            assert!(!gui.sees(at_launch), "{}", gui.screen());
+
+            gui.tick("Alpha Base");
+            assert!(gui.sees(at_launch), "{}", gui.screen());
+            assert_eq!(gui.linked_mods(), ["alpha"]);
+            gui.tick("Alpha Base");
+            assert!(!gui.sees(at_launch), "{}", gui.screen());
+            gui.tick("Delta Patch");
+            assert!(gui.sees(at_launch), "{}", gui.screen());
+
+            // A rebuilt mod is linked, with every tick, as soon as the game closes.
+            gui.app.waiting.insert("alpha".to_owned());
+            gui.settle();
+            assert!(gui.sees(text::running_apply_at_close()), "{}", gui.screen());
+            assert!(!gui.sees(at_launch), "{}", gui.screen());
+            gui.app.waiting.clear();
+
+            drop(game);
+            gui.click(text::refresh());
+            assert!(!gui.sees(at_launch), "{}", gui.screen());
+            gui.click(text::launch());
+            assert_eq!(gui.linked_mods(), ["alpha", "delta"], "{}", gui.screen());
+        },
+    );
+}
