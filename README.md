@@ -424,7 +424,8 @@ include your build output. If an entry is a junction, only the link is removed.
 
 - **Load order** is set by the game. When two mods replace the same file, the one lower in the MODS
   list wins. A mod you turn off and on again moves to the bottom.
-- **Launch** does nothing while the game is running.
+- While the game is running, the **Launch** button reads **Game running** and does nothing. If
+  your ticks differ from the mods in the game, the Mods tab says when they apply.
 
 The manager doesn't change the game's own files. It adds and removes entries in `mods`,
 `custom_pilots`, `user-dropbox` and `decals`.

@@ -43,6 +43,7 @@ use ndiv_mod_manager::game::MusicPlace;
 use ndiv_mod_manager::link::LinkKind;
 use ndiv_mod_manager::pilots::PilotState;
 use ndiv_mod_manager::removal::Level;
+use ndiv_mod_manager::store::StoreMod;
 use ndiv_mod_manager::text;
 
 use crate::{App, Breaks, ProfileDialog, Tab, UNLOCK_PRESSES};
@@ -411,6 +412,10 @@ fn top_bar(app: &App, root: &mut egui::Ui, actions: &mut Vec<Action>) {
                 }
 
                 ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                    if app.running {
+                        game_running_mark(ui);
+                        return;
+                    }
                     let launch = widgets::primary_button(
                         ui,
                         text::launch(),
@@ -447,6 +452,51 @@ fn top_bar(app: &App, root: &mut egui::Ui, actions: &mut Vec<Action>) {
                 });
             });
     }
+}
+
+/// Stands where Launch is while the game runs. Not a disabled button, which would fade.
+fn game_running_mark(ui: &mut egui::Ui) {
+    let pal = Palette::of(ui);
+    let text = RichText::new(text::launch_running())
+        .color(pal.warn)
+        .strong();
+    ui.add(
+        egui::Button::new(text)
+            .fill(egui::Color32::TRANSPARENT)
+            .stroke(Stroke::new(1.0, pal.warn))
+            .sense(Sense::hover())
+            .min_size(vec2(0.0, 28.0)),
+    )
+    .on_hover_text(text::launch_running_hover());
+}
+
+/// Says along the bottom of the mod list when ticks made during a game take effect. At the
+/// bottom, so that showing it moves no row.
+fn running_strip(app: &App, ui: &mut egui::Ui) -> Option<f32> {
+    if !app.running || !app.ticks_waiting() {
+        return None;
+    }
+    let pal = Palette::of(ui);
+    let text = if app.waiting.is_empty() {
+        text::running_apply_at_launch()
+    } else {
+        text::running_apply_at_close()
+    };
+    let frame = egui::Frame::new()
+        .fill(pal.warn.gamma_multiply(0.10))
+        .stroke(Stroke::new(1.0, pal.warn.gamma_multiply(0.55)))
+        .corner_radius(4)
+        .inner_margin(egui::Margin::symmetric(10, 8))
+        .outer_margin(egui::Margin::symmetric(10, 8));
+    let strip = egui::Panel::bottom("game_running_strip")
+        .resizable(false)
+        .show_separator_line(false)
+        .frame(frame)
+        .show(ui, |ui| {
+            ui.set_width(ui.available_width());
+            ui.add(egui::Label::new(RichText::new(text).color(pal.warn)).wrap());
+        });
+    Some(strip.response.rect.top())
 }
 
 /// Warns that unsaved edits won't be part of the launch; Escape or a click outside cancels.
@@ -1456,6 +1506,10 @@ fn mod_list(app: &mut App, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
         ]
     });
 
+    if let Some(top) = running_strip(app, ui) {
+        app.toasts.keep_above(top);
+    }
+
     let rivals = conflict::rivals(app.game_conflicts());
     // A copy, because the rows below also change the selection.
     let enabled = app.session.enabled().clone();
@@ -1808,19 +1862,7 @@ fn side_pane(app: &App, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
         .auto_shrink(false)
         .show(ui, |ui| {
             scripts::section(app, ui, actions);
-            let linked: std::collections::BTreeSet<&str> = app
-                .deployed
-                .iter()
-                .map(|(n, _)| game::entry_id(n))
-                .collect();
-            let to_add: Vec<_> = app
-                .mods
-                .iter()
-                .filter(|m| {
-                    app.session.enabled().contains(&m.manifest.id)
-                        && !linked.contains(m.manifest.id.as_str())
-                })
-                .collect();
+            let to_add: Vec<_> = app.to_add().collect();
             let live = app
                 .deployed
                 .iter()
@@ -2006,6 +2048,28 @@ fn help_lines(ui: &mut egui::Ui, lines: &[&str]) {
 }
 
 impl App {
+    /// Ticked mods the game folder does not link yet.
+    fn to_add(&self) -> impl Iterator<Item = &StoreMod> {
+        let linked: BTreeSet<&str> = self
+            .deployed
+            .iter()
+            .map(|(n, _)| game::entry_id(n))
+            .collect();
+        self.mods.iter().filter(move |m| {
+            self.session.enabled().contains(&m.manifest.id)
+                && !linked.contains(m.manifest.id.as_str())
+        })
+    }
+
+    /// Whether the ticks differ from what the game folder links.
+    fn ticks_waiting(&self) -> bool {
+        self.to_add().next().is_some()
+            || self
+                .deployed
+                .iter()
+                .any(|(n, _)| !self.session.enabled().contains(game::entry_id(n)))
+    }
+
     /// The mod's name, or its id when it is not in the mods folder.
     pub(crate) fn mod_name<'a>(&'a self, id: &'a str) -> &'a str {
         self.mods
