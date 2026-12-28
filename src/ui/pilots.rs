@@ -173,7 +173,7 @@ pub fn page(app: &mut App, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
                 if resp.secondary_clicked() && app.pilot_selection.context(key) {
                     actions.push(Action::SelectPilot(key.clone()));
                 }
-                let has_model = pilot.model().is_some();
+                let has_model = !pilot.format.is_empty();
                 match row_menu(
                     &resp,
                     app.pilot_selection.len(),

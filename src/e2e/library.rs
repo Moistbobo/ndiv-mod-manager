@@ -85,6 +85,38 @@ fn dropped_pilots_go_into_the_game_and_come_out_again() {
 }
 
 #[test]
+fn a_pilot_whose_model_is_gone_cannot_make_a_contact_sheet() {
+    journey(
+        module_path!(),
+        "a_pilot_whose_model_is_gone_cannot_make_a_contact_sheet",
+        |gui| {
+            drop_new(gui, "Alva.glb", &glb());
+            gui.tick("Alva");
+            assert!(gui.sees("GLB"), "{}", gui.screen());
+            let folder = gui.dir.join("custom_pilots/Alva");
+            for file in files_under(&folder) {
+                if file.ends_with(".glb") {
+                    std::fs::remove_file(folder.join(file)).unwrap();
+                }
+            }
+            gui.click(text::refresh());
+            assert!(gui.sees("Alva") && !gui.sees("GLB"), "{}", gui.screen());
+
+            gui.right_click("Alva");
+            assert!(
+                gui.sees(text::open_location())
+                    && gui.sees(text::generate_contact_sheet())
+                    && gui.sees(text::delete()),
+                "{}",
+                gui.screen()
+            );
+            gui.click_topmost(text::generate_contact_sheet());
+            assert!(gui.app.errors.is_empty(), "{:?}", gui.app.errors);
+        },
+    );
+}
+
+#[test]
 fn a_dropped_file_that_is_not_a_model_is_refused() {
     journey(
         module_path!(),
