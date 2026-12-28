@@ -4,7 +4,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
-use std::sync::mpsc::{Receiver, Sender, channel};
+use std::sync::mpsc::{Receiver, Sender, TryRecvError, channel};
 use std::time::{Duration, Instant};
 
 use eframe::egui;
@@ -40,6 +40,7 @@ use ndiv_mod_manager::tscn::{self, Nose, Picked};
 use ndiv_mod_manager::watch::{self, ReadyMod, WatchEvent, Watcher};
 use ndiv_mod_manager::{game, logger};
 
+mod poll;
 mod ui;
 use ui::{Action, SheetKey, SoundSource, Turn};
 
@@ -237,6 +238,8 @@ struct App {
     /// The collections shown open. All start folded.
     unfolded: BTreeSet<String>,
     last_poll: Instant,
+    /// The periodic check under way, if one is.
+    check: Option<Receiver<poll::Checked>>,
     /// Whether the game was running at the last poll.
     running: bool,
     /// Text in the mod list's filter box, and what it searches.
@@ -345,6 +348,7 @@ impl App {
             collections: BTreeMap::new(),
             unfolded: BTreeSet::new(),
             last_poll: Instant::now(),
+            check: None,
             running: false,
             filter: String::new(),
             filter_field: ui::FilterField::default(),
@@ -870,6 +874,8 @@ impl App {
     }
 
     fn try_refresh_pilots(&mut self) -> ndiv_mod_manager::Result<()> {
+        // A check that started before now would bring back the old lists.
+        self.check = None;
         self.pilot_list = match self.session.pilots() {
             Some(p) => p.list()?,
             None => Vec::new(),
@@ -887,23 +893,63 @@ impl App {
     }
 
     fn try_refresh_user_files(&mut self) -> ndiv_mod_manager::Result<()> {
-        let mut translations = Vec::new();
-        let mut music = Vec::new();
-        let mut decals = Vec::new();
-        for files in self.session.shelves() {
-            for file in files.list()? {
-                match file.kind {
-                    FileKind::Translation => translations.push(file),
-                    FileKind::Music => music.push(file),
-                    FileKind::Decal => decals.push(file),
-                }
-            }
-        }
-        self.translation_list = translations;
-        self.music_list = music;
-        self.decal_list = decals;
+        self.check = None;
+        let shelves: Vec<_> = self.session.shelves().collect();
+        self.show_user_files(poll::list_user_files(&shelves)?);
         self.record_added();
         Ok(())
+    }
+
+    fn show_user_files(&mut self, files: poll::UserFiles) {
+        self.translation_list = files.translations;
+        self.music_list = files.music;
+        self.decal_list = files.decals;
+    }
+
+    fn start_check(&mut self, ctx: &egui::Context) {
+        self.last_poll = Instant::now();
+        self.follow_outside_changes(ctx);
+        self.check = Some(poll::start(
+            self.session.pilots(),
+            self.session.shelves().collect(),
+            self.session.config.game_dir.clone(),
+            ctx.clone(),
+        ));
+    }
+
+    fn finish_check(&mut self) {
+        let Some(check) = &self.check else {
+            return;
+        };
+        let checked = match check.try_recv() {
+            Ok(checked) => checked,
+            Err(TryRecvError::Empty) => return,
+            Err(TryRecvError::Disconnected) => return self.check = None,
+        };
+        self.check = None;
+        match checked.pilots {
+            Ok(pilots) => self.pilot_list = pilots,
+            Err(e) => log::warn!("pilots: {e}"),
+        }
+        match checked.files {
+            Ok(files) => self.show_user_files(files),
+            Err(e) => log::warn!("user files: {e}"),
+        }
+        self.record_added();
+        self.sync_pane();
+        // The game may have started since the worker looked, so a deploy looks again.
+        let running = checked.running || (self.may_deploy() && self.session.game_running());
+        self.auto_sync(running);
+        self.refresh_scripts();
+    }
+
+    /// Whether `auto_sync` has anything to put into the game, if it is closed.
+    fn may_deploy(&self) -> bool {
+        let config = &self.session.config;
+        config.game_dir.is_some()
+            && (!self.waiting.is_empty()
+                || !self.pending_music.is_empty()
+                || config.linked_game_dir != config.game_dir)
     }
 
     /// Ticks or unticks files in one panel of the User files page.
@@ -2301,6 +2347,8 @@ impl App {
         if !self.sync_now() {
             return;
         }
+        // A check under way may have looked for the game before it started.
+        self.check = None;
         if let Some(dir) = self.session.config.game_dir.clone() {
             match game::launch(&dir) {
                 Ok(()) => self.note(text::game_started().into()),
@@ -2345,6 +2393,7 @@ impl App {
 
     /// Shows the settings, profiles and library as they are now.
     fn show_reloaded(&mut self, ctx: &egui::Context) {
+        self.check = None;
         // Installing fonts reads large files, so only a changed language does it.
         let lang = self.session.config.language.lang();
         if lang != text::lang() {
@@ -2386,8 +2435,13 @@ impl App {
     /// Deploys waiting builds and switches on waiting songs unless the game is running.
     fn try_auto_sync(&mut self) {
         self.last_poll = Instant::now();
-        self.running = self.session.game_running();
-        self.restore_links_unless(self.running);
+        let running = self.session.game_running();
+        self.auto_sync(running);
+    }
+
+    fn auto_sync(&mut self, running: bool) {
+        self.running = running;
+        self.restore_links_unless(running);
         self.try_switch_pending_music();
         if self.waiting.is_empty() || self.session.config.game_dir.is_none() {
             return;
@@ -2843,12 +2897,9 @@ impl App {
                 WatchEvent::Failed(e) => self.fail(e),
             }
         }
-        if self.last_poll.elapsed() >= WAIT_POLL {
-            self.follow_outside_changes(ui.ctx());
-            self.try_auto_sync();
-            self.refresh_pilots();
-            self.refresh_user_files();
-            self.refresh_scripts();
+        self.finish_check();
+        if self.check.is_none() && self.last_poll.elapsed() >= WAIT_POLL {
+            self.start_check(ui.ctx());
         }
         ui.request_repaint_after(WAIT_POLL);
         self.follow_export(ui.ctx());
@@ -4110,5 +4161,129 @@ mod tests {
         app.refresh();
         assert_eq!(badges(&app)[0], ("One", Badge::RunsCode));
         assert_eq!(app.session.config.script_hashes.len(), 2);
+    }
+
+    fn frame(app: &mut App, ctx: &egui::Context) {
+        let mut output = ctx.run_ui(egui::RawInput::default(), |ui| app.frame(ui));
+        output.textures_delta.clear();
+    }
+
+    fn window() -> egui::Context {
+        let ctx = egui::Context::default();
+        ui::fonts::install(&ctx, text::lang());
+        ui::theme::install(&ctx);
+        ctx
+    }
+
+    /// Draws frames, with the periodic check always due, until `done`.
+    fn check_until(app: &mut App, ctx: &egui::Context, done: impl Fn(&App) -> bool) {
+        let started = Instant::now();
+        while !done(app) {
+            assert!(
+                started.elapsed() < Duration::from_secs(60),
+                "no check did it"
+            );
+            if app.check.is_none() {
+                app.last_poll = Instant::now() - WAIT_POLL;
+            }
+            frame(app, ctx);
+            std::thread::sleep(Duration::from_millis(5));
+        }
+    }
+
+    #[test]
+    fn a_pilot_the_game_adds_is_listed_after_a_check() {
+        let tmp = tempfile::tempdir().unwrap();
+        let mut app = app_with_mods(tmp.path(), &[]);
+        write(&tmp.path().join("game/custom_pilots/Aiko/Aiko.glb"), b"glb");
+        check_until(&mut app, &window(), |app| {
+            app.pilot_list.iter().any(|p| p.name == "Aiko")
+        });
+    }
+
+    #[test]
+    fn a_waiting_build_is_deployed_by_a_check_once_the_game_closes() {
+        let tmp = tempfile::tempdir().unwrap();
+        let dir = tmp.path();
+        let mut app = app_with_mods(dir, &[("skin", "[]")]);
+        app.set_mods(vec!["skin".into()], true);
+        let exe = dir.join("game/NDIV.exe");
+        std::fs::copy(r"C:\Windows\System32\PING.EXE", &exe).unwrap();
+        let mut game = std::process::Command::new(&exe)
+            .args(["-n", "60", "127.0.0.1"])
+            .stdout(std::process::Stdio::null())
+            .spawn()
+            .unwrap();
+        app.on_ready(vec![ReadyMod {
+            id: "skin".into(),
+            path: app.session.paths.store.join("skin"),
+        }]);
+        let ctx = window();
+        app.running = false;
+        check_until(&mut app, &ctx, |app| app.running);
+        let held = in_game(dir);
+        game.kill().unwrap();
+        game.wait().unwrap();
+        assert_eq!(held, []);
+        check_until(&mut app, &ctx, |app| app.waiting.is_empty());
+        assert_eq!(in_game(dir), [entry("skin", "1")], "{:?}", app.errors);
+    }
+
+    #[test]
+    fn a_check_that_saw_no_game_does_not_deploy_once_it_has_started() {
+        let tmp = tempfile::tempdir().unwrap();
+        let dir = tmp.path();
+        let mut app = app_with_mods(dir, &[("skin", "[]")]);
+        app.set_mods(vec!["skin".into()], true);
+        let exe = dir.join("game/NDIV.exe");
+        std::fs::copy(r"C:\Windows\System32\PING.EXE", &exe).unwrap();
+        let mut game = std::process::Command::new(&exe)
+            .args(["-n", "60", "127.0.0.1"])
+            .stdout(std::process::Stdio::null())
+            .spawn()
+            .unwrap();
+        app.on_ready(vec![ReadyMod {
+            id: "skin".into(),
+            path: app.session.paths.store.join("skin"),
+        }]);
+        // A check that looked before the game started, and is only now read.
+        let (tx, rx) = channel();
+        tx.send(poll::Checked {
+            pilots: Ok(Vec::new()),
+            files: Ok(Default::default()),
+            running: false,
+        })
+        .unwrap();
+        app.check = Some(rx);
+        frame(&mut app, &window());
+        let held = in_game(dir);
+        game.kill().unwrap();
+        game.wait().unwrap();
+        assert_eq!(held, []);
+        assert!(app.running);
+    }
+
+    #[test]
+    fn a_check_older_than_a_change_of_pilots_does_not_undo_it() {
+        let tmp = tempfile::tempdir().unwrap();
+        let dir = tmp.path();
+        write(&dir.join("custom_pilots/Aiko.glb"), b"glb");
+        let mut app = app_with_mods(dir, &[]);
+        app.restore_links();
+        app.refresh_pilots();
+        let old = app.pilot_list.clone();
+        let (tx, rx) = channel();
+        app.check = Some(rx);
+        app.set_pilots(&["Aiko".into()], true);
+        let new = app.pilot_list.clone();
+        assert_ne!(new, old, "{:?}", app.errors);
+        // Fails when the check has been dropped, as it should have been.
+        let _ = tx.send(poll::Checked {
+            pilots: Ok(old),
+            files: Ok(Default::default()),
+            running: false,
+        });
+        frame(&mut app, &window());
+        assert_eq!(app.pilot_list, new);
     }
 }

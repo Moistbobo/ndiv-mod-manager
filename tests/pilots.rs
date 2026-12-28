@@ -1,5 +1,7 @@
 use std::fs;
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::thread;
 
 use ndiv_mod_manager::Error;
 use ndiv_mod_manager::config;
@@ -112,6 +114,26 @@ fn a_loose_model_is_switched_on_and_off_without_losing_it() {
     assert_eq!(read(&f.library("Shiroko/pilot.json")), "edited by the game");
     assert_eq!(read(&f.library("Shiroko/Shiroko.glb")), "model");
     assert_eq!(f.states()[1], row("Shiroko", "GLB", PilotState::Off));
+}
+
+/// The periodic check lists pilots on its own thread while the player switches them.
+#[test]
+fn a_pilot_can_be_switched_while_another_thread_lists() {
+    let f = Fixture::new();
+    write(&f.library("Aiko.glb"), "model");
+    f.pilots.set("Aiko", true).unwrap();
+    let done = AtomicBool::new(false);
+    thread::scope(|scope| {
+        scope.spawn(|| {
+            while !done.load(Ordering::Relaxed) {
+                let _ = f.pilots.list();
+            }
+        });
+        let switched = (0..400).try_for_each(|i| f.pilots.set("Aiko", i % 2 == 1));
+        done.store(true, Ordering::Relaxed);
+        switched.unwrap();
+    });
+    assert_eq!(f.states(), [row("Aiko", "GLB", PilotState::Linked)]);
 }
 
 #[test]

@@ -68,9 +68,47 @@ fn junction_create(_: &Path, _: &Path) -> std::io::Result<()> {
     ))
 }
 
+/// The `junction` crate reads a junction through a handle that shares nothing, so whatever else
+/// reads it at that moment is refused and takes it for a junction that is not ours. The readers
+/// here ask for no access, which takes no part in sharing.
 #[cfg(windows)]
 pub(crate) fn junction_target(path: &Path) -> std::io::Result<std::path::PathBuf> {
-    junction::get_target(path)
+    if !is_mount_point(path)? {
+        return Err(std::io::Error::other("not a junction"));
+    }
+    fs::read_link(path)
+}
+
+/// Whether `path` itself is a junction, as opposed to a symlink or anything else.
+#[cfg(windows)]
+fn is_mount_point(path: &Path) -> std::io::Result<bool> {
+    use std::os::windows::fs::OpenOptionsExt;
+    use std::os::windows::io::AsRawHandle;
+    use windows_sys::Win32::Storage::FileSystem::{
+        FILE_ATTRIBUTE_REPARSE_POINT, FILE_ATTRIBUTE_TAG_INFO, FILE_FLAG_BACKUP_SEMANTICS,
+        FILE_FLAG_OPEN_REPARSE_POINT, FileAttributeTagInfo, GetFileInformationByHandleEx,
+    };
+    use windows_sys::Win32::System::SystemServices::IO_REPARSE_TAG_MOUNT_POINT;
+
+    let file = fs::OpenOptions::new()
+        .access_mode(0)
+        .custom_flags(FILE_FLAG_BACKUP_SEMANTICS | FILE_FLAG_OPEN_REPARSE_POINT)
+        .open(path)?;
+    let mut info = FILE_ATTRIBUTE_TAG_INFO::default();
+    // SAFETY: the handle is open, and `info` is the struct this class fills, of the size given.
+    let read = unsafe {
+        GetFileInformationByHandleEx(
+            file.as_raw_handle(),
+            FileAttributeTagInfo,
+            (&raw mut info).cast(),
+            size_of_val(&info) as u32,
+        )
+    };
+    if read == 0 {
+        return Err(std::io::Error::last_os_error());
+    }
+    Ok(info.FileAttributes & FILE_ATTRIBUTE_REPARSE_POINT != 0
+        && info.ReparseTag == IO_REPARSE_TAG_MOUNT_POINT)
 }
 
 #[cfg(not(windows))]
@@ -96,7 +134,8 @@ fn junction_delete(_: &Path) -> std::io::Result<()> {
 
 #[cfg(windows)]
 pub(crate) fn junction_exists(path: &Path) -> bool {
-    junction::exists(path).unwrap_or(false)
+    // False for a junction whose target is gone.
+    path.exists() && is_mount_point(path).unwrap_or(false)
 }
 
 #[cfg(not(windows))]
