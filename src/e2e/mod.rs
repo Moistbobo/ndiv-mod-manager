@@ -16,6 +16,7 @@ mod mods;
 mod multiplayer;
 mod real_game;
 mod settings;
+mod side_panel;
 mod tour;
 
 use gui::journey;

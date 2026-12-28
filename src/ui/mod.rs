@@ -52,8 +52,8 @@ pub use selection::Selection;
 pub use sheet_queue::SheetQueue;
 use theme::Palette;
 use widgets::{
-    badge_width, caps_label, cross_button, paint_badge, paint_check, paint_fold, paint_partial,
-    section_header, status_dot,
+    badge_width, caps_label, cross_button, full_text_on_hover, paint_badge, paint_check,
+    paint_fold, paint_partial, section_header, status_dot, truncated,
 };
 
 pub use ndiv_mod_manager::render::SheetKey;
@@ -1725,6 +1725,19 @@ fn link_badge(pal: &Palette, kind: LinkKind) -> (&'static str, egui::Color32) {
     }
 }
 
+/// The id in a side pane row, cut short of the badge at its right.
+fn row_id(
+    ui: &egui::Ui,
+    rect: egui::Rect,
+    id: &str,
+    color: egui::Color32,
+    badge: &str,
+) -> std::sync::Arc<egui::Galley> {
+    let job =
+        egui::text::LayoutJob::simple_singleline(id.to_owned(), FontId::monospace(12.5), color);
+    truncated(ui, job, rect.width() - 62.0 - badge_width(ui, badge) - 18.0)
+}
+
 fn side_pane(app: &App, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
     let pal = Palette::of(ui);
     ui.spacing_mut().item_spacing.y = 0.0;
@@ -1783,11 +1796,9 @@ fn side_pane(app: &App, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
                 );
                 paint_check(ui, rect.left_center() + vec2(46.0, 0.0), on);
                 let color = if on { pal.text } else { pal.faint };
-                let g = p.layout_no_wrap(
-                    game::entry_id(name).to_owned(),
-                    FontId::monospace(12.5),
-                    color,
-                );
+                let (label, c) = link_badge(&pal, *kind);
+                let g = row_id(ui, rect, game::entry_id(name), color, label);
+                let resp = full_text_on_hover(resp, &g);
                 let pos = rect.left_center() + vec2(62.0, -g.size().y / 2.0);
                 let width = g.size().x;
                 p.galley(pos, g, color);
@@ -1795,7 +1806,6 @@ fn side_pane(app: &App, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
                     let y = rect.center().y;
                     p.hline(pos.x..=pos.x + width, y, Stroke::new(1.0, color));
                 }
-                let (label, c) = link_badge(&pal, *kind);
                 paint_badge(
                     ui,
                     rect.right_center() - vec2(10.0, 0.0),
@@ -1817,11 +1827,11 @@ fn side_pane(app: &App, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
                     FontId::monospace(11.0),
                     pal.accent,
                 );
-                p.text(
-                    rect.left_center() + vec2(62.0, 0.0),
-                    Align2::LEFT_CENTER,
-                    m.manifest.id.as_str(),
-                    FontId::monospace(12.5),
+                let g = row_id(ui, rect, &m.manifest.id, pal.dim, text::badge_on_launch());
+                let resp = full_text_on_hover(resp, &g);
+                p.galley(
+                    rect.left_center() + vec2(62.0, -g.size().y / 2.0),
+                    g,
                     pal.dim,
                 );
                 paint_badge(
@@ -1858,15 +1868,18 @@ fn side_pane(app: &App, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
                         ids_g,
                         pal.danger,
                     );
-                    p.with_clip_rect(egui::Rect::from_x_y_ranges(
-                        rect.left()..=rect.right() - ids_w - 20.0,
-                        rect.y_range(),
-                    ))
-                    .text(
-                        rect.left_center() + vec2(10.0, 0.0),
-                        Align2::LEFT_CENTER,
-                        conflict_title(c),
-                        FontId::monospace(11.5),
+                    let title_g = truncated(
+                        ui,
+                        egui::text::LayoutJob::simple_singleline(
+                            conflict_title(c),
+                            FontId::monospace(11.5),
+                            pal.text,
+                        ),
+                        rect.width() - ids_w - 30.0,
+                    );
+                    p.galley(
+                        rect.left_center() + vec2(10.0, -title_g.size().y / 2.0),
+                        title_g,
                         pal.text,
                     );
                     resp.on_hover_text(conflict_hover(app, c));
