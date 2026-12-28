@@ -3570,7 +3570,7 @@ mod tests {
         rename_links(dir);
         app.session.config.game_dir = Some(dir.join("new"));
         app.restore_links();
-        assert_eq!(app.errors, both_gone());
+        assert_eq!(messages(&app), both_gone());
         assert!(
             game::translations_dir(&dir.join("new"))
                 .join("fr.po")
@@ -3578,7 +3578,7 @@ mod tests {
         );
         assert_eq!(app.session.config.linked_game_dir, Some(dir.join("new")));
         app.restore_links();
-        assert_eq!(app.errors, both_gone());
+        assert_eq!(messages(&app), both_gone());
     }
 
     #[test]
@@ -3591,7 +3591,7 @@ mod tests {
         app.change_config(|_| {});
         drop(app);
         let app = App::new(AppPaths::in_dir(dir), &dir.join("new"));
-        assert_eq!(app.errors, both_gone());
+        assert_eq!(messages(&app), both_gone());
         assert_eq!(app.session.config.linked_game_dir, Some(dir.join("new")));
     }
 
@@ -3604,12 +3604,12 @@ mod tests {
         std::fs::remove_file(dir.join("user_dropbox/el.po")).unwrap();
         app.session.config.game_dir = Some(dir.join("new"));
         app.restore_links();
-        assert_eq!(app.errors, [text::restore_gone("el.po")]);
+        assert_eq!(messages(&app), [text::restore_gone("el.po")]);
         assert_eq!(app.messages.last(), Some(&text::restore_unreachable(1, 0)));
         std::fs::rename(dir.join("away"), dir.join("custom_pilots")).unwrap();
         app.restore_links();
         assert!(in_new(dir).0, "{:?}", app.errors);
-        assert_eq!(app.errors, [text::restore_gone("el.po")]);
+        assert_eq!(messages(&app), [text::restore_gone("el.po")]);
         assert_eq!(app.session.config.linked_game_dir, Some(dir.join("new")));
     }
 

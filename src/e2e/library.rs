@@ -264,12 +264,8 @@ fn a_renamed_song_is_named_once_after_the_game_folder_moves() {
 
             let gone = text::restore_gone("anthem.wav");
             let waiting = text::restore_unreachable(0, 1);
-            assert_eq!(
-                gui.app.errors,
-                std::slice::from_ref(&gone),
-                "{}",
-                gui.screen()
-            );
+            let shown: Vec<&str> = gui.app.errors.iter().map(|p| p.message.as_str()).collect();
+            assert_eq!(shown, [gone.as_str()], "{}", gui.screen());
             assert!(gui.sees_part(&gone), "{}", gui.screen());
             assert!(!gui.sees_part(&waiting), "{}", gui.screen());
             assert_eq!(names(&moved.join("custom_pilots"), "").len(), 1);
