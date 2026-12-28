@@ -17,7 +17,7 @@ mod test_page;
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::ops::RangeInclusive;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::rc::Rc;
 
 use eframe::egui::{self, Align, Align2, FontId, Layout, RichText, Stroke, vec2};
@@ -37,7 +37,7 @@ use ndiv_mod_manager::patch::Patch;
 use ndiv_mod_manager::projectile::ProjectileKind;
 use ndiv_mod_manager::pylon::KitFiles;
 use ndiv_mod_manager::reference::Reference;
-use ndiv_mod_manager::store::StoreMod;
+use ndiv_mod_manager::store::{Stamp, StoreMod};
 use ndiv_mod_manager::text;
 use ndiv_mod_manager::tscn::Nose;
 use serde_json::{Map, Value};
@@ -259,6 +259,35 @@ impl Open {
     }
 }
 
+/// What the last read of the mods was made from.
+#[derive(PartialEq)]
+struct ReadFrom {
+    /// In scan order.
+    mods: Vec<(PathBuf, Stamp)>,
+    game: Option<(PathBuf, Stamp)>,
+    /// Some of the names it reads are placeholders in the window's language.
+    lang: text::Lang,
+}
+
+impl ReadFrom {
+    /// `None` when a file cannot be looked at.
+    fn of(mods: &[StoreMod], game_dir: Option<&Path>) -> Option<Self> {
+        let mods = mods
+            .iter()
+            .map(|m| Some((m.path.clone(), m.stamp()?)))
+            .collect::<Option<_>>()?;
+        let game = match game_dir {
+            Some(dir) => Some((dir.to_path_buf(), game::editor_stamp(dir)?)),
+            None => None,
+        };
+        Some(Self {
+            mods,
+            game,
+            lang: text::lang(),
+        })
+    }
+}
+
 /// What the page remembers between frames.
 #[derive(Default)]
 pub struct EditorPane {
@@ -294,6 +323,8 @@ pub struct EditorPane {
     /// The game's textures and sounds that mods replace. At most one of `selected` and its page
     /// is shown.
     pub replace: replace::State,
+    /// `None` when the mods have to be read again.
+    read_from: Option<ReadFrom>,
 }
 
 impl EditorPane {
@@ -579,68 +610,22 @@ impl EditorPane {
         self.open.retain(|item, _| item.mod_id != id);
         self.edits.remove(id);
         self.replace.forget_mod(id);
+        self.read_from = None;
         if self.selected.as_ref().is_some_and(|s| s.mod_id == id) {
             self.selected = None;
         }
     }
 
-    /// Reads the mods again. Unsaved changes are kept, even while their mod is being rebuilt.
+    /// Reads the mods again if a file changed since the last read. Unsaved changes are kept, even
+    /// while their mod is being rebuilt.
     pub fn sync(&mut self, mods: &[StoreMod], backups: &Backups, game_dir: Option<&Path>) {
-        self.game_files = game_dir.map(equipment::game_files).unwrap_or_default();
-        self.strain = game_dir.map(StrainKit::load).unwrap_or_default();
-        self.beta_ranges = game_dir
-            .and_then(|dir| Reference::load(&game::modding_kit_reference(dir)))
-            .map(|reference| equipment::beta_ranges(&reference))
-            .unwrap_or_default();
-        self.items = mods
-            .iter()
-            .flat_map(|m| {
-                equipment::items(m).unwrap_or_else(|e| {
-                    log::warn!("editor: {e}");
-                    Vec::new()
-                })
-            })
-            .collect();
-        self.replace.sync(mods, game_dir);
-        self.mounting = mods
-            .iter()
-            .filter(|m| equipment::gives_rack_mounts(m))
-            .map(|m| m.manifest.id.clone())
-            .collect();
-        self.research = mods.iter().flat_map(equipment::research_unlocks).collect();
-        self.profiles = mods.iter().flat_map(equipment::fcs_profiles).collect();
+        // Taken before reading, so a file written during the read is seen next time.
+        let from = ReadFrom::of(mods, game_dir);
+        if from.is_none() || from != self.read_from {
+            let whole = self.read_mods(mods, game_dir);
+            self.read_from = from.filter(|_| whole);
+        }
         self.joints.clear();
-        let patched: Vec<&str> = self
-            .items
-            .iter()
-            .filter(|item| item.is_patch())
-            .map(ItemRef::target)
-            .collect();
-        let all: Vec<&StoreMod> = mods.iter().collect();
-        let mut patch_names = item_name::names(&patched, &all, game_dir).into_iter();
-        self.trees = mods.iter().flat_map(equipment::trees).collect();
-        self.names = self
-            .items
-            .iter()
-            .filter_map(|item| {
-                if item.is_patch() {
-                    return Some((item.clone(), patch_names.next()??));
-                }
-                let m = mods.iter().find(|m| m.manifest.id == item.mod_id)?;
-                let doc = Document::parse(&equipment::read(m, &item.rel).ok()?).ok()?;
-                Some((item.clone(), doc.text("name").to_owned()))
-            })
-            .collect();
-        self.lockables = mods
-            .iter()
-            .map(|m| {
-                let lockables = equipment::lockables(m, &self.names).unwrap_or_else(|e| {
-                    log::warn!("editor: {e}");
-                    Vec::new()
-                });
-                (m.manifest.id.clone(), lockables)
-            })
-            .collect();
         self.edits.retain(|id, edit| {
             if let Some(m) = mods.iter().find(|m| m.manifest.id == *id) {
                 edit.author.take_if(|author| *author == m.manifest.author);
@@ -668,6 +653,69 @@ impl EditorPane {
         for item in wanted {
             self.load(&item, mods, backups);
         }
+    }
+
+    /// What the page lists, from the mods and the modding kit. `false` when a mod could not be
+    /// read.
+    fn read_mods(&mut self, mods: &[StoreMod], game_dir: Option<&Path>) -> bool {
+        let mut whole = true;
+        self.game_files = game_dir.map(equipment::game_files).unwrap_or_default();
+        self.strain = game_dir.map(StrainKit::load).unwrap_or_default();
+        self.beta_ranges = game_dir
+            .and_then(|dir| Reference::load(&game::modding_kit_reference(dir)))
+            .map(|reference| equipment::beta_ranges(&reference))
+            .unwrap_or_default();
+        self.items = mods
+            .iter()
+            .flat_map(|m| {
+                equipment::items(m).unwrap_or_else(|e| {
+                    log::warn!("editor: {e}");
+                    whole = false;
+                    Vec::new()
+                })
+            })
+            .collect();
+        self.replace.sync(mods, game_dir);
+        self.mounting = mods
+            .iter()
+            .filter(|m| equipment::gives_rack_mounts(m))
+            .map(|m| m.manifest.id.clone())
+            .collect();
+        self.research = mods.iter().flat_map(equipment::research_unlocks).collect();
+        self.profiles = mods.iter().flat_map(equipment::fcs_profiles).collect();
+        let patched: Vec<&str> = self
+            .items
+            .iter()
+            .filter(|item| item.is_patch())
+            .map(ItemRef::target)
+            .collect();
+        let all: Vec<&StoreMod> = mods.iter().collect();
+        let mut patch_names = item_name::names(&patched, &all, game_dir).into_iter();
+        self.trees = mods.iter().flat_map(equipment::trees).collect();
+        self.names = self
+            .items
+            .iter()
+            .filter_map(|item| {
+                if item.is_patch() {
+                    return Some((item.clone(), patch_names.next()??));
+                }
+                let m = mods.iter().find(|m| m.manifest.id == item.mod_id)?;
+                let doc = Document::parse(&equipment::read(m, &item.rel).ok()?).ok()?;
+                Some((item.clone(), doc.text("name").to_owned()))
+            })
+            .collect();
+        self.lockables = mods
+            .iter()
+            .map(|m| {
+                let lockables = equipment::lockables(m, &self.names).unwrap_or_else(|e| {
+                    log::warn!("editor: {e}");
+                    whole = false;
+                    Vec::new()
+                });
+                (m.manifest.id.clone(), lockables)
+            })
+            .collect();
+        whole
     }
 
     pub fn select(&mut self, item: ItemRef, mods: &[StoreMod], backups: &Backups) {
@@ -3133,6 +3181,131 @@ mod tests {
         pane.sync(&mods, &backups, None);
         assert_eq!(pane.manifest_edit("m"), None);
         assert!(!pane.has_unsaved());
+    }
+
+    const GUN: &str = "data/equipment/guns/g.json";
+
+    /// A mod of each kind, with `guns` as its gun files by id and name.
+    fn packed(root: &Path, zipped: bool, guns: &[(&str, &str)]) -> Vec<StoreMod> {
+        let manifest = r#"{"id":"m","name":"M","version":"1"}"#.to_owned();
+        let mut files = vec![("mod.json".to_owned(), manifest)];
+        files.extend(guns.iter().map(|(id, name)| {
+            let rel = format!("data/equipment/guns/{id}.json");
+            (rel, format!(r#"{{"name":"{name}"}}"#))
+        }));
+        if zipped {
+            let file = std::fs::File::create(root.join("m.zip")).unwrap();
+            let mut zip = zip::ZipWriter::new(file);
+            for (rel, text) in files {
+                zip.start_file(rel, zip::write::SimpleFileOptions::default())
+                    .unwrap();
+                std::io::Write::write_all(&mut zip, text.as_bytes()).unwrap();
+            }
+            zip.finish().unwrap();
+        } else {
+            for (rel, text) in files {
+                let path = root.join("m").join(rel);
+                std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+                std::fs::write(path, text).unwrap();
+            }
+        }
+        Store::new(root).scan().unwrap().mods
+    }
+
+    fn listed(pane: &EditorPane) -> Vec<&str> {
+        pane.items.iter().map(|i| pane.item_name(i)).collect()
+    }
+
+    /// Writes `bytes` over `path` and puts its modified time back.
+    fn overwrite_unseen(path: &Path, bytes: &[u8]) {
+        let modified = std::fs::metadata(path).unwrap().modified().unwrap();
+        std::fs::write(path, bytes).unwrap();
+        let file = std::fs::File::options().write(true).open(path).unwrap();
+        file.set_modified(modified).unwrap();
+    }
+
+    #[test]
+    fn a_rebuilt_mod_shows_its_new_items_and_names() {
+        for zipped in [false, true] {
+            let t = tempfile::tempdir().unwrap();
+            let backups = Backups::new(t.path().join("backups"));
+            let mut pane = EditorPane::default();
+            pane.sync(&packed(t.path(), zipped, &[("g", "Old")]), &backups, None);
+            assert_eq!(listed(&pane), ["Old"]);
+
+            let mods = packed(t.path(), zipped, &[("g", "Renamed"), ("h", "New")]);
+            pane.sync(&mods, &backups, None);
+            assert_eq!(listed(&pane), ["Renamed", "New"], "zipped: {zipped}");
+        }
+    }
+
+    #[test]
+    fn a_mod_whose_size_and_time_are_the_same_is_not_read_again() {
+        let t = tempfile::tempdir().unwrap();
+        let mods = packed(t.path(), true, &[("g", "Kept")]);
+        let backups = Backups::new(t.path().join("backups"));
+        let mut pane = EditorPane::default();
+        pane.sync(&mods, &backups, None);
+
+        let len = std::fs::metadata(&mods[0].path).unwrap().len();
+        overwrite_unseen(&mods[0].path, &vec![0; len as usize]);
+        pane.sync(&mods, &backups, None);
+
+        assert_eq!(listed(&pane), ["Kept"]);
+    }
+
+    #[test]
+    fn a_mod_that_could_not_be_read_is_read_again() {
+        let t = tempfile::tempdir().unwrap();
+        let mods = packed(t.path(), true, &[("g", "Late")]);
+        let backups = Backups::new(t.path().join("backups"));
+        let whole = std::fs::read(&mods[0].path).unwrap();
+        overwrite_unseen(&mods[0].path, &vec![0; whole.len()]);
+        let mut pane = EditorPane::default();
+        pane.sync(&mods, &backups, None);
+        assert!(pane.items.is_empty());
+
+        overwrite_unseen(&mods[0].path, &whole);
+        pane.sync(&mods, &backups, None);
+
+        assert_eq!(listed(&pane), ["Late"]);
+    }
+
+    #[test]
+    fn a_patch_follows_a_name_the_kit_changes() {
+        let t = tempfile::tempdir().unwrap();
+        let mods = scanned(t.path(), &[("patches/m/data/equipment/guns/g.json", "{}")]);
+        let backups = Backups::new(t.path().join("backups"));
+        let game_dir = t.path().join("game");
+        let kit = game::modding_kit_files(&game_dir).join(GUN);
+        std::fs::create_dir_all(kit.parent().unwrap()).unwrap();
+        std::fs::write(&kit, r#"{"name":"Before"}"#).unwrap();
+        let mut pane = EditorPane::default();
+        pane.sync(&mods, &backups, Some(&game_dir));
+        assert_eq!(listed(&pane), ["Before"]);
+
+        std::fs::write(&kit, r#"{"name":"Afterwards"}"#).unwrap();
+        pane.sync(&mods, &backups, Some(&game_dir));
+
+        assert_eq!(listed(&pane), ["Afterwards"]);
+    }
+
+    #[test]
+    fn an_unsaved_change_is_kept_when_its_mod_is_rebuilt() {
+        let t = tempfile::tempdir().unwrap();
+        let mods = packed(t.path(), false, &[("g", "Old")]);
+        let backups = Backups::new(t.path().join("backups"));
+        let mut pane = EditorPane::default();
+        pane.sync(&mods, &backups, None);
+        let item = pane.items[0].clone();
+        pane.select(item.clone(), &mods, &backups);
+        pane.get_mut(&item).unwrap().doc = doc("Typed");
+
+        let mods = packed(t.path(), false, &[("g", "Rebuilt")]);
+        pane.sync(&mods, &backups, None);
+
+        assert_eq!(pane.item_name(&item), "Typed");
+        assert!(pane.is_unsaved(&item));
     }
 
     /// Draws one item's calibre field the way the page does: inside `item_scope` and a ScrollArea.

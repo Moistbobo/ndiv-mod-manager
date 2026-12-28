@@ -3,9 +3,12 @@
 //! `mods/MODDING_KIT/README.txt`.
 
 use crate::bounded;
+use std::fs;
+use std::io;
 use std::path::{Path, PathBuf};
 
 use crate::error::{Error, Result};
+use crate::store::{self, Stamp};
 
 /// Section 1: "a FOLDER in the game's mods folder (next to NDIV.exe)".
 pub const EXE_NAME: &str = "NDIV.exe";
@@ -178,6 +181,34 @@ pub fn mods_dir(game_dir: &Path) -> PathBuf {
 /// Every path a mod can replace, written by the game when started with `--mods-list-files`.
 pub fn game_files_list(game_dir: &Path) -> PathBuf {
     mods_dir(game_dir).join("game_files.txt")
+}
+
+/// Each file under `game_dir` that the Mod Editor reads with the mods, so it can tell whether one
+/// changed. A missing one is left out; `None` when one cannot be looked at.
+pub fn editor_stamp(game_dir: &Path) -> Option<Stamp> {
+    let kit = modding_kit_files(game_dir);
+    let mut files = vec![
+        modding_kit_reference(game_dir),
+        modding_kit_readme(game_dir).with_file_name("MODDING.txt"),
+        game_files_list(game_dir),
+    ];
+    if kit.try_exists().ok()? {
+        let mut found = Vec::new();
+        store::walk(&kit, "", &mut found).ok()?;
+        files.extend(found.iter().map(|rel| kit.join(rel)));
+    }
+    let mut stamp = Stamp::new();
+    for path in files {
+        match fs::metadata(&path) {
+            Ok(meta) => {
+                let at = path.to_string_lossy().into_owned();
+                stamp.insert(at, (meta.len(), meta.modified().ok()?));
+            }
+            Err(e) if e.kind() == io::ErrorKind::NotFound => {}
+            Err(_) => return None,
+        }
+    }
+    Some(stamp)
 }
 
 /// The modding kit's README, which gives the limits of guns and shields.
