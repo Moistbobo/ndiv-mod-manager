@@ -7,7 +7,7 @@ use eframe::wgpu;
 
 pub use sheet::{
     Fingerprint, GenerateError, Progress, SHEET_H, SHEET_VIEWS, SHEET_W, SheetKey, SheetOutput,
-    SheetRequest, TILE, generate,
+    SheetRequest, TILE, commas, generate,
 };
 
 /// A device with no window. `None` when the machine has no usable adapter.
