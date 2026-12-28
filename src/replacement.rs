@@ -145,9 +145,7 @@ pub fn load(path: &Path, target: &str) -> Result<Vec<u8>, String> {
             if wanted == Ending::Wav {
                 check_wav(&bytes, target)?;
             }
-            // A damaged file can trip an assertion inside the decoder.
-            std::panic::catch_unwind(|| sound::check_music(path, MAX_FILE_BYTES / MEGABYTE))
-                .unwrap_or_else(|_| Err(text::damaged_audio().into()))?;
+            sound::check_music(path, MAX_FILE_BYTES / MEGABYTE)?;
         }
     }
     Ok(bytes)

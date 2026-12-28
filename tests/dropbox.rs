@@ -728,3 +728,14 @@ fn switching_another_file_keeps_a_record_whose_source_is_away() {
 
     assert_eq!(read(&f.game("el.po")), "el");
 }
+
+#[test]
+fn a_dropped_wav_that_overflows_the_decoder_is_refused_and_not_copied() {
+    let f = Fixture::new();
+    let mut bytes = wav(4);
+    bytes[22..24].copy_from_slice(&32777_u16.to_le_bytes());
+    let dropped = f.tmp.path().join("loud.wav");
+    write_bytes(&dropped, &bytes);
+    assert!(f.db.add(&dropped).is_err());
+    assert!(!f.library("loud.wav").exists());
+}
