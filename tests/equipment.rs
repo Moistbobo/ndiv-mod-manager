@@ -19,6 +19,7 @@ use ndiv_mod_manager::projectile::{
     TARGET_CLASSES,
 };
 use ndiv_mod_manager::reference::MAX_REFERENCE_BYTES;
+use ndiv_mod_manager::replacement;
 use ndiv_mod_manager::score::score;
 use ndiv_mod_manager::sound;
 use ndiv_mod_manager::store::{ModKind, Store, StoreMod};
@@ -421,6 +422,49 @@ fn a_readme_that_leaves_something_out_gives_no_limits() {
         );
     }
     assert_eq!(Limits::load(Path::new("no/such/README.txt")), None);
+}
+
+#[test]
+fn an_oversized_readme_or_sound_list_gives_no_limits() {
+    let t = tempfile::tempdir().unwrap();
+    let path = t.path().join("README.txt");
+    let grow = |path: &Path| {
+        let file = fs::File::options().write(true).open(path).unwrap();
+        file.set_len(MAX_REFERENCE_BYTES + 1).unwrap();
+    };
+    fs::write(&path, readme()).unwrap();
+    assert!(Limits::load(&path).is_some());
+    grow(&path);
+    assert_eq!(Limits::load(&path), None);
+
+    fs::write(&path, readme_077()).unwrap();
+    let list = t.path().join("reference/gun_sounds.txt");
+    fs::create_dir_all(list.parent().unwrap()).unwrap();
+    fs::write(&list, "GUN SOUNDS\n").unwrap();
+    grow(&list);
+    assert_eq!(Limits::load(&path), None);
+}
+
+#[test]
+fn a_backup_too_large_to_be_an_item_file_is_ignored() {
+    let f = fixture();
+    let (m, item) = f.get("foldermod");
+    let current = equipment::read(&m, &item.rel).unwrap();
+    let edited = [&current[..], b" "].concat();
+    f.backups
+        .save(&m, &item, &current, &edited, &none())
+        .unwrap();
+    assert!(matches!(
+        f.backups.state(&item, &edited),
+        Backup::Edited { .. }
+    ));
+    let original = f
+        .tmp
+        .path()
+        .join(format!("backups/foldermod/{}.orig", item.rel));
+    let file = fs::File::options().write(true).open(original).unwrap();
+    file.set_len(2 * 1024 * 1024).unwrap();
+    assert_eq!(f.backups.state(&item, &edited), Backup::Untouched);
 }
 
 #[test]
@@ -933,6 +977,25 @@ fn an_oversized_sound_in_the_mod_or_picks_is_refused_before_it_is_read() {
             Some(b"one".to_vec())
         );
     }
+}
+
+#[test]
+fn an_oversized_kit_sound_is_refused_before_it_is_read() {
+    let f = fixture();
+    let game = f.tmp.path().join("game");
+    let kit = game.join("mods/MODDING_KIT/game_files/audio");
+    fs::create_dir_all(&kit).unwrap();
+    let size = replacement::MAX_FILE_BYTES + 1;
+    fs::File::create(kit.join("huge.wav"))
+        .unwrap()
+        .set_len(size)
+        .unwrap();
+    let (m, _) = f.get("foldermod");
+    let found = equipment::sound_bytes(&m, "res://audio/huge.wav", &none(), Some(&game), None);
+    assert!(matches!(
+        found,
+        Err(Error::UserFile(why)) if why == sound::too_big_message(size, Some(64))
+    ));
 }
 
 #[test]

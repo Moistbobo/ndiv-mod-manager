@@ -1050,7 +1050,14 @@ pub fn sound_bytes(
     if !games.is_file() {
         return Ok(None);
     }
-    fs::read(&games).map(Some).map_err(Error::io(games))
+    let max = replacement::MAX_FILE_BYTES;
+    bounded::read_file(&games, max).map(Some).map_err(|e| {
+        if !bounded::is_too_large(&e) {
+            return Error::io(games.clone())(e);
+        }
+        let size = fs::metadata(&games).map_or(max.saturating_add(1), |m| m.len());
+        Error::UserFile(sound::too_big_message(size, Some(max / (1024 * 1024))))
+    })
 }
 
 /// The `.glb` an item's "model" names: the mod's own, else the game's copy in the modding kit.
@@ -1370,8 +1377,9 @@ impl Backups {
         let Ok(saved) = self.path(item, "saved") else {
             return Backup::Untouched;
         };
-        let original = fs::read(original);
-        let saved = fs::read(saved);
+        // An import brings backups from outside, so one may be of any size.
+        let original = bounded::read_file(&original, MAX_ITEM_BYTES);
+        let saved = bounded::read_file(&saved, MAX_ITEM_BYTES);
         match (original, saved) {
             (Ok(original), Ok(saved)) if current == saved && current != original => {
                 Backup::Edited { original }
@@ -1410,7 +1418,7 @@ impl Backups {
         let originals: Vec<Vec<u8>> = items(m)?
             .iter()
             .filter_map(|i| self.path(i, "orig").ok())
-            .filter_map(|p| fs::read(p).ok())
+            .filter_map(|p| bounded::read_file(&p, MAX_ITEM_BYTES).ok())
             .collect();
         apply(m, &changes(m, item, new, sounds, &originals)?, &item.rel)?;
         self.keep(item, "saved", new)

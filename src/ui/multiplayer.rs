@@ -236,8 +236,7 @@ fn snapshot(
 }
 
 fn ready(app: &App, reference: &Reference, prints: &HashMap<PathBuf, Fingerprint>) -> Read {
-    let settings = game::settings_file().and_then(|path| std::fs::read_to_string(path).ok());
-    let ticked = game::mods_list_ticked(&settings.unwrap_or_default());
+    let ticked = game::mods_list_ticked(&game::settings_text());
     Read::Ready(snapshot(app, reference, &ticked, prints))
 }
 

@@ -5,8 +5,9 @@
 //! Up to 0.7.6 the README names the game's sounds itself. From 0.7.7 they are listed in
 //! `reference/gun_sounds.txt` beside it, and section 4f says how large a sound may be.
 
+use crate::bounded;
+use crate::reference::MAX_REFERENCE_BYTES;
 use std::collections::BTreeMap;
-use std::fs;
 use std::ops::RangeInclusive;
 use std::path::Path;
 
@@ -238,7 +239,10 @@ impl Limits {
 
     /// `None` when the file isn't there or doesn't say all of it in the words known here.
     pub fn load(readme: &Path) -> Option<Self> {
-        let read = |path: &Path| Some(String::from_utf8_lossy(&fs::read(path).ok()?).into_owned());
+        let read = |path: &Path| {
+            let bytes = bounded::read_file(path, MAX_REFERENCE_BYTES).ok()?;
+            Some(String::from_utf8_lossy(&bytes).into_owned())
+        };
         let gun_sounds = read(&readme.with_file_name("reference").join("gun_sounds.txt"));
         Self::parse(&read(readme)?, gun_sounds.as_deref())
     }

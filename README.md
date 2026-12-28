@@ -429,6 +429,8 @@ include your build output. If an entry is a junction, only the link is removed.
   list wins. A mod you turn off and on again moves to the bottom.
 - While the game is running, the **Launch** button reads **Game running** and does nothing. If
   your ticks differ from the mods in the game, the Mods tab says when they apply.
+- **Files** the manager reads, with their size limits, are listed in
+  [docs/file-inputs.md](docs/file-inputs.md).
 
 The manager doesn't change the game's own files. It adds and removes entries in `mods`,
 `custom_pilots`, `user-dropbox` and `decals`.

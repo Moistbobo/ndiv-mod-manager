@@ -998,4 +998,12 @@ mod tests {
             );
         }
     }
+
+    #[test]
+    fn an_oversized_override_file_is_not_read() {
+        let t = tempfile::tempdir().unwrap();
+        let file = std::fs::File::create(t.path().join(OVERRIDE_FILE)).unwrap();
+        file.set_len(MAX_OVERRIDE_BYTES + 1).unwrap();
+        assert!(read(t.path()).is_err());
+    }
 }

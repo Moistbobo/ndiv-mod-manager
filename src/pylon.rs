@@ -277,4 +277,19 @@ mod tests {
         assert!(mounted.place(Placement::default()));
         assert!(near(mounted.model().vertices[3].position, [0.0, 0.0, -1.0]));
     }
+
+    #[test]
+    fn oversized_or_cut_short_pivots_are_an_error() {
+        let t = tempfile::tempdir().unwrap();
+        let kit = KitFiles {
+            glb: t.path().join("f4_pylons.glb"),
+            pivots: t.path().join("f4_pylons.json"),
+        };
+        let gun = Source::File(t.path().join("gun.glb"));
+        std::fs::write(&kit.pivots, "{\"modes\":").unwrap();
+        assert!(Mounted::load(&gun, &kit).is_err());
+        let file = std::fs::File::create(&kit.pivots).unwrap();
+        file.set_len(MAX_PIVOT_BYTES + 1).unwrap();
+        assert!(Mounted::load(&gun, &kit).is_err());
+    }
 }
