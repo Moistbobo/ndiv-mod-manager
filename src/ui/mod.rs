@@ -42,8 +42,8 @@ use ndiv_mod_manager::game;
 use ndiv_mod_manager::game::MusicPlace;
 use ndiv_mod_manager::link::LinkKind;
 use ndiv_mod_manager::pilots::PilotState;
-use ndiv_mod_manager::store::StoreMod;
 use ndiv_mod_manager::removal::Level;
+use ndiv_mod_manager::store::StoreMod;
 use ndiv_mod_manager::text;
 
 use crate::{App, Breaks, ProfileDialog, Tab, UNLOCK_PRESSES};
