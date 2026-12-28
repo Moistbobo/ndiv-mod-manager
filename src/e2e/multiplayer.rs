@@ -1,5 +1,9 @@
 //! Copying a mod list, and comparing one that was pasted.
 
+use std::io::Write;
+use std::path::Path;
+use std::time::{Duration, Instant};
+
 use eframe::egui::Event;
 use ndiv_mod_manager::text;
 
@@ -80,4 +84,101 @@ fn a_copied_list_matches_itself_and_a_changed_one_does_not() {
             }
         },
     );
+}
+
+/// Bytes that differ with `seed`, so that no two files share a hash.
+fn filler(len: usize, seed: usize) -> Vec<u8> {
+    (0..len).map(|i| (i + seed) as u8).collect()
+}
+
+fn folder_mod(store: &Path, id: &str, files: usize, len: usize) {
+    let manifest = format!(r#"{{"id":"{id}","name":"{id}","version":"1"}}"#);
+    write(&store.join(id).join("mod.json"), manifest);
+    for i in 0..files {
+        let file = store.join(id).join(format!("data/{id}_{i}.json"));
+        write(&file, filler(len, i));
+    }
+}
+
+fn zip_mod(store: &Path, id: &str, len: usize) {
+    let file = std::fs::File::create(store.join(format!("{id}.zip"))).unwrap();
+    let mut zip = zip::ZipWriter::new(file);
+    let manifest = format!(r#"{{"id":"{id}","name":"{id}","version":"1"}}"#);
+    for (name, bytes) in [
+        ("mod.json".to_owned(), manifest.into_bytes()),
+        (format!("data/{id}.json"), filler(len, 0)),
+    ] {
+        zip.start_file(name, zip::write::SimpleFileOptions::default())
+            .unwrap();
+        zip.write_all(&bytes).unwrap();
+    }
+    zip.finish().unwrap();
+}
+
+/// Opens the tab and waits for the list of `mods`. Returns the longest frame and the time to it.
+fn open_tab(gui: &mut Gui, mods: usize) -> (Duration, Duration) {
+    gui.slowest = Duration::ZERO;
+    let started = Instant::now();
+    gui.click(text::tab_multiplayer());
+    while !gui.sees(&text::mp_must_match(mods)) {
+        assert!(
+            started.elapsed() < Duration::from_secs(120),
+            "{}",
+            gui.screen()
+        );
+        std::thread::sleep(Duration::from_millis(1));
+        gui.settle();
+    }
+    (gui.slowest, started.elapsed())
+}
+
+/// `$env:NDIV_FREEZE = "large"; cargo test --release e2e::multiplayer::freeze -- --ignored --nocapture`
+#[test]
+#[ignore = "a measurement, for a release build"]
+fn freeze() {
+    journey(module_path!(), "freeze", |gui| {
+        let store = gui.dir.join("store");
+        let mut ids = Vec::new();
+        if std::env::var("NDIV_FREEZE").is_ok_and(|size| size == "large") {
+            for i in 0..60 {
+                ids.push(format!("big{i}"));
+                folder_mod(&store, &ids[ids.len() - 1], 1, 8 << 20);
+            }
+            for i in 0..20 {
+                ids.push(format!("many{i}"));
+                folder_mod(&store, &ids[ids.len() - 1], 200, 1 << 10);
+            }
+            for i in 0..5 {
+                ids.push(format!("zipped{i}"));
+                zip_mod(&store, &ids[ids.len() - 1], 8 << 20);
+            }
+        } else {
+            for i in 0..21 {
+                ids.push(format!("mod{i}"));
+                folder_mod(&store, &ids[i], 1, 18 << 20);
+            }
+        }
+        gui.restart();
+        let mods = ids.len();
+        let changed = store.join(&ids[0]).join(format!("data/{}_0.json", ids[0]));
+        gui.app.set_mods(ids, true);
+        gui.settle();
+        let report = |what: &str, (frame, list): (Duration, Duration)| {
+            println!(
+                "FREEZE {what}: longest frame {:.1} ms, list after {:.1} ms",
+                frame.as_secs_f64() * 1e3,
+                list.as_secs_f64() * 1e3
+            );
+        };
+        report("first open", open_tab(gui, mods));
+        for (what, rewrite) in [("unchanged reopen", false), ("one rebuilt", true)] {
+            gui.click_starting("Mods (");
+            if rewrite {
+                let len = std::fs::metadata(&changed).unwrap().len() as usize;
+                write(&changed, filler(len, 7));
+            }
+            gui.click(text::refresh());
+            report(what, open_tab(gui, mods));
+        }
+    });
 }

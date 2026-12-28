@@ -461,6 +461,23 @@ mod tests {
     }
 
     #[test]
+    fn the_code_of_the_same_files_never_changes() {
+        let print = print_of(
+            "a",
+            &[
+                (
+                    "data/equipment/guns/g.json",
+                    r#"{"sounds":{"fire":"res://s.wav"}}"#,
+                ),
+                ("s.wav", "bang"),
+                ("patches/a/data/missions/m.json", r#"{"hp":2}"#),
+                ("tsf/k/tsf.json", r#"{"name":"K","armour":{"head":1}}"#),
+            ],
+        );
+        assert_eq!(print.code, "9567c861f59b");
+    }
+
+    #[test]
     fn a_zip_and_its_folder_give_the_same_code() {
         let t = tempfile::tempdir().unwrap();
         let zip = t.path().join("z.zip");

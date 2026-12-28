@@ -3,6 +3,7 @@
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
 use std::sync::Arc;
+use std::time::{Duration, Instant};
 
 use eframe::egui::{self, Event, Key, Modifiers, PointerButton, Pos2, Rect, epaint::Shape, vec2};
 use ndiv_mod_manager::agent::Access;
@@ -95,6 +96,8 @@ pub struct Gui {
     pub copied: String,
     /// The size of the window that is drawn.
     pub size: egui::Vec2,
+    /// The longest one frame has taken, which is how long the window stood still.
+    pub slowest: Duration,
     camera: Option<Camera>,
 }
 
@@ -118,6 +121,7 @@ impl Gui {
             pointer: Pos2::ZERO,
             copied: String::new(),
             size: SCREEN,
+            slowest: Duration::ZERO,
             camera: Camera::from_env(),
         };
         ui::fonts::install(&gui.ctx, text::lang());
@@ -148,7 +152,9 @@ impl Gui {
             ..Default::default()
         };
         let app = &mut self.app;
+        let started = Instant::now();
         let mut output = self.ctx.run_ui(input, |ui| app.frame(ui));
+        self.slowest = self.slowest.max(started.elapsed());
         if let Some(camera) = &mut self.camera {
             camera.follow(&output);
         }
