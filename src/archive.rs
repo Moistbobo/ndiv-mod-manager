@@ -44,7 +44,8 @@ fn listed_entries(bytes: &[u8]) -> Option<u64> {
         Some(digits.iter().rev().fold(0, |n, &d| n << 8 | u64::from(d)))
     };
     match bytes.get(..4)? {
-        b"PK\x05\x06" => Some(number(8, 2)?.max(number(10, 2)?)),
+        // 0xffff means the count is in the zip64 footer.
+        b"PK\x05\x06" => Some(number(8, 2)?.max(number(10, 2)?)).filter(|&n| n != 0xffff),
         b"PK\x06\x06" => Some(number(24, 8)?.max(number(32, 8)?)),
         _ => None,
     }
@@ -211,6 +212,12 @@ mod tests {
         };
         assert!(matches!(open(200_001), Err(Error::ZipLimit { .. })));
         assert!(matches!(open(200_000), Err(Error::Zip { .. })));
+    }
+
+    #[test]
+    fn an_old_footer_that_defers_to_the_zip64_footer_is_not_read_as_a_count() {
+        let open = open_reader_within(Cursor::new(footer(3)), Path::new("a.zip"), MAX_ENTRIES);
+        assert!(matches!(open.map(drop), Err(Error::Zip { .. })));
     }
 
     #[test]
