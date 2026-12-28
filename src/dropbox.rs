@@ -15,7 +15,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
-use std::io::Read;
+use std::io::{BufRead, BufReader, Read};
 use std::path::{Path, PathBuf};
 
 use crate::config;
@@ -235,8 +235,28 @@ fn kind_from_name(name: &str) -> Option<FileKind> {
     kind_of(Path::new(name))
 }
 
+/// Compared a buffer at a time: a music file in the library may be large.
 fn same_contents(a: &Path, b: &Path) -> Result<bool> {
-    Ok(fs::read(a).map_err(Error::io(a))? == fs::read(b).map_err(Error::io(b))?)
+    let open = |path: &Path| fs::File::open(path).map_err(Error::io(path));
+    let (left, right) = (open(a)?, open(b)?);
+    let length = |file: &fs::File, path| file.metadata().map(|m| m.len()).map_err(Error::io(path));
+    if length(&left, a)? != length(&right, b)? {
+        return Ok(false);
+    }
+    let (mut left, mut right) = (BufReader::new(left), BufReader::new(right));
+    loop {
+        let x = left.fill_buf().map_err(Error::io(a))?;
+        let y = right.fill_buf().map_err(Error::io(b))?;
+        let shared = x.len().min(y.len());
+        if shared == 0 {
+            return Ok(x.len() == y.len());
+        }
+        if x[..shared] != y[..shared] {
+            return Ok(false);
+        }
+        left.consume(shared);
+        right.consume(shared);
+    }
 }
 
 impl Dropbox {

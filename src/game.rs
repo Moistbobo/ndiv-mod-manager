@@ -2,6 +2,7 @@
 //! the only file that should need to change. Section numbers refer to
 //! `mods/MODDING_KIT/README.txt`.
 
+use crate::bounded;
 use std::path::{Path, PathBuf};
 
 use crate::error::{Error, Result};
@@ -205,6 +206,13 @@ pub fn settings_file() -> Option<PathBuf> {
     Some(Path::new(&appdata).join("Godot/app_userdata/NDIV/settings.cfg"))
 }
 
+/// The text of `settings.cfg`, or nothing when it can't be read.
+pub fn settings_text() -> String {
+    settings_file()
+        .and_then(|path| read_text(&path))
+        .unwrap_or_default()
+}
+
 /// The mod ids in the game's MODS list, top first, from the text of `settings.cfg`. Empty when it
 /// has none. MODDING.txt, "How overriding works": "Ticks and order are saved in
 /// `user://settings.cfg` under `[mods]`."
@@ -229,9 +237,16 @@ fn mods_list(settings: &str, key: &str) -> Vec<String> {
         .unwrap_or_default()
 }
 
+/// The most bytes read of the game's changelog or settings.
+const MAX_GAME_TEXT_BYTES: u64 = 4 * 1024 * 1024;
+
+fn read_text(path: &Path) -> Option<String> {
+    String::from_utf8(bounded::read_file(path, MAX_GAME_TEXT_BYTES).ok()?).ok()
+}
+
 /// The installed game version, such as `0.7.1`, from the changelog. `None` if it can't be read.
 pub fn installed_version(game_dir: &Path) -> Option<String> {
-    let text = std::fs::read_to_string(game_dir.join(CHANGELOG_FILE)).ok()?;
+    let text = read_text(&game_dir.join(CHANGELOG_FILE))?;
     text.lines()
         .map(str::trim)
         .find(|l| is_version(l))
@@ -360,6 +375,21 @@ mod tests {
         assert_eq!(installed_version(t.path()).as_deref(), Some("0.7.1"));
         std::fs::write(t.path().join(CHANGELOG_FILE), "no versions here\n").unwrap();
         assert_eq!(installed_version(t.path()), None);
+    }
+
+    #[test]
+    fn an_oversized_changelog_or_settings_file_is_not_read() {
+        let t = tempfile::tempdir().unwrap();
+        let path = t.path().join(CHANGELOG_FILE);
+        std::fs::write(&path, "0.7.1\n").unwrap();
+        std::fs::File::options()
+            .write(true)
+            .open(&path)
+            .unwrap()
+            .set_len(MAX_GAME_TEXT_BYTES + 1)
+            .unwrap();
+        assert_eq!(installed_version(t.path()), None);
+        assert_eq!(read_text(&path), None);
     }
 
     #[test]

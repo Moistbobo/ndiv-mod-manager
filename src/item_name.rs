@@ -5,6 +5,7 @@ use std::path::Path;
 
 use serde_json::Value;
 
+use crate::bounded;
 use crate::equipment;
 use crate::game;
 use crate::link;
@@ -60,7 +61,7 @@ fn from_kit(path: &str, game_dir: Option<&Path>) -> Option<String> {
         return None;
     }
     let file = game::modding_kit_files(game_dir?).join(path);
-    name_in(&std::fs::read(file).ok()?)
+    name_in(&bounded::read_file(&file, equipment::MAX_ITEM_BYTES).ok()?)
 }
 
 fn from_mods(path: &str, mods: &[&StoreMod]) -> Option<String> {
@@ -127,5 +128,16 @@ mod tests {
             names(&["data/tsf_stats/f4.json"], &[], None),
             [some("TYPE-77 / F-4J GEKISHIN")]
         );
+    }
+
+    #[test]
+    fn a_kit_file_past_the_item_limit_gives_no_name() {
+        let t = tempfile::tempdir().unwrap();
+        let padding = " ".repeat(equipment::MAX_ITEM_BYTES as usize);
+        write(
+            &game::modding_kit_files(t.path()).join("data/gun.json"),
+            &format!(r#"{{"name":"AMWS-21"}}{padding}"#),
+        );
+        assert_eq!(names(&["data/gun.json"], &[], Some(t.path())), [None]);
     }
 }

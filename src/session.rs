@@ -447,8 +447,7 @@ impl Session {
 
     /// Mod ids in the order the game loads them, as far as its MODS list has them.
     pub fn load_order(&self, mods: &[StoreMod]) -> Vec<String> {
-        let settings = game::settings_file().and_then(|path| std::fs::read_to_string(path).ok());
-        let listed = game::mods_list_order(&settings.unwrap_or_default());
+        let listed = game::mods_list_order(&game::settings_text());
         let manifests: Vec<&ModManifest> = mods.iter().map(|m| &m.manifest).collect();
         requires::load_order(&manifests, &listed)
     }

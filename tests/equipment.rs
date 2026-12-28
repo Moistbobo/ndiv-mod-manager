@@ -19,6 +19,7 @@ use ndiv_mod_manager::projectile::{
     TARGET_CLASSES,
 };
 use ndiv_mod_manager::reference::MAX_REFERENCE_BYTES;
+use ndiv_mod_manager::replacement;
 use ndiv_mod_manager::score::score;
 use ndiv_mod_manager::sound;
 use ndiv_mod_manager::store::{ModKind, Store, StoreMod};
@@ -933,6 +934,25 @@ fn an_oversized_sound_in_the_mod_or_picks_is_refused_before_it_is_read() {
             Some(b"one".to_vec())
         );
     }
+}
+
+#[test]
+fn an_oversized_kit_sound_is_refused_before_it_is_read() {
+    let f = fixture();
+    let game = f.tmp.path().join("game");
+    let kit = game.join("mods/MODDING_KIT/game_files/audio");
+    fs::create_dir_all(&kit).unwrap();
+    let size = replacement::MAX_FILE_BYTES + 1;
+    fs::File::create(kit.join("huge.wav"))
+        .unwrap()
+        .set_len(size)
+        .unwrap();
+    let (m, _) = f.get("foldermod");
+    let found = equipment::sound_bytes(&m, "res://audio/huge.wav", &none(), Some(&game), None);
+    assert!(matches!(
+        found,
+        Err(Error::UserFile(why)) if why == sound::too_big_message(size, Some(64))
+    ));
 }
 
 #[test]
