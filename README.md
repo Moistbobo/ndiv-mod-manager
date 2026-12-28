@@ -517,6 +517,7 @@ Switching scripts on or off is left to the window.
 
 | Manager | Never Die in Vain |
 |---|---|
+| 0.6.0 | 0.7.10 and older. Adds a Multiplayer tab that compares mod lists, keeping several versions of a mod, handling a big mod package as one, and more in the Mod Editor: racks, machines, custom TSFs, pilot classes, research trees, patches of game files, replaced textures and sounds, and custom projectile and rack models. Also sets a custom pilot's flying style and turns `override.cfg` scripts on and off. |
 | 0.5.0 | 0.7.10 and older. Adds conflict detection, required mods, music for the title screen, base or sorties, restoring pilots and user files when the game folder changes, estimated VRAM and draw calls on contact sheets, and nine more interface languages. The Mod Editor is now hidden until you enable it. |
 | 0.4.1 | 0.7.10 and older. Adds alternate fire editing with a 3D point tool and firing-direction arrow, contact sheets, a Korean interface, and a caution for mods that use `override.cfg`. |
 | 0.3.1 | 0.7.8 and older. Saving a mod in the editor no longer changes its game version. |
