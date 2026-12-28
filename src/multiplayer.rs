@@ -5,9 +5,10 @@
 //! guns and shields, and the same armour and move blocks of a custom TSF. The code of a mod here is
 //! the manager's own fingerprint of those files, not the game's join key.
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::fs;
 use std::io::{self, Read};
+use std::path::{Path, PathBuf};
 
 use serde_json::{Map, Value};
 use sha2::{Digest, Sha256};
@@ -19,7 +20,7 @@ use crate::game;
 use crate::link;
 use crate::patch;
 use crate::reference::Reference;
-use crate::store::{ModKind, StoreMod};
+use crate::store::{ModKind, Stamp, StoreMod};
 
 /// The largest counting file that is fingerprinted.
 const MAX_FILE_BYTES: u64 = 256 * 1024 * 1024;
@@ -41,6 +42,34 @@ pub struct Fingerprint {
 impl Fingerprint {
     pub fn counts(&self) -> bool {
         !self.files.is_empty()
+    }
+}
+
+/// Fingerprints already made. They hold while the mod's files, the game folder and the modding
+/// kit's reference stay the same.
+#[derive(Default)]
+pub struct Prints {
+    game: Option<(PathBuf, Reference)>,
+    mods: HashMap<PathBuf, (Stamp, Fingerprint)>,
+}
+
+impl Prints {
+    /// Drops everything made for another game folder or reference.
+    pub fn for_game(&mut self, dir: &Path, reference: &Reference) {
+        let same = |(d, r): &(PathBuf, Reference)| d == dir && r == reference;
+        if !self.game.as_ref().is_some_and(same) {
+            self.game = Some((dir.to_owned(), reference.clone()));
+            self.mods.clear();
+        }
+    }
+
+    /// The last fingerprint made of the mod at `path`, with the files it was made from.
+    pub fn get(&self, path: &Path) -> Option<&(Stamp, Fingerprint)> {
+        self.mods.get(path)
+    }
+
+    pub fn insert(&mut self, path: PathBuf, stamp: Stamp, print: Fingerprint) {
+        self.mods.insert(path, (stamp, print));
     }
 }
 

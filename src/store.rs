@@ -7,6 +7,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::io::{Cursor, Read, Seek};
 use std::path::{Path, PathBuf};
+use std::time::SystemTime;
 
 use crate::archive;
 use crate::bounded;
@@ -20,6 +21,9 @@ pub enum ModKind {
     Folder,
     Zip,
 }
+
+/// Each file's size and modified time. A zip has one entry, the archive itself.
+pub type Stamp = BTreeMap<String, (u64, SystemTime)>;
 
 #[derive(Debug, Clone)]
 pub struct StoreMod {
@@ -44,6 +48,26 @@ impl StoreMod {
 
     pub fn is_dir(&self) -> bool {
         self.kind == ModKind::Folder
+    }
+
+    /// `None` when a file cannot be looked at, so nothing can be said to be unchanged.
+    pub fn stamp(&self) -> Option<Stamp> {
+        let of = |path: &Path| {
+            let meta = fs::metadata(path).ok()?;
+            Some((meta.len(), meta.modified().ok()?))
+        };
+        match self.kind {
+            ModKind::Zip => Some(Stamp::from([(String::new(), of(&self.path)?)])),
+            ModKind::Folder => self
+                .list_files()
+                .ok()?
+                .into_iter()
+                .map(|file| {
+                    let stat = of(&self.path.join(&file))?;
+                    Some((file, stat))
+                })
+                .collect(),
+        }
     }
 
     /// Every file in the mod, as a `/`-separated path relative to the mod root.

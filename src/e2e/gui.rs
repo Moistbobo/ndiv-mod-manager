@@ -209,6 +209,22 @@ impl Gui {
         self.settle();
     }
 
+    /// Frames until the Multiplayer page has read the mods.
+    #[track_caller]
+    pub fn wait_for_mods(&mut self) {
+        let started = Instant::now();
+        while self.app.multiplayer.is_reading() {
+            assert!(
+                started.elapsed() < Duration::from_secs(120),
+                "{}",
+                self.screen()
+            );
+            std::thread::sleep(Duration::from_millis(1));
+            self.settle();
+        }
+        self.settle();
+    }
+
     /// Frames with no input, for layouts that take more than one to settle.
     pub fn settle(&mut self) {
         for _ in 0..3 {

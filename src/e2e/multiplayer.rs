@@ -43,6 +43,7 @@ fn a_copied_list_matches_itself_and_a_changed_one_does_not() {
             gui.tick("Alpha Base");
             gui.tick("Delta Patch");
             gui.click(text::tab_multiplayer());
+            gui.wait_for_mods();
             gui.shot("multiplayer_own_137");
             for line in own_warnings() {
                 assert!(gui.sees_part(&line), "{line}\n{}", gui.screen());
@@ -115,6 +116,37 @@ fn zip_mod(store: &Path, id: &str, len: usize) {
     zip.finish().unwrap();
 }
 
+/// Enough mods that reading them takes about a second.
+fn many_mods(gui: &mut Gui) -> Vec<String> {
+    let store = gui.dir.join("store");
+    let mut ids = Vec::new();
+    for i in 0..60 {
+        ids.push(format!("big{i}"));
+        folder_mod(&store, &ids[ids.len() - 1], 1, 8 << 20);
+    }
+    for i in 0..20 {
+        ids.push(format!("many{i}"));
+        folder_mod(&store, &ids[ids.len() - 1], 200, 1 << 10);
+    }
+    for i in 0..5 {
+        ids.push(format!("zipped{i}"));
+        zip_mod(&store, &ids[ids.len() - 1], 8 << 20);
+    }
+    gui.restart();
+    ids
+}
+
+/// As many mods as the issue measured, and large enough to take about as long.
+fn few_mods(gui: &mut Gui) -> Vec<String> {
+    let store = gui.dir.join("store");
+    let ids: Vec<String> = (0..21).map(|i| format!("mod{i}")).collect();
+    for id in &ids {
+        folder_mod(&store, id, 1, 18 << 20);
+    }
+    gui.restart();
+    ids
+}
+
 /// Opens the tab and waits for the list of `mods`. Returns the longest frame and the time to it.
 fn open_tab(gui: &mut Gui, mods: usize) -> (Duration, Duration) {
     gui.slowest = Duration::ZERO;
@@ -137,28 +169,9 @@ fn open_tab(gui: &mut Gui, mods: usize) -> (Duration, Duration) {
 #[ignore = "a measurement, for a release build"]
 fn freeze() {
     journey(module_path!(), "freeze", |gui| {
+        let large = std::env::var("NDIV_FREEZE").is_ok_and(|size| size == "large");
+        let ids = if large { many_mods(gui) } else { few_mods(gui) };
         let store = gui.dir.join("store");
-        let mut ids = Vec::new();
-        if std::env::var("NDIV_FREEZE").is_ok_and(|size| size == "large") {
-            for i in 0..60 {
-                ids.push(format!("big{i}"));
-                folder_mod(&store, &ids[ids.len() - 1], 1, 8 << 20);
-            }
-            for i in 0..20 {
-                ids.push(format!("many{i}"));
-                folder_mod(&store, &ids[ids.len() - 1], 200, 1 << 10);
-            }
-            for i in 0..5 {
-                ids.push(format!("zipped{i}"));
-                zip_mod(&store, &ids[ids.len() - 1], 8 << 20);
-            }
-        } else {
-            for i in 0..21 {
-                ids.push(format!("mod{i}"));
-                folder_mod(&store, &ids[i], 1, 18 << 20);
-            }
-        }
-        gui.restart();
         let mods = ids.len();
         let changed = store.join(&ids[0]).join(format!("data/{}_0.json", ids[0]));
         gui.app.set_mods(ids, true);
@@ -180,5 +193,29 @@ fn freeze() {
             gui.click(text::refresh());
             report(what, open_tab(gui, mods));
         }
+    });
+}
+
+#[test]
+#[ignore = "takes pictures: set NDIV_SHOTS"]
+fn reading_pictures() {
+    journey(module_path!(), "reading_pictures", |gui| {
+        let ids = many_mods(gui);
+        gui.app.set_mods(ids, true);
+        gui.settle();
+        gui.click(text::tab_multiplayer());
+        // Every installed mod is read the first time, the sandbox's own four included.
+        let total = format!(" / {} · ", gui.app.mods.len());
+        while !gui.sees_part(&total) {
+            assert!(
+                gui.app.multiplayer.is_reading(),
+                "read too soon for a picture"
+            );
+            std::thread::sleep(Duration::from_millis(1));
+            gui.settle();
+        }
+        gui.shot("multiplayer_reading_154");
+        gui.wait_for_mods();
+        gui.shot("multiplayer_read_154");
     });
 }
