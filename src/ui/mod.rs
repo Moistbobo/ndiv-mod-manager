@@ -232,7 +232,6 @@ pub fn draw(app: &mut App, root: &mut egui::Ui) -> Vec<Action> {
     profiles::dialog(app, root, &mut actions);
     editor::new_mod_dialog(app, root, &mut actions);
     editor::replace::dialog(app, root, &mut actions);
-    app.toasts.show(root.ctx());
     status_bar(app, root);
     let page = egui::Frame::new().fill(root.visuals().panel_fill);
     match app.tab {
@@ -280,6 +279,8 @@ pub fn draw(app: &mut App, root: &mut egui::Ui) -> Vec<Action> {
         model_window::show(app, root, &mut actions);
     }
     sheet_queue::window(app, root.ctx(), &mut actions);
+    // After the page, which says where its bottom bar is.
+    app.toasts.show(root.ctx());
     actions
 }
 
