@@ -245,7 +245,8 @@ Good to know:
   manager converts a `.glb` or `.gltf` when you pick it, so you don't need Godot. Only still meshes and
   base colour textures are kept, and textures are shrunk to 1024 pixels. Set which way the model's nose
   points before you save. Name objects `Missile1`, `Missile2` and so on in a rack's model to have each
-  missile leave from its own place.
+  missile leave from its own place. A projectile model with more than 20,000 triangles gets a warning
+  that it may cost frame rate.
 - **Sounds** can be one of the game's own, or your own `.ogg` (Vorbis), `.wav`, or `.mp3` file up to
   4 MB. **Save** copies your file into the mod.
 - **Play** beside a sound plays your own file. The game's sounds are packed inside the game, so the

@@ -8,6 +8,7 @@ use ndiv_mod_manager::projectile::{
     Control, FIELDS, FieldSpec, Launcher, MISSILE_SPEED, MODEL_SCALE, MODEL_SCALE_RANGE,
     ProjectileKind, TRACER_COLOR,
 };
+use ndiv_mod_manager::render::commas;
 use ndiv_mod_manager::text;
 use ndiv_mod_manager::tscn::Nose;
 use serde_json::Value;
@@ -17,6 +18,10 @@ use super::{
     row_label, trimmed,
 };
 use crate::ui::Action;
+
+/// The most triangles a projectile's model can have without a warning. A rack keeps up to 48
+/// missiles in the air, which at this size is about 1 million triangles.
+const HEAVY_PROJECTILE_TRIANGLES: usize = 20_000;
 
 /// What the model rows need besides the document they change.
 pub(super) struct Models<'a> {
@@ -141,6 +146,14 @@ pub(super) fn model_row(
             models.actions.push(Action::TurnModel(slot, nose));
         }
     });
+    let triangles = turn.model.info.triangles;
+    if slot == ModelSlot::Projectile && triangles > HEAVY_PROJECTILE_TRIANGLES {
+        note(
+            ui,
+            &text::model_heavy(&commas(triangles)),
+            Palette::of(ui).warn,
+        );
+    }
 }
 
 fn nose_name(nose: Nose) -> &'static str {

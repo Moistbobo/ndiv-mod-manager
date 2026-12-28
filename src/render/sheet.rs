@@ -438,7 +438,7 @@ fn draw_poster_text(
     );
 }
 
-fn commas(n: usize) -> String {
+pub fn commas(n: usize) -> String {
     let digits = n.to_string();
     let mut out = String::with_capacity(digits.len() + digits.len() / 3);
     for (i, ch) in digits.chars().enumerate() {
