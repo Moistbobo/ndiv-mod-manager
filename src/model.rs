@@ -4,6 +4,8 @@
 
 use crate::archive;
 use crate::bounded;
+use crate::godot;
+use crate::link;
 use crate::text;
 use std::collections::{BTreeSet, HashMap};
 use std::io::Read;
@@ -55,7 +57,7 @@ pub struct Missile {
 /// The most missiles a rack holds.
 pub const MAX_MISSILES: u8 = 24;
 
-fn missile_number(name: Option<&str>) -> Option<u8> {
+pub(crate) fn missile_number(name: Option<&str>) -> Option<u8> {
     let digits = name?.strip_prefix("Missile")?;
     let number: u8 = digits.parse().ok()?;
     ((1..=MAX_MISSILES).contains(&number) && digits == number.to_string()).then_some(number)
@@ -110,7 +112,19 @@ pub struct Asset {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Source {
     File(PathBuf),
-    Zipped { zip: PathBuf, entry: String },
+    Zipped {
+        zip: PathBuf,
+        entry: String,
+    },
+    /// The copy Godot imported, in a mod that ships no `.glb`. `file` is the mod's zip, or the
+    /// model's `.import` file in a folder mod.
+    Imported {
+        file: PathBuf,
+        /// The mod's folder, or `file` again for a zip.
+        root: PathBuf,
+        /// The `.glb`'s path in the mod.
+        model: String,
+    },
 }
 
 impl Source {
@@ -119,6 +133,7 @@ impl Source {
         match self {
             Source::File(path) => path,
             Source::Zipped { zip, .. } => zip,
+            Source::Imported { file, .. } => file,
         }
     }
 
@@ -126,7 +141,9 @@ impl Source {
     pub fn display_name(&self) -> Option<String> {
         match self {
             Source::File(path) => path.file_name(),
-            Source::Zipped { entry, .. } => Path::new(entry).file_name(),
+            Source::Zipped { entry, .. } | Source::Imported { model: entry, .. } => {
+                Path::new(entry).file_name()
+            }
         }
         .map(|name| name.to_string_lossy().into_owned())
     }
@@ -144,6 +161,11 @@ impl Source {
                 let size = entry.size();
                 (entry.is_file() && size <= MAX_MODEL_BYTES).then_some(size)
             }
+            Source::Imported { root, model, .. } => {
+                let import = mod_file(root, &format!("{model}.import")).ok()?;
+                let scene = godot::import_target(&import)?;
+                mod_file(root, &scene).ok().map(|bytes| bytes.len() as u64)
+            }
         }
     }
 
@@ -156,6 +178,8 @@ impl Source {
             }
         };
         match self {
+            // Not a `.glb`: `imported` reads it.
+            Source::Imported { .. } => Err(text::model_damaged().to_owned()),
             Source::File(path) => bounded::read_file(path, MAX_MODEL_BYTES).map_err(too_large),
             Source::Zipped { zip, entry } => {
                 if !archive::is_safe_name(entry) {
@@ -177,6 +201,34 @@ impl Source {
     }
 }
 
+/// A file of a mod by its path in it: `root` is the mod's folder or zip.
+fn mod_file(root: &Path, rel: &str) -> Result<Vec<u8>, String> {
+    if root.is_dir() {
+        let path = link::confined_rel(root, rel).map_err(|e| e.to_string())?;
+        return Source::File(path).read();
+    }
+    Source::Zipped {
+        zip: root.to_path_buf(),
+        entry: rel.to_owned(),
+    }
+    .read()
+}
+
+/// The model of `rel` as Godot imported it, a panic in a decoder being an error.
+fn imported(
+    root: &Path,
+    rel: &str,
+    place: &dyn Fn(Option<&str>) -> Option<Mat4>,
+) -> Result<Model, String> {
+    let import = mod_file(root, &format!("{rel}.import"))?;
+    let scene = godot::import_target(&import).ok_or_else(|| text::model_damaged().to_owned())?;
+    let bytes = mod_file(root, &scene)?;
+    std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        godot::load(&bytes, &mut |rel| mod_file(root, rel), place)
+    }))
+    .unwrap_or_else(|_| Err(text::model_damaged().into()))
+}
+
 /// `parse_bytes` for a file from anywhere: a panic in the parser is an error.
 pub fn parse_guarded(bytes: &[u8]) -> Result<Asset, String> {
     std::panic::catch_unwind(|| parse_bytes(bytes))
@@ -188,6 +240,10 @@ pub fn load(source: &Source) -> Result<Model, String> {
 }
 
 pub fn load_asset(source: &Source) -> Result<Asset, String> {
+    if let Source::Imported { root, model, .. } = source {
+        let model = imported(root, model, &|_| Some(Mat4::IDENTITY))?;
+        return Ok(Asset { model, rig: None });
+    }
     let bytes = source.read()?;
     // A damaged file can trip an assertion inside the parser.
     parse_guarded(&bytes)
@@ -210,6 +266,9 @@ pub fn load_placed(
     source: &Source,
     place: impl Fn(Option<&str>) -> Option<Mat4>,
 ) -> Result<Model, String> {
+    if let Source::Imported { root, model, .. } = source {
+        return imported(root, model, &place);
+    }
     let bytes = source.read()?;
     let parsed = std::panic::AssertUnwindSafe(|| parse(&bytes, &place));
     std::panic::catch_unwind(parsed)
@@ -1415,7 +1474,7 @@ fn parse_within(
     Ok(Asset { model, rig })
 }
 
-fn mip_chain_bytes(mut width: u32, mut height: u32) -> u64 {
+pub(crate) fn mip_chain_bytes(mut width: u32, mut height: u32) -> u64 {
     let mut total = 0;
     loop {
         total += u64::from(width) * u64::from(height) * 4;
@@ -1489,7 +1548,7 @@ fn read_clips<'a>(
     Ok(clips)
 }
 
-fn bounds(vertices: &[Vertex], indices: &[u32]) -> Result<([f32; 3], [f32; 3]), String> {
+pub(crate) fn bounds(vertices: &[Vertex], indices: &[u32]) -> Result<([f32; 3], [f32; 3]), String> {
     let Some(first) = indices.first().copied() else {
         return Err(text::model_no_triangles().into());
     };
@@ -1503,7 +1562,7 @@ fn bounds(vertices: &[Vertex], indices: &[u32]) -> Result<([f32; 3], [f32; 3]), 
     Ok((min.to_array(), max.to_array()))
 }
 
-fn smooth_normals(positions: &[Vec3], indices: &[u32]) -> Vec<Vec3> {
+pub(crate) fn smooth_normals(positions: &[Vec3], indices: &[u32]) -> Vec<Vec3> {
     let mut normals = vec![Vec3::ZERO; positions.len()];
     for t in indices.as_chunks::<3>().0 {
         let [a, b, c] = (*t).map(|i| positions[i as usize]);

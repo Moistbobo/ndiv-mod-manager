@@ -279,7 +279,8 @@ Good to know:
   4 MB. **Save** copies your file into the mod.
 - **Play** beside a sound plays your own file. The game's sounds are packed inside the game, so the
   manager can't play them.
-- **Preview model** opens a window with the weapon's 3D model. It needs the `.glb`, either in the
+- **Preview model** opens a window with the weapon's 3D model. It needs the `.glb` or Godot's
+  imported copy of a static model in the mod, or the `.glb` in the
   mod or among the game's files in the modding kit.
 - **Alternate fire** in **FIRE CONTROL** adds or removes `points.muzzle2`, which is what gives a
   gun the alternate fire on G. Turning it on copies the gun's `muzzle` point (or starts at
@@ -306,7 +307,8 @@ Good to know:
   approximate, so check the placement in the game.
 - **Generate Contact Sheet** is in the right-click menu of every item in the Mod Editor's list. It
   renders the same nine-view JPG as a pilot's sheet, previews it in the contact sheet window, and
-  suggests `<item> contact sheet.jpg` when saving. It needs the same `.glb` as **Preview model**.
+  suggests `<item> contact sheet.jpg` when saving. It needs the same model as **Preview model**: a `.glb`,
+  or the copy Godot imported of a static one.
 - **Overwrite defaults** saves your modified values as the new default: **Restore original** returns
   to them from then on. It asks first and can't be undone.
 - A value marked **default** is left to the game. **Reset** returns a value to that.
@@ -703,6 +705,7 @@ the last release as notes, if that version has no release yet.
 | `item_name.rs` | What a game file is called in the game |
 | `watch.rs` | Noticing new builds |
 | `config.rs`, `profiles.rs`, `added.rs` | Settings, profiles, and date added |
+| `godot.rs` | Reading the static models Godot imported, for mods that ship no `.glb` |
 | `model.rs` | Reading `.glb` files, model statistics, and embedded animation clips |
 | `text.rs` | All interface text, in each language |
 | `ui/` | The window |
