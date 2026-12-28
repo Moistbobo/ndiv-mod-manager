@@ -7,11 +7,13 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::io::{Cursor, Read, Seek};
 use std::path::{Path, PathBuf};
+use std::time::SystemTime;
 
 use crate::archive;
 use crate::bounded;
 use crate::error::{Error, Result};
 use crate::game;
+use crate::import::STAGING_PREFIX;
 use crate::link::{self, LinkKind};
 use crate::manifest::{MAX_MANIFEST_BYTES, ModManifest};
 
@@ -20,6 +22,9 @@ pub enum ModKind {
     Folder,
     Zip,
 }
+
+/// Each file's size and modified time. A zip has one entry, the archive itself.
+pub type Stamp = BTreeMap<String, (u64, SystemTime)>;
 
 #[derive(Debug, Clone)]
 pub struct StoreMod {
@@ -44,6 +49,26 @@ impl StoreMod {
 
     pub fn is_dir(&self) -> bool {
         self.kind == ModKind::Folder
+    }
+
+    /// `None` when a file cannot be looked at, so nothing can be said to be unchanged.
+    pub fn stamp(&self) -> Option<Stamp> {
+        let of = |path: &Path| {
+            let meta = fs::metadata(path).ok()?;
+            Some((meta.len(), meta.modified().ok()?))
+        };
+        match self.kind {
+            ModKind::Zip => Some(Stamp::from([(String::new(), of(&self.path)?)])),
+            ModKind::Folder => self
+                .list_files()
+                .ok()?
+                .into_iter()
+                .map(|file| {
+                    let stat = of(&self.path.join(&file))?;
+                    Some((file, stat))
+                })
+                .collect(),
+        }
     }
 
     /// Every file in the mod, as a `/`-separated path relative to the mod root.
@@ -94,6 +119,12 @@ fn walk(dir: &Path, prefix: &str, out: &mut Vec<String>) -> Result<()> {
         }
     }
     Ok(())
+}
+
+/// Whether `path` is a folder an import is unpacking into.
+pub(crate) fn is_staging(path: &Path) -> bool {
+    path.file_name()
+        .is_some_and(|n| n.to_string_lossy().starts_with(STAGING_PREFIX))
 }
 
 /// Reads and validates mod.json from a folder or a zip.
@@ -262,6 +293,9 @@ impl Store {
         }
         for entry in fs::read_dir(&self.root).map_err(Error::io(&self.root))? {
             let path = entry.map_err(Error::io(&self.root))?.path();
+            if is_staging(&path) {
+                continue;
+            }
             match read_manifest(&path) {
                 Ok((manifest, kind)) => {
                     let m = StoreMod {
@@ -438,7 +472,7 @@ impl Store {
 
     /// Where a new mod called `name` goes: `name`, else `name (0.2.0)`, else `name (0.2.0) (2)`
     /// and up.
-    fn free_path(&self, name: &str, kind: ModKind, version: &str) -> Result<PathBuf> {
+    pub(crate) fn free_path(&self, name: &str, kind: ModKind, version: &str) -> Result<PathBuf> {
         let taken = |path: &PathBuf| fs::symlink_metadata(path).is_ok();
         let path = link::child(&self.root, name)?;
         if !taken(&path) {
@@ -575,7 +609,7 @@ mod tests {
         let cut = t.path().join("cut");
         fs::create_dir_all(&cut).unwrap();
         fs::write(cut.join("mod.json"), br#"{"id":"a","name":"A""#).unwrap();
-        assert!(matches!(read_manifest(&cut), Err(Error::Manifest(_))));
+        assert!(matches!(read_manifest(&cut), Err(Error::ManifestSyntax(_))));
 
         let write_zip = |path: &Path, body: &[u8]| {
             let mut z = zip::ZipWriter::new(fs::File::create(path).unwrap());

@@ -49,7 +49,7 @@ mod projectile;
 pub(super) mod replace;
 
 use super::theme::Palette;
-use super::widgets::{self, caps_label, paint_badge};
+use super::widgets::{self, paint_badge};
 use super::{Action, Shown, keyed_row, paint_selected, shown_switch};
 use crate::{App, Confirm};
 
@@ -750,6 +750,8 @@ const TWO_COLUMNS_FROM: f32 = 900.0;
 const PAGE_MAX_W: f32 = 1400.0;
 /// The shield's one short card, and the pages without a form.
 const SHORT_PAGE_MAX_W: f32 = 760.0;
+/// Keeps `Add…` off the list's divider, like the padding of the rows.
+const ADD_MARGIN: f32 = 10.0;
 
 pub(super) fn item_name<'a>(app: &'a App, item: &'a ItemRef) -> &'a str {
     app.editor.item_name(item)
@@ -822,7 +824,7 @@ pub fn list(app: &mut App, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
                     ui,
                     &m.manifest.name.to_uppercase(),
                     &m.manifest.version,
-                    widgets::button_width(ui, text::add_more()),
+                    widgets::button_width(ui, text::add_more()) + ADD_MARGIN,
                 );
                 add_menu(app, ui, slot, m, actions);
                 for (n, item) in items.into_iter().enumerate() {
@@ -905,7 +907,7 @@ fn add_menu(
 ) {
     let builder = egui::UiBuilder::new()
         .id_salt(("add", &m.manifest.id))
-        .max_rect(slot)
+        .max_rect(slot.with_max_x(slot.right() - ADD_MARGIN))
         .layout(Layout::right_to_left(Align::Center));
     let mut ui = ui.new_child(builder);
     ui.spacing_mut().interact_size.y = slot.height() - 4.0;
@@ -1509,7 +1511,7 @@ fn bar(
         .resizable(false)
         .frame(frame)
         .show(ui, |ui| {
-            let fits = ui.horizontal(|ui| {
+            ui.horizontal(|ui| {
                 if widgets::primary_button(ui, text::save(), dirty)
                     .on_hover_text(text::save_item_hover())
                     .clicked()
@@ -1538,15 +1540,14 @@ fn bar(
                     }
                 }
                 let fits = ui.available_width() >= restore_buttons_width(ui, open);
-                if fits {
-                    restore_buttons(ui, open, actions);
-                }
-                fits
+                ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                    if fits {
+                        restore_buttons(ui, open, actions);
+                    } else {
+                        ui.menu_button("…", |ui| restore_buttons(ui, open, actions));
+                    }
+                });
             });
-            // Long languages need a second row.
-            if !fits.inner {
-                ui.horizontal(|ui| restore_buttons(ui, open, actions));
-            }
         });
     bar.response.rect.top()
 }
@@ -1571,32 +1572,30 @@ fn restore_buttons_width(ui: &egui::Ui, open: &Open) -> f32 {
     buttons + spacing.item_spacing.x + note
 }
 
-/// Restore original and Overwrite defaults, against the right edge.
+/// Restore original and Overwrite defaults, in the caller's layout.
 fn restore_buttons(ui: &mut egui::Ui, open: &Open, actions: &mut Vec<Action>) {
     let pal = Palette::of(ui);
-    ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-        let edited = matches!(open.backup, Backup::Edited { .. });
-        if ui
-            .add_enabled(
-                edited || open.dirty(),
-                egui::Button::new(text::overwrite_defaults()),
-            )
-            .on_hover_text(text::overwrite_hover())
-            .clicked()
-        {
-            actions.push(Action::AskOverwrite);
-        }
-        if ui
-            .add_enabled(edited, egui::Button::new(text::restore()))
-            .on_hover_text(text::restore_hover())
-            .clicked()
-        {
-            actions.push(Action::AskRestore);
-        }
-        if edited {
-            ui.label(RichText::new(text::edited_by_you()).color(pal.dim));
-        }
-    });
+    let edited = matches!(open.backup, Backup::Edited { .. });
+    if ui
+        .add_enabled(
+            edited || open.dirty(),
+            egui::Button::new(text::overwrite_defaults()),
+        )
+        .on_hover_text(text::overwrite_hover())
+        .clicked()
+    {
+        actions.push(Action::AskOverwrite);
+    }
+    if ui
+        .add_enabled(edited, egui::Button::new(text::restore()))
+        .on_hover_text(text::restore_hover())
+        .clicked()
+    {
+        actions.push(Action::AskRestore);
+    }
+    if edited {
+        ui.label(RichText::new(text::edited_by_you()).color(pal.dim));
+    }
 }
 
 /// The "are you sure" dialog for Restore original and Overwrite defaults; Escape or a click
@@ -1732,8 +1731,12 @@ fn card(ui: &mut egui::Ui, title: &str, contents: impl FnOnce(&mut egui::Ui)) {
             let fill = ui.visuals().panel_fill;
             ui.visuals_mut().text_edit_bg_color = Some(fill);
             ui.visuals_mut().widgets.inactive.bg_fill = pal.line;
-            // The cards sit in justified columns, which would space out a title that wraps.
-            ui.vertical(|ui| caps_label(ui, title));
+            // The cards sit in justified columns, which would stretch the title.
+            let title = RichText::new(title)
+                .size(10.5)
+                .color(pal.dim)
+                .extra_letter_spacing(1.6);
+            ui.vertical(|ui| ui.add(egui::Label::new(title).truncate()));
             contents(ui);
         });
 }

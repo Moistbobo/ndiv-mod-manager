@@ -1,14 +1,18 @@
 //! The Multiplayer page: what other players must also have, and how a pasted list differs.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeSet, HashMap};
+use std::path::PathBuf;
+use std::sync::mpsc::{Receiver, TryRecvError, channel};
 
 use eframe::egui::{self, RichText, vec2};
 use ndiv_mod_manager::conflict::ConflictKind;
 use ndiv_mod_manager::game;
-use ndiv_mod_manager::multiplayer::{self, Difference, Entry, Fingerprint, Installed, List, Row};
+use ndiv_mod_manager::multiplayer::{
+    self, Difference, Entry, Fingerprint, Installed, List, Prints, Row,
+};
 use ndiv_mod_manager::reference::Reference;
-use ndiv_mod_manager::store::StoreMod;
-use ndiv_mod_manager::text;
+use ndiv_mod_manager::store::{Stamp, StoreMod};
+use ndiv_mod_manager::{Result, text};
 
 use super::Action;
 use super::theme::Palette;
@@ -17,8 +21,8 @@ use crate::App;
 
 #[derive(Default)]
 pub struct MultiplayerPane {
-    /// Read from the mods' files when the page is first drawn after a change.
-    snapshot: Option<Snapshot>,
+    read: Read,
+    prints: Prints,
     comparing: bool,
     pasted: String,
 }
@@ -26,7 +30,84 @@ pub struct MultiplayerPane {
 impl MultiplayerPane {
     /// The mods or the game changed, so they are read again.
     pub fn forget(&mut self) {
-        self.snapshot = None;
+        match &mut self.read {
+            // The worker is left to finish, so what it has read is kept.
+            Read::Reading(reading) => reading.outdated = true,
+            read => *read = Read::Stale,
+        }
+    }
+
+    #[cfg(test)]
+    pub fn is_reading(&self) -> bool {
+        matches!(self.read, Read::Reading(_))
+    }
+}
+
+/// The mods' files, read when the page is first drawn after a change.
+#[derive(Default)]
+enum Read {
+    #[default]
+    Stale,
+    Reading(Reading),
+    Ready(Snapshot),
+}
+
+/// What the worker sends: first which mods changed, then one code for each of them.
+enum Message {
+    Changed {
+        changed: Vec<(StoreMod, Option<Stamp>)>,
+        unchanged: HashMap<PathBuf, Fingerprint>,
+    },
+    Code(Result<Fingerprint>),
+}
+
+struct Reading {
+    rx: Receiver<Message>,
+    /// Some mod has never been read, so there is something to wait for.
+    unread: bool,
+    /// The mods being read, in the order their codes arrive. `None` until the worker has looked.
+    changed: Option<Vec<(StoreMod, Option<Stamp>)>>,
+    received: usize,
+    /// By the mod's path. A mod that could not be read has no entry.
+    done: HashMap<PathBuf, Fingerprint>,
+    /// The mods changed since the worker began.
+    outdated: bool,
+}
+
+impl Reading {
+    /// Takes what the worker has sent. True when it will send no more.
+    fn receive(&mut self, prints: &mut Prints) -> bool {
+        loop {
+            let message = match self.rx.try_recv() {
+                Ok(message) => message,
+                Err(TryRecvError::Empty) => {
+                    let all = |changed: &Vec<_>| changed.len() == self.received;
+                    return self.changed.as_ref().is_some_and(all);
+                }
+                Err(TryRecvError::Disconnected) => return true,
+            };
+            match message {
+                Message::Changed { changed, unchanged } => {
+                    self.changed = Some(changed);
+                    self.done = unchanged;
+                }
+                Message::Code(print) => {
+                    let Some((m, stamp)) = self.changed.iter().flatten().nth(self.received) else {
+                        continue;
+                    };
+                    self.received += 1;
+                    match print {
+                        Ok(print) => {
+                            if let Some(stamp) = stamp {
+                                prints.insert(m.path.clone(), stamp.clone(), print.clone());
+                            }
+                            self.done.insert(m.path.clone(), print);
+                        }
+                        Err(e) => log::warn!("{}: {e}", m.manifest.id),
+                    }
+                }
+            }
+        }
     }
 }
 
@@ -70,7 +151,12 @@ impl Snapshot {
     }
 }
 
-fn snapshot(app: &App, reference: &Reference, ticked: &[String]) -> Snapshot {
+fn snapshot(
+    app: &App,
+    reference: &Reference,
+    ticked: &[String],
+    prints: &HashMap<PathBuf, Fingerprint>,
+) -> Snapshot {
     let game_version = app.game_version.as_deref();
     let mut warnings = Vec::new();
     let mut own_warnings = Vec::new();
@@ -83,13 +169,9 @@ fn snapshot(app: &App, reference: &Reference, ticked: &[String]) -> Snapshot {
     for m in ordered {
         let manifest = &m.manifest;
         let enabled = app.session.enabled().contains(&manifest.id);
-        let print = match multiplayer::fingerprint(m, reference) {
-            Ok(print) => print,
-            Err(e) => {
-                log::warn!("{}: {e}", manifest.id);
-                warnings.push(text::mp_unreadable(&manifest.name));
-                continue;
-            }
+        let Some(print) = prints.get(&m.path).cloned() else {
+            warnings.push(text::mp_unreadable(&manifest.name));
+            continue;
         };
         let right_game =
             game_version.is_none_or(|v| multiplayer::made_for(&manifest.game_version, v));
@@ -98,7 +180,7 @@ fn snapshot(app: &App, reference: &Reference, ticked: &[String]) -> Snapshot {
             warnings.push(text::mp_wrong_game(&manifest.name, made));
         }
         if let Some(needs) = app.unmet.get(&manifest.id) {
-            warnings.push(text::mp_missing_need(&manifest.name, &needs.join(", ")));
+            warnings.push(text::mp_missing_need(&manifest.name, &app.mod_names(needs)));
         }
         if app.duplicates.contains(&manifest.id) {
             warnings.push(text::mp_duplicate(&manifest.id));
@@ -153,26 +235,97 @@ fn snapshot(app: &App, reference: &Reference, ticked: &[String]) -> Snapshot {
     }
 }
 
-fn read(app: &App) -> Option<Snapshot> {
-    let reference = app.mp_reference.as_ref()?;
+fn ready(app: &App, reference: &Reference, prints: &HashMap<PathBuf, Fingerprint>) -> Read {
     let settings = game::settings_file().and_then(|path| std::fs::read_to_string(path).ok());
     let ticked = game::mods_list_ticked(&settings.unwrap_or_default());
-    Some(snapshot(app, reference, &ticked))
+    Read::Ready(snapshot(app, reference, &ticked, prints))
+}
+
+/// Reads the changed mods on a thread of its own.
+fn start(app: &mut App, reference: &Reference, ctx: &egui::Context) -> Read {
+    let dir = app.session.config.game_dir.clone().unwrap_or_default();
+    let prints = &mut app.multiplayer.prints;
+    prints.for_game(&dir, reference);
+    let mods: Vec<(StoreMod, Option<(Stamp, Fingerprint)>)> = app
+        .mods
+        .iter()
+        .map(|m| (m.clone(), prints.get(&m.path).cloned()))
+        .collect();
+    let unread = mods.iter().any(|(_, known)| known.is_none());
+    let (tx, rx) = channel();
+    let reference = reference.clone();
+    let ctx = ctx.clone();
+    std::thread::spawn(move || {
+        let send = |message| {
+            let sent = tx.send(message).is_ok();
+            ctx.request_repaint();
+            sent
+        };
+        let mut changed = Vec::new();
+        let mut unchanged = HashMap::new();
+        for (m, known) in mods {
+            // Taken before the mod is read, so a file written meanwhile is read again next time.
+            let stamp = m.stamp();
+            match known {
+                Some((made_from, print)) if stamp.as_ref() == Some(&made_from) => {
+                    unchanged.insert(m.path, print);
+                }
+                _ => changed.push((m, stamp)),
+            }
+        }
+        let to_read: Vec<StoreMod> = changed.iter().map(|(m, _)| m.clone()).collect();
+        if !send(Message::Changed { changed, unchanged }) {
+            return;
+        }
+        for m in to_read {
+            if !send(Message::Code(multiplayer::fingerprint(&m, &reference))) {
+                break;
+            }
+        }
+    });
+    Read::Reading(Reading {
+        rx,
+        unread,
+        changed: None,
+        received: 0,
+        done: HashMap::new(),
+        outdated: false,
+    })
+}
+
+fn advance(app: &mut App, ctx: &egui::Context) {
+    let Some(reference) = app.mp_reference.clone() else {
+        return;
+    };
+    app.multiplayer.read = match std::mem::take(&mut app.multiplayer.read) {
+        Read::Stale => start(app, &reference, ctx),
+        Read::Reading(mut reading) => {
+            if !reading.receive(&mut app.multiplayer.prints) {
+                Read::Reading(reading)
+            } else if reading.outdated {
+                start(app, &reference, ctx)
+            } else {
+                ready(app, &reference, &reading.done)
+            }
+        }
+        read @ Read::Ready(_) => read,
+    };
 }
 
 pub fn page(app: &mut App, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
-    if app.multiplayer.snapshot.is_none() {
-        app.multiplayer.snapshot = read(app);
-    }
+    advance(app, ui.ctx());
     let game_version = app.game_version.clone().unwrap_or_default();
     let running = app.running;
     let MultiplayerPane {
-        snapshot,
+        read,
         comparing,
         pasted,
+        ..
     } = &mut app.multiplayer;
-    let Some(snapshot) = snapshot else {
-        return;
+    let snapshot = match read {
+        Read::Ready(snapshot) => snapshot,
+        Read::Reading(reading) => return progress(ui, reading),
+        Read::Stale => return,
     };
     egui::ScrollArea::vertical()
         .auto_shrink(false)
@@ -238,6 +391,34 @@ pub fn page(app: &mut App, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
                     }
                     ui.label(RichText::new(text::mp_tick_hint()).color(pal.dim));
                 });
+        });
+}
+
+/// Nothing is drawn while the worker only looks at mods that were all read before, so a list that
+/// turns out unchanged shows no reading state.
+fn progress(ui: &mut egui::Ui, reading: &Reading) {
+    let changed = reading.changed.as_deref().unwrap_or_default();
+    if !reading.unread && changed.is_empty() {
+        return;
+    }
+    egui::Frame::new()
+        .inner_margin(egui::Margin::symmetric(14, 12))
+        .show(ui, |ui| {
+            ui.spacing_mut().item_spacing.y = 8.0;
+            let pal = Palette::of(ui);
+            ui.label(RichText::new(text::mp_reading()).size(17.0).strong());
+            ui.label(RichText::new(text::mp_reading_hint()).color(pal.dim));
+            ui.horizontal(|ui| {
+                ui.spinner();
+                if let Some((m, _)) = changed.get(reading.received) {
+                    let at = reading.received + 1;
+                    ui.label(format!("{at} / {} · {}", changed.len(), m.manifest.name));
+                }
+            });
+            if !changed.is_empty() {
+                let part = reading.received as f32 / changed.len() as f32;
+                ui.add(egui::ProgressBar::new(part).desired_width(360.0));
+            }
         });
 }
 
@@ -435,6 +616,7 @@ mod tests {
     use super::*;
     use crate::{AppPaths, Tab};
     use eframe::egui::{Pos2, RawInput, Rect, epaint::Shape};
+    use std::time::{Duration, Instant};
 
     fn write(path: &std::path::Path, text: &str) {
         std::fs::create_dir_all(path.parent().unwrap()).unwrap();
@@ -470,36 +652,47 @@ mod tests {
         app
     }
 
-    fn drawn(app: &mut App) -> String {
-        fn collect(shape: &Shape, found: &mut String) {
-            match shape {
-                Shape::Text(t) => {
-                    found.push_str(t.galley.text());
-                    found.push('\n');
-                }
-                Shape::Vec(shapes) => shapes.iter().for_each(|s| collect(s, found)),
-                _ => {}
+    fn collect(shape: &Shape, found: &mut String) {
+        match shape {
+            Shape::Text(t) => {
+                found.push_str(t.galley.text());
+                found.push('\n');
             }
+            Shape::Vec(shapes) => shapes.iter().for_each(|s| collect(s, found)),
+            _ => {}
         }
-        let ctx = egui::Context::default();
+    }
+
+    fn frame(ctx: &egui::Context, app: &mut App) -> String {
+        let input = RawInput {
+            screen_rect: Some(Rect::from_min_size(Pos2::ZERO, vec2(1400.0, 900.0))),
+            ..Default::default()
+        };
+        let mut output = ctx.run_ui(input, |ui| {
+            crate::ui::draw(app, ui);
+        });
+        output.textures_delta.clear();
         let mut found = String::new();
-        // The second frame has the grid's column widths.
-        for _ in 0..2 {
-            found.clear();
-            let input = RawInput {
-                screen_rect: Some(Rect::from_min_size(Pos2::ZERO, vec2(1400.0, 900.0))),
-                ..Default::default()
-            };
-            let mut output = ctx.run_ui(input, |ui| {
-                crate::ui::draw(app, ui);
-            });
-            output.textures_delta.clear();
-            output
-                .shapes
-                .iter()
-                .for_each(|s| collect(&s.shape, &mut found));
-        }
+        output
+            .shapes
+            .iter()
+            .for_each(|s| collect(&s.shape, &mut found));
         found
+    }
+
+    fn drawn(app: &mut App) -> String {
+        let ctx = egui::Context::default();
+        let started = Instant::now();
+        loop {
+            frame(&ctx, app);
+            if !app.multiplayer.is_reading() {
+                break;
+            }
+            assert!(started.elapsed() < Duration::from_secs(30), "still reading");
+            std::thread::sleep(Duration::from_millis(1));
+        }
+        // The second frame has the grid's column widths.
+        frame(&ctx, app)
     }
 
     #[test]
@@ -527,7 +720,7 @@ mod tests {
         let mut app = app(tmp.path(), "0.7.12");
         app.tab = Tab::Multiplayer;
         drawn(&mut app);
-        let mut theirs = app.multiplayer.snapshot.as_ref().unwrap().list("0.7.11");
+        let mut theirs = snapshot_of(&app).list("0.7.11");
         theirs.mods[0].id = "gone".into();
         theirs.mods[0].name = "Shield rework".into();
         app.multiplayer.comparing = true;
@@ -547,7 +740,7 @@ mod tests {
             assert!(page.contains(&line), "{line}\n---\n{page}");
         }
         assert_eq!(*app.session.enabled(), ticks);
-        let snapshot = app.multiplayer.snapshot.as_ref().unwrap();
+        let snapshot = snapshot_of(&app);
         let installed: Vec<Installed> = snapshot.mods.iter().map(|m| m.installed.clone()).collect();
         let copied = actions_text(snapshot, &multiplayer::compare(&installed, &theirs));
         let want = [
@@ -572,5 +765,140 @@ mod tests {
                 "{version}"
             );
         }
+    }
+
+    fn snapshot_of(app: &App) -> &Snapshot {
+        match &app.multiplayer.read {
+            Read::Ready(snapshot) => snapshot,
+            _ => panic!("the mods are not read"),
+        }
+    }
+
+    fn code_of(app: &App, id: &str) -> String {
+        let of = |m: &&Mod| m.installed.entry.id == id;
+        snapshot_of(app)
+            .mods
+            .iter()
+            .find(of)
+            .unwrap()
+            .print
+            .code
+            .clone()
+    }
+
+    /// Writes `text` over a file and leaves it `seconds` newer than it was.
+    fn rebuild(path: &std::path::Path, text: &str, seconds: u64) {
+        let was = std::fs::metadata(path).unwrap().modified().unwrap();
+        std::fs::write(path, text).unwrap();
+        let file = std::fs::File::options().write(true).open(path).unwrap();
+        file.set_modified(was + Duration::from_secs(seconds))
+            .unwrap();
+    }
+
+    fn packed(path: &std::path::Path, file: &str) {
+        let mut zip = zip::ZipWriter::new(std::fs::File::create(path).unwrap());
+        for (name, text) in [
+            (
+                "mod.json",
+                r#"{"id":"packed","name":"packed","version":"1"}"#,
+            ),
+            (file, "{}"),
+        ] {
+            zip.start_file(name, zip::write::SimpleFileOptions::default())
+                .unwrap();
+            std::io::Write::write_all(&mut zip, text.as_bytes()).unwrap();
+        }
+        zip.finish().unwrap();
+    }
+
+    fn opened(dir: &std::path::Path) -> App {
+        let mut app = app(dir, "0.7.12");
+        app.tab = Tab::Multiplayer;
+        drawn(&mut app);
+        app
+    }
+
+    #[test]
+    fn the_first_frame_after_a_change_says_it_is_reading() {
+        let tmp = tempfile::tempdir().unwrap();
+        let mut app = app(tmp.path(), "0.7.12");
+        app.tab = Tab::Multiplayer;
+        let first = frame(&egui::Context::default(), &mut app);
+        assert!(first.contains(text::mp_reading()), "{first}");
+        assert!(!first.contains(text::mp_copy()), "{first}");
+        assert!(drawn(&mut app).contains(&text::mp_must_match(1)));
+    }
+
+    #[test]
+    fn a_mod_whose_size_and_time_are_unchanged_is_not_read_again() {
+        let tmp = tempfile::tempdir().unwrap();
+        let mut app = opened(tmp.path());
+        let code = code_of(&app, "guns");
+        rebuild(&tmp.path().join("store/guns/data/a.json"), "[]", 0);
+        app.multiplayer.forget();
+        let ctx = egui::Context::default();
+        loop {
+            let page = frame(&ctx, &mut app);
+            assert!(!page.contains(text::mp_reading()), "{page}");
+            if !app.multiplayer.is_reading() {
+                break;
+            }
+            std::thread::sleep(Duration::from_millis(1));
+        }
+        assert_eq!(code_of(&app, "guns"), code);
+    }
+
+    #[test]
+    fn a_mod_rebuilt_in_place_gets_a_new_code() {
+        let tmp = tempfile::tempdir().unwrap();
+        let mut app = app(tmp.path(), "0.7.12");
+        let zip = tmp.path().join("store/packed.zip");
+        packed(&zip, "data/z.json");
+        app.refresh();
+        app.tab = Tab::Multiplayer;
+        drawn(&mut app);
+        let codes = [code_of(&app, "guns"), code_of(&app, "packed")];
+        rebuild(&tmp.path().join("store/guns/data/a.json"), "[]", 2);
+        let was = std::fs::metadata(&zip).unwrap().modified().unwrap();
+        packed(&zip, "data/other.json");
+        let file = std::fs::File::options().write(true).open(&zip).unwrap();
+        file.set_modified(was + Duration::from_secs(2)).unwrap();
+        app.multiplayer.forget();
+        drawn(&mut app);
+        assert_ne!(code_of(&app, "guns"), codes[0]);
+        assert_ne!(code_of(&app, "packed"), codes[1]);
+    }
+
+    #[test]
+    fn another_reference_drops_the_codes_already_made() {
+        let tmp = tempfile::tempdir().unwrap();
+        let mut app = opened(tmp.path());
+        assert!(drawn(&mut app).contains("data/a.json"));
+        write(
+            &tmp.path().join("game/mods/MODDING_KIT/mod_reference.json"),
+            r#"{"format":1,"files":[{"path":"data/a.json","title":"A","local_only":true}]}"#,
+        );
+        app.read_game_version();
+        let page = drawn(&mut app);
+        assert!(!page.contains("data/a.json"), "{page}");
+    }
+
+    #[test]
+    fn a_change_while_reading_is_in_the_list_that_follows() {
+        let tmp = tempfile::tempdir().unwrap();
+        let mut app = app(tmp.path(), "0.7.12");
+        app.tab = Tab::Multiplayer;
+        frame(&egui::Context::default(), &mut app);
+        let extra = tmp.path().join("store/extra");
+        write(
+            &extra.join("mod.json"),
+            r#"{"id":"extra","name":"extra","version":"1"}"#,
+        );
+        write(&extra.join("data/e.json"), "{}");
+        app.refresh();
+        app.set_mods(vec!["extra".into()], true);
+        let page = drawn(&mut app);
+        assert!(page.contains(&text::mp_must_match(2)), "{page}");
+        assert!(!page.contains(&text::mp_unreadable("extra")), "{page}");
     }
 }
