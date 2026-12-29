@@ -507,20 +507,29 @@ impl Session {
         };
         let bytes = match override_cfg::read(game_dir) {
             Ok(bytes) => bytes,
-            Err(e) if e.kind() == std::io::ErrorKind::NotFound => Vec::new(),
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(Default::default()),
             Err(e) => return Err(e),
         };
         let settings = game::settings_file();
         let user_dir = settings.as_deref().and_then(Path::parent);
         let allowed = self.config.script_hashes.get(game_dir);
         let mut prints = override_cfg::Fingerprinter::new(game_dir, user_dir);
-        let found = override_cfg::entries(&bytes)
+        let known = self.config.scripts_off.get(game_dir);
+        let lost = known.map_or_else(Vec::new, |k| override_cfg::lost_entries(&bytes, k));
+        let in_file = override_cfg::entries(&bytes);
+        let first_lost = in_file.len();
+        let found = in_file
             .into_iter()
+            .chain(lost)
             .map(|entry| ScriptStatus {
                 print: prints.of(&entry.targets),
                 allowed: allowed.and_then(|a| a.get(&entry.name)).cloned(),
                 entry,
             })
+            .enumerate()
+            // A script that is in neither the file nor its folder was uninstalled.
+            .filter(|(i, s)| *i < first_lost || s.print.as_ref().is_none_or(|p| !p.missing))
+            .map(|(_, script)| script)
             .collect();
         Ok((bytes, found))
     }
@@ -539,11 +548,13 @@ impl Locked<'_> {
     pub fn switch_script(&self, seen: &[u8], name: &str, on: bool) -> Result<()> {
         self.refuse_while_running(text::running_no_script_change())?;
         let game_dir = self.config.game_dir.as_deref().ok_or(Error::GameNotFound)?;
-        override_cfg::replace(
-            &game_dir.join(override_cfg::OVERRIDE_FILE),
-            seen,
-            &override_cfg::switched(seen, name, on),
-        )
+        let known = self.config.scripts_off.get(game_dir);
+        let new = match known.and_then(|k| k.get(name)) {
+            Some(lines) if on => override_cfg::restored(seen, name, lines),
+            _ => seen.to_vec(),
+        };
+        let new = override_cfg::switched(&new, name, on);
+        override_cfg::replace(&game_dir.join(override_cfg::OVERRIDE_FILE), seen, &new)
     }
 
     pub fn save_profiles(&self) -> Result<()> {

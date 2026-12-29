@@ -24,7 +24,7 @@ use ndiv_mod_manager::limits::Limits;
 use ndiv_mod_manager::link::LinkKind;
 use ndiv_mod_manager::manifest::ModManifest;
 use ndiv_mod_manager::model::Source;
-use ndiv_mod_manager::override_cfg::{self, Entry};
+use ndiv_mod_manager::override_cfg::{self, Entry, OffLines};
 use ndiv_mod_manager::package::{self, Package};
 use ndiv_mod_manager::pilots::Pilot;
 use ndiv_mod_manager::profiles::Profiles;
@@ -688,11 +688,20 @@ impl App {
             })
             .collect();
         self.scripts = Scripts { bytes, rows };
+        let bytes = &self.scripts.bytes;
+        let known = self.session.config.scripts_off.get(&game_dir);
+        let same = known.map_or_else(
+            || override_cfg::off_lines(bytes, &OffLines::new()).is_empty(),
+            |known| override_cfg::off_lines(bytes, known) == *known,
+        );
         // A config.json that could not be read is not written over unasked.
-        if first_seen.is_empty() || !self.session.config_read {
+        if first_seen.is_empty() && same || !self.session.config_read {
             return;
         }
         let saved = self.session.lock().and_then(|mut session| {
+            let off = session.config.scripts_off.entry(game_dir.clone());
+            let off = off.or_default();
+            *off = override_cfg::off_lines(bytes, off);
             let allowed = session.config.script_hashes.entry(game_dir).or_default();
             for (name, hash) in first_seen {
                 allowed.entry(name).or_insert(hash);
@@ -700,7 +709,7 @@ impl App {
             session.save_config()
         });
         if let Err(e) = saved {
-            log::warn!("script hashes: {e}");
+            log::warn!("scripts: {e}");
         }
     }
 

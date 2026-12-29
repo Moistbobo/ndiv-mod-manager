@@ -97,6 +97,9 @@ change the **Mods folder**. Otherwise mods are kept in `store\` beside the exe.
   stop it loading from the next game start. Ticking it asks first, because a script can do anything
   your Windows account can. To switch a script off, the manager puts `;ndivmm-off ` in front of its
   lines, and takes only that away to switch it on. A line you commented out yourself is not listed.
+  Changing RENDERER or RENDER THREAD in the game rewrites the file without comments, so the manager
+  also keeps those lines in `config.json`. The script stays listed as **OFF** while its files are in
+  the game folder, and ticking it puts its lines back.
   Boxes work only when every line of the file is blank, a `;` comment, a `[section]`, or a plain
   `key=value` whose value is a number, `true`, `false`, `null` or a `"..."` string with no `\` in it.
   A multi-line value such as an input map, a byte order mark, or a setting that makes the game load
@@ -535,7 +538,7 @@ Everything sits beside the exe, so you can move the whole setup as one folder.
 
 | File or folder | What it holds |
 |---|---|
-| `config.json` | Your settings |
+| `config.json` | Your settings, and the `override.cfg` lines you switched off |
 | `profiles.json` | Your profiles |
 | `store\` | Mods, unless you chose another folder |
 | `custom_pilots\` | Pilots, unless you chose another folder |
