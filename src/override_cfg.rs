@@ -11,6 +11,8 @@
 //! The game writes the file again without comments when some of its settings change, which loses
 //! the lines that are switched off. So they are also kept in config.json, as `OffLines`.
 
+pub mod block;
+
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::fs::{self, File};
 use std::io::{self, Read, Write};
@@ -559,7 +561,8 @@ pub fn lost_entries(bytes: &[u8], known: &OffLines) -> Vec<Entry> {
 pub fn restored(bytes: &[u8], name: &str, lines: &[OffLine]) -> Vec<u8> {
     let mut new = bytes.to_vec();
     for line in lines {
-        new = with_line(&new, line);
+        let value = format!("\"{}\"", line.value);
+        new = with_line(&new, &line.section, &line.key, &value);
     }
     // config.json can be edited by hand, so what it gave is read back before it is used.
     let before = String::from_utf8_lossy(bytes);
@@ -576,26 +579,27 @@ pub fn restored(bytes: &[u8], name: &str, lines: &[OffLine]) -> Vec<u8> {
     if fits { new } else { bytes.to_vec() }
 }
 
-fn with_line(bytes: &[u8], line: &OffLine) -> Vec<u8> {
+/// The file with `key=value` added at the end of the last `[into]`, which is made if there is none.
+fn with_line(bytes: &[u8], into: &str, key: &str, value: &str) -> Vec<u8> {
     let newline = if bytes.windows(2).any(|w| w == b"\r\n") {
         "\r\n"
     } else {
         "\n"
     };
     let mut section = "";
-    let mut end = line.section.is_empty().then_some(0);
+    let mut end = into.is_empty().then_some(0);
     for (at, text) in lines(bytes) {
         let read = strict_line(text).flatten();
         if let Some(Line::Header(header)) = read {
             section = header;
         }
-        if section == line.section && read.is_some() {
+        if section == into && read.is_some() {
             end = Some(at + text.len());
         }
     }
     let header = match end {
         Some(_) => String::new(),
-        None => format!("[{}]{newline}", line.section),
+        None => format!("[{into}]{newline}"),
     };
     let (head, tail) = bytes.split_at(end.unwrap_or(bytes.len()));
     let gap = if head.is_empty() || head.ends_with(b"\n") {
@@ -603,7 +607,7 @@ fn with_line(bytes: &[u8], line: &OffLine) -> Vec<u8> {
     } else {
         newline
     };
-    let added = format!("{gap}{header}{}=\"{}\"{newline}", line.key, line.value);
+    let added = format!("{gap}{header}{key}={value}{newline}");
     [head, added.as_bytes(), tail].concat()
 }
 

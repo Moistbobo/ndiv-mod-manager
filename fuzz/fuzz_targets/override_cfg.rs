@@ -1,11 +1,31 @@
 #![no_main]
 
 use libfuzzer_sys::fuzz_target;
+use ndiv_mod_manager::override_cfg::block::{Written, combine, players_part, read_mod, with_block};
 use ndiv_mod_manager::override_cfg::{
     OFF_MARK, OffLines, entries, lost_entries, off_lines, restored, switched,
 };
 
+/// The halves of the input are a mod's file and the player's.
+fn block(data: &[u8]) {
+    let (from_mod, players) = data.split_at(data.len() / 2);
+    let Ok(read) = read_mod(from_mod) else {
+        return;
+    };
+    let (combined, clashes) = combine(&[&read.settings, &read.settings]);
+    assert_eq!(combined, read.settings);
+    assert!(clashes.is_empty());
+    let players = players_part(players, &Written::default());
+    let Ok((new, written)) = with_block(&players, &combined) else {
+        return;
+    };
+    assert!(new.starts_with(&players));
+    assert_eq!(read_mod(&new[players.len()..]).unwrap().settings, combined);
+    assert_eq!(players_part(&new, &written), players);
+}
+
 fuzz_target!(|data: &[u8]| {
+    block(data);
     let rows = entries(data);
     // Each switch reads the whole file again.
     for (index, row) in rows.iter().enumerate().take(4) {
