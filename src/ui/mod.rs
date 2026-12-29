@@ -1,6 +1,7 @@
 //! The window: top bar, mod list, side pane, status bar. Drawing only reads `App`; anything the
 //! user does comes back as an `Action` for `App::act` to carry out.
 
+mod code_mods;
 mod conflicts;
 mod delete;
 mod dropbox;
@@ -79,6 +80,21 @@ pub enum Action {
     /// The answers to the dialog about a dropped package folder.
     ConfirmPackage,
     CancelPackage,
+    /// The answers to the dialog about a dropped mod that runs code.
+    ConfirmCodeAdd,
+    CancelCodeAdd,
+    CancelUnpack,
+    ToggleCodeMod(String, bool),
+    /// A mod's id and the version to use.
+    UseCodeVersion(String, String),
+    /// A mod's id, and one version of it or `None` for all.
+    AskCodeDelete(String, Option<String>),
+    ConfirmCodeDelete,
+    CancelCodeDelete,
+    AskCodeAccept(String),
+    ConfirmCodeAccept,
+    CancelCodeAccept,
+    ShowCodeClashes(bool),
     SelectProfile(String),
     AskProfile(ProfileDialog),
     /// The profile dialog's confirm button.
@@ -254,6 +270,7 @@ pub fn draw(app: &mut App, root: &mut egui::Ui) -> Vec<Action> {
         delete_all_dialog(state, root, &mut actions);
     }
     package_dialog(app, root, &mut actions);
+    code_mods::dialogs(app, root, &mut actions);
     if let Some(confirm) = app.pending_confirm {
         editor::confirm_dialog(app, confirm, root, &mut actions);
     }

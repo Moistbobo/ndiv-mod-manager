@@ -24,7 +24,7 @@ use ndiv_mod_manager::limits::Limits;
 use ndiv_mod_manager::link::LinkKind;
 use ndiv_mod_manager::manifest::ModManifest;
 use ndiv_mod_manager::model::Source;
-use ndiv_mod_manager::override_cfg::{self, Entry, OffLines};
+use ndiv_mod_manager::override_cfg::{self, Entry, OffLines, block};
 use ndiv_mod_manager::package::{self, Package};
 use ndiv_mod_manager::pilots::Pilot;
 use ndiv_mod_manager::profiles::Profiles;
@@ -40,6 +40,7 @@ use ndiv_mod_manager::tscn::{self, Nose, Picked};
 use ndiv_mod_manager::watch::{self, ReadyMod, WatchEvent, Watcher};
 use ndiv_mod_manager::{game, logger};
 
+mod code_mods;
 mod poll;
 mod ui;
 use ui::{Action, SheetKey, SoundSource, Turn};
@@ -134,6 +135,8 @@ enum Badge {
     /// The script files differ from when the player last allowed them.
     Changed,
     Missing,
+    /// Its autoload stands in for a part of the game.
+    ReplacesGame,
 }
 
 /// The question before a script is allowed to run.
@@ -303,6 +306,7 @@ struct App {
     /// Where the permission for `ndivmm-cli` is kept.
     agent_access: Access,
     scripts: Scripts,
+    code: code_mods::CodeMods,
     /// Set while the dialog that allows a script is open.
     pending_script: Option<PendingScript>,
     /// What the journal says is linked into the game's mods folder.
@@ -396,6 +400,7 @@ impl App {
             #[cfg(test)]
             agent_access: Access::at(r"Software\NDIVModManagerTest\unset"),
             scripts: Scripts::default(),
+            code: Default::default(),
             pending_script: None,
             deployed: Vec::new(),
             by_hand: Vec::new(),
@@ -636,6 +641,7 @@ impl App {
         self.refresh_pilots();
         self.refresh_user_files();
         self.refresh_scripts();
+        self.refresh_code_mods();
         self.sync_editor();
         self.multiplayer.forget();
     }
@@ -671,6 +677,7 @@ impl App {
                 } = script;
                 let badge = match &print {
                     _ if !entry.on => Badge::Off,
+                    _ if block::replaces_game(&entry.name) => Badge::ReplacesGame,
                     Some(p) if p.missing => Badge::Missing,
                     Some(p) if allowed.as_ref().is_some_and(|hash| *hash != p.hash) => {
                         Badge::Changed
@@ -1311,7 +1318,12 @@ impl App {
             }
         };
         match running.finish() {
-            Ok(Some(report)) => self.export = Some(ui::ExportJob::Done(report)),
+            Ok(Some(report)) => {
+                self.export = Some(ui::ExportJob::Done(report));
+                if !self.code.rows.is_empty() {
+                    self.note(text::code_export_left_out().into());
+                }
+            }
             Ok(None) => self.note(text::export_cancelled().into()),
             Err(e) => self.fail(e),
         }
@@ -2234,6 +2246,9 @@ impl App {
             }
             return self.refresh_pilots();
         }
+        if self.take_code_package(path) {
+            return;
+        }
         if path.is_dir() && !path.join(game::MANIFEST_FILE).is_file() {
             match package::read(&self.session.store, path) {
                 Ok(Some(found)) => return self.pending_packages.push(found),
@@ -2482,6 +2497,18 @@ impl App {
             Action::SetSelected(ids, members, on) => self.set_selected(ids, members, on),
             Action::ConfirmPackage => self.confirm_package(),
             Action::CancelPackage => self.cancel_package(),
+            Action::ConfirmCodeAdd => self.confirm_code_add(),
+            Action::CancelCodeAdd => self.cancel_code_add(),
+            Action::CancelUnpack => self.cancel_unpack(),
+            Action::ToggleCodeMod(id, on) => self.toggle_code_mod(&id, on),
+            Action::UseCodeVersion(id, release) => self.use_code_version(&id, &release),
+            Action::AskCodeDelete(id, release) => self.ask_code_delete(&id, release),
+            Action::ConfirmCodeDelete => self.confirm_code_delete(),
+            Action::CancelCodeDelete => self.code.delete = None,
+            Action::AskCodeAccept(id) => self.ask_code_accept(&id),
+            Action::ConfirmCodeAccept => self.confirm_code_accept(),
+            Action::CancelCodeAccept => self.code.accept = None,
+            Action::ShowCodeClashes(open) => self.code.clashes_open = open,
             Action::SelectProfile(name) => self.select_profile(&name),
             Action::AskProfile(dialog) => {
                 self.profile_dialog_for = self
@@ -2922,6 +2949,7 @@ impl App {
         ui.request_repaint_after(WAIT_POLL);
         self.follow_export(ui.ctx());
         self.follow_import(ui.ctx());
+        self.follow_code_mods(ui.ctx());
 
         // Redo has to be checked first: egui ignores an extra Shift on Ctrl+Z.
         if self.editor_shortcuts_enabled(ui.ctx()) {

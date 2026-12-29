@@ -17,6 +17,13 @@ const END: &[u8] = b";ndivmm-end";
 /// The autoloads of game 0.7.13 itself. Setting one replaces a part of the game.
 const GAME_AUTOLOADS: [&str; 6] = ["Mods", "Crash", "Terrain", "Game", "Net", "Pilots"];
 
+/// Whether an autoload of this name stands in for a part of the game.
+pub fn replaces_game(name: &str) -> bool {
+    GAME_AUTOLOADS
+        .iter()
+        .any(|own| own.eq_ignore_ascii_case(name))
+}
+
 /// What the game writes to `override.cfg` itself for RENDERER and RENDER THREAD, without the
 /// feature a key can end in, such as `.windows`. `ndiv/` holds its notes on that choice.
 const GAME_WRITES: [&str; 2] = [
@@ -71,10 +78,7 @@ pub struct Written {
 pub fn read_mod(bytes: &[u8]) -> Result<ModSettings, Refusal> {
     let scan = followed(bytes)?;
     for name in &scan.names {
-        if GAME_AUTOLOADS
-            .iter()
-            .any(|own| own.eq_ignore_ascii_case(name.name))
-        {
+        if replaces_game(name.name) {
             return Err(Refusal::GameAutoload {
                 name: name.name.to_owned(),
             });
