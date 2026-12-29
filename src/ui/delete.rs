@@ -185,6 +185,9 @@ fn asking(
                     preview.files,
                     preview.decals,
                 ));
+                if preview.scripts > 0 {
+                    ui.label(format!("{}: {}", text::script_mods(), preview.scripts));
+                }
             }
             Level::Everything => {
                 ui.label(RichText::new(text::delete_cannot_undo()).color(pal.danger));

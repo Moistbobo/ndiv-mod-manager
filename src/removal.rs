@@ -12,7 +12,9 @@ use crate::dropbox::Dropbox;
 use crate::error::{Error, Result};
 use crate::game::{self, MusicPlace};
 use crate::link;
+use crate::override_cfg::OVERRIDE_FILE;
 use crate::pilots::Pilots;
+use crate::script_mod::{self, live::Blocks};
 use crate::session::{LOCK_FILE, Locked, Session};
 use crate::text;
 
@@ -39,6 +41,8 @@ pub struct Preview {
     pub pilots: usize,
     pub files: usize,
     pub decals: usize,
+    /// Folders and files of script mods.
+    pub scripts: usize,
     /// Size of the data folders that `Level::Everything` deletes.
     pub library_bytes: u64,
     /// Size of the settings, journals and log it deletes.
@@ -48,7 +52,7 @@ pub struct Preview {
 
 impl Preview {
     pub fn links(&self) -> usize {
-        self.mods + self.pilots + self.files + self.decals
+        self.mods + self.pilots + self.files + self.decals + self.scripts
     }
 }
 
@@ -68,6 +72,7 @@ enum Records {
     Pilots,
     Files,
     Decals,
+    Scripts,
 }
 
 /// Every journal, with the folder of `game` that it links into.
@@ -88,6 +93,10 @@ fn journals(session: &Session, game: &Path) -> Vec<(Records, Deployment)> {
     }
     let decals = Dropbox::decals(&library, game, &paths.dropbox_journal);
     found.push((Records::Decals, decals.deployment()));
+    found.push((
+        Records::Scripts,
+        Deployment::new(game, &paths.script_journal),
+    ));
     found
 }
 
@@ -110,6 +119,7 @@ fn link_folders(session: &Session, games: &[PathBuf], index: usize) -> Vec<PathB
 /// a folder that has lost `NDIV.exe` is no longer in `config.game_dir`.
 fn game_folders(session: &Session) -> Vec<PathBuf> {
     let saved = config::load::<Config>(&session.paths.config).unwrap_or_default();
+    let blocks = config::load::<Blocks>(&session.paths.script_blocks).unwrap_or_default();
     let mut found: Vec<PathBuf> = Vec::new();
     for dir in [
         session.config.game_dir.clone(),
@@ -120,6 +130,7 @@ fn game_folders(session: &Session) -> Vec<PathBuf> {
     ]
     .into_iter()
     .flatten()
+    .chain(blocks.games().cloned())
     {
         if !found.iter().any(|f| agent::same_folder(f, &dir)) {
             found.push(dir);
@@ -142,6 +153,7 @@ fn check_readable(session: &Session) -> Result<()> {
     for path in journal_paths(session) {
         config::load::<Journal>(&path)?;
     }
+    config::load::<Blocks>(&session.paths.script_blocks)?;
     Ok(())
 }
 
@@ -184,6 +196,7 @@ fn data_folders(session: &Session, games: &[PathBuf]) -> Data {
         paths.pilots.clone(),
         paths.user_dropbox.clone(),
         paths.edit_backups.clone(),
+        paths.script_mods.clone(),
         paths.user_dropbox.with_file_name("localizations"),
     ] {
         if fs::symlink_metadata(&folder).is_err() {
@@ -225,6 +238,7 @@ fn state_files(session: &Session) -> Vec<PathBuf> {
         paths.config.clone(),
         paths.profiles.clone(),
         paths.added.clone(),
+        paths.script_blocks.clone(),
     ];
     json.extend(journal_paths(session));
     let tmp: Vec<PathBuf> = json.iter().map(|p| p.with_extension("json.tmp")).collect();
@@ -277,6 +291,7 @@ pub fn preview(session: &Session) -> Result<Preview> {
             Records::Pilots => &mut preview.pilots,
             Records::Files => &mut preview.files,
             Records::Decals => &mut preview.decals,
+            Records::Scripts => &mut preview.scripts,
         } += there;
     }
     Ok(preview)
@@ -324,10 +339,23 @@ impl Locked<'_> {
             for id in profiles.enabled().clone() {
                 profiles.set(&id, false);
             }
+            for id in profiles.scripts().to_vec() {
+                profiles.set_script(&id, false);
+            }
             self.save_profiles()?;
         }
 
         let mut report = Report::default();
+        // Before the links go, so that no line names a missing script.
+        script_mod::live::collect(&self.paths.script_mods)?;
+        for game in &games {
+            if let Err(e) = self.live(game).clear_override() {
+                report.left.push((game.join(OVERRIDE_FILE), why(e)));
+            }
+        }
+        if !report.left.is_empty() {
+            return Ok(report);
+        }
         for (i, journal) in journal_paths(self).into_iter().enumerate() {
             let done = deploy::withdraw(&journal, &link_folders(self, &games, i))?;
             report.removed += done.removed;

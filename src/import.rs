@@ -170,7 +170,7 @@ pub fn inspect(path: &Path) -> Result<Archive> {
         size,
         manifest,
         settings,
-        profiles,
+        profiles: profiles.without_scripts(),
         added,
         entries,
     })
@@ -908,11 +908,9 @@ fn place(staged: &Staged, session: &Session, adopting: bool, moves: &mut Moves) 
 
 /// An install that nothing has been set up in takes the archive's profiles and settings whole.
 fn is_untouched(session: &Session) -> bool {
-    session
-        .profiles
-        .as_ref()
-        .is_some_and(|p| p.names() == [profiles::DEFAULT_NAME] && p.enabled().is_empty())
-        && session.config.mod_versions.is_empty()
+    session.profiles.as_ref().is_some_and(|p| {
+        p.names() == [profiles::DEFAULT_NAME] && p.enabled().is_empty() && p.scripts().is_empty()
+    }) && session.config.mod_versions.is_empty()
 }
 
 fn merge_dates(into: &mut Added, from: &Added) {
@@ -1531,6 +1529,19 @@ mod tests {
         assert_eq!(config.theme, ThemeChoice::Dark);
         assert!(config.script_hashes.is_empty());
         assert_eq!(config.game_dir, Some(to.join("game")));
+    }
+
+    #[test]
+    fn an_archive_cannot_turn_a_script_mod_on() {
+        let tmp = tempfile::tempdir().unwrap();
+        let zip = tmp.path().join("a.zip");
+        let on = r#"{"version":1,"active":"Default","profiles":{"Default":["core"]},"scripts":{"Default":["bad"]}}"#;
+        hostile(&zip, Some(("profiles.json", on)), &[]);
+        let mut session = manager(&tmp.path().join("to"));
+        import(&mut session, &zip, Target::Merge);
+        let profiles = session.profiles.as_ref().unwrap();
+        assert!(profiles.enabled().contains("core"));
+        assert!(profiles.scripts().is_empty());
     }
 
     #[test]

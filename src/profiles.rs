@@ -21,6 +21,9 @@ pub struct Profiles {
     /// Always a key of `profiles`.
     active: String,
     profiles: BTreeMap<String, BTreeSet<String>>,
+    /// The script mods that are on, by profile, in the order they were turned on.
+    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+    scripts: BTreeMap<String, Vec<String>>,
 }
 
 /// The file as written, before it is checked.
@@ -29,6 +32,8 @@ struct Stored {
     version: u32,
     active: String,
     profiles: BTreeMap<String, BTreeSet<String>>,
+    #[serde(default)]
+    scripts: BTreeMap<String, Vec<String>>,
 }
 
 impl TryFrom<Stored> for Profiles {
@@ -43,6 +48,7 @@ impl TryFrom<Stored> for Profiles {
             version: s.version,
             active: s.active,
             profiles: s.profiles,
+            scripts: s.scripts,
         })
     }
 }
@@ -63,6 +69,7 @@ impl Profiles {
             version: Self::VERSION,
             active: DEFAULT_NAME.into(),
             profiles: BTreeMap::from([(DEFAULT_NAME.into(), ticked)]),
+            scripts: BTreeMap::new(),
         }
     }
 
@@ -116,6 +123,37 @@ impl Profiles {
         }
     }
 
+    /// The script mods that are on in the active profile, the one turned on last at the end.
+    pub fn scripts(&self) -> &[String] {
+        self.scripts.get(&self.active).map_or(&[], Vec::as_slice)
+    }
+
+    /// Turns a script mod on, as the last one, or off. One that is on already keeps its place.
+    pub fn set_script(&mut self, id: &str, on: bool) {
+        let scripts = self.scripts.entry(self.active.clone()).or_default();
+        if !on {
+            scripts.retain(|s| s != id);
+        } else if !scripts.iter().any(|s| s == id) {
+            scripts.push(id.into());
+        }
+        self.scripts.retain(|_, scripts| !scripts.is_empty());
+    }
+
+    /// Turns off a script mod that no longer exists, in every profile.
+    pub fn forget_script(&mut self, id: &str) {
+        for scripts in self.scripts.values_mut() {
+            scripts.retain(|s| s != id);
+        }
+        self.scripts.retain(|_, scripts| !scripts.is_empty());
+    }
+
+    /// The same profiles with no script mod on. An export does not carry script mods, and one
+    /// from elsewhere must not turn one on.
+    pub(crate) fn without_scripts(mut self) -> Self {
+        self.scripts.clear();
+        self
+    }
+
     /// Unticks a mod that no longer exists, in every profile.
     pub fn forget_mod(&mut self, id: &str) {
         for ticked in self.profiles.values_mut() {
@@ -162,6 +200,9 @@ impl Profiles {
         let name = self.check_name(name, None)?;
         let ticked = self.enabled().clone();
         self.profiles.insert(name.clone(), ticked);
+        if let Some(scripts) = self.scripts.get(&self.active).cloned() {
+            self.scripts.insert(name.clone(), scripts);
+        }
         self.active = name;
         Ok(())
     }
@@ -171,6 +212,9 @@ impl Profiles {
         let name = self.check_name(name, Some(&self.active))?;
         let ticked = self.profiles.remove(&self.active).unwrap_or_default();
         self.profiles.insert(name.clone(), ticked);
+        if let Some(scripts) = self.scripts.remove(&self.active) {
+            self.scripts.insert(name.clone(), scripts);
+        }
         self.active = name;
         Ok(())
     }
@@ -202,6 +246,7 @@ impl Profiles {
         if self.active == name {
             return self.delete_active();
         }
+        self.scripts.remove(name);
         self.profiles.remove(name).is_some()
     }
 
@@ -215,6 +260,7 @@ impl Profiles {
             return false;
         }
         self.profiles.remove(&self.active);
+        self.scripts.remove(&self.active);
         let next = self.names()[0].to_owned();
         self.active = next;
         true

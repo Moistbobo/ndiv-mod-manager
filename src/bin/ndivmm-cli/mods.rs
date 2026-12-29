@@ -421,12 +421,14 @@ pub fn sync(session: &mut Session, warnings: &mut Vec<String>) -> Output {
     }
     let mods = scan(&locked, warnings)?;
     let report = locked.sync(&mods)?;
+    let scripts = locked.sync_scripts()?;
     let errors: Vec<String> = report
         .apply
         .refused
         .iter()
         .chain(&report.apply.failed)
         .map(|(name, why)| format!("{name}: {why}"))
+        .chain(scripts.troubles.iter().map(ToString::to_string))
         .collect();
     let ids = |names: &[&str]| -> Vec<String> {
         names.iter().map(|n| game::entry_id(n).to_owned()).collect()
@@ -442,6 +444,8 @@ pub fn sync(session: &mut Session, warnings: &mut Vec<String>) -> Output {
         "source_missing": ids(&missing),
         "rolled_back": report.rolled_back,
         "linked": locked.deployed()?.into_iter().map(|(name, _)| name).collect::<Vec<_>>(),
+        "script_mods": scripts.in_game,
+        "override_cfg_hides": scripts.hides,
         "errors": errors,
     }))
 }

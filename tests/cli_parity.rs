@@ -723,3 +723,54 @@ fn a_pilots_style_is_saved_as_the_window_saves_it() {
     );
     assert_eq!(files(dir), before);
 }
+
+/// Writes a script mod into the library and the profile, as the window leaves it.
+fn script_mod(dir: &Path, id: &str, speed: u32) {
+    let version = dir.join(format!("app/script_mods/{id}/1.0"));
+    write(&version.join(format!("files/{id}/a.gd")), b"extends Node");
+    let record = json!({
+        "version": 1, "name": id, "release": "1.0", "source": "a.zip",
+        "settings": [
+            { "path": format!("autoload/{id}"), "value": format!("\"res://{id}/a.gd\"") },
+            { "path": "game/speed", "value": speed.to_string() },
+        ],
+        "files": { (format!("{id}/a.gd")): "hash" },
+    });
+    write(&version.join("package.json"), record.to_string().as_bytes());
+}
+
+#[cfg(windows)]
+#[test]
+fn script_mods_the_player_turned_on_are_listed_and_synced() {
+    let tmp = setup(&[]);
+    let dir = tmp.path();
+    ok(dir, &["status"]);
+    script_mod(dir, "one", 1);
+    script_mod(dir, "two", 2);
+    let off = ok(dir, &["status"]);
+    assert_eq!(off["script_mods"][0]["on"], false);
+    assert_eq!(off["script_clashes"], json!([]));
+
+    let path = dir.join("app/profiles.json");
+    let mut profiles: Value = serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
+    profiles["scripts"] = json!({ "Default": ["two", "one", "gone"] });
+    std::fs::write(&path, profiles.to_string()).unwrap();
+    let status = ok(dir, &["status"]);
+    let orders = [0, 1].map(|at| status["script_mods"][at]["order"].clone());
+    assert_eq!(orders, [json!(2), json!(1)]);
+    let clash = json!([{ "setting": "game/speed", "mods": ["two", "one"], "wins": "one" }]);
+    assert_eq!(status["script_clashes"], clash);
+    assert!(says(&status, "warnings").contains("gone"));
+
+    profiles["scripts"] = json!({ "Default": ["two", "one"] });
+    std::fs::write(&path, profiles.to_string()).unwrap();
+    let synced = ok(dir, &["sync"]);
+    assert_eq!(synced["script_mods"], json!(["two", "one"]));
+    let cfg = std::fs::read_to_string(dir.join("override.cfg")).unwrap();
+    assert!(
+        cfg.contains("speed=1") && cfg.contains("res://two/a.gd"),
+        "{cfg}"
+    );
+    assert!(dir.join("one/a.gd").is_file());
+    assert_eq!(ok(dir, &["status"])["scripts"], json!([]));
+}
