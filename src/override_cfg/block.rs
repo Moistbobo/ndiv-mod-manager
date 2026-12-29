@@ -7,7 +7,7 @@
 
 use serde::{Deserialize, Serialize};
 
-use super::{BOM, Line, Scan, is_strict, lines, scan, strict_line, with_line};
+use super::{BOM, Line, Scan, is_strict, lines, scan, strict_line, trim, with_line};
 
 const BEGIN: &[u8] = b";ndivmm-begin";
 /// Used when the player's part did not end its last line, so that taking the block out restores it.
@@ -271,15 +271,15 @@ fn settings(bytes: &[u8]) -> Vec<(usize, Setting)> {
     found
 }
 
-/// The value of a strict line, as spelled and without the comment behind it.
+/// The value of a strict line, as spelled and without the comment behind it, which may not be UTF-8.
 fn value_text(line: &[u8]) -> &str {
-    let line = std::str::from_utf8(line).unwrap_or_default();
-    let value = line.split_once('=').map_or("", |(_, value)| value).trim();
-    let end = match value.strip_prefix('"') {
-        Some(text) => text.find('"').map(|quote| quote + 2),
-        None => value.find([' ', '\t', ';']),
+    let equals = line.iter().position(|&b| b == b'=');
+    let value = trim(equals.map_or(b"", |at| &line[at + 1..]));
+    let end = match value.strip_prefix(b"\"") {
+        Some(text) => text.iter().position(|&b| b == b'"').map(|quote| quote + 2),
+        None => value.iter().position(|b| b" \t;\r\n".contains(b)),
     };
-    &value[..end.unwrap_or(value.len())]
+    std::str::from_utf8(&value[..end.unwrap_or(value.len())]).unwrap_or_default()
 }
 
 /// Section and key to write a path under. Godot joins them again, wherever the `/` is. The last
@@ -447,6 +447,15 @@ mod tests {
         assert_eq!(
             with_block(b"x={\n}\n", &settings).unwrap_err(),
             Refusal::NotPlain { line: 1 }
+        );
+    }
+
+    #[test]
+    fn a_comment_that_is_not_utf8_does_not_lose_the_value() {
+        let read = read_mod(b"[a]\nb=\"x\" ; \x83\x81\nc=2;\x97\n").unwrap();
+        assert_eq!(
+            read.settings,
+            [setting("a/b", "\"x\""), setting("a/c", "2")]
         );
     }
 
