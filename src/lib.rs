@@ -37,6 +37,7 @@ pub mod replacement;
 pub mod requires;
 pub mod reveal;
 pub mod score;
+pub mod script_mod;
 pub mod session;
 pub mod sound;
 pub mod store;

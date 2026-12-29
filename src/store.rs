@@ -203,7 +203,7 @@ pub fn parse_zip_manifest(bytes: &[u8]) -> Result<ModManifest> {
 }
 
 /// `0.10.0` is newer than `0.9`, and `1` equals `1.0`. A part counts its leading digits.
-fn version_key(version: &str) -> Vec<u64> {
+pub(crate) fn version_key(version: &str) -> Vec<u64> {
     let mut parts: Vec<u64> = version
         .split('.')
         .map(|part| {
