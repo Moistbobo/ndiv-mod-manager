@@ -90,33 +90,48 @@ change the **Mods folder**. Otherwise mods are kept in `store\` beside the exe.
   What a selected mod needs, or what needs it, still follows it as above.
 - **Package folders.** Drop a folder that is not a mod but holds mods, such as an extracted package,
   to add them all. The manager looks for mod folders and zips in that folder and in its `mods`
-  folder, and asks before adding them. It does not install scripts or an `override.cfg` that come
-  with a package, so some features may be missing.
-- **Mods using `override.cfg`.** When `override.cfg` beside the game loads scripts from outside the
-  game's `mods` folder, **SCRIPT MODS** on the Mods tab lists each one with its path. Untick one to
-  stop it loading from the next game start. Ticking it asks first, because a script can do anything
-  your Windows account can. To switch a script off, the manager puts `;ndivmm-off ` in front of its
-  lines, and takes only that away to switch it on. A line you commented out yourself is not listed.
-  Changing RENDERER or RENDER THREAD in the game rewrites the file without comments, so the manager
-  also keeps those lines in `config.json`. The script stays listed as **OFF** while its files are in
-  the game folder, and ticking it puts its lines back.
+  folder, and asks before adding them. A zip that holds only mods works the same way. A package that
+  also loads scripts through `override.cfg` is a mod with code, described below.
+- **Mods with code.** Some mods add scripts that the game loads through `override.cfg`. Drop the
+  whole zip or folder on the window. A dialog lists what it runs and adds, what is left out, and
+  which mods it may clash with. **Add** stays greyed until you tick **I understand**: these mods run
+  code on your PC with your Windows account's access, and the manager doesn't check them. A mod with
+  no `override.cfg` is taken when its `.txt` or `.md` files show the line, and you are asked to check
+  it. `.bat` files are never run, read or stored. A mod that replaces part of the game, such as the
+  game's mod loader, is refused.
+  - A new one is off. Turning it on under **MODS WITH CODE** also ticks the ordinary mods that came
+    with it, and turning it off leaves them ticked. Changes apply at **Launch**. Each profile has
+    its own.
+  - A package that shares a script name, or at least half of its folders, with an installed mod is
+    offered as an **Update**. The new version is kept beside the old one. The row's version button
+    switches back or deletes one, and right-clicking the row deletes the mod. Deleting all of it
+    names how many files you or the mod added, which go with it.
+  - **CLASH** marks mods that are on and bring different files or settings under one name. The one
+    turned on last wins; click the badge for the list.
+  - **CHANGED** marks a mod whose scripts differ from when you accepted them. Click it to accept
+    again. Launch isn't blocked.
+  - At Launch their folders are linked beside `NDIV.exe`, and their settings go in one block at the
+    end of `override.cfg`, between `;ndivmm-begin` and `;ndivmm-end`. Your own lines are not changed.
+    A folder you put beside the game by hand is never touched: a mod that needs that name stays out,
+    and the message says what to move. What a script saves in its folder is kept in the library,
+    and follows the version in use. If your `override.cfg` has a line of the kind that greys the
+    boxes below, no mod with code is put in the game.
+  - Exports leave these mods out.
+- **Installed by hand.** Scripts that `override.cfg` already loads from outside the game's `mods`
+  folder are listed in the same panel, each with its path. Untick one to stop it loading from the
+  next game start. Ticking it asks first. To switch a script off, the manager puts `;ndivmm-off ` in
+  front of its lines, and takes only that away to switch it on. A line you commented out yourself is
+  not listed. Changing RENDERER or RENDER THREAD in the game rewrites the file without comments, so
+  the manager also keeps those lines in `config.json`. The script stays listed as **OFF** while its
+  files are in the game folder, and ticking it puts its lines back.
   Boxes work only when every line of the file is blank, a `;` comment, a `[section]`, or a plain
   `key=value` whose value is a number, `true`, `false`, `null` or a `"..."` string with no `\` in it.
   A multi-line value such as an input map, a byte order mark, or a setting that makes the game load
   a second file greys every box: the scripts are listed but must be switched by hand. A script
   whose name also has a line that loads from `mods` or sets nothing is greyed on its own.
   **CHANGED** marks a script whose `.gd` files differ from when you last allowed them; click it to
-  allow them again. Launch isn't blocked. The manager doesn't check, install or update these
-  scripts.
-- **Script mods in the library.** The manager can also keep script mods itself, in `script_mods`.
-  The window can't add one or turn one on yet. At **Launch**, the folders of those that are on are
-  linked beside `NDIV.exe`, and their settings go in one block at the end of `override.cfg`,
-  between `;ndivmm-begin` and `;ndivmm-end`. Your own lines are not changed. When two bring the same
-  file or setting, the one turned on last wins. Each profile has its own. A folder you put beside
-  the game by hand is never touched: a script mod that needs that name stays out, and the message
-  says what to move. What a script saves in its folder is kept in the library, and follows the
-  version in use. If your `override.cfg` has a line of the kind that greys the boxes above, no
-  script mod is put in the game.
+  allow them again. **REPLACES GAME** marks one that stands in for a part of the game. The manager
+  doesn't check, install or update these scripts.
 - **New builds.** When a ticked mod is rebuilt, the manager links the new build. If the game is
   running, it waits until the game closes.
 - **Refresh** reads your folders again. It changes no links.
@@ -396,7 +411,7 @@ The game must be closed to tick, untick or delete.
 In the settings, **Export all data…** writes one zip file with your mods, pilots and their records,
 translations, music, decals, profiles, dates added, Mod Editor originals, and settings. It also
 records what is switched on. Folder paths, the links the manager made, allowed scripts, the
-permission for `ndivmm-cli`, script mods, the log and the game's saves are not in it.
+permission for `ndivmm-cli`, mods with code, the log and the game's saves are not in it.
 
 Only files the manager recognizes are exported. Anything else in your folders is listed when the
 export ends. Pilots added from the game's own menu live in the game folder and are not included.
@@ -414,7 +429,7 @@ nothing. Allowed scripts and the permission for `ndivmm-cli` are never imported.
 In the settings, **Delete all data…** offers two levels. The game must be closed.
 
 - **Remove from the game** takes out every link and copy the manager made in `mods`,
-  `custom_pilots`, `user-dropbox` and `decals`, takes script mods out of the game folder and
+  `custom_pilots`, `user-dropbox` and `decals`, takes mods with code out of the game folder and
   `override.cfg`, and unticks the mods of the active profile. The library, profiles and settings
   stay.
 - **Also delete the library and settings** then deletes the `store`, `custom_pilots`,
@@ -490,11 +505,11 @@ command.
 
 | Command | What it does |
 |---|---|
-| `status` | Folders, game version, whether the game is running, what is ticked and linked, whether each of your own scripts in `override.cfg` is on, changed or missing, and the library's script mods and where they clash |
+| `status` | Folders, game version, whether the game is running, what is ticked and linked, whether each of your own scripts in `override.cfg` is on, changed or missing, and the library's mods with code and where they clash |
 | `mods list`, `add`, `enable`, `disable`, `delete` | `enable` only ticks, and also ticks what a mod needs. `add` keeps another version beside the first and uses it, and takes a folder of mods; `delete` deletes every version, or one with `--version` |
 | `mods new`, `use`, `needs`, `replace` | Make an empty mod, put a version in use, set the mods a mod needs, and put a picture or sound in place of one of the game's |
 | `profiles list`, `select`, `create`, `rename`, `delete` | Profiles |
-| `sync`, `launch` | Link the ticked mods, and the script mods that are on, into the game; `launch` then starts it |
+| `sync`, `launch` | Link the ticked mods, and the mods with code that are on, into the game; `launch` then starts it |
 | `pilots list`, `add`, `on`, `off`, `delete`, `background`, `style` | Custom pilots. `style` shows or sets how one flies and fights |
 | `files list`, `add`, `on`, `off`, `move`, `delete` | Translations and music, by the `id` in `files list` |
 | `items list`, `show`, `set`, `restore` | A mod's guns and shields, their values and balance scores. `items set --help` lists the keys |
@@ -524,7 +539,7 @@ ndivmm-cli items set other_mod rifle projectile.model=missile.glb --nose up
 
 `delete` removes files for good, so it needs `--yes`. Without it, it lists what it would delete.
 As in the window, pilots, user files and mod files cannot be changed while the game is running.
-Switching scripts on or off is left to the window, and so is adding a script mod.
+Switching scripts on or off is left to the window, and so is adding a mod with code.
 
 ## Versions
 
@@ -556,8 +571,8 @@ Everything sits beside the exe, so you can move the whole setup as one folder.
 | `deployed.json`, `deployed_pilots.json`, `deployed_localizations.json` | The links the manager made (`deployed_localizations.json` covers both translations and music) |
 | `deployed_music_menu.json`, `deployed_music_base.json`, `deployed_music_combat.json` | The links to songs in the game's music folders |
 | `deployed_decals.json` | The links to decals in the game's `decals` folder |
-| `script_mods\` | Script mods, each version in a folder of its own. `.merged` in it holds the folders that several of them share |
-| `deployed_scripts.json`, `script_blocks.json` | The links to script mods, and what the manager wrote in `override.cfg` |
+| `script_mods\` | Mods with code, each version in a folder of its own. `.merged` in it holds the folders that several of them share |
+| `deployed_scripts.json`, `script_blocks.json` | The links to mods with code, and what the manager wrote in `override.cfg` |
 | `added.json` | When each item was first seen |
 | `edit_backups\` | The originals for **Restore original** |
 | `ndiv_mod_manager.log` | What the manager did |
