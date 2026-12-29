@@ -688,6 +688,9 @@ impl Locked<'_> {
         of: Option<&str>,
         today: &str,
     ) -> std::result::Result<AddedScriptMod, script_mod::Problem> {
+        let found = self.script_mods()?;
+        let updated = of.and_then(|of| found.mods.iter().find(|m| m.id == of));
+        let before = updated.map(|m| m.in_use(&self.config.script_versions));
         let (added, release) = self.script_library().add(staged, of, today)?;
         let new = package::read(&self.store, staged.bundled_dir())?.unwrap_or_default();
         let mut bundled = if new.new.is_empty() {
@@ -696,7 +699,7 @@ impl Locked<'_> {
             self.store.add_all(&new.new)?
         };
         bundled.extend(new.unreadable.into_iter().map(|(_, e)| Err(e)));
-        let saved = self.choose_script_version(&added, &release);
+        let saved = self.choose_script_version(&added, &release, before);
         Ok(AddedScriptMod {
             added,
             bundled,
@@ -712,11 +715,17 @@ impl Locked<'_> {
         let Some(known) = known.filter(|m| m.version(release).is_some()) else {
             return Ok(false);
         };
-        self.choose_script_version(known, release)?;
+        let before = known.in_use(&self.config.script_versions);
+        self.choose_script_version(known, release, Some(before))?;
         Ok(true)
     }
 
-    fn choose_script_version(&mut self, m: &ScriptMod, release: &str) -> Result<()> {
+    fn choose_script_version(
+        &mut self,
+        m: &ScriptMod,
+        release: &str,
+        before: Option<&script_mod::Version>,
+    ) -> Result<()> {
         let Some(version) = m.version(release) else {
             return Ok(());
         };
@@ -731,7 +740,34 @@ impl Locked<'_> {
                 self.config.mod_versions.insert(id.clone(), version);
             }
         }
+        if let Some(before) = before {
+            self.tick_new_bundled(&m.id, before, version)?;
+            self.save_profiles()?;
+        }
         self.save_choices()
+    }
+
+    /// Ticks the ordinary mods that `to` brings and `from` did not, wherever the script mod is on.
+    /// Those that both bring stay as the player left them.
+    fn tick_new_bundled(
+        &mut self,
+        id: &str,
+        from: &script_mod::Version,
+        to: &script_mod::Version,
+    ) -> Result<()> {
+        let new = to.record.bundled.keys();
+        let new = new.filter(|id| !from.record.bundled.contains_key(*id));
+        let mods = self.scan()?.mods;
+        let there = |id: &&String| mods.iter().any(|m| m.manifest.id == **id);
+        let mut new: BTreeSet<String> = new.filter(there).cloned().collect();
+        let manifests: Vec<&ModManifest> = mods.iter().map(|m| &m.manifest).collect();
+        let needs = requires::needs_of(&manifests, &new);
+        let by_hand = self.mods_put_in_game(&self.deployed()?);
+        new.extend(needs.difference(&by_hand).cloned());
+        if let Some(profiles) = &mut self.profiles {
+            profiles.tick_where_script_on(id, &new);
+        }
+        Ok(())
     }
 
     /// Accepts the scripts of the version in use as they are now.
@@ -797,6 +833,7 @@ impl Locked<'_> {
             }
         } else {
             let to = left.in_use(&self.config.script_versions).clone();
+            self.tick_new_bundled(id, known.in_use(&before.0.script_versions), &to)?;
             self.config
                 .script_versions
                 .insert(id.to_owned(), to.record.release.clone());

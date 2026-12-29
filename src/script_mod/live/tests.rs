@@ -569,6 +569,63 @@ fn bundled_mods_are_ticked_with_the_script_mod_and_follow_its_version() {
 }
 
 #[test]
+fn a_mod_new_in_the_version_taken_up_is_ticked_wherever_the_script_mod_is_on() {
+    let mut s = Sandbox::new();
+    let add = |s: &mut Sandbox, n: &str, mods: &[&str], of: Option<&str>| {
+        let dir = s.tmp.path().join(format!("dropped/A v{n}.0"));
+        put(&dir.join(OVERRIDE_FILE), settings("A", "A"));
+        put(&dir.join("A/A.gd"), n);
+        for id in mods {
+            let json = format!(r#"{{"id":"{id}","name":"{id}","version":"{n}.0"}}"#);
+            put(&dir.join(format!("mods/{id}/mod.json")), json);
+        }
+        s.add_folder(&dir, of)
+    };
+    let change = |s: &mut Sandbox, change: &dyn Fn(&mut crate::profiles::Profiles)| {
+        let mut locked = s.session.lock().unwrap();
+        change(locked.profiles.as_mut().unwrap());
+        locked.save_profiles().unwrap();
+    };
+    let ticked = |s: &Sandbox, profile: &str| -> Vec<String> {
+        let profiles = Sandbox::open(s.tmp.path()).profiles.unwrap();
+        profiles.ticks(profile).unwrap().iter().cloned().collect()
+    };
+
+    let id = add(&mut s, "1", &["gun"], None);
+    s.turn(&id, true);
+    change(&mut s, &|p| p.create("Two").unwrap());
+    change(&mut s, &|p| p.create("Off").unwrap());
+    s.turn(&id, false);
+    change(&mut s, &|p| assert!(p.select("Default")));
+    change(&mut s, &|p| p.set("gun", false));
+
+    // An update. What the player unticked stays unticked.
+    add(&mut s, "2", &["gun", "extra"], Some(&id));
+    assert_eq!(ticked(&s, "Default"), ["extra"]);
+    assert_eq!(ticked(&s, "Two"), ["extra", "gun"]);
+    assert_eq!(ticked(&s, "Off"), ["gun"]);
+
+    // A switch.
+    let take = |s: &mut Sandbox, release: &str| {
+        let mut locked = s.session.lock().unwrap();
+        assert!(locked.use_script_version(&id, release).unwrap());
+    };
+    take(&mut s, "1.0");
+    change(&mut s, &|p| p.set("extra", false));
+    take(&mut s, "2.0");
+    assert_eq!(ticked(&s, "Default"), ["extra"]);
+
+    // Deleting the version in use takes up the one left.
+    take(&mut s, "1.0");
+    change(&mut s, &|p| p.set("extra", false));
+    let mut locked = s.session.lock().unwrap();
+    locked.delete_script_mod(&id, Some("1.0")).unwrap();
+    drop(locked);
+    assert_eq!(ticked(&s, "Default"), ["extra"]);
+    assert_eq!(ticked(&s, "Off"), ["gun"]);
+}
+
+#[test]
 fn stopping_anywhere_leaves_a_state_the_next_sync_finishes() {
     let mut s = Sandbox::new();
     put(&s.game(OVERRIDE_FILE), PLAYERS);
