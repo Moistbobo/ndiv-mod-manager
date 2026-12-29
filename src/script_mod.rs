@@ -28,6 +28,8 @@ use crate::{archive, bounded, game, link, store, text};
 
 const RECORD_FILE: &str = "package.json";
 const FILES_DIR: &str = "files";
+/// The files whose change makes the player accept a mod again.
+const CODE: [&str; 4] = ["gd", "gdshader", "tscn", "tres"];
 /// In the staging folder: the version folder to put in place, and the bundled mods.
 const STAGED_VERSION: &str = "version";
 const STAGED_MODS: &str = "bundled";
@@ -111,6 +113,8 @@ pub struct Contents {
     pub scripts: Vec<String>,
     /// Scripts that are named but are not in the package.
     pub missing: Vec<String>,
+    /// How many ordinary mods come with it.
+    pub bundled: usize,
 }
 
 /// Entries in the root of a package that go beside the game's executable, by name.
@@ -206,6 +210,19 @@ fn place<'a>(file: &'a str, mod_folders: &HashSet<String>) -> Place<'a> {
         None if has_extension(file, &[game::ZIP_EXTENSION]) => Place::Bundled,
         _ => Place::Files,
     }
+}
+
+/// The ordinary mod a bundled file belongs to: a zip, or a folder with a `mod.json`.
+fn bundled_name(file: &str, mod_folders: &HashSet<String>) -> Option<String> {
+    let mut parts = file.split('/');
+    let mut top = parts.next()?;
+    let mut inside = parts.next();
+    if top.eq_ignore_ascii_case(game::MODS_DIR) && !mod_folders.contains(&top.to_lowercase()) {
+        top = inside?;
+        inside = parts.next();
+    }
+    let is_mod = inside.is_some() || has_extension(top, &[game::ZIP_EXTENSION]);
+    is_mod.then(|| top.to_lowercase())
 }
 
 /// Reads a package's list of files and its settings, and refuses what can't be used. Writes
@@ -410,13 +427,14 @@ impl Package {
         let mods = self.mod_folders();
         let mut left_out = BTreeSet::new();
         let mut files = Vec::new();
+        let mut bundled = BTreeSet::new();
         for (_, file) in self.files() {
             match place(file, &mods) {
                 Place::Files => files.push(file),
                 Place::LeftOut(name) => {
                     left_out.insert(name.to_owned());
                 }
-                Place::Bundled => {}
+                Place::Bundled => bundled.extend(bundled_name(file, &mods)),
             }
         }
         let (name, version) = name_and_version(&self.path);
@@ -430,6 +448,7 @@ impl Package {
             left_out: left_out.into_iter().collect(),
             scripts,
             missing,
+            bundled: bundled.len(),
         });
         Ok(())
     }
@@ -624,6 +643,7 @@ impl Package {
                 settings: contents.settings,
                 bundled,
                 files,
+                accepted: None,
             }),
             bundled_dir,
             staging,
@@ -667,8 +687,11 @@ fn copy(
         let wrong = io::Error::new(io::ErrorKind::InvalidData, format!("{rel}: wrong size"));
         return Err(Error::io(from)(wrong).into());
     }
-    let hash = hash.finalize().iter().map(|b| format!("{b:02x}")).collect();
-    Ok(Some(hash))
+    Ok(Some(hex(&hash.finalize())))
+}
+
+fn hex(bytes: &[u8]) -> String {
+    bytes.iter().map(|b| format!("{b:02x}")).collect()
 }
 
 /// The id and version of each ordinary mod in `dir` and its `mods` folder. What can't be read is
@@ -851,6 +874,9 @@ pub struct Record {
     pub bundled: BTreeMap<String, String>,
     /// Every file it came with, and its hash.
     pub files: BTreeMap<String, String>,
+    /// Hash of its scripts as the player last accepted them, after they had changed.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub accepted: Option<String>,
 }
 
 impl Versioned for Record {
@@ -866,6 +892,11 @@ pub struct Staged {
 
 impl Staged {
     /// The folder to hand to `package::read`, for the ordinary mods that came along.
+    /// Whether it is more than ordinary mods.
+    pub fn has_code(&self) -> bool {
+        self.record.is_some()
+    }
+
     pub fn bundled_dir(&self) -> &Path {
         &self.bundled_dir
     }
@@ -893,6 +924,54 @@ impl Version {
         let came: HashSet<String> = self.record.files.keys().map(|f| f.to_lowercase()).collect();
         files.retain(|file| !came.contains(&file.to_lowercase()));
         Ok(files)
+    }
+
+    /// Whether its scripts differ from those the player accepted: the ones it came with, until
+    /// `accept` says otherwise.
+    pub fn changed(&self) -> bool {
+        match &self.record.accepted {
+            Some(accepted) => *accepted != self.fingerprint(),
+            None => self
+                .code_files()
+                .any(|(file, hash)| self.hash_of(file) != *hash),
+        }
+    }
+
+    /// Records the scripts as they are now as accepted. The caller holds the session lock.
+    pub fn accept(&mut self) -> Result<(), Error> {
+        self.record.accepted = Some(self.fingerprint());
+        config::save(&self.path.join(RECORD_FILE), &self.record)
+    }
+
+    fn code_files(&self) -> impl Iterator<Item = (&String, &String)> {
+        let files = self.record.files.iter();
+        files.filter(|(file, _)| has_extension(file, &CODE))
+    }
+
+    /// Empty for a file that can't be read, which no file's hash is.
+    fn hash_of(&self, file: &str) -> String {
+        let hashed = || -> io::Result<String> {
+            let mut source = File::open(self.files_dir().join(file))?;
+            let mut hash = Sha256::new();
+            let mut buffer = vec![0; import::CHUNK];
+            loop {
+                let read = source.read(&mut buffer)?;
+                if read == 0 {
+                    break;
+                }
+                hash.update(&buffer[..read]);
+            }
+            Ok(hex(&hash.finalize()))
+        };
+        hashed().unwrap_or_default()
+    }
+
+    fn fingerprint(&self) -> String {
+        let mut all = Sha256::new();
+        for (file, _) in self.code_files() {
+            all.update(format!("{file}\0{}\n", self.hash_of(file)));
+        }
+        hex(&all.finalize())
     }
 
     pub fn linked(&self) -> Linked {
@@ -1088,6 +1167,25 @@ impl Library {
 /// The installed mod that a package is another version of.
 pub fn updated_by<'a>(mods: &'a [ScriptMod], contents: &Contents) -> Option<&'a ScriptMod> {
     mods.iter().find(|m| m.is_updated_by(contents))
+}
+
+/// The names of the mods in `others` that bring one of the package's folders or files, or set one
+/// of its settings to another value. Whether their files differ is only known once unpacked.
+pub fn may_clash(contents: &Contents, others: &[live::Active]) -> Vec<String> {
+    let lower = |linked: &Linked| -> HashSet<String> {
+        let names = linked.folders.iter().chain(&linked.files);
+        names.map(|name| name.to_lowercase()).collect()
+    };
+    let new = lower(&contents.linked);
+    others
+        .iter()
+        .filter(|other| {
+            let settings = [&other.version.record.settings[..], &contents.settings[..]];
+            !lower(&other.version.linked()).is_disjoint(&new)
+                || !block::combine(&settings).1.is_empty()
+        })
+        .map(|other| other.version.record.name.clone())
+        .collect()
 }
 
 /// The folders in `dir`, which may not be there, by name. Links are passed over, and so are the

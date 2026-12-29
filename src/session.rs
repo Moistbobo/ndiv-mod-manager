@@ -734,6 +734,39 @@ impl Locked<'_> {
         self.save_choices()
     }
 
+    /// Accepts the scripts of the version in use as they are now.
+    pub fn accept_script_mod(&self, id: &str) -> Result<()> {
+        let found = self.script_mods()?;
+        if let Some(m) = found.mods.iter().find(|m| m.id == id) {
+            m.in_use(&self.config.script_versions).clone().accept()?;
+        }
+        Ok(())
+    }
+
+    /// How many files the mod or the player put in a script mod's folders since it was added, and
+    /// their size. Deleting all of it deletes them.
+    pub fn added_to_script_mod(&self, id: &str) -> Result<(usize, u64)> {
+        // What a merged folder was given goes back to the library first.
+        if !self.game_running() {
+            live::collect(&self.paths.script_mods)?;
+        }
+        let found = self.script_mods()?;
+        let (mut count, mut bytes) = (0, 0);
+        for version in found
+            .mods
+            .iter()
+            .filter(|m| m.id == id)
+            .flat_map(|m| &m.versions)
+        {
+            for file in version.added_files()? {
+                let path = version.files_dir().join(file);
+                count += 1;
+                bytes += std::fs::metadata(&path).map_or(0, |meta| meta.len());
+            }
+        }
+        Ok((count, bytes))
+    }
+
     /// Deletes one version of a script mod, or with `None` all of it. The files that the mod or
     /// the player added go to the version then in use, or with the last one. The rest of the game
     /// folder is brought in line with the ticks too, as at launch.
