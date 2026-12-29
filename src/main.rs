@@ -4149,6 +4149,59 @@ mod tests {
         assert_eq!(badges(&app)[1], ("Two", Badge::Missing));
     }
 
+    /// Game 0.7.13 writes the whole file again, without comments, when RENDERER changes.
+    #[test]
+    fn a_script_that_is_off_outlives_the_game_writing_the_file_again() {
+        const BY_THE_GAME: &str = concat!(
+            "[autoload]\n\nTwo=\"*res://two/two.gd\"\n\n[rendering]\n\n",
+            "rendering_device/driver.windows=\"vulkan\"\n\n[ndiv]\n\nrenderer_set=\"vulkan\"\n",
+        );
+        let tmp = tempfile::tempdir().unwrap();
+        let (mut app, cfg) = app_with_scripts(tmp.path());
+        do_all(&mut app, [toggle("One")]);
+
+        std::fs::write(&cfg, BY_THE_GAME).unwrap();
+        let mut app = app_with_mods(tmp.path(), &[]);
+        assert_eq!(
+            badges(&app),
+            [("Two", Badge::RunsCode), ("One", Badge::Off)]
+        );
+
+        do_all(&mut app, [toggle("One")]);
+        assert_eq!(read(&cfg), BY_THE_GAME);
+        do_all(&mut app, [Action::ConfirmScript]);
+        assert!(app.errors.is_empty(), "{:?}", app.errors);
+        let on = BY_THE_GAME.replace("two.gd\"\n", "two.gd\"\nOne=\"res://one/one.gd\"\n");
+        assert_eq!(read(&cfg), on);
+        assert_eq!(
+            badges(&app),
+            [("Two", Badge::RunsCode), ("One", Badge::RunsCode)]
+        );
+    }
+
+    #[test]
+    fn a_script_that_is_off_is_forgotten_with_its_file_or_once_it_loads_again() {
+        let tmp = tempfile::tempdir().unwrap();
+        let (mut app, cfg) = app_with_scripts(tmp.path());
+        do_all(&mut app, [toggle("One")]);
+        std::fs::write(&cfg, "[autoload]\nTwo=\"*res://two/two.gd\"\n").unwrap();
+        let script = tmp.path().join("game/one/one.gd");
+        std::fs::remove_file(&script).unwrap();
+        app.refresh();
+        assert_eq!(badges(&app), [("Two", Badge::RunsCode)]);
+
+        // Installed again by hand, from another folder.
+        write(&tmp.path().join("game/new/one.gd"), b"new");
+        std::fs::write(&cfg, "[autoload]\nOne=\"res://new/one.gd\"\n").unwrap();
+        app.refresh();
+        assert_eq!(app.scripts.rows.len(), 1);
+        assert_eq!(app.scripts.rows[0].entry.targets, ["res://new/one.gd"]);
+        write(&script, b"one");
+        std::fs::write(&cfg, "[autoload]\n").unwrap();
+        app.refresh();
+        assert!(app.scripts.rows.is_empty());
+    }
+
     #[test]
     fn hashes_are_kept_for_each_game_folder() {
         let tmp = tempfile::tempdir().unwrap();
