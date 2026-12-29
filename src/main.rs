@@ -688,11 +688,11 @@ impl App {
             })
             .collect();
         self.scripts = Scripts { bytes, rows };
-        let bytes = &self.scripts.bytes;
+        let players = self.session.players_override(&self.scripts.bytes);
         let known = self.session.config.scripts_off.get(&game_dir);
         let same = known.map_or_else(
-            || override_cfg::off_lines(bytes, &OffLines::new()).is_empty(),
-            |known| override_cfg::off_lines(bytes, known) == *known,
+            || override_cfg::off_lines(&players, &OffLines::new()).is_empty(),
+            |known| override_cfg::off_lines(&players, known) == *known,
         );
         // A config.json that could not be read is not written over unasked.
         if first_seen.is_empty() && same || !self.session.config_read {
@@ -701,7 +701,7 @@ impl App {
         let saved = self.session.lock().and_then(|mut session| {
             let off = session.config.scripts_off.entry(game_dir.clone());
             let off = off.or_default();
-            *off = override_cfg::off_lines(bytes, off);
+            *off = override_cfg::off_lines(&players, off);
             let allowed = session.config.script_hashes.entry(game_dir).or_default();
             for (name, hash) in first_seen {
                 allowed.entry(name).or_insert(hash);
@@ -2306,9 +2306,18 @@ impl App {
     /// recover -> plan -> apply, the same for Launch and for a finished build.
     fn sync_now(&mut self) -> bool {
         // Read under the lock, so that a version another process has just chosen is linked.
-        let synced = self.session.lock().and_then(|s| s.sync(&s.scan()?.mods));
+        let synced = self
+            .session
+            .lock()
+            .and_then(|s| Ok((s.sync(&s.scan()?.mods)?, s.sync_scripts()?)));
         match synced {
-            Ok(report) => {
+            Ok((report, scripts)) => {
+                for trouble in &scripts.troubles {
+                    self.fail(trouble);
+                }
+                if scripts.changed {
+                    self.refresh_scripts();
+                }
                 self.waiting.clear();
                 for n in &report.rolled_back {
                     let n = self.entry_label(n).into_owned();

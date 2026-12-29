@@ -95,8 +95,11 @@ fn a_folder_reads_like_its_zip() {
 
     let zips = Library::new(t.path().join("zips"));
     let folders = Library::new(t.path().join("folders"));
-    let from_zip = zips.add(stage(&zip, &zips), None, TODAY).unwrap();
-    let from_folder = folders.add(stage(&folder, &folders), None, TODAY).unwrap();
+    let from_zip = zips.add(&stage(&zip, &zips), None, TODAY).unwrap().0;
+    let from_folder = folders
+        .add(&stage(&folder, &folders), None, TODAY)
+        .unwrap()
+        .0;
     assert_eq!(
         from_zip.versions[0].record.files,
         from_folder.versions[0].record.files
@@ -205,7 +208,7 @@ fn programs_and_the_games_own_folders_are_left_out_and_named() {
     assert_eq!(read.linked.files, BTreeSet::from(["Loose.gd".to_owned()]));
 
     let library = Library::new(t.path().join("library"));
-    let added = library.add(stage(&zip, &library), None, TODAY).unwrap();
+    let added = library.add(&stage(&zip, &library), None, TODAY).unwrap().0;
     assert_eq!(
         listing(&added.versions[0].files_dir()),
         [
@@ -303,7 +306,7 @@ fn bundled_mods_are_set_apart_for_the_mods_folder() {
     assert_eq!(mods.new.len(), 2);
     assert!(!mods.has_scripts && mods.unreadable.is_empty());
 
-    let added = library.add(staged, None, TODAY).unwrap();
+    let added = library.add(&staged, None, TODAY).unwrap().0;
     let record = &added.versions[0].record;
     let ids: Vec<&str> = record.bundled.keys().map(String::as_str).collect();
     assert_eq!(ids, ["gun", "loose"]);
@@ -360,7 +363,7 @@ fn an_update_shares_an_autoload_name_or_half_of_the_folders() {
     let t = tempfile::tempdir().unwrap();
     let library = Library::new(t.path().join("library"));
     let old = version(t.path(), "Tree v1.0.zip", &["Tree"], &["A", "B"]);
-    library.add(stage(&old, &library), None, TODAY).unwrap();
+    library.add(&stage(&old, &library), None, TODAY).unwrap();
     let mods = library.scan().unwrap().0;
     for (n, names, folders, update) in [
         (0, ["Tree"], &["New"][..], true),
@@ -387,7 +390,8 @@ fn versions_are_kept_side_by_side_and_only_once() {
     let library = Library::new(t.path().join("library"));
     let add = |file: &str, of: Option<&str>| {
         let zip = version(t.path(), file, &["Tree"], &["A"]);
-        library.add(stage(&zip, &library), of, TODAY)
+        let added = library.add(&stage(&zip, &library), of, TODAY);
+        added.map(|(m, _)| m)
     };
     assert_eq!(
         add("Tech Tree v1.9 Full.zip", None).unwrap().id,
@@ -464,9 +468,13 @@ fn a_damaged_record_is_reported_and_the_other_versions_stay() {
     let library = Library::new(t.path().join("library"));
     let one = version(t.path(), "Tree 1.0.zip", &["Tree"], &["A"]);
     let two = version(t.path(), "Tree 2.0.zip", &["Tree"], &["A"]);
-    let id = library.add(stage(&one, &library), None, TODAY).unwrap().id;
+    let id = library
+        .add(&stage(&one, &library), None, TODAY)
+        .unwrap()
+        .0
+        .id;
     library
-        .add(stage(&two, &library), Some(&id), TODAY)
+        .add(&stage(&two, &library), Some(&id), TODAY)
         .unwrap();
     let file = |release: &str| {
         t.path()
@@ -542,8 +550,9 @@ fn real_packages_are_read_and_stored() {
         let started = std::time::Instant::now();
         let staged = package.stage(&library, import::free_space, |_, _| true);
         let added = library
-            .add(staged.unwrap().unwrap(), of.as_deref(), TODAY)
-            .unwrap();
+            .add(&staged.unwrap().unwrap(), of.as_deref(), TODAY)
+            .unwrap()
+            .0;
         let v = &added.versions[0];
         println!(
             "  stored in {:?} as {} {} ({} versions, update of {of:?}), {} files, {} bundled",

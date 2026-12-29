@@ -146,6 +146,8 @@ impl Source {
             paths.added.clone(),
             paths.journal.clone(),
             paths.pilot_journal.clone(),
+            paths.script_journal.clone(),
+            paths.script_blocks.clone(),
             paths.log.clone(),
         ];
         let on = On {
@@ -178,7 +180,7 @@ impl Source {
                 mod_editor: config.mod_editor,
                 mod_versions: config.mod_versions.clone(),
             },
-            profiles: profiles.clone(),
+            profiles: profiles.clone().without_scripts(),
             added: added.clone(),
             on,
         })

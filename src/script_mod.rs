@@ -8,6 +8,8 @@
 //! manager knows of them in `package.json`. The ordinary mods a package bundles are not kept there:
 //! they go to the mods folder, like any other.
 
+pub mod live;
+
 use std::cmp::Reverse;
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet, VecDeque};
 use std::fs::{self, File};
@@ -881,6 +883,18 @@ impl Version {
         self.path.join(FILES_DIR)
     }
 
+    /// The files that the mod or the player put there since, `/`-separated.
+    pub fn added_files(&self) -> Result<Vec<String>, Error> {
+        let mut files = Vec::new();
+        let dir = self.files_dir();
+        if dir.is_dir() {
+            store::walk(&dir, "", &mut files)?;
+        }
+        let came: HashSet<String> = self.record.files.keys().map(|f| f.to_lowercase()).collect();
+        files.retain(|file| !came.contains(&file.to_lowercase()));
+        Ok(files)
+    }
+
     pub fn linked(&self) -> Linked {
         Linked::of(self.record.files.keys().map(String::as_str))
     }
@@ -894,6 +908,19 @@ pub struct ScriptMod {
 }
 
 impl ScriptMod {
+    pub fn version(&self, release: &str) -> Option<&Version> {
+        let mut versions = self.versions.iter();
+        versions.find(|v| store::same_version(&v.record.release, release))
+    }
+
+    /// The version in use: the chosen one, or else the highest. `chosen` is by mod id.
+    pub fn in_use(&self, chosen: &BTreeMap<String, String>) -> &Version {
+        let chosen = chosen
+            .get(&self.id)
+            .and_then(|release| self.version(release));
+        chosen.unwrap_or(&self.versions[0])
+    }
+
     /// These mods carry no id, so this goes by what they put in the game: the same autoload name,
     /// or half of the package's folders.
     fn is_updated_by(&self, contents: &Contents) -> bool {
@@ -922,6 +949,10 @@ pub struct Library {
 }
 
 impl Library {
+    pub fn root(&self) -> &Path {
+        &self.root
+    }
+
     pub fn new(root: impl Into<PathBuf>) -> Self {
         Self { root: root.into() }
     }
@@ -930,7 +961,9 @@ impl Library {
     pub fn scan(&self) -> Result<(Vec<ScriptMod>, Vec<String>), Error> {
         let mut mods = Vec::new();
         let mut problems = Vec::new();
-        for (id, folder) in folders_in(&self.root)? {
+        // An id never starts with a dot. The folder of merged folders does.
+        let ids = folders_in(&self.root)?.into_iter();
+        for (id, folder) in ids.filter(|(id, _)| !id.starts_with('.')) {
             let mut versions = Vec::new();
             for (_, path) in folders_in(&folder)? {
                 let file = path.join(RECORD_FILE);
@@ -960,9 +993,15 @@ impl Library {
 
     /// Puts an unpacked package in the library: as another version of the mod with the id `of`,
     /// or as a new mod. `today`, as `YYYY-MM-DD`, is the version of a package whose file name has
-    /// none. Refuses a version that is there already. The caller holds the session lock.
-    pub fn add(&self, staged: Staged, of: Option<&str>, today: &str) -> Result<ScriptMod> {
-        let Some(mut record) = staged.record else {
+    /// none. Refuses a version that is there already. The bundled mods stay in the staging folder.
+    /// Gives the mod and the version it was stored as. The caller holds the session lock.
+    pub fn add(
+        &self,
+        staged: &Staged,
+        of: Option<&str>,
+        today: &str,
+    ) -> Result<(ScriptMod, String)> {
+        let Some(mut record) = staged.record.clone() else {
             return Err(Refusal::NoScript.into());
         };
         let mods = self.scan()?.0;
@@ -1010,7 +1049,22 @@ impl Library {
         let mods = self.scan()?.0;
         mods.into_iter()
             .find(|m| m.id == id)
+            .map(|m| (m, record.release))
             .ok_or_else(|| Error::NotOurs { path: to }.into())
+    }
+
+    /// Deletes one version, with all that was put in its folder since. Links to it must be gone.
+    pub fn delete(&self, id: &str, version: &Version) -> Result<(), Error> {
+        let folder = link::child(&self.root, id)?;
+        if version.path.parent() != Some(folder.as_path()) {
+            return Err(Error::NotOurs {
+                path: version.path.clone(),
+            });
+        }
+        link::delete_path(&version.path)?;
+        // Fails, as it should, when the mod has other versions.
+        let _ = fs::remove_dir(&folder);
+        Ok(())
     }
 
     fn new_id(&self, name: &str) -> String {

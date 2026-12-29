@@ -191,6 +191,13 @@ pub fn players_part(bytes: &[u8], written: &Written) -> Vec<u8> {
     kept
 }
 
+/// Whether the file holds nothing but blank lines and section headers.
+pub(crate) fn sets_nothing(bytes: &[u8]) -> bool {
+    lines(bytes).all(|(_, line)| {
+        line.trim_ascii().is_empty() || matches!(strict_line(line), Some(Some(Line::Header(_))))
+    })
+}
+
 /// `None` unless the file has exactly one whole block.
 fn without_block(bytes: &[u8]) -> Option<Vec<u8>> {
     let mut markers = lines(bytes).filter_map(|(at, line)| Some((at, line, marker(line)?)));
@@ -302,7 +309,7 @@ fn set(settings: &mut Vec<Setting>, new: Setting) {
 }
 
 /// The game may spell a number differently when it writes the file again.
-fn same_value(a: &str, b: &str) -> bool {
+pub(crate) fn same_value(a: &str, b: &str) -> bool {
     a == b || matches!((a.parse::<f64>(), b.parse::<f64>()), (Ok(a), Ok(b)) if a == b)
 }
 

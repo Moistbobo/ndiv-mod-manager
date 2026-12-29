@@ -12,7 +12,7 @@ use crate::added::Added;
 use crate::agent;
 use crate::collection;
 use crate::config::{self, AppPaths, Config};
-use crate::deploy::{Deployment, SyncReport};
+use crate::deploy::{Deployment, Journal, SyncReport};
 use crate::dropbox::{self, AddOutcome, Dropbox, FileKind, FileState, UserFile};
 use crate::equipment::{self, Locks};
 use crate::equipment::{Backups, ItemRef, PendingFiles};
@@ -22,10 +22,13 @@ use crate::link::LinkKind;
 use crate::manifest::ManifestEdit;
 use crate::manifest::ModManifest;
 use crate::override_cfg;
+use crate::package;
 use crate::pilot_style::Edits;
 use crate::pilots::{PilotState, Pilots};
 use crate::profiles::Profiles;
 use crate::requires::{self, Refusal};
+use crate::script_mod::live::{self, Active, Blocks, Live, Trouble};
+use crate::script_mod::{self, Library, ScriptMod, Staged};
 use crate::store::{self, Scan, Store, StoreMod};
 use crate::text;
 use serde_json::{Map, Value};
@@ -51,8 +54,8 @@ pub struct Session {
 }
 
 /// The files another manager process can change under this one: config, profiles and dates
-/// added, then the three journals.
-type Snapshot = [Option<Vec<u8>>; 6];
+/// added, then the four journals and the record of `override.cfg`.
+type Snapshot = [Option<Vec<u8>>; 8];
 
 fn snapshot(paths: &AppPaths) -> Snapshot {
     [
@@ -62,6 +65,8 @@ fn snapshot(paths: &AppPaths) -> Snapshot {
         &paths.journal,
         &paths.pilot_journal,
         &paths.dropbox_journal,
+        &paths.script_journal,
+        &paths.script_blocks,
     ]
     .map(|path| std::fs::read(path).ok())
 }
@@ -154,6 +159,22 @@ pub struct ScriptStatus {
     pub print: Option<override_cfg::Fingerprint>,
     /// The fingerprint the player last allowed.
     pub allowed: Option<String>,
+}
+
+/// The script mods in the library, and what could not be read.
+#[derive(Debug, Default)]
+pub struct ScriptMods {
+    pub mods: Vec<ScriptMod>,
+    pub problems: Vec<String>,
+}
+
+#[derive(Debug)]
+pub struct AddedScriptMod {
+    pub added: ScriptMod,
+    /// The ordinary mods that came with it and were not there yet. What failed is an error.
+    pub bundled: Vec<Result<StoreMod>>,
+    /// Whether the versions they are to use could be saved.
+    pub saved: Result<()>,
 }
 
 /// What ticking or unticking mods did.
@@ -499,7 +520,8 @@ impl Session {
             .collect()
     }
 
-    /// `override.cfg` beside the game and the scripts it loads. A missing file is an empty list.
+    /// `override.cfg` beside the game, and the scripts it loads that are not a script mod's of the
+    /// manager. A missing file is an empty list.
     pub fn scripts(&self) -> std::io::Result<(Vec<u8>, Vec<ScriptStatus>)> {
         let game_dir = self.config.game_dir.as_deref();
         let Some(game_dir) = game_dir.filter(|dir| game::is_game_dir(dir)) else {
@@ -510,13 +532,14 @@ impl Session {
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(Default::default()),
             Err(e) => return Err(e),
         };
+        let players = self.players_override(&bytes);
         let settings = game::settings_file();
         let user_dir = settings.as_deref().and_then(Path::parent);
         let allowed = self.config.script_hashes.get(game_dir);
         let mut prints = override_cfg::Fingerprinter::new(game_dir, user_dir);
         let known = self.config.scripts_off.get(game_dir);
-        let lost = known.map_or_else(Vec::new, |k| override_cfg::lost_entries(&bytes, k));
-        let in_file = override_cfg::entries(&bytes);
+        let lost = known.map_or_else(Vec::new, |k| override_cfg::lost_entries(&players, k));
+        let in_file = override_cfg::entries(&players);
         let first_lost = in_file.len();
         let found = in_file
             .into_iter()
@@ -534,6 +557,55 @@ impl Session {
         Ok((bytes, found))
     }
 
+    pub fn script_library(&self) -> Library {
+        Library::new(&self.paths.script_mods)
+    }
+
+    pub fn script_mods(&self) -> Result<ScriptMods> {
+        let (mods, problems) = self.script_library().scan()?;
+        Ok(ScriptMods { mods, problems })
+    }
+
+    /// The script mods that are on in the active profile, in the order they were turned on, and
+    /// the ids of those that are not in the library.
+    pub fn active_scripts<'a>(&'a self, mods: &'a [ScriptMod]) -> (Vec<Active<'a>>, Vec<&'a str>) {
+        let on = self.profiles.as_ref().map_or(&[][..], Profiles::scripts);
+        let mut active = Vec::new();
+        let mut gone = Vec::new();
+        for id in on {
+            match mods.iter().find(|m| m.id == *id) {
+                Some(m) => active.push(Active {
+                    id,
+                    version: m.in_use(&self.config.script_versions),
+                }),
+                None => gone.push(id.as_str()),
+            }
+        }
+        (active, gone)
+    }
+
+    pub(crate) fn live<'a>(&'a self, game_dir: &'a Path) -> Live<'a> {
+        Live {
+            library: &self.paths.script_mods,
+            game_dir,
+            journal: &self.paths.script_journal,
+            blocks: &self.paths.script_blocks,
+        }
+    }
+
+    /// `override.cfg` as read from the game folder, without what the manager put in it for script
+    /// mods.
+    pub fn players_override(&self, bytes: &[u8]) -> Vec<u8> {
+        let Some(game_dir) = &self.config.game_dir else {
+            return bytes.to_vec();
+        };
+        let blocks = config::load::<Blocks>(&self.paths.script_blocks).unwrap_or_else(|e| {
+            log::warn!("script mods: {e}");
+            Blocks::default()
+        });
+        blocks.players_part(game_dir, bytes)
+    }
+
     pub fn refuse_launch_while_running(&self) -> Result<()> {
         self.refuse_while_running(text::running_no_launch())
     }
@@ -549,12 +621,187 @@ impl Locked<'_> {
         self.refuse_while_running(text::running_no_script_change())?;
         let game_dir = self.config.game_dir.as_deref().ok_or(Error::GameNotFound)?;
         let known = self.config.scripts_off.get(game_dir);
-        let new = match known.and_then(|k| k.get(name)) {
-            Some(lines) if on => override_cfg::restored(seen, name, lines),
-            _ => seen.to_vec(),
+        self.live(game_dir).edit_players(seen, |players| {
+            let players = match known.and_then(|k| k.get(name)) {
+                Some(lines) if on => override_cfg::restored(players, name, lines),
+                _ => players.to_vec(),
+            };
+            override_cfg::switched(&players, name, on)
+        })
+    }
+
+    /// Puts the script mods that are on into the game, and takes out the rest. Does nothing for a
+    /// player who has none.
+    pub fn sync_scripts(&self) -> Result<live::Report> {
+        let game_dir = self.config.game_dir.as_deref().ok_or(Error::GameNotFound)?;
+        let on = self.profiles.as_ref().ok_or(Error::ProfilesUnread)?;
+        let paths = &self.paths;
+        let used = [
+            &paths.script_mods,
+            &paths.script_journal,
+            &paths.script_blocks,
+        ];
+        if on.scripts().is_empty() && used.iter().all(|path| !path.exists()) {
+            return Ok(live::Report::default());
+        }
+        self.refuse_while_running(text::running_no_script_change())?;
+        // Before the versions change hands, so that what the game wrote goes along.
+        live::collect(&paths.script_mods)?;
+        let found = self.script_mods()?;
+        for m in &found.mods {
+            live::carry_added(m, m.in_use(&self.config.script_versions))?;
+        }
+        let (active, gone) = self.active_scripts(&found.mods);
+        let mut report = self.live(game_dir).sync(&active)?;
+        let gone = gone
+            .into_iter()
+            .map(|id| Trouble::Gone { id: id.to_owned() });
+        report.troubles.splice(..0, gone);
+        Ok(report)
+    }
+
+    /// Turns a script mod on or off in the active profile. Turning it on also ticks the ordinary
+    /// mods that came with it; turning it off leaves them. The game gets it at the next sync.
+    pub fn set_script_mod(&mut self, id: &str, on: bool) -> Result<Ticked> {
+        let found = self.script_mods()?;
+        let known = found.mods.iter().find(|m| m.id == id);
+        let bundled: Vec<String> = known
+            .filter(|_| on)
+            .map(|m| m.in_use(&self.config.script_versions))
+            .map(|v| v.record.bundled.keys().cloned().collect())
+            .unwrap_or_default();
+        let profiles = self.profiles.as_mut().ok_or(Error::ProfilesUnread)?;
+        profiles.set_script(id, on);
+        let mods = self.scan()?.mods;
+        let there = |id: &String| mods.iter().any(|m| m.manifest.id == *id);
+        let bundled: Vec<String> = bundled.into_iter().filter(there).collect();
+        let deployed = self.deployed()?;
+        self.set_mods(&mods, &deployed, bundled, true)
+            .ok_or(Error::ProfilesUnread)
+    }
+
+    /// Puts an unpacked package in the library, as a new mod or as another version of `of`, which
+    /// becomes the one in use, and its ordinary mods in the mods folder. A new one is off.
+    pub fn add_script_mod(
+        &mut self,
+        staged: &Staged,
+        of: Option<&str>,
+        today: &str,
+    ) -> std::result::Result<AddedScriptMod, script_mod::Problem> {
+        let (added, release) = self.script_library().add(staged, of, today)?;
+        let new = package::read(&self.store, staged.bundled_dir())?.unwrap_or_default();
+        let mut bundled = if new.new.is_empty() {
+            Vec::new()
+        } else {
+            self.store.add_all(&new.new)?
         };
-        let new = override_cfg::switched(&new, name, on);
-        override_cfg::replace(&game_dir.join(override_cfg::OVERRIDE_FILE), seen, &new)
+        bundled.extend(new.unreadable.into_iter().map(|(_, e)| Err(e)));
+        let saved = self.choose_script_version(&added, &release);
+        Ok(AddedScriptMod {
+            added,
+            bundled,
+            saved,
+        })
+    }
+
+    /// Puts one installed version of a script mod in use, with the versions of the ordinary mods
+    /// that came with it. `false` when it is not installed. The game gets it at the next sync.
+    pub fn use_script_version(&mut self, id: &str, release: &str) -> Result<bool> {
+        let found = self.script_mods()?;
+        let known = found.mods.iter().find(|m| m.id == id);
+        let Some(known) = known.filter(|m| m.version(release).is_some()) else {
+            return Ok(false);
+        };
+        self.choose_script_version(known, release)?;
+        Ok(true)
+    }
+
+    fn choose_script_version(&mut self, m: &ScriptMod, release: &str) -> Result<()> {
+        let Some(version) = m.version(release) else {
+            return Ok(());
+        };
+        let release = version.record.release.clone();
+        self.config.script_versions.insert(m.id.clone(), release);
+        let scan = self.store.scan()?;
+        for (id, wanted) in &version.record.bundled {
+            let installed = scan.versions.get(id).into_iter().flatten();
+            // The only version is not a choice. See `use_added`.
+            if let Some(found) = installed.into_iter().find(|m| m.is_version(wanted)) {
+                let version = found.manifest.version.clone();
+                self.config.mod_versions.insert(id.clone(), version);
+            }
+        }
+        self.save_choices()
+    }
+
+    /// Deletes one version of a script mod, or with `None` all of it. The files that the mod or
+    /// the player added go to the version then in use, or with the last one. The rest of the game
+    /// folder is brought in line with the ticks too, as at launch.
+    pub fn delete_script_mod(&mut self, id: &str, release: Option<&str>) -> Result<live::Report> {
+        self.refuse_while_running(text::close_before_delete())?;
+        live::collect(&self.paths.script_mods)?;
+        let found = self.script_mods()?;
+        let Some(known) = found.mods.iter().find(|m| m.id == id) else {
+            return Ok(live::Report::default());
+        };
+        let mut left = known.clone();
+        let mut going = std::mem::take(&mut left.versions);
+        if let Some(release) = release {
+            let is_it = |v: &script_mod::Version| store::same_version(&v.record.release, release);
+            (going, left.versions) = going.into_iter().partition(is_it);
+        }
+        if going.is_empty() {
+            return Ok(live::Report::default());
+        }
+        let before = (self.config.clone(), self.profiles.clone());
+        let chosen = self.config.script_versions.get(id);
+        if chosen.is_some_and(|c| left.version(c).is_none()) {
+            self.config.script_versions.remove(id);
+        }
+        if left.versions.is_empty() {
+            if let Some(profiles) = &mut self.profiles {
+                profiles.forget_script(id);
+            }
+        } else {
+            let to = left.in_use(&self.config.script_versions).clone();
+            self.config
+                .script_versions
+                .insert(id.to_owned(), to.record.release.clone());
+            // With a game folder, the sync does it.
+            if self.config.game_dir.is_none() {
+                live::carry_added(known, &to)?;
+            }
+        }
+        // Out of the game first. When that fails, everything stays as it was.
+        let synced = if self.config.game_dir.is_some() {
+            self.sync_scripts()
+        } else {
+            Ok(live::Report::default())
+        };
+        let linked = config::load::<Journal>(&self.paths.script_journal).map(|journal| {
+            let mut links = journal.entries.values();
+            links.any(|link| going.iter().any(|v| link.src.starts_with(v.files_dir())))
+        });
+        let mut report = match (synced, linked) {
+            (Ok(report), Ok(false)) => report,
+            (synced, linked) => {
+                (self.config, self.profiles) = before;
+                linked?;
+                return synced;
+            }
+        };
+        self.save_choices()?;
+        self.save_profiles()?;
+        let library = self.script_library();
+        for version in &going {
+            if let Err(e) = library.delete(id, version) {
+                report.troubles.push(Trouble::Link {
+                    name: version.record.name.clone(),
+                    why: e.to_string(),
+                });
+            }
+        }
+        Ok(report)
     }
 
     pub fn save_profiles(&self) -> Result<()> {
@@ -576,7 +823,9 @@ impl Locked<'_> {
     pub fn recover(&self) -> Vec<Result<Vec<String>>> {
         let pilots = self.pilots().map(|p| p.deployment());
         let folders = self.shelves().map(|d| Some(d.deployment()));
-        [self.deployment(), pilots]
+        let game_dir = self.config.game_dir.as_deref();
+        let scripts = game_dir.map(|dir| Deployment::new(dir, &self.paths.script_journal));
+        [self.deployment(), pilots, scripts]
             .into_iter()
             .chain(folders)
             .flatten()

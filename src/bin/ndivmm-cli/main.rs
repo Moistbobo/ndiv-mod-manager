@@ -7,6 +7,7 @@ use std::process::ExitCode;
 use clap::{Parser, Subcommand};
 use ndiv_mod_manager::agent::Access;
 use ndiv_mod_manager::config::AppPaths;
+use ndiv_mod_manager::script_mod::live::{self, Clashing};
 use ndiv_mod_manager::session::{Locked, Restore, Session};
 use ndiv_mod_manager::text::{self, Lang};
 use ndiv_mod_manager::{game, logger, override_cfg};
@@ -158,8 +159,43 @@ fn scripts(session: &Session, warnings: &mut Vec<String>) -> Vec<Value> {
         .collect()
 }
 
+/// The manager's own script mods, and where those that are on clash. Only the window adds one or
+/// turns one on, as the player has to accept what that means.
+fn script_mods(session: &Session, warnings: &mut Vec<String>) -> Result<(Value, Value), Failure> {
+    let found = session.script_mods()?;
+    warnings.extend(found.problems);
+    let (active, gone) = session.active_scripts(&found.mods);
+    let place = |id: &str| active.iter().position(|a| a.id == id).map(|at| at + 1);
+    let mods = found.mods.iter().map(|m| {
+        let used = &m.in_use(&session.config.script_versions).record;
+        let versions = m.versions.iter().map(|v| &v.record.release);
+        json!({
+            "id": m.id,
+            "name": cut(&used.name, MAX_NAME_CHARS),
+            "version": used.release,
+            "versions": versions.collect::<Vec<_>>(),
+            "on": place(&m.id).is_some(),
+            // Of those that are on, the last wins a clash.
+            "order": place(&m.id),
+        })
+    });
+    let mods: Vec<Value> = mods.collect();
+    let clashes = live::clashes(&active).into_iter().map(|clash| {
+        let (kind, what) = match &clash.what {
+            Clashing::File(path) => ("file", path),
+            Clashing::Setting(path) => ("setting", path),
+        };
+        let ids: Vec<&str> = clash.mods.iter().map(|at| active[*at].id).collect();
+        json!({ kind: cut(what, MAX_NAME_CHARS), "mods": ids, "wins": ids.last() })
+    });
+    let clashes: Vec<Value> = clashes.collect();
+    warnings.extend(gone.into_iter().map(text::script_mod_gone));
+    Ok((json!(mods), json!(clashes)))
+}
+
 fn status(session: &Session, warnings: &mut Vec<String>) -> Output {
     let game_dir = session.config.game_dir.as_deref();
+    let (script_mods, script_clashes) = script_mods(session, warnings)?;
     Ok(json!({
         "game_dir": game_dir,
         "game_version": game_dir.and_then(game::installed_version),
@@ -171,6 +207,8 @@ fn status(session: &Session, warnings: &mut Vec<String>) -> Output {
         "ticked": session.enabled(),
         "linked": session.deployed()?.into_iter().map(|(name, _)| name).collect::<Vec<_>>(),
         "scripts": scripts(session, warnings),
+        "script_mods": script_mods,
+        "script_clashes": script_clashes,
     }))
 }
 

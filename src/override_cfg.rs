@@ -630,6 +630,25 @@ pub fn replace(path: &Path, expected: &[u8], new: &[u8]) -> Result<()> {
     Ok(())
 }
 
+/// Writes the file at `path`, unless there is one.
+pub fn create(path: &Path, bytes: &[u8]) -> Result<()> {
+    let folder = path.parent().unwrap_or(Path::new("."));
+    let mut temp = tempfile::NamedTempFile::new_in(folder).map_err(Error::io(folder))?;
+    temp.write_all(bytes).map_err(Error::io(temp.path()))?;
+    temp.as_file().sync_all().map_err(Error::io(temp.path()))?;
+    match temp.persist_noclobber(path) {
+        Ok(_) => Ok(()),
+        Err(e) if e.error.kind() == io::ErrorKind::AlreadyExists => Err(Error::OverrideChanged),
+        Err(e) => Err(Error::io(path)(e.error)),
+    }
+}
+
+/// Deletes the file at `path`, if it still holds `expected`.
+pub fn remove(path: &Path, expected: &[u8]) -> Result<()> {
+    check_unchanged(path, expected)?;
+    fs::remove_file(path).map_err(Error::io(path))
+}
+
 fn check_unchanged(path: &Path, expected: &[u8]) -> Result<()> {
     match bounded::read_file(path, MAX_OVERRIDE_BYTES) {
         Ok(current) if current == expected => Ok(()),

@@ -107,6 +107,8 @@ pub struct Config {
     /// The version the player chose, by mod id. A mod that is not here uses its highest version.
     /// Added like `mods_source`: a file without it loads as empty.
     pub mod_versions: BTreeMap<String, String>,
+    /// The version of each script mod the player chose, by id. Works like `mod_versions`.
+    pub script_versions: BTreeMap<String, String>,
     /// Hash of each `override.cfg` entry's scripts as last allowed, by game folder, then entry name.
     pub script_hashes: BTreeMap<PathBuf, BTreeMap<String, String>>,
     /// The `override.cfg` lines that are switched off, by game folder. See `override_cfg`.
@@ -186,6 +188,7 @@ impl Default for Config {
             user_dropbox_source: None,
             enabled: BTreeSet::new(),
             mod_versions: BTreeMap::new(),
+            script_versions: BTreeMap::new(),
             script_hashes: BTreeMap::new(),
             scripts_off: BTreeMap::new(),
             theme: ThemeChoice::System,
@@ -259,6 +262,12 @@ pub struct AppPaths {
     pub dropbox_journal: PathBuf,
     /// What the mod editor keeps to restore an item file.
     pub edit_backups: PathBuf,
+    /// The library of script mods. See `script_mod`.
+    pub script_mods: PathBuf,
+    /// The journal for the folders and files of script mods beside the game's executable.
+    pub script_journal: PathBuf,
+    /// What the manager put in `override.cfg`. See `script_mod::live::Blocks`.
+    pub script_blocks: PathBuf,
     pub log: PathBuf,
 }
 
@@ -275,6 +284,9 @@ impl AppPaths {
             pilots_made: dir.join(PILOTS_MADE),
             user_dropbox: dir.join("user_dropbox"),
             dropbox_journal: dir.join("deployed_localizations.json"),
+            script_mods: dir.join("script_mods"),
+            script_journal: dir.join("deployed_scripts.json"),
+            script_blocks: dir.join("script_blocks.json"),
             log: dir.join("ndiv_mod_manager.log"),
             edit_backups: dir.join("edit_backups"),
         }
