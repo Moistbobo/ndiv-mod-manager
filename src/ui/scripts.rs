@@ -5,35 +5,50 @@ use eframe::egui::{
 };
 use ndiv_mod_manager::text;
 
-use super::Action;
 use super::theme::Palette;
 use super::widgets::{full_text_on_hover, paint_badge, paint_check, section_header, truncated};
+use super::{Action, code_mods};
 use crate::{App, Badge, PendingScript, ScriptRow};
 
 const SCRIPT_ROW_H: f32 = 40.0;
 const TEXT_X: f32 = 32.0;
 
-/// Hidden when there is no such script.
+/// The mods that run code: those in the library, then what `override.cfg` loads that was put in
+/// the game by hand.
 pub fn section(app: &App, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
-    let rows = &app.scripts.rows;
-    if rows.is_empty() {
-        return;
-    }
     let pal = Palette::of(ui);
-    let on = rows.iter().filter(|r| r.entry.on).count();
+    let library = &app.code.rows;
+    let rows = &app.scripts.rows;
+    let on = library.iter().filter(|r| r.on).count() + rows.iter().filter(|r| r.entry.on).count();
     section_header(ui, text::script_mods(), &text::scripts_on(on));
-    for (index, row) in rows.iter().enumerate() {
-        script_row(ui, index, row, actions);
+    for (index, row) in library.iter().enumerate() {
+        code_mods::row(ui, index, row, actions);
     }
+    if !rows.is_empty() {
+        note(ui, text::installed_by_hand(), pal.dim);
+        for (index, row) in rows.iter().enumerate() {
+            script_row(ui, index, row, actions);
+        }
+        if rows.iter().all(|r| !r.entry.on) {
+            note(ui, text::hint_scripts_off(), pal.dim);
+        }
+    }
+    if app.running && !library.is_empty() {
+        note(ui, text::code_mods_running(), pal.warn);
+    }
+    if library.is_empty() {
+        note(ui, text::code_mods_drop(), pal.dim);
+    }
+    if on > 0 || library.is_empty() {
+        note(ui, text::code_mods_note(), pal.dim);
+    }
+}
+
+fn note(ui: &mut egui::Ui, words: &str, color: egui::Color32) {
     egui::Frame::new()
-        .inner_margin(egui::Margin::symmetric(10, 8))
+        .inner_margin(egui::Margin::symmetric(10, 4))
         .show(ui, |ui| {
-            let hint = if on == 0 {
-                text::hint_scripts_off()
-            } else {
-                text::hint_scripts_on()
-            };
-            ui.label(RichText::new(hint).size(11.5).color(pal.dim));
+            ui.add(egui::Label::new(RichText::new(words).size(11.5).color(color)).wrap());
         });
 }
 
@@ -71,6 +86,7 @@ fn script_row(ui: &mut egui::Ui, index: usize, row: &ScriptRow, actions: &mut Ve
         Badge::Off => (text::badge_off(), pal.faint),
         Badge::Changed => (text::badge_changed(), pal.danger),
         Badge::Missing => (text::badge_missing(), pal.danger),
+        Badge::ReplacesGame => (text::badge_replaces(), pal.danger),
     };
     let right = rect.right_center() - vec2(10.0, 0.0);
     let width = paint_badge(ui, right, label, color);
