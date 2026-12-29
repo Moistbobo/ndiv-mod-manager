@@ -11,6 +11,7 @@ use serde_json::Value;
 
 use crate::bounded;
 use crate::error::{Error, Result};
+use crate::override_cfg::OffLines;
 use crate::text::Lang;
 
 /// The largest config-family JSON file the manager reads.
@@ -108,6 +109,8 @@ pub struct Config {
     pub mod_versions: BTreeMap<String, String>,
     /// Hash of each `override.cfg` entry's scripts as last allowed, by game folder, then entry name.
     pub script_hashes: BTreeMap<PathBuf, BTreeMap<String, String>>,
+    /// The `override.cfg` lines that are switched off, by game folder. See `override_cfg`.
+    pub scripts_off: BTreeMap<PathBuf, OffLines>,
     /// Window theme. Added like `mods_source`: a file without it loads as `System`.
     pub theme: ThemeChoice,
     /// The mod editor shows and takes fire rates in rounds a minute, not a second.
@@ -184,6 +187,7 @@ impl Default for Config {
             enabled: BTreeSet::new(),
             mod_versions: BTreeMap::new(),
             script_hashes: BTreeMap::new(),
+            scripts_off: BTreeMap::new(),
             theme: ThemeChoice::System,
             rpm: false,
             mod_editor: false,

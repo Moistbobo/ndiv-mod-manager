@@ -7,12 +7,16 @@
 //! works only when every line of the file has one of the few plain shapes of `strict_line`, which
 //! Godot reads line by line. Any other file is scanned loosely, to list what it names, and
 //! every box in it is locked.
+//!
+//! The game writes the file again without comments when some of its settings change, which loses
+//! the lines that are switched off. So they are also kept in config.json, as `OffLines`.
 
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeMap, HashMap, HashSet};
 use std::fs::{self, File};
 use std::io::{self, Read, Write};
 use std::path::{Path, PathBuf};
 
+use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 
 use crate::agent::folder_key;
@@ -40,6 +44,18 @@ pub struct Entry {
     /// Whether commenting this name's lines out and back switches exactly this name.
     pub switchable: bool,
 }
+
+/// A line that is switched off.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct OffLine {
+    /// The header it stands under; empty above the first one.
+    pub section: String,
+    pub key: String,
+    pub value: String,
+}
+
+/// The lines that are switched off, by autoload name.
+pub type OffLines = BTreeMap<String, Vec<OffLine>>;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Fingerprint {
@@ -216,11 +232,21 @@ struct Name<'a> {
     mixed: bool,
 }
 
+impl Name<'_> {
+    /// Some line that is not switched off sets it.
+    fn live(&self) -> bool {
+        self.loads || self.mixed
+    }
+}
+
 /// A line that loads, or loaded before it was switched off, a script from outside `mods/`.
 struct ScriptLine<'a> {
     /// Where the line starts. Only meaningful in a strict file.
     at: usize,
     name: usize,
+    section: &'a str,
+    key: &'a str,
+    value: &'a str,
     target: &'a str,
     off: bool,
 }
@@ -242,6 +268,7 @@ struct Scan<'a> {
     names: Vec<Name<'a>>,
     ids: HashMap<&'a str, usize>,
     lines: Vec<ScriptLine<'a>>,
+    header: &'a str,
     section: Section,
     /// What is left of `SECOND_FILE` for a key to spell under the current header.
     second_file: Option<&'static str>,
@@ -256,6 +283,7 @@ impl<'a> Scan<'a> {
             names: Vec::new(),
             ids: HashMap::new(),
             lines: Vec::new(),
+            header: "",
             section: Section::Top,
             second_file: Some(SECOND_FILE),
             redirected: false,
@@ -287,6 +315,7 @@ impl<'a> Scan<'a> {
     fn line(&mut self, at: usize, line: Line<'a>, off: bool) {
         let (key, value) = match line {
             Line::Header(header) => {
+                self.header = header;
                 // Godot reads anything after a `.` as a feature of the setting.
                 self.second_file = match header.strip_prefix(SECOND_FILE) {
                     Some(feature) if feature.starts_with('.') => Some(""),
@@ -326,10 +355,13 @@ impl<'a> Scan<'a> {
             self.names[name].loads |= !matches!(value, Value::Null | Value::Text(""));
             self.names[name].mixed |= target.is_none();
         }
-        if let Some(target) = target {
+        if let (Some(target), Value::Text(value)) = (target, value) {
             self.lines.push(ScriptLine {
                 at,
                 name,
+                section: self.header,
+                key,
+                value,
                 target,
                 off,
             });
@@ -475,6 +507,104 @@ pub fn switched(bytes: &[u8], name: &str, on: bool) -> Vec<u8> {
         .map(|l| l.at)
         .collect();
     marked(bytes, &starts, !on)
+}
+
+/// What to keep of the lines that are switched off, now that the file reads `bytes`. A name the
+/// file does not have stays as `known` has it, and a name that a live line sets is dropped.
+pub fn off_lines(bytes: &[u8], known: &OffLines) -> OffLines {
+    let text = String::from_utf8_lossy(bytes);
+    let scan = scan(bytes, &text);
+    let mut kept = known.clone();
+    if !scan.followed() {
+        return kept;
+    }
+    for name in &scan.names {
+        kept.remove(name.name);
+    }
+    for line in &scan.lines {
+        let name = &scan.names[line.name];
+        if !name.live() {
+            kept.entry(name.name.to_owned()).or_default().push(OffLine {
+                section: line.section.to_owned(),
+                key: line.key.to_owned(),
+                value: line.value.to_owned(),
+            });
+        }
+    }
+    kept
+}
+
+/// The names in `known` that the file no longer has.
+pub fn lost_entries(bytes: &[u8], known: &OffLines) -> Vec<Entry> {
+    let text = String::from_utf8_lossy(bytes);
+    let scan = scan(bytes, &text);
+    known
+        .iter()
+        .filter(|(name, _)| !scan.ids.contains_key(name.as_str()))
+        .map(|(name, lines)| Entry {
+            name: name.clone(),
+            targets: lines
+                .iter()
+                .filter_map(|l| external_target(Value::Text(&l.value)))
+                .map(str::to_owned)
+                .collect(),
+            on: false,
+            switchable: scan.followed(),
+        })
+        .collect()
+}
+
+/// The file with the lines of a lost name put back, each at the end of its section. The file is
+/// left as it is when it still has the name or can't be followed.
+pub fn restored(bytes: &[u8], name: &str, lines: &[OffLine]) -> Vec<u8> {
+    let mut new = bytes.to_vec();
+    for line in lines {
+        new = with_line(&new, line);
+    }
+    // config.json can be edited by hand, so what it gave is read back before it is used.
+    let before = String::from_utf8_lossy(bytes);
+    let before = scan(bytes, &before);
+    let after = String::from_utf8_lossy(&new);
+    let after = scan(&new, &after);
+    let fits = !before.ids.contains_key(name)
+        && after.followed()
+        && after.lines.len() == before.lines.len() + lines.len()
+        && after
+            .ids
+            .get(name)
+            .is_some_and(|&id| !after.names[id].mixed);
+    if fits { new } else { bytes.to_vec() }
+}
+
+fn with_line(bytes: &[u8], line: &OffLine) -> Vec<u8> {
+    let newline = if bytes.windows(2).any(|w| w == b"\r\n") {
+        "\r\n"
+    } else {
+        "\n"
+    };
+    let mut section = "";
+    let mut end = line.section.is_empty().then_some(0);
+    for (at, text) in lines(bytes) {
+        let read = strict_line(text).flatten();
+        if let Some(Line::Header(header)) = read {
+            section = header;
+        }
+        if section == line.section && read.is_some() {
+            end = Some(at + text.len());
+        }
+    }
+    let header = match end {
+        Some(_) => String::new(),
+        None => format!("[{}]{newline}", line.section),
+    };
+    let (head, tail) = bytes.split_at(end.unwrap_or(bytes.len()));
+    let gap = if head.is_empty() || head.ends_with(b"\n") {
+        ""
+    } else {
+        newline
+    };
+    let added = format!("{gap}{header}{}=\"{}\"{newline}", line.key, line.value);
+    [head, added.as_bytes(), tail].concat()
 }
 
 /// Puts `new` in place of the file at `path`, if it still holds `expected`. Written beside it and
@@ -881,6 +1011,77 @@ mod tests {
             let text = format!("{header}\n{}", "a=1\n".repeat(1 << 17));
             assert!(entries(text.as_bytes()).is_empty());
         }
+    }
+
+    fn off(bytes: &[u8]) -> OffLines {
+        off_lines(bytes, &OffLines::new())
+    }
+
+    #[test]
+    fn lost_lines_go_back_to_the_end_of_their_own_sections() {
+        let known = off(concat!(
+            ";ndivmm-off autoload/A=\"res://a.gd\"\n[autoload_prepend]\n",
+            ";ndivmm-off A=\"res://a1.gd\"\n[autoload]\n;ndivmm-off A=\"*res://a2.gd\" ; note\n",
+        )
+        .as_bytes());
+        let rewritten = b"[autoload]\r\n\r\nB=\"res://b.gd\"\r\n\r\n[ndiv]\r\nx=1";
+        let lost = lost_entries(rewritten, &known);
+        assert_eq!(
+            lost[0].targets,
+            ["res://a.gd", "res://a1.gd", "res://a2.gd"]
+        );
+        let back = restored(rewritten, "A", &known["A"]);
+        assert_eq!(
+            String::from_utf8_lossy(&back),
+            concat!(
+                "autoload/A=\"res://a.gd\"\r\n[autoload]\r\n\r\nB=\"res://b.gd\"\r\n",
+                "A=\"*res://a2.gd\"\r\n\r\n[ndiv]\r\nx=1\r\n",
+                "[autoload_prepend]\r\nA=\"res://a1.gd\"\r\n",
+            )
+        );
+        assert_eq!(rows(&back), [row("A", true, true), row("B", true, true)]);
+        assert!(off_lines(&back, &known).is_empty());
+    }
+
+    #[test]
+    fn nothing_is_put_back_that_would_not_be_exactly_the_script() {
+        let line = |section: &str, key: &str, value: &str| OffLine {
+            section: section.into(),
+            key: key.into(),
+            value: value.into(),
+        };
+        let file = b"[autoload]\nB=\"res://b.gd\"\n";
+        for bad in [
+            line("autoload", "A", "res://a.gd\"\nC=\"res://c.gd"),
+            line("autoload", "A", "res://mods/a.gd"),
+            line("autoload", "C", "res://c.gd"),
+            line("autoload]\n[x", "A", "res://a.gd"),
+            line("display", "A", "res://a.gd"),
+        ] {
+            assert_eq!(
+                restored(file, "A", std::slice::from_ref(&bad)),
+                file,
+                "{bad:?}"
+            );
+        }
+        let good = [line("autoload", "A", "res://a.gd")];
+        for keeps in [
+            &b"[autoload]\nA=null\n"[..],
+            b"[autoload]\nm=\"two\nlines\"\n",
+        ] {
+            assert_eq!(restored(keeps, "A", &good), keeps);
+        }
+        assert_ne!(restored(file, "A", &good), file);
+    }
+
+    #[test]
+    fn a_file_that_cannot_be_followed_changes_nothing_that_is_known() {
+        let known = off(b"[autoload]\n;ndivmm-off A=\"res://a.gd\"\n");
+        assert_eq!(
+            off_lines(b"[autoload]\nA=\"res://a.gd\"\nx={\n}\n", &known),
+            known
+        );
+        assert!(!lost_entries(b"x={\n}\n", &known)[0].switchable);
     }
 
     fn listing(dir: &Path) -> Vec<String> {

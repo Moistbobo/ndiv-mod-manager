@@ -1,7 +1,9 @@
 #![no_main]
 
 use libfuzzer_sys::fuzz_target;
-use ndiv_mod_manager::override_cfg::{OFF_MARK, entries, switched};
+use ndiv_mod_manager::override_cfg::{
+    OFF_MARK, OffLines, entries, lost_entries, off_lines, restored, switched,
+};
 
 fuzz_target!(|data: &[u8]| {
     let rows = entries(data);
@@ -20,6 +22,13 @@ fuzz_target!(|data: &[u8]| {
             assert_eq!(now.on, was.on && other != index);
         }
         assert!(!after[index].on);
+        // The game's own rewrite leaves no comments, and here nothing else either.
+        let known = off_lines(&off, &OffLines::new());
+        let lines = &known[&row.name];
+        assert!(lost_entries(b"", &known).iter().any(|e| e.targets == row.targets));
+        let put_back = entries(&restored(b"", &row.name, lines));
+        assert_eq!(put_back.len(), 1);
+        assert!(put_back[0].on && put_back[0].name == row.name);
         let back = switched(&off, &row.name, true);
         assert_eq!(back, on);
         if !data

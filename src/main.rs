@@ -24,7 +24,7 @@ use ndiv_mod_manager::limits::Limits;
 use ndiv_mod_manager::link::LinkKind;
 use ndiv_mod_manager::manifest::ModManifest;
 use ndiv_mod_manager::model::Source;
-use ndiv_mod_manager::override_cfg::{self, Entry};
+use ndiv_mod_manager::override_cfg::{self, Entry, OffLines};
 use ndiv_mod_manager::package::{self, Package};
 use ndiv_mod_manager::pilots::Pilot;
 use ndiv_mod_manager::profiles::Profiles;
@@ -688,11 +688,20 @@ impl App {
             })
             .collect();
         self.scripts = Scripts { bytes, rows };
+        let bytes = &self.scripts.bytes;
+        let known = self.session.config.scripts_off.get(&game_dir);
+        let same = known.map_or_else(
+            || override_cfg::off_lines(bytes, &OffLines::new()).is_empty(),
+            |known| override_cfg::off_lines(bytes, known) == *known,
+        );
         // A config.json that could not be read is not written over unasked.
-        if first_seen.is_empty() || !self.session.config_read {
+        if first_seen.is_empty() && same || !self.session.config_read {
             return;
         }
         let saved = self.session.lock().and_then(|mut session| {
+            let off = session.config.scripts_off.entry(game_dir.clone());
+            let off = off.or_default();
+            *off = override_cfg::off_lines(bytes, off);
             let allowed = session.config.script_hashes.entry(game_dir).or_default();
             for (name, hash) in first_seen {
                 allowed.entry(name).or_insert(hash);
@@ -700,7 +709,7 @@ impl App {
             session.save_config()
         });
         if let Err(e) = saved {
-            log::warn!("script hashes: {e}");
+            log::warn!("scripts: {e}");
         }
     }
 
@@ -4147,6 +4156,59 @@ mod tests {
         std::fs::remove_file(game.join("two/two.gd")).unwrap();
         app.refresh();
         assert_eq!(badges(&app)[1], ("Two", Badge::Missing));
+    }
+
+    /// Game 0.7.13 writes the whole file again, without comments, when RENDERER changes.
+    #[test]
+    fn a_script_that_is_off_outlives_the_game_writing_the_file_again() {
+        const BY_THE_GAME: &str = concat!(
+            "[autoload]\n\nTwo=\"*res://two/two.gd\"\n\n[rendering]\n\n",
+            "rendering_device/driver.windows=\"vulkan\"\n\n[ndiv]\n\nrenderer_set=\"vulkan\"\n",
+        );
+        let tmp = tempfile::tempdir().unwrap();
+        let (mut app, cfg) = app_with_scripts(tmp.path());
+        do_all(&mut app, [toggle("One")]);
+
+        std::fs::write(&cfg, BY_THE_GAME).unwrap();
+        let mut app = app_with_mods(tmp.path(), &[]);
+        assert_eq!(
+            badges(&app),
+            [("Two", Badge::RunsCode), ("One", Badge::Off)]
+        );
+
+        do_all(&mut app, [toggle("One")]);
+        assert_eq!(read(&cfg), BY_THE_GAME);
+        do_all(&mut app, [Action::ConfirmScript]);
+        assert!(app.errors.is_empty(), "{:?}", app.errors);
+        let on = BY_THE_GAME.replace("two.gd\"\n", "two.gd\"\nOne=\"res://one/one.gd\"\n");
+        assert_eq!(read(&cfg), on);
+        assert_eq!(
+            badges(&app),
+            [("Two", Badge::RunsCode), ("One", Badge::RunsCode)]
+        );
+    }
+
+    #[test]
+    fn a_script_that_is_off_is_forgotten_with_its_file_or_once_it_loads_again() {
+        let tmp = tempfile::tempdir().unwrap();
+        let (mut app, cfg) = app_with_scripts(tmp.path());
+        do_all(&mut app, [toggle("One")]);
+        std::fs::write(&cfg, "[autoload]\nTwo=\"*res://two/two.gd\"\n").unwrap();
+        let script = tmp.path().join("game/one/one.gd");
+        std::fs::remove_file(&script).unwrap();
+        app.refresh();
+        assert_eq!(badges(&app), [("Two", Badge::RunsCode)]);
+
+        // Installed again by hand, from another folder.
+        write(&tmp.path().join("game/new/one.gd"), b"new");
+        std::fs::write(&cfg, "[autoload]\nOne=\"res://new/one.gd\"\n").unwrap();
+        app.refresh();
+        assert_eq!(app.scripts.rows.len(), 1);
+        assert_eq!(app.scripts.rows[0].entry.targets, ["res://new/one.gd"]);
+        write(&script, b"one");
+        std::fs::write(&cfg, "[autoload]\n").unwrap();
+        app.refresh();
+        assert!(app.scripts.rows.is_empty());
     }
 
     #[test]
