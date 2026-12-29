@@ -15,6 +15,7 @@ past its limit.
 |---|---|---|---|---|---|---|
 | Mod zip and `mod.json` | drop, mods folder, CLI | `store::read_manifest`, `archive::open` | manifest and entry limits in `manifest` and `archive`; `archive::MAX_ENTRIES`, checked on the zip's footer before its list is read | listed as unreadable or refused | `oversized_or_truncated_manifests_are_refused_without_panicking`, `rejects_non_mods`, `a_zip_may_have_any_name_and_is_linked_as_its_id`, `too_many_entries_are_rejected`, `a_zip_holds_exactly_as_many_entries_as_the_limit`, `large_inputs_are_not_held_in_memory`, `hostile_paths_are_not_read` | `manifest` |
 | Mod package folder | drop, CLI | `package::read` | `manifest` limits per mod | the entry is listed as unreadable | `mods_are_found_in_the_folder_and_in_its_mods_folder`, `a_folder_without_mods_is_no_package` | `manifest` covers the parser; the rest lists a folder |
+| Script mod, zip or folder | not used by the window or CLI yet | `script_mod::inspect`, `Package::stage` | `archive::MAX_ENTRIES`; `MAX_OVERRIDE_BYTES`, and `MAX_TEXT_BYTES` and `READ_BUDGET` for the text files and scripts it looks in; free disk space | refused with a reason, nothing changed | `names_that_can_not_be_written_are_refused`, `settings_that_can_not_be_used_refuse_the_package`, `nothing_is_left_behind_when_unpacking_stops` | `script_mod` |
 | Item JSON in a mod | mod | `equipment::read`, `Document::parse` | `equipment::MAX_ITEM_BYTES` | error on the item | `truncated_and_oversized_item_files_are_refused_without_panicking`, `oversized_entries_are_rejected` | `item_json` |
 | Patch in a mod | mod | `patch::Patch::parse` | `equipment::MAX_ITEM_BYTES` | skipped, as the game does | `a_patch_the_game_skips_is_not_read` | `item_json` |
 | Picture or sound in a mod that replaces a game file | mod | `equipment::read_media` | `replacement::MAX_FILE_BYTES` | not shown or played | `oversized_entries_are_rejected` | `image`, `audio` |
@@ -53,7 +54,7 @@ past its limit.
 
 ## Manager files
 
-Config, profiles, added dates and the link journals are read by `config::load`
+Config, profiles, added dates, the link journals and each script mod's `package.json` are read by `config::load`
 (`config::MAX_CONFIG_BYTES`; `truncated_oversized_and_deeply_nested_configs_are_refused`).
 `session::snapshot` and `removal`'s `pilots_made` list are read whole: only the manager writes
 them. None is fuzzed.
@@ -78,6 +79,7 @@ These read a file a buffer at a time and parse nothing in it.
 |---|---|---|
 | Zip entry names | `archive::is_safe_name` | `safe_names_are_relative_and_have_no_traversal`, `editing_a_hostile_zip_writes_nothing_outside` |
 | Export archive entry names | `import::is_writable_name` | `a_bad_archive_changes_nothing` |
+| Script mod entry names, with `\` read as `/` | `import::is_writable_name`, `import::Names` | `names_that_can_not_be_written_are_refused`, `a_backslash_between_folders_is_read_as_a_slash` |
 | `res://` names in item files | `equipment::mod_path`, `link::confined_rel` | `folder_read_refuses_relative_paths_that_escape`, `unsafe_pending_sound_paths_are_not_written` |
 | `.gltf` URIs | `gltf_pack::uri_path`, `folder_reader` | `a_gltf_cannot_name_a_file_outside_its_folder` |
 | `.tscn` references | `tscn::check_scene` | `a_scene_is_copied_as_it_is_unless_it_needs_other_files` |

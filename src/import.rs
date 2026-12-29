@@ -31,7 +31,7 @@ pub(crate) const STAGING_PREFIX: &str = ".ndiv-import-";
 const STAGING_LOCK: &str = ".lock";
 /// Inside the staging folder, so that the staging folder never looks like a pilot or a mod.
 const STAGING_ITEMS: &str = "items";
-const CHUNK: usize = 1024 * 1024;
+pub(crate) const CHUNK: usize = 1024 * 1024;
 const SPACE_MARGIN: u64 = 64 * 1024 * 1024;
 const HEADERS: [&str; 4] = [
     "manifest.json",
@@ -205,7 +205,7 @@ fn is_device_name(part: &str) -> bool {
         })
 }
 
-fn is_writable_name(name: &str) -> bool {
+pub(crate) fn is_writable_name(name: &str) -> bool {
     archive::is_safe_name(name)
         && name.split('/').all(|part| {
             link::is_plain_name(part)
@@ -216,36 +216,49 @@ fn is_writable_name(name: &str) -> bool {
         })
 }
 
+/// The paths an archive has named so far: lower case path to the spelling first seen and whether it
+/// is a folder. Windows ignores case, so two spellings would be written to one place.
+#[derive(Default)]
+pub(crate) struct Names(HashMap<String, (String, bool)>);
+
+impl Names {
+    /// Takes in a file and the folders above it. False when it can't be written beside the others.
+    pub(crate) fn add_file(&mut self, name: &str) -> bool {
+        let ends = name.match_indices('/').map(|(at, _)| at);
+        ends.chain([name.len()]).all(|end| {
+            let prefix = &name[..end];
+            let folder = end < name.len();
+            let known = self
+                .0
+                .entry(prefix.to_lowercase())
+                .or_insert_with(|| (prefix.to_owned(), folder));
+            known.0 == prefix && known.1 == folder
+        })
+    }
+}
+
+/// Whether an entry is a plain file or folder that can be read.
+pub(crate) fn is_plain_entry<R: Read>(entry: &zip::read::ZipFile<'_, R>) -> bool {
+    let kind = entry.unix_mode().map_or(0, |mode| mode & 0o170_000);
+    !entry.encrypted() && !entry.is_symlink() && matches!(kind, 0 | 0o100_000 | 0o040_000)
+}
+
 /// Every file entry outside the headers, with its name checked.
 fn entries(zip: &mut zip::ZipArchive<File>, path: &Path) -> Result<Vec<Entry>> {
     let mut found = Vec::new();
-    // Lower case path to the spelling first seen and whether it is a folder. Windows ignores case,
-    // so two spellings would be written to one place.
-    let mut seen = HashMap::<String, (String, bool)>::new();
+    let mut seen = Names::default();
     for index in 0..zip.len() {
         let entry = zip.by_index_raw(index).map_err(|e| damaged(path, e))?;
         let name = entry.name().map_err(|e| damaged(path, e))?.into_owned();
         let trimmed = name.strip_suffix('/').unwrap_or(&name);
-        if !is_writable_name(trimmed) {
-            return Err(refuse(text::import_unsafe(&name)));
-        }
-        let kind = entry.unix_mode().map_or(0, |mode| mode & 0o170_000);
-        if entry.encrypted() || entry.is_symlink() || !matches!(kind, 0 | 0o100_000 | 0o040_000) {
+        if !is_writable_name(trimmed) || !is_plain_entry(&entry) {
             return Err(refuse(text::import_unsafe(&name)));
         }
         if name.ends_with('/') || HEADERS.contains(&name.as_str()) {
             continue;
         }
-        let ends = name.match_indices('/').map(|(at, _)| at);
-        for end in ends.chain([name.len()]) {
-            let prefix = &name[..end];
-            let folder = end < name.len();
-            let known = seen
-                .entry(prefix.to_lowercase())
-                .or_insert_with(|| (prefix.to_owned(), folder));
-            if known.0 != prefix || known.1 != folder || (!folder && !entry.is_file()) {
-                return Err(refuse(text::import_unsafe(&name)));
-            }
+        if !entry.is_file() || !seen.add_file(&name) {
+            return Err(refuse(text::import_unsafe(&name)));
         }
         let (section, rel) = name
             .split_once('/')
@@ -459,34 +472,41 @@ fn check_space(
             add(game, entry.size);
         }
     }
-    for (folder, bytes) in needed {
-        let bytes = bytes.saturating_add(SPACE_MARGIN);
-        if let Some(free) = free(&folder)
-            && free < bytes
-        {
-            return Err(refuse(text::import_no_space(
-                &text::size(bytes),
-                &drive_of(&folder),
-                &text::size(free),
-            )));
-        }
+    needed
+        .into_iter()
+        .try_for_each(|(folder, bytes)| check_free(&folder, bytes, &free))
+}
+
+/// Refuses when `folder`'s drive lacks room for `bytes` and a margin.
+pub(crate) fn check_free(
+    folder: &Path,
+    bytes: u64,
+    free: impl Fn(&Path) -> Option<u64>,
+) -> Result<()> {
+    let bytes = bytes.saturating_add(SPACE_MARGIN);
+    match free(folder) {
+        Some(free) if free < bytes => Err(refuse(text::import_no_space(
+            &text::size(bytes),
+            &drive_of(folder),
+            &text::size(free),
+        ))),
+        _ => Ok(()),
     }
-    Ok(())
 }
 
 /// A folder inside a destination folder that an import unpacks into, so that putting it in place
 /// is a rename. Dropping it deletes what is left in it.
-struct Staging {
+pub(crate) struct Staging {
     /// Held while the import runs, so that a later one knows this folder is not left over.
     lock: Option<File>,
     folder: Option<tempfile::TempDir>,
-    items: PathBuf,
+    pub(crate) items: PathBuf,
     /// The destination folder, when this made it.
     made: Option<PathBuf>,
 }
 
 impl Staging {
-    fn new(root: &Path) -> Result<Self> {
+    pub(crate) fn new(root: &Path) -> Result<Self> {
         let made = (!root.exists()).then(|| root.to_path_buf());
         fs::create_dir_all(root).map_err(Error::io(root))?;
         clear_leftovers(root);

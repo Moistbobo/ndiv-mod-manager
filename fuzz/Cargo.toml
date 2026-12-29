@@ -83,5 +83,12 @@ test = false
 doc = false
 bench = false
 
+[[bin]]
+name = "script_mod"
+path = "fuzz_targets/script_mod.rs"
+test = false
+doc = false
+bench = false
+
 [workspace]
 members = []
