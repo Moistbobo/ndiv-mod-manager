@@ -714,6 +714,27 @@ mod tests {
     }
 
     #[test]
+    fn game_0_8_counts_a_mod_made_for_0_7_and_skips_one_made_for_0_6() {
+        let tmp = tempfile::tempdir().unwrap();
+        let mut app = app(tmp.path(), "0.8.0");
+        let guns = app.mods.iter_mut().find(|m| m.manifest.id == "guns");
+        guns.unwrap().manifest.game_version = "0.7".into();
+        app.tab = Tab::Multiplayer;
+        let page = drawn(&mut app);
+        for line in [
+            text::mp_must_match(1),
+            "data/a.json".into(),
+            text::mp_wrong_game("old", "0.6"),
+        ] {
+            assert!(page.contains(&line), "{line}\n---\n{page}");
+        }
+        assert!(
+            !page.contains(&text::mp_wrong_game("guns", "0.7")),
+            "{page}"
+        );
+    }
+
+    #[test]
     fn a_pasted_list_is_compared_and_changes_no_ticks() {
         let tmp = tempfile::tempdir().unwrap();
         let mut app = app(tmp.path(), "0.7.12");

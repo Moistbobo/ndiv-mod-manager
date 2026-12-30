@@ -224,9 +224,13 @@ fn tsf_blocks(json: &Value) -> Option<Vec<u8>> {
 }
 
 /// `"0.7"` loads on every 0.7: each part the mod gives must match the game's.
+/// Game 0.8 also loads every mod made for 0.7.
 pub fn made_for(mod_version: &str, game_version: &str) -> bool {
     let wanted = mod_version.trim();
+    let carried =
+        wanted.split('.').take(2).eq(["0", "7"]) && game_version.split('.').take(2).eq(["0", "8"]);
     wanted.is_empty()
+        || carried
         || wanted
             .split('.')
             .enumerate()
@@ -530,6 +534,13 @@ mod tests {
             ("0.7.12", "0.7.12", true),
             ("0.7.1", "0.7.12", false),
             ("0.6", "0.7.12", false),
+            ("", "0.8.0", true),
+            ("0.7", "0.8.0", true),
+            ("0.7.13", "0.8.0", true),
+            ("0.6", "0.8.0", false),
+            ("0.70", "0.8.0", false),
+            ("0.8", "0.7.13", false),
+            ("0.7", "0.9.0", false),
         ] {
             assert_eq!(made_for(made, game), loads, "{made} on {game}");
         }
