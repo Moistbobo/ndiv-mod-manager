@@ -1,11 +1,15 @@
 use std::fs;
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::thread;
 
 use ndiv_mod_manager::Error;
 use ndiv_mod_manager::config;
 use ndiv_mod_manager::deploy::{EntryState, Journal, JournalEntry};
 use ndiv_mod_manager::link::{self, LinkKind};
-use ndiv_mod_manager::pilots::{MAX_RECORD_BYTES, PilotState, Pilots};
+use ndiv_mod_manager::pilot_style::Edits;
+use ndiv_mod_manager::pilots::{MAX_RECORD_BYTES, Pilot, PilotState, Pilots};
+use serde_json::{Value, json};
 
 struct Fixture {
     tmp: tempfile::TempDir,
@@ -49,8 +53,33 @@ fn write(path: &Path, text: &str) {
     fs::write(path, text).unwrap();
 }
 
+/// The smallest `.glb` there is: a header and a JSON chunk.
+fn glb() -> Vec<u8> {
+    let json = br#"{"asset":{"version":"2.0"}} "#;
+    let mut file = b"glTF".to_vec();
+    file.extend(2u32.to_le_bytes());
+    file.extend((20 + json.len() as u32).to_le_bytes());
+    file.extend((json.len() as u32).to_le_bytes());
+    file.extend(b"JSON");
+    file.extend(json);
+    file
+}
+
 fn read(path: &Path) -> String {
     fs::read_to_string(path).unwrap()
+}
+
+fn background(text: &str) -> Edits {
+    Edits::from([("background", Some(text.into()))])
+}
+
+fn saved_background(pilot: &Pilot) -> String {
+    let record = pilot.record().unwrap();
+    record
+        .get("background")
+        .and_then(Value::as_str)
+        .unwrap_or_default()
+        .to_owned()
 }
 
 fn row(name: &str, format: &str, state: PilotState) -> (String, String, PilotState) {
@@ -85,6 +114,26 @@ fn a_loose_model_is_switched_on_and_off_without_losing_it() {
     assert_eq!(read(&f.library("Shiroko/pilot.json")), "edited by the game");
     assert_eq!(read(&f.library("Shiroko/Shiroko.glb")), "model");
     assert_eq!(f.states()[1], row("Shiroko", "GLB", PilotState::Off));
+}
+
+/// The periodic check lists pilots on its own thread while the player switches them.
+#[test]
+fn a_pilot_can_be_switched_while_another_thread_lists() {
+    let f = Fixture::new();
+    write(&f.library("Aiko.glb"), "model");
+    f.pilots.set("Aiko", true).unwrap();
+    let done = AtomicBool::new(false);
+    thread::scope(|scope| {
+        scope.spawn(|| {
+            while !done.load(Ordering::Relaxed) {
+                let _ = f.pilots.list();
+            }
+        });
+        let switched = (0..400).try_for_each(|i| f.pilots.set("Aiko", i % 2 == 1));
+        done.store(true, Ordering::Relaxed);
+        switched.unwrap();
+    });
+    assert_eq!(f.states(), [row("Aiko", "GLB", PilotState::Linked)]);
 }
 
 #[test]
@@ -148,9 +197,10 @@ fn nothing_is_overwritten_when_both_sides_have_a_folder() {
 fn added_models_are_copied_and_never_clobber() {
     let f = Fixture::new();
     let incoming = f.tmp.path().join("downloads/c.glb");
-    write(&incoming, "c");
+    fs::create_dir_all(incoming.parent().unwrap()).unwrap();
+    fs::write(&incoming, glb()).unwrap();
     assert_eq!(f.pilots.add(&incoming).unwrap(), "c");
-    assert_eq!(read(&f.library("c.glb")), "c");
+    assert_eq!(fs::read(f.library("c.glb")).unwrap(), glb());
     assert!(f.pilots.add(&incoming).is_err());
     let vrm = f.tmp.path().join("downloads/d.vrm");
     write(&vrm, "d");
@@ -159,18 +209,36 @@ fn added_models_are_copied_and_never_clobber() {
 }
 
 #[test]
+fn a_file_that_is_not_a_model_is_refused_and_not_copied() {
+    let f = Fixture::new();
+    let incoming = f.tmp.path().join("downloads/Alva.glb");
+    write(&incoming, "just some text, long enough to fill a header");
+    let why = f.pilots.add(&incoming).unwrap_err().to_string();
+    assert!(why.contains("Alva.glb"), "{why}");
+    assert!(why.contains("not a .glb model file"), "{why}");
+    assert!(!f.library("Alva.glb").exists());
+
+    let whole = glb();
+    for length in [8, 16, whole.len() - 1] {
+        fs::write(&incoming, &whole[..length]).unwrap();
+        assert!(f.pilots.add(&incoming).is_err(), "cut to {length} bytes");
+        assert!(!f.library("Alva.glb").exists(), "cut to {length} bytes");
+    }
+}
+
+#[test]
 fn a_truncated_or_oversized_record_is_an_error() {
     let f = Fixture::new();
     write(&f.library("a/a.glb"), "a");
     write(&f.library("a/pilot.json"), "{\"background\": \"cut");
     let pilot = f.pilots.list().unwrap().remove(0);
-    assert!(matches!(pilot.background(), Err(Error::Json { .. })));
+    assert!(matches!(pilot.record(), Err(Error::Json { .. })));
 
     let big = "x".repeat(MAX_RECORD_BYTES as usize + 1);
     write(&f.library("a/pilot.json"), &big);
     let pilot = f.pilots.list().unwrap().remove(0);
     assert!(matches!(
-        pilot.background(),
+        pilot.record(),
         Err(Error::TooLarge { max_bytes, .. }) if max_bytes == MAX_RECORD_BYTES
     ));
 }
@@ -184,13 +252,15 @@ fn saving_a_background_changes_nothing_else() {
         "{\n\t\"name\": \"A\",\n\t\"picture\": \"face.png\",\n\t\"height\": 1.0,\n\t\"background\": \"old\"\n}",
     );
     f.pilots.set("a", true).unwrap();
-    f.pilots.set_background("a", "line one\n\"two\"").unwrap();
+    f.pilots
+        .save("a", &background("line one\n\"two\""))
+        .unwrap();
     assert_eq!(
         read(&f.library("a/pilot.json")),
         "{\n\t\"name\": \"A\",\n\t\"picture\": \"face.png\",\n\t\"height\": 1.0,\n\t\"background\": \"line one\\n\\\"two\\\"\"\n}"
     );
     assert_eq!(
-        f.pilots.list().unwrap()[0].background().unwrap(),
+        saved_background(&f.pilots.list().unwrap()[0]),
         "line one\n\"two\""
     );
 }
@@ -199,14 +269,61 @@ fn saving_a_background_changes_nothing_else() {
 fn saving_a_background_wraps_a_loose_model() {
     let f = Fixture::new();
     write(&f.library("Shiroko.glb"), "model");
-    assert_eq!(f.pilots.list().unwrap()[0].background().unwrap(), "");
-    f.pilots.set_background("Shiroko", "hello").unwrap();
+    assert!(f.pilots.list().unwrap()[0].record().unwrap().is_empty());
+    f.pilots.save("Shiroko", &background("hello")).unwrap();
     assert_eq!(read(&f.library("Shiroko/Shiroko.glb")), "model");
     assert!(read(&f.library("Shiroko/pilot.json")).contains("\"SHIROKO\""));
     let pilot = f.pilots.list().unwrap().remove(0);
     assert_eq!(pilot.state, PilotState::Off);
-    assert_eq!(pilot.background().unwrap(), "hello");
+    assert_eq!(saved_background(&pilot), "hello");
     assert_eq!(pilot.model().unwrap(), f.library("Shiroko/Shiroko.glb"));
+}
+
+#[test]
+fn saving_writes_the_background_and_the_ai_values_together() {
+    let f = Fixture::new();
+    write(&f.library("a.glb"), "a");
+    let edits = Edits::from([
+        ("background", Some(json!("calm"))),
+        ("skill.react", Some(json!(0.5))),
+        ("melee.tempo", Some(json!([0.6, 1.2]))),
+        ("style.range", Some(json!("close"))),
+    ]);
+    f.pilots.save("a", &edits).unwrap();
+    let record: Value = serde_json::from_str(&read(&f.library("a/pilot.json"))).unwrap();
+    assert_eq!(
+        record,
+        json!({
+            "name": "A",
+            "height": 1.0,
+            "unlit": false,
+            "background": "calm",
+            "skill": {"react": 0.5},
+            "melee": {"tempo": [0.6, 1.2]},
+            "style": {"range": "close"},
+        })
+    );
+}
+
+#[test]
+fn saving_keeps_unknown_keys_and_drops_an_emptied_group() {
+    let f = Fixture::new();
+    write(&f.library("a/a.glb"), "a");
+    write(
+        &f.library("a/pilot.json"),
+        r#"{"mine":[1],"skill":{"react":0.5},"melee":{"parry":0.8,"later":2},"style":{"later":"x"}}"#,
+    );
+    let edits = Edits::from([
+        ("skill.react", None),
+        ("melee.parry", None),
+        ("style.blade", Some(json!(0.9))),
+    ]);
+    f.pilots.save("a", &edits).unwrap();
+    let record: Value = serde_json::from_str(&read(&f.library("a/pilot.json"))).unwrap();
+    assert_eq!(
+        record,
+        json!({"mine": [1], "melee": {"later": 2}, "style": {"later": "x", "blade": 0.9}})
+    );
 }
 
 #[test]
@@ -214,8 +331,8 @@ fn a_broken_record_is_left_alone() {
     let f = Fixture::new();
     write(&f.library("a/a.glb"), "a");
     write(&f.library("a/pilot.json"), "not json");
-    assert!(f.pilots.list().unwrap()[0].background().is_err());
-    assert!(f.pilots.set_background("a", "new").is_err());
+    assert!(f.pilots.list().unwrap()[0].record().is_err());
+    assert!(f.pilots.save("a", &background("new")).is_err());
     assert_eq!(read(&f.library("a/pilot.json")), "not json");
 }
 
@@ -327,7 +444,7 @@ fn names_and_stems_that_escape_the_library_are_refused() {
         assert!(f.pilots.set(name, true).is_err(), "{name}");
         assert!(f.pilots.set(name, false).is_err(), "{name}");
         assert!(f.pilots.delete(name).is_err(), "{name}");
-        assert!(f.pilots.set_background(name, "x").is_err(), "{name}");
+        assert!(f.pilots.save(name, &background("x")).is_err(), "{name}");
         assert!(f.pilots.files(name).is_err(), "{name}");
     }
     assert_eq!(read(&outside.join("m.glb")), "outside model");
@@ -370,7 +487,7 @@ fn a_journal_source_outside_the_library_is_not_trusted() {
     assert!(f.pilots.list().unwrap().is_empty());
     assert!(f.pilots.files("Shiroko").is_err());
     assert!(f.pilots.delete("Shiroko").is_err());
-    assert!(f.pilots.set_background("Shiroko", "new").is_err());
+    assert!(f.pilots.save("Shiroko", &background("new")).is_err());
     assert_eq!(read(&outside.join("m.glb")), "outside model");
     assert_eq!(
         read(&outside.join("pilot.json")),
@@ -387,7 +504,7 @@ fn a_linked_pilot_record_or_folder_is_refused() {
     write(&f.library("a/a.glb"), "model");
     let record = f.library("a/pilot.json");
     symlink_file(&outside.join("pilot.json"), &record).unwrap();
-    assert!(f.pilots.set_background("a", "new").is_err());
+    assert!(f.pilots.save("a", &background("new")).is_err());
     assert!(f.pilots.set("a", true).is_err());
     assert_eq!(read(&outside.join("pilot.json")), "outside record");
     assert!(!f.game("a").exists());
@@ -395,7 +512,7 @@ fn a_linked_pilot_record_or_folder_is_refused() {
     let dangling_target = f.tmp.path().join("created.json");
     fs::remove_file(&record).unwrap();
     symlink_file(&dangling_target, &record).unwrap();
-    assert!(f.pilots.set_background("a", "new").is_err());
+    assert!(f.pilots.save("a", &background("new")).is_err());
     assert!(!dangling_target.exists());
     assert_eq!(read(&outside.join("pilot.json")), "outside record");
 }
@@ -410,7 +527,7 @@ fn a_junction_folder_in_the_game_gets_no_background_write() {
     junction::create(&outside, f.game("Mine")).unwrap();
 
     assert!(f.pilots.list().unwrap().is_empty());
-    assert!(f.pilots.set_background("Mine", "new").is_err());
+    assert!(f.pilots.save("Mine", &background("new")).is_err());
     assert!(f.pilots.set("Mine", false).is_err());
     assert_eq!(read(&outside.join("pilot.json")), "outside record");
     assert_eq!(read(&outside.join("mine.glb")), "model");
@@ -425,7 +542,7 @@ fn a_junction_folder_in_the_library_is_ignored_and_not_written_through() {
     junction::create(&outside, f.library("a")).unwrap();
 
     assert!(f.pilots.list().unwrap().is_empty());
-    assert!(f.pilots.set_background("a", "new").is_err());
+    assert!(f.pilots.save("a", &background("new")).is_err());
     assert!(f.pilots.set("a", true).is_err());
     assert_eq!(read(&outside.join("pilot.json")), "outside record");
     assert_eq!(read(&outside.join("a.glb")), "outside model");

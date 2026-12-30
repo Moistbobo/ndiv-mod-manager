@@ -8,10 +8,12 @@ use std::path::Path;
 
 use crate::equipment;
 use crate::error::Result;
-use crate::game;
+use crate::game::{self, Switches};
 use crate::item_name;
 use crate::manifest::ModManifest;
+use crate::options;
 use crate::patch::{self, Change, KeyPath, Patch};
+use crate::replacement;
 use crate::requires;
 use crate::store::StoreMod;
 
@@ -97,13 +99,24 @@ pub struct Conflict {
     pub keys: Vec<KeyClash>,
 }
 
+/// The path a mod's file replaces in the game. A Godot export of a picture or sound replaces the
+/// same one as a plain file does.
+fn replaced_path(file: &str) -> &str {
+    file.strip_suffix(".import")
+        .filter(|path| replacement::media(path).is_some())
+        .unwrap_or(file)
+}
+
 /// `mods` is (mod id, file list). Pure; the caller lists files.
 pub fn find_conflicts(mods: &[(String, Vec<String>)]) -> Vec<Conflict> {
     let mut by_path: BTreeMap<&str, Vec<&str>> = BTreeMap::new();
     for (id, files) in mods {
         for f in files {
             if !game::is_conflict_ignored(f) {
-                by_path.entry(f).or_default().push(id);
+                let ids = by_path.entry(replaced_path(f)).or_default();
+                if ids.last() != Some(&id.as_str()) {
+                    ids.push(id);
+                }
             }
         }
     }
@@ -129,11 +142,19 @@ pub fn find_conflicts(mods: &[(String, Vec<String>)]) -> Vec<Conflict> {
         .collect()
 }
 
-pub fn analyze(mods: &[&StoreMod]) -> Result<Vec<Conflict>> {
-    let listed = mods
+/// Where one mod's files go in the game, each with the files in the mod it comes from.
+type Put = BTreeMap<String, Vec<String>>;
+
+pub fn analyze(mods: &[&StoreMod], switches: &Switches) -> Result<Vec<Conflict>> {
+    let put = mods
         .iter()
-        .map(|m| Ok((m.manifest.id.clone(), m.list_files()?)))
-        .collect::<Result<Vec<_>>>()?;
+        .map(|m| options::put_files(m, switches))
+        .collect::<Result<Vec<Put>>>()?;
+    let listed: Vec<(String, Vec<String>)> = mods
+        .iter()
+        .zip(&put)
+        .map(|(m, put)| (m.manifest.id.clone(), put.keys().cloned().collect()))
+        .collect();
     let manifests: Vec<&ModManifest> = mods.iter().map(|m| &m.manifest).collect();
     let needs: BTreeMap<&str, BTreeSet<String>> = manifests
         .iter()
@@ -149,7 +170,7 @@ pub fn analyze(mods: &[&StoreMod]) -> Result<Vec<Conflict>> {
         c.pairs.retain(|(a, b)| !ordered(a, b));
         !c.pairs.is_empty()
     });
-    found.extend(patch_conflicts(mods, &listed, ordered));
+    found.extend(patch_conflicts(mods, &put, ordered));
     Ok(found)
 }
 
@@ -177,14 +198,14 @@ pub fn rivals<'a>(
 /// The files that more than one mod patches, where the patches clash.
 fn patch_conflicts(
     mods: &[&StoreMod],
-    listed: &[(String, Vec<String>)],
+    put: &[Put],
     ordered: impl Fn(&str, &str) -> bool,
 ) -> Vec<Conflict> {
-    let mut by_target: BTreeMap<&str, Vec<(&StoreMod, &str)>> = BTreeMap::new();
-    for (m, (id, files)) in mods.iter().zip(listed) {
-        for file in files {
-            if let Some(target) = patch::target(id, file) {
-                by_target.entry(target).or_default().push((m, file));
+    let mut by_target: BTreeMap<&str, Vec<(&StoreMod, &[String])>> = BTreeMap::new();
+    for (m, put) in mods.iter().zip(put) {
+        for (path, sources) in put {
+            if let Some(target) = patch::target(&m.manifest.id, path) {
+                by_target.entry(target).or_default().push((m, sources));
             }
         }
     }
@@ -192,7 +213,14 @@ fn patch_conflicts(
     for (target, files) in by_target.into_iter().filter(|(_, files)| files.len() > 1) {
         let patches: Vec<(&str, Patch)> = files
             .into_iter()
-            .filter_map(|(m, file)| Some((m.manifest.id.as_str(), read_patch(m, file)?)))
+            .filter_map(|(m, sources)| {
+                let read = sources.iter().filter_map(|file| read_patch(m, file));
+                let laid = read.reduce(|mut patch, later| {
+                    patch.lay(later);
+                    patch
+                })?;
+                Some((m.manifest.id.as_str(), laid))
+            })
             .collect();
         let mut keys: BTreeMap<KeyPath, BTreeSet<&str>> = BTreeMap::new();
         let mut pairs = BTreeSet::new();
@@ -273,6 +301,32 @@ mod tests {
     }
 
     #[test]
+    fn a_plain_file_clashes_with_a_godot_export_of_the_same_path() {
+        let found = find_conflicts(&[
+            ("a".into(), files(&["assets/x.png"])),
+            ("b".into(), files(&["assets/x.png.import"])),
+        ]);
+        assert_eq!(found.len(), 1);
+        assert_eq!(found[0].path, "assets/x.png");
+        assert_eq!(found[0].mod_ids, ["a", "b"]);
+    }
+
+    #[test]
+    fn a_mod_with_a_file_and_its_export_counts_once() {
+        let both = files(&["assets/x.png", "assets/x.png.import", "m.glb.import"]);
+        assert!(find_conflicts(&[("a".into(), both.clone())]).is_empty());
+        let found = find_conflicts(&[
+            ("a".into(), both),
+            ("b".into(), files(&["assets/x.png", "m.glb.import"])),
+        ]);
+        let paths: Vec<_> = found
+            .iter()
+            .map(|c| (c.path.as_str(), c.mod_ids.len()))
+            .collect();
+        assert_eq!(paths, [("assets/x.png", 2), ("m.glb.import", 2)]);
+    }
+
+    #[test]
     fn import_cache_clash_is_labelled() {
         let f = files(&[".godot/imported/h.scn"]);
         let found = find_conflicts(&[("a".into(), f.clone()), ("b".into(), f)]);
@@ -290,7 +344,7 @@ mod tests {
         }
         let scan = store.scan().unwrap();
         let refs: Vec<_> = scan.mods.iter().collect();
-        let found = analyze(&refs).unwrap();
+        let found = analyze(&refs, &Switches::new()).unwrap();
         assert_eq!(found.len(), 1);
         assert_eq!(found[0].path, "data/same.json");
     }
@@ -299,6 +353,10 @@ mod tests {
     type FolderMod<'a> = (&'a str, &'a str, &'a [(&'a str, &'a str)]);
 
     fn analyzed(mods: &[FolderMod]) -> Vec<Conflict> {
+        switched(&[], mods)
+    }
+
+    fn switched(saved: &[(&str, bool)], mods: &[FolderMod]) -> Vec<Conflict> {
         let t = tempfile::tempdir().unwrap();
         for (id, more, files) in mods {
             let manifest = format!(r#"{{"id":"{id}","name":"{id}","version":"1"{more}}}"#);
@@ -310,7 +368,8 @@ mod tests {
         }
         let scan = Store::new(t.path()).scan().unwrap();
         assert_eq!(scan.mods.len(), mods.len());
-        analyze(&scan.mods.iter().collect::<Vec<_>>()).unwrap()
+        let switches = saved.iter().map(|(k, on)| (k.to_string(), *on)).collect();
+        analyze(&scan.mods.iter().collect::<Vec<_>>(), &switches).unwrap()
     }
 
     #[test]
@@ -449,6 +508,35 @@ mod tests {
         let addon: &[_] = &[whole, ("patches/addon/data/x.json", r#"{"a":2}"#)];
         assert!(analyzed(&[core, ("addon", needs, addon)]).is_empty());
         assert_eq!(analyzed(&[core, ("addon", "", addon)]).len(), 2);
+    }
+
+    const SWITCH: &str = r#","settings":[{"id":"s"}]"#;
+
+    #[test]
+    fn a_switched_on_options_file_conflicts_and_a_switched_off_one_does_not() {
+        let file: &[_] = &[("options/s/data/y.json", "{}")];
+        let mods = [("a", SWITCH, file), ("b", SWITCH, file)];
+        assert!(analyzed(&mods).is_empty());
+        let found = switched(&[("a/s", true), ("b/s", true)], &mods);
+        assert_eq!(found.len(), 1, "{found:?}");
+        assert_eq!(found[0].path, "data/y.json");
+        assert_eq!(found[0].mod_ids, ["a", "b"]);
+    }
+
+    #[test]
+    fn an_options_patch_clashes_with_another_mods_but_not_with_its_own_mods() {
+        let a: &[_] = &[
+            ("patches/a/data/x.json", r#"{"dmg":1,"rate":5}"#),
+            ("options/s/patches/a/data/x.json", r#"{"dmg":2}"#),
+        ];
+        let b: &[_] = &[("options/s/patches/b/data/x.json", r#"{"dmg":3}"#)];
+        let on = [("a/s", true), ("b/s", true)];
+        assert!(switched(&on, &[("a", SWITCH, a)]).is_empty());
+        let found = switched(&on, &[("a", SWITCH, a), ("b", SWITCH, b)]);
+        assert_eq!(found.len(), 1, "{found:?}");
+        assert_eq!(found[0].kind, ConflictKind::Patch);
+        let set = |id: &str, value: &str| (id.to_owned(), Change::Set(value.into()));
+        assert_eq!(found[0].keys[0].changes, [set("a", "2"), set("b", "3")]);
     }
 
     #[test]

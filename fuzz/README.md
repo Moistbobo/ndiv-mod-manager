@@ -1,4 +1,4 @@
-# Fuzzing the mod file parsers
+# Fuzzing the file parsers
 
 This is a separate crate for [`cargo-fuzz`](https://github.com/rust-fuzz/cargo-fuzz). It is not
 part of the root package or the release build (`[workspace] members = []` in `fuzz/Cargo.toml`).
@@ -7,9 +7,17 @@ part of the root package or the release build (`[workspace] members = []` in `fu
 | ----------- | ----------------------------------------------------------------------------------- |
 | `manifest`  | `manifest::ModManifest::parse`, `store::parse_zip_manifest`                         |
 | `model`     | `model::parse_bytes`, `model::parse_library_bytes`                                  |
-| `image`     | `picture::decode` with PNG and JPEG formats                                         |
-| `item_json` | `equipment::Document::parse`, then the editor's read accessors and `to_bytes`       |
-| `audio`     | `sound::check` for `.ogg`, `.wav`, and `.mp3`                                       |
+| `image`     | `picture::decode` with PNG and JPEG formats, `picture::decode_within` with WebP      |
+| `item_json` | `patch::Patch::parse`; `equipment::Document::parse`, its read accessors and `to_bytes` |
+| `audio`     | `sound::check` and `sound::check_music` for `.ogg`, `.wav`, and `.mp3`              |
+| `override_cfg` | `override_cfg::entries`, and `switched` off and on for the first rows            |
+| `gltf`      | `gltf_pack::pack` with files held in memory, then `model::parse_bytes`              |
+| `tscn`      | `model::parse_bytes`, then `tscn::write`, checking what the scene holds             |
+| `export_archive` | `import::inspect`                                                               |
+| `mod_list`  | `multiplayer::List::parse`                                                          |
+
+[`docs/file-inputs.md`](../docs/file-inputs.md) lists every file the manager reads and which
+target covers it.
 
 ## Setup
 
@@ -38,8 +46,10 @@ cargo +nightly fuzz run "$target" "fuzz/corpus/$target" -- \
   -max_total_time=20 -max_len=65536 -timeout=10
 ```
 
-Run the same command for `manifest`, `model`, `image`, `item_json`, and `audio`. The `fuzz` job
-in `.github/workflows/checks.yml` runs this bounded pass on every pull request.
+Run the same command for `manifest`, `model`, `image`, `item_json`, `audio`, `override_cfg`, `gltf`, `tscn`,
+`export_archive`, and `mod_list`. The `fuzz` job
+in `.github/workflows/checks.yml` runs this bounded pass on each pull request, and each merge to `master`, that
+changes a file which can reach a parser. The job's first step lists the files that cannot.
 
 ## Handling a crash
 

@@ -4,8 +4,12 @@
 
 use crate::archive;
 use crate::bounded;
+use crate::godot;
+use crate::guarded::guarded;
+use crate::link;
 use crate::text;
 use std::collections::{BTreeSet, HashMap};
+use std::io::Read;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, OnceLock};
 use std::time::SystemTime;
@@ -29,7 +33,7 @@ pub struct Vertex {
 }
 
 /// A run of `Model::indices` drawn with one texture.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, Default, PartialEq)]
 pub struct Part {
     pub first: u32,
     pub count: u32,
@@ -37,6 +41,27 @@ pub struct Part {
     pub texture: Option<usize>,
     /// Pixels with less alpha than this are not drawn.
     pub cutoff: f32,
+    pub double_sided: bool,
+    /// Placed by a matrix that flips it, so its triangles wind the other way.
+    pub mirrored: bool,
+    /// The rack missile it is part of, from a node named `Missile1` and so on.
+    pub missile: Option<Missile>,
+}
+
+/// A node a rack hides as it fires: its number and where its origin is in the model.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Missile {
+    pub number: u8,
+    pub place: [f32; 3],
+}
+
+/// The most missiles a rack holds.
+pub const MAX_MISSILES: u8 = 24;
+
+pub(crate) fn missile_number(name: Option<&str>) -> Option<u8> {
+    let digits = name?.strip_prefix("Missile")?;
+    let number: u8 = digits.parse().ok()?;
+    ((1..=MAX_MISSILES).contains(&number) && digits == number.to_string()).then_some(number)
 }
 
 /// sRGB, four bytes a pixel.
@@ -88,7 +113,19 @@ pub struct Asset {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Source {
     File(PathBuf),
-    Zipped { zip: PathBuf, entry: String },
+    Zipped {
+        zip: PathBuf,
+        entry: String,
+    },
+    /// The copy Godot imported, in a mod that ships no `.glb`. `file` is the mod's zip, or the
+    /// model's `.import` file in a folder mod.
+    Imported {
+        file: PathBuf,
+        /// The mod's folder, or `file` again for a zip.
+        root: PathBuf,
+        /// The `.glb`'s path in the mod.
+        model: String,
+    },
 }
 
 impl Source {
@@ -97,6 +134,7 @@ impl Source {
         match self {
             Source::File(path) => path,
             Source::Zipped { zip, .. } => zip,
+            Source::Imported { file, .. } => file,
         }
     }
 
@@ -104,7 +142,9 @@ impl Source {
     pub fn display_name(&self) -> Option<String> {
         match self {
             Source::File(path) => path.file_name(),
-            Source::Zipped { entry, .. } => Path::new(entry).file_name(),
+            Source::Zipped { entry, .. } | Source::Imported { model: entry, .. } => {
+                Path::new(entry).file_name()
+            }
         }
         .map(|name| name.to_string_lossy().into_owned())
     }
@@ -122,6 +162,11 @@ impl Source {
                 let size = entry.size();
                 (entry.is_file() && size <= MAX_MODEL_BYTES).then_some(size)
             }
+            Source::Imported { root, model, .. } => {
+                let import = mod_file(root, &format!("{model}.import")).ok()?;
+                let scene = godot::import_target(&import)?;
+                mod_file(root, &scene).ok().map(|bytes| bytes.len() as u64)
+            }
         }
     }
 
@@ -134,6 +179,8 @@ impl Source {
             }
         };
         match self {
+            // Not a `.glb`: `imported` reads it.
+            Source::Imported { .. } => Err(text::model_damaged().to_owned()),
             Source::File(path) => bounded::read_file(path, MAX_MODEL_BYTES).map_err(too_large),
             Source::Zipped { zip, entry } => {
                 if !archive::is_safe_name(entry) {
@@ -155,19 +202,78 @@ impl Source {
     }
 }
 
+/// A file of a mod by its path in it: `root` is the mod's folder or zip.
+fn mod_file(root: &Path, rel: &str) -> Result<Vec<u8>, String> {
+    if root.is_dir() {
+        let path = link::confined_rel(root, rel).map_err(|e| e.to_string())?;
+        return Source::File(path).read();
+    }
+    Source::Zipped {
+        zip: root.to_path_buf(),
+        entry: rel.to_owned(),
+    }
+    .read()
+}
+
+/// The model of `rel` as Godot imported it, a panic in a decoder being an error.
+fn imported(
+    root: &Path,
+    rel: &str,
+    place: &dyn Fn(Option<&str>) -> Option<Mat4>,
+) -> Result<Model, String> {
+    let import = mod_file(root, &format!("{rel}.import"))?;
+    let scene = godot::import_target(&import).ok_or_else(|| text::model_damaged().to_owned())?;
+    let bytes = mod_file(root, &scene)?;
+    guarded(std::panic::AssertUnwindSafe(|| {
+        godot::load(&bytes, &mut |rel| mod_file(root, rel), place)
+    }))
+    .unwrap_or_else(|| Err(text::model_damaged().into()))
+}
+
+/// `parse_bytes` for a file from anywhere: a panic in the parser is an error.
+pub fn parse_guarded(bytes: &[u8]) -> Result<Asset, String> {
+    guarded(|| parse_bytes(bytes)).unwrap_or_else(|| Err(text::model_damaged().into()))
+}
+
 pub fn load(source: &Source) -> Result<Model, String> {
     load_asset(source).map(|asset| asset.model)
 }
 
 pub fn load_asset(source: &Source) -> Result<Asset, String> {
+    if let Source::Imported { root, model, .. } = source {
+        let model = imported(root, model, &|_| Some(Mat4::IDENTITY))?;
+        return Ok(Asset { model, rig: None });
+    }
     let bytes = source.read()?;
     // A damaged file can trip an assertion inside the parser.
-    std::panic::catch_unwind(|| parse_bytes(&bytes))
-        .unwrap_or_else(|_| Err(text::model_damaged().into()))
+    parse_guarded(&bytes)
 }
 
 pub fn parse_bytes(bytes: &[u8]) -> Result<Asset, String> {
-    parse(bytes)
+    parse(bytes, &|_| Some(Mat4::IDENTITY))
+}
+
+/// Only the meshes of the nodes whose name starts with `prefix`.
+pub fn load_nodes(source: &Source, prefix: &str) -> Result<Model, String> {
+    load_placed(source, |name| {
+        name.is_some_and(|name| name.starts_with(prefix))
+            .then_some(Mat4::IDENTITY)
+    })
+}
+
+/// Only the meshes of the nodes that `place` gives a matrix for, each moved by it.
+pub fn load_placed(
+    source: &Source,
+    place: impl Fn(Option<&str>) -> Option<Mat4>,
+) -> Result<Model, String> {
+    if let Source::Imported { root, model, .. } = source {
+        return imported(root, model, &place);
+    }
+    let bytes = source.read()?;
+    let parsed = std::panic::AssertUnwindSafe(|| parse(&bytes, &place));
+    guarded(parsed)
+        .unwrap_or_else(|| Err(text::model_damaged().into()))
+        .map(|asset| asset.model)
 }
 
 pub fn parse_library_bytes(bytes: &[u8]) -> Result<AnimationLibrary, String> {
@@ -617,8 +723,8 @@ pub fn load_animation_library(path: &Path) -> Result<AnimationLibrary, String> {
             }
         })
         .and_then(|bytes| {
-            std::panic::catch_unwind(|| parse_library_bytes(&bytes))
-                .unwrap_or_else(|_| Err(text::model_damaged().into()))
+            guarded(|| parse_library_bytes(&bytes))
+                .unwrap_or_else(|| Err(text::model_damaged().into()))
         });
     cache
         .lock()
@@ -713,17 +819,42 @@ fn validate_accessors(doc: &gltf::Document) -> Result<(), String> {
     Ok(())
 }
 
+/// Whether `file`, `len` bytes long, is a whole `.glb` with a readable JSON chunk. The binary
+/// chunk is not read, so any size will do.
+pub fn check_container(mut file: impl Read, len: u64) -> Result<(), String> {
+    let mut head = Vec::new();
+    let mut read = |head: &mut Vec<u8>, count: u64| {
+        (&mut file)
+            .take(count)
+            .read_to_end(head)
+            .map_err(|e| e.to_string())
+    };
+    read(&mut head, 20)?;
+    let json_len = head
+        .get(12..20)
+        .filter(|chunk| &chunk[4..] == b"JSON")
+        .map(|chunk| u32::from_le_bytes([chunk[0], chunk[1], chunk[2], chunk[3]]));
+    if let Some(json_len) = json_len {
+        read(&mut head, u64::from(json_len).min(MAX_MODEL_BYTES))?;
+    }
+    check_glb(&head, len)?;
+    match json_len {
+        Some(json_len) if head.len() as u64 == 20 + u64::from(json_len) => Ok(()),
+        _ => Err(text::model_damaged().into()),
+    }
+}
+
 /// Checks the GLB magic, declared length, and POSITION accessor references before the glTF
-/// crate's validation reads them.
-fn check_glb(bytes: &[u8]) -> Result<(), String> {
+/// crate's validation reads them. `bytes` is the start of a file `len` bytes long.
+fn check_glb(bytes: &[u8], len: u64) -> Result<(), String> {
     if !bytes.starts_with(b"glTF") {
         return Err(text::not_glb().into());
     }
     let Some(header) = bytes.get(..12) else {
         return Err(text::model_damaged().into());
     };
-    let declared = u32::from_le_bytes([header[8], header[9], header[10], header[11]]) as usize;
-    if declared < 12 || declared > bytes.len() {
+    let declared = u32::from_le_bytes([header[8], header[9], header[10], header[11]]);
+    if declared < 12 || u64::from(declared) > len {
         return Err(text::model_damaged().into());
     }
     let Some(chunk) = bytes.get(12..20) else {
@@ -766,14 +897,36 @@ fn check_glb(bytes: &[u8]) -> Result<(), String> {
     Ok(())
 }
 
+/// What a file may expand into once loaded. A small file can name one mesh or picture many times
+/// over, so its size on disk says little.
+#[derive(Clone, Copy)]
+struct Limits {
+    image_bytes: u64,
+    vertices: usize,
+    indices: usize,
+    keys: usize,
+}
+
+const LIMITS: Limits = Limits {
+    image_bytes: 1 << 30,
+    vertices: 8_000_000,
+    indices: 24_000_000,
+    keys: 8_000_000,
+};
+
 fn parse_library(bytes: &[u8]) -> Result<AnimationLibrary, String> {
+    parse_library_within(bytes, &LIMITS)
+}
+
+fn parse_library_within(bytes: &[u8], limits: &Limits) -> Result<AnimationLibrary, String> {
     if bytes.len() as u64 > MAX_MODEL_BYTES {
         return Err(text::model_too_large().into());
     }
-    check_glb(bytes)?;
+    check_glb(bytes, bytes.len() as u64)?;
     let parsed = gltf::Gltf::from_slice(bytes).map_err(|e| e.to_string())?;
     let doc = &parsed.document;
     validate_accessors(doc)?;
+    check_expansion(doc, limits)?;
     let blob = parsed.blob.as_deref().unwrap_or_default();
     let data = |buffer: buffer::Buffer| match buffer.source() {
         buffer::Source::Bin => Some(blob),
@@ -785,6 +938,27 @@ fn parse_library(bytes: &[u8]) -> Result<AnimationLibrary, String> {
     }
     let nodes = read_nodes(doc);
     Ok(AnimationLibrary(Arc::new(Skeleton::new(nodes, clips))))
+}
+
+/// Where the left and the right jump unit's nozzle joints are, in the model's frame. `None`
+/// when the file can't be read or lacks one of them.
+pub fn nozzle_joints(source: &Source) -> Option<[Vec3; 2]> {
+    let bytes = source.read().ok()?;
+    check_glb(&bytes, bytes.len() as u64).ok()?;
+    let gltf = gltf::Gltf::from_slice(&bytes).ok()?;
+    let nodes = read_nodes(&gltf.document);
+    let locals: Vec<_> = nodes
+        .iter()
+        .map(|n| (n.translation, n.rotation, n.scale))
+        .collect();
+    let mut globals = vec![Mat4::IDENTITY; nodes.len()];
+    let mut seen = vec![0; nodes.len()];
+    let mut joint = |name: &str| {
+        let at = nodes.iter().position(|n| n.name.as_deref() == Some(name))?;
+        let matrix = global(at, &nodes, &locals, &mut globals, &mut seen);
+        Some(matrix.w_axis.truncate()).filter(|place| place.is_finite())
+    };
+    Some([joint("JOINT_nozzlel")?, joint("JOINT_nozzler")?])
 }
 
 /// Every node's parent and rest transform, with its name for matching across skeletons.
@@ -822,22 +996,27 @@ fn global(
     globals: &mut [Mat4],
     seen: &mut [u8],
 ) -> Mat4 {
-    if seen[node] == 2 {
-        return globals[node];
+    // A loop, not recursion: a file can chain more nodes than the stack holds.
+    let mut chain = Vec::new();
+    let mut at = Some(node);
+    // A cycle is invalid glTF. It is cut where it closes rather than followed forever.
+    while let Some(index) = at
+        && seen[index] == 0
+    {
+        seen[index] = 1;
+        chain.push(index);
+        at = nodes[index].parent;
     }
-    // A cycle is invalid glTF. Treat the node as a root rather than recursing forever.
-    if seen[node] == 1 {
-        return Mat4::IDENTITY;
-    }
-    seen[node] = 1;
-    let (t, r, s) = locals[node];
-    let local = Mat4::from_scale_rotation_translation(s, r, t);
-    let matrix = match nodes[node].parent {
-        Some(parent) if parent != node => global(parent, nodes, locals, globals, seen) * local,
-        _ => local,
+    let mut matrix = match at {
+        Some(index) if seen[index] == 2 => globals[index],
+        _ => Mat4::IDENTITY,
     };
-    seen[node] = 2;
-    globals[node] = matrix;
+    for index in chain.into_iter().rev() {
+        let (t, r, s) = locals[index];
+        matrix *= Mat4::from_scale_rotation_translation(s, r, t);
+        seen[index] = 2;
+        globals[index] = matrix;
+    }
     matrix
 }
 
@@ -944,30 +1123,122 @@ fn lerp(a: [f32; 4], b: [f32; 4], t: f32) -> [f32; 4] {
     out
 }
 
-/// Every image has to say where it is: the glTF crate unwraps that when it loads one.
+fn take<T: Ord + std::ops::Sub<Output = T> + Copy>(left: &mut T, count: T) -> Result<(), String> {
+    if count > *left {
+        return Err(text::model_too_large().into());
+    }
+    *left = *left - count;
+    Ok(())
+}
+
+/// Counts what every node copies from its mesh and skin, and every channel from its keys, before
+/// any of it is read. The accessors must have been validated.
+fn check_expansion(doc: &gltf::Document, limits: &Limits) -> Result<(), String> {
+    let (mut vertices, mut indices, mut keys) = (limits.vertices, limits.indices, limits.keys);
+    for node in doc.nodes() {
+        let Some(mesh) = node.mesh() else { continue };
+        let joints = node.skin().map_or(0, |skin| {
+            let binds = skin.inverse_bind_matrices().map_or(0, |a| a.count());
+            skin.joints().count().max(binds)
+        });
+        take(&mut vertices, joints)?;
+        for primitive in mesh.primitives() {
+            let count = primitive.attributes().map(|(_, a)| a.count()).max();
+            let count = count.unwrap_or(0);
+            // An empty primitive and its copy of the skin still take room.
+            take(&mut vertices, count.max(1))?;
+            take(&mut vertices, joints)?;
+            take(
+                &mut indices,
+                primitive.indices().map_or(count, |a| a.count()),
+            )?;
+        }
+    }
+    for channel in doc.animations().flat_map(|a| a.channels()) {
+        if channel.target().property() == Property::MorphTargetWeights {
+            continue;
+        }
+        let sampler = channel.sampler();
+        take(&mut keys, sampler.input().count())?;
+        take(&mut keys, sampler.output().count())?;
+    }
+    Ok(())
+}
+
+/// What `gltf::import_images` does, counting each picture as it is decoded. Sizing them from their
+/// headers first would mean choosing each decoder exactly as the glTF crate does.
+fn import_images(
+    doc: &gltf::Document,
+    buffers: &[buffer::Data],
+    mut left: u64,
+) -> Result<Vec<image::Data>, String> {
+    let mut images = Vec::new();
+    for entry in doc.images() {
+        let picture =
+            image::Data::from_source(entry.source(), None, buffers).map_err(|e| match e {
+                gltf::Error::Image(::image::ImageError::Limits(_)) => {
+                    text::model_too_large().to_owned()
+                }
+                e => e.to_string(),
+            })?;
+        // The preview keeps four bytes a pixel, whatever the file holds.
+        let rgba = u64::from(picture.width) * u64::from(picture.height) * 4;
+        take(&mut left, rgba.max(picture.pixels.len() as u64))?;
+        images.push(picture);
+    }
+    Ok(images)
+}
+
+/// Every image has to say where it is, within its buffer: the glTF crate unwraps the one and
+/// slices by the other when it loads one.
 fn check_images(doc: &gltf::Document) -> Result<(), String> {
-    let found = doc.as_json().images.iter().all(|image| {
-        image.uri.is_some() || (image.buffer_view.is_some() && image.mime_type.is_some())
-    });
-    found
+    // It reads a buffer view over a URI, and then needs the view's MIME type.
+    let found = doc
+        .as_json()
+        .images
+        .iter()
+        .all(|image| match image.buffer_view {
+            Some(_) => image.mime_type.is_some(),
+            None => image.uri.is_some(),
+        });
+    // `source` itself unwraps a missing URI, so it is only asked for once `found` holds.
+    let within = || {
+        doc.images().all(|image| match image.source() {
+            image::Source::View { view, .. } => view
+                .offset()
+                .checked_add(view.length())
+                .is_some_and(|end| end <= view.buffer().length()),
+            image::Source::Uri { .. } => true,
+        })
+    };
+    (found && within())
         .then_some(())
         .ok_or_else(|| text::model_damaged().into())
 }
 
-fn parse(bytes: &[u8]) -> Result<Asset, String> {
+fn parse(bytes: &[u8], place: &dyn Fn(Option<&str>) -> Option<Mat4>) -> Result<Asset, String> {
+    parse_within(bytes, place, &LIMITS)
+}
+
+fn parse_within(
+    bytes: &[u8],
+    place: &dyn Fn(Option<&str>) -> Option<Mat4>,
+    limits: &Limits,
+) -> Result<Asset, String> {
     if bytes.len() as u64 > MAX_MODEL_BYTES {
         return Err(text::model_too_large().into());
     }
     // Without this the parser reads anything else as JSON, and says so in those terms.
-    check_glb(bytes)?;
+    check_glb(bytes, bytes.len() as u64)?;
     let gltf::Gltf {
         document: doc,
         blob,
     } = gltf::Gltf::from_slice(bytes).map_err(|e| e.to_string())?;
     check_images(&doc)?;
     let buffers = gltf::import_buffers(&doc, None, blob).map_err(|e| e.to_string())?;
-    let images = gltf::import_images(&doc, None, &buffers).map_err(|e| e.to_string())?;
+    let images = import_images(&doc, &buffers, limits.image_bytes)?;
     validate_accessors(&doc)?;
+    check_expansion(&doc, limits)?;
 
     // Where every node of the shown scene ends up, parents before children.
     let mut globals = vec![None; doc.nodes().len()];
@@ -975,15 +1246,23 @@ fn parse(bytes: &[u8]) -> Result<Asset, String> {
         .default_scene()
         .or_else(|| doc.scenes().next())
         .ok_or(text::model_no_scene())?;
-    let mut queue: Vec<_> = scene.nodes().map(|n| (n, Mat4::IDENTITY)).collect();
+    let mut queue: Vec<_> = scene.nodes().map(|n| (n, Mat4::IDENTITY, None)).collect();
     let mut shown = Vec::new();
-    while let Some((node, parent)) = queue.pop() {
+    let mut missiles = vec![None; doc.nodes().len()];
+    while let Some((node, parent, above)) = queue.pop() {
         if globals[node.index()].is_some() {
             continue;
         }
         let global = parent * Mat4::from_cols_array_2d(&node.transform().matrix());
         globals[node.index()] = Some(global);
-        queue.extend(node.children().map(|c| (c, global)));
+        let missile = above.or_else(|| {
+            missile_number(node.name()).map(|number| Missile {
+                number,
+                place: global.w_axis.truncate().to_array(),
+            })
+        });
+        missiles[node.index()] = missile;
+        queue.extend(node.children().map(|c| (c, global, missile)));
         shown.push(node);
     }
     shown.sort_by_key(|n| n.index());
@@ -1010,7 +1289,10 @@ fn parse(bytes: &[u8]) -> Result<Asset, String> {
     let mut used = vec![None; images.len()];
     for node in shown {
         let Some(mesh) = node.mesh() else { continue };
-        let global = globals[node.index()].unwrap_or(Mat4::IDENTITY);
+        let Some(placed) = place(node.name()) else {
+            continue;
+        };
+        let global = placed * globals[node.index()].unwrap_or(Mat4::IDENTITY);
         if let Some(skin) = node.skin() {
             skin_ids.insert(skin.index());
         }
@@ -1136,6 +1418,9 @@ fn parse(bytes: &[u8]) -> Result<Asset, String> {
                     AlphaMode::Mask => material.alpha_cutoff().unwrap_or(0.5),
                     AlphaMode::Blend => 0.5,
                 },
+                double_sided: material.double_sided(),
+                mirrored: global.determinant() < 0.0,
+                missile: missiles[node.index()],
             });
             if has_rig {
                 rig_primitives.push(RigPrimitive {
@@ -1189,7 +1474,7 @@ fn parse(bytes: &[u8]) -> Result<Asset, String> {
     Ok(Asset { model, rig })
 }
 
-fn mip_chain_bytes(mut width: u32, mut height: u32) -> u64 {
+pub(crate) fn mip_chain_bytes(mut width: u32, mut height: u32) -> u64 {
     let mut total = 0;
     loop {
         total += u64::from(width) * u64::from(height) * 4;
@@ -1263,7 +1548,7 @@ fn read_clips<'a>(
     Ok(clips)
 }
 
-fn bounds(vertices: &[Vertex], indices: &[u32]) -> Result<([f32; 3], [f32; 3]), String> {
+pub(crate) fn bounds(vertices: &[Vertex], indices: &[u32]) -> Result<([f32; 3], [f32; 3]), String> {
     let Some(first) = indices.first().copied() else {
         return Err(text::model_no_triangles().into());
     };
@@ -1277,7 +1562,7 @@ fn bounds(vertices: &[Vertex], indices: &[u32]) -> Result<([f32; 3], [f32; 3]), 
     Ok((min.to_array(), max.to_array()))
 }
 
-fn smooth_normals(positions: &[Vec3], indices: &[u32]) -> Vec<Vec3> {
+pub(crate) fn smooth_normals(positions: &[Vec3], indices: &[u32]) -> Vec<Vec3> {
     let mut normals = vec![Vec3::ZERO; positions.len()];
     for t in indices.as_chunks::<3>().0 {
         let [a, b, c] = (*t).map(|i| positions[i as usize]);
@@ -1739,6 +2024,157 @@ mod tests {
         assert_near(fisted.vertices[2].position, [0.0, 3.0, 1.0]);
     }
 
+    /// `nodes` copies of one triangle, each drawn `images` pictures of `side` by `side` pixels.
+    fn repeated(nodes: usize, images: usize, side: u32) -> Vec<u8> {
+        let mut png = std::io::Cursor::new(Vec::new());
+        ::image::GrayImage::new(side, side)
+            .write_to(&mut png, ::image::ImageFormat::Png)
+            .unwrap();
+        repeated_picture(nodes, images, png.get_ref(), "image/png")
+    }
+
+    fn repeated_picture(nodes: usize, images: usize, picture: &[u8], mime: &str) -> Vec<u8> {
+        let mut bin = Bin::new();
+        let positions = bin.floats(&[0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0, 0.0], 3, "VEC3");
+        bin.accessors[positions] =
+            bin.accessors[positions].replace("}", r#","min":[0,0,0],"max":[1,1,0]}"#);
+        let view = bin.view(picture);
+        let list = |item: String, count: usize| vec![item; count].join(",");
+        let body = format!(
+            r#""scenes":[{{"nodes":[{}]}}],"nodes":[{}],"images":[{}],
+            "meshes":[{{"primitives":[{{"attributes":{{"POSITION":{positions}}}}}]}}]"#,
+            (0..nodes)
+                .map(|i| i.to_string())
+                .collect::<Vec<_>>()
+                .join(","),
+            list(r#"{"mesh":0}"#.into(), nodes),
+            list(
+                format!(r#"{{"bufferView":{view},"mimeType":"{mime}"}}"#),
+                images
+            ),
+        );
+        bin.wrap(&body)
+    }
+
+    fn load_within(bytes: &[u8], limits: Limits) -> Result<(), String> {
+        parse_within(bytes, &|_| Some(Mat4::IDENTITY), &limits).map(drop)
+    }
+
+    #[test]
+    fn a_file_that_repeats_a_mesh_or_a_picture_past_the_limit_is_refused() {
+        let too_large = Err(text::model_too_large().to_owned());
+        // 8 x 8 grey pictures take 256 bytes each once they are RGBA.
+        let bytes = repeated(4, 4, 8);
+        let fits = Limits {
+            image_bytes: 1024,
+            vertices: 12,
+            indices: 12,
+            ..LIMITS
+        };
+        assert_eq!(load_within(&bytes, fits), Ok(()));
+        for over in [
+            Limits {
+                image_bytes: 1023,
+                ..fits
+            },
+            Limits {
+                vertices: 11,
+                ..fits
+            },
+            Limits {
+                indices: 11,
+                ..fits
+            },
+        ] {
+            assert_eq!(load_within(&bytes, over), too_large);
+        }
+    }
+
+    #[test]
+    fn a_picture_that_its_bytes_do_not_give_away_is_still_counted() {
+        let mut jpeg = std::io::Cursor::new(Vec::new());
+        ::image::GrayImage::new(8, 8)
+            .write_to(&mut jpeg, ::image::ImageFormat::Jpeg)
+            .unwrap();
+        let mut jpeg = jpeg.into_inner();
+        // The decoder skips a stray byte after the start marker. Format guessing does not.
+        jpeg.insert(2, 0);
+        assert!(::image::guess_format(&jpeg).is_err());
+        let bytes = repeated_picture(1, 4, &jpeg, "image/jpeg");
+        let fits = Limits {
+            image_bytes: 1024,
+            ..LIMITS
+        };
+        assert_eq!(load_within(&bytes, fits), Ok(()));
+        let over = Limits {
+            image_bytes: 1023,
+            ..fits
+        };
+        assert_eq!(
+            load_within(&bytes, over),
+            Err(text::model_too_large().to_owned())
+        );
+    }
+
+    #[test]
+    fn animation_keys_are_counted_for_every_channel() {
+        let bytes = library_with_idle();
+        let none = Limits { keys: 1, ..LIMITS };
+        assert_eq!(
+            parse_library_within(&bytes, &none).err(),
+            Some(text::model_too_large().to_owned())
+        );
+        assert!(parse_library_within(&bytes, &LIMITS).is_ok());
+    }
+
+    #[test]
+    fn a_very_deep_chain_of_nodes_is_followed_without_running_out_of_stack() {
+        const DEPTH: usize = 100_000;
+        let nodes: Vec<String> = (0..DEPTH)
+            .map(|i| {
+                let name = match i {
+                    0 => r#""name":"JOINT_nozzlel","#,
+                    1 => r#""name":"JOINT_nozzler","#,
+                    _ => "",
+                };
+                // Each node's parent is the one after it.
+                match i {
+                    0 => format!(r#"{{{name}"translation":[1,0,0]}}"#),
+                    _ => format!(r#"{{{name}"translation":[1,0,0],"children":[{}]}}"#, i - 1),
+                }
+            })
+            .collect();
+        let json = format!(
+            r#"{{"asset":{{"version":"2.0"}},"nodes":[{}]}}"#,
+            nodes.join(",")
+        );
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("deep.glb");
+        std::fs::write(&path, glb_from_json(&json)).unwrap();
+        let [left, _] = nozzle_joints(&Source::File(path)).unwrap();
+        assert_eq!(left.x, DEPTH as f32);
+    }
+
+    #[test]
+    fn a_damaged_model_gives_no_nozzle_joints() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("m.glb");
+        let whole = pilot_with_grips();
+        let joints = |bytes: &[u8]| {
+            std::fs::write(&path, bytes).unwrap();
+            nozzle_joints(&Source::File(path.clone()))
+        };
+        for cut in (0..whole.len()).step_by(7) {
+            assert_eq!(joints(&whole[..cut]), None, "{cut}");
+        }
+        // Whatever one broken byte says, reading it must not panic.
+        for at in (0..whole.len()).step_by(3) {
+            let mut bytes = whole.clone();
+            bytes[at] ^= 0x35;
+            joints(&bytes);
+        }
+    }
+
     #[test]
     fn a_damaged_file_is_an_error() {
         assert!(load_bytes("a.glb", b"model").is_err());
@@ -1852,7 +2288,7 @@ mod tests {
     fn an_embedded_image_with_huge_dimensions_is_refused() {
         let bytes = glb_with_image(&huge_png());
         let err = load_bytes("huge.glb", &bytes).unwrap_err();
-        assert!(err.to_lowercase().contains("limit"), "{err}");
+        assert_eq!(err, text::model_too_large());
     }
 
     #[test]
@@ -1863,18 +2299,6 @@ mod tests {
         assert!(parse_bytes(&whole[..whole.len() - 40]).is_err());
         assert!(parse_library_bytes(&library_with_idle()).is_ok());
         assert!(parse_library_bytes(b"model").is_err());
-    }
-
-    #[test]
-    fn a_glb_with_an_image_that_points_nowhere_is_rejected() {
-        // Fuzz crash: the glTF crate unwraps the source of an image when it loads it.
-        for image in ["{}", r#"{"bufferView":0}"#] {
-            let json = format!(
-                r#"{{"asset":{{"version":"2.0"}},"buffers":[{{"byteLength":4,"uri":"data:application/octet-stream;base64,AAAAAA=="}}],
-                "bufferViews":[{{"buffer":0,"byteLength":4}}],"images":[{image}]}}"#
-            );
-            assert!(parse_bytes(&glb_from_json(&json)).is_err(), "{image}");
-        }
     }
 
     #[test]
@@ -1900,6 +2324,36 @@ mod tests {
         out.extend(b"JSON");
         out.extend(json);
         out
+    }
+
+    #[test]
+    fn a_glb_with_an_image_past_the_end_of_its_buffer_is_rejected() {
+        let mut bytes = glb_with_image(&huge_png());
+        // Push the image's view, the last one, past the end.
+        let json_len = u32::from_le_bytes(bytes[12..16].try_into().unwrap()) as usize;
+        let json = std::str::from_utf8(&bytes[20..20 + json_len]).unwrap();
+        let at = 20 + json.rfind("\"byteOffset\":").expect("a view") + 13;
+        bytes[at] = b'9';
+        assert_eq!(
+            parse_bytes(&bytes).err().as_deref(),
+            Some(text::model_damaged())
+        );
+    }
+
+    #[test]
+    fn a_glb_with_an_image_that_points_nowhere_is_rejected() {
+        // Fuzz crash: the glTF crate unwraps the source of an image when it loads it.
+        for image in [
+            "{}",
+            r#"{"bufferView":0}"#,
+            r#"{"bufferView":0,"uri":"data:image/png;base64,AAAA"}"#,
+        ] {
+            let json = format!(
+                r#"{{"asset":{{"version":"2.0"}},"buffers":[{{"byteLength":4,"uri":"data:application/octet-stream;base64,AAAAAA=="}}],
+                "bufferViews":[{{"buffer":0,"byteLength":4}}],"images":[{image}]}}"#
+            );
+            assert!(parse_bytes(&glb_from_json(&json)).is_err(), "{image}");
+        }
     }
 
     #[test]

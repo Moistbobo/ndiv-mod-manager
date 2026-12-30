@@ -8,9 +8,10 @@ edition = "2024"
 cargo-fuzz = true
 
 [dependencies]
-image = { version = "0.25.10", default-features = false, features = ["png", "jpeg"] }
+image = { version = "0.25.10", default-features = false, features = ["png", "jpeg", "webp"] }
 libfuzzer-sys = "0.4"
 ndiv_mod_manager = { path = ".." }
+tempfile = "3.27.0"
 
 [[bin]]
 name = "manifest"
@@ -43,6 +44,48 @@ bench = false
 [[bin]]
 name = "audio"
 path = "fuzz_targets/audio.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "override_cfg"
+path = "fuzz_targets/override_cfg.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "gltf"
+path = "fuzz_targets/gltf.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "tscn"
+path = "fuzz_targets/tscn.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "export_archive"
+path = "fuzz_targets/export_archive.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "mod_list"
+path = "fuzz_targets/mod_list.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "script_mod"
+path = "fuzz_targets/script_mod.rs"
 test = false
 doc = false
 bench = false

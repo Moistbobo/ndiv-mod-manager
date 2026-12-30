@@ -2,9 +2,14 @@
 //! the only file that should need to change. Section numbers refer to
 //! `mods/MODDING_KIT/README.txt`.
 
+use crate::bounded;
+use std::collections::BTreeMap;
+use std::fs;
+use std::io;
 use std::path::{Path, PathBuf};
 
 use crate::error::{Error, Result};
+use crate::store::{self, Stamp};
 
 /// Section 1: "a FOLDER in the game's mods folder (next to NDIV.exe)".
 pub const EXE_NAME: &str = "NDIV.exe";
@@ -28,6 +33,27 @@ pub fn is_valid_id(id: &str) -> bool {
         && id
             .chars()
             .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-' || c == '_')
+}
+
+/// The most switches one mod has in `mod.json` "settings" (0.8.0).
+pub const MAX_SETTINGS: usize = 24;
+
+pub fn is_valid_setting_id(id: &str) -> bool {
+    id.len() <= 64 && is_valid_id(id)
+}
+
+/// Engine settings no mod may carry.
+const BLOCK_NAMES: &[&str] = &["project.godot", "override.cfg", ".godot/extension_list.cfg"];
+
+/// Network settings no mod may change.
+const NET_LOCKED: &[&str] = &["data/master_server.json", "data/servers.json"];
+
+/// Whether the game refuses a mod that puts a file at `path`.
+pub fn is_refused_path(path: &str) -> bool {
+    BLOCK_NAMES
+        .iter()
+        .chain(NET_LOCKED)
+        .any(|refused| refused.eq_ignore_ascii_case(path))
 }
 
 pub fn is_reserved_entry(name: &str) -> bool {
@@ -76,13 +102,27 @@ pub fn new_pilot_record(name: &str) -> String {
 /// LANGUAGE. The folder also holds the player's own music.
 pub const TRANSLATIONS_DIR: &str = "user-dropbox";
 pub const TRANSLATION_EXTENSION: &str = "po";
+/// 0.7.6 (CHANGELOG.txt): "Decals ... Use your own PNG or JPG images." The game reads them from
+/// `decals/` beside `NDIV.exe`.
+pub const DECALS_DIR: &str = "decals";
+pub const DECAL_EXTENSIONS: [&str; 3] = ["png", "jpg", "jpeg"];
 /// `user-dropbox/README.txt` (0.7.9): "Put your own music in this folder: MP3, OGG (Vorbis) or WAV,
 /// up to 100 MB a file." Music arrived in 0.7.6 beside translations.
 pub const MUSIC_MAX_MEGABYTES: u64 = 100;
 /// 0.7.6 (CHANGELOG.txt): translations and your own music in `user-dropbox/`.
 pub const USER_FILES_SINCE: &str = "0.7.6";
+/// 0.7.10 compares the finished data when a player joins, and ships `mod_reference.json`.
+pub const MULTIPLAYER_TAB_SINCE: &str = "0.7.10";
 /// The version whose music folders are `MusicPlace`.
 pub const MUSIC_FOLDERS_SINCE: &str = "0.7.10";
+/// 0.7.10 (MODDING.txt "A gun's projectile"): a gun's "projectile" block.
+pub const PROJECTILE_SINCE: &str = "0.7.10";
+/// The first version that reads a pilot's own `skill`, `melee` and `style`.
+pub const PILOT_AI_SINCE: &str = "0.7.10";
+/// The first version with missile lock-on.
+pub const LOCK_SINCE: &str = "0.7.10";
+/// The first version with pauldron racks.
+pub const RACK_SINCE: &str = "0.7.10";
 
 /// Where the game plays a song. 0.7.10 (CHANGELOG.txt): "put songs in user-dropbox/menu, base or
 /// combat to give the title screen, the base and sorties their own music. Loose songs still play
@@ -160,6 +200,39 @@ pub fn mods_dir(game_dir: &Path) -> PathBuf {
     game_dir.join(MODS_DIR)
 }
 
+/// Every path a mod can replace, written by the game when started with `--mods-list-files`.
+pub fn game_files_list(game_dir: &Path) -> PathBuf {
+    mods_dir(game_dir).join("game_files.txt")
+}
+
+/// Each file under `game_dir` that the Mod Editor reads with the mods, so it can tell whether one
+/// changed. A missing one is left out; `None` when one cannot be looked at.
+pub fn editor_stamp(game_dir: &Path) -> Option<Stamp> {
+    let kit = modding_kit_files(game_dir);
+    let mut files = vec![
+        modding_kit_reference(game_dir),
+        modding_kit_readme(game_dir).with_file_name("MODDING.txt"),
+        game_files_list(game_dir),
+    ];
+    if kit.try_exists().ok()? {
+        let mut found = Vec::new();
+        store::walk(&kit, "", &mut found).ok()?;
+        files.extend(found.iter().map(|rel| kit.join(rel)));
+    }
+    let mut stamp = Stamp::new();
+    for path in files {
+        match fs::metadata(&path) {
+            Ok(meta) => {
+                let at = path.to_string_lossy().into_owned();
+                stamp.insert(at, (meta.len(), meta.modified().ok()?));
+            }
+            Err(e) if e.kind() == io::ErrorKind::NotFound => {}
+            Err(_) => return None,
+        }
+    }
+    Some(stamp)
+}
+
 /// The modding kit's README, which gives the limits of guns and shields.
 pub fn modding_kit_files(game_dir: &Path) -> PathBuf {
     mods_dir(game_dir).join("MODDING_KIT").join("game_files")
@@ -186,24 +259,64 @@ pub fn settings_file() -> Option<PathBuf> {
     Some(Path::new(&appdata).join("Godot/app_userdata/NDIV/settings.cfg"))
 }
 
+/// The text of `settings.cfg`, or nothing when it can't be read.
+pub fn settings_text() -> String {
+    settings_file()
+        .and_then(|path| read_text(&path))
+        .unwrap_or_default()
+}
+
 /// The mod ids in the game's MODS list, top first, from the text of `settings.cfg`. Empty when it
 /// has none. MODDING.txt, "How overriding works": "Ticks and order are saved in
 /// `user://settings.cfg` under `[mods]`."
 pub fn mods_list_order(settings: &str) -> Vec<String> {
+    mods_list(settings, "order=")
+}
+
+/// The mod ids ticked in the game's MODS menu.
+pub fn mods_list_ticked(settings: &str) -> Vec<String> {
+    mods_list(settings, "enabled=")
+}
+
+/// The saved switches of mods, `<mod id>/<setting id>` to on or off. One not saved is as its
+/// `mod.json` has it by default.
+pub type Switches = BTreeMap<String, bool>;
+
+/// SETTINGS > MOD SETTINGS saves under `[mod_settings]`. Only `true` is on.
+pub fn mod_switches(settings: &str) -> Switches {
+    section(settings, "[mod_settings]")
+        .filter_map(|line| line.split_once('='))
+        .map(|(key, value)| (key.to_owned(), value == "true"))
+        .collect()
+}
+
+/// The lines under `header`, up to the next section.
+fn section<'a>(settings: &'a str, header: &'a str) -> impl Iterator<Item = &'a str> {
     settings
         .lines()
         .map(str::trim)
-        .skip_while(|line| *line != "[mods]")
+        .skip_while(move |line| *line != header)
         .skip(1)
         .take_while(|line| !line.starts_with('['))
-        .find_map(|line| line.strip_prefix("order="))
+}
+
+fn mods_list(settings: &str, key: &str) -> Vec<String> {
+    section(settings, "[mods]")
+        .find_map(|line| line.strip_prefix(key))
         .and_then(|list| serde_json::from_str(list).ok())
         .unwrap_or_default()
 }
 
+/// The most bytes read of the game's changelog or settings.
+const MAX_GAME_TEXT_BYTES: u64 = 4 * 1024 * 1024;
+
+fn read_text(path: &Path) -> Option<String> {
+    String::from_utf8(bounded::read_file(path, MAX_GAME_TEXT_BYTES).ok()?).ok()
+}
+
 /// The installed game version, such as `0.7.1`, from the changelog. `None` if it can't be read.
 pub fn installed_version(game_dir: &Path) -> Option<String> {
-    let text = std::fs::read_to_string(game_dir.join(CHANGELOG_FILE)).ok()?;
+    let text = read_text(&game_dir.join(CHANGELOG_FILE))?;
     text.lines()
         .map(str::trim)
         .find(|l| is_version(l))
@@ -216,9 +329,33 @@ pub const GUN_SETTINGS_SINCE: &str = "0.7.6";
 /// The first version that reads `requires` in mod.json. An older one loads the mod regardless.
 pub const REQUIRES_SINCE: &str = "0.7.10";
 
+/// The first version that reads `patches/` in a mod, and the kit's example racks.
+pub const PATCHES_SINCE: &str = "0.7.10";
+
+/// The first version that reads a plain picture or sound in a mod (MODDING.txt "Replacing a
+/// texture or a sound").
+pub const REPLACEMENT_SINCE: &str = "0.7.10";
+
+/// The first version that offers a gun with a `pylon` block on the back pylons.
+pub const PYLON_SINCE: &str = "0.7.10";
+
+/// A custom TSF's `nozzle` block, cockpit voice, research lock and stat blocks.
+pub const NOZZLE_SINCE: &str = "0.7.10";
+
+/// The `nozzle` block's `roll`, `width` and `thickness`.
+pub const NOZZLE_SHAPE_SINCE: &str = "0.7.11";
+
+/// The hangar's picker tabs, research locks and carried drag. `order` and `issued` are older.
+pub const HANGAR_SINCE: &str = "0.7.10";
+/// The first version with research trees.
+pub const RESEARCH_SINCE: &str = "0.7.10";
+
 /// From 0.7.8 a two-handed gun may leave out `two_support`, `two_palm` and `two_butt`: it is then
 /// held the way the Type 87 Support is.
 pub const TWO_HAND_HOLD_SINCE: &str = "0.7.8";
+
+/// The first version with Xinba's mod built in.
+pub const XINBA_BUILT_IN_SINCE: &str = "0.8.0";
 
 pub fn is_older(version: &str, than: &str) -> bool {
     let parts = |v: &str| -> Vec<u32> { v.split('.').map_while(|p| p.parse().ok()).collect() };
@@ -289,6 +426,7 @@ mod tests {
     fn the_mods_list_order_is_read_from_its_own_section() {
         let text = "[ai]\r\n\r\norder=[\"x\"]\r\n\r\n[mods]\r\n\r\nenabled=[\"b\"]\r\norder=[\"a\", \"b\"]\r\n";
         assert_eq!(mods_list_order(text), ["a", "b"]);
+        assert_eq!(mods_list_ticked(text), ["b"]);
         for none in [
             "",
             "[mods]\nenabled=[]\n[menu]\norder=[\"x\"]",
@@ -296,6 +434,23 @@ mod tests {
         ] {
             assert!(mods_list_order(none).is_empty(), "{none}");
         }
+    }
+
+    #[test]
+    fn mod_switches_are_read_as_the_game_writes_them() {
+        let text = "[mods]\r\n\r\nenabled=[\"a\"]\r\n\r\n[mod_settings]\r\n\r\n\
+                    example_settings/hard_rounds=false\r\nexample_settings/cheap_hats=true\r\n\
+                    a/word=\"true\"\r\n\r\n[menu]\r\nb/other=true\r\n";
+        let want = [
+            ("a/word", false),
+            ("example_settings/cheap_hats", true),
+            ("example_settings/hard_rounds", false),
+        ];
+        assert_eq!(
+            mod_switches(text),
+            want.map(|(key, on)| (key.to_owned(), on)).into()
+        );
+        assert!(mod_switches("[mods]\nenabled=[]").is_empty());
     }
 
     #[test]
@@ -310,6 +465,21 @@ mod tests {
         assert_eq!(installed_version(t.path()).as_deref(), Some("0.7.1"));
         std::fs::write(t.path().join(CHANGELOG_FILE), "no versions here\n").unwrap();
         assert_eq!(installed_version(t.path()), None);
+    }
+
+    #[test]
+    fn an_oversized_changelog_or_settings_file_is_not_read() {
+        let t = tempfile::tempdir().unwrap();
+        let path = t.path().join(CHANGELOG_FILE);
+        std::fs::write(&path, "0.7.1\n").unwrap();
+        std::fs::File::options()
+            .write(true)
+            .open(&path)
+            .unwrap()
+            .set_len(MAX_GAME_TEXT_BYTES + 1)
+            .unwrap();
+        assert_eq!(installed_version(t.path()), None);
+        assert_eq!(read_text(&path), None);
     }
 
     #[test]

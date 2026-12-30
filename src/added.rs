@@ -24,6 +24,8 @@ pub struct Added {
     pub localizations: BTreeMap<String, u64>,
     /// Keyed by lower case file name, like `localizations`.
     pub music: BTreeMap<String, u64>,
+    /// Keyed by lower case file name, like `localizations`.
+    pub decals: BTreeMap<String, u64>,
 }
 
 impl Default for Added {
@@ -34,6 +36,7 @@ impl Default for Added {
             pilots: BTreeMap::new(),
             localizations: BTreeMap::new(),
             music: BTreeMap::new(),
+            decals: BTreeMap::new(),
         }
     }
 }

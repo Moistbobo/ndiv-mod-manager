@@ -1,5 +1,6 @@
-//! Chinese, Japanese and Korean letters, from the fonts Windows ships. egui's own have none. All
-//! are always loaded, so a mod named in any of them reads right whatever the window is written in.
+//! Chinese, Japanese, Korean, emoji and Arabic, from the fonts Windows ships. egui's own have
+//! none, or few. All are always loaded, so a mod named in any of them reads right whatever the
+//! window is written in.
 
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -12,6 +13,8 @@ const HANS: &[&str] = &["msyh.ttc", "simsun.ttc"];
 const HANT: &[&str] = &["msjh.ttc", "mingliu.ttc"];
 const JA: &[&str] = &["YuGothM.ttc", "meiryo.ttc", "msgothic.ttc"];
 const KO: &[&str] = &["malgun.ttf", "gulim.ttc", "batang.ttc"];
+const EMOJI: &[&str] = &["seguiemj.ttf"];
+const ARABIC: &[&str] = &["segoeui.ttf"];
 
 /// Sets the fonts for `lang`. The scripts share characters but draw some differently, so the
 /// language's own comes first.
@@ -35,7 +38,7 @@ pub fn install(ctx: &egui::Context, lang: Lang) {
     let dir = PathBuf::from(std::env::var_os("WINDIR").unwrap_or_else(|| "C:\\Windows".into()))
         .join("Fonts");
     let mut fonts = FontDefinitions::default();
-    for names in order {
+    for names in order.into_iter().chain([EMOJI, ARABIC]) {
         let found = names
             .iter()
             .find_map(|name| Some((*name, std::fs::read(dir.join(name)).ok()?)));
@@ -56,4 +59,5 @@ pub fn install(ctx: &egui::Context, lang: Lang) {
         }
     }
     ctx.set_fonts(fonts);
+    ctx.add_plugin(super::bidi::WordOrder);
 }

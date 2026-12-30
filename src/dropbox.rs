@@ -9,10 +9,13 @@
 //!
 //! The library has the game's music folders (`game::MusicPlace`): `menu/` in the library is linked
 //! into `user-dropbox/menu/`. Each folder is a `Dropbox` of its own, with its own journal.
+//!
+//! Decals (`.png`, `.jpg`) work the same way, with `decals/` in the library linked into the game's
+//! own `decals/` folder, not into `user-dropbox/`.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
-use std::io::Read;
+use std::io::{BufRead, BufReader, Read};
 use std::path::{Path, PathBuf};
 
 use crate::config;
@@ -27,6 +30,7 @@ use crate::text;
 pub enum FileKind {
     Translation,
     Music,
+    Decal,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -85,6 +89,9 @@ pub struct AddedFile {
     pub was_on: bool,
 }
 
+/// The library's folder for decals.
+const DECALS_LIBRARY: &str = "decals";
+
 /// What `Dropbox::add_for_drop` did with a dropped file, or left for the caller to do.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum AddOutcome {
@@ -92,24 +99,36 @@ pub enum AddOutcome {
     TranslationAdded(AddedFile),
     /// A replaced translation. `relinked` is false while the game was running.
     TranslationUpdated { file: AddedFile, relinked: bool },
-    /// A new song, switched on in the game straight away.
-    MusicAddedAndOn(AddedFile),
-    /// A new song to switch on once the game closes.
-    MusicAddedWaiting(AddedFile),
-    /// A replaced song that was on, relinked to the new file straight away.
-    MusicUpdatedRelinked(AddedFile),
-    /// A replaced song that was on, to relink to the new file once the game closes.
-    MusicUpdatedWaiting(AddedFile),
-    /// A replaced song that had been left off: still unticked, not switched on again.
-    MusicUpdatedOff(AddedFile),
+    /// A new song or decal, switched on in the game straight away.
+    AddedAndOn(AddedFile),
+    /// A new song or decal to switch on once the game closes.
+    AddedWaiting(AddedFile),
+    /// A replaced file that was on, relinked to the new one straight away.
+    UpdatedRelinked(AddedFile),
+    /// A replaced file that was on, to relink to the new one once the game closes.
+    UpdatedWaiting(AddedFile),
+    /// A replaced file that had been left off: still unticked, not switched on again.
+    UpdatedOff(AddedFile),
 }
 
 pub struct Dropbox {
     place: MusicPlace,
+    /// Holds decals and nothing else; every other `Dropbox` holds none.
+    decals: bool,
     library: PathBuf,
-    /// The game's `user-dropbox/`.
+    /// The game's `user-dropbox/`, or its `decals/`.
     in_game: PathBuf,
     journal: PathBuf,
+}
+
+/// Each folder of the library at `library`, with its journal, for reading them when there may be
+/// no game folder. `journal` is the one `Dropbox::new` takes. Only the library side may be used.
+pub(crate) fn library_shelves(library: &Path, journal: &Path) -> impl Iterator<Item = Dropbox> {
+    let no_game = Path::new("");
+    MusicPlace::ALL
+        .into_iter()
+        .map(move |place| Dropbox::new(library, no_game, journal).at(place))
+        .chain([Dropbox::decals(library, no_game, journal)])
 }
 
 fn refuse(message: impl Into<String>) -> Error {
@@ -126,12 +145,17 @@ pub fn kind_of(path: &Path) -> Option<FileKind> {
         .any(|music| ext.eq_ignore_ascii_case(music))
     {
         Some(FileKind::Music)
+    } else if game::DECAL_EXTENSIONS
+        .iter()
+        .any(|picture| ext.eq_ignore_ascii_case(picture))
+    {
+        Some(FileKind::Decal)
     } else {
         None
     }
 }
 
-/// Whether `path` has an extension the game accepts in `user-dropbox/`.
+/// Whether `path` has an extension the game accepts in `user-dropbox/` or `decals/`.
 pub fn is_user_file(path: &Path) -> bool {
     kind_of(path).is_some()
 }
@@ -176,20 +200,39 @@ fn language_of(path: &Path) -> String {
         .unwrap_or_default()
 }
 
-/// `WAV · 35.6 MB`: the extension in capitals and the file size, read from the directory entry.
-fn music_detail(path: &Path) -> String {
+/// `WAV · 35.6 MB`, or `PNG · 12 KB` for under 0.1 MB: the extension in capitals and the file size, read from the directory entry.
+fn size_detail(path: &Path) -> String {
     let format = path
         .extension()
         .map(|e| e.to_string_lossy().to_ascii_uppercase())
         .unwrap_or_default();
-    let megabytes = fs::metadata(path).map(|m| m.len()).unwrap_or(0) as f64 / (1024.0 * 1024.0);
-    format!("{format} · {megabytes:.1} MB")
+    let bytes = fs::metadata(path).map(|m| m.len()).unwrap_or(0) as f64;
+    let megabytes = bytes / (1024.0 * 1024.0);
+    if megabytes < 0.1 {
+        format!("{format} · {:.0} KB", (bytes / 1024.0).ceil())
+    } else {
+        format!("{format} · {megabytes:.1} MB")
+    }
 }
 
 fn detail_of(path: &Path, kind: FileKind) -> String {
     match kind {
         FileKind::Translation => language_of(path),
-        FileKind::Music => music_detail(path),
+        FileKind::Music | FileKind::Decal => size_detail(path),
+    }
+}
+
+/// Whether the file's header is that of the picture its extension says. The game loads by
+/// extension, so a JPEG named `.png` would not show.
+fn check_decal(path: &Path) -> std::result::Result<(), String> {
+    let by_name = image::ImageFormat::from_path(path).ok();
+    let read = image::ImageReader::open(path).and_then(|r| r.with_guessed_format());
+    let ok = read.is_ok_and(|r| r.format() == by_name && r.into_dimensions().is_ok());
+    let extension = path.extension().unwrap_or_default().to_string_lossy();
+    if ok {
+        Ok(())
+    } else {
+        Err(text::not_that_picture(&extension.to_ascii_lowercase()))
     }
 }
 
@@ -197,17 +240,58 @@ fn kind_from_name(name: &str) -> Option<FileKind> {
     kind_of(Path::new(name))
 }
 
+/// Compared a buffer at a time: a music file in the library may be large.
 fn same_contents(a: &Path, b: &Path) -> Result<bool> {
-    Ok(fs::read(a).map_err(Error::io(a))? == fs::read(b).map_err(Error::io(b))?)
+    let open = |path: &Path| fs::File::open(path).map_err(Error::io(path));
+    let (left, right) = (open(a)?, open(b)?);
+    let length = |file: &fs::File, path| file.metadata().map(|m| m.len()).map_err(Error::io(path));
+    if length(&left, a)? != length(&right, b)? {
+        return Ok(false);
+    }
+    let (mut left, mut right) = (BufReader::new(left), BufReader::new(right));
+    loop {
+        let x = left.fill_buf().map_err(Error::io(a))?;
+        let y = right.fill_buf().map_err(Error::io(b))?;
+        let shared = x.len().min(y.len());
+        if shared == 0 {
+            return Ok(x.len() == y.len());
+        }
+        if x[..shared] != y[..shared] {
+            return Ok(false);
+        }
+        left.consume(shared);
+        right.consume(shared);
+    }
 }
 
 impl Dropbox {
     pub fn new(library: impl Into<PathBuf>, game_dir: &Path, journal: impl Into<PathBuf>) -> Self {
         Self {
             place: MusicPlace::Anywhere,
+            decals: false,
             library: library.into(),
             in_game: game::translations_dir(game_dir),
             journal: journal.into(),
+        }
+    }
+
+    /// The decals of the same library: its `decals/`, linked into the game's `decals/`.
+    /// `library` and `journal` are the ones `new` takes.
+    pub fn decals(library: &Path, game_dir: &Path, journal: &Path) -> Self {
+        Self {
+            place: MusicPlace::Anywhere,
+            decals: true,
+            library: library.join(DECALS_LIBRARY),
+            in_game: game_dir.join(game::DECALS_DIR),
+            journal: journal.with_file_name("deployed_decals.json"),
+        }
+    }
+
+    pub(crate) fn accepts(&self, kind: FileKind) -> bool {
+        match kind {
+            FileKind::Translation => !self.decals && self.place == MusicPlace::Anywhere,
+            FileKind::Music => !self.decals,
+            FileKind::Decal => self.decals,
         }
     }
 
@@ -218,6 +302,7 @@ impl Dropbox {
         };
         Self {
             place,
+            decals: false,
             library: self.library.join(folder),
             in_game: self.in_game.join(folder),
             journal: self
@@ -228,10 +313,13 @@ impl Dropbox {
 
     /// Refuses to change anything through a music folder that is a link to somewhere else.
     fn check_folders(&self) -> Result<()> {
-        let Some(folder) = self.place.folder() else {
-            return Ok(());
+        // The game's `decals/` is left alone here, as `user-dropbox/` itself is.
+        let (folder, checked) = match self.place.folder() {
+            Some(folder) => (folder, vec![&self.library, &self.in_game]),
+            None if self.decals => (DECALS_LIBRARY, vec![&self.library]),
+            None => return Ok(()),
         };
-        match [&self.library, &self.in_game]
+        match checked
             .into_iter()
             .find(|dir| link::is_reparse_or_symlink(dir))
         {
@@ -240,12 +328,10 @@ impl Dropbox {
         }
     }
 
-    /// The accepted files directly in `dir`. The music folders hold no translations.
+    /// The files directly in `dir` that this `Dropbox` holds.
     fn accepted_in(&self, dir: &Path) -> Result<Vec<PathBuf>> {
         let mut files = accepted_files(dir)?;
-        if self.place != MusicPlace::Anywhere {
-            files.retain(|f| kind_of(f) == Some(FileKind::Music));
-        }
+        files.retain(|f| kind_of(f).is_some_and(|kind| self.accepts(kind)));
         Ok(files)
     }
 
@@ -256,6 +342,25 @@ impl Dropbox {
     /// The library folder the manager keeps its copies in.
     pub fn library(&self) -> &Path {
         &self.library
+    }
+
+    /// The files of the library folder that this `Dropbox` holds.
+    pub(crate) fn library_files(&self) -> Result<Vec<PathBuf>> {
+        self.accepted_in(&self.library)
+    }
+
+    pub(crate) fn journal_path(&self) -> &Path {
+        &self.journal
+    }
+
+    /// The folder of the User Dropbox folder that this one's library is, unless it is the folder
+    /// itself.
+    pub(crate) fn folder(&self) -> Option<&'static str> {
+        if self.decals {
+            Some(DECALS_LIBRARY)
+        } else {
+            self.place.folder()
+        }
     }
 
     /// Whether the game's `name` is the link or copy the journal says we made, from the library.
@@ -335,12 +440,17 @@ impl Dropbox {
         if !file.is_file() {
             return Err(refuse(text::not_a_user_file(&file.display())));
         }
-        let Some(kind) = kind_of(file) else {
+        let Some(kind) = kind_of(file).filter(|&kind| self.accepts(kind)) else {
             return Err(refuse(text::not_a_user_file(&file.display())));
         };
         let name = file_name(file);
         if kind == FileKind::Music
             && let Err(why) = sound::check_music(file, game::MUSIC_MAX_MEGABYTES)
+        {
+            return Err(refuse(text::sound_refused(&name, &why)));
+        }
+        if kind == FileKind::Decal
+            && let Err(why) = check_decal(file)
         {
             return Err(refuse(text::sound_refused(&name, &why)));
         }
@@ -401,20 +511,22 @@ impl Dropbox {
                     relinked,
                 })
             }
-            FileKind::Music if added.existed && !added.was_on => {
-                Ok(AddOutcome::MusicUpdatedOff(added))
+            FileKind::Music | FileKind::Decal if added.existed && !added.was_on => {
+                Ok(AddOutcome::UpdatedOff(added))
             }
-            FileKind::Music if added.existed && game_running => {
-                Ok(AddOutcome::MusicUpdatedWaiting(added))
+            FileKind::Music | FileKind::Decal if added.existed && game_running => {
+                Ok(AddOutcome::UpdatedWaiting(added))
             }
-            FileKind::Music if added.existed => {
+            FileKind::Music | FileKind::Decal if added.existed => {
                 self.sync()?;
-                Ok(AddOutcome::MusicUpdatedRelinked(added))
+                Ok(AddOutcome::UpdatedRelinked(added))
             }
-            FileKind::Music if game_running => Ok(AddOutcome::MusicAddedWaiting(added)),
-            FileKind::Music => {
+            FileKind::Music | FileKind::Decal if game_running => {
+                Ok(AddOutcome::AddedWaiting(added))
+            }
+            FileKind::Music | FileKind::Decal => {
                 self.set(&added.name, true)?;
-                Ok(AddOutcome::MusicAddedAndOn(added))
+                Ok(AddOutcome::AddedAndOn(added))
             }
         }
     }

@@ -354,7 +354,7 @@ fn a_new_song_dropped_with_the_game_closed_switches_on_at_once() {
     let incoming = f.tmp.path().join("downloads/first.wav");
     write_bytes(&incoming, &wav(4000));
     match f.db.add_for_drop(&incoming, false).unwrap() {
-        AddOutcome::MusicAddedAndOn(added) => assert_eq!(added.name, "first.wav"),
+        AddOutcome::AddedAndOn(added) => assert_eq!(added.name, "first.wav"),
         other => panic!("unexpected {other:?}"),
     }
     assert_eq!(f.states(), [row("first.wav", Music, Linked)]);
@@ -367,7 +367,7 @@ fn a_new_song_dropped_while_the_game_runs_waits_to_be_switched_on() {
     let incoming = f.tmp.path().join("downloads/first.wav");
     write_bytes(&incoming, &wav(4000));
     match f.db.add_for_drop(&incoming, true).unwrap() {
-        AddOutcome::MusicAddedWaiting(added) => assert_eq!(added.name, "first.wav"),
+        AddOutcome::AddedWaiting(added) => assert_eq!(added.name, "first.wav"),
         other => panic!("unexpected {other:?}"),
     }
     assert_eq!(f.states(), [row("first.wav", Music, Off)]);
@@ -388,7 +388,7 @@ fn replacing_a_song_relinks_it_only_when_it_was_on() {
     let newer = wav(8000);
     write_bytes(&incoming, &newer);
     match f.db.add_for_drop(&incoming, false).unwrap() {
-        AddOutcome::MusicUpdatedRelinked(added) => assert!(added.existed && added.was_on),
+        AddOutcome::UpdatedRelinked(added) => assert!(added.existed && added.was_on),
         other => panic!("unexpected {other:?}"),
     }
     assert_eq!(fs::read(f.game("hit.wav")).unwrap(), newer);
@@ -397,7 +397,7 @@ fn replacing_a_song_relinks_it_only_when_it_was_on() {
     let newest = wav(12000);
     write_bytes(&incoming, &newest);
     match f.db.add_for_drop(&incoming, true).unwrap() {
-        AddOutcome::MusicUpdatedWaiting(added) => assert!(added.was_on),
+        AddOutcome::UpdatedWaiting(added) => assert!(added.was_on),
         other => panic!("unexpected {other:?}"),
     }
     assert_ne!(fs::read(f.game("hit.wav")).unwrap(), newest);
@@ -409,7 +409,7 @@ fn replacing_a_song_relinks_it_only_when_it_was_on() {
     let off = wav(16000);
     write_bytes(&incoming, &off);
     match f.db.add_for_drop(&incoming, false).unwrap() {
-        AddOutcome::MusicUpdatedOff(added) => assert!(added.existed && !added.was_on),
+        AddOutcome::UpdatedOff(added) => assert!(added.existed && !added.was_on),
         other => panic!("unexpected {other:?}"),
     }
     assert_eq!(f.states(), [row("hit.wav", Music, Off)]);
@@ -649,4 +649,93 @@ fn a_music_folder_that_leads_elsewhere_is_refused() {
     assert!(f.db.move_song("a.wav", &menu).is_err());
     assert!(f.library("a.wav").is_file());
     assert_eq!(fs::read_dir(&outside).unwrap().count(), 0);
+}
+
+/// The 8 byte PNG signature and an `IHDR` for a 3000 by 2 picture: a header the game can read.
+fn png() -> Vec<u8> {
+    let mut out = Vec::new();
+    image::RgbaImage::new(3000, 2)
+        .write_to(&mut std::io::Cursor::new(&mut out), image::ImageFormat::Png)
+        .unwrap();
+    out
+}
+
+fn decals(f: &Fixture) -> Dropbox {
+    Dropbox::decals(
+        &f.tmp.path().join("library"),
+        &f.tmp.path().join("game"),
+        &f.tmp.path().join("journal.json"),
+    )
+}
+
+#[test]
+fn a_dropped_decal_goes_into_the_games_decals_folder_and_nowhere_else() {
+    let f = Fixture::new();
+    let incoming = f.tmp.path().join("downloads/Skull.PNG");
+    write_bytes(&incoming, &png());
+    let shelf = decals(&f);
+    match shelf.add_for_drop(&incoming, false).unwrap() {
+        AddOutcome::AddedAndOn(added) => assert_eq!(added.kind, FileKind::Decal),
+        other => panic!("unexpected {other:?}"),
+    }
+    assert!(f.tmp.path().join("game/decals/Skull.PNG").is_file());
+    assert!(f.library("decals/Skull.PNG").is_file());
+    assert_eq!(shelf.list().unwrap()[0].state, Linked);
+    assert_eq!(f.states(), []);
+
+    shelf.set("Skull.PNG", false).unwrap();
+    assert!(!f.tmp.path().join("game/decals/Skull.PNG").exists());
+    assert_eq!(shelf.list().unwrap()[0].state, Off);
+}
+
+#[test]
+fn a_file_that_is_not_the_picture_it_says_is_refused_and_not_kept() {
+    let f = Fixture::new();
+    let shelf = decals(&f);
+    for (name, bytes) in [("notes.png", b"hello".to_vec()), ("png.jpg", png())] {
+        let incoming = f.tmp.path().join("downloads").join(name);
+        write_bytes(&incoming, &bytes);
+        assert!(shelf.add(&incoming).is_err(), "{name}");
+        assert!(!f.library("decals").join(name).exists(), "{name}");
+    }
+}
+
+#[test]
+fn a_decal_the_player_put_in_the_game_is_kept_when_unticked() {
+    let f = Fixture::new();
+    let theirs = f.tmp.path().join("game/decals/mine.png");
+    write_bytes(&theirs, &png());
+    let shelf = decals(&f);
+    assert_eq!(shelf.list().unwrap()[0].state, InGame);
+    shelf.set("mine.png", false).unwrap();
+    assert!(!theirs.exists());
+    assert_eq!(fs::read(f.library("decals/mine.png")).unwrap(), png());
+}
+
+#[test]
+fn switching_another_file_keeps_a_record_whose_source_is_away() {
+    let f = Fixture::new();
+    write(&f.library("el.po"), "el");
+    write(&f.library("fr.po"), "fr");
+    f.db.set("el.po", true).unwrap();
+    fs::remove_file(f.game("el.po")).unwrap();
+    let away = f.tmp.path().join("away.po");
+    fs::rename(f.library("el.po"), &away).unwrap();
+
+    f.db.set("fr.po", true).unwrap();
+    fs::rename(&away, f.library("el.po")).unwrap();
+    f.db.restore().unwrap();
+
+    assert_eq!(read(&f.game("el.po")), "el");
+}
+
+#[test]
+fn a_dropped_wav_that_overflows_the_decoder_is_refused_and_not_copied() {
+    let f = Fixture::new();
+    let mut bytes = wav(4);
+    bytes[22..24].copy_from_slice(&32777_u16.to_le_bytes());
+    let dropped = f.tmp.path().join("loud.wav");
+    write_bytes(&dropped, &bytes);
+    assert!(f.db.add(&dropped).is_err());
+    assert!(!f.library("loud.wav").exists());
 }

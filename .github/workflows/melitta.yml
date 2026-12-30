@@ -1,0 +1,57 @@
+name: melitta
+
+# Posts a comment or opens a pull request as melitta-steinhoff[bot]. A cloud session
+# cannot sign in as the app itself, so it starts this workflow.
+on:
+  workflow_dispatch:
+    inputs:
+      action:
+        description: What to do
+        type: choice
+        options: [comment, pull-request]
+        required: true
+      body:
+        description: Text of the comment or pull request
+        required: true
+      number:
+        description: comment only. Number of the issue or pull request
+      title:
+        description: pull-request only
+      head:
+        description: pull-request only. Branch to merge into master
+
+permissions: {}
+
+jobs:
+  post:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    # Holds the app's key, and only master may use it.
+    environment: melitta
+    steps:
+      - uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
+        id: app
+        with:
+          client-id: Iv23liEEaFCaxxdERGcw
+          private-key: ${{ secrets.MELITTA_PRIVATE_KEY }}
+          permission-issues: write
+          permission-pull-requests: write
+
+      # Inputs reach the script as variables, never as part of its text.
+      - name: Post
+        env:
+          GH_TOKEN: ${{ steps.app.outputs.token }}
+          ACTION: ${{ inputs.action }}
+          BODY: ${{ inputs.body }}
+          NUMBER: ${{ inputs.number }}
+          TITLE: ${{ inputs.title }}
+          HEAD: ${{ inputs.head }}
+        run: |
+          if [ "$ACTION" = comment ]; then
+            [[ "$NUMBER" =~ ^[0-9]+$ ]] || { echo "::error::number must be digits"; exit 1; }
+            url=$(gh api "repos/$GITHUB_REPOSITORY/issues/$NUMBER/comments" -f body="$BODY" --jq .html_url)
+          else
+            url=$(gh api "repos/$GITHUB_REPOSITORY/pulls" -f base=master -f head="$HEAD" \
+              -f title="$TITLE" -f body="$BODY" --jq .html_url)
+          fi
+          echo "Posted $url" | tee -a "$GITHUB_STEP_SUMMARY"

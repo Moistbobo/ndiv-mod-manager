@@ -47,8 +47,8 @@ const LIGHT: Palette = Palette {
     hover: Color32::from_rgb(0xe2, 0xe6, 0xea),
     line: Color32::from_rgb(0xd5, 0xd9, 0xde),
     text: Color32::from_rgb(0x1f, 0x23, 0x28),
-    dim: Color32::from_rgb(0x66, 0x6d, 0x75),
-    faint: Color32::from_rgb(0xa3, 0xa9, 0xb0),
+    dim: Color32::from_rgb(0x4d, 0x54, 0x5c),
+    faint: Color32::from_rgb(0x5f, 0x66, 0x6e),
     accent: Color32::from_rgb(0x23, 0x7a, 0x41),
     accent_text: Color32::from_rgb(0xff, 0xff, 0xff),
     danger: Color32::from_rgb(0xc2, 0x3b, 0x30),
@@ -79,6 +79,14 @@ fn visuals(p: Palette, mut v: Visuals) -> Visuals {
         bg_fill: p.accent.gamma_multiply(0.45),
         stroke: Stroke::new(1.0, p.accent),
     };
+    if !v.dark_mode {
+        v.disabled_alpha = 0.65;
+        // The stroke colours selected text too, so it has to change with the fill.
+        v.selection = Selection {
+            bg_fill: p.accent.gamma_multiply(0.7),
+            stroke: Stroke::new(1.0, p.text),
+        };
+    }
     let w = &mut v.widgets;
     w.noninteractive.bg_stroke = Stroke::new(1.0, p.line);
     w.noninteractive.fg_stroke = Stroke::new(1.0, p.text);
@@ -119,4 +127,50 @@ pub fn apply(ctx: &egui::Context, choice: ThemeChoice) {
         ThemeChoice::Light => ThemePreference::Light,
         ThemeChoice::Dark => ThemePreference::Dark,
     });
+}
+
+#[cfg(test)]
+pub(crate) mod tests {
+    use super::*;
+
+    /// The WCAG contrast of `text` on `fill`, both opaque.
+    pub(crate) fn contrast(text: Color32, fill: Color32) -> f32 {
+        let luminance = |c: Color32| {
+            let [r, g, b] = [c.r(), c.g(), c.b()].map(|byte| {
+                let v = f32::from(byte) / 255.0;
+                if v <= 0.04045 {
+                    v / 12.92
+                } else {
+                    ((v + 0.055) / 1.055).powf(2.4)
+                }
+            });
+            0.2126 * r + 0.7152 * g + 0.0722 * b
+        };
+        let (a, b) = (luminance(text), luminance(fill));
+        (a.max(b) + 0.05) / (a.min(b) + 0.05)
+    }
+
+    #[test]
+    fn light_theme_text_is_readable_on_every_background() {
+        let ctx = egui::Context::default();
+        install(&ctx);
+        let v = ctx.style_of(Theme::Light).visuals.clone();
+        let text = v.override_text_color.unwrap();
+        for fill in [LIGHT.bg, LIGHT.panel, LIGHT.stripe, LIGHT.hover] {
+            let disabled = fill.blend(text.gamma_multiply(v.disabled_alpha));
+            for (name, color) in [
+                ("faint", LIGHT.faint),
+                ("dim", LIGHT.dim),
+                ("disabled", disabled),
+            ] {
+                let ratio = contrast(color, fill);
+                assert!(ratio >= 4.5, "{name} on {fill:?} is {ratio:.2}:1");
+            }
+        }
+        let selected = LIGHT.panel.blend(v.selection.bg_fill);
+        for color in [text, v.selection.stroke.color] {
+            let ratio = contrast(color, selected);
+            assert!(ratio >= 4.5, "selected {color:?} is {ratio:.2}:1");
+        }
+    }
 }

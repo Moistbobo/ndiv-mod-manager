@@ -21,6 +21,9 @@ pub struct Profiles {
     /// Always a key of `profiles`.
     active: String,
     profiles: BTreeMap<String, BTreeSet<String>>,
+    /// The script mods that are on, by profile, in the order they were turned on.
+    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+    scripts: BTreeMap<String, Vec<String>>,
 }
 
 /// The file as written, before it is checked.
@@ -29,6 +32,8 @@ struct Stored {
     version: u32,
     active: String,
     profiles: BTreeMap<String, BTreeSet<String>>,
+    #[serde(default)]
+    scripts: BTreeMap<String, Vec<String>>,
 }
 
 impl TryFrom<Stored> for Profiles {
@@ -43,6 +48,7 @@ impl TryFrom<Stored> for Profiles {
             version: s.version,
             active: s.active,
             profiles: s.profiles,
+            scripts: s.scripts,
         })
     }
 }
@@ -63,6 +69,7 @@ impl Profiles {
             version: Self::VERSION,
             active: DEFAULT_NAME.into(),
             profiles: BTreeMap::from([(DEFAULT_NAME.into(), ticked)]),
+            scripts: BTreeMap::new(),
         }
     }
 
@@ -88,6 +95,17 @@ impl Profiles {
         names
     }
 
+    /// The mods ticked in the profile `name`; `None` when there is no such profile.
+    pub fn ticks(&self, name: &str) -> Option<&BTreeSet<String>> {
+        self.profiles.get(name)
+    }
+
+    /// Adds a profile with these ticks, without making it active. The caller has checked the
+    /// name with `check_name`.
+    pub(crate) fn add(&mut self, name: &str, ticked: BTreeSet<String>) {
+        self.profiles.insert(name.into(), ticked);
+    }
+
     /// The mods ticked in the active profile.
     pub fn enabled(&self) -> &BTreeSet<String> {
         &self.profiles[&self.active]
@@ -103,6 +121,48 @@ impl Profiles {
         } else {
             self.enabled_mut().remove(id);
         }
+    }
+
+    /// The script mods that are on in the active profile, the one turned on last at the end.
+    pub fn scripts(&self) -> &[String] {
+        self.scripts.get(&self.active).map_or(&[], Vec::as_slice)
+    }
+
+    /// Turns a script mod on, as the last one, or off. One that is on already keeps its place.
+    pub fn set_script(&mut self, id: &str, on: bool) {
+        let scripts = self.scripts.entry(self.active.clone()).or_default();
+        if !on {
+            scripts.retain(|s| s != id);
+        } else if !scripts.iter().any(|s| s == id) {
+            scripts.push(id.into());
+        }
+        self.scripts.retain(|_, scripts| !scripts.is_empty());
+    }
+
+    /// Ticks these mods in every profile that has the script mod on.
+    pub(crate) fn tick_where_script_on(&mut self, script: &str, ids: &BTreeSet<String>) {
+        for (profile, scripts) in &self.scripts {
+            if let Some(ticked) = self.profiles.get_mut(profile)
+                && scripts.iter().any(|s| s == script)
+            {
+                ticked.extend(ids.iter().cloned());
+            }
+        }
+    }
+
+    /// Turns off a script mod that no longer exists, in every profile.
+    pub fn forget_script(&mut self, id: &str) {
+        for scripts in self.scripts.values_mut() {
+            scripts.retain(|s| s != id);
+        }
+        self.scripts.retain(|_, scripts| !scripts.is_empty());
+    }
+
+    /// The same profiles with no script mod on. An export does not carry script mods, and one
+    /// from elsewhere must not turn one on.
+    pub(crate) fn without_scripts(mut self) -> Self {
+        self.scripts.clear();
+        self
     }
 
     /// Unticks a mod that no longer exists, in every profile.
@@ -151,6 +211,9 @@ impl Profiles {
         let name = self.check_name(name, None)?;
         let ticked = self.enabled().clone();
         self.profiles.insert(name.clone(), ticked);
+        if let Some(scripts) = self.scripts.get(&self.active).cloned() {
+            self.scripts.insert(name.clone(), scripts);
+        }
         self.active = name;
         Ok(())
     }
@@ -160,8 +223,42 @@ impl Profiles {
         let name = self.check_name(name, Some(&self.active))?;
         let ticked = self.profiles.remove(&self.active).unwrap_or_default();
         self.profiles.insert(name.clone(), ticked);
+        if let Some(scripts) = self.scripts.remove(&self.active) {
+            self.scripts.insert(name.clone(), scripts);
+        }
         self.active = name;
         Ok(())
+    }
+
+    /// Renames the profile `from`, leaving the active one as it was unless it is that one.
+    /// `false` when there is no such profile. A refused name changes nothing.
+    pub fn rename_named(
+        &mut self,
+        from: &str,
+        to: &str,
+    ) -> std::result::Result<bool, &'static str> {
+        let was = self.active.clone();
+        if !self.select(from) {
+            return Ok(false);
+        }
+        let renamed = self.rename(to);
+        if renamed.is_err() || was != from {
+            self.active = was;
+        }
+        renamed.map(|()| true)
+    }
+
+    /// Deletes the profile `name`, leaving the active one as it was unless it is that one.
+    /// `false` when there is no such profile or it is the last.
+    pub fn delete_named(&mut self, name: &str) -> bool {
+        if !self.profiles.contains_key(name) || !self.can_delete() {
+            return false;
+        }
+        if self.active == name {
+            return self.delete_active();
+        }
+        self.scripts.remove(name);
+        self.profiles.remove(name).is_some()
     }
 
     pub fn can_delete(&self) -> bool {
@@ -174,6 +271,7 @@ impl Profiles {
             return false;
         }
         self.profiles.remove(&self.active);
+        self.scripts.remove(&self.active);
         let next = self.names()[0].to_owned();
         self.active = next;
         true
@@ -186,6 +284,23 @@ mod tests {
 
     fn ids(v: &[&str]) -> BTreeSet<String> {
         v.iter().map(|s| (*s).to_owned()).collect()
+    }
+
+    #[test]
+    fn changing_another_profile_leaves_the_active_one() {
+        let mut p = Profiles::default();
+        p.create("B").unwrap();
+        p.create("C").unwrap();
+        assert!(p.select("B"));
+        assert!(p.rename_named("C", "B").is_err());
+        assert_eq!(p.active(), "B", "a refused name changes nothing");
+        assert_eq!(p.rename_named("C", "D"), Ok(true));
+        assert_eq!(p.active(), "B");
+        assert!(p.delete_named("D"));
+        assert_eq!(p.active(), "B");
+        assert!(p.delete_named("B"));
+        assert_eq!(p.active(), DEFAULT_NAME);
+        assert!(!p.delete_named(DEFAULT_NAME), "the last one stays");
     }
 
     #[test]

@@ -225,6 +225,94 @@ impl SyncReport {
             })
             .collect()
     }
+
+    /// Entry names whose link this sync replaced with a new one.
+    pub fn redeployed(&self) -> Vec<&str> {
+        let removed: BTreeSet<&str> = self
+            .planned
+            .iter()
+            .filter_map(|a| match a {
+                Action::Remove { name } => Some(game::entry_id(name)),
+                _ => None,
+            })
+            .collect();
+        let not_done = |name: &str| {
+            let mut problems = self.apply.refused.iter().chain(&self.apply.failed);
+            problems.any(|(n, _)| n == name)
+        };
+        self.created()
+            .into_iter()
+            .filter(|name| removed.contains(game::entry_id(name)) && !not_done(name))
+            .collect()
+    }
+}
+
+/// What `withdraw` did.
+#[derive(Debug, Default)]
+pub struct Withdrawn {
+    pub removed: usize,
+    /// Something that is not ours is under a journalled name; it stays.
+    pub not_ours: Vec<PathBuf>,
+    /// What could not be removed. Its journal entry stays, so that a later run can finish.
+    pub left: Vec<(PathBuf, String)>,
+}
+
+/// Removes everything one journal records from each of `folders`. An entry is forgotten only once
+/// no folder still holds it. Unlike `Deployment::unlink`, a link that cannot be read is kept.
+pub fn withdraw(journal_path: &Path, folders: &[PathBuf]) -> Result<Withdrawn> {
+    let mut journal: Journal = config::load(journal_path)?;
+    for folder in folders {
+        journal = Deployment::new(folder, journal_path).load_journal()?;
+    }
+    let mut out = Withdrawn::default();
+    for (name, entry) in journal.entries.clone() {
+        let stuck = out.left.len();
+        if folders.is_empty() {
+            let why = text::delete_no_game_folder().to_string();
+            out.left.push((PathBuf::from(&name), why));
+        }
+        for folder in folders {
+            if let Ok(dst) = link::child(folder, &name) {
+                take_out(&entry, &dst, &mut out);
+            }
+        }
+        if out.left.len() == stuck {
+            journal.entries.remove(&name);
+            config::save(journal_path, &journal)?;
+        }
+    }
+    Ok(out)
+}
+
+fn take_out(entry: &JournalEntry, dst: &Path, out: &mut Withdrawn) {
+    let drive_there = dst.ancestors().last().is_some_and(Path::exists);
+    if !drive_there {
+        let why = text::delete_drive_away().to_string();
+        return out.left.push((dst.to_path_buf(), why));
+    }
+    match fs::symlink_metadata(dst) {
+        Ok(_) => {}
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return,
+        Err(e) => return out.left.push((dst.to_path_buf(), e.to_string())),
+    }
+    let Some(recorded) = &entry.identity else {
+        return out.not_ours.push(dst.to_path_buf());
+    };
+    let removed = match link::identity(entry.kind, dst) {
+        Ok(now) if &now == recorded => link::remove(entry.kind, recorded, dst),
+        Err(Error::Io { path, source }) if source.kind() != std::io::ErrorKind::NotFound => {
+            Err(Error::Io { path, source })
+        }
+        _ => Err(Error::NotOurs {
+            path: dst.to_path_buf(),
+        }),
+    };
+    match removed {
+        Ok(()) => out.removed += 1,
+        Err(Error::NotOurs { .. }) => out.not_ours.push(dst.to_path_buf()),
+        Err(Error::Io { source, .. }) => out.left.push((dst.to_path_buf(), source.to_string())),
+        Err(e) => out.left.push((dst.to_path_buf(), e.to_string())),
+    }
 }
 
 pub struct Deployment {
@@ -491,6 +579,15 @@ impl Deployment {
         self.apply(&mut journal, &actions)
     }
 
+    /// The entries in the journal that were made from these store paths.
+    pub fn made_from(&self, sources: &[&Path]) -> Result<BTreeSet<String>> {
+        let entries = self.load_journal()?.entries.into_iter();
+        Ok(entries
+            .filter(|(_, e)| sources.contains(&e.src.as_path()))
+            .map(|(name, _)| name)
+            .collect())
+    }
+
     /// recover -> plan -> apply. Running it again straight away plans nothing.
     pub fn sync(&self, desired: &[DesiredLink], missing: &BTreeSet<String>) -> Result<SyncReport> {
         self.sync_with(desired, missing, false)
@@ -516,6 +613,27 @@ impl Deployment {
             .filter(|(name, _)| !self.holds(name))
             .partition(|(_, e)| e.src.exists());
         Ok((there.len(), away.len()))
+    }
+
+    /// Drops the entries with nothing in the folder whose source was renamed or deleted, and
+    /// returns their names. A source whose own folder cannot be reached is kept.
+    pub fn forget_gone(&self) -> Result<Vec<String>> {
+        let mut journal = self.load_journal()?;
+        let gone: Vec<String> = journal
+            .entries
+            .iter()
+            .filter(|(name, e)| {
+                !self.holds(name)
+                    && matches!(e.src.try_exists(), Ok(false))
+                    && e.src.parent().is_some_and(Path::is_dir)
+            })
+            .map(|(name, _)| name.clone())
+            .collect();
+        if !gone.is_empty() {
+            journal.entries.retain(|name, _| !gone.contains(name));
+            self.save(&journal)?;
+        }
+        Ok(gone)
     }
 
     fn holds(&self, name: &str) -> bool {

@@ -9,7 +9,9 @@
 //! time they are switched on. Which character a pilot replaces is set in the game, and this module
 //! never touches that record.
 
+use crate::agent;
 use crate::bounded;
+use crate::config;
 use crate::text;
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
@@ -22,6 +24,7 @@ use crate::deploy::{Deployment, DesiredLink, Journal, JournalEntry, SyncReport};
 use crate::error::{Error, Result};
 use crate::game;
 use crate::link::{self, LinkKind};
+use crate::pilot_style::{self, Edits};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum PilotState {
@@ -61,21 +64,16 @@ impl Pilot {
             .then(|| self.path.join(game::PILOT_PORTRAIT))
     }
 
-    /// The persona text in the pilot's record; empty when there is no record yet.
-    pub fn background(&self) -> Result<String> {
+    /// The pilot's record; empty when there is none yet.
+    pub fn record(&self) -> Result<Map<String, Value>> {
         if !self.path.is_dir() {
-            return Ok(String::new());
+            return Ok(Map::new());
         }
         let path = self.path.join(game::PILOT_RECORD);
         if !path.exists() {
-            return Ok(String::new());
+            return Ok(Map::new());
         }
-        let record = read_record(&path)?;
-        Ok(record
-            .get("background")
-            .and_then(Value::as_str)
-            .unwrap_or_default()
-            .to_owned())
+        read_record(&path)
     }
 }
 
@@ -112,6 +110,13 @@ fn write_record(path: &Path, record: &Map<String, Value>) -> Result<()> {
             path: path.to_path_buf(),
             source,
         })?;
+    // A larger one could not be read back.
+    if json.len() as u64 > MAX_RECORD_BYTES {
+        return Err(Error::TooLarge {
+            path: path.to_path_buf(),
+            max_bytes: MAX_RECORD_BYTES,
+        });
+    }
     if link::is_reparse_or_symlink(path) {
         return Err(link::unsafe_path(
             path.parent().unwrap_or(path),
@@ -192,6 +197,28 @@ fn format_of(dir: &Path) -> String {
         .unwrap_or_default()
 }
 
+/// Whether an entry of a pilots library is a pilot, as `Pilots::list` reads one.
+pub(crate) fn is_library_pilot(path: &Path) -> bool {
+    !link::is_reparse_or_symlink(path)
+        && (model_in(path).is_some()
+            || (path.is_file()
+                && model_extension(path).is_some()
+                && path
+                    .file_stem()
+                    .is_some_and(|s| link::is_plain_name(&s.to_string_lossy()))))
+}
+
+/// Writes to `record` that the manager made `library`, unless that is the game's folder.
+pub(crate) fn record_made(library: &Path, in_game: Option<&Path>, record: &Path) -> Result<()> {
+    let games_own = in_game.is_some_and(|dir| agent::same_folder(library, dir))
+        || library.parent().is_some_and(game::is_game_dir);
+    if games_own {
+        return Ok(());
+    }
+    let path = library.to_string_lossy();
+    fs::write(record, path.as_bytes()).map_err(Error::io(record))
+}
+
 fn is_junction(path: &Path) -> bool {
     crate::link::junction_exists(path)
 }
@@ -203,6 +230,16 @@ impl Pilots {
             in_game: game::pilots_dir(game_dir),
             journal: journal.into(),
         }
+    }
+
+    /// Creates the library and records that the manager made it, unless it is the game's folder.
+    fn make_library(&self) -> Result<()> {
+        if self.library.is_dir() {
+            return Ok(());
+        }
+        fs::create_dir_all(&self.library).map_err(Error::io(&self.library))?;
+        let record = self.journal.with_file_name(config::PILOTS_MADE);
+        record_made(&self.library, Some(&self.in_game), &record)
     }
 
     pub fn deployment(&self) -> Deployment {
@@ -317,7 +354,11 @@ impl Pilots {
         if fs::symlink_metadata(&dst).is_ok() || fs::symlink_metadata(&folder).is_ok() {
             return Err(refuse(text::already_in_pilots(&name)));
         }
-        fs::create_dir_all(&self.library).map_err(Error::io(&self.library))?;
+        let source = fs::File::open(model).map_err(Error::io(model))?;
+        let len = source.metadata().map_err(Error::io(model))?.len();
+        crate::model::check_container(source, len)
+            .map_err(|why| refuse(text::not_a_model(&dst_name, &why)))?;
+        self.make_library()?;
         link::create(LinkKind::Copy, model, &dst)?;
         Ok(name)
     }
@@ -435,9 +476,9 @@ impl Pilots {
         files.iter().try_for_each(|p| link::delete_path(p))
     }
 
-    /// Changes only the background in the pilot's record. A loose model is wrapped into a folder
+    /// Changes only the edited keys of the pilot's record. A loose model is wrapped into a folder
     /// first, as when it is switched on.
-    pub fn set_background(&self, name: &str, text: &str) -> Result<()> {
+    pub fn save(&self, name: &str, edits: &Edits) -> Result<()> {
         let _ = link::child(&self.library, name)?;
         let pilot = self
             .list()?
@@ -459,7 +500,7 @@ impl Pilots {
         let path = link::confined_rel(&folder, game::PILOT_RECORD)?;
         ensure_record(&path, &pilot.name)?;
         let mut record = read_record(&path)?;
-        record.insert("background".into(), text.into());
+        pilot_style::apply(&mut record, edits);
         write_record(&path, &record)
     }
 
@@ -549,7 +590,7 @@ impl Pilots {
         if fs::symlink_metadata(&dst).is_ok() {
             return Err(refuse(text::in_both(name)));
         }
-        fs::create_dir_all(&self.library).map_err(Error::io(&self.library))?;
+        self.make_library()?;
         if fs::rename(&src, &dst).is_err() {
             // Another drive. The original goes only once the whole copy is there.
             link::copy_dir(&src, &dst)?;

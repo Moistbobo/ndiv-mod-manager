@@ -1,16 +1,20 @@
 //! The Custom Pilots page: the user's models, each ticked in or out of the game.
 
 use eframe::egui::{self, Align, Align2, FontId, Layout, RichText, Sense, vec2};
-use ndiv_mod_manager::pilots::PilotState;
+use ndiv_mod_manager::collection::Ticks;
+use ndiv_mod_manager::folders::Folders;
+use ndiv_mod_manager::pilots::{Pilot, PilotState};
 use ndiv_mod_manager::text;
 
+use super::folders;
+use super::rows::Folder as FolderRow;
 use super::theme::Palette;
-use super::widgets::{caps_label, paint_badge, paint_check};
+use super::widgets::{caps_label, cell, filter_box, paint_badge, paint_check};
 use super::{
-    Action, MenuChoice, column_titles, help_lines, keyed_row, paint_added, paint_selected,
-    row_menu, selection_bar, shown_switch, tick_box,
+    Action, INDENT, MenuChoice, column_titles, delete_pressed, help_lines, keyed_row, list_keys,
+    paint_added, paint_selected, row_menu, selection_bar, shown_switch, tick_box,
 };
-use crate::{App, Tab};
+use crate::{App, FolderDialog, FolderKind, Tab};
 
 /// Where each column sits in a row, shared by the header and the rows.
 struct Columns {
@@ -38,8 +42,14 @@ impl Columns {
     }
 }
 
+enum Row<'a> {
+    Folder(FolderRow<'a>),
+    Pilot { pilot: &'a Pilot, filed: bool },
+}
+
 pub fn page(app: &mut App, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
     let pal = Palette::of(ui);
+    let takes_keys = list_keys(ui);
     ui.spacing_mut().item_spacing.y = 0.0;
 
     egui::Frame::new()
@@ -54,31 +64,103 @@ pub fn page(app: &mut App, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
                     .filter(|p| p.state != PilotState::Off)
                     .count();
                 let count = format!("{on}/{}", app.pilot_list.len());
-                ui.add(
-                    egui::TextEdit::singleline(&mut app.pilot_filter)
-                        .hint_text(text::hint_name())
-                        .desired_width(ui.available_width() - 48.0),
-                );
+                let width = ui.available_width() - 48.0;
+                let hint = text::hint_name();
+                filter_box(ui, &mut app.pilot_filter, hint, width, takes_keys);
                 ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                     ui.label(RichText::new(count).monospace().color(pal.dim));
                 });
             });
-            shown_switch(ui, &mut app.pilot_shown);
+            shown_switch(ui, &mut app.pilot_shown, |ui| {
+                if app.session.pilot_folders.is_some() {
+                    folders::buttons(ui, FolderKind::Pilots, actions);
+                }
+            });
         });
 
     let filter = app.pilot_filter.trim().to_lowercase();
-    let shown: Vec<_> = app
-        .pilot_list
-        .iter()
-        .filter(|p| p.name.to_lowercase().contains(&filter))
-        .filter(|p| app.pilot_shown.admits(p.state != PilotState::Off))
-        .collect();
-    let keys: Vec<String> = shown.iter().map(|p| p.name.to_lowercase()).collect();
-    if let Some(on) = selection_bar(ui, &mut app.pilot_selection, &keys, !app.running) {
-        let names = shown
+    let filtering = !filter.is_empty();
+    let folders = app.session.pilot_folders.as_ref();
+    let names = folders.map(Folders::names).unwrap_or_default();
+    let everything = app.pilot_shown.admits(true) && app.pilot_shown.admits(false);
+    let matches = |p: &Pilot| p.name.to_lowercase().contains(&filter);
+    let admits = |p: &Pilot| app.pilot_shown.admits(p.state != PilotState::Off);
+    let mut rows = Vec::new();
+    for name in names.into_iter().map(Some).chain([None]) {
+        let members: Vec<&Pilot> = app
+            .pilot_list
             .iter()
-            .filter(|p| app.pilot_selection.contains(&p.name.to_lowercase()))
-            .map(|p| p.name.clone())
+            .filter(|p| folders.and_then(|f| f.of(&p.name.to_lowercase())) == name)
+            .collect();
+        let visible: Vec<&Pilot> = members
+            .iter()
+            .copied()
+            .filter(|p| matches(p) && admits(p))
+            .collect();
+        let Some(name) = name else {
+            rows.extend(visible.into_iter().map(|pilot| Row::Pilot {
+                pilot,
+                filed: false,
+            }));
+            continue;
+        };
+        // An empty folder is there to be filled.
+        let empty = members.is_empty() && !filtering && everything;
+        if visible.is_empty() && !empty {
+            continue;
+        }
+        let total = members.len();
+        let on = members
+            .iter()
+            .filter(|p| p.state != PilotState::Off)
+            .count();
+        let ticks = match on {
+            0 => Ticks::Off,
+            on if on == total => Ticks::On,
+            _ => Ticks::Partly,
+        };
+        let open = app.pilot_unfolded_folders.contains(name) || filtering;
+        rows.push(Row::Folder(FolderRow {
+            name,
+            open,
+            ticks,
+            on,
+            total,
+            ids: members.iter().map(|p| p.name.as_str()).collect(),
+            members: Vec::new(),
+        }));
+        if open {
+            rows.extend(
+                visible
+                    .into_iter()
+                    .map(|pilot| Row::Pilot { pilot, filed: true }),
+            );
+        }
+    }
+    let pilot_lines = || {
+        rows.iter().filter_map(|row| match row {
+            Row::Pilot { pilot, filed } => Some((*pilot, *filed)),
+            Row::Folder(_) => None,
+        })
+    };
+    let keys: Vec<String> = pilot_lines()
+        .map(|(pilot, _)| pilot.name.to_lowercase())
+        .collect();
+    let switch = selection_bar(
+        ui,
+        &mut app.pilot_selection,
+        &keys,
+        &keys,
+        !app.running,
+        takes_keys,
+    );
+    if takes_keys && !app.pilot_selection.is_empty() && delete_pressed(ui) {
+        actions.push(Action::AskDelete(Tab::Pilots, app.pilot_selection.keys()));
+    }
+    if let Some(on) = switch {
+        let names = pilot_lines()
+            .filter(|(pilot, _)| app.pilot_selection.contains(&pilot.name.to_lowercase()))
+            .map(|(pilot, _)| pilot.name.clone())
             .collect();
         actions.push(Action::SetPilots(names, on));
     }
@@ -91,6 +173,7 @@ pub fn page(app: &mut App, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
         ]
     });
 
+    let folder_names = app.session.pilot_folders.as_ref().map(Folders::names);
     egui::ScrollArea::vertical()
         .auto_shrink(false)
         .show(ui, |ui| {
@@ -103,10 +186,23 @@ pub fn page(app: &mut App, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
             if app.pilot_list.is_empty() {
                 note(ui, text::drop_pilot());
             }
-            if shown.is_empty() && !app.pilot_list.is_empty() {
+            if rows.is_empty() && !app.pilot_list.is_empty() {
                 note(ui, text::no_pilot_match());
             }
-            for (i, (pilot, key)) in shown.iter().zip(&keys).enumerate() {
+            for (i, row) in rows.iter().enumerate() {
+                let (pilot, filed) = match row {
+                    Row::Folder(folder) => {
+                        if folders::row(ui, i, folder, FolderKind::Pilots, actions)
+                            && !app.pilot_unfolded_folders.remove(folder.name)
+                        {
+                            app.pilot_unfolded_folders.insert(folder.name.to_owned());
+                        }
+                        continue;
+                    }
+                    Row::Pilot { pilot, filed } => (*pilot, *filed),
+                };
+                let depth = if filed { INDENT } else { 0.0 };
+                let key = &pilot.name.to_lowercase();
                 let on = pilot.state != PilotState::Off;
                 let (rect, resp) = keyed_row(ui, i, key);
                 let cols = Columns::new(rect);
@@ -120,19 +216,18 @@ pub fn page(app: &mut App, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
                 }
                 let y = rect.center().y;
                 let text = if on { pal.text } else { pal.dim };
-                paint_check(ui, egui::pos2(cols.check, y), on);
-                let p = ui.painter();
-                p.with_clip_rect(egui::Rect::from_x_y_ranges(
-                    rect.left()..=cols.name_end - 8.0,
-                    rect.y_range(),
-                ))
-                .text(
-                    egui::pos2(cols.name, y),
+                paint_check(ui, egui::pos2(cols.check + depth, y), on);
+                let name_x = cols.name + depth;
+                let (_, name_cut) = cell(
+                    ui,
+                    egui::pos2(name_x, y),
                     Align2::LEFT_CENTER,
                     &pilot.name,
                     FontId::proportional(13.5),
                     text,
+                    cols.name_end - 8.0 - name_x,
                 );
+                let p = ui.painter();
                 p.text(
                     egui::pos2(cols.format_right, y),
                     Align2::RIGHT_CENTER,
@@ -144,7 +239,7 @@ pub fn page(app: &mut App, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
                     ui,
                     cols.added,
                     y,
-                    app.added.as_ref().map(|a| &a.pilots),
+                    app.session.added.as_ref().map(|a| &a.pilots),
                     key,
                     if on { pal.dim } else { pal.faint },
                 );
@@ -159,7 +254,7 @@ pub fn page(app: &mut App, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
                     PilotState::Linked => text::pilot_linked(),
                     PilotState::InGame => text::pilot_in_game(),
                 };
-                let tick = tick_box(ui, rect, cols.name, key).on_hover_text(hover);
+                let tick = tick_box(ui, rect, cols.name + depth, key).on_hover_text(hover);
                 if tick.clicked() {
                     actions.push(Action::SetPilots(vec![pilot.name.clone()], !on));
                 }
@@ -169,11 +264,28 @@ pub fn page(app: &mut App, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
                         .click(key, &keys, held.shift, held.command);
                     actions.push(Action::SelectPilot(key.clone()));
                 }
+                let resp = if name_cut {
+                    resp.on_hover_text(&pilot.name)
+                } else {
+                    resp
+                };
                 let resp = resp | tick;
                 if resp.secondary_clicked() && app.pilot_selection.context(key) {
                     actions.push(Action::SelectPilot(key.clone()));
                 }
-                let has_model = pilot.model().is_some();
+                let has_model = !pilot.format.is_empty();
+                let mut moving = Vec::new();
+                if resp.context_menu_opened() || resp.secondary_clicked() {
+                    for (p, _) in pilot_lines() {
+                        let k = p.name.to_lowercase();
+                        if app.pilot_selection.contains(&k) {
+                            moving.push(k);
+                        }
+                    }
+                }
+                let move_to = folder_names
+                    .as_deref()
+                    .map(|names| (names, !moving.is_empty()));
                 match row_menu(
                     &resp,
                     app.pilot_selection.len(),
@@ -181,7 +293,20 @@ pub fn page(app: &mut App, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
                     None,
                     Some(has_model),
                     None,
+                    move_to,
                 ) {
+                    Some(MenuChoice::Move(to)) => {
+                        actions.push(Action::MoveToFolder(FolderKind::Pilots, moving, to));
+                    }
+                    Some(MenuChoice::NewFolder) => {
+                        actions.push(Action::AskFolder(
+                            FolderKind::Pilots,
+                            FolderDialog::New {
+                                name: String::new(),
+                                ids: moving,
+                            },
+                        ));
+                    }
                     Some(MenuChoice::ContactSheet) => {
                         actions.push(Action::ContactSheet(key.clone()));
                     }

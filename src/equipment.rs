@@ -1,6 +1,49 @@
-//! The guns and shields a mod carries: reading, changing and saving their item files
-//! (`mods/MODDING_KIT/README.txt` section 4d). Only the keys the editor knows are ever changed,
-//! so model points, heat glow and anything a game update adds survive a save.
+//! The files of a mod that the editor lists: guns, shields, racks, machines, BETA numbers and
+//! patches, and reading, changing and saving them (`mods/MODDING_KIT/README.txt` section 4d). Only
+//! the keys the editor knows are ever changed, so model points, heat glow and anything a game
+//! update adds survive a save.
+
+mod arms;
+mod beta;
+mod custom;
+mod fcs;
+mod machine;
+mod mounts;
+mod pilot_ranks;
+mod pylon;
+mod research;
+mod strain;
+
+pub use arms::{
+    ARM_PITCH, ARM_REACH, ARM_STOW, ARM_YAW, AUX_PYLONS, ArmKey, ArmMount, MachineFcs, PYLON_FCS,
+    Part,
+};
+pub use beta::{
+    BETA_FILE, BETA_KINDS, BETA_PARTS, BETA_ROUNDS, BETA_SPECS, BetaCard, BetaRanges, BetaSpec,
+    BetaUnit, beta_ranges,
+};
+pub use custom::{
+    COCKPIT_OFFSET_RANGE, COCKPIT_VOICES, CUSTOM_BASES, NOZZLE, NozzleSpec, custom_base,
+    custom_model_path, custom_tsf, inherited_stats, nozzle_direction,
+};
+pub use fcs::{
+    AIMING, CHOOSING, CLASSES, ClassSpec, ClassValue, FCS_FILE, FcsSpec, IdProblem,
+    PROFILE_ID_CHARS, STANDARD_PROFILE, fcs_profiles,
+};
+pub use machine::{ARMOUR, ARMOUR_PAIRS, DRAG, MOVEMENT, MachineSpec, SidePair, machine_specs};
+pub use mounts::{
+    MOUNT_OFFSET_RANGE, MOUNT_ROT_RANGE, PAULDRON_MOUNTS, RackMount, Side, gives_rack_mounts,
+};
+pub use pilot_ranks::{PILOT_CLASSES, PILOT_RANKS_FILE, known_value};
+pub use research::{
+    DEFAULT_CAP, LockTarget, Lockable, Locks, Problem, RESEARCH_DESC_CHARS, RESEARCH_MAX,
+    RESEARCH_NAME_CHARS, Research, SHORT_NAME_CHARS, Tree, add_tree, id_list, lockables,
+    research_unlocks, trees,
+};
+pub use strain::{
+    BarSpec, KitMove, KitNumber, SERVO_STRAIN_FILE, STRAIN_BAR, STRAIN_JOINTS, StrainKit,
+    strain_number,
+};
 
 use crate::text;
 use std::collections::{BTreeMap, BTreeSet};
@@ -18,25 +61,62 @@ use crate::error::{Error, Result};
 use crate::game;
 use crate::limits::Limits;
 use crate::link;
+use crate::manifest::{ManifestEdit, ModManifest};
 use crate::model::Source;
+use crate::patch;
+use crate::projectile::{Launcher, MODEL_SCALE};
+use crate::replacement;
 use crate::sound;
 use crate::store::{ModKind, StoreMod};
+use crate::tscn;
 
-/// Sound files picked for an item and not yet saved, by their path in the mod. The bytes are
+/// Sound and model files picked for an item and not yet saved, by their path in the mod. The bytes are
 /// shared so that undo snapshots of a draft stay cheap.
-pub type PendingSounds = BTreeMap<String, Rc<Vec<u8>>>;
+pub type PendingFiles = BTreeMap<String, Rc<Vec<u8>>>;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum Kind {
+    /// A research tree of the mod's own.
+    Research,
     Gun,
     Shield,
+    Rack,
+    Machine,
+    /// Aim profiles for pylon guns.
+    Fcs,
+    Beta,
+    Pilots,
+    Strain,
+    /// A patch of a file that is none of the above.
+    Other,
 }
 
 impl Kind {
-    fn folder(self) -> &'static str {
-        match self {
-            Kind::Gun => "data/equipment/guns/",
-            Kind::Shield => "data/equipment/shields/",
+    /// The kind of a game data path, `data/...`.
+    fn of(target: &str) -> Option<Kind> {
+        if target == BETA_FILE {
+            return Some(Kind::Beta);
+        }
+        if target == PILOT_RANKS_FILE {
+            return Some(Kind::Pilots);
+        }
+        if target == SERVO_STRAIN_FILE {
+            return Some(Kind::Strain);
+        }
+        if target == FCS_FILE {
+            return Some(Kind::Fcs);
+        }
+        let (folder, file) = target.rsplit_once('/')?;
+        if !file.ends_with(".json") {
+            return None;
+        }
+        match folder {
+            "data/equipment/guns" => Some(Kind::Gun),
+            "data/equipment/shields" => Some(Kind::Shield),
+            "data/equipment/racks" => Some(Kind::Rack),
+            "data/tsf_stats" => Some(Kind::Machine),
+            "data/research" => Some(Kind::Research),
+            _ => None,
         }
     }
 }
@@ -51,24 +131,46 @@ pub struct ItemRef {
 }
 
 impl ItemRef {
-    /// The item's id in the game: its file name.
+    pub fn is_patch(&self) -> bool {
+        patch::target(&self.mod_id, &self.rel).is_some()
+    }
+
+    /// The game file this one is or patches: `data/...`.
+    pub fn target(&self) -> &str {
+        patch::target(&self.mod_id, &self.rel).unwrap_or(&self.rel)
+    }
+
+    /// The folder of a custom TSF's `tsf.json`; `None` for any other file.
+    pub fn custom_tsf(&self) -> Option<&str> {
+        custom_tsf(&self.rel)
+    }
+
+    /// The item's id in the game: its file name, or a custom TSF's folder.
     pub fn id(&self) -> &str {
-        let file = &self.rel[self.kind.folder().len()..];
+        if let Some(folder) = self.custom_tsf() {
+            return folder;
+        }
+        let target = self.target();
+        let file = target.rsplit_once('/').map_or(target, |(_, file)| file);
         file.strip_suffix(".json").unwrap_or(file)
     }
 }
 
-/// The item files of a mod, guns first.
+/// The files of a mod that the editor lists, in the order of `Kind`.
 pub fn items(m: &StoreMod) -> Result<Vec<ItemRef>> {
     let mut found: Vec<ItemRef> = m
         .list_files()?
         .into_iter()
         .filter(|rel| link::is_safe_rel(rel))
         .filter_map(|rel| {
-            let kind = [Kind::Gun, Kind::Shield].into_iter().find(|k| {
-                rel.strip_prefix(k.folder())
-                    .is_some_and(|f| !f.contains('/') && f.ends_with(".json"))
-            })?;
+            let kind = match patch::target(&m.manifest.id, &rel) {
+                // A patch of the game's tree has no form of its own.
+                Some(target) => Kind::of(target)
+                    .filter(|kind| *kind != Kind::Research)
+                    .unwrap_or(Kind::Other),
+                None if custom_tsf(&rel).is_some() => Kind::Machine,
+                None => Kind::of(&rel)?,
+            };
             Some(ItemRef {
                 mod_id: m.manifest.id.clone(),
                 kind,
@@ -169,27 +271,126 @@ pub const HOLD_POINTS: &[PointSpec] = &[
 ];
 
 pub const MODES: [&str; 3] = ["AUTO", "SEMI", "BURST"];
+/// A shield's styles.
+pub const STYLES: [&str; 2] = ["plates", "edged"];
 
 /// Where the game fires alternate fire from. Present only when the gun has it.
 pub const MUZZLE2: &str = "muzzle2";
 /// Where a newly enabled alternate fire point starts when the gun has no `muzzle` to copy.
 pub const MUZZLE2_FALLBACK: [f64; 3] = [0.0, 1.0, -4.0];
 
+/// The models an item file can name.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ModelSlot {
+    /// What is drawn for each shot of a gun or a rack.
+    Projectile,
+    /// The rack itself.
+    Rack,
+}
+
+impl ModelSlot {
+    pub const ALL: [Self; 2] = [Self::Projectile, Self::Rack];
+
+    pub fn path(self) -> &'static [&'static str] {
+        match self {
+            Self::Projectile => &["projectile", "model"],
+            Self::Rack => &["model"],
+        }
+    }
+
+    pub fn layout(self) -> tscn::Layout {
+        match self {
+            Self::Projectile => tscn::Layout::Single,
+            Self::Rack => tscn::Layout::Rack,
+        }
+    }
+}
+
 /// The largest item file the editor reads.
 pub const MAX_ITEM_BYTES: u64 = 1024 * 1024;
 
-/// A parsed item file.
+/// A parsed item file, or a game file with a patch on it. A key is named by its path, such as
+/// `["stats", "dmg"]`.
+#[derive(Debug, Clone)]
+pub struct Document {
+    /// What is read: the file, or the game's file with the patch on it.
+    pub(crate) values: Map<String, Value>,
+    /// `None` for a whole file.
+    patched: Option<Patched>,
+    /// Projectile and lock settings the picked kind does not use, by their dotted path. A save
+    /// leaves them out; they come back if their kind is picked again.
+    pub(crate) aside: Map<String, Value>,
+    launcher: Launcher,
+    /// The stat blocks a custom TSF takes where its `tsf.json` has none. Never saved.
+    inherited: Option<Rc<Map<String, Value>>>,
+}
+
+/// Equal when a save would write the same, so what is set aside does not count.
+impl PartialEq for Document {
+    fn eq(&self, other: &Self) -> bool {
+        self.values == other.values && self.patched == other.patched
+    }
+}
+
 #[derive(Debug, Clone, PartialEq)]
-pub struct Document(Map<String, Value>);
+struct Patched {
+    /// The kit's copy of the game's file.
+    game: Rc<Map<String, Value>>,
+    /// What a save writes. Keys the editor does not know stay as they were read.
+    patch: Map<String, Value>,
+}
 
 impl Document {
     pub fn parse(bytes: &[u8]) -> std::result::Result<Self, String> {
+        Ok(Self {
+            values: Self::object(bytes)?,
+            patched: None,
+            aside: Map::new(),
+            launcher: Launcher::Gun,
+            inherited: None,
+        })
+    }
+
+    /// A pauldron rack's file, which fires a missile when it does not say.
+    pub fn parse_rack(bytes: &[u8]) -> std::result::Result<Self, String> {
+        Ok(Self {
+            launcher: Launcher::Rack,
+            ..Self::parse(bytes)?
+        })
+    }
+
+    pub fn launcher(&self) -> Launcher {
+        self.launcher
+    }
+
+    /// The patch in `bytes` on the game's file. A patch that merges records by id is read as a
+    /// plain file instead, as the editor cannot change one.
+    pub fn patched(
+        game: Rc<Map<String, Value>>,
+        bytes: &[u8],
+    ) -> std::result::Result<Self, String> {
+        let patch = Self::object(bytes)?;
+        if patch::merges_by_id(&patch) {
+            return Self::parse(bytes);
+        }
+        let mut doc = Self {
+            values: Map::new(),
+            patched: Some(Patched { game, patch }),
+            aside: Map::new(),
+            launcher: Launcher::Gun,
+            inherited: None,
+        };
+        doc.lay();
+        Ok(doc)
+    }
+
+    fn object(bytes: &[u8]) -> std::result::Result<Map<String, Value>, String> {
         if bytes.len() as u64 > MAX_ITEM_BYTES {
             return Err(text::file_too_large(MAX_ITEM_BYTES));
         }
         let bytes = bytes.strip_prefix(b"\xef\xbb\xbf").unwrap_or(bytes);
         match serde_json::from_slice(bytes) {
-            Ok(Value::Object(map)) => Ok(Self(map)),
+            Ok(Value::Object(map)) => Ok(map),
             Ok(_) => Err(text::not_json_object().into()),
             Err(e) => Err(e.to_string()),
         }
@@ -200,23 +401,86 @@ impl Document {
         let mut out = Vec::new();
         let tabs = serde_json::ser::PrettyFormatter::with_indent(b"\t");
         let mut ser = serde_json::Serializer::with_formatter(&mut out, tabs);
-        self.0
+        self.patched
+            .as_ref()
+            .map_or(&self.values, |p| &p.patch)
             .serialize(&mut ser)
             .expect("a JSON map always serialises");
         out.push(b'\n');
         out
     }
 
+    /// Whether this is a patch on a game file.
+    pub fn is_patch(&self) -> bool {
+        self.patched.is_some()
+    }
+
+    /// The game's file that the patch is on.
+    pub fn game(&self) -> Option<&Rc<Map<String, Value>>> {
+        self.patched.as_ref().map(|p| &p.game)
+    }
+
+    /// Whether this is a patch with no keys.
+    pub fn changes_nothing(&self) -> bool {
+        self.patched.as_ref().is_some_and(|p| p.patch.is_empty())
+    }
+
+    /// Whether the file, or the patch, has the key.
+    pub fn is_set(&self, path: &[&str]) -> bool {
+        match &self.patched {
+            // A patch that replaces or removes an outer key changes all that was in it.
+            Some(p) => replaced_above(&p.patch, path).is_some() || lookup(&p.patch, path).is_some(),
+            None => lookup(&self.values, path).is_some(),
+        }
+    }
+
+    /// What the game's file says at the key; `None` for a whole file.
+    pub fn game_value(&self, path: &[&str]) -> Option<&Value> {
+        lookup(&self.patched.as_ref()?.game, path)
+    }
+
+    /// Takes the key out, so that the game's value applies.
+    pub fn reset(&mut self, path: &[&str]) {
+        match &mut self.patched {
+            Some(p) => {
+                unpatch(&mut p.patch, path);
+                self.lay();
+            }
+            None => {
+                remove_path(&mut self.values, path);
+            }
+        }
+    }
+
+    /// For a key the game's file leaves out: takes it from the patch when it is set to the
+    /// default that the game then uses. `default_for` is asked for one hand and for two, and a
+    /// value stays unless both match, so that changing hands does not change it.
+    pub fn drop_default<V: Into<Value>>(&mut self, path: &[&str], default_for: impl Fn(bool) -> V) {
+        let Some(p) = &self.patched else {
+            return;
+        };
+        if lookup(&p.game, path).is_none()
+            && lookup(&p.patch, path).is_some_and(|set| {
+                [false, true]
+                    .into_iter()
+                    .all(|two_hand| patch::same(set, &default_for(two_hand).into()))
+            })
+        {
+            self.reset(path);
+        }
+    }
+
     pub fn text(&self, key: &str) -> &str {
-        self.0.get(key).and_then(Value::as_str).unwrap_or("")
+        self.values.get(key).and_then(Value::as_str).unwrap_or("")
     }
 
     pub fn set_text(&mut self, key: &str, text: &str) {
-        self.0.insert(key.into(), text.into());
+        let empty = text.is_empty() && self.is_patch() && self.game_value(&[key]).is_none();
+        self.set(&[key], (!empty).then(|| text.into()));
     }
 
     pub fn two_hand(&self) -> bool {
-        self.0
+        self.values
             .get("points")
             .and_then(|p| p.get("two_hand"))
             .and_then(Value::as_bool)
@@ -231,19 +495,32 @@ impl Document {
 
     /// Whether it has a second barrel, which gives it alternate fire.
     pub fn has_cannon(&self) -> bool {
-        self.0.get("points").and_then(|p| p.get(MUZZLE2)).is_some()
+        self.values
+            .get("points")
+            .and_then(|p| p.get(MUZZLE2))
+            .is_some()
     }
 
     /// Writes `points.two_hand`. One hand is the game's default, so it is left out.
     pub fn set_two_hand(&mut self, two_hand: bool) {
-        if two_hand != self.two_hand() {
-            self.set_nested("points", "two_hand", two_hand.then_some(Value::Bool(true)));
+        const PATH: &[&str] = &["points", "two_hand"];
+        if two_hand == self.two_hand() {
+            return;
+        }
+        if !self.is_patch() {
+            return self.set(PATH, two_hand.then_some(Value::Bool(true)));
+        }
+        let games = self.game_value(PATH).and_then(Value::as_bool);
+        if two_hand == games.unwrap_or(false) {
+            self.reset(PATH);
+        } else {
+            self.set(PATH, Some(Value::Bool(two_hand)));
         }
     }
 
     /// The calibre the LORE HUD shows (0.7.8): a number such as 57, or up to eight characters.
     pub fn calibre(&self) -> Option<String> {
-        match self.0.get("calibre")? {
+        match self.values.get("calibre")? {
             Value::String(s) => Some(s.clone()),
             Value::Number(n) => Some(n.to_string()),
             _ => None,
@@ -261,40 +538,46 @@ impl Document {
         } else {
             Some(Value::from(calibre))
         };
-        self.set("calibre", value);
+        self.set(&["calibre"], value);
     }
 
     /// A three-number entry of `points`; `None` when the file leaves it to the game.
     pub fn point(&self, key: &str) -> Option<[f64; 3]> {
-        let list = self.0.get("points")?.get(key)?.as_array()?;
-        match list.as_slice() {
-            [x, y, z] => Some([x.as_f64()?, y.as_f64()?, z.as_f64()?]),
-            _ => None,
-        }
+        three(self.values.get("points")?.get(key)?)
     }
 
     /// `None` removes the entry, so the game's own hold applies.
     pub fn set_point(&mut self, key: &str, point: Option<[f64; 3]>) {
-        let value =
-            point.map(|p| Value::Array(p.iter().map(|v| number(*v, POINT_DECIMALS)).collect()));
-        self.set_nested("points", key, value);
+        self.set(&["points", key], point.map(point_value));
+    }
+
+    /// Where a rack's missiles leave; `None` when the file leaves it to the game.
+    pub fn muzzle(&self) -> Option<[f64; 3]> {
+        three(self.values.get("muzzle")?)
+    }
+
+    pub fn set_muzzle(&mut self, muzzle: Option<[f64; 3]>) {
+        self.set(&["muzzle"], muzzle.map(point_value));
     }
 
     /// Whether the file says where the left hand and the shoulder butt go on a two-handed gun.
     /// The left hand is placed by `two_support` or, from 0.7.8, `two_palm`.
     pub fn places_second_hand(&self) -> bool {
-        let has = |key| self.0.get("points").and_then(|p| p.get(key)).is_some();
+        let has = |key| self.values.get("points").and_then(|p| p.get(key)).is_some();
         (has("two_support") || has("two_palm")) && has("two_butt")
     }
 
     /// `None` when the file leaves the stat to the game.
     pub fn stat(&self, key: &str) -> Option<f64> {
-        self.0.get("stats")?.get(key)?.as_f64()
+        self.values.get("stats")?.get(key)?.as_f64()
     }
 
     /// `None` removes the stat, so the game's own value applies.
     pub fn set_stat(&mut self, spec: &StatSpec, value: Option<f64>) {
-        self.set_nested("stats", spec.key, value.map(|v| number(v, spec.decimals)));
+        self.set(
+            &["stats", spec.key],
+            value.map(|v| number(v, spec.decimals)),
+        );
     }
 
     /// What the game will use: the file's number or its default, after the range and, for the
@@ -318,7 +601,7 @@ impl Document {
 
     /// The fire selector's positions, `None` for the game's default.
     pub fn modes(&self) -> Option<Vec<String>> {
-        let list = self.0.get("modes")?.as_array()?;
+        let list = self.values.get("modes")?.as_array()?;
         Some(
             list.iter()
                 .filter_map(|v| v.as_str().map(str::to_owned))
@@ -326,83 +609,201 @@ impl Document {
         )
     }
 
-    pub fn default_modes(&self) -> &'static [&'static str] {
-        if self.two_hand() { &MODES[..2] } else { &MODES }
+    /// The positions of a file that names none.
+    pub fn default_modes(&self, limits: Option<&Limits>) -> Vec<String> {
+        Self::default_modes_for(self.two_hand(), limits)
+    }
+
+    pub fn default_modes_for(two_hand: bool, limits: Option<&Limits>) -> Vec<String> {
+        let own = |modes: &[&str]| modes.iter().map(|m| (*m).to_owned()).collect();
+        match limits {
+            _ if two_hand => own(&MODES[..2]),
+            Some(l) => l.default_modes.clone(),
+            None => own(&MODES),
+        }
     }
 
     pub fn set_modes(&mut self, modes: Option<Vec<String>>) {
-        self.set("modes", modes.map(Value::from));
+        self.set(&["modes"], modes.map(Value::from));
     }
 
     pub fn scope(&self) -> Option<Vec<f64>> {
-        let list = self.0.get("scope")?.as_array()?;
+        let list = self.values.get("scope")?.as_array()?;
         Some(list.iter().filter_map(Value::as_f64).collect())
     }
 
     pub fn set_scope(&mut self, levels: Option<Vec<f64>>) {
         let value = levels.map(|l| Value::Array(l.into_iter().map(|v| number(v, 1)).collect()));
-        self.set("scope", value);
+        self.set(&["scope"], value);
+    }
+
+    /// Every sound the file names, as `(key, sound)`.
+    pub fn sounds(&self) -> impl Iterator<Item = (&str, &str)> {
+        let sounds = self.values.get("sounds").and_then(Value::as_object);
+        sounds
+            .into_iter()
+            .flatten()
+            .filter_map(|(key, sound)| Some((key.as_str(), sound.as_str()?)))
+    }
+
+    pub fn model(&self, slot: ModelSlot) -> Option<&str> {
+        lookup(&self.values, slot.path())?.as_str()
+    }
+
+    pub fn set_model(&mut self, slot: ModelSlot, model: &str) {
+        self.set(slot.path(), Some(model.into()));
+    }
+
+    /// Takes a model out. A projectile's size goes with its model.
+    pub fn reset_model(&mut self, slot: ModelSlot) {
+        self.reset(slot.path());
+        if slot == ModelSlot::Projectile {
+            self.reset(&MODEL_SCALE[0].path());
+        }
     }
 
     pub fn sound(&self, key: &str) -> Option<&str> {
-        self.0.get("sounds")?.get(key)?.as_str()
+        self.values.get("sounds")?.get(key)?.as_str()
     }
 
     /// An empty name removes the sound.
     pub fn set_sound(&mut self, key: &str, sound: &str) {
         let value = (!sound.is_empty()).then(|| Value::from(sound));
-        self.set_nested("sounds", key, value);
+        self.set(&["sounds", key], value);
     }
 
     pub fn integer(&self, key: &str) -> Option<i64> {
-        let v = self.0.get(key)?;
+        let v = self.values.get(key)?;
         v.as_i64().or_else(|| v.as_f64().map(|f| f.round() as i64))
     }
 
     pub fn float(&self, key: &str) -> Option<f64> {
-        self.0.get(key)?.as_f64()
+        self.values.get(key)?.as_f64()
     }
 
     pub fn set_integer(&mut self, key: &str, value: i64) {
-        self.0.insert(key.into(), value.into());
+        self.set(&[key], Some(value.into()));
     }
 
     pub fn set_float(&mut self, key: &str, value: f64) {
-        self.0.insert(key.into(), number(value, 2));
+        self.set(&[key], Some(number(value, 2)));
     }
 
-    fn set(&mut self, key: &str, value: Option<Value>) {
-        match value {
-            Some(v) => {
-                self.0.insert(key.into(), v);
+    /// Writes a value, or with `None` removes it. In a patch, the game's own value is left out,
+    /// and removing what the game's file has takes a `null`.
+    pub(crate) fn set(&mut self, path: &[&str], value: Option<Value>) {
+        let Some(p) = &mut self.patched else {
+            match value {
+                Some(value) => insert_path(&mut self.values, path, value),
+                None => {
+                    remove_path(&mut self.values, path);
+                }
             }
-            None => {
-                self.0.shift_remove(key);
-            }
-        }
-    }
-
-    /// Sets `outer.key`, and drops `outer` once it is empty.
-    fn set_nested(&mut self, outer: &str, key: &str, value: Option<Value>) {
-        let mut inner = match self.0.get(outer) {
-            Some(Value::Object(m)) => m.clone(),
-            _ if value.is_none() => return,
-            _ => Map::new(),
+            return;
         };
+        let games = lookup(&p.game, path);
         match value {
-            Some(v) => {
-                inner.insert(key.into(), v);
+            Some(value) if games.is_some_and(|g| patch::same(g, &value)) => {
+                unpatch(&mut p.patch, path)
             }
-            None => {
-                inner.shift_remove(key);
+            Some(value) => insert_path(&mut p.patch, path, value),
+            None if games.is_some() => insert_path(&mut p.patch, path, Value::Null),
+            None => unpatch(&mut p.patch, path),
+        }
+        self.lay();
+    }
+
+    /// What a save writes: the file, or the patch. A change to a patch needs `lay` after it.
+    pub(crate) fn saved_mut(&mut self) -> &mut Map<String, Value> {
+        match &mut self.patched {
+            Some(p) => &mut p.patch,
+            None => &mut self.values,
+        }
+    }
+
+    /// Reads the patch on the game's file again, after a change to it.
+    pub(crate) fn lay(&mut self) {
+        if let Some(p) = &self.patched {
+            self.values = (*p.game).clone();
+            patch::merge(&mut self.values, &p.patch);
+        }
+    }
+}
+
+/// Rounded to `decimals`, and written without a fraction when it has none.
+fn short_number(value: f64, decimals: u8) -> Value {
+    let rounded = number(value, decimals);
+    let whole = rounded.as_f64().filter(|v| v.fract() == 0.0);
+    whole.map_or(rounded, |v| Value::from(v as i64))
+}
+
+/// Three numbers, as a point is written.
+fn three(value: &Value) -> Option<[f64; 3]> {
+    match value.as_array()?.as_slice() {
+        [x, y, z] => Some([x.as_f64()?, y.as_f64()?, z.as_f64()?]),
+        _ => None,
+    }
+}
+
+fn point_value(point: [f64; 3]) -> Value {
+    Value::Array(point.iter().map(|v| number(*v, POINT_DECIMALS)).collect())
+}
+
+pub(crate) fn lookup<'a>(map: &'a Map<String, Value>, path: &[&str]) -> Option<&'a Value> {
+    let (first, rest) = path.split_first()?;
+    rest.iter()
+        .try_fold(map.get(*first)?, |value, key| value.get(key))
+}
+
+pub(crate) fn insert_path(map: &mut Map<String, Value>, path: &[&str], value: Value) {
+    match path {
+        [] => unreachable!("a key path has a key"),
+        [key] => {
+            map.insert((*key).into(), value);
+        }
+        [outer, rest @ ..] => {
+            let entry = map.entry(*outer).or_insert(Value::Null);
+            if !entry.is_object() {
+                *entry = Value::Object(Map::new());
+            }
+            if let Value::Object(inner) = entry {
+                insert_path(inner, rest, value);
             }
         }
-        self.set(outer, (!inner.is_empty()).then_some(Value::Object(inner)));
+    }
+}
+
+/// How many keys of `path` lead to an outer key that holds something other than an object.
+fn replaced_above(map: &Map<String, Value>, path: &[&str]) -> Option<usize> {
+    (1..path.len()).find(|&len| lookup(map, &path[..len]).is_some_and(|v| !v.is_object()))
+}
+
+/// Takes a key out of a patch. An outer key that replaces or removes the game's goes as a whole.
+fn unpatch(patch: &mut Map<String, Value>, path: &[&str]) {
+    let len = replaced_above(patch, path).unwrap_or(path.len());
+    remove_path(patch, &path[..len]);
+}
+
+/// Removes at a path, and drops each outer key that this empties. Returns whether it was there.
+pub(crate) fn remove_path(map: &mut Map<String, Value>, path: &[&str]) -> bool {
+    match path {
+        [] => false,
+        [key] => map.shift_remove(*key).is_some(),
+        [outer, rest @ ..] => {
+            let Some(Value::Object(inner)) = map.get_mut(*outer) else {
+                return false;
+            };
+            let removed = remove_path(inner, rest);
+            if removed && inner.is_empty() {
+                map.shift_remove(*outer);
+            }
+            removed
+        }
     }
 }
 
 /// Rounded to `decimals`, and written as a whole number when there are none.
-fn number(value: f64, decimals: u8) -> Value {
+pub fn number(value: f64, decimals: u8) -> Value {
     let scale = 10f64.powi(decimals.into());
     let rounded = (value * scale).round() / scale;
     if decimals == 0 {
@@ -410,6 +811,154 @@ fn number(value: f64, decimals: u8) -> Value {
     } else {
         Value::from(rounded)
     }
+}
+
+/// The game's gun, shield, machine, pilot class and BETA class files, as the modding kit has them,
+/// by their path `data/...`. The kit leaves some of the game's files out; the editor has no values
+/// to show for those, except the s94, which gets an empty one.
+pub fn game_files(game_dir: &Path) -> BTreeMap<String, Rc<Map<String, Value>>> {
+    let kit = game::modding_kit_files(game_dir);
+    let mut found = BTreeMap::new();
+    let read = |path: &Path| {
+        let bytes = bounded::read_file(path, MAX_ITEM_BYTES).ok()?;
+        Some(Rc::new(Document::parse(&bytes).ok()?.values))
+    };
+    for single in [PILOT_RANKS_FILE, BETA_FILE] {
+        if let Some(file) = read(&kit.join(single)) {
+            found.insert(single.to_owned(), file);
+        }
+    }
+    for folder in [
+        "data/equipment/guns",
+        "data/equipment/shields",
+        "data/tsf_stats",
+    ] {
+        let Ok(entries) = fs::read_dir(kit.join(folder)) else {
+            continue;
+        };
+        for entry in entries.flatten() {
+            let Ok(name) = entry.file_name().into_string() else {
+                continue;
+            };
+            if !link::is_plain_name(&name) || !name.ends_with(".json") {
+                continue;
+            }
+            if let Some(file) = read(&entry.path()) {
+                found.insert(format!("{folder}/{name}"), file);
+            }
+        }
+    }
+    // MODDING.txt: the game ships s94.json and pylon_fcs.json, so they can be patched, but the
+    // kit has no copy of either.
+    if found.keys().any(|path| path.starts_with("data/tsf_stats/")) {
+        for unshipped in ["data/tsf_stats/s94.json", FCS_FILE] {
+            found.entry(unshipped.to_owned()).or_default();
+        }
+    }
+    found
+}
+
+/// The game files a new patch can be of, given the kit's copies in `game_files`. The pilot
+/// classes and the servo strain need no copy.
+pub fn patch_targets(game_files: &BTreeMap<String, Rc<Map<String, Value>>>) -> BTreeSet<String> {
+    let mut targets: BTreeSet<String> = game_files.keys().cloned().collect();
+    targets.extend([PILOT_RANKS_FILE, SERVO_STRAIN_FILE].map(str::to_owned));
+    // The game ships it, so it can be patched without a copy in the kit.
+    if !game_files.is_empty() {
+        targets.insert(FCS_FILE.to_owned());
+    }
+    targets
+}
+
+/// Adds an empty patch of the game file `target` to the mod. A patch that is there is kept.
+pub fn add_patch(m: &StoreMod, target: &str) -> Result<ItemRef> {
+    let rel = format!("patches/{}/{target}", m.manifest.id);
+    if !link::is_safe_rel(&rel) || patch::target(&m.manifest.id, &rel).is_none() {
+        return Err(link::unsafe_path(&m.path, &rel));
+    }
+    let item = |rel: String| ItemRef {
+        mod_id: m.manifest.id.clone(),
+        kind: Kind::of(target).unwrap_or(Kind::Other),
+        rel,
+    };
+    // Windows takes two cases of a name for one file.
+    if let Some(there) = m
+        .list_files()?
+        .into_iter()
+        .find(|file| file.eq_ignore_ascii_case(&rel))
+    {
+        return Ok(item(there));
+    }
+    let empty = Document::parse(b"{}").map_err(Error::Manifest)?;
+    let mut changes = Changes::default();
+    changes.put.insert(rel.clone(), empty.to_bytes());
+    apply(m, &changes, &rel)?;
+    Ok(item(rel))
+}
+
+/// Whether the editor can take the file out of its mod: what Add… makes. A mod's whole item files
+/// are its own content.
+pub fn removable(item: &ItemRef) -> bool {
+    item.is_patch() || item.kind == Kind::Research
+}
+
+/// Takes a patch or a research tree out of a mod. A tree that items still unlock from stays.
+pub fn remove_item(m: &StoreMod, item: &ItemRef) -> Result<()> {
+    if !removable(item) {
+        return Err(link::unsafe_path(&m.path, &item.rel));
+    }
+    if item.target().starts_with("data/research/") {
+        let tree = Document::parse(&read(m, &item.rel)?).ok();
+        let nodes: BTreeSet<&str> = tree
+            .iter()
+            .flat_map(|tree| tree.entries("nodes"))
+            .filter_map(|node| node.get("id")?.as_str())
+            .collect();
+        let locked = lockables(m, &BTreeMap::new())?
+            .into_iter()
+            .filter(|l| l.tech.as_deref().is_some_and(|tech| nodes.contains(tech)))
+            .count();
+        if locked > 0 {
+            return Err(Error::UserFile(text::tree_still_unlocks(locked)));
+        }
+    }
+    let mut changes = Changes::default();
+    changes.remove.insert(item.rel.clone());
+    apply(m, &changes, &item.rel)
+}
+
+/// The bytes of a picture or sound that replaces one of the game's.
+pub fn read_media(m: &StoreMod, rel: &str) -> Result<Vec<u8>> {
+    if !link::is_safe_rel(rel) {
+        return Err(link::unsafe_path(&m.path, rel));
+    }
+    let max_bytes = replacement::MAX_FILE_BYTES;
+    read_bounded(m, rel, max_bytes, |path| Error::TooLarge {
+        path: path.to_path_buf(),
+        max_bytes,
+    })
+}
+
+/// Puts a plain file into the mod at the game path `rel` it replaces. The first file it
+/// overwrites there is kept in the backups.
+pub fn replace_file(m: &StoreMod, rel: &str, bytes: Vec<u8>, backups: &Backups) -> Result<()> {
+    if !link::is_safe_rel(rel) {
+        return Err(link::unsafe_path(&m.path, rel));
+    }
+    let files = m.list_files()?;
+    let export = format!("{rel}.import");
+    if files.iter().any(|f| f.eq_ignore_ascii_case(&export)) {
+        return Err(Error::UserFile(text::replacement_has_export(rel)));
+    }
+    if let Some(there) = files.iter().find(|f| f.eq_ignore_ascii_case(rel)) {
+        let original = backups.path_for(&m.manifest.id, rel, "orig")?;
+        if !original.exists() {
+            backups.write_backup(&m.manifest.id, rel, "orig", &read_media(m, there)?)?;
+        }
+    }
+    let mut changes = Changes::default();
+    changes.put.insert(rel.into(), bytes);
+    apply(m, &changes, rel)
 }
 
 /// The item file's bytes as they are in the mod now.
@@ -496,7 +1045,7 @@ fn size_in_mod(m: &StoreMod, rel: &str) -> Result<u64> {
 pub fn sound_bytes(
     m: &StoreMod,
     sound: &str,
-    pending: &PendingSounds,
+    pending: &PendingFiles,
     game_dir: Option<&Path>,
     max_megabytes: Option<u64>,
 ) -> Result<Option<Vec<u8>>> {
@@ -532,11 +1081,18 @@ pub fn sound_bytes(
     if !games.is_file() {
         return Ok(None);
     }
-    fs::read(&games).map(Some).map_err(Error::io(games))
+    let max = replacement::MAX_FILE_BYTES;
+    bounded::read_file(&games, max).map(Some).map_err(|e| {
+        if !bounded::is_too_large(&e) {
+            return Error::io(games.clone())(e);
+        }
+        let size = fs::metadata(&games).map_or(max.saturating_add(1), |m| m.len());
+        Error::UserFile(sound::too_big_message(size, Some(max / (1024 * 1024))))
+    })
 }
 
 /// The `.glb` an item's "model" names: the mod's own, else the game's copy in the modding kit.
-/// `None` when neither has it, as with a mod that ships only Godot's imported model.
+/// A mod that ships only Godot's imported copy of its own gives that. `None` when there is none.
 pub fn model_source(m: &StoreMod, model: &str, game_dir: Option<&Path>) -> Result<Option<Source>> {
     let Some(rel) = mod_path(model) else {
         return Ok(None);
@@ -555,39 +1111,90 @@ pub fn model_source(m: &StoreMod, model: &str, game_dir: Option<&Path>) -> Resul
                 entry: rel.to_owned(),
             }),
     };
+    let own = match own {
+        Some(source) => Some(source),
+        None => imported_source(m, rel)?,
+    };
     Ok(own.or_else(|| {
         let games = game::modding_kit_files(game_dir?).join(rel);
         games.is_file().then_some(Source::File(games))
     }))
 }
 
-/// Where the editor puts the sounds it adds. Everything under it is the editor's to remove.
-fn sounds_folder(mod_id: &str) -> String {
-    format!("assets/mods/{mod_id}/editor_sounds/")
+/// The mod's `.import` file for a model says where Godot put it.
+fn imported_source(m: &StoreMod, rel: &str) -> Result<Option<Source>> {
+    let import = format!("{rel}.import");
+    let file = match m.kind {
+        ModKind::Folder => link::confined_rel(&m.path, &import)
+            .ok()
+            .filter(|p| p.is_file()),
+        ModKind::Zip => m.list_files()?.contains(&import).then(|| m.path.clone()),
+    };
+    Ok(file.map(|file| Source::Imported {
+        file,
+        root: m.path.clone(),
+        model: rel.to_owned(),
+    }))
 }
 
-/// The path in the mod for a picked sound: its own name, numbered if a different file has it.
-/// `pending` holds the sounds picked for this item and not yet saved.
-pub fn sound_path(
+/// The folders for what the editor adds. Everything under them is the editor's to remove.
+const SOUNDS_FOLDER: &str = "editor_sounds";
+const MODELS_FOLDER: &str = "editor_models";
+
+fn editor_folder(mod_id: &str, folder: &str) -> String {
+    format!("assets/mods/{mod_id}/{folder}/")
+}
+
+/// The path in the mod for a picked file: its own name, numbered if a different file has it.
+/// `pending` holds the files picked for this item and not yet saved.
+fn picked_path(
     m: &StoreMod,
-    pending: &PendingSounds,
+    pending: &PendingFiles,
+    folder: &str,
     name: &str,
     bytes: &[u8],
 ) -> Result<String> {
-    let folder = sounds_folder(&m.manifest.id);
+    let folder = editor_folder(&m.manifest.id, folder);
     let in_mod: BTreeSet<String> = m.list_files()?.into_iter().collect();
     let mut n = 1;
     loop {
         let rel = format!("{folder}{}", sound::safe_name(name, n));
         let free = match pending.get(&rel) {
             Some(other) => other.as_slice() == bytes,
-            None => !in_mod.contains(&rel) || read(m, &rel)? == bytes,
+            None => {
+                !in_mod.contains(&rel)
+                    || size_in_mod(m, &rel)? == bytes.len() as u64
+                        && read_bounded(m, &rel, bytes.len() as u64, |path| Error::TooLarge {
+                            path: path.to_path_buf(),
+                            max_bytes: bytes.len() as u64,
+                        })? == bytes
+            }
         };
         if free {
             return Ok(rel);
         }
         n += 1;
     }
+}
+
+pub fn sound_path(
+    m: &StoreMod,
+    pending: &PendingFiles,
+    name: &str,
+    bytes: &[u8],
+) -> Result<String> {
+    picked_path(m, pending, SOUNDS_FOLDER, name, bytes)
+}
+
+/// Where a scene made from the picked file `name` goes.
+pub fn model_path(
+    m: &StoreMod,
+    pending: &PendingFiles,
+    name: &str,
+    bytes: &[u8],
+) -> Result<String> {
+    let stem = name.rsplit_once('.').map_or(name, |(stem, _)| stem);
+    picked_path(m, pending, MODELS_FOLDER, &format!("{stem}.tscn"), bytes)
 }
 
 /// Files to put into a mod and to take out of it.
@@ -597,30 +1204,37 @@ struct Changes {
     remove: BTreeSet<String>,
 }
 
-/// The sounds an item file names in its mod. `None` when it can't be read.
-fn named_sounds(bytes: &[u8]) -> Option<Vec<String>> {
+/// Every `res://` file an item file names in its mod, under whatever key, so that one named by
+/// hand is not removed either. `None` when it can't be read.
+fn named_files(bytes: &[u8]) -> Option<Vec<String>> {
+    fn collect(value: &Value, out: &mut Vec<String>) {
+        match value {
+            Value::String(name) => out.extend(mod_path(name).map(str::to_owned)),
+            Value::Array(list) => list.iter().for_each(|value| collect(value, out)),
+            Value::Object(map) => map.values().for_each(|value| collect(value, out)),
+            _ => {}
+        }
+    }
     let doc = Document::parse(bytes).ok()?;
-    Some(
-        ["fire", "reload"]
-            .into_iter()
-            .filter_map(|key| doc.sound(key)?.strip_prefix("res://"))
-            .filter(|rel| link::is_safe_rel(rel))
-            .map(str::to_owned)
-            .collect(),
-    )
+    let mut out = Vec::new();
+    doc.values
+        .values()
+        .for_each(|value| collect(value, &mut out));
+    Some(out)
 }
 
-/// What saving `new` as `item` does to the mod: the item file, the sounds it now names, and the
-/// removal of sounds the editor added that no item names any more. `originals` are the item files
-/// a restore can bring back, so their sounds stay too.
+/// What saving `new` as `item` does to the mod: the item file, the files it now names, and the
+/// removal of files the editor added that no item names any more. `originals` are the item files
+/// a restore can bring back, so their files stay too.
 fn changes(
     m: &StoreMod,
     item: &ItemRef,
     new: &[u8],
-    sounds: &PendingSounds,
+    files: &PendingFiles,
     originals: &[Vec<u8>],
 ) -> Result<Changes> {
-    let folder = sounds_folder(&m.manifest.id);
+    let folders =
+        [SOUNDS_FOLDER, MODELS_FOLDER].map(|folder| editor_folder(&m.manifest.id, folder));
     let mut named = BTreeSet::new();
     // An item file that can't be read might name any of them, so then none is removed.
     let mut all_read = true;
@@ -630,15 +1244,15 @@ fn changes(
         } else {
             read(m, &other.rel)?
         };
-        match named_sounds(&bytes) {
-            Some(sounds) => named.extend(sounds),
+        match named_files(&bytes) {
+            Some(files) => named.extend(files),
             None => all_read = false,
         }
     }
-    named.extend(originals.iter().filter_map(|o| named_sounds(o)).flatten());
+    named.extend(originals.iter().filter_map(|o| named_files(o)).flatten());
     let mut changes = Changes::default();
     changes.put.insert(item.rel.clone(), new.to_vec());
-    for (rel, bytes) in sounds {
+    for (rel, bytes) in files {
         if named.contains(rel) && link::is_safe_rel(rel) {
             changes.put.insert(rel.clone(), bytes.as_ref().clone());
         }
@@ -647,7 +1261,7 @@ fn changes(
         changes.remove = m
             .list_files()?
             .into_iter()
-            .filter(|f| f.starts_with(&folder) && !named.contains(f))
+            .filter(|f| folders.iter().any(|d| f.starts_with(d)) && !named.contains(f))
             .collect();
     }
     Ok(changes)
@@ -814,8 +1428,9 @@ impl Backups {
         let Ok(saved) = self.path(item, "saved") else {
             return Backup::Untouched;
         };
-        let original = fs::read(original);
-        let saved = fs::read(saved);
+        // An import brings backups from outside, so one may be of any size.
+        let original = bounded::read_file(&original, MAX_ITEM_BYTES);
+        let saved = bounded::read_file(&saved, MAX_ITEM_BYTES);
         match (original, saved) {
             (Ok(original), Ok(saved)) if current == saved && current != original => {
                 Backup::Edited { original }
@@ -840,7 +1455,7 @@ impl Backups {
         item: &ItemRef,
         opened: &[u8],
         new: &[u8],
-        sounds: &PendingSounds,
+        sounds: &PendingFiles,
     ) -> Result<()> {
         if read(m, &item.rel)? != opened {
             return Err(Error::ChangedOnDisk {
@@ -854,7 +1469,7 @@ impl Backups {
         let originals: Vec<Vec<u8>> = items(m)?
             .iter()
             .filter_map(|i| self.path(i, "orig").ok())
-            .filter_map(|p| fs::read(p).ok())
+            .filter_map(|p| bounded::read_file(&p, MAX_ITEM_BYTES).ok())
             .collect();
         apply(m, &changes(m, item, new, sounds, &originals)?, &item.rel)?;
         self.keep(item, "saved", new)
@@ -875,17 +1490,30 @@ impl Backups {
         Ok(())
     }
 
-    /// Writes the mod's author into its mod.json, keeping the first one found beside the other
+    /// Writes the edit into the mod's mod.json, keeping the first one found beside the other
     /// backups. Leaves the file alone when it already says that.
-    pub fn set_author(&self, m: &StoreMod, author: &str) -> Result<()> {
+    pub fn set_manifest(&self, m: &StoreMod, edit: &ManifestEdit) -> Result<()> {
         let rel = game::MANIFEST_FILE;
         let old = read(m, rel)?;
         let mut doc = Document::parse(&old)
             .map_err(|e| Error::Manifest(format!("{}: {e}", m.path.display())))?;
-        if doc.text("author") == author {
+        let mut changed = false;
+        if let Some(author) = edit.author.as_deref().map(str::trim)
+            && doc.text("author") != author
+        {
+            doc.set_text("author", author);
+            changed = true;
+        }
+        if let Some(requires) = &edit.requires
+            && ModManifest::parse(&old)?.requires != *requires
+        {
+            let listed = (!requires.is_empty()).then(|| requires.clone().into());
+            doc.set(&["requires"], listed);
+            changed = true;
+        }
+        if !changed {
             return Ok(());
         }
-        doc.set_text("author", author);
         let original = self.path_for(&m.manifest.id, rel, "orig")?;
         if !original.exists() {
             self.write_backup(&m.manifest.id, rel, "orig", &old)?;

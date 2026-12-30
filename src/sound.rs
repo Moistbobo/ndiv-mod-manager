@@ -3,9 +3,10 @@
 //! broken one is refused here and not silently in the game.
 
 use crate::bounded;
+use crate::guarded::guarded;
 use crate::text;
 use std::fs;
-use std::io::{Cursor, Read};
+use std::io::Cursor;
 use std::path::Path;
 
 use symphonia::core::codecs::audio::AudioDecoderOptions;
@@ -119,28 +120,38 @@ pub fn read(name: &str, bytes: &[u8], max_megabytes: Option<u64>) -> Result<Pcm,
 /// `.ogg`, not Opus or FLAC). The first audio packet is decoded, so an empty or cut file fails.
 pub fn check_music(path: &Path, max_megabytes: u64) -> Result<(), String> {
     let size = fs::metadata(path).map_err(|e| e.to_string())?.len();
-    if size > max_megabytes * 1024 * 1024 {
-        return Err(text::sound_too_big(
-            size as f64 / (1024.0 * 1024.0),
-            max_megabytes,
-        ));
+    let limit = max_megabytes.saturating_mul(1024 * 1024);
+    let too_big = |size: u64| text::sound_too_big(size as f64 / (1024.0 * 1024.0), max_megabytes);
+    if size > limit {
+        return Err(too_big(size));
     }
     let name = path.file_name().map_or_else(Default::default, |n| {
         n.to_string_lossy().to_ascii_lowercase()
     });
     let extension = name.rsplit_once('.').map_or("", |(_, e)| e);
-    let mut head = Vec::new();
-    fs::File::open(path)
-        .and_then(|f| f.take(12).read_to_end(&mut head))
-        .map_err(|e| e.to_string())?;
-    let Some(ok) = signature_ok(extension, &head) else {
+    let bytes = bounded::read_file(path, limit).map_err(|e| {
+        if bounded::is_too_large(&e) {
+            too_big(limit.saturating_add(1))
+        } else {
+            e.to_string()
+        }
+    })?;
+    let Some(ok) = signature_ok(extension, &bytes) else {
         return Err(text::not_sound_type().into());
     };
     if !ok {
         return Err(text::wrong_contents(extension));
     }
-    let file = fs::File::open(path).map_err(|e| e.to_string())?;
-    let stream = MediaSourceStream::new(Box::new(file), Default::default());
+    if wav_fmt_overflows(&bytes) {
+        return Err(text::damaged_audio().into());
+    }
+    // A damaged file can trip an assertion inside the decoder.
+    guarded(|| decode_first_packet(extension, bytes))
+        .unwrap_or_else(|| Err(text::damaged_audio().into()))
+}
+
+fn decode_first_packet(extension: &str, bytes: Vec<u8>) -> Result<(), String> {
+    let stream = MediaSourceStream::new(Box::new(Cursor::new(bytes)), Default::default());
     let mut hint = Hint::new();
     hint.with_extension(extension);
     let mut format = symphonia::default::get_probe()
@@ -178,14 +189,14 @@ pub fn check_music(path: &Path, max_megabytes: u64) -> Result<(), String> {
 
 fn decode(extension: &str, bytes: &[u8], max_pcm_bytes: u64) -> Result<Pcm, String> {
     // A damaged file can trip an assertion inside the decoder.
-    std::panic::catch_unwind(|| decode_bytes(extension, bytes, max_pcm_bytes))
-        .unwrap_or_else(|_| Err(text::damaged_audio().into()))
+    guarded(|| decode_bytes(extension, bytes, max_pcm_bytes))
+        .unwrap_or_else(|| Err(text::damaged_audio().into()))
 }
 
 /// Whether any WAV `fmt ` chunk in the bytes has a channel count whose block alignment overflows
 /// the 16-bit field the decoder computes it in. The probe scans for RIFF anchors anywhere in the
 /// input, so this checks every anchor, not only the start of the file.
-fn wav_fmt_overflows(bytes: &[u8]) -> bool {
+pub(crate) fn wav_fmt_overflows(bytes: &[u8]) -> bool {
     for start in 0..bytes.len().saturating_sub(12) {
         let head = &bytes[start..start + 12];
         if &head[..4] != b"RIFF" || &head[8..] != b"WAVE" {
@@ -400,6 +411,21 @@ mod tests {
             255, 255, 83, 0, 0, 0, 0, 0, 0, 2, 126, 16, 0, 100, 97, 116, 97, 64, 0, 69,
         ];
         assert!(check("fuzz.wav", &two_fmt, None).is_err());
+    }
+
+    #[test]
+    fn a_dropped_wav_with_too_many_channels_is_refused_without_a_panic() {
+        let t = tempfile::tempdir().unwrap();
+        for channels in [32777_u16, u16::MAX] {
+            let mut bytes = wav(4);
+            bytes[22..24].copy_from_slice(&channels.to_le_bytes());
+            let path = t.path().join("loud.wav");
+            fs::write(&path, bytes).unwrap();
+            assert_eq!(
+                check_music(&path, 100),
+                Err(text::damaged_audio().to_owned())
+            );
+        }
     }
 
     #[test]

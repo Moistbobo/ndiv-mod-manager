@@ -8,6 +8,7 @@ use ndiv_mod_manager::text;
 
 use super::Action;
 use super::theme::Palette;
+use super::widgets;
 use crate::App;
 
 /// The room kept between the popup's contents and the sides of the window.
@@ -68,7 +69,7 @@ pub fn dialog(app: &App, root: &egui::Ui, actions: &mut Vec<Action>) {
             ui.horizontal(|ui| {
                 ui.label(RichText::new(text::conflicts_header()).size(17.0).strong());
                 ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                    if ui.button("✕").on_hover_text(text::close()).clicked() {
+                    if widgets::cross_button(ui, 24.0, text::close()).clicked() {
                         actions.push(Action::CloseConflicts);
                     }
                 });
@@ -166,7 +167,8 @@ fn sides<'a>(
                         Layout::left_to_right(Align::Center),
                         |ui| {
                             ui.set_min_width(230.0);
-                            ui.add(egui::Label::new(name).truncate()).on_hover_text(id);
+                            ui.add(egui::Label::new(&*name).truncate())
+                                .on_hover_text(id);
                         },
                     );
                     let mut value = RichText::new(value).monospace();

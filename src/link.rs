@@ -55,9 +55,35 @@ pub fn same_volume(a: &Path, b: &Path) -> bool {
     }
 }
 
+/// The `junction` crate writes and deletes a junction through a handle that shares nothing, so it
+/// is refused while anything else, such as a listing on another thread, has the folder open. That
+/// lasts a moment, so wait it out.
+#[cfg(windows)]
+fn while_shared(mut op: impl FnMut() -> std::io::Result<()>) -> std::io::Result<()> {
+    use windows_sys::Win32::Foundation::ERROR_SHARING_VIOLATION;
+    let mut tries = 0;
+    loop {
+        let result = op();
+        let busy =
+            matches!(&result, Err(e) if e.raw_os_error() == Some(ERROR_SHARING_VIOLATION as i32));
+        if !busy || tries == 100 {
+            return result;
+        }
+        tries += 1;
+        std::thread::sleep(std::time::Duration::from_millis(2));
+    }
+}
+
 #[cfg(windows)]
 fn junction_create(src: &Path, dst: &Path) -> std::io::Result<()> {
-    junction::create(src, dst)
+    while_shared(|| {
+        junction::create(src, dst).inspect_err(|e| {
+            // The crate makes the folder first. One that was there already is not ours.
+            if e.kind() != std::io::ErrorKind::AlreadyExists {
+                let _ = fs::remove_dir(dst);
+            }
+        })
+    })
 }
 
 #[cfg(not(windows))]
@@ -68,13 +94,51 @@ fn junction_create(_: &Path, _: &Path) -> std::io::Result<()> {
     ))
 }
 
+/// The `junction` crate reads a junction through a handle that shares nothing, so whatever else
+/// reads it at that moment is refused and takes it for a junction that is not ours. The readers
+/// here ask for no access, which takes no part in sharing.
 #[cfg(windows)]
-fn junction_target(path: &Path) -> std::io::Result<std::path::PathBuf> {
-    junction::get_target(path)
+pub(crate) fn junction_target(path: &Path) -> std::io::Result<std::path::PathBuf> {
+    if !is_mount_point(path)? {
+        return Err(std::io::Error::other("not a junction"));
+    }
+    fs::read_link(path)
+}
+
+/// Whether `path` itself is a junction, as opposed to a symlink or anything else.
+#[cfg(windows)]
+fn is_mount_point(path: &Path) -> std::io::Result<bool> {
+    use std::os::windows::fs::OpenOptionsExt;
+    use std::os::windows::io::AsRawHandle;
+    use windows_sys::Win32::Storage::FileSystem::{
+        FILE_ATTRIBUTE_REPARSE_POINT, FILE_ATTRIBUTE_TAG_INFO, FILE_FLAG_BACKUP_SEMANTICS,
+        FILE_FLAG_OPEN_REPARSE_POINT, FileAttributeTagInfo, GetFileInformationByHandleEx,
+    };
+    use windows_sys::Win32::System::SystemServices::IO_REPARSE_TAG_MOUNT_POINT;
+
+    let file = fs::OpenOptions::new()
+        .access_mode(0)
+        .custom_flags(FILE_FLAG_BACKUP_SEMANTICS | FILE_FLAG_OPEN_REPARSE_POINT)
+        .open(path)?;
+    let mut info = FILE_ATTRIBUTE_TAG_INFO::default();
+    // SAFETY: the handle is open, and `info` is the struct this class fills, of the size given.
+    let read = unsafe {
+        GetFileInformationByHandleEx(
+            file.as_raw_handle(),
+            FileAttributeTagInfo,
+            (&raw mut info).cast(),
+            size_of_val(&info) as u32,
+        )
+    };
+    if read == 0 {
+        return Err(std::io::Error::last_os_error());
+    }
+    Ok(info.FileAttributes & FILE_ATTRIBUTE_REPARSE_POINT != 0
+        && info.ReparseTag == IO_REPARSE_TAG_MOUNT_POINT)
 }
 
 #[cfg(not(windows))]
-fn junction_target(_: &Path) -> std::io::Result<std::path::PathBuf> {
+pub(crate) fn junction_target(_: &Path) -> std::io::Result<std::path::PathBuf> {
     Err(std::io::Error::new(
         std::io::ErrorKind::Unsupported,
         "junctions are only supported on Windows",
@@ -83,7 +147,7 @@ fn junction_target(_: &Path) -> std::io::Result<std::path::PathBuf> {
 
 #[cfg(windows)]
 fn junction_delete(path: &Path) -> std::io::Result<()> {
-    junction::delete(path)
+    while_shared(|| junction::delete(path))
 }
 
 #[cfg(not(windows))]
@@ -96,7 +160,8 @@ fn junction_delete(_: &Path) -> std::io::Result<()> {
 
 #[cfg(windows)]
 pub(crate) fn junction_exists(path: &Path) -> bool {
-    junction::exists(path).unwrap_or(false)
+    // False for a junction whose target is gone.
+    path.exists() && is_mount_point(path).unwrap_or(false)
 }
 
 #[cfg(not(windows))]
@@ -414,6 +479,7 @@ pub fn remove(kind: LinkKind, recorded: &Identity, dst: &Path) -> Result<()> {
                 return Err(not_ours());
             }
             if meta.is_dir() {
+                check_deletable(dst)?;
                 fs::remove_dir_all(dst).map_err(Error::io(dst))
             } else if meta.is_file() {
                 fs::remove_file(dst).map_err(Error::io(dst))
@@ -423,6 +489,36 @@ pub fn remove(kind: LinkKind, recorded: &Identity, dst: &Path) -> Result<()> {
         }
     }
 }
+/// Fails while anything in the tree is held in a way that would stop its removal, because a folder
+/// copy that is only half removed no longer matches its record.
+#[cfg(windows)]
+fn check_deletable(path: &Path) -> Result<()> {
+    use std::os::windows::fs::OpenOptionsExt;
+    const DELETE: u32 = 0x0001_0000;
+    const BACKUP_SEMANTICS: u32 = 0x0200_0000;
+    const OPEN_REPARSE_POINT: u32 = 0x0020_0000;
+    fs::OpenOptions::new()
+        .access_mode(DELETE)
+        .custom_flags(BACKUP_SEMANTICS | OPEN_REPARSE_POINT)
+        .open(path)
+        .map_err(Error::io(path))?;
+    if fs::symlink_metadata(path)
+        .map_err(Error::io(path))?
+        .is_dir()
+        && !is_reparse_or_symlink(path)
+    {
+        for entry in fs::read_dir(path).map_err(Error::io(path))? {
+            check_deletable(&entry.map_err(Error::io(path))?.path())?;
+        }
+    }
+    Ok(())
+}
+
+#[cfg(not(windows))]
+fn check_deletable(_: &Path) -> Result<()> {
+    Ok(())
+}
+
 /// Deletes a file or a folder tree for good. A junction is only unlinked, at the top or anywhere
 /// inside: what it points to is never touched.
 pub(crate) fn delete_path(path: &Path) -> Result<()> {
@@ -531,6 +627,46 @@ fn hash_tree(path: &Path, rel: &str, hasher: &mut Sha256) -> std::io::Result<u64
 mod tests {
     use super::*;
     use std::path::PathBuf;
+
+    /// A target too long for a junction fails after the folder for it has been made.
+    #[cfg(windows)]
+    #[test]
+    fn a_junction_that_cannot_be_made_leaves_no_folder_behind() {
+        let tmp = tempfile::tempdir().unwrap();
+        let dst = tmp.path().join("linked");
+        let target = PathBuf::from(format!(r"C:\{}", r"a\".repeat(9000)));
+
+        assert!(junction_create(&target, &dst).is_err());
+        assert!(!dst.exists());
+    }
+
+    /// The delete is refused for as long as something else has the junction open.
+    #[cfg(windows)]
+    #[test]
+    fn a_junction_that_is_being_read_is_removed_once_it_is_let_go() {
+        use std::os::windows::fs::OpenOptionsExt;
+        use windows_sys::Win32::Storage::FileSystem::{
+            FILE_FLAG_BACKUP_SEMANTICS, FILE_FLAG_OPEN_REPARSE_POINT,
+        };
+
+        let tmp = tempfile::tempdir().unwrap();
+        let src = tmp.path().join("src");
+        let dst = tmp.path().join("linked");
+        fs::create_dir(&src).unwrap();
+        junction_create(&src, &dst).unwrap();
+        let reader = fs::OpenOptions::new()
+            .read(true)
+            .custom_flags(FILE_FLAG_BACKUP_SEMANTICS | FILE_FLAG_OPEN_REPARSE_POINT)
+            .open(&dst)
+            .unwrap();
+        let release = std::thread::spawn(move || {
+            std::thread::sleep(std::time::Duration::from_millis(20));
+            drop(reader);
+        });
+
+        junction_delete(&dst).unwrap();
+        release.join().unwrap();
+    }
 
     fn store_dir(root: &Path) -> PathBuf {
         let s = root.join("store/m1");

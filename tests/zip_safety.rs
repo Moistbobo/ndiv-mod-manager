@@ -3,8 +3,8 @@ use std::fs;
 use std::io::Write;
 use std::path::{Path, PathBuf};
 
-use ndiv_mod_manager::equipment::{self, Backup, Backups, Document, ItemRef, Kind, PendingSounds};
-use ndiv_mod_manager::manifest::ModManifest;
+use ndiv_mod_manager::equipment::{self, Backup, Backups, Document, ItemRef, Kind, PendingFiles};
+use ndiv_mod_manager::manifest::{ManifestEdit, ModManifest};
 use ndiv_mod_manager::model::{self, Source};
 use ndiv_mod_manager::store::{ModKind, Store, StoreMod, read_manifest};
 
@@ -104,6 +104,13 @@ fn escaped_files(root: &Path) -> Vec<PathBuf> {
         .collect()
 }
 
+fn authored(author: &str) -> ManifestEdit {
+    ManifestEdit {
+        author: Some(author.into()),
+        ..Default::default()
+    }
+}
+
 #[test]
 fn lists_ignore_hostile_names_and_symlinks() {
     let tmp = tempfile::tempdir().unwrap();
@@ -150,7 +157,7 @@ fn hostile_paths_are_not_read() {
     }
 
     let m = scan_mod(&store, "evil");
-    let pending = PendingSounds::new();
+    let pending = PendingFiles::new();
     for bad in [
         "res://../escape.glb",
         "res:///abs/path/escape.txt",
@@ -187,9 +194,9 @@ fn editing_a_hostile_zip_writes_nothing_outside() {
     doc.set_text("name", "Edited");
     let edited = doc.to_bytes();
     backups
-        .save(&m, &item, &opened, &edited, &PendingSounds::new())
+        .save(&m, &item, &opened, &edited, &PendingFiles::new())
         .unwrap();
-    backups.set_author(&m, "Someone").unwrap();
+    backups.set_manifest(&m, &authored("Someone")).unwrap();
     assert_eq!(equipment::read(&m, &item.rel).unwrap(), edited);
 
     let backups_root = tmp.path().join("backups").join("evil");
@@ -244,7 +251,7 @@ fn backup_rejects_unsafe_item_rel() {
                 &item,
                 opened,
                 br#"{"name":"Edited"}"#,
-                &PendingSounds::new()
+                &PendingFiles::new()
             )
             .is_err()
     );

@@ -1,7 +1,7 @@
 //! config.json and the shared load/save path for every versioned JSON file.
 //! Everything lives next to the exe so the whole setup moves as one folder.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::path::{Path, PathBuf};
 
@@ -11,6 +11,7 @@ use serde_json::Value;
 
 use crate::bounded;
 use crate::error::{Error, Result};
+use crate::override_cfg::OffLines;
 use crate::text::Lang;
 
 /// The largest config-family JSON file the manager reads.
@@ -103,9 +104,15 @@ pub struct Config {
     /// The ticked mods from before there were profiles. Read once, to make the first profile.
     #[serde(skip_serializing_if = "BTreeSet::is_empty")]
     pub enabled: BTreeSet<String>,
-    /// Game folder whose external-install notice the player dismissed with "OK!!!!". The notice
-    /// stays hidden for that folder and is evaluated fresh in a different one.
-    pub external_install_acknowledged_for: Option<PathBuf>,
+    /// The version the player chose, by mod id. A mod that is not here uses its highest version.
+    /// Added like `mods_source`: a file without it loads as empty.
+    pub mod_versions: BTreeMap<String, String>,
+    /// The version of each script mod the player chose, by id. Works like `mod_versions`.
+    pub script_versions: BTreeMap<String, String>,
+    /// Hash of each `override.cfg` entry's scripts as last allowed, by game folder, then entry name.
+    pub script_hashes: BTreeMap<PathBuf, BTreeMap<String, String>>,
+    /// The `override.cfg` lines that are switched off, by game folder. See `override_cfg`.
+    pub scripts_off: BTreeMap<PathBuf, OffLines>,
     /// Window theme. Added like `mods_source`: a file without it loads as `System`.
     pub theme: ThemeChoice,
     /// The mod editor shows and takes fire rates in rounds a minute, not a second.
@@ -114,6 +121,19 @@ pub struct Config {
     pub mod_editor: bool,
     /// What the window is written in.
     pub language: LanguageChoice,
+    /// The answer to whether crash reports and usage statistics are shared. `None`: not asked yet.
+    pub telemetry: Option<Sharing>,
+}
+
+/// Off has no id, so that turning it off forgets the old one.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Sharing {
+    Off,
+    /// A random id, which stands for this copy of the manager and nothing else.
+    On {
+        id: String,
+    },
 }
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -180,11 +200,15 @@ impl Default for Config {
             pilots_source: None,
             user_dropbox_source: None,
             enabled: BTreeSet::new(),
-            external_install_acknowledged_for: None,
+            mod_versions: BTreeMap::new(),
+            script_versions: BTreeMap::new(),
+            script_hashes: BTreeMap::new(),
+            scripts_off: BTreeMap::new(),
             theme: ThemeChoice::System,
             rpm: false,
             mod_editor: false,
             language: LanguageChoice::System,
+            telemetry: None,
         }
     }
 }
@@ -229,16 +253,24 @@ impl Config {
     }
 }
 
+/// Beside the journals. `custom_pilots` is also a folder of the game, so only one that this file
+/// names is known to be the manager's.
+pub(crate) const PILOTS_MADE: &str = "pilots_made.txt";
+
 /// Where everything lives, all beside the exe.
 #[derive(Debug, Clone)]
 pub struct AppPaths {
     pub config: PathBuf,
     pub profiles: PathBuf,
     pub added: PathBuf,
+    pub folders: PathBuf,
+    pub pilot_folders: PathBuf,
     pub journal: PathBuf,
     pub store: PathBuf,
     pub pilots: PathBuf,
     pub pilot_journal: PathBuf,
+    /// Names the pilots folder the manager made itself. See `PILOTS_MADE`.
+    pub pilots_made: PathBuf,
     /// The User Dropbox folder: translations and music.
     pub user_dropbox: PathBuf,
     /// The journal for links in the game's `user-dropbox/`. The file name is the one translations
@@ -246,6 +278,12 @@ pub struct AppPaths {
     pub dropbox_journal: PathBuf,
     /// What the mod editor keeps to restore an item file.
     pub edit_backups: PathBuf,
+    /// The library of script mods. See `script_mod`.
+    pub script_mods: PathBuf,
+    /// The journal for the folders and files of script mods beside the game's executable.
+    pub script_journal: PathBuf,
+    /// What the manager put in `override.cfg`. See `script_mod::live::Blocks`.
+    pub script_blocks: PathBuf,
     pub log: PathBuf,
 }
 
@@ -255,12 +293,18 @@ impl AppPaths {
             config: dir.join("config.json"),
             profiles: dir.join("profiles.json"),
             added: dir.join("added.json"),
+            folders: dir.join("folders.json"),
+            pilot_folders: dir.join("pilot_folders.json"),
             journal: dir.join("deployed.json"),
             store: dir.join("store"),
             pilots: dir.join("custom_pilots"),
             pilot_journal: dir.join("deployed_pilots.json"),
+            pilots_made: dir.join(PILOTS_MADE),
             user_dropbox: dir.join("user_dropbox"),
             dropbox_journal: dir.join("deployed_localizations.json"),
+            script_mods: dir.join("script_mods"),
+            script_journal: dir.join("deployed_scripts.json"),
+            script_blocks: dir.join("script_blocks.json"),
             log: dir.join("ndiv_mod_manager.log"),
             edit_backups: dir.join("edit_backups"),
         }
@@ -358,20 +402,21 @@ mod tests {
     }
 
     #[test]
-    fn acknowledged_external_install_notice_roundtrips() {
+    fn script_hashes_load_over_the_old_notice_key_and_roundtrip() {
         let t = tempfile::tempdir().unwrap();
         let p = t.path().join("config.json");
-        fs::write(&p, r#"{"version": 1, "enabled": []}"#).unwrap();
+        fs::write(
+            &p,
+            r#"{"version": 2, "external_install_acknowledged_for": "D:/Games/ndiv"}"#,
+        )
+        .unwrap();
         let mut c = load::<Config>(&p).unwrap();
-        assert_eq!(c.external_install_acknowledged_for, None);
-        c.external_install_acknowledged_for = Some(PathBuf::from(r"D:\Games\ndiv"));
+        assert!(c.script_hashes.is_empty());
+        let hashes = BTreeMap::from([("Name".to_owned(), "abc".to_owned())]);
+        c.script_hashes
+            .insert(PathBuf::from(r"D:\Games\ndiv"), hashes);
         save(&p, &c).unwrap();
-        assert_eq!(
-            load::<Config>(&p)
-                .unwrap()
-                .external_install_acknowledged_for,
-            Some(PathBuf::from(r"D:\Games\ndiv"))
-        );
+        assert_eq!(load::<Config>(&p).unwrap().script_hashes, c.script_hashes);
     }
 
     #[test]

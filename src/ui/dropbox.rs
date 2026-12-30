@@ -1,5 +1,5 @@
-//! The User files page: the User Dropbox's translations and music side by side, each ticked in or
-//! out of the game's `user-dropbox` folder.
+//! The User files page: the User Dropbox's translations or decals on the left and its music on the
+//! right, each file ticked in or out of the game.
 
 use std::collections::BTreeMap;
 
@@ -9,10 +9,11 @@ use ndiv_mod_manager::game::{self, MusicPlace};
 use ndiv_mod_manager::text;
 
 use super::theme::Palette;
-use super::widgets::{caps_label, paint_badge, paint_check, section_header};
+use super::widgets::{caps_label, cell, filter_box, paint_badge, paint_check, section_header};
 use super::{
-    Action, MenuChoice, Selection, Shown, column_titles, help_lines, keyed_row, paint_added,
-    paint_selected, place_name, row_menu, selection_bar, shown_switch, tick_box,
+    Action, MenuChoice, Selection, Shown, column_titles, delete_pressed, help_lines, keyed_row,
+    list_keys, paint_added, paint_selected, place_name, row_menu, selection_bar, shown_switch,
+    tick_box,
 };
 use crate::{App, Tab};
 
@@ -31,10 +32,10 @@ impl Columns {
         let badge_right = rect.right() - 10.0;
         let added = badge_right - 178.0;
         let detail_right = added - 14.0;
-        // Music shows "WAV · 35.6 MB"; language codes are shorter.
+        // Music and decals show "WAV · 35.6 MB"; language codes are shorter.
         let detail_width = match kind {
             FileKind::Translation => 64.0,
-            FileKind::Music => 108.0,
+            FileKind::Music | FileKind::Decal => 108.0,
         };
         Self {
             check: rect.left() + 16.0,
@@ -58,6 +59,10 @@ struct Panel<'a> {
     added: Option<&'a BTreeMap<String, u64>>,
     /// The game has a folder for each `MusicPlace`; `None` for translations.
     play_in: Option<bool>,
+    /// For the left half, which of its two lists is in front.
+    decals_in_front: Option<&'a mut bool>,
+    /// Whether this is the panel that keyboard shortcuts act on.
+    keys: bool,
 }
 
 pub fn page(app: &mut App, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
@@ -92,22 +97,45 @@ pub fn page(app: &mut App, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
         music_filter,
         music_shown,
         music_selection,
-        added,
+        decal_list,
+        decal_filter,
+        decal_shown,
+        decal_selection,
+        decals_in_front,
+        session,
+        music_keys,
         ..
     } = app;
-    let (translation_dates, music_dates) = match added.as_ref() {
-        Some(added) => (Some(&added.localizations), Some(&added.music)),
-        None => (None, None),
-    };
-    let mut translations = Panel {
-        kind: FileKind::Translation,
-        title: text::panel_translations(),
-        files: translation_list,
-        filter: translation_filter,
-        shown: translation_shown,
-        selection: translation_selection,
-        added: translation_dates,
-        play_in: None,
+    let takes_keys = list_keys(ui);
+    let added = session.added.as_ref();
+    let translation_dates = added.map(|a| &a.localizations);
+    let music_dates = added.map(|a| &a.music);
+    let mut left = if *decals_in_front {
+        Panel {
+            kind: FileKind::Decal,
+            title: text::panel_decals(),
+            files: decal_list,
+            filter: decal_filter,
+            shown: decal_shown,
+            selection: decal_selection,
+            added: added.map(|a| &a.decals),
+            play_in: None,
+            decals_in_front: Some(decals_in_front),
+            keys: takes_keys && !*music_keys,
+        }
+    } else {
+        Panel {
+            kind: FileKind::Translation,
+            title: text::panel_translations(),
+            files: translation_list,
+            filter: translation_filter,
+            shown: translation_shown,
+            selection: translation_selection,
+            added: translation_dates,
+            play_in: None,
+            decals_in_front: Some(decals_in_front),
+            keys: takes_keys && !*music_keys,
+        }
     };
     let mut music = Panel {
         kind: FileKind::Music,
@@ -118,25 +146,28 @@ pub fn page(app: &mut App, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
         selection: music_selection,
         added: music_dates,
         play_in: Some(has_folders),
+        decals_in_front: None,
+        keys: takes_keys && *music_keys,
     };
 
-    // Translations on the left, music on the right, split down the middle.
+    // Translations or decals on the left, music on the right, split down the middle.
     let width = ui.available_width();
     let height = ui.available_height();
     let half = ((width - 1.0) / 2.0).max(0.0);
     ui.horizontal_top(|ui| {
         ui.spacing_mut().item_spacing.x = 0.0;
-        ui.allocate_ui_with_layout(vec2(half, height), Layout::top_down(Align::Min), |ui| {
-            ui.set_min_height(height);
-            panel(ui, actions, running, &mut translations);
-        });
+        let first =
+            ui.allocate_ui_with_layout(vec2(half, height), Layout::top_down(Align::Min), |ui| {
+                ui.set_min_height(height);
+                panel(ui, actions, running, &mut left);
+            });
         let (rule, _) = ui.allocate_exact_size(vec2(1.0, height), Sense::hover());
         ui.painter().vline(
             rule.center().x,
             rule.y_range(),
             egui::Stroke::new(1.0, pal.line),
         );
-        ui.allocate_ui_with_layout(
+        let second = ui.allocate_ui_with_layout(
             vec2((width - 1.0 - half).max(0.0), height),
             Layout::top_down(Align::Min),
             |ui| {
@@ -144,6 +175,17 @@ pub fn page(app: &mut App, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
                 panel(ui, actions, running, &mut music);
             },
         );
+        // The keys go to the panel that was clicked last.
+        if takes_keys
+            && ui.input(|i| i.pointer.any_pressed())
+            && let Some(at) = ui.input(|i| i.pointer.interact_pos())
+        {
+            if first.response.rect.contains(at) {
+                *music_keys = false;
+            } else if second.response.rect.contains(at) {
+                *music_keys = true;
+            }
+        }
     });
 }
 
@@ -153,20 +195,29 @@ fn panel(ui: &mut egui::Ui, actions: &mut Vec<Action>, running: bool, p: &mut Pa
         .fill(pal.panel)
         .inner_margin(egui::Margin::symmetric(10, 6))
         .show(ui, |ui| {
+            // The page takes the gap away to set the two panels side by side.
+            ui.spacing_mut().item_spacing.x = 8.0;
             ui.horizontal(|ui| {
-                caps_label(ui, p.title);
+                match p.decals_in_front.as_deref_mut() {
+                    Some(front) => {
+                        for (decals, title) in [
+                            (false, text::panel_translations()),
+                            (true, text::panel_decals()),
+                        ] {
+                            ui.selectable_value(front, decals, RichText::new(title).size(11.0));
+                        }
+                    }
+                    None => caps_label(ui, p.title),
+                }
                 let on = p.files.iter().filter(|l| l.state != FileState::Off).count();
                 let count = format!("{on}/{}", p.files.len());
-                ui.add(
-                    egui::TextEdit::singleline(p.filter)
-                        .hint_text(text::hint_name())
-                        .desired_width(ui.available_width() - 48.0),
-                );
+                let width = ui.available_width() - 48.0;
+                filter_box(ui, p.filter, text::hint_name(), width, p.keys);
                 ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                     ui.label(RichText::new(count).monospace().color(pal.dim));
                 });
             });
-            shown_switch(ui, p.shown);
+            shown_switch(ui, p.shown, |_| {});
         });
 
     let filter = p.filter.trim().to_lowercase();
@@ -177,7 +228,11 @@ fn panel(ui: &mut egui::Ui, actions: &mut Vec<Action>, running: bool, p: &mut Pa
         .filter(|l| p.shown.admits(l.state != FileState::Off))
         .collect();
     let keys: Vec<String> = shown.iter().map(|l| l.key()).collect();
-    if let Some(on) = selection_bar(ui, p.selection, &keys, !running) {
+    let switch = selection_bar(ui, p.selection, &keys, &keys, !running, p.keys);
+    if p.keys && !p.selection.is_empty() && delete_pressed(ui) {
+        actions.push(Action::AskDelete(Tab::UserFiles, p.selection.keys()));
+    }
+    if let Some(on) = switch {
         let chosen = keys.iter().filter(|key| p.selection.contains(key));
         actions.push(Action::SetFiles(p.kind, chosen.cloned().collect(), on));
     }
@@ -185,7 +240,7 @@ fn panel(ui: &mut egui::Ui, actions: &mut Vec<Action>, running: bool, p: &mut Pa
         let cols = Columns::new(head, p.kind);
         let detail = match p.kind {
             FileKind::Translation => text::col_language(),
-            FileKind::Music => text::col_format(),
+            FileKind::Music | FileKind::Decal => text::col_format(),
         };
         vec![
             (cols.name, Align2::LEFT_CENTER, text::col_name()),
@@ -210,6 +265,7 @@ fn panel(ui: &mut egui::Ui, actions: &mut Vec<Action>, running: bool, p: &mut Pa
                     match p.kind {
                         FileKind::Translation => text::drop_translation(),
                         FileKind::Music => text::drop_music(),
+                        FileKind::Decal => text::drop_decal(),
                     },
                 );
             } else if shown.is_empty() {
@@ -218,12 +274,14 @@ fn panel(ui: &mut egui::Ui, actions: &mut Vec<Action>, running: bool, p: &mut Pa
                     match p.kind {
                         FileKind::Translation => text::no_translation_match(),
                         FileKind::Music => text::no_music_match(),
+                        FileKind::Decal => text::no_decal_match(),
                     },
                 );
             }
             let delete_many: fn(usize) -> String = match p.kind {
                 FileKind::Translation => text::delete_translations_menu,
                 FileKind::Music => text::delete_music_menu,
+                FileKind::Decal => text::delete_decals_menu,
             };
             // Headings only once a song has a folder; until then every song plays anywhere.
             let grouped = p.files.iter().any(|f| f.place != MusicPlace::Anywhere);
@@ -243,19 +301,16 @@ fn panel(ui: &mut egui::Ui, actions: &mut Vec<Action>, running: bool, p: &mut Pa
                 let y = rect.center().y;
                 let color = if on { pal.text } else { pal.dim };
                 paint_check(ui, egui::pos2(cols.check, y), on);
+                let (_, name_cut) = cell(
+                    ui,
+                    egui::pos2(cols.name, y),
+                    Align2::LEFT_CENTER,
+                    &file.name,
+                    FontId::proportional(13.0),
+                    color,
+                    cols.name_end - cols.name,
+                );
                 let painter = ui.painter();
-                painter
-                    .with_clip_rect(egui::Rect::from_x_y_ranges(
-                        rect.left()..=cols.name_end,
-                        rect.y_range(),
-                    ))
-                    .text(
-                        egui::pos2(cols.name, y),
-                        Align2::LEFT_CENTER,
-                        &file.name,
-                        FontId::proportional(13.0),
-                        color,
-                    );
                 painter.text(
                     egui::pos2(cols.detail_right, y),
                     Align2::RIGHT_CENTER,
@@ -288,11 +343,24 @@ fn panel(ui: &mut egui::Ui, actions: &mut Vec<Action>, running: bool, p: &mut Pa
                     let held = ui.input(|i| i.modifiers);
                     p.selection.click(key, &keys, held.shift, held.command);
                 }
+                let resp = if name_cut {
+                    resp.on_hover_text(&file.name)
+                } else {
+                    resp
+                };
                 let resp = resp | tick;
                 if resp.secondary_clicked() {
                     p.selection.context(key);
                 }
-                match row_menu(&resp, p.selection.len(), delete_many, None, None, p.play_in) {
+                match row_menu(
+                    &resp,
+                    p.selection.len(),
+                    delete_many,
+                    None,
+                    None,
+                    p.play_in,
+                    None,
+                ) {
                     Some(MenuChoice::Open) => {
                         actions.push(Action::OpenLocation(file.path.clone()));
                     }
@@ -303,7 +371,13 @@ fn panel(ui: &mut egui::Ui, actions: &mut Vec<Action>, running: bool, p: &mut Pa
                         actions.push(Action::MoveMusic(p.selection.keys(), place));
                     }
                     // There is nothing to edit or render a sheet of here.
-                    Some(MenuChoice::Edit) | Some(MenuChoice::ContactSheet) | None => {}
+                    Some(
+                        MenuChoice::Edit
+                        | MenuChoice::ContactSheet
+                        | MenuChoice::Move(_)
+                        | MenuChoice::NewFolder,
+                    )
+                    | None => {}
                 }
             }
 
@@ -328,6 +402,11 @@ fn panel(ui: &mut egui::Ui, actions: &mut Vec<Action>, running: bool, p: &mut Pa
                             text::help_replace_music(),
                             text::help_place_music(),
                             text::help_play_music(),
+                        ],
+                        FileKind::Decal => &[
+                            text::help_drop_decal(),
+                            text::help_replace_music(),
+                            text::help_pick_decal(),
                         ],
                     };
                     help_lines(ui, lines);

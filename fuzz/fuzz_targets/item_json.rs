@@ -2,8 +2,10 @@
 
 use libfuzzer_sys::fuzz_target;
 use ndiv_mod_manager::equipment::{Document, MUZZLE2, STATS};
+use ndiv_mod_manager::patch::Patch;
 
 fuzz_target!(|data: &[u8]| {
+    let _ = Patch::parse(data);
     let Ok(doc) = Document::parse(data) else {
         return;
     };
@@ -16,7 +18,7 @@ fuzz_target!(|data: &[u8]| {
     let _ = doc.places_second_hand();
     let _ = doc.modes();
     let _ = doc.scope();
-    let _ = doc.default_modes();
+    let _ = doc.default_modes(None);
     let _ = doc.integer("plates");
     let _ = doc.text("style");
     for spec in STATS {

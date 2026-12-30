@@ -1,5 +1,6 @@
 use ndiv_mod_manager::equipment::{Document, Kind, STATS};
 use ndiv_mod_manager::limits::Limits;
+use ndiv_mod_manager::reference::Reference;
 use ndiv_mod_manager::score::{Band, score};
 
 /// The 0.7.9 kit's numbers, so that the scores here are the ones players see.
@@ -105,6 +106,156 @@ fn a_gun_has_no_score_without_the_kit() {
     let doc = Document::parse(b"{}").unwrap();
     assert_eq!(score(&doc, Kind::Gun, None), None);
     assert_eq!(score(&doc, Kind::Shield, None), Some(0.0));
+}
+
+/// The score of a gun with these stats and this "projectile", as JSON.
+fn fires(stats: &str, projectile: &str, limits: &Limits) -> Option<f64> {
+    let json = format!(r#"{{"stats":{{{stats}}},"projectile":{projectile}}}"#);
+    let doc = Document::parse(json.as_bytes()).unwrap();
+    score(&doc, Kind::Gun, Some(limits))
+}
+
+/// `limits` with what a `mod_reference.json` says of the gun keys.
+fn limits_with(keys: &str) -> Limits {
+    let json = format!(
+        r#"{{"format":1,"files":[{{"path":"data/equipment/guns/<id>.json","title":"Hand guns","keys":[{keys}]}}]}}"#
+    );
+    let mut limits = limits();
+    limits.apply(&Reference::parse(json.as_bytes()).unwrap());
+    limits
+}
+
+fn assert_rises(scores: &[Option<f64>]) {
+    assert!(scores.iter().all(Option::is_some), "{scores:?}");
+    assert!(scores.is_sorted_by(|a, b| a < b), "{scores:?}");
+}
+
+/// Slow enough that a strong missile stays below 10.
+const LAUNCHER: &str = r#""rate":1,"mag":10"#;
+
+#[test]
+fn guns_with_a_projectile() {
+    for (stats, projectile, expected) in [
+        ("", r#"{"kind":"round","pierce":3}"#, 6.4),
+        ("", r#"{"kind":"beam","pierce":3}"#, 6.5),
+        (
+            "",
+            r#"{"kind":"explosive","radius":9,"damage":3,"falloff":0.5,"speed":450}"#,
+            7.9,
+        ),
+        (r#""pen":0.3"#, r#"{"pierce":3}"#, 4.2),
+        (
+            LAUNCHER,
+            r#"{"kind":"missile","radius":8,"damage":10,"falloff":0.5,"turn":120}"#,
+            3.3,
+        ),
+    ] {
+        assert_eq!(
+            fires(stats, projectile, &limits()),
+            Some(expected),
+            "{projectile}"
+        );
+    }
+    assert_eq!(gun("", ""), 4.8);
+}
+
+#[test]
+fn a_larger_blast_scores_higher() {
+    let stated = limits_with(
+        r#"{"key":"projectile.damage","default":3},{"key":"projectile.falloff","default":0.5}"#,
+    );
+    for kind in ["explosive", "missile"] {
+        assert_rises(&[5, 9, 20].map(|radius| {
+            let projectile =
+                format!(r#"{{"kind":"{kind}","radius":{radius},"damage":3,"falloff":0.5}}"#);
+            fires(LAUNCHER, &projectile, &limits())
+        }));
+        assert_rises(&[5, 9, 20].map(|radius| {
+            let projectile = format!(r#"{{"kind":"{kind}","radius":{radius}}}"#);
+            fires(LAUNCHER, &projectile, &stated)
+        }));
+    }
+}
+
+#[test]
+fn more_pierce_scores_higher() {
+    for (stats, kind) in [("", "round"), ("", "beam"), (r#""pen":0.3"#, "round")] {
+        assert_rises(&[0, 1, 3, 20].map(|pierce| {
+            let projectile = format!(r#"{{"kind":"{kind}","pierce":{pierce}}}"#);
+            fires(stats, &projectile, &limits())
+        }));
+    }
+}
+
+#[test]
+fn a_missile_that_turns_faster_scores_higher() {
+    assert_rises(&[10, 120, 720].map(|turn| {
+        let projectile = format!(r#"{{"kind":"missile","radius":8,"damage":10,"turn":{turn}}}"#);
+        fires(LAUNCHER, &projectile, &limits())
+    }));
+}
+
+#[test]
+fn a_projectile_that_changes_nothing_leaves_the_score() {
+    for stats in ["", r#""pen":0.3"#] {
+        for projectile in [
+            "{}",
+            r#"{"tracer":{"width":3,"color":[1,0,0]}}"#,
+            r#"{"kind":"round"}"#,
+            r#"{"pierce":0}"#,
+            r#"{"kind":"round","speed":1100}"#,
+            r#"{"kind":"round","radius":20,"damage":100,"turn":300}"#,
+        ] {
+            assert_eq!(
+                fires(stats, projectile, &limits()),
+                Some(gun(stats, "")),
+                "{projectile}"
+            );
+        }
+    }
+}
+
+#[test]
+fn a_gun_that_fires_something_unknown_has_no_score() {
+    for projectile in [
+        r#"{"kind":"plasma"}"#,
+        "5",
+        r#"{"kind":"explosive"}"#,
+        r#"{"kind":"explosive","damage":3}"#,
+        r#"{"kind":"missile","radius":9}"#,
+    ] {
+        assert_eq!(fires("", projectile, &limits()), None, "{projectile}");
+    }
+}
+
+#[test]
+fn projectile_numbers_past_the_limits_score_as_the_limit() {
+    let stated = limits_with(r#"{"key":"projectile.radius","min":1,"max":60}"#);
+    let blast = |radius: f64| {
+        let projectile = format!(r#"{{"kind":"explosive","radius":{radius},"damage":1}}"#);
+        fires(LAUNCHER, &projectile, &stated)
+    };
+    assert_eq!(blast(500.0), blast(60.0));
+    assert_eq!(blast(-5.0), blast(1.0));
+    assert!(blast(1.0) < blast(60.0));
+    for number in ["-1e300", "-1", "0", "1e300"] {
+        for kind in ["round", "explosive", "beam", "missile"] {
+            let projectile = format!(
+                r#"{{"kind":"{kind}","speed":{number},"pierce":{number},"radius":{number},
+                    "damage":{number},"falloff":{number},"turn":{number}}}"#
+            );
+            let score = fires("", &projectile, &limits()).unwrap();
+            assert!((0.0..=10.0).contains(&score), "{projectile}: {score}");
+        }
+    }
+}
+
+#[test]
+fn a_rack_has_no_score() {
+    for json in ["{}", r#"{"projectile":{"kind":"round","pierce":3}}"#] {
+        let doc = Document::parse(json.as_bytes()).unwrap();
+        assert_eq!(score(&doc, Kind::Rack, Some(&limits())), None);
+    }
 }
 
 #[test]
