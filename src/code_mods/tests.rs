@@ -284,3 +284,28 @@ fn a_hand_installed_script_that_replaces_part_of_the_game_is_marked() {
     window.app.refresh();
     assert_eq!(window.app.scripts.rows[0].badge, crate::Badge::ReplacesGame);
 }
+
+#[test]
+fn ticking_an_imported_mod_asks_for_the_disclaimer_first() {
+    let mut w = Window::new();
+    w.add("1.0");
+    let id = w.id();
+    // As an import leaves it.
+    let file = w
+        .tmp
+        .path()
+        .join(format!("script_mods/{id}/1.0/package.json"));
+    let mut record: serde_json::Value = serde_json::from_slice(&fs::read(&file).unwrap()).unwrap();
+    record["unaccepted"] = true.into();
+    write(&file, record.to_string().as_bytes());
+    w.app.refresh();
+
+    w.app.toggle_code_mod(&id, true);
+    assert!(!w.app.code.rows[0].on);
+    w.app.confirm_code_accept();
+    assert!(!w.app.code.rows[0].on, "the box is not ticked yet");
+    w.click(text::i_understand());
+    w.click(text::code_accept());
+    assert!(w.app.code.rows[0].on, "{:?}", w.errors());
+    assert!(w.app.session.enabled().contains("jet"));
+}

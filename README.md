@@ -116,7 +116,8 @@ change the **Mods folder**. Otherwise mods are kept in `store\` beside the exe.
     and the message says what to move. What a script saves in its folder is kept in the library,
     and follows the version in use. If your `override.cfg` has a line of the kind that greys the
     boxes below, no mod with code is put in the game.
-  - Exports leave these mods out.
+  - An export carries these mods with every version and the files they saved. After an import they
+    are off, and each asks you to accept the disclaimer again the first time you turn it on.
 - **Installed by hand.** Scripts that `override.cfg` already loads from outside the game's `mods`
   folder are listed in the same panel, each with its path. Untick one to stop it loading from the
   next game start. Ticking it asks first. To switch a script off, the manager puts `;ndivmm-off ` in
@@ -409,9 +410,10 @@ The game must be closed to tick, untick or delete.
 ## Back up your data
 
 In the settings, **Export all data…** writes one zip file with your mods, pilots and their records,
-translations, music, decals, profiles, dates added, Mod Editor originals, and settings. It also
-records what is switched on. Folder paths, the links the manager made, allowed scripts, the
-permission for `ndivmm-cli`, mods with code, the log and the game's saves are not in it.
+translations, music, decals, mods with code, profiles, dates added, Mod Editor originals, and
+settings. It also records what is switched on, except for mods with code. Folder paths, the links
+the manager made, allowed scripts, the permission for `ndivmm-cli`, the log and the game's saves
+are not in it.
 
 Only files the manager recognizes are exported. Anything else in your folders is listed when the
 export ends. Pilots added from the game's own menu live in the game folder and are not included.
@@ -422,7 +424,10 @@ another version of a mod, the new one is added and yours stays in use. An instal
 up also takes the archive's profiles, settings and what was switched on. **Into a new profile** puts
 the archive's ticked mods in a profile of their own and leaves your other profiles and settings as
 they are. A damaged file, one from a newer manager, a running game or too little free space changes
-nothing. Allowed scripts and the permission for `ndivmm-cli` are never imported.
+nothing. Allowed scripts and the permission for `ndivmm-cli` are never imported. A mod with code
+arrives off and waits for you to accept the disclaimer. One whose settings or files a dropped
+package could not bring makes the whole file count as damaged. An export that holds mods with code
+needs a manager that knows them.
 
 ## Remove the manager
 

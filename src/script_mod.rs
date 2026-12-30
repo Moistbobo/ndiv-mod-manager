@@ -644,6 +644,7 @@ impl Package {
                 bundled,
                 files,
                 accepted: None,
+                unaccepted: false,
             }),
             bundled_dir,
             staging,
@@ -877,6 +878,10 @@ pub struct Record {
     /// Hash of its scripts as the player last accepted them, after they had changed.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub accepted: Option<String>,
+    /// It came in an import, and the player has not accepted the disclaimer for it. It is kept
+    /// out of the game until then.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub unaccepted: bool,
 }
 
 impl Versioned for Record {
@@ -914,6 +919,11 @@ impl Version {
         self.path.join(FILES_DIR)
     }
 
+    /// The folder of this version, which holds `package.json` and the files.
+    pub fn dir(&self) -> &Path {
+        &self.path
+    }
+
     /// The files that the mod or the player put there since, `/`-separated.
     pub fn added_files(&self) -> Result<Vec<String>, Error> {
         let mut files = Vec::new();
@@ -940,6 +950,7 @@ impl Version {
     /// Records the scripts as they are now as accepted. The caller holds the session lock.
     pub fn accept(&mut self) -> Result<(), Error> {
         self.record.accepted = Some(self.fingerprint());
+        self.record.unaccepted = false;
         config::save(&self.path.join(RECORD_FILE), &self.record)
     }
 
@@ -1162,6 +1173,44 @@ impl Library {
             .find(|id| fs::symlink_metadata(self.root.join(id)).is_err())
             .expect("the numbers do not end")
     }
+}
+
+/// Takes in a version that an import unpacked: refuses a `package.json` that names a setting or
+/// a file a dropped package could not, and marks it as not accepted. `None` when refused.
+pub(crate) fn take_in(dir: &Path) -> Option<Record> {
+    let file = dir.join(RECORD_FILE);
+    if !file.is_file() {
+        return None;
+    }
+    let mut record: Record = config::load(&file).ok()?;
+    let no_folders = HashSet::new();
+    let files_fit = record
+        .files
+        .keys()
+        .all(|file| import::is_writable_name(file) && place(file, &no_folders) == Place::Files);
+    let named =
+        !record.name.trim().is_empty() && dir.file_name().is_some_and(|n| *n == *record.release);
+    if !files_fit || !named || !settings_fit(&record.settings) {
+        return None;
+    }
+    record.accepted = None;
+    record.unaccepted = true;
+    config::save(&file, &record).ok()?;
+    Some(record)
+}
+
+/// Whether an `override.cfg` with these settings would be read as these settings.
+fn settings_fit(settings: &[Setting]) -> bool {
+    let lines: Option<String> = settings
+        .iter()
+        .map(|s| {
+            let (section, key) = s.path.split_once('/')?;
+            let one_line = !s.path.contains(['\n', '\r']) && !s.value.contains(['\n', '\r']);
+            one_line.then(|| format!("[{section}]\n{key}={}\n", s.value))
+        })
+        .collect();
+    let read = lines.and_then(|text| read_settings(text.as_bytes()).ok());
+    !settings.is_empty() && read.is_some_and(|read| read.settings == settings)
 }
 
 /// The installed mod that a package is another version of.

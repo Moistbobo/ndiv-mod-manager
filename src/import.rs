@@ -22,6 +22,7 @@ use crate::game::{self, MusicPlace};
 use crate::link;
 use crate::pilots;
 use crate::profiles::{self, Profiles};
+use crate::script_mod;
 use crate::session::{Locked, Session};
 use crate::store::{self, StoreMod};
 use crate::text;
@@ -86,6 +87,7 @@ impl Archive {
                 .collect::<BTreeSet<_>>()
         };
         Counts {
+            script_mods: tops(Section::ScriptMods).len(),
             mods: tops(Section::Mods).len(),
             pilots: tops(Section::Pilots)
                 .into_iter()
@@ -187,9 +189,7 @@ fn versioned<T: Versioned>(path: &Path, value: Value) -> Result<T> {
     let found = value.get("version").and_then(Value::as_u64);
     match found {
         Some(found) if found > u64::from(T::VERSION) => Err(refuse(text::import_newer())),
-        Some(found) if found == u64::from(T::VERSION) => {
-            serde_json::from_value(value).map_err(|e| damaged(path, e))
-        }
+        Some(1..) => serde_json::from_value(value).map_err(|e| damaged(path, e)),
         _ => Err(damaged(path, "no usable version")),
     }
 }
@@ -265,6 +265,7 @@ fn entries(zip: &mut zip::ZipArchive<File>, path: &Path) -> Result<Vec<Entry>> {
             .and_then(|(top, rel)| {
                 let section = match top {
                     "mods" => Section::Mods,
+                    "script_mods" => Section::ScriptMods,
                     "pilots" => Section::Pilots,
                     "user_files" => Section::UserFiles,
                     "edit_backups" => Section::EditBackups,
@@ -325,6 +326,9 @@ fn check_sections(entries: &[Entry]) -> Result<()> {
     for entry in entries {
         let parts: Vec<&str> = entry.rel.split('/').collect();
         let fits = match (entry.section, parts.as_slice()) {
+            (Section::ScriptMods, [id, _, rest @ ..]) => {
+                !id.starts_with('.') && matches!(rest, ["package.json"] | ["files", _, ..])
+            }
             (Section::Mods, [file]) => {
                 extension(file) == game::ZIP_EXTENSION && !file.starts_with(STAGING_PREFIX)
             }
@@ -373,6 +377,7 @@ fn check_profile_names(path: &Path, profiles: &Profiles) -> Result<()> {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Destination {
     mods: PathBuf,
+    script_mods: PathBuf,
     pilots: PathBuf,
     user_files: PathBuf,
     edit_backups: PathBuf,
@@ -399,6 +404,7 @@ impl Destination {
         }
         Ok(Self {
             mods: session.store.root().to_path_buf(),
+            script_mods: session.paths.script_mods.clone(),
             pilots: config.pilots_dir(&session.paths),
             user_files: config.user_dropbox_dir(&session.paths),
             edit_backups: session.paths.edit_backups.clone(),
@@ -409,6 +415,7 @@ impl Destination {
     fn root(&self, section: Section) -> &Path {
         match section {
             Section::Mods => &self.mods,
+            Section::ScriptMods => &self.script_mods,
             Section::Pilots => &self.pilots,
             Section::UserFiles => &self.user_files,
             Section::EditBackups => &self.edit_backups,
@@ -584,6 +591,18 @@ impl Staged {
             .map(|(_, staging)| staging.items.as_path())
     }
 
+    /// The id and version folder of each version of a mod with code.
+    fn script_versions(&self) -> BTreeSet<(String, String)> {
+        let entries = self.archive.entries.iter();
+        entries
+            .filter(|e| e.section == Section::ScriptMods)
+            .filter_map(|e| {
+                let mut parts = e.rel.split('/');
+                Some((parts.next()?.to_owned(), parts.next()?.to_owned()))
+            })
+            .collect()
+    }
+
     fn tops(&self, section: Section) -> BTreeSet<String> {
         self.archive
             .entries
@@ -669,6 +688,16 @@ fn check_staged(staged: &Staged) -> Result<()> {
             store::read_manifest(&items.join(top)).map_err(|e| damaged(path, e))?;
         }
     }
+    if let Some(items) = staged.items(Section::ScriptMods) {
+        // This also marks each as not accepted, while it is still outside the library.
+        for (id, release) in staged.script_versions() {
+            let dir = items.join(&id).join(&release);
+            if script_mod::take_in(&dir).is_none() {
+                let why = format!("script_mods/{id}/{release} is not a mod the manager takes");
+                return Err(damaged(path, why));
+            }
+        }
+    }
     if let Some(items) = staged.items(Section::Pilots) {
         for top in staged.tops(Section::Pilots) {
             if !pilots::is_library_pilot(&items.join(&top)) {
@@ -694,11 +723,13 @@ pub enum Kind {
     Pilot,
     UserFile,
     Profile,
+    CodeMod,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Report {
     pub mods: usize,
+    pub script_mods: usize,
     pub pilots: usize,
     pub user_files: usize,
     pub profiles: usize,
@@ -761,6 +792,9 @@ struct Placed {
     pins: BTreeMap<String, String>,
     /// Ids that had no version installed before.
     new_ids: BTreeSet<String>,
+    /// Versions of mods with code to keep in use, and the ids of those that were not here.
+    script_pins: BTreeMap<String, String>,
+    new_scripts: BTreeSet<String>,
     /// Pilot names and user file paths that were added, as the archive spells them.
     pilots: Vec<String>,
     files: Vec<String>,
@@ -903,6 +937,38 @@ fn place(staged: &Staged, session: &Session, adopting: bool, moves: &mut Moves) 
             });
         }
     }
+
+    if let Some(items) = staged.items(Section::ScriptMods) {
+        let (here, _) = session.script_library().scan()?;
+        let mut gained = BTreeSet::new();
+        for (id, release) in staged.script_versions() {
+            let known = here.iter().find(|m| m.id == id);
+            let folder = staged.to.script_mods.join(&id);
+            if known.is_some_and(|m| m.version(&release).is_some()) || taken(&folder.join(&release))
+            {
+                let label = format!("{id} {release}");
+                placed.report.skipped.push((Kind::CodeMod, label));
+                continue;
+            }
+            fs::create_dir_all(&staged.to.script_mods)
+                .map_err(Error::io(&staged.to.script_mods))?;
+            let folder = link::ensure_dir(&staged.to.script_mods, &id)?;
+            let to = link::child(&folder, &release)?;
+            moves.put(items.join(&id).join(&release), to)?;
+            gained.insert(id.clone());
+            match known {
+                Some(m) => {
+                    let used = m.in_use(&session.config.script_versions);
+                    let release = used.record.release.clone();
+                    placed.script_pins.insert(id, release);
+                }
+                None => {
+                    placed.new_scripts.insert(id);
+                }
+            }
+        }
+        placed.report.script_mods = gained.len();
+    }
     Ok(placed)
 }
 
@@ -997,6 +1063,12 @@ pub fn commit(staged: Staged, target: Target, session: &mut Locked) -> Result<Re
         }
     }
     config.mod_versions.extend(placed.pins.clone());
+    for (id, release) in &archive.settings.script_versions {
+        if placed.new_scripts.contains(id) {
+            config.script_versions.insert(id.clone(), release.clone());
+        }
+    }
+    config.script_versions.extend(placed.script_pins.clone());
     if adopting {
         config.theme = archive.settings.theme;
         config.language = archive.settings.language;
@@ -1465,6 +1537,125 @@ mod tests {
     }
 
     /// A zip with these entries after the four headers, with `header` in place of one of them.
+    /// Adds a folder as a mod with code that loads `A/A.gd` and saves a file beside it.
+    fn add_code_mod(dir: &Path, session: &mut Session, release: &str, of: Option<&str>) -> String {
+        let package = dir.join(format!("dropped/A v{release}"));
+        put(
+            &package.join("override.cfg"),
+            "[autoload]\nA=\"*res://A/A.gd\"\n",
+        );
+        put(&package.join("A/A.gd"), release);
+        let library = session.script_library();
+        let staged = script_mod::inspect(&package).ok().unwrap();
+        let staged = staged.stage(&library, plenty, |_, _| true);
+        let staged = staged.ok().unwrap().unwrap();
+        let mut locked = session.lock().unwrap();
+        let added = locked.add_script_mod(&staged, of, "2026-12-29");
+        added.ok().unwrap().added.id
+    }
+
+    fn in_game(session: &mut Session) -> Vec<String> {
+        session.lock().unwrap().sync_scripts().unwrap().in_game
+    }
+
+    #[test]
+    fn a_mod_with_code_comes_over_off_and_waits_for_the_disclaimer() {
+        let (from, to) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+        let mut source = manager(from.path());
+        let id = add_code_mod(from.path(), &mut source, "1.0", None);
+        source.lock().unwrap().set_script_mod(&id, true).unwrap();
+        let version = from.path().join("script_mods").join(&id).join("1.0");
+        put(&version.join("files/A/preset.json"), "saved by the mod");
+        let zip = from.path().join("out.zip");
+        export_of(&source, &zip);
+
+        let mut session = manager(to.path());
+        let report = import(&mut session, &zip, Target::Merge);
+        assert_eq!(report.script_mods, 1);
+        let there = to.path().join("script_mods").join(&id).join("1.0");
+        assert_eq!(
+            fs::read_to_string(there.join("files/A/preset.json")).unwrap(),
+            "saved by the mod"
+        );
+        assert!(session.profiles.as_ref().unwrap().scripts().is_empty());
+
+        // Turned on by any route, it stays out until the disclaimer is accepted.
+        session.lock().unwrap().set_script_mod(&id, true).unwrap();
+        assert!(in_game(&mut session).is_empty());
+        assert!(!to.path().join("game/A").exists());
+        session.lock().unwrap().accept_script_mod(&id).unwrap();
+        assert_eq!(in_game(&mut session), std::slice::from_ref(&id));
+
+        let again = import(&mut session, &zip, Target::Merge);
+        assert_eq!(again.script_mods, 0);
+        assert!(
+            again
+                .skipped
+                .contains(&(Kind::CodeMod, format!("{id} 1.0")))
+        );
+        assert_eq!(in_game(&mut session), [id]);
+    }
+
+    #[test]
+    fn an_imported_version_does_not_take_over_from_the_one_in_use() {
+        let (from, to) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+        let mut source = manager(from.path());
+        let id = add_code_mod(from.path(), &mut source, "2.0", None);
+        let zip = from.path().join("out.zip");
+        export_of(&source, &zip);
+
+        let mut session = manager(to.path());
+        assert_eq!(add_code_mod(to.path(), &mut session, "1.0", None), id);
+        session.lock().unwrap().set_script_mod(&id, true).unwrap();
+        session.config.script_versions.clear();
+        session.lock().unwrap().save_config().unwrap();
+        assert_eq!(import(&mut session, &zip, Target::Merge).script_mods, 1);
+
+        assert_eq!(session.config.script_versions[&id], "1.0");
+        assert_eq!(in_game(&mut session), [id]);
+        let script = fs::read_to_string(to.path().join("game/A/A.gd")).unwrap();
+        assert_eq!(script, "1.0");
+    }
+
+    #[test]
+    fn a_mod_with_code_that_a_dropped_package_could_not_be_is_refused() {
+        let t = tempfile::tempdir().unwrap();
+        let mut session = manager(t.path());
+        let before = tree(t.path());
+        let record = |setting: &str, file: &str| {
+            serde_json::json!({
+                "version": 1, "name": "A", "release": "1.0",
+                "settings": [{"path": setting, "value": "\"res://A/A.gd\""}],
+                "files": {file: "0"},
+            })
+            .to_string()
+        };
+        let zip = t.path().join("bad.zip");
+        for body in [
+            record("autoload/Mods", "A/A.gd"),
+            record("rendering/driver/threads/thread_model", "A/A.gd"),
+            record("autoload/A\nB", "A/A.gd"),
+            record("autoload/A", "evil.exe"),
+            record("autoload/A", "custom_pilots/a.gd"),
+        ] {
+            hostile(
+                &zip,
+                None,
+                &[
+                    ("script_mods/a/1.0/package.json", &body),
+                    ("script_mods/a/1.0/files/A/A.gd", "a"),
+                ],
+            );
+            assert!(
+                try_import(&mut session, &zip, Target::Merge).is_err(),
+                "{body}"
+            );
+            assert!(!t.path().join("script_mods/a").exists());
+        }
+        let after = tree(t.path());
+        assert_eq!(after.get("game/A/"), before.get("game/A/"));
+    }
+
     fn hostile(dest: &Path, header: Option<(&str, &str)>, entries: &[(&str, &str)]) {
         let mut zip = ZipWriter::new(File::create(dest).unwrap());
         let stored =
@@ -1561,7 +1752,7 @@ mod tests {
         };
 
         let newer = refused("newer version", &|p| {
-            let manifest = format!(r#"{{"version":2,"format":"{}"}}"#, export::FORMAT);
+            let manifest = format!(r#"{{"version":3,"format":"{}"}}"#, export::FORMAT);
             hostile(p, Some(("manifest.json", &manifest)), &[("../x", "")]);
         });
         assert_eq!(newer, text::import_newer());
