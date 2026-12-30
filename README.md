@@ -640,6 +640,9 @@ A mod is a `.zip` or a folder with a `mod.json`:
   `version`, only one is listed: the one named after the `id`, then the first by name. The log names
   the other.
 
+For a mod that runs scripts through `override.cfg`, see
+[docs/packaging-code-mods.md](docs/packaging-code-mods.md).
+
 ## Building
 
 You need stable Rust with the MSVC toolchain, on Windows.
