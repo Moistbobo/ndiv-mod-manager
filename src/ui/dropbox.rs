@@ -175,6 +175,8 @@ fn panel(ui: &mut egui::Ui, actions: &mut Vec<Action>, running: bool, p: &mut Pa
         .fill(pal.panel)
         .inner_margin(egui::Margin::symmetric(10, 6))
         .show(ui, |ui| {
+            // The page takes the gap away to set the two panels side by side.
+            ui.spacing_mut().item_spacing.x = 8.0;
             ui.horizontal(|ui| {
                 match p.decals_in_front.as_deref_mut() {
                     Some(front) => {

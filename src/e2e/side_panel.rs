@@ -57,10 +57,10 @@ fn a_long_mod_name_stops_short_of_its_badge_and_hover_shows_it_all() {
 }
 
 #[test]
-fn a_long_heading_stops_short_of_its_count() {
+fn a_long_heading_wraps_short_of_its_count() {
     journey(
         module_path!(),
-        "a_long_heading_stops_short_of_its_count",
+        "a_long_heading_wraps_short_of_its_count",
         |gui| {
             gui.app.session.config.language = LanguageChoice::Es;
             gui.app.session.lock().unwrap().save_config().unwrap();
@@ -75,9 +75,7 @@ fn a_long_heading_stops_short_of_its_count() {
                 "{}",
                 gui.screen()
             );
-
-            gui.send(Event::PointerMoved(heading.center()));
-            assert_eq!(gui.all(text::in_game_folder()).len(), 2, "{}", gui.screen());
+            assert!(!gui.cut(text::in_game_folder()), "{}", gui.screen());
         },
     );
 }

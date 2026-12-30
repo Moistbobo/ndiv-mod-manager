@@ -31,7 +31,7 @@ fn files_under(dir: &std::path::Path) -> Vec<String> {
 }
 
 /// A WAV file of a tenth of a second of silence.
-fn silence() -> Vec<u8> {
+pub(super) fn silence() -> Vec<u8> {
     let data = vec![0u8; 1600];
     let mut wav = b"RIFF".to_vec();
     wav.extend((36 + data.len() as u32).to_le_bytes());

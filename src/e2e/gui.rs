@@ -90,6 +90,8 @@ pub struct Gui {
     time: f64,
     /// Every text on screen, with where it is.
     seen: Vec<(String, Rect)>,
+    /// The texts on screen that were cut short.
+    elided: Vec<String>,
     /// Where the mouse was last clicked.
     pub pointer: Pos2,
     /// What was last put on the clipboard.
@@ -120,6 +122,7 @@ impl Gui {
             ctx: egui::Context::default(),
             time: 0.0,
             seen: Vec::new(),
+            elided: Vec::new(),
             pointer: Pos2::ZERO,
             copied: String::new(),
             closed: false,
@@ -172,9 +175,46 @@ impl Gui {
             }
         }
         self.seen.clear();
+        self.elided.clear();
         for clipped in &output.shapes {
-            collect(&clipped.shape, clipped.clip_rect, &mut self.seen);
+            collect(
+                &clipped.shape,
+                clipped.clip_rect,
+                &mut self.seen,
+                &mut self.elided,
+            );
         }
+    }
+
+    /// Writes the window in `lang`, with that language's fonts.
+    pub fn set_lang(&mut self, lang: text::Lang) {
+        text::set_lang(lang);
+        ui::fonts::install(&self.ctx, lang);
+        self.settle();
+    }
+
+    /// The pairs of texts on screen that are drawn over each other.
+    pub fn overlaps(&self) -> Vec<String> {
+        let drawn: Vec<&(String, Rect)> = self
+            .seen
+            .iter()
+            .filter(|(text, _)| !text.trim().is_empty())
+            .collect();
+        let mut found = Vec::new();
+        for (n, (a, at)) in drawn.iter().enumerate() {
+            for (b, other) in &drawn[n + 1..] {
+                let shared = at.intersect(*other);
+                if shared.width() > 1.0 && shared.height() > 1.0 {
+                    found.push(format!("{a:?} at {at:?} and {b:?} at {other:?}"));
+                }
+            }
+        }
+        found
+    }
+
+    /// Whether `text` is on screen with its end cut off.
+    pub fn cut(&self, text: &str) -> bool {
+        self.elided.iter().any(|seen| seen == text)
     }
 
     pub fn ctx(&self) -> &egui::Context {
@@ -447,15 +487,18 @@ fn start(dir: &Path) -> App {
     app
 }
 
-fn collect(shape: &Shape, clip: Rect, found: &mut Vec<(String, Rect)>) {
+fn collect(shape: &Shape, clip: Rect, found: &mut Vec<(String, Rect)>, elided: &mut Vec<String>) {
     match shape {
         Shape::Text(t) => {
             let at = t.visual_bounding_rect();
             if clip.contains(at.center()) {
-                found.push((t.galley.text().to_owned(), at));
+                found.push((t.galley.text().to_owned(), at.intersect(clip)));
+                if t.galley.elided {
+                    elided.push(t.galley.text().to_owned());
+                }
             }
         }
-        Shape::Vec(shapes) => shapes.iter().for_each(|s| collect(s, clip, found)),
+        Shape::Vec(shapes) => shapes.iter().for_each(|s| collect(s, clip, found, elided)),
         _ => {}
     }
 }

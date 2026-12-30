@@ -367,28 +367,6 @@ fn top_bar(app: &App, root: &mut egui::Ui, actions: &mut Vec<Action>) {
         .frame(frame)
         .show(root, |ui| {
             ui.horizontal(|ui| {
-                match &app.session.config.game_dir {
-                    Some(dir) => {
-                        let version = app
-                            .game_version
-                            .as_deref()
-                            .unwrap_or(text::version_unknown());
-                        ui.horizontal(|ui| {
-                            ui.spacing_mut().item_spacing.x = 6.0;
-                            ui.label("Never Die in Vain");
-                            ui.label(RichText::new(version).monospace().color(pal.dim));
-                        })
-                        .response
-                        .on_hover_text(text::version_hover(&dir.display(), game::CHANGELOG_FILE));
-                    }
-                    None => {
-                        ui.label(RichText::new(text::game_folder_not_found()).color(pal.warn));
-                        if ui.button(text::choose()).clicked() {
-                            actions.push(Action::PickGameDir);
-                        }
-                    }
-                }
-                divider(ui);
                 let on = app
                     .pilot_list
                     .iter()
@@ -411,16 +389,55 @@ fn top_bar(app: &App, root: &mut egui::Ui, actions: &mut Vec<Action>) {
                     };
                     (Tab::Editor, label)
                 });
-                let tabs = [
-                    (Tab::Mods, text::tab_mods(app.mods.len())),
-                    (Tab::Pilots, text::tab_pilots(on, app.pilot_list.len())),
-                    (Tab::UserFiles, text::tab_user_files(files_on, files_total)),
-                ];
                 let multiplayer = app
                     .mp_reference
                     .is_some()
                     .then(|| (Tab::Multiplayer, text::tab_multiplayer().to_owned()));
-                for (tab, label) in tabs.into_iter().chain(multiplayer).chain(editor) {
+                let tabs: Vec<(Tab, String)> = [
+                    (Tab::Mods, text::tab_mods(app.mods.len())),
+                    (Tab::Pilots, text::tab_pilots(on, app.pilot_list.len())),
+                    (Tab::UserFiles, text::tab_user_files(files_on, files_total)),
+                ]
+                .into_iter()
+                .chain(multiplayer)
+                .chain(editor)
+                .collect();
+                let room = game_room(ui, app, &tabs);
+                match &app.session.config.game_dir {
+                    Some(dir) => {
+                        let version = app
+                            .game_version
+                            .as_deref()
+                            .unwrap_or(text::version_unknown());
+                        let named = text_width(ui, GAME_NAME, egui::TextStyle::Body)
+                            + 6.0
+                            + text_width(ui, version, egui::TextStyle::Monospace)
+                            <= room;
+                        ui.horizontal(|ui| {
+                            ui.spacing_mut().item_spacing.x = 6.0;
+                            if named {
+                                ui.label(GAME_NAME);
+                            }
+                            ui.label(RichText::new(version).monospace().color(pal.dim));
+                        })
+                        .response
+                        .on_hover_text(text::version_hover(&dir.display(), game::CHANGELOG_FILE));
+                    }
+                    None => {
+                        let missing = text::game_folder_not_found();
+                        let choose =
+                            widgets::button_width(ui, text::choose()) + ui.spacing().item_spacing.x;
+                        let width = text_width(ui, missing, egui::TextStyle::Body)
+                            .min((room - choose).max(0.0));
+                        let label = egui::Label::new(RichText::new(missing).color(pal.warn));
+                        ui.add_sized(vec2(width, 18.0), label.truncate());
+                        if ui.button(text::choose()).clicked() {
+                            actions.push(Action::PickGameDir);
+                        }
+                    }
+                }
+                divider(ui);
+                for (tab, label) in tabs {
                     if ui.selectable_label(app.tab == tab, label).clicked() {
                         actions.push(Action::ShowTab(tab));
                     }
@@ -477,6 +494,35 @@ fn top_bar(app: &App, root: &mut egui::Ui, actions: &mut Vec<Action>) {
                 });
             });
     }
+}
+
+const GAME_NAME: &str = "Never Die in Vain";
+
+/// How wide the game's part of the top bar, before the tabs, can be. In some languages the tabs
+/// and buttons leave little, and Launch would be drawn over Refresh.
+fn game_room(ui: &egui::Ui, app: &App, tabs: &[(Tab, String)]) -> f32 {
+    let launch = if app.running {
+        text::launch_running()
+    } else {
+        text::launch()
+    };
+    let buttons: f32 = tabs
+        .iter()
+        .map(|(_, label)| label.as_str())
+        .chain([text::refresh(), launch])
+        .map(|label| widgets::button_width(ui, label))
+        .sum();
+    // Two dividers, the gear, and the gaps between all of these.
+    let rest = 2.0 * 9.0 + 30.0 + (tabs.len() + 5) as f32 * ui.spacing().item_spacing.x;
+    ui.available_width() - buttons - rest
+}
+
+fn text_width(ui: &egui::Ui, text: &str, style: egui::TextStyle) -> f32 {
+    let font = style.resolve(ui.style());
+    let galley = ui
+        .painter()
+        .layout_no_wrap(text.to_owned(), font, egui::Color32::PLACEHOLDER);
+    galley.size().x
 }
 
 /// The errors that belong to the page in front, each with its path and cause on hover.
@@ -1401,6 +1447,24 @@ fn selection_bar(
             bottom: 6,
         })
         .show(ui, |ui| {
+            let count = text::selected(selection.len());
+            let buttons: f32 = [
+                text::select_all(),
+                text::deselect_all(),
+                text::enable(),
+                text::disable(),
+            ]
+            .iter()
+            .map(|label| widgets::button_width(ui, label))
+            .sum();
+            let font = egui::TextStyle::Body.resolve(ui.style());
+            let count_width = ui
+                .painter()
+                .layout_no_wrap(count.clone(), font, pal.dim)
+                .size()
+                .x;
+            // Below the buttons where one line cannot hold both.
+            let below = buttons + count_width + 4.0 * 8.0 > ui.available_width();
             ui.horizontal(|ui| {
                 ui.spacing_mut().item_spacing.x = 8.0;
                 if ui
@@ -1418,7 +1482,9 @@ fn selection_bar(
                 {
                     selection.clear();
                 }
-                ui.label(RichText::new(text::selected(selection.len())).color(pal.dim));
+                if !below {
+                    ui.label(RichText::new(&count).color(pal.dim));
+                }
                 ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                     let any = !selection.is_empty() && can_switch;
                     if ui
@@ -1435,6 +1501,9 @@ fn selection_bar(
                     }
                 });
             });
+            if below {
+                ui.label(RichText::new(&count).color(pal.dim));
+            }
         });
     choice
 }

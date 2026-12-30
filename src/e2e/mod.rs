@@ -22,6 +22,7 @@ mod multiplayer;
 mod real_game;
 mod settings;
 mod side_panel;
+mod stress;
 mod tour;
 mod xinba;
 
