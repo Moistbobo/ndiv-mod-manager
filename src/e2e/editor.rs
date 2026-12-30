@@ -43,6 +43,9 @@ fn add_buttons_clear_the_divider(gui: &Gui) {
     }
 }
 
+/// A point over the item's form, to scroll it.
+const FORM: Pos2 = Pos2::new(700.0, 400.0);
+
 /// The number to the right of a row's label.
 fn number_beside(gui: &Gui, label: &str, value: &str) -> Pos2 {
     let label = gui.at(label);
@@ -242,6 +245,8 @@ fn undo_brings_back_a_reset_projectile_model_and_saving_the_reset_drops_its_size
             };
             gui.click(text::tab_editor());
             gui.click("ALPHA RIFLE");
+            // The model's rows are below the fold.
+            gui.scroll_down(FORM);
 
             let reset = number_beside(gui, text::model_row(), text::reset());
             gui.click_at(reset);
@@ -313,8 +318,7 @@ fn a_heavy_projectile_model_is_warned_about_and_still_saved() {
                 gui.settle();
                 assert!(gui.app.errors.is_empty(), "{:?}", gui.app.errors);
                 // The warning's place is below the fold.
-                let nose = gui.at(text::nose_label()).center();
-                gui.scroll_down(nose);
+                gui.scroll_down(FORM);
             };
 
             pick(gui, 20_000);

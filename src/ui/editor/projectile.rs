@@ -32,6 +32,68 @@ pub(super) struct Models<'a> {
     pub actions: &'a mut Vec<Action>,
 }
 
+/// What a row says about the row in the other card that acts on the same thing. `key` is a
+/// stat's or a projectile field's.
+pub(super) fn link_note(
+    doc: &Document,
+    group: Card,
+    key: &str,
+    limits: Option<&Limits>,
+) -> Option<String> {
+    // A rack has no stats.
+    if doc.launcher() != Launcher::Gun {
+        return None;
+    }
+    let kind = doc.projectile_kind()?;
+    let field = |key| {
+        let spec = FIELDS.iter().find(|spec| spec.key == key)?;
+        doc.field_number(spec)
+    };
+    let flies = |own: Option<f64>| {
+        let top = doc.projectile_top_speed(limits);
+        own.map(|v| trimmed(v.min(top), 0))
+    };
+    match (group, key) {
+        (Card::Firepower, "speed") => match kind {
+            ProjectileKind::Missile => {
+                let own = field("speed").unwrap_or(MISSILE_SPEED);
+                flies(Some(own)).map(|v| text::link_missile_speed(&v))
+            }
+            ProjectileKind::Beam => None,
+            _ => flies(field("speed")).map(|v| text::link_speed_replaced(&v)),
+        },
+        (Card::Projectile, "speed") => {
+            let taken = matches!(kind, ProjectileKind::Round | ProjectileKind::Explosive);
+            (taken && field("speed").is_none()).then(|| text::link_speed_taken().to_owned())
+        }
+        (Card::Firepower, "pen") => field("pierce")
+            .filter(|v| *v > 0.0)
+            .map(|v| text::link_also_pierce(&trimmed(v, 0))),
+        (Card::Projectile, "pierce") => doc
+            .effective("pen", limits)
+            .filter(|v| *v > 0.0)
+            .map(|v| text::link_also_penetration(&trimmed(v, 2))),
+        _ => None,
+    }
+}
+
+/// Which of the two cards a row is in: both have a `speed`.
+#[derive(Clone, Copy)]
+pub(super) enum Card {
+    Firepower,
+    Projectile,
+}
+
+/// Under its row, in line with the slider.
+pub(super) fn link_row(ui: &mut egui::Ui, note: Option<String>) {
+    let Some(note) = note else { return };
+    let pal = Palette::of(ui);
+    ui.horizontal(|ui| {
+        row_label(ui, "", "");
+        ui.add(egui::Label::new(RichText::new(note).color(pal.dim).size(12.0)).wrap());
+    });
+}
+
 pub(super) fn rows(
     ui: &mut egui::Ui,
     doc: &mut Document,
@@ -76,6 +138,7 @@ pub(super) fn rows(
             Control::Number(places) => number_row(ui, doc, spec, 1.0, places, limits),
             Control::Percent => number_row(ui, doc, spec, 100.0, 0, limits),
         }
+        link_row(ui, link_note(doc, Card::Projectile, spec.key, limits));
     }
     if MODEL_SCALE[0].kinds.contains(&kind) {
         model_row(ui, doc, ModelSlot::Projectile, models);
@@ -332,4 +395,47 @@ fn color_row(ui: &mut egui::Ui, doc: &mut Document) {
             doc.reset(TRACER_COLOR);
         }
     });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn notes(json: &str) -> [Option<String>; 4] {
+        let doc = Document::parse(json.as_bytes()).unwrap();
+        [
+            (Card::Firepower, "speed"),
+            (Card::Projectile, "speed"),
+            (Card::Firepower, "pen"),
+            (Card::Projectile, "pierce"),
+        ]
+        .map(|(card, key)| link_note(&doc, card, key, None))
+    }
+
+    #[test]
+    fn a_row_says_what_the_other_card_does_to_it() {
+        let taken = Some(text::link_speed_taken().to_owned());
+        assert_eq!(notes("{}"), [None, taken.clone(), None, None]);
+        assert_eq!(
+            notes(r#"{"projectile":{"speed":450}}"#),
+            [Some(text::link_speed_replaced("450")), None, None, None]
+        );
+        assert_eq!(
+            notes(r#"{"projectile":{"kind":"missile"}}"#),
+            [Some(text::link_missile_speed("250")), None, None, None]
+        );
+        assert_eq!(
+            notes(r#"{"projectile":{"kind":"beam"}}"#),
+            [None, None, None, None]
+        );
+        assert_eq!(
+            notes(r#"{"stats":{"pen":0.7},"projectile":{"pierce":3}}"#),
+            [
+                None,
+                taken,
+                Some(text::link_also_pierce("3")),
+                Some(text::link_also_penetration("0.7")),
+            ]
+        );
+    }
 }
