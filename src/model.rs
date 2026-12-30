@@ -5,6 +5,7 @@
 use crate::archive;
 use crate::bounded;
 use crate::godot;
+use crate::guarded::guarded;
 use crate::link;
 use crate::text;
 use std::collections::{BTreeSet, HashMap};
@@ -223,16 +224,15 @@ fn imported(
     let import = mod_file(root, &format!("{rel}.import"))?;
     let scene = godot::import_target(&import).ok_or_else(|| text::model_damaged().to_owned())?;
     let bytes = mod_file(root, &scene)?;
-    std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+    guarded(std::panic::AssertUnwindSafe(|| {
         godot::load(&bytes, &mut |rel| mod_file(root, rel), place)
     }))
-    .unwrap_or_else(|_| Err(text::model_damaged().into()))
+    .unwrap_or_else(|| Err(text::model_damaged().into()))
 }
 
 /// `parse_bytes` for a file from anywhere: a panic in the parser is an error.
 pub fn parse_guarded(bytes: &[u8]) -> Result<Asset, String> {
-    std::panic::catch_unwind(|| parse_bytes(bytes))
-        .unwrap_or_else(|_| Err(text::model_damaged().into()))
+    guarded(|| parse_bytes(bytes)).unwrap_or_else(|| Err(text::model_damaged().into()))
 }
 
 pub fn load(source: &Source) -> Result<Model, String> {
@@ -271,8 +271,8 @@ pub fn load_placed(
     }
     let bytes = source.read()?;
     let parsed = std::panic::AssertUnwindSafe(|| parse(&bytes, &place));
-    std::panic::catch_unwind(parsed)
-        .unwrap_or_else(|_| Err(text::model_damaged().into()))
+    guarded(parsed)
+        .unwrap_or_else(|| Err(text::model_damaged().into()))
         .map(|asset| asset.model)
 }
 
@@ -723,8 +723,8 @@ pub fn load_animation_library(path: &Path) -> Result<AnimationLibrary, String> {
             }
         })
         .and_then(|bytes| {
-            std::panic::catch_unwind(|| parse_library_bytes(&bytes))
-                .unwrap_or_else(|_| Err(text::model_damaged().into()))
+            guarded(|| parse_library_bytes(&bytes))
+                .unwrap_or_else(|| Err(text::model_damaged().into()))
         });
     cache
         .lock()

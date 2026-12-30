@@ -3,6 +3,7 @@
 //! broken one is refused here and not silently in the game.
 
 use crate::bounded;
+use crate::guarded::guarded;
 use crate::text;
 use std::fs;
 use std::io::Cursor;
@@ -145,8 +146,8 @@ pub fn check_music(path: &Path, max_megabytes: u64) -> Result<(), String> {
         return Err(text::damaged_audio().into());
     }
     // A damaged file can trip an assertion inside the decoder.
-    std::panic::catch_unwind(|| decode_first_packet(extension, bytes))
-        .unwrap_or_else(|_| Err(text::damaged_audio().into()))
+    guarded(|| decode_first_packet(extension, bytes))
+        .unwrap_or_else(|| Err(text::damaged_audio().into()))
 }
 
 fn decode_first_packet(extension: &str, bytes: Vec<u8>) -> Result<(), String> {
@@ -188,8 +189,8 @@ fn decode_first_packet(extension: &str, bytes: Vec<u8>) -> Result<(), String> {
 
 fn decode(extension: &str, bytes: &[u8], max_pcm_bytes: u64) -> Result<Pcm, String> {
     // A damaged file can trip an assertion inside the decoder.
-    std::panic::catch_unwind(|| decode_bytes(extension, bytes, max_pcm_bytes))
-        .unwrap_or_else(|_| Err(text::damaged_audio().into()))
+    guarded(|| decode_bytes(extension, bytes, max_pcm_bytes))
+        .unwrap_or_else(|| Err(text::damaged_audio().into()))
 }
 
 /// Whether any WAV `fmt ` chunk in the bytes has a channel count whose block alignment overflows

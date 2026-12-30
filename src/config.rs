@@ -121,6 +121,19 @@ pub struct Config {
     pub mod_editor: bool,
     /// What the window is written in.
     pub language: LanguageChoice,
+    /// The answer to whether crash reports and usage statistics are shared. `None`: not asked yet.
+    pub telemetry: Option<Sharing>,
+}
+
+/// Off has no id, so that turning it off forgets the old one.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Sharing {
+    Off,
+    /// A random id, which stands for this copy of the manager and nothing else.
+    On {
+        id: String,
+    },
 }
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -195,6 +208,7 @@ impl Default for Config {
             rpm: false,
             mod_editor: false,
             language: LanguageChoice::System,
+            telemetry: None,
         }
     }
 }

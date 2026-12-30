@@ -464,6 +464,33 @@ arrives off and waits for you to accept the disclaimer. One whose settings or fi
 package could not bring makes the whole file count as damaged. An export that holds mods with code
 needs a manager that knows them, and so do one that holds folders or pilot folders.
 
+## Crash reports and usage statistics
+
+On its first start, a release asks whether it may send crash reports and usage statistics to the
+developer. Nothing is sent before you press **Share**, and nothing after **No thanks**. Change the
+answer in the settings with **Share crash reports and usage statistics**.
+
+They go to [Sentry](https://sentry.io), an online service. This is all that is sent:
+
+- **When the manager starts and closes**, and whether it crashed.
+- **A crash:** where in the manager's code it happened, and the names of the program files and
+  Windows libraries that were loaded, without their folders. The error message is sent only when it
+  is fixed text of the program.
+- **Features:** that you opened a tab or used a feature, such as Launch, a new profile, a contact
+  sheet or an export.
+- **Once per start:** the game's version, the language, whether the Mod Editor is on, and how many
+  mods, pilots and user files you have.
+- **With all of these:** the manager's version, a random ID, and, with a crash, the Windows version
+  and the type of processor.
+
+Never sent: the names of mods, pilots, profiles or files, folder paths, anything you type, the name
+of your PC, the log, or the game's saves. Sentry sees your IP address when the manager connects, as
+any site does, and is set not to store it.
+
+The random ID is made when you press **Share**, and turning sharing off deletes it. Exports don't
+hold it. `ndivmm-cli` sends nothing, and neither does a manager you build yourself. The code is in
+[src/telemetry.rs](src/telemetry.rs).
+
 ## Remove the manager
 
 In the settings, **Delete all data…** offers two levels. The game must be closed.
@@ -603,7 +630,7 @@ Everything sits beside the exe, so you can move the whole setup as one folder.
 
 | File or folder | What it holds |
 |---|---|
-| `config.json` | Your settings, and the `override.cfg` lines you switched off |
+| `config.json` | Your settings, the `override.cfg` lines you switched off, and whether you share crash reports, with the random ID |
 | `profiles.json` | Your profiles |
 | `folders.json` | The folders of the mod list, once you make one |
 | `pilot_folders.json` | The folders of the pilot list, once you make one |
@@ -716,6 +743,11 @@ GitHub Actions checks and builds every push to `master` and `release`. Only a pu
 scans the exe on VirusTotal, attests the build, and publishes `v<version>`, with the commits since
 the last release as notes, if that version has no release yet.
 
+A push to `release` also gives the exe the Sentry address and uploads its `.pdb`, so that crash
+reports name functions and lines. This needs the repository secrets `SENTRY_DSN`, `SENTRY_ORG`,
+`SENTRY_PROJECT` and `SENTRY_AUTH_TOKEN`. Without `SENTRY_DSN` the release asks nothing and sends
+nothing.
+
 ### Code layout
 
 | Module | Role |
@@ -749,6 +781,8 @@ the last release as notes, if that version has no release yet.
 | `godot.rs` | Reading the static models Godot imported, for mods that ship no `.glb` |
 | `model.rs` | Reading `.glb` files, model statistics, and embedded animation clips |
 | `text.rs` | All interface text, in each language |
+| `guarded.rs` | Running a parser that may panic on a damaged file |
+| `telemetry.rs` | What is sent to Sentry, after the player agrees |
 | `ui/` | The window |
 
 ## Disclaimer
