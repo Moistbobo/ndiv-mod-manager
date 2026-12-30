@@ -1521,7 +1521,12 @@ impl Locked<'_> {
     pub fn remove_item(&self, m: &StoreMod, item: &ItemRef) -> Result<()> {
         self.refuse_while_running(text::close_before_mod())?;
         equipment::remove_item(m, item)?;
-        self.backups().make_default(item)
+        // The file is gone by now, so this is no failure to remove it. A new file under the same
+        // path clears its backups again.
+        if let Err(e) = self.backups().make_default(item) {
+            log::warn!("editor: {e}");
+        }
+        Ok(())
     }
 
     /// An earlier mod of this id may have left backups under a new file's path.
