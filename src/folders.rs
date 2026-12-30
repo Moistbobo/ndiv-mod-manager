@@ -1,5 +1,6 @@
-//! folders.json: the folders the player sorts the mod list into, and the rules that sort it by
-//! what each mod holds. Folders only arrange the list. They change nothing about which mods load.
+//! folders.json and pilot_folders.json: the folders the player sorts the mod and pilot lists into,
+//! and the rules that sort mods by what they hold. Folders only arrange the list. They change
+//! nothing about which mods or pilots load.
 
 use std::collections::{BTreeMap, BTreeSet};
 

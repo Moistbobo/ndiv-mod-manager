@@ -48,6 +48,8 @@ pub struct Session {
     pub added: Option<Added>,
     /// `None` when folders.json could not be read, so that it is not overwritten.
     pub folders: Option<Folders>,
+    /// `None` when pilot_folders.json could not be read, so that it is not overwritten.
+    pub pilot_folders: Option<Folders>,
     /// The state files as this session last read or wrote them.
     seen: Snapshot,
     /// Set when `lock` found that someone else had written, until the caller takes it.
@@ -58,7 +60,7 @@ pub struct Session {
 
 /// The files another manager process can change under this one: config, profiles and dates
 /// added, then the four journals, the record of `override.cfg` and the folders.
-type Snapshot = [Option<Vec<u8>>; 9];
+type Snapshot = [Option<Vec<u8>>; 10];
 
 fn snapshot(paths: &AppPaths) -> Snapshot {
     [
@@ -71,6 +73,7 @@ fn snapshot(paths: &AppPaths) -> Snapshot {
         &paths.script_journal,
         &paths.script_blocks,
         &paths.folders,
+        &paths.pilot_folders,
     ]
     .map(|path| std::fs::read(path).ok())
 }
@@ -285,6 +288,9 @@ impl Session {
         let folders = config::load::<Folders>(&paths.folders)
             .map_err(|e| errors.push(e.to_string()))
             .ok();
+        let pilot_folders = config::load::<Folders>(&paths.pilot_folders)
+            .map_err(|e| errors.push(e.to_string()))
+            .ok();
         // Translations and music now share one folder. Carry the old default `localizations\`
         // folder and the journal's paths over once, unless a folder of the user's own was chosen.
         if lock.is_some() && config_read && config.user_dropbox_source.is_none() {
@@ -313,6 +319,7 @@ impl Session {
             profiles,
             added,
             folders,
+            pilot_folders,
         };
         (session, errors)
     }
@@ -341,6 +348,9 @@ impl Session {
             }
             if now[8] != self.seen[8] {
                 self.folders = Some(config::load::<Folders>(&self.paths.folders)?);
+            }
+            if now[9] != self.seen[9] {
+                self.pilot_folders = Some(config::load::<Folders>(&self.paths.pilot_folders)?);
             }
             self.seen = now;
             self.reloaded = true;
@@ -931,6 +941,34 @@ impl Locked<'_> {
         }
     }
 
+    /// Changes the pilot folders and saves them. Does nothing when pilot_folders.json could not
+    /// be read.
+    pub fn change_pilot_folders(&mut self, change: impl FnOnce(&mut Folders)) -> Result<()> {
+        let Some(folders) = &mut self.pilot_folders else {
+            return Ok(());
+        };
+        let before = folders.clone();
+        change(folders);
+        if *folders == before {
+            return Ok(());
+        }
+        let saved = self.save_pilot_folders();
+        if saved.is_err() {
+            self.pilot_folders = Some(before);
+        }
+        saved
+    }
+
+    /// An install with no pilot folders gets no file.
+    pub fn save_pilot_folders(&self) -> Result<()> {
+        match &self.pilot_folders {
+            Some(folders) if !folders.is_empty() || self.paths.pilot_folders.exists() => {
+                config::save(&self.paths.pilot_folders, folders)
+            }
+            _ => Ok(()),
+        }
+    }
+
     pub fn save_added(&self) -> Result<()> {
         match &self.added {
             Some(added) => config::save(&self.paths.added, added),
@@ -1263,9 +1301,13 @@ impl Locked<'_> {
             if let Some(added) = &mut self.added {
                 added.pilots.remove(&name.to_lowercase());
             }
+            if let Some(folders) = &mut self.pilot_folders {
+                folders.forget(&name.to_lowercase());
+            }
             outcome.done.push(name.clone());
         }
         outcome.errors.extend(self.save_added().err());
+        outcome.errors.extend(self.save_pilot_folders().err());
         Ok(outcome)
     }
 
