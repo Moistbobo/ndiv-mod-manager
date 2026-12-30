@@ -25,7 +25,13 @@ const LIST_W: f32 = 150.0;
 /// Folders named under a mod before the rest are counted.
 const FOLDERS_NAMED: usize = 2;
 
-pub fn row(ui: &mut egui::Ui, index: usize, row: &CodeRow, actions: &mut Vec<Action>) {
+pub fn row(
+    ui: &mut egui::Ui,
+    index: usize,
+    row: &CodeRow,
+    built_in: bool,
+    actions: &mut Vec<Action>,
+) {
     let pal = Palette::of(ui);
     let (_, rect) = ui.allocate_space(vec2(ui.available_width(), ROW_H));
     let id = ui.scope_id().with(("code", &row.id));
@@ -50,6 +56,8 @@ pub fn row(ui: &mut egui::Ui, index: usize, row: &CodeRow, actions: &mut Vec<Act
         (text::badge_changed(), pal.danger)
     } else if row.clashes {
         (text::badge_clash(), pal.danger)
+    } else if built_in {
+        (text::badge_built_in(), pal.danger)
     } else if row.on {
         (text::badge_runs_code(), pal.warn)
     } else {

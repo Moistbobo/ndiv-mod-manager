@@ -44,5 +44,6 @@ pub mod store;
 pub mod text;
 pub mod tscn;
 pub mod watch;
+pub mod xinba;
 
 pub use error::{Error, Result};

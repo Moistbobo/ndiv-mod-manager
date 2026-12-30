@@ -38,6 +38,7 @@ use ndiv_mod_manager::store::{self, Store, StoreMod};
 use ndiv_mod_manager::text;
 use ndiv_mod_manager::tscn::{self, Nose, Picked};
 use ndiv_mod_manager::watch::{self, ReadyMod, WatchEvent, Watcher};
+use ndiv_mod_manager::xinba;
 use ndiv_mod_manager::{game, logger};
 
 mod code_mods;
@@ -126,6 +127,8 @@ struct ScriptRow {
     badge: Badge,
     /// Of the script files as they are now; `None` when they can't be read.
     hash: Option<String>,
+    /// It starts Xinba's own scripts.
+    xinba: bool,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -691,7 +694,14 @@ impl App {
                 {
                     first_seen.push((entry.name.clone(), hash.clone()));
                 }
-                ScriptRow { entry, badge, hash }
+                let last = entry.targets.last().map(String::as_str);
+                let xinba = xinba::starts_scripts(last, |file| game_dir.join(file).is_file());
+                ScriptRow {
+                    entry,
+                    badge,
+                    hash,
+                    xinba,
+                }
             })
             .collect();
         self.scripts = Scripts { bytes, rows };
@@ -2173,6 +2183,18 @@ impl App {
         }
         self.change_config(|config| config.pilots_source = source);
         self.refresh_pilots();
+    }
+
+    fn has_xinba_built_in(&self) -> bool {
+        let version = self.game_version.as_deref();
+        version.is_some_and(|v| !game::is_older(v, game::XINBA_BUILT_IN_SINCE))
+    }
+
+    /// Whether any mod of Xinba's package is ticked.
+    fn xinba_pack_ticked(&self) -> bool {
+        let ticked = self.session.enabled();
+        let mut mods = self.mods.iter().map(|m| &m.manifest);
+        mods.any(|m| ticked.contains(&m.id) && xinba::is_pack(m))
     }
 
     fn read_game_version(&mut self) {

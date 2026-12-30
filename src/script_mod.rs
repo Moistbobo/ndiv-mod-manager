@@ -24,7 +24,7 @@ use crate::error::{Error, short_name};
 use crate::import::{self, Names, Staging};
 use crate::override_cfg::OVERRIDE_FILE;
 use crate::override_cfg::block::{self, ModSettings, Setting};
-use crate::{archive, bounded, game, link, store, text};
+use crate::{archive, bounded, game, link, store, text, xinba};
 
 const RECORD_FILE: &str = "package.json";
 const FILES_DIR: &str = "files";
@@ -983,6 +983,15 @@ impl Version {
             all.update(format!("{file}\0{}\n", self.hash_of(file)));
         }
         hex(&all.finalize())
+    }
+
+    /// Whether loading it starts Xinba's own scripts.
+    pub fn starts_xinba(&self) -> bool {
+        let targets = self.record.settings.iter().filter_map(autoload_target);
+        xinba::starts_scripts(targets, |file| {
+            let mut files = self.record.files.keys();
+            files.any(|f| f.eq_ignore_ascii_case(file))
+        })
     }
 
     pub fn linked(&self) -> Linked {
