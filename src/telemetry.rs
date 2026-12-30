@@ -224,7 +224,7 @@ fn feature(action: &Action) -> Option<&'static str> {
         Action::SetPilots(..) => "switch_pilots",
         Action::SetFiles(..) => "switch_user_files",
         Action::ToggleCodeMod(..) => "switch_code_mod",
-        Action::ConfirmCodeAdd => "add_code_mod",
+        Action::ConfirmCodeAdd { .. } => "add_code_mod",
         Action::UseVersion(..) | Action::UseCodeVersion(..) => "use_version",
         Action::SelectProfile(..) => "select_profile",
         Action::AskProfile(ProfileDialog::New(..)) => "new_profile",

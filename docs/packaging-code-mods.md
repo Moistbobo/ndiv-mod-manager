@@ -100,7 +100,12 @@ These mods have no ID, so the manager goes by names.
 - **New number for every release.** A version the player already has is refused.
 - **Updates:** a zip is offered as an update if it shares an autoload name with an installed mod, or
   if at least half of its top folders are the same. The game's own names, such as `Mods`, don't
-  count. Rename both and players get a second mod instead of an update.
+  count. Rename both and players get a second mod instead of an update. The player can also choose
+  to add your zip as a separate mod.
+- **Xinba's loader:** if all your zip shares with an installed mod is the `XinbaModules` autoload,
+  and their titles differ, the dialog offers to add it as a separate mod first. The title is the
+  file name without version numbers, a leading `NDIV_<game>` or `DIV_<game>`, and a trailing `Full`,
+  `Update` or `R<n>`.
 - **Generic names cause trouble.** With a folder called `Scripts` or an autoload called `Main`, your
   mod can be offered as an update of someone else's. Add your name or a tag.
 

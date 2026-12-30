@@ -57,6 +57,8 @@ const MAX_TEXT_BYTES: u64 = 4 << 20;
 const READ_BUDGET: u64 = 64 << 20;
 const MAX_NAME: usize = 64;
 const MAX_VERSION: usize = 32;
+/// The autoload of Xinba's loader, which packages that are not versions of each other share.
+const SHARED_LOADER: &str = "XinbaModules";
 
 /// Folders of the game that hold what the player puts there. A package can't bring one.
 const GAME_FOLDERS: [&str; 4] = [
@@ -920,6 +922,41 @@ fn name_and_version(path: &Path) -> (String, Option<String>) {
     (shortened(name), Some(version))
 }
 
+/// What a mod is called whatever its version: the name of its package without version numbers, a
+/// leading `NDIV_<game>` or `DIV_<game>`, and a trailing `Full`, `Update` or `R<n>`.
+fn title(name: &str) -> String {
+    let number = |word: &str| !word.is_empty() && word.bytes().all(|b| b.is_ascii_digit());
+    let is_version = |word: &str| {
+        let parts = word.strip_prefix('v');
+        let dotted = word.contains('.') || parts.is_some();
+        dotted && parts.unwrap_or(word).split('.').all(number)
+    };
+    let lower = name.to_lowercase();
+    let mut words: Vec<&str> = lower
+        .split([' ', '_', '-'])
+        .filter(|word| !word.is_empty() && !is_version(word))
+        .collect();
+    if matches!(words.first(), Some(&("ndiv" | "div"))) {
+        words.remove(0);
+        if words.first().is_some_and(|word| number(word)) {
+            words.remove(0);
+        }
+    }
+    let is_ending = |word: &str| {
+        matches!(word, "full" | "update") || word.strip_prefix('r').is_some_and(number)
+    };
+    while words.last().is_some_and(|word| is_ending(word)) {
+        words.pop();
+    }
+    words.join(" ")
+}
+
+/// Whether two package names are of the same mod. A name that is all version has no title.
+pub fn same_title(a: &str, b: &str) -> bool {
+    let titled = title(a);
+    a == b || !titled.is_empty() && titled == title(b)
+}
+
 /// Takes off the ` (1)` a browser adds to a second download.
 fn without_copy_number(stem: &str) -> &str {
     stem.strip_suffix(')')
@@ -1134,9 +1171,10 @@ impl ScriptMod {
         chosen.unwrap_or(&self.versions[0])
     }
 
+    /// How much a package looks like another version of this mod, or `None` when it does not.
     /// These mods carry no id, so this goes by what they put in the game: the same autoload name,
-    /// or half of the package's folders.
-    fn is_updated_by(&self, contents: &Contents) -> bool {
+    /// or half of the package's folders. A greater value is a better match.
+    fn likeness(&self, contents: &Contents) -> Option<(Strength, bool, usize)> {
         // A part of the game is no mod's own name: two that replace it are two mods.
         let names = |settings: &[Setting]| -> HashSet<String> {
             let names = settings.iter().filter_map(autoload_name);
@@ -1148,14 +1186,43 @@ impl ScriptMod {
         };
         let new_names = names(&contents.settings);
         let new_folders = folders(&contents.linked);
-        self.versions.iter().any(|version| {
+        let like = |version: &Version| {
             let shared = folders(&version.linked())
                 .intersection(&new_folders)
                 .count();
-            !names(&version.record.settings).is_disjoint(&new_names)
-                || (shared > 0 && shared * 2 >= new_folders.len())
-        })
+            let old_names = names(&version.record.settings);
+            let mut shared_names = old_names.intersection(&new_names).peekable();
+            let half = shared > 0 && shared * 2 >= new_folders.len();
+            if !half && shared_names.peek().is_none() {
+                return None;
+            }
+            let titled = same_title(&version.record.name, &contents.name);
+            let own_name = shared_names.any(|name| !name.eq_ignore_ascii_case(SHARED_LOADER));
+            let strength = if shared > 0 || titled || own_name {
+                Strength::Strong
+            } else {
+                Strength::LoaderOnly
+            };
+            Some((strength, titled, shared))
+        };
+        self.versions.iter().filter_map(like).max()
     }
+}
+
+/// How sure it is that a package is another version of an installed mod.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub enum Strength {
+    /// All they share is Xinba's loader, and their titles differ.
+    LoaderOnly,
+    /// They share folders, a title or an autoload of their own.
+    Strong,
+}
+
+/// The installed mod that a package may be another version of.
+#[derive(Debug, Clone, Copy)]
+pub struct Match<'a> {
+    pub installed: &'a ScriptMod,
+    pub strength: Strength,
 }
 
 /// The folder that keeps the script mods.
@@ -1338,9 +1405,16 @@ fn settings_fit(settings: &[Setting]) -> bool {
     !settings.is_empty() && read.is_some_and(|read| read.settings == settings)
 }
 
-/// The installed mod that a package is another version of.
-pub fn updated_by<'a>(mods: &'a [ScriptMod], contents: &Contents) -> Option<&'a ScriptMod> {
-    mods.iter().find(|m| m.is_updated_by(contents))
+/// The installed mod that a package is most likely another version of. The first of equals wins.
+pub fn updated_by<'a>(mods: &'a [ScriptMod], contents: &Contents) -> Option<Match<'a>> {
+    mods.iter()
+        .rev()
+        .filter_map(|installed| Some((installed.likeness(contents)?, installed)))
+        .max_by_key(|(likeness, _)| *likeness)
+        .map(|((strength, ..), installed)| Match {
+            installed,
+            strength,
+        })
 }
 
 /// The names of the mods in `others` that bring one of the package's folders or files, or set one

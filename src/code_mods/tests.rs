@@ -66,7 +66,7 @@ impl Window {
     /// Ticks the box, presses the button and waits for the unpacking.
     fn accept(&mut self) {
         self.app.code.ask.as_mut().expect("a question").ticked = true;
-        self.app.confirm_code_add();
+        self.app.confirm_code_add(false);
         let start = Instant::now();
         while self.app.code.unpack.is_some() {
             assert!(start.elapsed() < Duration::from_secs(30), "still unpacking");
@@ -137,6 +137,109 @@ impl Window {
         self.frame(vec![Event::PointerMoved(pos), button(true)]);
         self.frame(vec![button(false)]);
     }
+}
+
+/// A zip of a mod that runs through Xinba's loader and keeps its files in `folder`.
+fn loader(dir: &Path, file: &str, folder: &str) -> PathBuf {
+    zip(
+        &dir.join(file),
+        &[
+            (
+                "override.cfg",
+                "[autoload]\nXinbaModules=\"res://XinbaModules.gd\"\n",
+            ),
+            ("XinbaModules.gd", file),
+            (&format!("{folder}/boot.gd"), "extends Node"),
+        ],
+    )
+}
+
+impl Window {
+    /// Presses a button of the dialog about a package and waits for the unpacking.
+    fn answer(&mut self, label: &str) {
+        self.click(text::i_understand());
+        self.click(label);
+        assert!(self.app.code.ask.is_none());
+        let start = Instant::now();
+        while self.app.code.unpack.is_some() {
+            assert!(start.elapsed() < Duration::from_secs(30), "still unpacking");
+            std::thread::sleep(Duration::from_millis(5));
+            self.app.follow_code_mods(&self.ctx);
+        }
+    }
+
+    /// Each mod's name and versions, by name.
+    fn mods(&self) -> Vec<(String, Vec<String>)> {
+        let rows = self.app.code.rows.iter();
+        let mut mods: Vec<_> = rows.map(|r| (r.name.clone(), r.releases.clone())).collect();
+        mods.sort();
+        mods
+    }
+}
+
+fn named(name: &str, releases: &[&str]) -> (String, Vec<String>) {
+    let releases = releases.iter().map(|r| (*r).to_owned()).collect();
+    (name.to_owned(), releases)
+}
+
+#[test]
+fn a_package_that_shares_only_the_loader_is_added_beside_and_updates_go_to_their_own() {
+    let mut window = Window::new();
+    let dir = window.tmp.path().to_path_buf();
+    let tree = loader(&dir, "TECH TREE_v4.2.0.zip", "NDIV_Loadouts");
+    window.app.add_dropped(&tree);
+    window.accept();
+    let id = window.id();
+    window.app.toggle_code_mod(&id, true);
+
+    // The same version number as the tree, which is not the same package.
+    let laser = loader(&dir, "LASER REWORK_v4.2.0.zip", "NDIV_Optics");
+    window.app.add_dropped(&laser);
+    let ask = window.app.code.ask.as_ref().expect("asked, not refused");
+    assert!(ask.update.is_none());
+    assert_eq!(ask.clashes, ["TECH TREE"]);
+    window.app.cancel_code_add();
+
+    let laser = loader(&dir, "LASER REWORK_v24.zip", "NDIV_Optics");
+    window.app.add_dropped(&laser);
+    let ask = window.app.code.ask.as_ref().unwrap();
+    assert!(ask.update.as_ref().unwrap().weak);
+    assert_eq!(ask.clashes, ["TECH TREE"]);
+    assert!(!window.shows(&text::code_update_title("TECH TREE", "24")));
+    window.answer(text::code_add_separate());
+    assert_eq!(
+        window.mods(),
+        [
+            named("LASER REWORK", &["24"]),
+            named("TECH TREE", &["4.2.0"])
+        ]
+    );
+
+    let later = loader(&dir, "LASER REWORK_v25.zip", "NDIV_Optics");
+    window.app.add_dropped(&later);
+    let ask = window.app.code.ask.as_ref().unwrap();
+    assert_eq!(ask.update.as_ref().unwrap().name, "LASER REWORK");
+    window.answer(text::code_update());
+    assert_eq!(
+        window.mods(),
+        [
+            named("LASER REWORK", &["25", "24"]),
+            named("TECH TREE", &["4.2.0"])
+        ]
+    );
+}
+
+#[test]
+fn the_button_that_is_not_the_main_one_does_what_it_says() {
+    let mut window = Window::new();
+    window.add("1.0");
+    let newer = tree(window.tmp.path(), "1.1");
+    window.app.add_dropped(&newer);
+    window.answer(text::code_add_separate());
+    assert_eq!(
+        window.mods(),
+        [named("Tree", &["1.0"]), named("Tree", &["1.1"])]
+    );
 }
 
 #[test]
