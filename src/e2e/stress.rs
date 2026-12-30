@@ -516,6 +516,9 @@ fn keys_act_on_the_user_files_panel_that_was_clicked_last() {
             assert!(!gui.sees(&text::selected(2)), "{}", gui.screen());
 
             gui.click(text::panel_music());
+            // A small song does not read as nothing.
+            assert!(gui.sees_part(" KB"), "{}", gui.screen());
+            assert!(!gui.sees_part("0.0 MB"), "{}", gui.screen());
             press(gui, Key::A, Modifiers::COMMAND);
             assert!(gui.sees(&text::selected(2)), "{}", gui.screen());
             press(gui, Key::Delete, Modifiers::NONE);
