@@ -2,22 +2,20 @@ name: checks
 
 on:
   pull_request:
-  # Only to fill the fuzz build cache: a pull request can read the caches of master, not of
-  # another pull request.
+  # Two pull requests can each pass and still break together.
   push:
     branches: [master]
 
 permissions:
   contents: read
 
-# One check run per PR; a new push cancels the stale run.
+# One check run per ref; a new push to a PR cancels the stale run, and every merge keeps its own.
 concurrency:
-  group: checks-${{ github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  group: checks-${{ github.event_name == 'push' && github.sha || github.ref }}
+  cancel-in-progress: true
 
 jobs:
   windows:
-    if: github.event_name == 'pull_request'
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
@@ -85,7 +83,7 @@ jobs:
         run: cargo fuzz build
 
       - name: Run bounded fuzz targets
-        if: steps.changes.outputs.fuzz && github.event_name == 'pull_request'
+        if: steps.changes.outputs.fuzz
         run: |
           for target in manifest model image item_json audio override_cfg gltf tscn export_archive mod_list script_mod; do
             mkdir -p "fuzz/corpus/$target"

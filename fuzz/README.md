@@ -48,7 +48,7 @@ cargo +nightly fuzz run "$target" "fuzz/corpus/$target" -- \
 
 Run the same command for `manifest`, `model`, `image`, `item_json`, `audio`, `override_cfg`, `gltf`, `tscn`,
 `export_archive`, and `mod_list`. The `fuzz` job
-in `.github/workflows/checks.yml` runs this bounded pass on each pull request that
+in `.github/workflows/checks.yml` runs this bounded pass on each pull request, and each merge to `master`, that
 changes a file which can reach a parser. The job's first step lists the files that cannot.
 
 ## Handling a crash
