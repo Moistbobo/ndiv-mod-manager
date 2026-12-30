@@ -10,6 +10,10 @@ use super::journey;
 
 pub(super) const NAME: &str = "Research";
 pub(super) const PACK: &str = "Xinba Tree";
+/// A mod of his package that says someone else wrote it, as some in 3.5.1 do.
+const OTHERS_PACK: &str = "Borrowed Gun";
+const OTHERS_MANIFEST: &str =
+    r#"{"id":"ndiv_gun","name":"Borrowed Gun","version":"3.5.1","author":"Ann"}"#;
 
 const LOADER: &str = concat!(
     "extends Node\n",
@@ -55,7 +59,7 @@ fn add(gui: &mut Gui, files: &[(&str, &str)]) {
     }
 }
 
-/// His package as 4.1.8 ships it, with one of its ordinary mods, turned on.
+/// His package as 4.1.8 ships it, with two of its ordinary mods, turned on.
 pub(super) fn add_research(gui: &mut Gui) {
     let manifest =
         format!(r#"{{"id":"ndiv_tree","name":"{PACK}","version":"4.1.8","author":"Xinba"}}"#);
@@ -65,6 +69,7 @@ pub(super) fn add_research(gui: &mut Gui) {
             ("NDIV_Research/Pilot.gd", "extends Node\n"),
             ("NDIV_Research/fleet.json", "{}"),
             ("mods/ndiv_tree/mod.json", &manifest),
+            ("mods/ndiv_gun/mod.json", OTHERS_MANIFEST),
         ],
     );
     gui.click(NAME);
@@ -107,6 +112,12 @@ fn the_library_copy_is_marked_until_it_and_its_packs_are_off() {
             assert_shows(gui, true, false, false, true);
 
             gui.tick(PACK);
+            assert_shows(gui, true, false, false, true);
+
+            let filter = gui.at(text::hint_all()).center();
+            gui.type_at(filter, "ndiv_");
+            gui.click(text::select_all());
+            gui.click(text::disable());
             assert_shows(gui, true, false, false, false);
         },
     );
@@ -146,8 +157,15 @@ fn another_module_on_his_loader_is_not_marked() {
         "another_module_on_his_loader_is_not_marked",
         |gui| {
             game_is(gui, "0.8.0");
-            add(gui, &[("NDIV_Optics/Optics.gd", "extends Node\n")]);
+            add(
+                gui,
+                &[
+                    ("NDIV_Optics/Optics.gd", "extends Node\n"),
+                    ("mods/ndiv_gun/mod.json", OTHERS_MANIFEST),
+                ],
+            );
             gui.click(NAME);
+            assert!(gui.sees(OTHERS_PACK), "{}", gui.screen());
             assert!(gui.sees(text::badge_runs_code()), "{}", gui.screen());
             assert_shows(gui, false, false, false, false);
         },

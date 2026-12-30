@@ -2190,11 +2190,9 @@ impl App {
         version.is_some_and(|v| !game::is_older(v, game::XINBA_BUILT_IN_SINCE))
     }
 
-    /// Whether any mod of Xinba's package is ticked.
     fn xinba_pack_ticked(&self) -> bool {
-        let ticked = self.session.enabled();
-        let mut mods = self.mods.iter().map(|m| &m.manifest);
-        mods.any(|m| ticked.contains(&m.id) && xinba::is_pack(m))
+        let library = self.mods.iter().map(|m| &m.manifest);
+        xinba::pack_is_on(library, self.session.enabled())
     }
 
     fn read_game_version(&mut self) {

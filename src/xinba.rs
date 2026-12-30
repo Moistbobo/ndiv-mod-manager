@@ -1,5 +1,7 @@
 //! Xinba's mod, which the game has had built in since `game::XINBA_BUILT_IN_SINCE`. His old
-//! scripts run on top of the built-in copy, and any mod of his package keeps that copy off.
+//! scripts run on top of the built-in copy, and any `ndiv_` mod that is on keeps that copy off.
+
+use std::collections::BTreeSet;
 
 use crate::manifest::ModManifest;
 
@@ -29,9 +31,21 @@ pub fn starts_scripts<'a>(
     })
 }
 
-/// Whether this is one of the ordinary mods of his package.
-pub fn is_pack(manifest: &ModManifest) -> bool {
-    manifest.id.starts_with("ndiv_") && manifest.author == "Xinba"
+/// Whether a ticked mod of the library keeps the built-in copy off. The game goes by the `ndiv_`
+/// ID alone, and his package has mods under other authors. A library with none by him is taken
+/// never to have had it.
+pub fn pack_is_on<'a>(
+    library: impl IntoIterator<Item = &'a ModManifest>,
+    ticked: &BTreeSet<String>,
+) -> bool {
+    let (mut his, mut on) = (false, false);
+    for manifest in library {
+        if manifest.id.starts_with("ndiv_") {
+            his |= manifest.author == "Xinba";
+            on |= ticked.contains(&manifest.id);
+        }
+    }
+    his && on
 }
 
 #[cfg(test)]
@@ -62,15 +76,30 @@ mod tests {
     }
 
     #[test]
-    fn a_pack_is_an_ndiv_mod_by_xinba() {
-        for (id, author, pack) in [
-            ("ndiv_tree", "Xinba", true),
-            ("ndiv_tree", "Ann", false),
-            ("tree", "Xinba", false),
-        ] {
-            let json = format!(r#"{{"id":"{id}","name":"N","version":"1","author":"{author}"}}"#);
-            let manifest = ModManifest::parse(json.as_bytes()).unwrap();
-            assert_eq!(is_pack(&manifest), pack, "{id} by {author}");
-        }
+    fn any_ticked_ndiv_mod_counts_once_one_by_xinba_is_there() {
+        let library = |mods: &[(&str, &str)]| -> Vec<ModManifest> {
+            mods.iter()
+                .map(|(id, author)| {
+                    let json =
+                        format!(r#"{{"id":"{id}","name":"N","version":"1","author":"{author}"}}"#);
+                    ModManifest::parse(json.as_bytes()).unwrap()
+                })
+                .collect()
+        };
+        let check = |mods: &[(&str, &str)], ticked: &[&str], on: bool| {
+            let ids = ticked.iter().map(|id| (*id).to_owned()).collect();
+            assert_eq!(pack_is_on(&library(mods), &ids), on, "{mods:?} {ticked:?}");
+        };
+        let both = [("ndiv_tree", "Xinba"), ("ndiv_gun", "Ann")];
+        check(&both, &["ndiv_tree"], true);
+        check(&both, &["ndiv_gun"], true);
+        check(&both, &[], false);
+        check(&[("ndiv_gun", "Ann")], &["ndiv_gun"], false);
+        check(&[("tree", "Xinba")], &["tree"], false);
+        check(
+            &[("tree", "Xinba"), ("ndiv_gun", "Ann")],
+            &["ndiv_gun"],
+            false,
+        );
     }
 }
