@@ -251,6 +251,27 @@ fn conflicts_list_the_file_two_ticked_mods_replace() {
 }
 
 #[test]
+fn conflicts_count_a_mods_option_only_while_it_is_switched_on() {
+    let tmp = setup(&[("one", "[]"), ("two", "[]")]);
+    let dir = tmp.path();
+    for id in ["one", "two"] {
+        let store = dir.join("app/store").join(id);
+        let manifest =
+            format!(r#"{{"id":"{id}","name":"{id}","version":"1","settings":[{{"id":"hard"}}]}}"#);
+        write(&store.join("mod.json"), manifest.as_bytes());
+        write(&store.join("options/hard/data/x.json"), b"{}");
+    }
+    ok(dir, &["mods", "enable", "one", "two"]);
+    assert_eq!(ok(dir, &["conflicts"])["conflicts"], json!([]));
+    write(
+        &dir.join("appdata/Godot/app_userdata/NDIV/settings.cfg"),
+        b"[mod_settings]\n\none/hard=true\ntwo/hard=true\n",
+    );
+    let conflicts = ok(dir, &["conflicts"]);
+    assert_eq!(conflicts["conflicts"][0]["path"], "data/x.json");
+}
+
+#[test]
 fn a_contact_sheet_of_a_pilot_is_written_as_a_jpg() {
     if ndiv_mod_manager::render::headless_gpu().is_none() {
         eprintln!("skipped: no graphics adapter");

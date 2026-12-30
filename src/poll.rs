@@ -6,13 +6,14 @@ use std::thread;
 
 use eframe::egui;
 use ndiv_mod_manager::dropbox::{Dropbox, FileKind, UserFile};
-use ndiv_mod_manager::game;
+use ndiv_mod_manager::game::{self, Switches};
 use ndiv_mod_manager::pilots::{Pilot, Pilots};
 
 pub struct Checked {
     pub pilots: ndiv_mod_manager::Result<Vec<Pilot>>,
     pub files: ndiv_mod_manager::Result<UserFiles>,
     pub running: bool,
+    pub switches: Switches,
 }
 
 #[derive(Default)]
@@ -47,6 +48,7 @@ pub fn start(
     thread::spawn(move || {
         let pilots = pilots.map_or_else(|| Ok(Vec::new()), |p| p.list());
         let files = list_user_files(&shelves);
+        let switches = game::mod_switches(&game::settings_text());
         // Last, so that it is as fresh as can be when a deploy acts on it.
         let running = game_dir.is_some_and(|dir| {
             game::is_running(&dir, game::running_exes().iter().map(PathBuf::as_path))
@@ -55,6 +57,7 @@ pub fn start(
             pilots,
             files,
             running,
+            switches,
         };
         if tx.send(checked).is_ok() {
             ctx.request_repaint();

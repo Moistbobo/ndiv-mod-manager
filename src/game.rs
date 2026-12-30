@@ -3,6 +3,7 @@
 //! `mods/MODDING_KIT/README.txt`.
 
 use crate::bounded;
+use std::collections::BTreeMap;
 use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
@@ -32,6 +33,27 @@ pub fn is_valid_id(id: &str) -> bool {
         && id
             .chars()
             .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-' || c == '_')
+}
+
+/// The most switches one mod has in `mod.json` "settings" (0.8.0).
+pub const MAX_SETTINGS: usize = 24;
+
+pub fn is_valid_setting_id(id: &str) -> bool {
+    id.len() <= 64 && is_valid_id(id)
+}
+
+/// Engine settings no mod may carry.
+const BLOCK_NAMES: &[&str] = &["project.godot", "override.cfg", ".godot/extension_list.cfg"];
+
+/// Network settings no mod may change.
+const NET_LOCKED: &[&str] = &["data/master_server.json", "data/servers.json"];
+
+/// Whether the game refuses a mod that puts a file at `path`.
+pub fn is_refused_path(path: &str) -> bool {
+    BLOCK_NAMES
+        .iter()
+        .chain(NET_LOCKED)
+        .any(|refused| refused.eq_ignore_ascii_case(path))
 }
 
 pub fn is_reserved_entry(name: &str) -> bool {
@@ -256,13 +278,30 @@ pub fn mods_list_ticked(settings: &str) -> Vec<String> {
     mods_list(settings, "enabled=")
 }
 
-fn mods_list(settings: &str, key: &str) -> Vec<String> {
+/// The saved switches of mods, `<mod id>/<setting id>` to on or off. One not saved is as its
+/// `mod.json` has it by default.
+pub type Switches = BTreeMap<String, bool>;
+
+/// SETTINGS > MOD SETTINGS saves under `[mod_settings]`. Only `true` is on.
+pub fn mod_switches(settings: &str) -> Switches {
+    section(settings, "[mod_settings]")
+        .filter_map(|line| line.split_once('='))
+        .map(|(key, value)| (key.to_owned(), value == "true"))
+        .collect()
+}
+
+/// The lines under `header`, up to the next section.
+fn section<'a>(settings: &'a str, header: &'a str) -> impl Iterator<Item = &'a str> {
     settings
         .lines()
         .map(str::trim)
-        .skip_while(|line| *line != "[mods]")
+        .skip_while(move |line| *line != header)
         .skip(1)
         .take_while(|line| !line.starts_with('['))
+}
+
+fn mods_list(settings: &str, key: &str) -> Vec<String> {
+    section(settings, "[mods]")
         .find_map(|line| line.strip_prefix(key))
         .and_then(|list| serde_json::from_str(list).ok())
         .unwrap_or_default()
@@ -395,6 +434,23 @@ mod tests {
         ] {
             assert!(mods_list_order(none).is_empty(), "{none}");
         }
+    }
+
+    #[test]
+    fn mod_switches_are_read_as_the_game_writes_them() {
+        let text = "[mods]\r\n\r\nenabled=[\"a\"]\r\n\r\n[mod_settings]\r\n\r\n\
+                    example_settings/hard_rounds=false\r\nexample_settings/cheap_hats=true\r\n\
+                    a/word=\"true\"\r\n\r\n[menu]\r\nb/other=true\r\n";
+        let want = [
+            ("a/word", false),
+            ("example_settings/cheap_hats", true),
+            ("example_settings/hard_rounds", false),
+        ];
+        assert_eq!(
+            mod_switches(text),
+            want.map(|(key, on)| (key.to_owned(), on)).into()
+        );
+        assert!(mod_switches("[mods]\nenabled=[]").is_empty());
     }
 
     #[test]

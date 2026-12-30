@@ -6,6 +6,7 @@ use ndiv_mod_manager::equipment::{
     self, Backup, CALIBRE_CHARS, Document, HOLD_POINTS, ItemRef, Kind, MODES, MUZZLE2,
     PendingFiles, STATS,
 };
+use ndiv_mod_manager::game;
 use ndiv_mod_manager::limits::Limits;
 use ndiv_mod_manager::manifest::ManifestEdit;
 use ndiv_mod_manager::score;
@@ -444,7 +445,8 @@ pub fn conflicts(session: &Session, warnings: &mut Vec<String>) -> Output {
         .iter()
         .filter(|m| session.enabled().contains(&m.manifest.id))
         .collect();
-    let mut found = conflict::analyze(&on)?;
+    let switches = game::mod_switches(&game::settings_text());
+    let mut found = conflict::analyze(&on, &switches)?;
     conflict::name_items(&mut found, &on, session.config.game_dir.as_deref());
     let order = session.load_order(&mods);
     let outcome = |o: Option<Outcome>| {

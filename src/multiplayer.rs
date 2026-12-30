@@ -16,8 +16,9 @@ use sha2::{Digest, Sha256};
 use crate::archive;
 use crate::equipment;
 use crate::error::{Error, Result};
-use crate::game;
+use crate::game::{self, Switches};
 use crate::link;
+use crate::options;
 use crate::patch;
 use crate::reference::Reference;
 use crate::store::{ModKind, Stamp, StoreMod};
@@ -34,9 +35,11 @@ const HEADER: &str = "NDIV multiplayer list";
 /// The files of one mod that must match, and the code made from them.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Fingerprint {
-    /// Empty when the mod is the player's own.
+    /// Where they go in the game. Empty when the mod is the player's own.
     pub files: Vec<String>,
     pub code: String,
+    /// The mod's settings that were on.
+    pub switched_on: Vec<String>,
 }
 
 impl Fingerprint {
@@ -80,51 +83,64 @@ enum Part {
     Bytes(Vec<u8>),
 }
 
-pub fn fingerprint(m: &StoreMod, reference: &Reference) -> Result<Fingerprint> {
+pub fn fingerprint(
+    m: &StoreMod,
+    reference: &Reference,
+    switches: &Switches,
+) -> Result<Fingerprint> {
     let id = &m.manifest.id;
-    let listed: BTreeSet<String> = m.list_files()?.into_iter().collect();
-    let mut parts: BTreeMap<String, Part> = BTreeMap::new();
+    let switched_on = options::switched_on(&m.manifest, switches);
+    let put = options::put_files(m, switches)?;
+    // By where the file goes, then by which of the sources for that place it is.
+    let mut parts: BTreeMap<(&str, usize), (&str, Part)> = BTreeMap::new();
     let mut sounds = BTreeSet::new();
-    for file in &listed {
-        let target = patch::target(id, file);
-        let data = target.unwrap_or(file);
-        if data.starts_with("data/") && (target.is_some() || !file.starts_with("patches/")) {
-            if reference.is_local_only(data) {
-                continue;
-            }
-            if target.is_some() && data.starts_with("data/missions/") && only_art(m, file) {
-                continue;
-            }
-            if data.starts_with("data/equipment/")
-                && data.ends_with(".json")
-                && let Ok(json) = read_json(m, file)
+    for (path, sources) in &put {
+        let target = patch::target(id, path);
+        let data = target.unwrap_or(path);
+        for (i, file) in sources.iter().enumerate() {
+            if data.starts_with("data/") && (target.is_some() || !path.starts_with("patches/")) {
+                if reference.is_local_only(data) {
+                    continue;
+                }
+                if target.is_some() && data.starts_with("data/missions/") && only_art(m, file) {
+                    continue;
+                }
+                if data.starts_with("data/equipment/")
+                    && data.ends_with(".json")
+                    && let Ok(json) = read_json(m, file)
+                {
+                    named_sounds(&json, false, &mut sounds);
+                }
+                parts.insert((path, i), (file, Part::Whole));
+            } else if is_custom_tsf(path)
+                && let Some(blocks) = read_json(m, file).ok().and_then(|json| tsf_blocks(&json))
             {
-                named_sounds(&json, false, &mut sounds);
+                parts.insert((path, i), (file, Part::Bytes(blocks)));
             }
-            parts.insert(file.clone(), Part::Whole);
-        } else if is_custom_tsf(file)
-            && let Some(blocks) = read_json(m, file).ok().and_then(|json| tsf_blocks(&json))
-        {
-            parts.insert(file.clone(), Part::Bytes(blocks));
         }
     }
     for sound in sounds {
         // A Godot export of a sound ships its `.import` in place of the file.
-        for file in [format!("{sound}.import"), sound] {
-            if listed.contains(&file) {
-                parts.insert(file, Part::Whole);
+        for path in [format!("{sound}.import"), sound] {
+            if let Some((path, sources)) = put.get_key_value(&path) {
+                for (i, file) in sources.iter().enumerate() {
+                    parts.insert((path, i), (file, Part::Whole));
+                }
             }
         }
     }
     if parts.is_empty() {
-        return Ok(Fingerprint::default());
+        return Ok(Fingerprint {
+            switched_on,
+            ..Fingerprint::default()
+        });
     }
     let mut hasher = Sha256::new();
     let mut zip = match m.kind {
         ModKind::Zip => Some(archive::open(&m.path)?),
         ModKind::Folder => None,
     };
-    for (file, part) in &parts {
+    for (&(path, _), &(file, ref part)) in &parts {
         let digest = match (part, &mut zip) {
             (Part::Bytes(bytes), _) => Sha256::digest(bytes).to_vec(),
             (Part::Whole, Some(zip)) => {
@@ -141,7 +157,8 @@ pub fn fingerprint(m: &StoreMod, reference: &Reference) -> Result<Fingerprint> {
             }
         };
         // A patch is under its own mod's id, so the id is left out: a renamed copy still matches.
-        let name = patch::target(id, file).map_or_else(|| file.clone(), |t| format!("patch:{t}"));
+        let name =
+            patch::target(id, path).map_or_else(|| path.to_owned(), |t| format!("patch:{t}"));
         hasher.update((name.len() as u64).to_le_bytes());
         hasher.update(name.as_bytes());
         hasher.update(&digest);
@@ -151,9 +168,12 @@ pub fn fingerprint(m: &StoreMod, reference: &Reference) -> Result<Fingerprint> {
         .iter()
         .map(|b| format!("{b:02x}"))
         .collect::<String>();
+    let mut files: Vec<String> = parts.keys().map(|&(path, _)| path.to_owned()).collect();
+    files.dedup();
     Ok(Fingerprint {
-        files: parts.into_keys().collect(),
+        files,
         code: code[..CODE_CHARS].to_owned(),
+        switched_on,
     })
 }
 
@@ -419,15 +439,90 @@ mod tests {
     }
 
     fn print_of(id: &str, files: &[(&str, &str)]) -> Fingerprint {
+        switched(id, "", &[], files)
+    }
+
+    /// `more` is more of mod.json.
+    fn switched(
+        id: &str,
+        more: &str,
+        saved: &[(&str, bool)],
+        files: &[(&str, &str)],
+    ) -> Fingerprint {
         let t = tempfile::tempdir().unwrap();
-        let manifest = format!(r#"{{"id":"{id}","name":"{id}","version":"1"}}"#);
+        let manifest = format!(r#"{{"id":"{id}","name":"{id}","version":"1"{more}}}"#);
         for (path, text) in files.iter().chain(&[("mod.json", manifest.as_str())]) {
             let path = t.path().join(id).join(path);
             fs::create_dir_all(path.parent().unwrap()).unwrap();
             fs::write(path, text).unwrap();
         }
         let scan = Store::new(t.path()).scan().unwrap();
-        fingerprint(&scan.mods[0], &reference()).unwrap()
+        let switches = saved.iter().map(|(k, on)| (k.to_string(), *on)).collect();
+        fingerprint(&scan.mods[0], &reference(), &switches).unwrap()
+    }
+
+    #[test]
+    fn a_switched_on_options_files_change_the_code() {
+        let more = r#","settings":[{"id":"s"}]"#;
+        let base = ("data/x.json", "1");
+        let files = [base, ("options/s/data/y.json", "2")];
+        let off = switched("a", more, &[], &files);
+        let on = switched("a", more, &[("a/s", true)], &files);
+        assert_ne!(on.code, off.code);
+        assert_eq!(on.files, ["data/x.json", "data/y.json"]);
+        assert_eq!(on.switched_on, ["s"]);
+        assert_eq!(off.code, print_of("a", &[base]).code);
+        let whole = print_of("a", &[base, ("data/y.json", "2")]);
+        assert_eq!(on.code, whole.code);
+    }
+
+    #[test]
+    fn a_switch_that_is_not_saved_is_as_its_default() {
+        for default in [true, false] {
+            let more = format!(r#","settings":[{{"id":"s","default":{default}}}]"#);
+            let files = [("options/s/data/x.json", "1")];
+            let unsaved = switched("a", &more, &[], &files);
+            assert_eq!(unsaved, switched("a", &more, &[("a/s", default)], &files));
+            assert_eq!(unsaved.counts(), default);
+        }
+    }
+
+    #[test]
+    fn an_options_patch_goes_on_top_of_the_mods_own() {
+        let more = r#","settings":[{"id":"s","default":true}]"#;
+        let base = ("patches/a/data/x.json", r#"{"hp":1}"#);
+        let option = ("options/s/patches/a/data/x.json", r#"{"mag":2}"#);
+        let both = switched("a", more, &[], &[base, option]);
+        assert_eq!(both.files, ["patches/a/data/x.json"]);
+        assert_ne!(both.code, print_of("a", &[base]).code);
+        let option_only = switched("a", more, &[], &[option]);
+        assert_ne!(both.code, option_only.code);
+        assert_eq!(
+            option_only.code,
+            print_of("a", &[("patches/a/data/x.json", r#"{"mag":2}"#)]).code
+        );
+    }
+
+    #[test]
+    fn the_later_of_two_switches_with_one_file_wins() {
+        let more = r#","settings":[{"id":"z","default":true},{"id":"b","default":true}]"#;
+        let files = [
+            ("options/z/data/x.json", "z"),
+            ("options/b/data/x.json", "b"),
+        ];
+        let print = switched("a", more, &[], &files);
+        assert_eq!(print.code, print_of("a", &[("data/x.json", "b")]).code);
+    }
+
+    #[test]
+    fn a_setting_file_the_game_refuses_turns_every_setting_off() {
+        let more = r#","settings":[{"id":"s","default":true},{"id":"t","default":true}]"#;
+        let base = ("data/x.json", "1");
+        for refused in ["options/t/Data/Servers.json", "options/t/override.cfg"] {
+            let files = [base, ("options/s/data/y.json", "2"), (refused, "{}")];
+            let print = switched("a", more, &[], &files);
+            assert_eq!(print.code, print_of("a", &[base]).code, "{refused}");
+        }
     }
 
     #[test]
@@ -517,13 +612,21 @@ mod tests {
         crate::store::testutil::make_zip(&zip, "z", &["data/x.json"]);
         let store = Store::new(t.path().join("store"));
         store.add(&zip).unwrap();
-        let zipped = fingerprint(&store.scan().unwrap().mods[0], &reference()).unwrap();
+        let zipped = fingerprint(
+            &store.scan().unwrap().mods[0],
+            &reference(),
+            &Switches::new(),
+        )
+        .unwrap();
         assert_eq!(zipped.files, ["data/x.json"]);
         let mut archive = archive::open(&zip).unwrap();
         let out = t.path().join("folders/z");
         archive.extract(&out).unwrap();
         let folder = Store::new(t.path().join("folders")).scan().unwrap();
-        assert_eq!(fingerprint(&folder.mods[0], &reference()).unwrap(), zipped);
+        assert_eq!(
+            fingerprint(&folder.mods[0], &reference(), &Switches::new()).unwrap(),
+            zipped
+        );
     }
 
     #[test]
