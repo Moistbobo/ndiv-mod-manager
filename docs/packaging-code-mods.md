@@ -7,6 +7,14 @@ with other mods. Your mod still works when it is installed by hand.
 This needs manager 0.6.0 or later. You need no `mod.json`, no installer and nothing written
 specially for the manager.
 
+**Using an AI agent?** Give it this prompt in your mod's folder:
+
+```text
+Read https://github.com/Moistbobo/ndiv-mod-manager/blob/master/docs/packaging-code-mods.md
+and change how my mod is packaged to follow it. Don't change what the mod does. Keep my folder and
+autoload names if the mod is already released. Tell me what you changed and what you couldn't check.
+```
+
 ## Quick version
 
 ```
