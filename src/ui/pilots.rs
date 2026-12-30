@@ -216,7 +216,7 @@ pub fn page(app: &mut App, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
                 }
                 let y = rect.center().y;
                 let text = if on { pal.text } else { pal.dim };
-                paint_check(ui, egui::pos2(cols.check, y), on);
+                paint_check(ui, egui::pos2(cols.check + depth, y), on);
                 let name_x = cols.name + depth;
                 let (_, name_cut) = cell(
                     ui,
@@ -254,7 +254,7 @@ pub fn page(app: &mut App, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
                     PilotState::Linked => text::pilot_linked(),
                     PilotState::InGame => text::pilot_in_game(),
                 };
-                let tick = tick_box(ui, rect, cols.name, key).on_hover_text(hover);
+                let tick = tick_box(ui, rect, cols.name + depth, key).on_hover_text(hover);
                 if tick.clicked() {
                     actions.push(Action::SetPilots(vec![pilot.name.clone()], !on));
                 }
