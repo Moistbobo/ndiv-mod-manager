@@ -2285,6 +2285,7 @@ mod tests {
             description: String::new(),
             game_version: game.into(),
             requires: Vec::new(),
+            settings: Vec::new(),
         }
     }
 

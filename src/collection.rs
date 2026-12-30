@@ -88,6 +88,7 @@ mod tests {
             description: String::new(),
             game_version: String::new(),
             requires: requires.iter().map(|s| s.to_string()).collect(),
+            settings: Vec::new(),
         }
     }
 

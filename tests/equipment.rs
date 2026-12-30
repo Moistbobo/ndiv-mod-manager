@@ -1634,7 +1634,7 @@ fn two_mods_that_patch_the_same_key_are_reported_as_a_conflict() {
     }
     let mods = f.store.scan().unwrap().mods;
     let on: Vec<&StoreMod> = mods.iter().collect();
-    let found = conflict::analyze(&on).unwrap();
+    let found = conflict::analyze(&on, &Default::default()).unwrap();
     let shown = format!("{found:?}");
     assert!(
         shown.contains("dmg") && shown.contains("ak.json"),

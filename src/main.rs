@@ -19,7 +19,7 @@ use ndiv_mod_manager::error::Error;
 use ndiv_mod_manager::error::short_name;
 use ndiv_mod_manager::export::{self, Source as ExportSource};
 use ndiv_mod_manager::folders::{self, Folders};
-use ndiv_mod_manager::game::MusicPlace;
+use ndiv_mod_manager::game::{MusicPlace, Switches};
 use ndiv_mod_manager::import::{self, Destination};
 use ndiv_mod_manager::limits::Limits;
 use ndiv_mod_manager::link::LinkKind;
@@ -246,6 +246,8 @@ struct App {
     versions: BTreeMap<String, Vec<StoreMod>>,
     conflicts: Vec<Conflict>,
     conflicts_open: bool,
+    /// The mods' own switches as the game last saved them.
+    switches: Switches,
     /// Mod ids in the order the game loads them, as far as its MODS list has them.
     load_order: Vec<String>,
     pilot_list: Vec<Pilot>,
@@ -361,6 +363,7 @@ impl App {
             versions: BTreeMap::new(),
             conflicts: Vec::new(),
             conflicts_open: false,
+            switches: Switches::new(),
             load_order: Vec::new(),
             pilot_list: Vec::new(),
             messages: Vec::new(),
@@ -742,6 +745,7 @@ impl App {
             }
             Err(e) => self.fail(e),
         }
+        self.switches = game::mod_switches(&game::settings_text());
         let manifests: Vec<_> = self.mods.iter().map(|m| &m.manifest).collect();
         self.collections = collection::collections(&manifests);
         let on: Vec<&StoreMod> = self
@@ -749,7 +753,7 @@ impl App {
             .iter()
             .filter(|m| self.session.enabled().contains(&m.manifest.id))
             .collect();
-        match conflict::analyze(&on) {
+        match conflict::analyze(&on, &self.switches) {
             Ok(mut c) => {
                 conflict::name_items(&mut c, &on, self.session.config.game_dir.as_deref());
                 self.conflicts = c;
@@ -1085,6 +1089,9 @@ impl App {
         let running = checked.running || (self.may_deploy() && self.session.game_running());
         self.auto_sync(running);
         self.refresh_scripts();
+        if checked.switches != self.switches {
+            self.refresh();
+        }
     }
 
     /// Whether `auto_sync` has anything to put into the game, if it is closed.
@@ -4614,6 +4621,7 @@ mod tests {
             pilots: Ok(Vec::new()),
             files: Ok(Default::default()),
             running: false,
+            switches: app.switches.clone(),
         })
         .unwrap();
         app.check = Some(rx);
@@ -4623,6 +4631,32 @@ mod tests {
         game.wait().unwrap();
         assert_eq!(held, []);
         assert!(app.running);
+    }
+
+    #[test]
+    fn a_check_that_saw_other_switches_reads_the_mods_again() {
+        let tmp = tempfile::tempdir().unwrap();
+        let dir = tmp.path();
+        let mut app = app_with_mods(dir, &[("one", "[]"), ("two", "[]")]);
+        for id in ["one", "two"] {
+            write(&app.session.paths.store.join(id).join("data/x.json"), b"{}");
+        }
+        app.set_mods(vec!["one".into(), "two".into()], true);
+        let saved = app.switches.clone();
+        app.conflicts.clear();
+        app.switches.insert("one/gone".into(), true);
+        let (tx, rx) = channel();
+        tx.send(poll::Checked {
+            pilots: Ok(Vec::new()),
+            files: Ok(Default::default()),
+            running: false,
+            switches: saved.clone(),
+        })
+        .unwrap();
+        app.check = Some(rx);
+        frame(&mut app, &window());
+        assert_eq!(app.switches, saved);
+        assert_eq!(app.conflicts.len(), 1);
     }
 
     #[test]
@@ -4644,6 +4678,7 @@ mod tests {
             pilots: Ok(old),
             files: Ok(Default::default()),
             running: false,
+            switches: app.switches.clone(),
         });
         frame(&mut app, &window());
         assert_eq!(app.pilot_list, new);

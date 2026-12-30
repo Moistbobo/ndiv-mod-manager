@@ -23,6 +23,7 @@ pub mod logger;
 pub mod manifest;
 pub mod model;
 pub mod multiplayer;
+pub mod options;
 pub mod override_cfg;
 pub mod package;
 pub mod patch;

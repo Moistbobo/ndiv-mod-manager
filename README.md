@@ -76,7 +76,8 @@ change the **Mods folder**. Otherwise mods are kept in `store\` beside the exe.
   see each mod's value, and which one is used or overwritten. Point at a mod marked **CONFLICT** to
   highlight the mods it conflicts with. The load order comes from the game's own
   settings, which the manager only reads. A mod never conflicts with one it needs, because the game
-  always loads that one first.
+  always loads that one first. The files of a mod's own switches (game version 0.8.0) count only
+  while the switch is on, as the game saved it, or by its `default` before you change it.
 - **Mods that need other mods.** From game version 0.7.10 a mod can list the mods it needs
   (`requires` in `mod.json`). Ticking it also ticks those, and unticking a mod also unticks the ones
   that need it. **NEEDS A MOD** marks a ticked mod the game will skip; hover over it to see why.
@@ -162,7 +163,9 @@ apply it.
 ## Multiplayer
 
 Players can join each other only if their mods change the game's data the same way. This tab lists
-your ticked mods that do, each with a code made from the files that count.
+your ticked mods that do, each with a code made from the files that count. The files of a mod's own
+switches (game version 0.8.0) count only while the switch is on, as the game saved it, or by its
+`default` before you change it.
 
 1. The host presses **Copy my list** and sends the text to the group.
 2. Each player presses **Compare with a pasted list** and pastes it.

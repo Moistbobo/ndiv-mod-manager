@@ -52,6 +52,15 @@ impl Patch {
         Some(Self(set))
     }
 
+    /// Lays `later` on this one, so that the two read as one patch.
+    pub fn lay(&mut self, later: Self) {
+        self.0.retain(|ours, _| {
+            let replaced = |theirs: &KeyPath| ours.starts_with(theirs) || theirs.starts_with(ours);
+            !later.0.keys().any(replaced)
+        });
+        self.0.extend(later.0);
+    }
+
     /// Where the order of these two patches matters: both set a key, to different values, or one
     /// replaces or removes something the other changes a part of. Each is the outer key.
     pub fn clashes(&self, other: &Self) -> BTreeSet<KeyPath> {

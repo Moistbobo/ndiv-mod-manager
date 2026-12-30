@@ -10,6 +10,7 @@ use ndiv_mod_manager::game;
 use ndiv_mod_manager::multiplayer::{
     self, Difference, Entry, Fingerprint, Installed, List, Prints, Row,
 };
+use ndiv_mod_manager::options;
 use ndiv_mod_manager::reference::Reference;
 use ndiv_mod_manager::store::{Stamp, StoreMod};
 use ndiv_mod_manager::{Result, text};
@@ -253,6 +254,7 @@ fn start(app: &mut App, reference: &Reference, ctx: &egui::Context) -> Read {
     let unread = mods.iter().any(|(_, known)| known.is_none());
     let (tx, rx) = channel();
     let reference = reference.clone();
+    let switches = app.switches.clone();
     let ctx = ctx.clone();
     std::thread::spawn(move || {
         let send = |message| {
@@ -266,7 +268,10 @@ fn start(app: &mut App, reference: &Reference, ctx: &egui::Context) -> Read {
             // Taken before the mod is read, so a file written meanwhile is read again next time.
             let stamp = m.stamp();
             match known {
-                Some((made_from, print)) if stamp.as_ref() == Some(&made_from) => {
+                Some((made_from, print))
+                    if stamp.as_ref() == Some(&made_from)
+                        && print.switched_on == options::switched_on(&m.manifest, &switches) =>
+                {
                     unchanged.insert(m.path, print);
                 }
                 _ => changed.push((m, stamp)),
@@ -277,7 +282,9 @@ fn start(app: &mut App, reference: &Reference, ctx: &egui::Context) -> Read {
             return;
         }
         for m in to_read {
-            if !send(Message::Code(multiplayer::fingerprint(&m, &reference))) {
+            if !send(Message::Code(multiplayer::fingerprint(
+                &m, &reference, &switches,
+            ))) {
                 break;
             }
         }
@@ -732,6 +739,26 @@ mod tests {
             !page.contains(&text::mp_wrong_game("guns", "0.7")),
             "{page}"
         );
+    }
+
+    #[test]
+    fn a_changed_switch_is_read_again() {
+        let tmp = tempfile::tempdir().unwrap();
+        let mut app = app(tmp.path(), "0.8.0");
+        let guns = app.session.paths.store.join("guns");
+        write(
+            &guns.join("mod.json"),
+            r#"{"id":"guns","name":"guns","version":"1","settings":[{"id":"s"}]}"#,
+        );
+        write(&guns.join("options/s/data/extra.json"), "{}");
+        app.refresh();
+        app.tab = Tab::Multiplayer;
+        drawn(&mut app);
+        let off = code_of(&app, "guns");
+        app.switches.insert("guns/s".into(), true);
+        app.multiplayer.forget();
+        drawn(&mut app);
+        assert_ne!(code_of(&app, "guns"), off);
     }
 
     #[test]
