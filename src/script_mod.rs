@@ -8,6 +8,7 @@
 //! manager knows of them in `package.json`. The ordinary mods a package bundles are not kept there:
 //! they go to the mods folder, like any other.
 
+pub mod findings;
 pub mod live;
 
 use std::cmp::Reverse;
@@ -19,6 +20,7 @@ use std::path::{Path, PathBuf};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 
+use self::findings::Finding;
 use crate::config::{self, Versioned};
 use crate::error::{Error, short_name};
 use crate::import::{self, Names, Staging};
@@ -128,6 +130,8 @@ pub struct Contents {
     pub missing: Vec<String>,
     /// How many ordinary mods come with it.
     pub bundled: usize,
+    /// What the files that would be installed reach for.
+    pub findings: Vec<Finding>,
 }
 
 /// Entries in the root of a package that go beside the game's executable, by name.
@@ -236,6 +240,13 @@ fn bundled_name(file: &str, mod_folders: &HashSet<String>) -> Option<String> {
     }
     let is_mod = inside.is_some() || has_extension(top, &[game::ZIP_EXTENSION]);
     is_mod.then(|| top.to_lowercase())
+}
+
+/// Whether a file of a package ends up where the game can load it: in one of its folders, or
+/// loose beside the executable.
+fn installed(file: &str, mod_folders: &HashSet<String>) -> bool {
+    place(file, mod_folders) == Place::Files
+        && (file.contains('/') || has_extension(file, &LOOSE_FILES))
 }
 
 /// Reads a package's list of files and its settings, and refuses what can't be used. Writes
@@ -462,8 +473,28 @@ impl Package {
             scripts,
             missing,
             bundled: bundled.len(),
+            findings: self.search(),
         });
         Ok(())
+    }
+
+    /// Searches the files that would be installed for what they reach for.
+    fn search(&mut self) -> Vec<Finding> {
+        let mods = self.mod_folders();
+        let start = self.root.len();
+        let files = self
+            .items
+            .iter()
+            .enumerate()
+            .filter(|(_, item)| item.path.starts_with(&self.root))
+            .filter(|(_, item)| installed(&item.path[start..], &mods))
+            .map(|(at, item)| findings::File {
+                at,
+                path: item.path[start..].to_owned(),
+                size: item.size,
+            })
+            .collect();
+        findings::scan(self, files)
     }
 
     /// Looks in the package's text files for lines like `Name="res://folder/script.gd"` that name
@@ -662,6 +693,27 @@ impl Package {
             bundled_dir,
             staging,
         }))
+    }
+}
+
+impl findings::Files for Package {
+    fn open(&mut self, at: usize, with: &mut dyn FnMut(&mut dyn Read)) -> io::Result<()> {
+        let item = &self.items[at];
+        match &mut self.source {
+            Source::Zip(zip) => with(&mut zip.by_index(item.index)?),
+            Source::Folder => with(&mut File::open(self.path.join(&item.path))?),
+        }
+        Ok(())
+    }
+}
+
+/// The files of a version in the library, to search.
+struct Stored(Vec<PathBuf>);
+
+impl findings::Files for Stored {
+    fn open(&mut self, at: usize, with: &mut dyn FnMut(&mut dyn Read)) -> io::Result<()> {
+        with(&mut File::open(&self.0[at])?);
+        Ok(())
     }
 }
 
@@ -955,6 +1007,47 @@ impl Version {
         let came: HashSet<String> = self.record.files.keys().map(|f| f.to_lowercase()).collect();
         files.retain(|file| !came.contains(&file.to_lowercase()));
         Ok(files)
+    }
+
+    /// What the files it has now reach for, those added since among them.
+    pub fn findings(&self) -> Result<Vec<Finding>, Error> {
+        let mut files = Vec::new();
+        let dir = self.files_dir();
+        if dir.is_dir() {
+            store::walk(&dir, "", &mut files)?;
+        }
+        Ok(self.search(files))
+    }
+
+    /// For each of `findings`, from another package, whether it is new beside the files this
+    /// version came with. None is marked when this version has changed since the player accepted
+    /// it, or was never accepted, as there is nothing to compare with.
+    pub fn new_findings(&self, findings: &[Finding]) -> Vec<bool> {
+        if self.record.unaccepted || self.changed() {
+            return vec![false; findings.len()];
+        }
+        let came = self.search(self.record.files.keys().cloned().collect());
+        findings::new_since(findings, &came)
+    }
+
+    fn search(&self, files: Vec<String>) -> Vec<Finding> {
+        let mut paths = Vec::new();
+        let no_folders = HashSet::new();
+        let files = files
+            .into_iter()
+            .filter(|file| installed(file, &no_folders))
+            .map(|file| {
+                let path = self.files_dir().join(&file);
+                let size = fs::metadata(&path).map_or(0, |meta| meta.len());
+                paths.push(path);
+                findings::File {
+                    at: paths.len() - 1,
+                    path: file,
+                    size,
+                }
+            })
+            .collect();
+        findings::scan(&mut Stored(paths), files)
     }
 
     /// Whether its scripts differ from those the player accepted: the ones it came with, until

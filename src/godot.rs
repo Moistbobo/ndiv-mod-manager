@@ -130,7 +130,7 @@ impl<'a> Cursor<'a> {
 
 /// The resource's bytes and where its header starts in them; the offsets inside count from the
 /// first byte. A plain one starts with `RSRC`, and `RSCC` wraps one without it in zstd blocks.
-fn unpack(file: &[u8]) -> Result<(std::borrow::Cow<'_, [u8]>, usize)> {
+pub(crate) fn unpack(file: &[u8]) -> Result<(std::borrow::Cow<'_, [u8]>, usize)> {
     const ZSTD: u32 = 2;
     if file.starts_with(b"RSRC") {
         return Ok((file.into(), 4));
