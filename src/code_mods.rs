@@ -8,6 +8,7 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use eframe::egui;
 use ndiv_mod_manager::error::{Error, short_name};
 use ndiv_mod_manager::override_cfg::block;
+use ndiv_mod_manager::script_mod::findings::Finding;
 use ndiv_mod_manager::script_mod::live::{self, Clash};
 use ndiv_mod_manager::script_mod::{self, Contents, Package, Problem, Refusal, Staged};
 use ndiv_mod_manager::{added, game, import, package, store, text};
@@ -62,6 +63,8 @@ pub struct Ask {
     pub release: String,
     /// Installed mods that are on and may clash with it.
     pub clashes: Vec<String>,
+    /// For each of the contents' findings, whether the version in use has no such thing.
+    pub new: Vec<bool>,
     pub ticked: bool,
 }
 
@@ -95,6 +98,8 @@ pub struct Accept {
     pub id: String,
     pub name: String,
     pub replaces: Vec<&'static str>,
+    /// What its files reach for now.
+    pub findings: Vec<Finding>,
     pub ticked: bool,
 }
 
@@ -193,6 +198,12 @@ impl App {
                     .sum(),
             }
         });
+        let new = match known {
+            Some(m) => m
+                .in_use(&self.session.config.script_versions)
+                .new_findings(&contents.findings),
+            None => vec![false; contents.findings.len()],
+        };
         let (mut on, _) = self.session.active_scripts(&found.mods);
         on.retain(|a| known.is_none_or(|m| m.id != a.id));
         let clashes = script_mod::may_clash(&contents, &on);
@@ -203,6 +214,7 @@ impl App {
             update,
             release,
             clashes,
+            new,
             ticked: false,
         });
     }
@@ -443,14 +455,28 @@ impl App {
     }
 
     pub(crate) fn ask_code_accept(&mut self, id: &str) {
-        if let Some(row) = self.code.rows.iter().find(|r| r.id == id) {
-            self.code.accept = Some(Accept {
-                id: row.id.clone(),
-                name: row.name.clone(),
-                unaccepted: row.unaccepted,
-                replaces: row.replaces.clone(),
-                ticked: false,
-            });
+        let found = match self.session.script_mods() {
+            Ok(found) => found,
+            Err(e) => return self.fail(e),
+        };
+        let row = self.code.rows.iter().find(|r| r.id == id);
+        let mod_ = found.mods.iter().find(|m| m.id == id);
+        let (Some(row), Some(mod_)) = (row, mod_) else {
+            return;
+        };
+        let findings = mod_.in_use(&self.session.config.script_versions).findings();
+        match findings {
+            Ok(findings) => {
+                self.code.accept = Some(Accept {
+                    id: row.id.clone(),
+                    name: row.name.clone(),
+                    unaccepted: row.unaccepted,
+                    replaces: row.replaces.clone(),
+                    findings,
+                    ticked: false,
+                });
+            }
+            Err(e) => self.fail(e),
         }
     }
 
