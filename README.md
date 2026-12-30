@@ -126,8 +126,9 @@ change the **Mods folder**. Otherwise mods are kept in `store\` beside the exe.
     is marked **BUILT IN**, and a note says what to turn off. The manager switches nothing off itself.
   - **CLASH** marks mods that are on and bring different files or settings under one name. The one
     turned on last wins; click the badge for the list.
-  - **CHANGED** marks a mod whose scripts differ from when you accepted them. Click it to accept
-    again. Launch isn't blocked.
+  - **CHANGED** marks a mod whose code differs from when you accepted it: its `.gd`, `.gdc`,
+    `.gdshader`, `.gdextension`, `.tscn`, `.scn`, `.tres`, `.res`, `.dll`, `.exe`, `.pck` and `.zip`
+    files. Click it to accept again. Launch isn't blocked.
   - At Launch their folders are linked beside `NDIV.exe`, and their settings go in one block at the
     end of `override.cfg`, between `;ndivmm-begin` and `;ndivmm-end`. Your own lines are not changed.
     A folder you put beside the game by hand is never touched: a mod that needs that name stays out,
