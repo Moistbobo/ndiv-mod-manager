@@ -29,8 +29,10 @@ folder cannot be reached, the manager finishes once it is back.
 ### Verifying the download
 
 The exe is not code-signed, so Windows SmartScreen may warn about an unknown publisher. Every
-release is built by GitHub Actions, scanned on [VirusTotal](https://www.virustotal.com), and
-listed with its SHA-256 in the release notes. A clean scan means no engine flagged the file. It is not a guarantee. To check that a download is
+release is built by GitHub Actions, sent to [VirusTotal](https://www.virustotal.com) for a scan, and
+listed with its SHA-256 in the release notes. A release is published even if the scan fails or an
+engine flags the file, so check the report linked in its notes; no link means there is no result.
+A clean scan means no engine flagged the file. It is not a guarantee. To check that a download is
 the unmodified build from this repository:
 
 ```powershell
