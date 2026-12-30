@@ -821,7 +821,7 @@ pub fn list(app: &mut App, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
                     .hint_text(text::editor_filter())
                     .desired_width(f32::INFINITY),
             );
-            shown_switch(ui, &mut app.editor.shown);
+            shown_switch(ui, &mut app.editor.shown, |_| {});
         });
 
     egui::Panel::bottom("editor_new_mod")

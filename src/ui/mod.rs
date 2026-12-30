@@ -7,6 +7,7 @@ mod delete;
 mod dropbox;
 mod editor;
 mod export;
+mod folders;
 pub mod fonts;
 pub mod icon;
 mod import;
@@ -49,7 +50,7 @@ use ndiv_mod_manager::removal::Level;
 use ndiv_mod_manager::store::StoreMod;
 use ndiv_mod_manager::text;
 
-use crate::{App, Breaks, ProfileDialog, Tab, UNLOCK_PRESSES};
+use crate::{App, Breaks, FolderDialog, ProfileDialog, Tab, UNLOCK_PRESSES};
 pub use delete::DeleteDialog;
 pub(crate) use delete::dialog as delete_all_dialog;
 pub use editor::EditorPane;
@@ -97,6 +98,12 @@ pub enum Action {
     ShowCodeClashes(bool),
     SelectProfile(String),
     AskProfile(ProfileDialog),
+    /// Moves mods into a folder, or out of any.
+    MoveToFolder(Vec<String>, Option<String>),
+    AskFolder(FolderDialog),
+    AskSort,
+    ConfirmFolder,
+    CancelFolder,
     /// The profile dialog's confirm button.
     ConfirmProfile,
     CancelProfile,
@@ -281,6 +288,7 @@ pub fn draw(app: &mut App, root: &mut egui::Ui) -> Vec<Action> {
         scripts::dialog(asked, root, &mut actions);
     }
     profiles::dialog(app, root, &mut actions);
+    folders::dialog(app, root, &mut actions);
     editor::new_mod_dialog(app, root, &mut actions);
     editor::replace::dialog(app, root, &mut actions);
     if let Some(job) = &app.export {
@@ -1091,7 +1099,7 @@ impl Shown {
     }
 }
 
-fn shown_switch(ui: &mut egui::Ui, shown: &mut Shown) {
+fn shown_switch(ui: &mut egui::Ui, shown: &mut Shown, trailing: impl FnOnce(&mut egui::Ui)) {
     ui.add_space(6.0);
     ui.horizontal(|ui| {
         ui.spacing_mut().item_spacing.x = 4.0;
@@ -1102,6 +1110,7 @@ fn shown_switch(ui: &mut egui::Ui, shown: &mut Shown) {
         ] {
             ui.selectable_value(shown, choice, label);
         }
+        ui.with_layout(Layout::right_to_left(Align::Center), trailing);
     });
 }
 
@@ -1265,6 +1274,8 @@ enum MenuChoice {
     Delete,
     ContactSheet,
     PlayIn(MusicPlace),
+    Move(Option<String>),
+    NewFolder,
 }
 
 pub fn place_name(place: MusicPlace) -> &'static str {
@@ -1286,6 +1297,8 @@ fn row_menu(
     edit: Option<bool>,
     contact_sheet: Option<bool>,
     play_in: Option<bool>,
+    // The folders, and whether the selection can move.
+    move_to: Option<(&[&str], bool)>,
 ) -> Option<MenuChoice> {
     let mut choice = None;
     response.context_menu(|ui| {
@@ -1325,6 +1338,31 @@ fn row_menu(
                 })
                 .response
                 .on_disabled_hover_text(text::play_in_old_game());
+            });
+        }
+        if let Some((folders, can)) = move_to {
+            ui.add_enabled_ui(can, |ui| {
+                ui.menu_button(text::move_to_folder(), |ui| {
+                    for name in folders {
+                        if ui.button(*name).clicked() {
+                            choice = Some(MenuChoice::Move(Some((*name).to_owned())));
+                            ui.close();
+                        }
+                    }
+                    if !folders.is_empty() {
+                        ui.separator();
+                        if ui.button(text::no_folder()).clicked() {
+                            choice = Some(MenuChoice::Move(None));
+                            ui.close();
+                        }
+                    }
+                    if ui.button(text::new_folder_more()).clicked() {
+                        choice = Some(MenuChoice::NewFolder);
+                        ui.close();
+                    }
+                })
+                .response
+                .on_disabled_hover_text(text::member_follows());
             });
         }
         let delete = if selected > 1 {
@@ -1489,27 +1527,41 @@ fn mod_list(app: &mut App, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
                     ui.label(RichText::new(count).monospace().color(pal.dim));
                 });
             });
-            shown_switch(ui, &mut app.mod_shown);
+            shown_switch(ui, &mut app.mod_shown, |ui| {
+                if app.session.folders.is_some() {
+                    folders::buttons(ui, actions);
+                }
+            });
         });
 
-    let shown = rows::lines(
+    let shown = rows::rows(
         &app.mods,
-        &app.collections,
-        &app.unfolded,
-        app.session.enabled(),
-        |m| app.filter_field.matches(&app.filter, m),
-        |on| app.mod_shown.admits(on),
+        rows::View {
+            collections: &app.collections,
+            unfolded: &app.unfolded,
+            folders: app.session.folders.as_ref(),
+            unfolded_folders: &app.unfolded_folders,
+            enabled: app.session.enabled(),
+            matches: |m: &ModManifest| app.filter_field.matches(&app.filter, m),
+            filtering: !app.filter.trim().is_empty(),
+            admits: |on| app.mod_shown.admits(on),
+        },
     );
-    let keys: Vec<String> = shown.iter().map(|l| l.m.entry_name()).collect();
-    let matching: Vec<String> = shown
-        .iter()
+    let mod_lines = || {
+        shown.iter().filter_map(|row| match row {
+            rows::Row::Mod(line) => Some(line),
+            rows::Row::Folder(_) => None,
+        })
+    };
+    let keys: Vec<String> = mod_lines().map(|l| l.m.entry_name()).collect();
+    let matching: Vec<String> = mod_lines()
         .filter(|l| !matches!(l.kind, rows::Kind::Collection { heading: true, .. }))
         .map(|l| l.m.entry_name())
         .collect();
     if let Some(on) = selection_bar(ui, &mut app.mod_selection, &keys, &matching, true) {
         let mut ids = Vec::new();
         let mut members = BTreeSet::new();
-        for line in &shown {
+        for line in mod_lines() {
             if !app.mod_selection.contains(&line.m.entry_name()) {
                 continue;
             }
@@ -1588,7 +1640,21 @@ fn mod_list(app: &mut App, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
             // row keeps a place for the tint, filled in once every row is drawn.
             let mut tints = Vec::new();
             let mut hovered_rivals = None;
-            for (i, (line, key)) in shown.iter().zip(&keys).enumerate() {
+            let folder_names = app.session.folders.as_ref().map(|f| f.names());
+            for (i, row) in shown.iter().enumerate() {
+                let line = match row {
+                    rows::Row::Mod(line) => line,
+                    rows::Row::Folder(folder) => {
+                        if folders::row(ui, i, folder, actions)
+                            && !app.unfolded_folders.remove(folder.name)
+                        {
+                            app.unfolded_folders.insert(folder.name.to_owned());
+                        }
+                        continue;
+                    }
+                };
+                let key = &line.m.entry_name();
+                let depth = if line.filed { INDENT } else { 0.0 };
                 let m = line.m;
                 let mf = &m.manifest;
                 // What the row stands for: its mod, and the members folded under it.
@@ -1701,10 +1767,11 @@ fn mod_list(app: &mut App, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
                         text,
                     );
                 }
-                let name_x = match line.kind {
-                    rows::Kind::Plain { .. } => cols.name,
-                    rows::Kind::Collection { .. } | rows::Kind::Member => cols.name + INDENT,
-                };
+                let name_x = depth
+                    + match line.kind {
+                        rows::Kind::Plain { .. } => cols.name,
+                        rows::Kind::Collection { .. } | rows::Kind::Member => cols.name + INDENT,
+                    };
                 let packs = collection.map(|(on, total, _)| text::packs_on(on, total));
                 // The count stays in view after a name too long for the column.
                 let packs_room = packs
@@ -1779,10 +1846,10 @@ fn mod_list(app: &mut App, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
                 }
                 let tick = tick_box(ui, rect, cols.name, key);
                 let fold = collection.map(|(.., open)| {
-                    let center = egui::pos2(cols.name + 4.0, y);
+                    let center = egui::pos2(cols.name + depth + 4.0, y);
                     paint_fold(ui, center, open, sub);
                     let area = egui::Rect::from_x_y_ranges(
-                        cols.name - 4.0..=cols.name + INDENT - 2.0,
+                        cols.name + depth - 4.0..=cols.name + depth + INDENT - 2.0,
                         rect.y_range(),
                     );
                     let id = ui.scope_id().with(("fold", key));
@@ -1831,6 +1898,24 @@ fn mod_list(app: &mut App, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
                     app.mod_selection.context(key);
                 }
                 let can_edit = app.editor.has_items(&mf.id);
+                // What a move takes: the selected rows' own mods, with their collections'
+                // members. A member moves only with its collection.
+                let mut moving = Vec::new();
+                if resp.context_menu_opened() || resp.secondary_clicked() {
+                    for line in mod_lines() {
+                        let id = &line.m.manifest.id;
+                        if matches!(line.kind, rows::Kind::Member)
+                            || !app.mod_selection.contains(&line.m.entry_name())
+                        {
+                            continue;
+                        }
+                        moving.push(id.clone());
+                        moving.extend(app.collections.get(id).into_iter().flatten().cloned());
+                    }
+                }
+                let move_to = folder_names
+                    .as_deref()
+                    .map(|names| (names, !moving.is_empty()));
                 match row_menu(
                     &resp,
                     app.mod_selection.len(),
@@ -1838,7 +1923,17 @@ fn mod_list(app: &mut App, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
                     app.session.config.mod_editor.then_some(can_edit),
                     None,
                     None,
+                    move_to,
                 ) {
+                    Some(MenuChoice::Move(to)) => {
+                        actions.push(Action::MoveToFolder(moving, to));
+                    }
+                    Some(MenuChoice::NewFolder) => {
+                        actions.push(Action::AskFolder(FolderDialog::New {
+                            name: String::new(),
+                            ids: moving,
+                        }));
+                    }
                     Some(MenuChoice::Edit) => actions.push(Action::EditMod(mf.id.clone())),
                     Some(MenuChoice::Open) => {
                         actions.push(Action::OpenLocation(m.path.clone()));
@@ -2481,6 +2576,22 @@ mod tests {
     }
 
     impl Screen {
+        /// Files these mods in a folder called Box.
+        fn file(&mut self, ids: &[&str]) {
+            let ids: Vec<String> = ids.iter().map(|id| id.to_string()).collect();
+            self.app.change_folders(|f| f.file(&ids, Some("Box")));
+        }
+
+        /// Clicks the tick box of the row of `text` and does what the click asks for.
+        fn tick_row(&mut self, text: &str) {
+            let painted = self.frame(Vec::new());
+            let at = pos2(painted.tick_x(text), painted.at(text).center().y);
+            let ctx = self.ctx.clone();
+            for action in self.click(at) {
+                self.app.act(action, &ctx);
+            }
+        }
+
         /// Clicks `text` and does what the click asks for.
         fn press(&mut self, text: &str) {
             let at = self.frame(Vec::new()).at(text).center();
@@ -2513,6 +2624,51 @@ mod tests {
     }
 
     const EVERY: [&str; 4] = ["a", "b", "lone", "pack"];
+
+    #[test]
+    fn a_folder_folds_its_mods_and_heads_the_list() {
+        let tmp = tempfile::tempdir().unwrap();
+        let mut screen = Screen::new(tmp.path());
+        screen.file(&["pack", "a", "b"]);
+        let folded = screen.frame(Vec::new());
+        assert!(folded.has("Box") && folded.has(&text::folder_on(0, 3)));
+        assert!(!folded.has("Pack"));
+        assert!(folded.at("Box").bottom() < folded.at("Lone").top());
+        screen.press("Box");
+        let open = screen.frame(Vec::new());
+        assert_eq!(
+            open.at("Pack").left(),
+            open.at("Lone").left() + 2.0 * INDENT
+        );
+        assert!(!open.has("Pack A"), "the collection stays folded");
+        screen.press("Box");
+        assert!(!screen.frame(Vec::new()).has("Pack"));
+    }
+
+    #[test]
+    fn a_folders_tick_turns_its_mods_on_and_then_off() {
+        let tmp = tempfile::tempdir().unwrap();
+        let mut screen = Screen::new(tmp.path());
+        screen.file(&["pack"]);
+        screen.tick_row("Box");
+        assert_eq!(screen.ticked(), ["a", "b", "pack"]);
+        screen.tick_row("Box");
+        assert!(screen.ticked().is_empty());
+    }
+
+    #[test]
+    fn a_filter_match_opens_its_folder_for_as_long() {
+        let tmp = tempfile::tempdir().unwrap();
+        let mut screen = Screen::new(tmp.path());
+        screen.file(&["pack"]);
+        screen.app.filter = "pack a".into();
+        let painted = screen.frame(Vec::new());
+        assert!(painted.has("Box") && painted.has("Pack A"));
+        screen.app.filter = "lone".into();
+        assert!(!screen.frame(Vec::new()).has("Box"), "no match inside");
+        screen.app.filter = String::new();
+        assert!(!screen.frame(Vec::new()).has("Pack"));
+    }
 
     #[test]
     fn a_bulk_action_under_the_filter_leaves_hidden_members_alone() {

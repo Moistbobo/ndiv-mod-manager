@@ -3639,6 +3639,61 @@ fixed! {
     code_delete_keeps: "Its mods, if any, stay in your list.", "它附带的模组（如有）会保留在列表中。", "它附帶的模組（如有）會保留在清單中。", "付属のMODがある場合は、リストに残ります。", "함께 온 모드가 있으면 목록에 남습니다.", "Sus mods, si los hay, se quedan en tu lista.", "Его моды, если они есть, останутся в списке.", "Os mods dele, se houver, continuam na sua lista.", "Τα mod του, αν υπάρχουν, μένουν στη λίστα σας.", "Seine Mods, falls vorhanden, bleiben in deiner Liste.", "Ses mods, s'il y en a, restent dans votre liste.", "Ses mods, s'il y en a, restent dans votre liste.", "Jego mody, jeśli są, zostają na liście.", "Його моди, якщо є, залишаться у списку.";
     code_unpacking: "Unpacking", "正在解压", "正在解壓縮", "展開中", "압축 푸는 중", "Descomprimiendo", "Распаковка", "Descompactando", "Αποσυμπίεση", "Entpacken", "Décompression", "Décompression", "Rozpakowywanie", "Розпакування";
     export_code_mods: "Mods with code", "含代码的模组", "含程式碼的模組", "コード入りMOD", "코드 포함 모드", "Mods con código", "Моды с кодом", "Mods com código", "Mod με κώδικα", "Mods mit Code", "Mods avec code", "Mods avec code", "Mody z kodem", "Моди з кодом";
+    // Folders in the mod list.
+    new_folder: "New folder", "新建文件夹", "新增資料夾", "新しいフォルダ", "새 폴더",
+        "Carpeta nueva", "Новая папка", "Nova pasta", "Νέος φάκελος", "Neuer Ordner", "Nouveau dossier", "Nouveau dossier", "Nowy folder", "Нова папка";
+    new_folder_more: "New folder…", "新建文件夹…", "新增資料夾…", "新しいフォルダ…", "새 폴더…",
+        "Carpeta nueva…", "Новая папка…", "Nova pasta…", "Νέος φάκελος…", "Neuer Ordner…", "Nouveau dossier…", "Nouveau dossier…", "Nowy folder…", "Нова папка…";
+    new_folder_hover: "Make an empty folder. To fill one, right-click selected mods.", "新建一个空文件夹。要放入模组，请右键单击选中的模组。", "新增一個空資料夾。要放入模組，請以右鍵按一下選取的模組。", "空のフォルダを作ります。MODを入れるには、選択したMODを右クリックします。", "빈 폴더를 만듭니다. 모드를 넣으려면 선택한 모드를 마우스 오른쪽 버튼으로 클릭하세요.",
+        "Crea una carpeta vacía. Para llenarla, haz clic derecho en los mods seleccionados.", "Создать пустую папку. Чтобы наполнить её, щёлкните правой кнопкой по выбранным модам.", "Cria uma pasta vazia. Para enchê-la, clique com o botão direito nos mods selecionados.", "Δημιουργεί έναν κενό φάκελο. Για να τον γεμίσετε, κάντε δεξί κλικ στα επιλεγμένα mod.", "Erstellt einen leeren Ordner. Zum Befüllen ausgewählte Mods rechtsklicken.", "Crée un dossier vide. Pour le remplir, faites un clic droit sur les mods sélectionnés.", "Crée un dossier vide. Pour le remplir, faites un clic droit sur les mods sélectionnés.", "Tworzy pusty folder. Aby go zapełnić, kliknij prawym przyciskiem zaznaczone mody.", "Створити порожню папку. Щоб наповнити її, клацніть правою кнопкою на вибраних модах.";
+    auto_categorize: "Auto categorize", "自动分类", "自動分類", "自動分類", "자동 분류",
+        "Categorizar solo", "Разложить по типам", "Categorizar", "Αυτόματη ταξινόμηση", "Automatisch sortieren", "Trier par type", "Classer par type", "Posortuj według typu", "Розкласти за типами";
+    auto_categorize_hover: "Sort mods that are in no folder into folders by what they contain.", "按内容将不在任何文件夹中的模组归入文件夹。", "依內容將不在任何資料夾中的模組歸入資料夾。", "フォルダに入っていないMODを中身ごとに分類します。", "폴더에 없는 모드를 내용에 따라 폴더로 분류합니다.",
+        "Ordena en carpetas, según su contenido, los mods que no están en ninguna.", "Разложить моды без папки по папкам по их содержимому.", "Organiza em pastas, pelo conteúdo, os mods que não estão em nenhuma.", "Ταξινομεί σε φακέλους, ανάλογα με το περιεχόμενο, τα mod που δεν είναι σε κανέναν.", "Sortiert Mods ohne Ordner nach ihrem Inhalt in Ordner.", "Range les mods sans dossier selon leur contenu.", "Range les mods sans dossier selon leur contenu.", "Układa w folderach według zawartości mody, które nie są w żadnym.", "Розкладає моди без папки по папках за їхнім вмістом.";
+    move_to_folder: "Move to folder", "移动到文件夹", "移至資料夾", "フォルダに移動", "폴더로 이동",
+        "Mover a carpeta", "Переместить в папку", "Mover para pasta", "Μετακίνηση σε φάκελο", "In Ordner verschieben", "Déplacer vers un dossier", "Déplacer vers un dossier", "Przenieś do folderu", "Перемістити в папку";
+    no_folder: "No folder", "不放入文件夹", "不放入資料夾", "フォルダなし", "폴더 없음",
+        "Sin carpeta", "Без папки", "Sem pasta", "Χωρίς φάκελο", "Kein Ordner", "Aucun dossier", "Aucun dossier", "Bez folderu", "Без папки";
+    member_follows: "A collection's member stays with its collection. Move the collection's row instead.", "合集成员跟随合集。请移动合集所在的行。", "合集成員會跟著合集。請移動合集所在的列。", "コレクションのメンバーはコレクションと一緒に動きます。コレクションの行を移動してください。", "컬렉션 구성원은 컬렉션을 따라갑니다. 컬렉션 행을 이동하세요.",
+        "Un miembro de una colección va con ella. Mueve la fila de la colección.", "Участник коллекции остаётся с ней. Переместите строку коллекции.", "Um membro fica com a coleção. Mova a linha da coleção.", "Το μέλος μιας συλλογής μένει μαζί της. Μετακινήστε τη γραμμή της συλλογής.", "Ein Mitglied bleibt bei seiner Sammlung. Verschieben Sie die Zeile der Sammlung.", "Un membre reste avec sa collection. Déplacez plutôt la ligne de la collection.", "Un membre reste avec sa collection. Déplacez plutôt la ligne de la collection.", "Element kolekcji zostaje przy niej. Przenieś wiersz kolekcji.", "Учасник колекції лишається з нею. Перемістіть рядок колекції.";
+    delete_folder_more: "Delete folder…", "删除文件夹…", "刪除資料夾…", "フォルダを削除…", "폴더 삭제…",
+        "Eliminar carpeta…", "Удалить папку…", "Excluir pasta…", "Διαγραφή φακέλου…", "Ordner löschen…", "Supprimer le dossier…", "Supprimer le dossier…", "Usuń folder…", "Видалити папку…";
+    folder_mods_stay: "Its mods stay installed, in no folder.", "其中的模组仍保持安装，但不在任何文件夹中。", "其中的模組仍保持安裝，但不在任何資料夾中。", "中のMODはインストールされたまま、フォルダなしになります。", "안의 모드는 설치된 채 폴더 없이 남습니다.",
+        "Sus mods siguen instalados, sin carpeta.", "Моды останутся установленными, без папки.", "Os mods continuam instalados, sem pasta.", "Τα mod του μένουν εγκατεστημένα, χωρίς φάκελο.", "Die Mods bleiben installiert, ohne Ordner.", "Ses mods restent installés, sans dossier.", "Ses mods restent installés, sans dossier.", "Jego mody zostaną zainstalowane, bez folderu.", "Моди лишаться встановленими, без папки.";
+    folder_name: "Folder name", "文件夹名称", "資料夾名稱", "フォルダ名", "폴더 이름",
+        "Nombre de la carpeta", "Имя папки", "Nome da pasta", "Όνομα φακέλου", "Ordnername", "Nom du dossier", "Nom du dossier", "Nazwa folderu", "Назва папки";
+    folder_exists: "There is already a folder with that name.", "已存在同名的文件夹。", "已有同名的資料夾。", "同じ名前のフォルダがあります。", "같은 이름의 폴더가 이미 있습니다.",
+        "Ya hay una carpeta con ese nombre.", "Папка с таким именем уже есть.", "Já existe uma pasta com esse nome.", "Υπάρχει ήδη φάκελος με αυτό το όνομα.", "Es gibt schon einen Ordner mit diesem Namen.", "Un dossier porte déjà ce nom.", "Un dossier porte déjà ce nom.", "Folder o tej nazwie już istnieje.", "Папка з такою назвою вже є.";
+    nothing_to_categorize: "No mods to sort: each one is in a folder or could not be read.", "没有可分类的模组：它们都已在文件夹中或无法读取。", "沒有可分類的模組：它們都已在資料夾中或無法讀取。", "分類するMODがありません。すべてフォルダ内にあるか、読み込めません。", "분류할 모드가 없습니다. 모두 폴더에 있거나 읽을 수 없습니다.",
+        "No hay mods que ordenar: todos están en una carpeta o no se pudieron leer.", "Нечего раскладывать: все моды уже в папках или не читаются.", "Não há mods para organizar: todos estão em uma pasta ou não puderam ser lidos.", "Δεν υπάρχουν mod για ταξινόμηση: όλα είναι σε φάκελο ή δεν διαβάζονται.", "Nichts zu sortieren: Jeder Mod ist in einem Ordner oder nicht lesbar.", "Aucun mod à ranger : chacun est dans un dossier ou illisible.", "Aucun mod à classer : chacun est dans un dossier ou illisible.", "Nie ma czego układać: każdy mod jest w folderze lub nie da się go odczytać.", "Немає чого розкладати: кожен мод уже в папці або не читається.";
+    filed_stay: "Mods that are already in a folder stay where they are.", "已在文件夹中的模组保持原位。", "已在資料夾中的模組保持原位。", "すでにフォルダにあるMODはそのままです。", "이미 폴더에 있는 모드는 그대로 둡니다.",
+        "Los mods que ya están en una carpeta no se mueven.", "Моды, уже лежащие в папках, останутся на месте.", "Os mods que já estão em uma pasta ficam onde estão.", "Τα mod που είναι ήδη σε φάκελο μένουν εκεί.", "Mods, die schon in einem Ordner sind, bleiben dort.", "Les mods déjà dans un dossier ne bougent pas.", "Les mods déjà dans un dossier ne bougent pas.", "Mody, które są już w folderze, zostają na miejscu.", "Моди, що вже в папках, лишаються на місці.";
+    move_: "Move", "移动", "移動", "移動", "이동",
+        "Mover", "Переместить", "Mover", "Μετακίνηση", "Verschieben", "Déplacer", "Déplacer", "Przenieś", "Перемістити";
+    folder_guns: "Guns", "枪械", "槍械", "銃", "총기",
+        "Armas", "Орудия", "Armas", "Όπλα", "Waffen", "Armes", "Armes", "Broń", "Зброя";
+    folder_shields: "Shields", "护盾", "護盾", "シールド", "방패",
+        "Escudos", "Щиты", "Escudos", "Ασπίδες", "Schilde", "Boucliers", "Boucliers", "Tarcze", "Щити";
+    folder_racks: "Racks", "挂架", "掛架", "ラック", "랙",
+        "Soportes", "Пусковые", "Suportes", "Βάσεις", "Racks", "Racks", "Supports", "Wyrzutnie", "Пускові";
+    folder_machines: "Machines", "机体", "機體", "機体", "기체",
+        "Máquinas", "Машины", "Máquinas", "Μηχανές", "Maschinen", "Machines", "Machines", "Maszyny", "Машини";
+    folder_fcs: "Aim profiles", "瞄准配置", "瞄準設定", "照準プロファイル", "조준 프로필",
+        "Perfiles de puntería", "Профили прицела", "Perfis de mira", "Προφίλ σκόπευσης", "Zielprofile", "Profils de visée", "Profils de visée", "Profile celowania", "Профілі прицілу";
+    folder_beta: "Beta", "Beta", "Beta", "Beta", "Beta",
+        "Beta", "Beta", "Beta", "Beta", "Beta", "Beta", "Beta", "Beta", "Beta";
+    folder_pilots: "Pilots", "驾驶员", "駕駛員", "パイロット", "파일럿",
+        "Pilotos", "Пилоты", "Pilotos", "Πιλότοι", "Piloten", "Pilotes", "Pilotes", "Piloci", "Пілоти";
+    folder_strain: "Strain", "负荷", "負荷", "負荷", "부하",
+        "Esfuerzo", "Нагрузка", "Esforço", "Καταπόνηση", "Belastung", "Contrainte", "Contrainte", "Obciążenie", "Навантаження";
+    folder_research: "Research", "研发", "研發", "研究", "연구",
+        "Investigación", "Исследования", "Pesquisa", "Έρευνα", "Forschung", "Recherche", "Recherche", "Badania", "Дослідження";
+    folder_mixed: "Mixed", "混合", "混合", "混合", "혼합",
+        "Variados", "Смешанные", "Mistos", "Μικτά", "Gemischt", "Mixtes", "Mixtes", "Mieszane", "Змішані";
+    folder_packages: "Packages", "整合包", "整合包", "パッケージ", "패키지",
+        "Paquetes", "Пакеты", "Pacotes", "Πακέτα", "Pakete", "Packs", "Packs", "Paczki", "Пакети";
+    folder_other: "Other", "其他", "其他", "その他", "기타",
+        "Otros", "Прочее", "Outros", "Άλλα", "Sonstiges", "Autres", "Autres", "Inne", "Інше";
 }
 
 filled! {
@@ -4352,6 +4407,17 @@ filled! {
     refused_second_file(name: &str): "{name} was not added: its override.cfg loads a second settings file.", "未添加 {name}：它的 override.cfg 会加载第二个设置文件。", "未新增 {name}：它的 override.cfg 會載入第二個設定檔。", "{name} は追加されませんでした。override.cfg が別の設定ファイルを読み込みます。", "{name}을(를) 추가하지 않았습니다. override.cfg가 다른 설정 파일을 불러옵니다.", "No se añadió {name}: su override.cfg carga un segundo archivo de ajustes.", "{name} не добавлен: его override.cfg загружает второй файл настроек.", "{name} não foi adicionado: o override.cfg dele carrega um segundo arquivo de configurações.", "Το {name} δεν προστέθηκε: το override.cfg του φορτώνει δεύτερο αρχείο ρυθμίσεων.", "{name} wurde nicht hinzugefügt: Seine override.cfg lädt eine zweite Einstellungsdatei.", "{name} n'a pas été ajouté : son override.cfg charge un second fichier de paramètres.", "{name} n'a pas été ajouté : son override.cfg charge un second fichier de paramètres.", "Nie dodano {name}: jego override.cfg wczytuje drugi plik ustawień.", "{name} не додано: його override.cfg завантажує другий файл налаштувань.";
     refused_replaces_game(name: &str, part: &str): "{name} was not added: it replaces part of the game ({part}). The manager doesn't support this.", "未添加 {name}：它会替换游戏的一部分（{part}）。管理器不支持此类模组。", "未新增 {name}：它會取代遊戲的一部分（{part}）。管理員不支援此類模組。", "{name} は追加されませんでした。ゲームの一部（{part}）を置き換えるため、マネージャーは対応していません。", "{name}을(를) 추가하지 않았습니다. 게임의 일부({part})를 대체하며 관리자는 이를 지원하지 않습니다.", "No se añadió {name}: reemplaza una parte del juego ({part}). El gestor no lo admite.", "{name} не добавлен: он заменяет часть игры ({part}). Менеджер это не поддерживает.", "{name} não foi adicionado: ele substitui parte do jogo ({part}). O gerenciador não dá suporte a isso.", "Το {name} δεν προστέθηκε: αντικαθιστά μέρος του παιχνιδιού ({part}). Ο διαχειριστής δεν το υποστηρίζει.", "{name} wurde nicht hinzugefügt: Es ersetzt einen Teil des Spiels ({part}). Das unterstützt der Manager nicht.", "{name} n'a pas été ajouté : il remplace une partie du jeu ({part}). Le gestionnaire ne le prend pas en charge.", "{name} n'a pas été ajouté : il remplace une partie du jeu ({part}). Le gestionnaire ne le prend pas en charge.", "Nie dodano {name}: zastępuje część gry ({part}). Menedżer tego nie obsługuje.", "{name} не додано: він замінює частину гри ({part}). Менеджер цього не підтримує.";
     refused_unsafe(name: &str, file: &str): "{name} was not added: it holds a file the manager will not write: {file}", "未添加 {name}：它包含管理器不会写入的文件：{file}", "未新增 {name}：它包含管理員不會寫入的檔案：{file}", "{name} は追加されませんでした。マネージャーが書き込まないファイルがあります：{file}", "{name}을(를) 추가하지 않았습니다. 관리자가 쓰지 않는 파일이 들어 있습니다: {file}", "No se añadió {name}: contiene un archivo que el gestor no escribirá: {file}", "{name} не добавлен: в нём есть файл, который менеджер не будет записывать: {file}", "{name} não foi adicionado: contém um arquivo que o gerenciador não grava: {file}", "Το {name} δεν προστέθηκε: περιέχει αρχείο που ο διαχειριστής δεν θα γράψει: {file}", "{name} wurde nicht hinzugefügt: Es enthält eine Datei, die der Manager nicht schreibt: {file}", "{name} n'a pas été ajouté : il contient un fichier que le gestionnaire n'écrira pas : {file}", "{name} n'a pas été ajouté : il contient un fichier que le gestionnaire n'écrira pas : {file}", "Nie dodano {name}: zawiera plik, którego menedżer nie zapisze: {file}", "{name} не додано: у ньому є файл, який менеджер не записуватиме: {file}";
+    // Folders in the mod list.
+    rename_folder(name: &str): "Rename {name}", "重命名 {name}", "重新命名 {name}", "{name} の名前を変更", "{name} 이름 바꾸기",
+        "Cambiar nombre de {name}", "Переименовать {name}", "Renomear {name}", "Μετονομασία {name}", "{name} umbenennen", "Renommer {name}", "Renommer {name}", "Zmień nazwę {name}", "Перейменувати {name}";
+    delete_folder_q(name: &str): "Delete the folder {name}?", "删除文件夹 {name}？", "刪除資料夾 {name}？", "フォルダ {name} を削除しますか？", "{name} 폴더를 삭제할까요?",
+        "¿Eliminar la carpeta {name}?", "Удалить папку {name}?", "Excluir a pasta {name}?", "Διαγραφή του φακέλου {name};", "Ordner {name} löschen?", "Supprimer le dossier {name} ?", "Supprimer le dossier {name}?", "Usunąć folder {name}?", "Видалити папку {name}?";
+    categorize_q(n: usize): "Mods to sort into folders: {n}", "分类到文件夹的模组：{n}", "分類到資料夾的模組：{n}", "フォルダに分類するMOD：{n}", "폴더로 분류할 모드: {n}",
+        "Mods para ordenar en carpetas: {n}", "Модов для раскладки по папкам: {n}", "Mods para organizar em pastas: {n}", "Mod για ταξινόμηση σε φακέλους: {n}", "In Ordner zu sortierende Mods: {n}", "Mods à ranger dans des dossiers : {n}", "Mods à classer dans des dossiers : {n}", "Mody do ułożenia w folderach: {n}", "Модів для розкладання по папках: {n}";
+    folder_count(name: &str, n: usize): "{name}: {n}", "{name}：{n}", "{name}：{n}", "{name}：{n}", "{name}: {n}",
+        "{name}: {n}", "{name}: {n}", "{name}: {n}", "{name}: {n}", "{name}: {n}", "{name} : {n}", "{name} : {n}", "{name}: {n}", "{name}: {n}";
+    folder_on(on: usize, n: usize): "{on}/{n}", "{on}/{n}", "{on}/{n}", "{on}/{n}", "{on}/{n}",
+        "{on}/{n}", "{on}/{n}", "{on}/{n}", "{on}/{n}", "{on}/{n}", "{on}/{n}", "{on}/{n}", "{on}/{n}", "{on}/{n}";
 }
 
 #[cfg(test)]

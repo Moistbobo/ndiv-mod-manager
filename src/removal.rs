@@ -238,6 +238,7 @@ fn state_files(session: &Session) -> Vec<PathBuf> {
         paths.config.clone(),
         paths.profiles.clone(),
         paths.added.clone(),
+        paths.folders.clone(),
         paths.script_blocks.clone(),
     ];
     json.extend(journal_paths(session));

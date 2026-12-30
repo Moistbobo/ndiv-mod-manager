@@ -13,6 +13,7 @@ mod delete;
 mod editor;
 mod errors;
 mod export;
+mod folders;
 mod gui;
 mod import;
 mod library;

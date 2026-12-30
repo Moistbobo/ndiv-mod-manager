@@ -18,6 +18,7 @@ use ndiv_mod_manager::equipment::{self, Backup, ItemRef, ModelSlot};
 use ndiv_mod_manager::error::Error;
 use ndiv_mod_manager::error::short_name;
 use ndiv_mod_manager::export::{self, Source as ExportSource};
+use ndiv_mod_manager::folders::{self, Folders};
 use ndiv_mod_manager::game::MusicPlace;
 use ndiv_mod_manager::import::{self, Destination};
 use ndiv_mod_manager::limits::Limits;
@@ -163,6 +164,22 @@ fn pick_folder(title: impl Into<String>, current: Option<&Path>) -> Option<PathB
     dialog.pick_folder()
 }
 
+/// The open folder dialog, with the name being typed.
+enum FolderDialog {
+    /// `ids` are the mods to move into the new folder.
+    New {
+        name: String,
+        ids: Vec<String>,
+    },
+    Rename {
+        from: String,
+        to: String,
+    },
+    Delete(String),
+    /// What auto categorize is about to do.
+    Sort(BTreeMap<String, folders::Category>),
+}
+
 /// The open profile dialog, with the name being typed.
 enum ProfileDialog {
     New(String),
@@ -211,6 +228,7 @@ fn main() -> eframe::Result {
 struct App {
     session: Session,
     profile_dialog: Option<ProfileDialog>,
+    folder_dialog: Option<FolderDialog>,
     /// The active profile when the dialog was opened.
     profile_dialog_for: String,
     /// Set while the new mod dialog is open, with the name being typed.
@@ -243,6 +261,8 @@ struct App {
     collections: BTreeMap<String, BTreeSet<String>>,
     /// The collections shown open. All start folded.
     unfolded: BTreeSet<String>,
+    /// The folders shown open. All start folded.
+    unfolded_folders: BTreeSet<String>,
     last_poll: Instant,
     /// The periodic check under way, if one is.
     check: Option<Receiver<poll::Checked>>,
@@ -325,6 +345,7 @@ impl App {
         let mut app = Self {
             session,
             profile_dialog: None,
+            folder_dialog: None,
             profile_dialog_for: String::new(),
             new_mod: None,
             mods: Vec::new(),
@@ -354,6 +375,7 @@ impl App {
             unmet: BTreeMap::new(),
             collections: BTreeMap::new(),
             unfolded: BTreeSet::new(),
+            unfolded_folders: BTreeSet::new(),
             last_poll: Instant::now(),
             check: None,
             running: false,
@@ -610,6 +632,57 @@ impl App {
             ProfileDialog::Rename(name) => profiles.rename_named(&asked, &name),
             ProfileDialog::Delete => Ok(profiles.delete_named(&asked)),
         });
+    }
+
+    fn change_folders(&mut self, change: impl FnOnce(&mut Folders)) {
+        let changed = self
+            .session
+            .lock()
+            .and_then(|mut session| session.change_folders(change));
+        if let Err(e) = changed {
+            self.fail(e);
+        }
+    }
+
+    /// Asks before auto categorize moves anything.
+    fn ask_sort(&mut self) {
+        let Some(folders) = &self.session.folders else {
+            return;
+        };
+        let plan = folders::plan(&self.mods, &self.collections, folders);
+        if plan.is_empty() {
+            self.note(text::nothing_to_categorize().to_string());
+        } else {
+            self.folder_dialog = Some(FolderDialog::Sort(plan));
+        }
+    }
+
+    fn confirm_folder(&mut self) {
+        let Some(dialog) = self.folder_dialog.take() else {
+            return;
+        };
+        match dialog {
+            FolderDialog::New { name, ids } => {
+                self.unfolded_folders.insert(name.trim().to_owned());
+                self.change_folders(|folders| {
+                    let name = folders.create(&name);
+                    folders.file(&ids, Some(&name));
+                });
+            }
+            FolderDialog::Rename { from, to } => {
+                if self.unfolded_folders.remove(&from) {
+                    self.unfolded_folders.insert(to.trim().to_owned());
+                }
+                // Another process may have taken the name since the dialog was drawn.
+                self.change_folders(|folders| {
+                    if let Ok(to) = folders.check_name(&to, Some(&from)) {
+                        folders.rename(&from, &to);
+                    }
+                });
+            }
+            FolderDialog::Delete(name) => self.change_folders(|folders| folders.delete(&name)),
+            FolderDialog::Sort(plan) => self.change_folders(|folders| folders.apply(&plan)),
+        }
     }
 
     fn refresh(&mut self) {
@@ -1228,6 +1301,7 @@ impl App {
             && !self.pending_launch
             && self.pending_script.is_none()
             && self.profile_dialog.is_none()
+            && self.folder_dialog.is_none()
             && self.new_mod.is_none()
             && self.editor.replace.dialog.is_none()
             && !self.settings_open
@@ -2537,6 +2611,13 @@ impl App {
             }
             Action::ConfirmProfile => self.confirm_profile(),
             Action::CancelProfile => self.profile_dialog = None,
+            Action::MoveToFolder(ids, to) => {
+                self.change_folders(|folders| folders.file(&ids, to.as_deref()));
+            }
+            Action::AskFolder(dialog) => self.folder_dialog = Some(dialog),
+            Action::AskSort => self.ask_sort(),
+            Action::ConfirmFolder => self.confirm_folder(),
+            Action::CancelFolder => self.folder_dialog = None,
             Action::ShowTab(tab) => {
                 self.tab = tab;
                 if tab == Tab::Multiplayer {
@@ -3044,6 +3125,69 @@ mod tests {
 
     fn on(app: &App) -> Vec<&str> {
         app.session.enabled().iter().map(String::as_str).collect()
+    }
+
+    fn folder_of<'a>(app: &'a App, id: &str) -> Option<&'a str> {
+        app.session.folders.as_ref().unwrap().of(id)
+    }
+
+    #[test]
+    fn mods_moved_to_a_new_folder_are_still_there_after_a_restart() {
+        let tmp = tempfile::tempdir().unwrap();
+        let mut app = app_with_mods(tmp.path(), &[("a", "[]"), ("b", "[]"), ("c", "[]")]);
+        let file = app.session.paths.folders.clone();
+        assert!(!file.exists(), "no file until there is a folder");
+        app.folder_dialog = Some(FolderDialog::New {
+            name: " Mine ".into(),
+            ids: vec!["a".into(), "b".into()],
+        });
+        app.confirm_folder();
+        assert!(app.errors.is_empty(), "{:?}", app.errors);
+        let again = App::new(AppPaths::in_dir(tmp.path()), tmp.path());
+        assert_eq!(
+            ["a", "b", "c"].map(|id| folder_of(&again, id)),
+            [Some("Mine"), Some("Mine"), None]
+        );
+    }
+
+    #[test]
+    fn auto_categorize_asks_first_and_takes_a_collection_whole() {
+        let tmp = tempfile::tempdir().unwrap();
+        let mut app = app_with_collection(tmp.path());
+        let gun = app
+            .session
+            .store
+            .root()
+            .join("other/data/equipment/guns/x.json");
+        write(&gun, b"{}");
+        app.change_folders(|f| f.file(&["outside".to_string()], Some("Mine")));
+        app.ask_sort();
+        assert_eq!(folder_of(&app, "other"), None, "nothing moves unasked");
+        app.confirm_folder();
+        assert_eq!(
+            ["all", "a", "b", "other", "outside", "patch"].map(|id| folder_of(&app, id)),
+            [
+                Some("Packages"),
+                Some("Packages"),
+                Some("Packages"),
+                Some("Guns"),
+                Some("Mine"),
+                Some("Other"),
+            ]
+        );
+        app.ask_sort();
+        assert!(app.folder_dialog.is_none(), "nothing is left to sort");
+    }
+
+    #[test]
+    fn a_deleted_mod_leaves_its_folder() {
+        let tmp = tempfile::tempdir().unwrap();
+        let mut app = app_with_mods(tmp.path(), &[("a", "[]")]);
+        app.change_folders(|f| f.file(&["a".to_string()], Some("Mine")));
+        let targets = app.mods.clone();
+        app.session.lock().unwrap().delete_mods(&targets).unwrap();
+        assert_eq!(folder_of(&app, "a"), None);
+        assert_eq!(app.session.folders.as_ref().unwrap().names(), ["Mine"]);
     }
 
     fn messages(app: &App) -> Vec<&str> {

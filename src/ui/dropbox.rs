@@ -198,7 +198,7 @@ fn panel(ui: &mut egui::Ui, actions: &mut Vec<Action>, running: bool, p: &mut Pa
                     ui.label(RichText::new(count).monospace().color(pal.dim));
                 });
             });
-            shown_switch(ui, p.shown);
+            shown_switch(ui, p.shown, |_| {});
         });
 
     let filter = p.filter.trim().to_lowercase();
@@ -327,7 +327,15 @@ fn panel(ui: &mut egui::Ui, actions: &mut Vec<Action>, running: bool, p: &mut Pa
                 if resp.secondary_clicked() {
                     p.selection.context(key);
                 }
-                match row_menu(&resp, p.selection.len(), delete_many, None, None, p.play_in) {
+                match row_menu(
+                    &resp,
+                    p.selection.len(),
+                    delete_many,
+                    None,
+                    None,
+                    p.play_in,
+                    None,
+                ) {
                     Some(MenuChoice::Open) => {
                         actions.push(Action::OpenLocation(file.path.clone()));
                     }
@@ -338,7 +346,13 @@ fn panel(ui: &mut egui::Ui, actions: &mut Vec<Action>, running: bool, p: &mut Pa
                         actions.push(Action::MoveMusic(p.selection.keys(), place));
                     }
                     // There is nothing to edit or render a sheet of here.
-                    Some(MenuChoice::Edit) | Some(MenuChoice::ContactSheet) | None => {}
+                    Some(
+                        MenuChoice::Edit
+                        | MenuChoice::ContactSheet
+                        | MenuChoice::Move(_)
+                        | MenuChoice::NewFolder,
+                    )
+                    | None => {}
                 }
             }
 
