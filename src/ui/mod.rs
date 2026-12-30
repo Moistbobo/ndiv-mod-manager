@@ -379,6 +379,11 @@ fn top_bar(app: &App, root: &mut egui::Ui, actions: &mut Vec<Action>) {
         .frame(frame)
         .show(root, |ui| {
             ui.horizontal(|ui| {
+                let mods_on = app
+                    .mods
+                    .iter()
+                    .filter(|m| app.session.enabled().contains(&m.manifest.id))
+                    .count();
                 let on = app
                     .pilot_list
                     .iter()
@@ -406,7 +411,7 @@ fn top_bar(app: &App, root: &mut egui::Ui, actions: &mut Vec<Action>) {
                     .is_some()
                     .then(|| (Tab::Multiplayer, text::tab_multiplayer().to_owned()));
                 let tabs: Vec<(Tab, String)> = [
-                    (Tab::Mods, text::tab_mods(app.mods.len())),
+                    (Tab::Mods, text::tab_mods(mods_on, app.mods.len())),
                     (Tab::Pilots, text::tab_pilots(on, app.pilot_list.len())),
                     (Tab::UserFiles, text::tab_user_files(files_on, files_total)),
                 ]
@@ -1170,18 +1175,14 @@ fn status_bar(app: &App, root: &mut egui::Ui) {
                     ui.label(RichText::new(text::file_conflicts(conflicts, s)).color(pal.warn));
                 }
                 ui.label(RichText::new(text::in_mods_folder(app.deployed.len())).color(pal.dim));
-                if app.watcher.is_some() {
-                    status_dot(
-                        ui,
-                        pal.accent,
-                        RichText::new(text::watching()).color(pal.dim),
-                    );
-                } else {
-                    status_dot(
-                        ui,
-                        pal.danger,
-                        RichText::new(text::not_watching()).color(pal.danger),
-                    );
+                // Without a game there is nothing that a new build would go into.
+                if app.session.config.game_dir.is_some() {
+                    let (dot, said, color) = if app.watcher.is_some() {
+                        (pal.accent, text::watching(), pal.dim)
+                    } else {
+                        (pal.danger, text::not_watching(), pal.danger)
+                    };
+                    status_dot(ui, dot, RichText::new(said).color(color));
                 }
                 if app.running {
                     status_dot(
@@ -1487,7 +1488,7 @@ fn row_menu(
         let delete = if selected > 1 {
             delete_many(selected)
         } else {
-            text::delete().to_owned()
+            text::delete_more().to_owned()
         };
         let danger = Palette::of(ui).danger;
         if ui.button(RichText::new(delete).color(danger)).clicked() {
@@ -2176,12 +2177,9 @@ fn side_pane(app: &App, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
         .show(ui, |ui| {
             scripts::section(app, ui, actions);
             let to_add: Vec<_> = app.to_add().collect();
-            let live = app
-                .deployed
-                .iter()
-                .filter(|(n, _)| app.session.enabled().contains(game::entry_id(n)))
-                .count();
-            section_header(ui, text::in_game_folder(), &text::linked_count(live));
+            // Every entry in the folder, as listed below and counted in the status bar.
+            let linked = text::linked_count(app.deployed.len());
+            section_header(ui, text::in_game_folder(), &linked);
             if app.deployed.is_empty() && to_add.is_empty() && app.by_hand.is_empty() {
                 ui.add_space(8.0);
                 ui.label(RichText::new(text::nothing_linked()).color(pal.dim));

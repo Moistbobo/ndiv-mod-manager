@@ -215,7 +215,7 @@ fn a_file_that_is_not_a_model_is_refused_and_not_copied() {
     write(&incoming, "just some text, long enough to fill a header");
     let why = f.pilots.add(&incoming).unwrap_err().to_string();
     assert!(why.contains("Alva.glb"), "{why}");
-    assert!(why.contains("not a binary glTF file"), "{why}");
+    assert!(why.contains("not a .glb model file"), "{why}");
     assert!(!f.library("Alva.glb").exists());
 
     let whole = glb();

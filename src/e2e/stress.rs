@@ -373,3 +373,71 @@ fn a_tree_that_an_item_unlocks_from_is_kept() {
         },
     );
 }
+
+#[test]
+fn an_empty_manager_says_what_is_so() {
+    journey(module_path!(), "an_empty_manager_says_what_is_so", |gui| {
+        gui.click_starting("Multiplayer");
+        gui.wait_for_mods();
+        assert!(gui.sees(text::mp_no_mods_on()), "{}", gui.screen());
+
+        std::fs::remove_dir_all(gui.dir.join("store")).unwrap();
+        gui.restart();
+        gui.click_starting("Multiplayer");
+        gui.wait_for_mods();
+        assert!(gui.sees(text::mp_no_mods_on()), "{}", gui.screen());
+        gui.click(text::tab_editor());
+        assert!(gui.sees(text::no_items()), "{}", gui.screen());
+
+        // There is nothing in the game to take out.
+        super::tour::open_settings(gui);
+        gui.click(text::delete_all_button());
+        gui.click(text::remove());
+        assert!(!gui.sees(text::delete_done_game()), "{}", gui.screen());
+        gui.click(text::cancel());
+
+        gui.app.session.config.game_dir = None;
+        gui.settle();
+        assert!(!gui.sees(text::watching()), "{}", gui.screen());
+    });
+}
+
+#[test]
+fn the_side_panel_counts_what_the_status_bar_does_while_the_game_runs() {
+    journey(
+        module_path!(),
+        "the_side_panel_counts_what_the_status_bar_does_while_the_game_runs",
+        |gui| {
+            gui.tick("Alpha Base");
+            gui.tick("Delta Patch");
+            gui.launch();
+            let _game = gui.run_game();
+            gui.click(text::refresh());
+            gui.tick("Delta Patch");
+            assert!(gui.sees(&text::linked_count(2)), "{}", gui.screen());
+            assert!(gui.sees(&text::in_mods_folder(2)), "{}", gui.screen());
+        },
+    );
+}
+
+#[test]
+fn names_with_emoji_and_arabic_are_drawn() {
+    journey(
+        module_path!(),
+        "names_with_emoji_and_arabic_are_drawn",
+        |gui| {
+            let name = "Wolf \u{1F43A} مرحبا بالعالم 123";
+            write(
+                &gui.dir.join("store/wolf/mod.json"),
+                format!(r#"{{"id":"wolf","name":"{name}","version":"1.0"}}"#),
+            );
+            gui.restart();
+            let font = egui::FontId::proportional(13.0);
+            for letter in ['\u{1F43A}', 'م'] {
+                let known = gui.ctx().fonts_mut(|f| f.has_glyph(&font, letter));
+                assert!(known, "{letter}");
+            }
+            gui.shot("emoji_and_arabic");
+        },
+    );
+}

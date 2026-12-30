@@ -219,7 +219,7 @@ fn asking(
     });
     buttons(ui, |ui| {
         let (label, enabled) = match level {
-            Level::Game => (text::remove(), true),
+            Level::Game => (text::remove(), preview.links() > 0),
             Level::Everything => (text::delete_everything(), typed.trim() == CONFIRM_WORD),
         };
         if danger_button(ui, label, enabled) {

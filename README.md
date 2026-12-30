@@ -86,7 +86,7 @@ change the **Mods folder**. Otherwise mods are kept in `store\` beside the exe.
   tick turns all of them on or off, and shows a dash while only some are on. Unticking it keeps the
   members that another ticked mod needs. There is one level only, and a mod that two collections
   need stays on its own row. When the filter or the switch hides some members of an unfolded
-  collection, the row's tick still changes the whole package. **Select All** takes the collection's
+  collection, the row's tick still changes the whole package. **Select all** takes the collection's
   own row only if it matches too, and **Enable** / **Disable** do not add the hidden members to it.
   What a selected mod needs, or what needs it, still follows it as above.
 - **Folders.** Sort the list into folders. Select mods, right-click them and use **Move to folder**.
@@ -192,7 +192,7 @@ The list shows these files under each mod:
 
 - **Guns, shields and racks:** `data/equipment/guns`, `shields` and `racks`
 - **Machines:** `data/tsf_stats`, and each custom TSF's `tsf/<folder>/tsf.json`
-- **Aim profiles:** `data/pylon_fcs.json`, listed as **FCS PROFILES**
+- **Aim profiles:** `data/pylon_fcs.json`, listed as **FCS profiles**
 - **BETA numbers:** `data/beta_kinds.json`
 - **Patches:** every `.json` under `patches/<mod id>/data`, marked **PATCH** and named after the game
   file it changes
@@ -324,7 +324,7 @@ Good to know:
 - **Adjust in 3D** on a custom TSF's **NOZZLE** card shows its model in plain grey, and dragging an
   arrow moves the exhaust flame. It needs a `.glb` with both nozzle joints. The view is
   approximate, so check the placement in the game.
-- **Generate Contact Sheet** is in the right-click menu of every item in the Mod Editor's list. It
+- **Generate contact sheet** is in the right-click menu of every item in the Mod Editor's list. It
   renders the same nine-view JPG as a pilot's sheet, previews it in the contact sheet window, and
   suggests `<item> contact sheet.jpg` when saving. It needs the same model as **Preview model**: a `.glb`,
   or the copy Godot imported of a static one.
@@ -362,23 +362,23 @@ Click a pilot to open the side panel:
   you never set is left to the pilot's class. Needs game version 0.7.10 or newer.
 - **Save** writes the background and style to `pilot.json`, and needs the game closed.
 
-Right-click the pilot row and choose **Generate Contact Sheet** (Mod Editor items have the same
+Right-click the pilot row and choose **Generate contact sheet** (Mod Editor items have the same
 entry in their list's right-click menu):
 
-- **Generate Contact Sheet** makes a shareable JPG of the model with a fixed 3×3 grid of nine
+- **Generate contact sheet** makes a shareable JPG of the model with a fixed 3×3 grid of nine
   angles spaced around it (0° to 320°, a full 360° turn) and a band of statistics: triangles,
   materials, draw calls, textures, and estimated VRAM usage (every image in the file as uncompressed RGBA with
   mipmaps, plus the mesh data). Every angle shows the model in
   its resting T/A pose, with no animation applied, so models that do not work with the shared
   animation clips still produce a clean sheet. Morph targets stay in their default shape.
-  - Choosing **Generate Contact Sheet** renders the sheet in the background and opens a preview.
+  - Choosing **Generate contact sheet** renders the sheet in the background and opens a preview.
     Once it is ready, **Save JPG…** asks where to save it (suggesting `<pilot> contact sheet.jpg`).
     Nothing is written into the pilot's folder or anywhere else until you save it.
   - One sheet renders at a time; switching pilots or tabs does not stop it. Pending jobs can be
     removed, a running job can be cancelled, and failed jobs can be retried. **Clear finished**
-    releases stored sheets. Choosing **Generate Contact Sheet** again while a finished sheet is
+    releases stored sheets. Choosing **Generate contact sheet** again while a finished sheet is
     still current reuses it without rendering it again.
-  - If the model changes, its old sheet is marked as stale. Choose **Generate Contact Sheet**
+  - If the model changes, its old sheet is marked as stale. Choose **Generate contact sheet**
     again, then save it to refresh the file.
   - Everything is rendered inside the manager with the preview's shaders and the fonts the window
     already uses. Blender or another external tool is not needed.
@@ -417,7 +417,7 @@ work the same way and need game version 0.7.6 or newer.
   folder of your User Dropbox folder. Decals already in another game folder are not picked up by
   themselves: drop them onto the window once.
 
-Each panel has its own filter, **All / Enabled / Disabled** switch, **Select All** / **Deselect All**,
+Each panel has its own filter, **All / Enabled / Disabled** switch, **Select all** / **Deselect all**,
 **Enable** / **Disable**, and right-click menu (show in Explorer, delete).
 
 The game must be closed to tick, untick or delete.

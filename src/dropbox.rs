@@ -200,14 +200,19 @@ fn language_of(path: &Path) -> String {
         .unwrap_or_default()
 }
 
-/// `WAV · 35.6 MB`, or `PNG · 0.8 MB`: the extension in capitals and the file size, read from the directory entry.
+/// `WAV · 35.6 MB`, or `PNG · 12 KB` for under 0.1 MB: the extension in capitals and the file size, read from the directory entry.
 fn size_detail(path: &Path) -> String {
     let format = path
         .extension()
         .map(|e| e.to_string_lossy().to_ascii_uppercase())
         .unwrap_or_default();
-    let megabytes = fs::metadata(path).map(|m| m.len()).unwrap_or(0) as f64 / (1024.0 * 1024.0);
-    format!("{format} · {megabytes:.1} MB")
+    let bytes = fs::metadata(path).map(|m| m.len()).unwrap_or(0) as f64;
+    let megabytes = bytes / (1024.0 * 1024.0);
+    if megabytes < 0.1 {
+        format!("{format} · {:.0} KB", (bytes / 1024.0).ceil())
+    } else {
+        format!("{format} · {megabytes:.1} MB")
+    }
 }
 
 fn detail_of(path: &Path, kind: FileKind) -> String {
