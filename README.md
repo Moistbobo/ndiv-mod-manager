@@ -65,6 +65,10 @@ change the **Mods folder**. Otherwise mods are kept in `store\` beside the exe.
 - **Select several.** Shift+click selects a range. Ctrl+click adds or removes one. **Enable** and
   **Disable** act on the selection.
 - **Right-click** a mod to edit it, show it in Explorer, or delete it.
+- **Keys.** **Ctrl+A** selects all the rows shown, **Delete** deletes the selection after asking, and
+  **Ctrl+F** puts the cursor in the filter. They work on Mods, Custom pilots and User files, where
+  they act on the panel you clicked last. In the Mod Editor, **Ctrl+F** finds an item and **Delete**
+  removes a patch or research tree. **✕** beside a filter empties it.
 - **In the game folder.** The side panel lists mods by name. A mod you put in the game's `mods`
   folder yourself shows **ADDED IN GAME**; the manager does not change it.
 - **Several versions.** Drop another version of a mod onto the window to keep both. The **VERSION**

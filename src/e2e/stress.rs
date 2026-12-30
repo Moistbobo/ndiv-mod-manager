@@ -1,6 +1,6 @@
 //! The window under strain: the smallest size, long names, many items, and work that takes a while.
 
-use eframe::egui::{self, vec2};
+use eframe::egui::{self, Event, Key, Modifiers, vec2};
 use std::sync::atomic::Ordering;
 
 use ndiv_mod_manager::equipment::{self, Kind};
@@ -438,6 +438,107 @@ fn names_with_emoji_and_arabic_are_drawn() {
                 assert!(known, "{letter}");
             }
             gui.shot("emoji_and_arabic");
+        },
+    );
+}
+
+fn press(gui: &mut Gui, key: Key, modifiers: Modifiers) {
+    gui.send(Event::Key {
+        key,
+        physical_key: None,
+        pressed: true,
+        repeat: false,
+        modifiers,
+    });
+}
+
+/// The button that empties a filter is just left of the count of what is on.
+fn clear_filter(gui: &mut Gui, count: &str) {
+    let at = gui.at(count);
+    gui.click_at(egui::pos2(at.left() - 33.0, at.center().y));
+}
+
+#[test]
+fn keys_select_delete_and_find_on_the_mods_list() {
+    journey(
+        module_path!(),
+        "keys_select_delete_and_find_on_the_mods_list",
+        |gui| {
+            press(gui, Key::Delete, Modifiers::NONE);
+            assert!(!gui.sees(text::delete_permanent()), "{}", gui.screen());
+            press(gui, Key::A, Modifiers::COMMAND);
+            assert!(gui.sees(&text::selected(4)), "{}", gui.screen());
+            press(gui, Key::Delete, Modifiers::NONE);
+            assert!(
+                gui.sees(text::delete_permanent()),
+                "it asks first:\n{}",
+                gui.screen()
+            );
+            // The list behind a dialog takes no keys.
+            press(gui, Key::F, Modifiers::COMMAND);
+            gui.send(Event::Text("zzz".into()));
+            gui.click_topmost(text::cancel());
+            assert!(gui.sees("Bravo Addon"), "{}", gui.screen());
+
+            press(gui, Key::F, Modifiers::COMMAND);
+            gui.send(Event::Text("alpha".into()));
+            assert!(!gui.sees("Echo Patch"), "{}", gui.screen());
+            // Delete edits the text while the field has the keys.
+            press(gui, Key::Delete, Modifiers::NONE);
+            assert!(!gui.sees(text::delete_permanent()), "{}", gui.screen());
+            gui.shot("filter_with_clear_button");
+            clear_filter(gui, "0/4");
+            assert!(gui.sees("Echo Patch"), "{}", gui.screen());
+        },
+    );
+}
+
+#[test]
+fn keys_act_on_the_user_files_panel_that_was_clicked_last() {
+    journey(
+        module_path!(),
+        "keys_act_on_the_user_files_panel_that_was_clicked_last",
+        |gui| {
+            write(
+                &gui.dir.join("user_dropbox/el.po"),
+                "msgid \"\"\nmsgstr \"Language: el\\n\"\n",
+            );
+            for song in ["one.wav", "two.wav"] {
+                write(
+                    &gui.dir.join("user_dropbox").join(song),
+                    super::library::silence(),
+                );
+            }
+            gui.restart();
+            gui.click_starting("User files");
+            press(gui, Key::A, Modifiers::COMMAND);
+            assert!(gui.sees(&text::selected(1)), "{}", gui.screen());
+            assert!(!gui.sees(&text::selected(2)), "{}", gui.screen());
+
+            gui.click(text::panel_music());
+            press(gui, Key::A, Modifiers::COMMAND);
+            assert!(gui.sees(&text::selected(2)), "{}", gui.screen());
+            press(gui, Key::Delete, Modifiers::NONE);
+            assert!(gui.sees(text::delete_permanent()), "{}", gui.screen());
+            assert!(gui.sees_part("two.wav"), "{}", gui.screen());
+        },
+    );
+}
+
+#[test]
+fn delete_removes_what_add_made_from_the_editor() {
+    journey(
+        module_path!(),
+        "delete_removes_what_add_made_from_the_editor",
+        |gui| {
+            gui.click(text::tab_editor());
+            gui.click("STOCK RIFLE");
+            press(gui, Key::Delete, Modifiers::NONE);
+            assert!(gui.sees(text::remove()), "{}", gui.screen());
+            gui.click_topmost(text::cancel());
+            press(gui, Key::F, Modifiers::COMMAND);
+            gui.send(Event::Text("alpha".into()));
+            assert!(!gui.sees("Delta Patch"), "{}", gui.screen());
         },
     );
 }

@@ -3,11 +3,14 @@
 use std::sync::Arc;
 
 use eframe::egui::{
-    self, Align2, Color32, FontId, Galley, Rect, Response, RichText, Sense, Stroke, WidgetInfo,
+    self, Align2, Color32, FontId, Galley, Key, Modifiers, Rect, Response, RichText, Sense, Stroke,
+    WidgetInfo,
     accesskit::Role,
     text::{LayoutJob, TextWrapping},
     vec2,
 };
+
+use ndiv_mod_manager::text;
 
 use super::theme::Palette;
 
@@ -269,6 +272,25 @@ pub fn gear_button(ui: &mut egui::Ui) -> Response {
 pub fn paint_cross(painter: &egui::Painter, center: egui::Pos2, color: Color32) {
     for arm in [vec2(4.5, 4.5), vec2(4.5, -4.5)] {
         painter.line_segment([center - arm, center + arm], Stroke::new(1.6, color));
+    }
+}
+
+/// A filter's text field, `width` wide with the button that empties it, which is there once
+/// something is typed. `find` lets Ctrl+F put the cursor in it.
+pub fn filter_box(ui: &mut egui::Ui, value: &mut String, hint: &str, width: f32, find: bool) {
+    let side = 20.0;
+    let room = if value.is_empty() {
+        width
+    } else {
+        width - side - ui.spacing().item_spacing.x
+    };
+    let edit = egui::TextEdit::singleline(value).hint_text(hint);
+    let field = ui.add(edit.desired_width(room));
+    if find && ui.input_mut(|i| i.consume_key(Modifiers::COMMAND, Key::F)) {
+        field.request_focus();
+    }
+    if !value.is_empty() && cross_button(ui, side, text::clear_filter()).clicked() {
+        value.clear();
     }
 }
 

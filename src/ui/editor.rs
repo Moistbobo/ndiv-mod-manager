@@ -50,7 +50,7 @@ pub(super) mod replace;
 
 use super::theme::Palette;
 use super::widgets::{self, paint_badge};
-use super::{Action, Shown, keyed_row, paint_selected, shown_switch};
+use super::{Action, Shown, delete_pressed, keyed_row, list_keys, paint_selected, shown_switch};
 use crate::{App, Confirm};
 
 pub(super) use machine::arm_range;
@@ -816,11 +816,11 @@ pub fn list(app: &mut App, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
         .fill(pal.panel)
         .inner_margin(egui::Margin::symmetric(10, 6))
         .show(ui, |ui| {
-            ui.add(
-                egui::TextEdit::singleline(&mut app.editor.filter)
-                    .hint_text(text::editor_filter())
-                    .desired_width(f32::INFINITY),
-            );
+            let takes_keys = list_keys(ui);
+            ui.horizontal(|ui| {
+                let (hint, width) = (text::editor_filter(), ui.available_width());
+                widgets::filter_box(ui, &mut app.editor.filter, hint, width, takes_keys);
+            });
             shown_switch(ui, &mut app.editor.shown, |_| {});
         });
 
@@ -912,7 +912,11 @@ pub fn list(app: &mut App, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
                         actions.push(Action::SelectItem(item.clone()));
                     }
                     let mut sheet_item = None;
-                    let mut remove_item = false;
+                    let mut remove_item = app.editor.selected.as_ref() == Some(item)
+                        && equipment::removable(item)
+                        && !app.running
+                        && list_keys(ui)
+                        && delete_pressed(ui);
                     resp.context_menu(|ui| {
                         let can = app
                             .editor

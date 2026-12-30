@@ -324,6 +324,8 @@ struct App {
     pending_launch: bool,
     /// Set while the manager asks whether to close over unsaved changes.
     pending_close: bool,
+    /// Whether keyboard shortcuts on the User files page act on the music.
+    music_keys: bool,
     /// The answer was yes, so the next request to close goes through.
     close_confirmed: bool,
     /// A change under way on another thread. Nothing else is done until it ends.
@@ -434,6 +436,7 @@ impl App {
             pending_confirm: None,
             pending_launch: false,
             pending_close: false,
+            music_keys: false,
             close_confirmed: false,
             busy: None,
             game_version: None,

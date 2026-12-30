@@ -164,6 +164,9 @@ macro_rules! filled {
 }
 
 fixed! {
+    clear_filter: "Clear the filter", "清除筛选", "清除篩選", "フィルターを消去", "필터 지우기",
+        "Borrar el filtro", "Очистить фильтр", "Limpar o filtro", "Καθαρισμός φίλτρου",
+        "Filter leeren", "Effacer le filtre", "Effacer le filtre", "Wyczyść filtr", "Очистити фільтр";
     mp_no_mods_on: "You have no mods turned on. You can join an unmodded host.", "你没有启用任何模组。可以加入未装模组的主机。", "你沒有啟用任何模組。可以加入未裝模組的主機。", "有効なMODはありません。MODなしのホストに参加できます。", "켜진 모드가 없습니다. 모드가 없는 호스트에 참가할 수 있습니다.",
         "No tienes ningún mod activado. Puedes unirte a un anfitrión sin mods.", "У вас нет включённых модов. Можно подключаться к хосту без модов.", "Você não tem nenhum mod ativado. Você pode entrar em um host sem mods.", "Δεν έχετε ενεργό κανένα mod. Μπορείτε να συνδεθείτε σε host χωρίς mod.",
         "Du hast keine Mods aktiviert. Du kannst einem Host ohne Mods beitreten.", "Vous n'avez aucun mod activé. Vous pouvez rejoindre un hôte sans mods.", "Vous n'avez aucun mod activé. Vous pouvez rejoindre un hôte sans mods.", "Nie masz włączonych modów. Możesz dołączyć do hosta bez modów.", "У вас немає увімкнених модів. Можна приєднатися до хоста без модів.";

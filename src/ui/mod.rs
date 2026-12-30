@@ -1499,6 +1499,16 @@ fn row_menu(
     choice
 }
 
+/// Whether the list on screen takes keyboard shortcuts: not under a dialog, and not while a text
+/// field has the keys.
+fn list_keys(ui: &egui::Ui) -> bool {
+    !ui.ctx().text_edit_focused() && ui.ctx().memory(|m| m.top_modal_layer().is_none())
+}
+
+fn delete_pressed(ui: &egui::Ui) -> bool {
+    ui.input_mut(|i| i.consume_key(egui::Modifiers::NONE, egui::Key::Delete))
+}
+
 /// Select All, Deselect All, and Enable or Disable for the selected rows. `shown` is the rows on
 /// screen, and `all` those of them that Select All takes. Returns the choice of Enable (true) or
 /// Disable.
@@ -1508,9 +1518,13 @@ fn selection_bar(
     shown: &[String],
     all: &[String],
     can_switch: bool,
+    keys: bool,
 ) -> Option<bool> {
     let pal = Palette::of(ui);
     selection.retain(shown);
+    if keys && ui.input_mut(|i| i.consume_key(egui::Modifiers::COMMAND, egui::Key::A)) {
+        selection.all(all);
+    }
     let mut choice = None;
     egui::Frame::new()
         .fill(pal.panel)
@@ -1636,6 +1650,7 @@ fn mod_list(app: &mut App, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
     ui.spacing_mut().item_spacing.y = 0.0;
 
     conflicts::warning(app, ui, actions);
+    let takes_keys = list_keys(ui);
 
     egui::Frame::new()
         .fill(pal.panel)
@@ -1661,11 +1676,9 @@ fn mod_list(app: &mut App, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
                     .filter(|m| app.session.enabled().contains(&m.manifest.id))
                     .count();
                 let count = format!("{on}/{}", app.mods.len());
-                ui.add(
-                    egui::TextEdit::singleline(&mut app.filter)
-                        .hint_text(app.filter_field.hint())
-                        .desired_width(ui.available_width() - 48.0),
-                );
+                let width = ui.available_width() - 48.0;
+                let hint = app.filter_field.hint();
+                widgets::filter_box(ui, &mut app.filter, hint, width, takes_keys);
                 ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                     ui.label(RichText::new(count).monospace().color(pal.dim));
                 });
@@ -1701,7 +1714,18 @@ fn mod_list(app: &mut App, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
         .filter(|l| !matches!(l.kind, rows::Kind::Collection { heading: true, .. }))
         .map(|l| l.m.entry_name())
         .collect();
-    if let Some(on) = selection_bar(ui, &mut app.mod_selection, &keys, &matching, true) {
+    let switch = selection_bar(
+        ui,
+        &mut app.mod_selection,
+        &keys,
+        &matching,
+        true,
+        takes_keys,
+    );
+    if takes_keys && !app.mod_selection.is_empty() && delete_pressed(ui) {
+        actions.push(Action::AskDelete(Tab::Mods, app.mod_selection.keys()));
+    }
+    if let Some(on) = switch {
         let mut ids = Vec::new();
         let mut members = BTreeSet::new();
         for line in mod_lines() {
