@@ -500,6 +500,67 @@ fn a_damaged_record_is_reported_and_the_other_versions_stay() {
 }
 
 #[test]
+fn any_change_to_code_asks_again_until_it_is_accepted() {
+    let t = tempfile::tempdir().unwrap();
+    let code = [
+        "gd",
+        "gdshader",
+        "tscn",
+        "tres",
+        "gdc",
+        "gdextension",
+        "dll",
+        "exe",
+        "pck",
+        "zip",
+        "scn",
+        "res",
+    ]
+    .map(|kind| format!("Pack/a.{kind}"));
+    let own = ["Pack/a.json", "Pack/a.cfg", "Pack/a.txt"];
+    let mut files = vec![("override.cfg", CFG), ("Pack/Boot.gd", "x")];
+    files.extend(code.iter().map(|file| (file.as_str(), "x")));
+    files.extend(own.map(|file| (file, "x")));
+    let zip = zip_of(&t.path().join("a.zip"), &files);
+    let library = Library::new(t.path().join("library"));
+    let added = library.add(&stage(&zip, &library), None, TODAY).unwrap().0;
+    let mut version = added.versions[0].clone();
+    let dir = version.files_dir();
+
+    let edits_mark = |version: &Version, from: &str| {
+        for file in &code {
+            put(&dir.join(file), "y");
+            assert!(version.changed(), "{file} edited");
+            fs::remove_file(dir.join(file)).unwrap();
+            assert!(version.changed(), "{file} deleted");
+            put(&dir.join(file), from);
+            assert!(!version.changed(), "{file} put back");
+        }
+    };
+    assert!(!version.changed());
+    edits_mark(&version, "x");
+
+    for file in own {
+        put(&dir.join(file), "y");
+        assert!(!version.changed(), "{file}");
+    }
+
+    for file in &code {
+        put(&dir.join(file), "z");
+    }
+    assert!(version.changed());
+    version.accept().unwrap();
+    assert!(!version.changed());
+    let reread = library.scan().unwrap().0;
+    assert!(!reread[0].versions[0].changed());
+    edits_mark(&version, "z");
+    for file in own {
+        put(&dir.join(file), "w");
+        assert!(!version.changed(), "{file} after accepting");
+    }
+}
+
+#[test]
 fn a_file_name_gives_the_name_and_the_version() {
     for (file, name, version) in [
         (
