@@ -55,9 +55,35 @@ pub fn same_volume(a: &Path, b: &Path) -> bool {
     }
 }
 
+/// The `junction` crate writes and deletes a junction through a handle that shares nothing, so it
+/// is refused while anything else, such as a listing on another thread, has the folder open. That
+/// lasts a moment, so wait it out.
+#[cfg(windows)]
+fn while_shared(mut op: impl FnMut() -> std::io::Result<()>) -> std::io::Result<()> {
+    use windows_sys::Win32::Foundation::ERROR_SHARING_VIOLATION;
+    let mut tries = 0;
+    loop {
+        let result = op();
+        let busy =
+            matches!(&result, Err(e) if e.raw_os_error() == Some(ERROR_SHARING_VIOLATION as i32));
+        if !busy || tries == 100 {
+            return result;
+        }
+        tries += 1;
+        std::thread::sleep(std::time::Duration::from_millis(2));
+    }
+}
+
 #[cfg(windows)]
 fn junction_create(src: &Path, dst: &Path) -> std::io::Result<()> {
-    junction::create(src, dst)
+    while_shared(|| {
+        junction::create(src, dst).inspect_err(|e| {
+            // The crate makes the folder first. One that was there already is not ours.
+            if e.kind() != std::io::ErrorKind::AlreadyExists {
+                let _ = fs::remove_dir(dst);
+            }
+        })
+    })
 }
 
 #[cfg(not(windows))]
@@ -121,7 +147,7 @@ pub(crate) fn junction_target(_: &Path) -> std::io::Result<std::path::PathBuf> {
 
 #[cfg(windows)]
 fn junction_delete(path: &Path) -> std::io::Result<()> {
-    junction::delete(path)
+    while_shared(|| junction::delete(path))
 }
 
 #[cfg(not(windows))]
@@ -601,6 +627,46 @@ fn hash_tree(path: &Path, rel: &str, hasher: &mut Sha256) -> std::io::Result<u64
 mod tests {
     use super::*;
     use std::path::PathBuf;
+
+    /// A target too long for a junction fails after the folder for it has been made.
+    #[cfg(windows)]
+    #[test]
+    fn a_junction_that_cannot_be_made_leaves_no_folder_behind() {
+        let tmp = tempfile::tempdir().unwrap();
+        let dst = tmp.path().join("linked");
+        let target = PathBuf::from(format!(r"C:\{}", r"a\".repeat(9000)));
+
+        assert!(junction_create(&target, &dst).is_err());
+        assert!(!dst.exists());
+    }
+
+    /// The delete is refused for as long as something else has the junction open.
+    #[cfg(windows)]
+    #[test]
+    fn a_junction_that_is_being_read_is_removed_once_it_is_let_go() {
+        use std::os::windows::fs::OpenOptionsExt;
+        use windows_sys::Win32::Storage::FileSystem::{
+            FILE_FLAG_BACKUP_SEMANTICS, FILE_FLAG_OPEN_REPARSE_POINT,
+        };
+
+        let tmp = tempfile::tempdir().unwrap();
+        let src = tmp.path().join("src");
+        let dst = tmp.path().join("linked");
+        fs::create_dir(&src).unwrap();
+        junction_create(&src, &dst).unwrap();
+        let reader = fs::OpenOptions::new()
+            .read(true)
+            .custom_flags(FILE_FLAG_BACKUP_SEMANTICS | FILE_FLAG_OPEN_REPARSE_POINT)
+            .open(&dst)
+            .unwrap();
+        let release = std::thread::spawn(move || {
+            std::thread::sleep(std::time::Duration::from_millis(20));
+            drop(reader);
+        });
+
+        junction_delete(&dst).unwrap();
+        release.join().unwrap();
+    }
 
     fn store_dir(root: &Path) -> PathBuf {
         let s = root.join("store/m1");
