@@ -2124,6 +2124,11 @@ impl App {
         let asks = self.busy.is_none() && self.has_unsaved() && !self.close_confirmed;
         if asks || self.busy.is_some() {
             ctx.send_viewport_cmd(egui::ViewportCommand::CancelClose);
+            // The question, or what is under way, has to be seen.
+            if ctx.input(|i| i.viewport().visible()) == Some(false) {
+                ctx.send_viewport_cmd(egui::ViewportCommand::Minimized(false));
+                ctx.send_viewport_cmd(egui::ViewportCommand::Focus);
+            }
         }
         self.pending_close = asks;
     }
@@ -3197,13 +3202,31 @@ fn jpg_path(mut path: PathBuf) -> PathBuf {
 }
 
 impl eframe::App for App {
+    /// Comes before each `ui`, and alone while the window is minimized or covered, when eframe
+    /// calls nothing else. What must not wait for the window to be seen is done here.
+    fn logic(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
+        // After deleting everything, closing has nothing to ask and nothing runs.
+        if self.delete_all.as_ref().is_some_and(|d| d.erased()) {
+            return;
+        }
+        if ctx.input(|i| i.viewport().close_requested()) {
+            self.on_close_requested(ctx);
+        }
+        if self.busy.as_ref().is_some_and(busy::Busy::is_finished) {
+            self.finish_busy();
+        }
+        if self.busy.is_some() {
+            ctx.request_repaint_after(Duration::from_millis(50));
+        }
+    }
+
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
         self.frame(ui);
     }
 }
 
 impl App {
-    /// One frame of the window, which is all of `ui`: the end-to-end tests draw it with no window.
+    /// One frame of the window, which is all of `ui`.
     fn frame(&mut self, ui: &mut egui::Ui) {
         // Once everything is deleted, reading or showing anything would write it back.
         if let Some(state) = self.delete_all.as_mut().filter(|d| d.erased()) {
@@ -3214,17 +3237,10 @@ impl App {
             }
             return;
         }
-        if ui.input(|i| i.viewport().close_requested()) {
-            self.on_close_requested(ui.ctx());
-        }
-        if self.busy.as_ref().is_some_and(busy::Busy::is_finished) {
-            self.finish_busy();
-        }
         if self.busy.is_some() {
             // The change holds the lock, so this frame only draws: nothing is read, written or
             // taken from the player.
             ui::draw(self, ui);
-            ui.ctx().request_repaint_after(Duration::from_millis(50));
             return;
         }
         let dropped: Vec<PathBuf> = ui.input(|i| {
@@ -3286,6 +3302,10 @@ impl App {
         self.sheets.pump(ui.ctx());
         for action in ui::draw(self, ui) {
             self.act(action, ui.ctx());
+        }
+        // `logic` then keeps the passes coming, also if the window is minimized at once.
+        if self.busy.is_some() {
+            ui.ctx().request_repaint();
         }
         // A sound belongs to its row, so it ends when the row goes or names another file.
         let editor = &self.editor;

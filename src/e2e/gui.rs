@@ -101,6 +101,10 @@ pub struct Gui {
     pub closed: bool,
     /// Whether the last request to close was turned down.
     pub kept_open: bool,
+    /// Whether the window has asked to be brought back from the taskbar.
+    pub restored: bool,
+    /// What eframe hands to the app with each call.
+    window: eframe::Frame,
     /// The size of the window that is drawn.
     pub size: egui::Vec2,
     /// The longest one frame has taken, which is how long the window stood still.
@@ -130,6 +134,8 @@ impl Gui {
             copied: String::new(),
             closed: false,
             kept_open: false,
+            restored: false,
+            window: eframe::Frame::_new_kittest(),
             size: SCREEN,
             slowest: Duration::ZERO,
             camera: Camera::from_env(),
@@ -154,7 +160,7 @@ impl Gui {
 
     /// The window's close button, or Alt+F4.
     pub fn request_close(&mut self) {
-        self.kept_open = false;
+        (self.kept_open, self.restored) = (false, false);
         self.draw(Vec::new(), Vec::new(), vec![egui::ViewportEvent::Close]);
         self.settle();
     }
@@ -185,17 +191,20 @@ impl Gui {
                 .collect(),
             ..Default::default()
         };
-        let app = &mut self.app;
+        let (app, window) = (&mut self.app, &mut self.window);
         let started = Instant::now();
-        let mut output = self.ctx.run_ui(input, |ui| app.frame(ui));
+        // The calls of eframe for a window that is seen, in its order.
+        let mut output = self.ctx.run_ui(input, |ui| {
+            eframe::App::logic(app, ui.ctx(), window);
+            eframe::App::ui(app, ui, window);
+        });
         self.slowest = self.slowest.max(started.elapsed());
         if let Some(camera) = &mut self.camera {
             camera.follow(&output);
         }
         output.textures_delta.clear();
         for command in output.viewport_output.values().flat_map(|v| &v.commands) {
-            self.closed |= *command == egui::ViewportCommand::Close;
-            self.kept_open |= *command == egui::ViewportCommand::CancelClose;
+            self.obey(command);
         }
         for command in &output.platform_output.commands {
             if let egui::OutputCommand::CopyText(text) = command {
@@ -211,6 +220,33 @@ impl Gui {
                 &mut self.seen,
                 &mut self.elided,
             );
+        }
+    }
+
+    fn obey(&mut self, command: &egui::ViewportCommand) {
+        self.closed |= *command == egui::ViewportCommand::Close;
+        self.kept_open |= *command == egui::ViewportCommand::CancelClose;
+        self.restored |= *command == egui::ViewportCommand::Minimized(false);
+    }
+
+    /// What eframe does while the window is minimized: `App::logic` alone, with nothing drawn.
+    pub fn minimized_pass(&mut self, events: Vec<egui::ViewportEvent>) {
+        (self.kept_open, self.restored) = (false, false);
+        let info = egui::ViewportInfo {
+            minimized: Some(true),
+            events,
+            ..Default::default()
+        };
+        let input = egui::RawInput {
+            viewports: std::iter::once((egui::ViewportId::ROOT, info)).collect(),
+            ..Default::default()
+        };
+        let (app, window) = (&mut self.app, &mut self.window);
+        let output = self
+            .ctx
+            .run_logic(&input, |ctx| eframe::App::logic(app, ctx, window));
+        for command in output.viewport_commands.values().flatten() {
+            self.obey(command);
         }
     }
 

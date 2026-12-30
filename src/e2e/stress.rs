@@ -3,6 +3,7 @@
 use eframe::egui::{self, Event, Key, Modifiers, vec2};
 use std::sync::atomic::Ordering;
 
+use ndiv_mod_manager::config::AppPaths;
 use ndiv_mod_manager::equipment::{self, Kind};
 use ndiv_mod_manager::text::{self, Lang};
 
@@ -542,6 +543,101 @@ fn delete_removes_what_add_made_from_the_editor() {
             press(gui, Key::F, Modifiers::COMMAND);
             gui.send(Event::Text("alpha".into()));
             assert!(!gui.sees("Delta Patch"), "{}", gui.screen());
+        },
+    );
+}
+
+/// Changes a number in the Mod Editor and leaves it unsaved.
+fn leave_a_change_unsaved(gui: &mut Gui) {
+    gui.click(text::tab_editor());
+    gui.click("ALPHA RIFLE");
+    let label = gui.at(text::stat_damage());
+    let value = gui
+        .all("3.00")
+        .into_iter()
+        .find(|at| (at.center().y - label.center().y).abs() < 8.0)
+        .unwrap();
+    gui.type_at(value.center(), "7");
+    assert!(gui.app.editor.has_unsaved(), "{}", gui.screen());
+}
+
+#[test]
+fn closing_a_minimized_window_over_unsaved_changes_asks_first() {
+    journey(
+        module_path!(),
+        "closing_a_minimized_window_over_unsaved_changes_asks_first",
+        |gui| {
+            gui.minimized_pass(vec![egui::ViewportEvent::Close]);
+            assert!(!gui.kept_open && !gui.restored, "nothing to ask about");
+
+            leave_a_change_unsaved(gui);
+            gui.minimized_pass(vec![egui::ViewportEvent::Close]);
+            assert!(gui.kept_open && gui.restored);
+            gui.settle();
+            assert!(gui.sees(text::close_unsaved_q()), "{}", gui.screen());
+            gui.click(text::cancel());
+            assert!(!gui.closed && gui.app.editor.has_unsaved());
+
+            // A window that is seen is not asked to come back.
+            gui.request_close();
+            assert!(gui.kept_open && !gui.restored);
+        },
+    );
+}
+
+#[test]
+fn a_launch_finishes_while_the_window_is_minimized() {
+    journey(
+        module_path!(),
+        "a_launch_finishes_while_the_window_is_minimized",
+        |gui| {
+            gui.tick("Alpha Base");
+            HOLD_BUSY.store(true, Ordering::Relaxed);
+            gui.click(text::launch());
+            assert!(gui.app.busy.is_some(), "{}", gui.screen());
+
+            gui.minimized_pass(vec![egui::ViewportEvent::Close]);
+            assert!(gui.kept_open && gui.restored, "closed part way through");
+            assert!(
+                gui.ctx().has_requested_repaint(),
+                "no further pass would come"
+            );
+
+            HOLD_BUSY.store(false, Ordering::Relaxed);
+            let started = std::time::Instant::now();
+            while gui.app.busy.is_some() {
+                assert!(started.elapsed().as_secs() < 60, "it never finished");
+                std::thread::sleep(std::time::Duration::from_millis(5));
+                gui.minimized_pass(Vec::new());
+            }
+            assert_eq!(gui.linked_mods(), ["alpha"], "{:?}", gui.app.errors);
+            gui.settle();
+            assert!(gui.sees(text::game_started()), "{}", gui.screen());
+        },
+    );
+}
+
+#[test]
+fn a_removed_item_leaves_the_list_when_its_backups_cannot_be_deleted() {
+    journey(
+        module_path!(),
+        "a_removed_item_leaves_the_list_when_its_backups_cannot_be_deleted",
+        |gui| {
+            gui.click(text::tab_editor());
+            // A folder where a backup file would be cannot be deleted as one.
+            let backup = AppPaths::in_dir(&gui.dir)
+                .edit_backups
+                .join("delta/patches/delta/data/equipment/guns/stock.json.orig");
+            std::fs::create_dir_all(&backup).unwrap();
+            gui.click("STOCK RIFLE");
+            press(gui, Key::Delete, Modifiers::NONE);
+            gui.click_topmost(text::remove());
+            let patch = gui
+                .dir
+                .join("store/delta/patches/delta/data/equipment/guns/stock.json");
+            assert!(!patch.exists(), "{:?}", gui.app.errors);
+            assert!(gui.app.editor.selected.is_none(), "{}", gui.screen());
+            assert_eq!(gui.all("STOCK RIFLE").len(), 1, "{}", gui.screen());
         },
     );
 }
