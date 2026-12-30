@@ -205,14 +205,22 @@ impl Search {
 
     /// `None` when it can't be read, or is past a limit.
     fn read(&mut self, source: &mut dyn Files, file: &File) -> Option<Vec<u8>> {
-        let max = MAX_FILE.min(self.budget);
+        let size = self.charge(file.size)?;
         let mut read = None;
         let opened = source.open(file.at, &mut |reader| {
-            read = bounded::read_entry(reader, file.size, max).ok();
+            read = bounded::read_entry(reader, size, size).ok();
         });
-        let bytes = read.filter(|_| opened.is_ok())?;
-        self.budget -= bytes.len() as u64;
-        Some(bytes)
+        read.filter(|_| opened.is_ok())
+    }
+
+    /// Takes a file's declared size from the budget before it is read, so that one which lies
+    /// about its size costs no more than it declared. `None` when it is past a limit.
+    fn charge(&mut self, size: u64) -> Option<u64> {
+        if size > MAX_FILE {
+            return None;
+        }
+        self.budget = self.budget.checked_sub(size)?;
+        Some(size)
     }
 
     /// `None` when it can't be read, or is too much to hash.
@@ -250,14 +258,10 @@ impl Search {
             };
             let path = format!("{outer} → {name}");
             self.in_file.clear();
-            let max = MAX_FILE.min(self.budget);
-            let read = zip
-                .by_index(index)
-                .ok()
-                .and_then(|entry| bounded::read_entry(entry, size, max).ok());
-            if let Some(read) = &read {
-                self.budget -= read.len() as u64;
-            }
+            let read = self.charge(size).and_then(|size| {
+                let entry = zip.by_index(index).ok()?;
+                bounded::read_entry(entry, size, size).ok()
+            });
             let hash = read.as_deref().map(sha);
             match (kind, read) {
                 (Kind::Native, _) => self.whole(Group::Native, &path, hash),
