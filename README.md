@@ -738,12 +738,19 @@ cargo test -- --ignored
 2. Build, so that `Cargo.lock` follows.
 3. Add the version to the [Versions](#versions) table.
 4. Push to `master`.
-5. Run the **release PR** workflow from the Actions tab, then merge the PR it opens with a merge
-   commit.
+5. Run the **release PR** workflow from the Actions tab.
+6. In the PR it opens, type the notes for players under `## Release notes`, or leave it empty for
+   none. Keep the heading: without it the release fails before anything is published.
+7. Merge the PR with a merge commit.
 
 GitHub Actions checks and builds every push to `master` and `release`. Only a push to `release`
-scans the exe on VirusTotal, attests the build, and publishes `v<version>`, with the commits since
-the last release as notes, if that version has no release yet.
+scans the exe on VirusTotal, attests the build, and publishes `v<version>`, with the typed notes and
+the commits since the last release, if that version has no release yet.
+
+The `notify` job then posts the version, the typed notes and the release page link to Discord. It
+needs the repository secret `DISCORD_WEBHOOK_URL`. If it fails, use **Re-run failed jobs** on that
+run. That posts the whole announcement again and makes no second release. **Re-run all jobs** posts
+nothing, because the version is then already released.
 
 A push to `release` also gives the exe the Sentry address and uploads its `.pdb`, so that crash
 reports name functions and lines. This needs the repository secrets `SENTRY_DSN`, `SENTRY_ORG`,

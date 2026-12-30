@@ -46,10 +46,16 @@ jobs:
             exit 1
           fi
 
+          # release.ps1 removes this exact line from the notes.
+          help="_Type the notes for this release under this line, or leave it empty for none._"
           printf '%s\n' \
             "Releases $version from \`master\`. Use a merge commit." \
             "" \
             "**Merging publishes v$version:** the push to \`release\` builds the exe, scans it and creates the GitHub release." \
+            "" \
+            "## Release notes" \
+            "" \
+            "$help" \
             "" \
             "## Commits" \
             "" \
