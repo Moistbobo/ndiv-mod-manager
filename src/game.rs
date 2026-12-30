@@ -315,6 +315,9 @@ pub const RESEARCH_SINCE: &str = "0.7.10";
 /// held the way the Type 87 Support is.
 pub const TWO_HAND_HOLD_SINCE: &str = "0.7.8";
 
+/// The first version with Xinba's mod built in.
+pub const XINBA_BUILT_IN_SINCE: &str = "0.8.0";
+
 pub fn is_older(version: &str, than: &str) -> bool {
     let parts = |v: &str| -> Vec<u32> { v.split('.').map_while(|p| p.parse().ok()).collect() };
     parts(version) < parts(than)

@@ -10,7 +10,7 @@ use ndiv_mod_manager::config::{LanguageChoice, ThemeChoice};
 use ndiv_mod_manager::text;
 
 use super::gui::{Gui, glb, write};
-use super::journey;
+use super::{journey, xinba};
 
 const WINDOW: eframe::egui::Vec2 = vec2(1280.0, 800.0);
 const SMALLEST: eframe::egui::Vec2 = vec2(1060.0, 520.0);
@@ -218,6 +218,42 @@ fn light_and_small() {
         gui.shot("54_small_mods");
         open_settings(gui);
         gui.shot("55_small_settings");
+    });
+}
+
+#[test]
+#[ignore = "takes pictures: set NDIV_SHOTS"]
+fn built_in() {
+    tour("built_in", |gui| {
+        xinba::game_is(gui, "0.8.0");
+        xinba::add_research(gui);
+        gui.shot("70_library_on");
+        gui.click(xinba::NAME);
+        gui.shot("71_library_off_pack_on");
+        gui.click(xinba::NAME);
+        xinba::put_by_hand(gui, "");
+        gui.shot("72_by_hand");
+        xinba::put_by_hand(gui, "\u{feff}");
+        gui.shot("73_by_hand_unswitchable");
+
+        xinba::put_by_hand(gui, "");
+        gui.app.session.config.theme = ThemeChoice::Light;
+        gui.app.session.lock().unwrap().save_config().unwrap();
+        gui.restart();
+        gui.size = SMALLEST;
+        gui.settle();
+        gui.shot("74_light_smallest");
+
+        speak(gui, LanguageChoice::De, text::Lang::De);
+        gui.shot("75_de_smallest");
+        speak(gui, LanguageChoice::Ru, text::Lang::Ru);
+        gui.shot("76_ru_smallest");
+
+        gui.size = WINDOW;
+        speak(gui, LanguageChoice::En, text::Lang::En);
+        gui.size = WINDOW;
+        xinba::game_is(gui, "0.7.13");
+        gui.shot("77_game_0_7_13");
     });
 }
 

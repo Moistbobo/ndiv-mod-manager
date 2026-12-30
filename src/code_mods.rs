@@ -46,6 +46,8 @@ pub struct CodeRow {
     pub on: bool,
     pub changed: bool,
     pub clashes: bool,
+    /// It starts Xinba's own scripts.
+    pub xinba: bool,
 }
 
 /// The question before a package is added.
@@ -341,6 +343,7 @@ impl App {
                     unaccepted: used.record.unaccepted,
                     changed: used.changed(),
                     clashes: clashing.contains(&m.id.as_str()),
+                    xinba: used.starts_xinba(),
                 }
             })
             .collect();

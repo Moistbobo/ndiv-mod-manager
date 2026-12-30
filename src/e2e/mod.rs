@@ -22,5 +22,6 @@ mod real_game;
 mod settings;
 mod side_panel;
 mod tour;
+mod xinba;
 
 use gui::journey;

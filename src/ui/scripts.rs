@@ -21,17 +21,34 @@ pub fn section(app: &App, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
     let rows = &app.scripts.rows;
     let on = library.iter().filter(|r| r.on).count() + rows.iter().filter(|r| r.entry.on).count();
     section_header(ui, text::script_mods(), &text::scripts_on(on));
+    let built_in = app.has_xinba_built_in();
     for (index, row) in library.iter().enumerate() {
-        code_mods::row(ui, index, row, actions);
+        let xinba = built_in && row.xinba;
+        code_mods::row(ui, index, row, xinba, actions);
+        if xinba && row.on {
+            note(ui, text::xinba_untick(), pal.warn);
+        }
     }
     if !rows.is_empty() {
         note(ui, text::installed_by_hand(), pal.dim);
         for (index, row) in rows.iter().enumerate() {
-            script_row(ui, index, row, actions);
+            let xinba = built_in && row.xinba;
+            script_row(ui, index, row, xinba, actions);
+            if xinba && row.entry.on {
+                let words = if row.entry.switchable {
+                    text::xinba_untick()
+                } else {
+                    text::xinba_by_hand()
+                };
+                note(ui, words, pal.warn);
+            }
         }
         if rows.iter().all(|r| !r.entry.on) {
             note(ui, text::hint_scripts_off(), pal.dim);
         }
+    }
+    if built_in && app.xinba_pack_ticked() {
+        note(ui, text::xinba_packs(), pal.warn);
     }
     if app.running && !library.is_empty() {
         note(ui, text::code_mods_running(), pal.warn);
@@ -52,7 +69,13 @@ fn note(ui: &mut egui::Ui, words: &str, color: egui::Color32) {
         });
 }
 
-fn script_row(ui: &mut egui::Ui, index: usize, row: &ScriptRow, actions: &mut Vec<Action>) {
+fn script_row(
+    ui: &mut egui::Ui,
+    index: usize,
+    row: &ScriptRow,
+    built_in: bool,
+    actions: &mut Vec<Action>,
+) {
     let pal = Palette::of(ui);
     let name = &row.entry.name;
     let (_, rect) = ui.allocate_space(vec2(ui.available_width(), SCRIPT_ROW_H));
@@ -82,6 +105,7 @@ fn script_row(ui: &mut egui::Ui, index: usize, row: &ScriptRow, actions: &mut Ve
     ui.set_opacity(opacity);
 
     let (label, color) = match row.badge {
+        Badge::RunsCode | Badge::Off if built_in => (text::badge_built_in(), pal.danger),
         Badge::RunsCode => (text::badge_runs_code(), pal.warn),
         Badge::Off => (text::badge_off(), pal.faint),
         Badge::Changed => (text::badge_changed(), pal.danger),
