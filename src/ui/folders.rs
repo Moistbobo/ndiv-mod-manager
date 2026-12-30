@@ -11,10 +11,16 @@ use super::rows::Folder;
 use super::theme::Palette;
 use super::widgets::{self, badge_width, paint_badge, paint_check, paint_fold, paint_partial};
 use super::{Action, Columns, INDENT, keyed_row, tick_box};
-use crate::{App, FolderDialog};
+use crate::{App, FolderDialog, FolderKind};
 
 /// Returns whether the row was clicked to fold or unfold it.
-pub fn row(ui: &mut egui::Ui, index: usize, folder: &Folder, actions: &mut Vec<Action>) -> bool {
+pub fn row(
+    ui: &mut egui::Ui,
+    index: usize,
+    folder: &Folder,
+    kind: FolderKind,
+    actions: &mut Vec<Action>,
+) -> bool {
     let pal = Palette::of(ui);
     let key = format!("folder:{}", folder.name);
     let (rect, resp) = keyed_row(ui, index, &key);
@@ -49,55 +55,81 @@ pub fn row(ui: &mut egui::Ui, index: usize, folder: &Folder, actions: &mut Vec<A
     let tick = tick_box(ui, rect, cols.name, &key);
     if tick.clicked() && folder.total > 0 {
         let own = |ids: &[&str]| ids.iter().map(|id| id.to_string()).collect();
-        actions.push(Action::SetSelected(
-            own(&folder.ids),
-            folder.members.iter().map(|id| id.to_string()).collect(),
-            folder.ticks != Ticks::On,
-        ));
+        match kind {
+            FolderKind::Mods => actions.push(Action::SetSelected(
+                own(&folder.ids),
+                folder.members.iter().map(|id| id.to_string()).collect(),
+                folder.ticks != Ticks::On,
+            )),
+            FolderKind::Pilots => actions.push(Action::SetPilots(
+                own(&folder.ids),
+                folder.ticks != Ticks::On,
+            )),
+        }
     }
     let clicked = resp.clicked();
     (resp | tick).context_menu(|ui| {
         if ui.button(text::rename_more()).clicked() {
-            actions.push(Action::AskFolder(FolderDialog::Rename {
-                from: folder.name.to_owned(),
-                to: folder.name.to_owned(),
-            }));
+            actions.push(Action::AskFolder(
+                kind,
+                FolderDialog::Rename {
+                    from: folder.name.to_owned(),
+                    to: folder.name.to_owned(),
+                },
+            ));
             ui.close();
         }
         if ui.button(text::delete_folder_more()).clicked() {
-            actions.push(Action::AskFolder(FolderDialog::Delete(
-                folder.name.to_owned(),
-            )));
+            actions.push(Action::AskFolder(
+                kind,
+                FolderDialog::Delete(folder.name.to_owned()),
+            ));
             ui.close();
         }
     });
     clicked
 }
 
-/// The buttons at the right of the switch above the mod list.
-pub fn buttons(ui: &mut egui::Ui, actions: &mut Vec<Action>) {
-    if ui
-        .add(egui::Button::new(text::auto_categorize()))
-        .on_hover_text(text::auto_categorize_hover())
-        .clicked()
+/// The buttons at the right of the switch above a list.
+pub fn buttons(ui: &mut egui::Ui, kind: FolderKind, actions: &mut Vec<Action>) {
+    if kind == FolderKind::Mods
+        && ui
+            .add(egui::Button::new(text::auto_categorize()))
+            .on_hover_text(text::auto_categorize_hover())
+            .clicked()
     {
         actions.push(Action::AskSort);
     }
+    let hover = match kind {
+        FolderKind::Mods => text::new_folder_hover(),
+        FolderKind::Pilots => text::new_pilot_folder_hover(),
+    };
     if ui
         .add(egui::Button::new(text::new_folder()))
-        .on_hover_text(text::new_folder_hover())
+        .on_hover_text(hover)
         .clicked()
     {
-        actions.push(Action::AskFolder(FolderDialog::New {
-            name: String::new(),
-            ids: Vec::new(),
-        }));
+        actions.push(Action::AskFolder(
+            kind,
+            FolderDialog::New {
+                name: String::new(),
+                ids: Vec::new(),
+            },
+        ));
     }
 }
 
 /// Escape or a click outside cancels.
 pub fn dialog(app: &mut App, root: &egui::Ui, actions: &mut Vec<Action>) {
-    let (Some(folders), Some(dialog)) = (&app.session.folders, &mut app.folder_dialog) else {
+    let Some((kind, dialog)) = &mut app.folder_dialog else {
+        return;
+    };
+    let kind = *kind;
+    let folders = match kind {
+        FolderKind::Mods => app.session.folders.as_ref(),
+        FolderKind::Pilots => app.session.pilot_folders.as_ref(),
+    };
+    let Some(folders) = folders else {
         return;
     };
     let pal = Palette::of(root);
@@ -132,7 +164,11 @@ pub fn dialog(app: &mut App, root: &egui::Ui, actions: &mut Vec<Action>) {
                 }
                 FolderDialog::Delete(name) => {
                     title(ui, text::delete_folder_q(name));
-                    ui.label(text::folder_mods_stay());
+                    let stay = match kind {
+                        FolderKind::Mods => text::folder_mods_stay(),
+                        FolderKind::Pilots => text::folder_pilots_stay(),
+                    };
+                    ui.label(stay);
                     (text::delete(), None)
                 }
                 FolderDialog::Sort(plan) => {

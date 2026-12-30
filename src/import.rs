@@ -35,12 +35,13 @@ const STAGING_LOCK: &str = ".lock";
 const STAGING_ITEMS: &str = "items";
 pub(crate) const CHUNK: usize = 1024 * 1024;
 const SPACE_MARGIN: u64 = 64 * 1024 * 1024;
-const HEADERS: [&str; 5] = [
+const HEADERS: [&str; 6] = [
     "manifest.json",
     "settings.json",
     "profiles.json",
     "added.json",
     "folders.json",
+    "pilot_folders.json",
 ];
 
 struct Entry {
@@ -67,6 +68,7 @@ pub struct Archive {
     profiles: Profiles,
     added: Added,
     folders: Folders,
+    pilot_folders: Folders,
     entries: Vec<Entry>,
 }
 
@@ -171,6 +173,12 @@ pub fn inspect(path: &Path) -> Result<Archive> {
     } else {
         Folders::default()
     };
+    let pilot_folders: Folders = if zip.index_for_name("pilot_folders.json").is_some() {
+        let pilot_folders = header_value(&mut zip, path, "pilot_folders.json")?;
+        versioned(path, pilot_folders)?
+    } else {
+        Folders::default()
+    };
 
     let entries = entries(&mut zip, path)?;
     check_sections(&entries)?;
@@ -184,6 +192,7 @@ pub fn inspect(path: &Path) -> Result<Archive> {
         profiles: profiles.without_scripts(),
         added,
         folders,
+        pilot_folders,
         entries,
     })
 }
@@ -400,6 +409,7 @@ impl Destination {
         if session.profiles.is_none()
             || session.added.is_none()
             || session.folders.is_none()
+            || session.pilot_folders.is_none()
             || !session.config_read
         {
             return Err(refuse(text::import_unread()));
@@ -1012,6 +1022,7 @@ fn merge_dates(into: &mut Added, from: &Added) {
 fn save_state(session: &Locked) -> Result<()> {
     session.save_added()?;
     session.save_folders()?;
+    session.save_pilot_folders()?;
     session.save_config()?;
     session.save_profiles()
 }
@@ -1094,16 +1105,20 @@ pub fn commit(staged: Staged, target: Target, session: &mut Locked) -> Result<Re
     merge_dates(&mut added, &archive.added);
     let mut folders = session.folders.clone().unwrap_or_default();
     folders.merge(&archive.folders);
+    let mut pilot_folders = session.pilot_folders.clone().unwrap_or_default();
+    pilot_folders.merge(&archive.pilot_folders);
 
     let old_config = std::mem::replace(&mut session.config, config);
     let old_profiles = session.profiles.replace(profiles);
     let old_added = session.added.replace(added);
     let old_folders = session.folders.replace(folders);
+    let old_pilot_folders = session.pilot_folders.replace(pilot_folders);
     if let Err(e) = save_state(session) {
         session.config = old_config;
         session.profiles = old_profiles;
         session.added = old_added;
         session.folders = old_folders;
+        session.pilot_folders = old_pilot_folders;
         if let Err(left) = save_state(session) {
             log::error!("import: could not write the settings back: {left}");
         }
@@ -1707,8 +1722,8 @@ mod tests {
             zip.start_file(name, stored).unwrap();
             zip.write_all(body.as_bytes()).unwrap();
         }
-        // Only exports with folders have this one.
-        if let Some((name @ "folders.json", body)) = header {
+        // Only exports with folders have these.
+        if let Some((name @ ("folders.json" | "pilot_folders.json"), body)) = header {
             zip.start_file(name, stored).unwrap();
             zip.write_all(body.as_bytes()).unwrap();
         }
@@ -1776,6 +1791,35 @@ mod tests {
     }
 
     #[test]
+    fn pilot_folders_travel_with_an_export_and_local_filing_wins() {
+        let tmp = tempfile::tempdir().unwrap();
+        let keys = |ids: &[&str]| ids.iter().map(|s| s.to_string()).collect::<Vec<_>>();
+        let mut from = manager(&tmp.path().join("from"));
+        from.lock()
+            .unwrap()
+            .change_pilot_folders(|f| f.file(&keys(&["ace", "loose"]), Some("Theirs")))
+            .unwrap();
+        let zip = tmp.path().join("a.zip");
+        export_of(&from, &zip);
+        let archive = inspect(&zip).unwrap();
+        assert_eq!(archive.manifest.version, 4);
+        assert_eq!(archive.pilot_folders.of("ace"), Some("Theirs"));
+
+        let mut to = manager(&tmp.path().join("to"));
+        to.lock()
+            .unwrap()
+            .change_pilot_folders(|f| f.file(&keys(&["ace"]), Some("Mine")))
+            .unwrap();
+        import(&mut to, &zip, Target::Merge);
+
+        let folders = open(&tmp.path().join("to")).pilot_folders.unwrap();
+        assert_eq!(
+            (folders.of("ace"), folders.of("loose")),
+            (Some("Mine"), Some("Theirs"))
+        );
+    }
+
+    #[test]
     fn an_archive_cannot_turn_a_script_mod_on() {
         let tmp = tempfile::tempdir().unwrap();
         let zip = tmp.path().join("a.zip");
@@ -1805,7 +1849,7 @@ mod tests {
         };
 
         let newer = refused("newer version", &|p| {
-            let manifest = format!(r#"{{"version":4,"format":"{}"}}"#, export::FORMAT);
+            let manifest = format!(r#"{{"version":5,"format":"{}"}}"#, export::FORMAT);
             hostile(p, Some(("manifest.json", &manifest)), &[("../x", "")]);
         });
         assert_eq!(newer, text::import_newer());
@@ -1813,6 +1857,7 @@ mod tests {
             ("profiles.json", r#"{"version":9}"#),
             ("added.json", r#"{"version":9}"#),
             ("folders.json", r#"{"version":9}"#),
+            ("pilot_folders.json", r#"{"version":9}"#),
         ] {
             let message = refused(header, &|p| hostile(p, Some((header, body)), good));
             assert_eq!(message, text::import_newer());

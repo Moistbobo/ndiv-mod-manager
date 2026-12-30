@@ -50,7 +50,7 @@ use ndiv_mod_manager::removal::Level;
 use ndiv_mod_manager::store::StoreMod;
 use ndiv_mod_manager::text;
 
-use crate::{App, Breaks, FolderDialog, ProfileDialog, Tab, UNLOCK_PRESSES};
+use crate::{App, Breaks, FolderDialog, FolderKind, ProfileDialog, Tab, UNLOCK_PRESSES};
 pub use delete::DeleteDialog;
 pub(crate) use delete::dialog as delete_all_dialog;
 pub use editor::EditorPane;
@@ -98,9 +98,9 @@ pub enum Action {
     ShowCodeClashes(bool),
     SelectProfile(String),
     AskProfile(ProfileDialog),
-    /// Moves mods into a folder, or out of any.
-    MoveToFolder(Vec<String>, Option<String>),
-    AskFolder(FolderDialog),
+    /// Moves mods or pilot keys into a folder, or out of any.
+    MoveToFolder(FolderKind, Vec<String>, Option<String>),
+    AskFolder(FolderKind, FolderDialog),
     AskSort,
     ConfirmFolder,
     CancelFolder,
@@ -1529,7 +1529,7 @@ fn mod_list(app: &mut App, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
             });
             shown_switch(ui, &mut app.mod_shown, |ui| {
                 if app.session.folders.is_some() {
-                    folders::buttons(ui, actions);
+                    folders::buttons(ui, FolderKind::Mods, actions);
                 }
             });
         });
@@ -1645,7 +1645,7 @@ fn mod_list(app: &mut App, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
                 let line = match row {
                     rows::Row::Mod(line) => line,
                     rows::Row::Folder(folder) => {
-                        if folders::row(ui, i, folder, actions)
+                        if folders::row(ui, i, folder, FolderKind::Mods, actions)
                             && !app.unfolded_folders.remove(folder.name)
                         {
                             app.unfolded_folders.insert(folder.name.to_owned());
@@ -1926,13 +1926,16 @@ fn mod_list(app: &mut App, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
                     move_to,
                 ) {
                     Some(MenuChoice::Move(to)) => {
-                        actions.push(Action::MoveToFolder(moving, to));
+                        actions.push(Action::MoveToFolder(FolderKind::Mods, moving, to));
                     }
                     Some(MenuChoice::NewFolder) => {
-                        actions.push(Action::AskFolder(FolderDialog::New {
-                            name: String::new(),
-                            ids: moving,
-                        }));
+                        actions.push(Action::AskFolder(
+                            FolderKind::Mods,
+                            FolderDialog::New {
+                                name: String::new(),
+                                ids: moving,
+                            },
+                        ));
                     }
                     Some(MenuChoice::Edit) => actions.push(Action::EditMod(mf.id.clone())),
                     Some(MenuChoice::Open) => {
@@ -2261,7 +2264,7 @@ impl App {
 mod tests {
     use super::{
         Action, App, FilterField, INDENT, Palette, Shown, mod_list, mod_names, package_dialog,
-        rival_tint, text,
+        pilots, rival_tint, text,
     };
     use eframe::egui::{
         self, Event, Modifiers, PointerButton, Pos2, RawInput, Rect, epaint::Shape, pos2, vec2,
@@ -2270,6 +2273,7 @@ mod tests {
     use ndiv_mod_manager::error::Error;
     use ndiv_mod_manager::manifest::ModManifest;
     use ndiv_mod_manager::package::Package;
+    use ndiv_mod_manager::pilots::PilotState;
     use std::path::Path;
 
     fn m(name: &str, version: &str, game: &str, author: &str) -> ModManifest {
@@ -2427,15 +2431,27 @@ mod tests {
         }
 
         fn frame(&mut self, events: Vec<Event>) -> Painted {
+            self.frame_kind(events, false)
+        }
+
+        fn frame_pilots(&mut self, events: Vec<Event>) -> Painted {
+            self.frame_kind(events, true)
+        }
+
+        fn frame_kind(&mut self, events: Vec<Event>, pilots: bool) -> Painted {
             let input = RawInput {
                 screen_rect: Some(Rect::from_min_size(Pos2::ZERO, vec2(900.0, 800.0))),
                 events,
                 ..Default::default()
             };
             let mut actions = Vec::new();
-            let mut output = self
-                .ctx
-                .run_ui(input, |ui| mod_list(&mut self.app, ui, &mut actions));
+            let mut output = self.ctx.run_ui(input, |ui| {
+                if pilots {
+                    pilots::page(&mut self.app, ui, &mut actions);
+                } else {
+                    mod_list(&mut self.app, ui, &mut actions);
+                }
+            });
             output.textures_delta.clear();
             let mut painted = Painted {
                 actions,
@@ -2465,7 +2481,22 @@ mod tests {
         }
 
         fn click(&mut self, pos: Pos2) -> Vec<Action> {
-            self.frame(vec![Event::PointerMoved(pos)]);
+            self.click_kind(pos, false)
+        }
+
+        fn click_pilots(&mut self, pos: Pos2) -> Vec<Action> {
+            self.click_kind(pos, true)
+        }
+
+        fn click_kind(&mut self, pos: Pos2, pilots: bool) -> Vec<Action> {
+            let frame = |screen: &mut Self, events| {
+                if pilots {
+                    screen.frame_pilots(events)
+                } else {
+                    screen.frame(events)
+                }
+            };
+            frame(self, vec![Event::PointerMoved(pos)]);
             let mut actions = Vec::new();
             for pressed in [true, false] {
                 let press = Event::PointerButton {
@@ -2474,7 +2505,7 @@ mod tests {
                     pressed,
                     modifiers: Modifiers::NONE,
                 };
-                actions.extend(self.frame(vec![press]).actions);
+                actions.extend(frame(self, vec![press]).actions);
             }
             actions
         }
@@ -2668,6 +2699,100 @@ mod tests {
         assert!(!screen.frame(Vec::new()).has("Box"), "no match inside");
         screen.app.filter = String::new();
         assert!(!screen.frame(Vec::new()).has("Pack"));
+    }
+
+    impl Screen {
+        /// Adds three pilot models and a game folder to the screen.
+        fn with_pilots(&mut self) {
+            let dir = self
+                .app
+                .session
+                .paths
+                .config
+                .parent()
+                .unwrap()
+                .to_path_buf();
+            for name in ["Aiko", "Beni", "Cara"] {
+                let model = dir.join("custom_pilots").join(format!("{name}.glb"));
+                std::fs::create_dir_all(model.parent().unwrap()).unwrap();
+                std::fs::write(model, b"glb").unwrap();
+            }
+            std::fs::create_dir_all(dir.join("game")).unwrap();
+            std::fs::write(dir.join("game/NDIV.exe"), b"").unwrap();
+            self.app.session.config.game_dir = Some(dir.join("game"));
+            self.app.refresh_pilots();
+        }
+
+        /// Files these pilots in a folder called Box.
+        fn file_pilots(&mut self, names: &[&str]) {
+            let keys: Vec<String> = names.iter().map(|n| n.to_lowercase()).collect();
+            self.app
+                .change_pilot_folders(|f| f.file(&keys, Some("Box")));
+        }
+
+        fn press_pilots(&mut self, text: &str) {
+            let at = self.frame_pilots(Vec::new()).at(text).center();
+            let ctx = self.ctx.clone();
+            for action in self.click_pilots(at) {
+                self.app.act(action, &ctx);
+            }
+        }
+
+        fn tick_pilots_row(&mut self, text: &str) {
+            let painted = self.frame_pilots(Vec::new());
+            let at = pos2(painted.tick_x(text), painted.at(text).center().y);
+            let ctx = self.ctx.clone();
+            for action in self.click_pilots(at) {
+                self.app.act(action, &ctx);
+            }
+        }
+
+        fn pilots_on(&self) -> Vec<&str> {
+            self.app
+                .pilot_list
+                .iter()
+                .filter(|p| p.state != PilotState::Off)
+                .map(|p| p.name.as_str())
+                .collect()
+        }
+    }
+
+    #[test]
+    fn a_pilot_folder_folds_its_pilots_and_its_tick_turns_them_on_and_off() {
+        let tmp = tempfile::tempdir().unwrap();
+        let mut screen = Screen::new(tmp.path());
+        screen.with_pilots();
+        screen.file_pilots(&["Aiko", "Beni"]);
+        let folded = screen.frame_pilots(Vec::new());
+        assert!(folded.has("Box") && folded.has(&text::folder_on(0, 2)));
+        assert!(!folded.has("Aiko") && folded.has("Cara"));
+        assert!(folded.at("Box").bottom() < folded.at("Cara").top());
+        screen.press_pilots("Box");
+        let open = screen.frame_pilots(Vec::new());
+        assert_eq!(open.at("Aiko").left(), open.at("Cara").left() + INDENT);
+        screen.tick_pilots_row("Box");
+        assert_eq!(screen.pilots_on(), ["Aiko", "Beni"]);
+        screen.tick_pilots_row("Box");
+        assert!(screen.pilots_on().is_empty());
+        assert!(screen.app.errors.is_empty(), "{:?}", screen.app.errors);
+    }
+
+    #[test]
+    fn a_pilot_filter_match_opens_its_folder_for_as_long() {
+        let tmp = tempfile::tempdir().unwrap();
+        let mut screen = Screen::new(tmp.path());
+        screen.with_pilots();
+        screen.file_pilots(&["Aiko"]);
+        screen.app.pilot_filter = "aik".into();
+        let painted = screen.frame_pilots(Vec::new());
+        assert!(painted.has("Box") && painted.has("Aiko"));
+        screen.app.pilot_filter = "cara".into();
+        assert!(
+            !screen.frame_pilots(Vec::new()).has("Box"),
+            "no match inside"
+        );
+        screen.app.pilot_filter = String::new();
+        assert!(!screen.frame_pilots(Vec::new()).has("Aiko"));
     }
 
     #[test]

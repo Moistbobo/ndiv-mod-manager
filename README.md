@@ -377,6 +377,12 @@ entry in their list's right-click menu):
   - Everything is rendered inside the manager with the preview's shaders and the fonts the window
     already uses. Blender or another external tool is not needed.
 
+- **Folders.** Sort the pilot list into folders the same way as mods: select pilots, right-click
+  them and use **Move to folder**. **New folder** above the list makes an empty one, and
+  right-clicking a folder renames or deletes it. Deleting a folder keeps its pilots. A folder's
+  triangle unfolds it, and its tick turns all of its pilots on or off. A pilot is in one folder or
+  none, and folders do not change which pilots are on.
+
 To update a model, put the new `name.glb` beside the pilot's `name\` folder, then untick and tick
 it.
 
@@ -425,7 +431,7 @@ The game must be closed to tick, untick or delete.
 ## Back up your data
 
 In the settings, **Export all data…** writes one zip file with your mods, pilots and their records,
-translations, music, decals, mods with code, profiles, folders, dates added, Mod Editor originals,
+translations, music, decals, mods with code, profiles, mod and pilot folders, dates added, Mod Editor originals,
 and settings. It also records what is switched on, except for mods with code. Folder paths, the links
 the manager made, allowed scripts, the permission for `ndivmm-cli`, the log and the game's saves
 are not in it.
@@ -435,15 +441,15 @@ export ends. Pilots added from the game's own menu live in the game folder and a
 
 **Import data…** reads such a file and adds what it holds. Nothing is deleted or replaced: a mod
 version, pilot, file or profile you already have is kept and listed as skipped. If you already have
-another version of a mod, the new one is added and yours stays in use. The archive's folders are
-added, and a mod you already filed stays where you put it. An install with nothing set
+another version of a mod, the new one is added and yours stays in use. The archive's mod and pilot
+folders are added, and a mod or pilot you already filed stays where you put it. An install with nothing set
 up also takes the archive's profiles, settings and what was switched on. **Into a new profile** puts
 the archive's ticked mods in a profile of their own and leaves your other profiles and settings as
 they are. A damaged file, one from a newer manager, a running game or too little free space changes
 nothing. Allowed scripts and the permission for `ndivmm-cli` are never imported. A mod with code
 arrives off and waits for you to accept the disclaimer. One whose settings or files a dropped
 package could not bring makes the whole file count as damaged. An export that holds mods with code
-needs a manager that knows them, and so does one that holds folders.
+needs a manager that knows them, and so do one that holds folders or pilot folders.
 
 ## Remove the manager
 
@@ -587,6 +593,7 @@ Everything sits beside the exe, so you can move the whole setup as one folder.
 | `config.json` | Your settings, and the `override.cfg` lines you switched off |
 | `profiles.json` | Your profiles |
 | `folders.json` | The folders of the mod list, once you make one |
+| `pilot_folders.json` | The folders of the pilot list, once you make one |
 | `store\` | Mods, unless you chose another folder |
 | `custom_pilots\` | Pilots, unless you chose another folder |
 | `user_dropbox\` | Translations, music and (in `decals\`) decals, unless you chose another folder |

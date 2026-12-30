@@ -1,9 +1,10 @@
 //! Everything the manager holds for the player, in one zip.
 //!
-//! # Archive format, version 3
+//! # Archive format, version 4
 //!
-//! Version 2 added the mods with code, and version 3 the folders of the mod list. An export is
-//! written as the lowest version that holds it, so that older releases read it where they can.
+//! Version 2 added the mods with code, version 3 the folders of the mod list, and version 4 the
+//! folders of the pilot list. An export is written as the lowest version that holds it, so that
+//! older releases read it where they can.
 //!
 //! ```text
 //! manifest.json
@@ -11,6 +12,7 @@
 //! profiles.json        as the manager keeps it
 //! added.json           as the manager keeps it
 //! folders.json         as the manager keeps it; only when there are folders
+//! pilot_folders.json   as the manager keeps it; only when there are pilot folders
 //! mods/...             the mods folder: zips as files, folder mods as trees
 //! script_mods/...      <id>/<version>/ package.json and files/, the mods with code
 //! pilots/...           pilot folders and loose models
@@ -54,8 +56,9 @@ use crate::text;
 
 pub const FORMAT: &str = "ndiv-mod-manager-export";
 pub const MAX_ENTRIES: usize = 200_000;
-/// `manifest.json`, `settings.json`, `profiles.json`, `added.json` and `folders.json`.
-const HEADER_ENTRIES: usize = 5;
+/// `manifest.json`, `settings.json`, `profiles.json`, `added.json`, `folders.json` and
+/// `pilot_folders.json`.
+const HEADER_ENTRIES: usize = 6;
 const CHUNK: usize = 1024 * 1024;
 /// Extensions whose bytes are already compressed.
 const STORED: [&str; 7] = ["zip", "png", "jpg", "jpeg", "ogg", "mp3", "glb"];
@@ -72,7 +75,7 @@ pub struct Manifest {
 }
 
 impl Versioned for Manifest {
-    const VERSION: u32 = 3;
+    const VERSION: u32 = 4;
 }
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -131,16 +134,18 @@ pub struct Source {
     profiles: Profiles,
     added: Added,
     folders: Folders,
+    pilot_folders: Folders,
     on: On,
 }
 
 impl Source {
     /// Refuses when something the export should hold could not be read, rather than leave it out.
     pub fn from_session(session: &Session) -> Result<Self> {
-        let (Some(profiles), Some(added), Some(folders), true) = (
+        let (Some(profiles), Some(added), Some(folders), Some(pilot_folders), true) = (
             &session.profiles,
             &session.added,
             &session.folders,
+            &session.pilot_folders,
             session.config_read,
         ) else {
             return Err(Error::Export(text::export_unread().into()));
@@ -162,6 +167,7 @@ impl Source {
             paths.profiles.clone(),
             paths.added.clone(),
             paths.folders.clone(),
+            paths.pilot_folders.clone(),
             paths.journal.clone(),
             paths.pilot_journal.clone(),
             paths.script_journal.clone(),
@@ -207,6 +213,7 @@ impl Source {
             profiles: profiles.clone().without_scripts(),
             added: added.clone(),
             folders: folders.clone(),
+            pilot_folders: pilot_folders.clone(),
             on,
         })
     }
@@ -533,9 +540,12 @@ fn write_headers<W: Write + std::io::Seek>(
     dest: &Path,
 ) -> Result<()> {
     let manifest = Manifest {
-        // Releases from before mods with code read version 1, and from before folders, 2.
-        version: if !source.folders.is_empty() {
+        // Releases from before mods with code read version 1, from before mod folders, 2, and
+        // from before pilot folders, 3.
+        version: if !source.pilot_folders.is_empty() {
             Manifest::VERSION
+        } else if !source.folders.is_empty() {
+            3
         } else if contents.counts.script_mods > 0 {
             2
         } else {
@@ -573,6 +583,10 @@ fn write_headers<W: Write + std::io::Seek>(
     if !source.folders.is_empty() {
         let bytes = json(serde_json::to_vec_pretty(&source.folders))?;
         headers.push(("folders.json", bytes));
+    }
+    if !source.pilot_folders.is_empty() {
+        let bytes = json(serde_json::to_vec_pretty(&source.pilot_folders))?;
+        headers.push(("pilot_folders.json", bytes));
     }
     for (name, bytes) in headers {
         zip.start_file(name, options(name))

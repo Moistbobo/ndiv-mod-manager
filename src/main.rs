@@ -164,9 +164,16 @@ fn pick_folder(title: impl Into<String>, current: Option<&Path>) -> Option<PathB
     dialog.pick_folder()
 }
 
+/// Which list a folder dialog or move is for.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum FolderKind {
+    Mods,
+    Pilots,
+}
+
 /// The open folder dialog, with the name being typed.
 enum FolderDialog {
-    /// `ids` are the mods to move into the new folder.
+    /// `ids` are the mods or pilot keys to move into the new folder.
     New {
         name: String,
         ids: Vec<String>,
@@ -228,7 +235,7 @@ fn main() -> eframe::Result {
 struct App {
     session: Session,
     profile_dialog: Option<ProfileDialog>,
-    folder_dialog: Option<FolderDialog>,
+    folder_dialog: Option<(FolderKind, FolderDialog)>,
     /// The active profile when the dialog was opened.
     profile_dialog_for: String,
     /// Set while the new mod dialog is open, with the name being typed.
@@ -263,6 +270,8 @@ struct App {
     unfolded: BTreeSet<String>,
     /// The folders shown open. All start folded.
     unfolded_folders: BTreeSet<String>,
+    /// The pilot folders shown open. All start folded.
+    pilot_unfolded_folders: BTreeSet<String>,
     last_poll: Instant,
     /// The periodic check under way, if one is.
     check: Option<Receiver<poll::Checked>>,
@@ -376,6 +385,7 @@ impl App {
             collections: BTreeMap::new(),
             unfolded: BTreeSet::new(),
             unfolded_folders: BTreeSet::new(),
+            pilot_unfolded_folders: BTreeSet::new(),
             last_poll: Instant::now(),
             check: None,
             running: false,
@@ -644,6 +654,16 @@ impl App {
         }
     }
 
+    fn change_pilot_folders(&mut self, change: impl FnOnce(&mut Folders)) {
+        let changed = self
+            .session
+            .lock()
+            .and_then(|mut session| session.change_pilot_folders(change));
+        if let Err(e) = changed {
+            self.fail(e);
+        }
+    }
+
     /// Asks before auto categorize moves anything.
     fn ask_sort(&mut self) {
         let Some(folders) = &self.session.folders else {
@@ -653,35 +673,60 @@ impl App {
         if plan.is_empty() {
             self.note(text::nothing_to_categorize().to_string());
         } else {
-            self.folder_dialog = Some(FolderDialog::Sort(plan));
+            self.folder_dialog = Some((FolderKind::Mods, FolderDialog::Sort(plan)));
         }
     }
 
     fn confirm_folder(&mut self) {
-        let Some(dialog) = self.folder_dialog.take() else {
+        let Some((kind, dialog)) = self.folder_dialog.take() else {
             return;
         };
-        match dialog {
-            FolderDialog::New { name, ids } => {
-                self.unfolded_folders.insert(name.trim().to_owned());
-                self.change_folders(|folders| {
-                    let name = folders.create(&name);
-                    folders.file(&ids, Some(&name));
-                });
-            }
-            FolderDialog::Rename { from, to } => {
-                if self.unfolded_folders.remove(&from) {
-                    self.unfolded_folders.insert(to.trim().to_owned());
+        match kind {
+            FolderKind::Mods => match dialog {
+                FolderDialog::New { name, ids } => {
+                    self.unfolded_folders.insert(name.trim().to_owned());
+                    self.change_folders(|folders| {
+                        let name = folders.create(&name);
+                        folders.file(&ids, Some(&name));
+                    });
                 }
-                // Another process may have taken the name since the dialog was drawn.
-                self.change_folders(|folders| {
-                    if let Ok(to) = folders.check_name(&to, Some(&from)) {
-                        folders.rename(&from, &to);
+                FolderDialog::Rename { from, to } => {
+                    if self.unfolded_folders.remove(&from) {
+                        self.unfolded_folders.insert(to.trim().to_owned());
                     }
-                });
-            }
-            FolderDialog::Delete(name) => self.change_folders(|folders| folders.delete(&name)),
-            FolderDialog::Sort(plan) => self.change_folders(|folders| folders.apply(&plan)),
+                    // Another process may have taken the name since the dialog was drawn.
+                    self.change_folders(|folders| {
+                        if let Ok(to) = folders.check_name(&to, Some(&from)) {
+                            folders.rename(&from, &to);
+                        }
+                    });
+                }
+                FolderDialog::Delete(name) => self.change_folders(|folders| folders.delete(&name)),
+                FolderDialog::Sort(plan) => self.change_folders(|folders| folders.apply(&plan)),
+            },
+            FolderKind::Pilots => match dialog {
+                FolderDialog::New { name, ids } => {
+                    self.pilot_unfolded_folders.insert(name.trim().to_owned());
+                    self.change_pilot_folders(|folders| {
+                        let name = folders.create(&name);
+                        folders.file(&ids, Some(&name));
+                    });
+                }
+                FolderDialog::Rename { from, to } => {
+                    if self.pilot_unfolded_folders.remove(&from) {
+                        self.pilot_unfolded_folders.insert(to.trim().to_owned());
+                    }
+                    self.change_pilot_folders(|folders| {
+                        if let Ok(to) = folders.check_name(&to, Some(&from)) {
+                            folders.rename(&from, &to);
+                        }
+                    });
+                }
+                FolderDialog::Delete(name) => {
+                    self.change_pilot_folders(|folders| folders.delete(&name));
+                }
+                FolderDialog::Sort(_) => {}
+            },
         }
     }
 
@@ -2611,10 +2656,15 @@ impl App {
             }
             Action::ConfirmProfile => self.confirm_profile(),
             Action::CancelProfile => self.profile_dialog = None,
-            Action::MoveToFolder(ids, to) => {
-                self.change_folders(|folders| folders.file(&ids, to.as_deref()));
-            }
-            Action::AskFolder(dialog) => self.folder_dialog = Some(dialog),
+            Action::MoveToFolder(kind, ids, to) => match kind {
+                FolderKind::Mods => {
+                    self.change_folders(|folders| folders.file(&ids, to.as_deref()));
+                }
+                FolderKind::Pilots => {
+                    self.change_pilot_folders(|folders| folders.file(&ids, to.as_deref()));
+                }
+            },
+            Action::AskFolder(kind, dialog) => self.folder_dialog = Some((kind, dialog)),
             Action::AskSort => self.ask_sort(),
             Action::ConfirmFolder => self.confirm_folder(),
             Action::CancelFolder => self.folder_dialog = None,
@@ -3137,10 +3187,13 @@ mod tests {
         let mut app = app_with_mods(tmp.path(), &[("a", "[]"), ("b", "[]"), ("c", "[]")]);
         let file = app.session.paths.folders.clone();
         assert!(!file.exists(), "no file until there is a folder");
-        app.folder_dialog = Some(FolderDialog::New {
-            name: " Mine ".into(),
-            ids: vec!["a".into(), "b".into()],
-        });
+        app.folder_dialog = Some((
+            FolderKind::Mods,
+            FolderDialog::New {
+                name: " Mine ".into(),
+                ids: vec!["a".into(), "b".into()],
+            },
+        ));
         app.confirm_folder();
         assert!(app.errors.is_empty(), "{:?}", app.errors);
         let again = App::new(AppPaths::in_dir(tmp.path()), tmp.path());
@@ -3188,6 +3241,55 @@ mod tests {
         app.session.lock().unwrap().delete_mods(&targets).unwrap();
         assert_eq!(folder_of(&app, "a"), None);
         assert_eq!(app.session.folders.as_ref().unwrap().names(), ["Mine"]);
+    }
+
+    fn pilot_folder_of<'a>(app: &'a App, name: &str) -> Option<&'a str> {
+        app.session
+            .pilot_folders
+            .as_ref()
+            .unwrap()
+            .of(&name.to_lowercase())
+    }
+
+    #[test]
+    fn pilots_moved_to_a_new_folder_are_still_there_after_a_restart() {
+        let tmp = tempfile::tempdir().unwrap();
+        let mut app = app_with_mods(tmp.path(), &[]);
+        let file = app.session.paths.pilot_folders.clone();
+        assert!(!file.exists(), "no file until there is a folder");
+        app.folder_dialog = Some((
+            FolderKind::Pilots,
+            FolderDialog::New {
+                name: " Aces ".into(),
+                ids: vec!["aiko".into(), "beni".into()],
+            },
+        ));
+        app.confirm_folder();
+        assert!(app.errors.is_empty(), "{:?}", app.errors);
+        let again = App::new(AppPaths::in_dir(tmp.path()), tmp.path());
+        assert_eq!(
+            ["Aiko", "Beni", "Cara"].map(|name| pilot_folder_of(&again, name)),
+            [Some("Aces"), Some("Aces"), None]
+        );
+    }
+
+    #[test]
+    fn a_deleted_pilot_leaves_its_folder() {
+        let tmp = tempfile::tempdir().unwrap();
+        let dir = tmp.path();
+        write(&dir.join("custom_pilots/Aiko.glb"), b"glb");
+        let mut app = app_with_mods(dir, &[]);
+        app.change_pilot_folders(|f| f.file(&["aiko".to_string()], Some("Aces")));
+        app.session
+            .lock()
+            .unwrap()
+            .delete_pilots(&["Aiko".to_string()])
+            .unwrap();
+        assert_eq!(pilot_folder_of(&app, "Aiko"), None);
+        assert_eq!(
+            app.session.pilot_folders.as_ref().unwrap().names(),
+            ["Aces"]
+        );
     }
 
     fn messages(app: &App) -> Vec<&str> {
