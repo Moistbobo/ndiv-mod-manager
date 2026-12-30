@@ -59,4 +59,5 @@ pub fn install(ctx: &egui::Context, lang: Lang) {
         }
     }
     ctx.set_fonts(fonts);
+    ctx.add_plugin(super::bidi::WordOrder);
 }
