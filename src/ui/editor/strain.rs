@@ -18,7 +18,9 @@ const END_W: f32 = 210.0;
 pub(super) fn cards(ui: &mut egui::Ui, doc: &mut Document, kit: &StrainKit) {
     card(ui, text::strain_bar_card(), |ui| {
         for (spec, said) in STRAIN_BAR.iter().zip(kit.bar) {
-            ui.push_id(spec.key, |ui| bar_row(ui, doc, spec, said));
+            if !spec.listed_only || said != KitNumber::default() {
+                ui.push_id(spec.key, |ui| bar_row(ui, doc, spec, said));
+            }
         }
     });
     card(ui, text::strain_moves_card(), |ui| {
@@ -260,6 +262,10 @@ mod tests {
             default: Some(default),
             range: Some((0.0, 100.0)),
         };
+        let factor = |default| KitNumber {
+            default: Some(default),
+            range: Some((0.0, 5.0)),
+        };
         let moves = EIGHT
             .iter()
             .copied()
@@ -272,7 +278,15 @@ mod tests {
                     joints: Some(joints.to_owned()),
                 })
                 .collect(),
-            bar: [1.5, 10.0, 75.0, 4.0, 0.2].map(said),
+            bar: [
+                said(1.5),
+                said(10.0),
+                said(75.0),
+                factor(0.8),
+                factor(1.3),
+                said(4.0),
+                said(0.2),
+            ],
             cost: KitNumber {
                 default: None,
                 range: Some((0.0, 100.0)),
@@ -336,6 +350,79 @@ mod tests {
         }
     }
 
+    /// The number box on the row of `label`.
+    fn bar_box(page: &mut Page, label: &str) -> (f64, egui::Pos2) {
+        let at = |page: &mut Page| page.frame(vec![]).into_iter().find(|(w, _)| w == label);
+        page.frame(vec![]);
+        let (_, label) = at(page).expect(label);
+        page.numbers()
+            .into_iter()
+            .find(|(_, pos)| (pos.y - label.y).abs() < 6.0)
+            .unwrap()
+    }
+
+    fn type_into(page: &mut Page, label: &str, words: &str) {
+        let (_, pos) = bar_box(page, label);
+        page.click_at(pos);
+        page.frame(vec![egui::Event::Text(words.into())]);
+        page.frame(vec![enter()]);
+        page.frame(vec![]);
+    }
+
+    fn enter() -> egui::Event {
+        egui::Event::Key {
+            key: egui::Key::Enter,
+            physical_key: None,
+            pressed: true,
+            repeat: false,
+            modifiers: egui::Modifiers::NONE,
+        }
+    }
+
+    #[test]
+    fn listed_multipliers_show_the_games_values() {
+        let mut page = page(json!({}), kit(&[]));
+        for (label, game) in [(text::strain_two_swords(), 0.8), (text::strain_noe(), 1.3)] {
+            assert_eq!(bar_box(&mut page, label).0, game);
+            assert!(page.shows(&text::game_value(&trimmed(game, 2))));
+        }
+        assert_eq!(saved(&page), json!({}));
+    }
+
+    #[test]
+    fn multipliers_the_kit_does_not_list_are_hidden_and_kept() {
+        let mut unlisted = kit(&[]);
+        for (slot, spec) in unlisted.bar.iter_mut().zip(&STRAIN_BAR) {
+            if spec.listed_only {
+                *slot = KitNumber::default();
+            }
+        }
+        let before = json!({"noe_k": 9});
+        let mut page = page(before.clone(), unlisted);
+        let shown = texts(&mut page);
+        for spec in &STRAIN_BAR {
+            let drawn = shown.iter().any(|w| w == (spec.label)());
+            assert_eq!(drawn, !spec.listed_only, "{}", spec.key);
+        }
+        assert_eq!(saved(&page), before);
+    }
+
+    #[test]
+    fn a_typed_multiplier_saves_only_itself_within_the_kits_range() {
+        for (typed, kept) in [("2.25", json!(2.25)), ("9", json!(5))] {
+            let mut page = page(json!({}), kit(&[]));
+            type_into(&mut page, text::strain_noe(), typed);
+            assert_eq!(saved(&page), json!({ "noe_k": kept }));
+        }
+    }
+
+    #[test]
+    fn a_patchs_multipliers_show() {
+        let mut page = page(json!({"two_swords_k": 2, "noe_k": 0.5}), kit(&[]));
+        assert_eq!(bar_box(&mut page, text::strain_two_swords()).0, 2.0);
+        assert_eq!(bar_box(&mut page, text::strain_noe()).0, 0.5);
+    }
+
     #[test]
     fn a_joints_choice_saves_only_itself_and_the_games_choice_takes_it_back() {
         let mut page = page(json!({}), kit(&[]));
@@ -355,15 +442,8 @@ mod tests {
         let mut page = page(json!({}), kit(&[]));
         // The lowest "%" is the suffix in the last move's cost box.
         page.click_lowest("%");
-        let enter = egui::Event::Key {
-            key: egui::Key::Enter,
-            physical_key: None,
-            pressed: true,
-            repeat: false,
-            modifiers: egui::Modifiers::NONE,
-        };
         page.frame(vec![egui::Event::Text("55".into())]);
-        page.frame(vec![enter]);
+        page.frame(vec![enter()]);
         page.frame(vec![]);
         assert_eq!(saved(&page), json!({"moves": {"drill": {"strain": 55}}}));
         assert!(page.shows(text::reset()));
@@ -410,6 +490,17 @@ mod tests {
         let docs =
             format!("## Servo strain\n| Move | What it is | strain | joints |\n|---|\n{rows}");
         write(readme.with_file_name("MODDING.txt"), &docs);
+        let keys: Vec<_> = STRAIN_BAR
+            .iter()
+            .filter(|spec| spec.listed_only)
+            .map(|spec| json!({"key": spec.key, "default": 1, "min": 0, "max": 5}))
+            .collect();
+        let files = json!([{"path": SERVO_STRAIN_FILE, "title": "Servo strain", "keys": keys}]);
+        let reference = json!({"format": 1, "files": files});
+        write(
+            game::modding_kit_reference(&game_dir),
+            &reference.to_string(),
+        );
         let store = dir.join("store/mine");
         let manifest = r#"{"id":"mine","name":"Mine","version":"1"}"#;
         write(store.join("mod.json"), manifest);
@@ -475,6 +566,10 @@ mod tests {
                 .map(|galley| galley.text())
                 .collect();
             assert!(split.is_empty(), "at {width}: {split:?}");
+            for label in [text::strain_two_swords(), text::strain_noe()] {
+                let row = painted.iter().find(|g| g.text() == label);
+                assert!(!row.expect(label).elided, "at {width}: {label}");
+            }
         }
     }
 }

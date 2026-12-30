@@ -211,7 +211,7 @@ sword values are shown before you set them.
 **Add… > Servo strain** patches what the special sword moves cost: the bar's numbers, and each move's
 cost and joints (game 0.7.10). The values shown as the game's come from the modding kit's
 `MODDING.txt` and `mod_reference.json`, so the moves listed match your game version. Only the values
-you change are saved.
+you change are saved. From game 0.8.0, the bar also has the two-sword and NOE cost multipliers.
 
 **Add… > BETA classes** patches the health, movement, attacks and armour of the 7 BETA classes
 (game 0.7.10). Each class shows the settings it has, with the game's value beside each, and a saved

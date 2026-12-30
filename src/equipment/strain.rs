@@ -38,10 +38,12 @@ pub struct BarSpec {
     pub suffix: &'static str,
     /// Where the slider ends when the kit states no range. It limits nothing that is typed.
     pub slider: (f64, f64),
+    /// Drawn only when the kit states the key.
+    pub listed_only: bool,
 }
 
 macro_rules! bar {
-    ($($key:literal $label:ident $help:ident $dec:literal $suffix:literal $min:literal $max:literal;)*) => {
+    ($($key:literal $label:ident $help:ident $dec:literal $suffix:literal $min:literal $max:literal $listed:literal;)*) => {
         [$(BarSpec {
             key: $key,
             label: text::$label,
@@ -49,16 +51,20 @@ macro_rules! bar {
             decimals: $dec,
             suffix: $suffix,
             slider: ($min, $max),
+            listed_only: $listed,
         }),*]
     };
 }
 
-pub const STRAIN_BAR: [BarSpec; 5] = bar! {
-    "rest_s" strain_rest strain_rest_help 1 " s" 0.0 10.0;
-    "drain_per_s" strain_drain strain_drain_help 1 " %" 1.0 100.0;
-    "unlock_at" strain_unlock strain_unlock_help 0 " %" 0.0 99.0;
-    "chip_hp" strain_chip_hp strain_chip_hp_help 1 " HP" 0.0 50.0;
-    "chip_floor" strain_chip_floor strain_chip_floor_help 2 "" 0.0 1.0;
+/// The columns: key, label, help, decimals, suffix, slider ends, listed only.
+pub const STRAIN_BAR: [BarSpec; 7] = bar! {
+    "rest_s" strain_rest strain_rest_help 1 " s" 0.0 10.0 false;
+    "drain_per_s" strain_drain strain_drain_help 1 " %" 1.0 100.0 false;
+    "unlock_at" strain_unlock strain_unlock_help 0 " %" 0.0 99.0 false;
+    "two_swords_k" strain_two_swords strain_two_swords_help 2 "" 0.0 5.0 true;
+    "noe_k" strain_noe strain_noe_help 2 "" 0.0 5.0 true;
+    "chip_hp" strain_chip_hp strain_chip_hp_help 1 " HP" 0.0 50.0 false;
+    "chip_floor" strain_chip_floor strain_chip_floor_help 2 "" 0.0 1.0 false;
 };
 
 /// What the kit says of a number. A part it does not state is empty.
@@ -91,7 +97,7 @@ pub struct KitMove {
 pub struct StrainKit {
     pub moves: Vec<KitMove>,
     /// In the order of `STRAIN_BAR`.
-    pub bar: [KitNumber; 5],
+    pub bar: [KitNumber; 7],
     pub cost: KitNumber,
 }
 
