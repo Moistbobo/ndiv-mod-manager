@@ -13,6 +13,8 @@ specially for the manager.
 Read https://github.com/Moistbobo/ndiv-mod-manager/blob/master/docs/packaging-code-mods.md
 and change how my mod is packaged to follow it. Don't change what the mod does. Keep my folder and
 autoload names if the mod is already released. Tell me what you changed and what you couldn't check.
+List every command in my mod that the manager warns players about, with the file, what it does
+and why the mod needs it. Don't hide any of them.
 ```
 
 ## Quick version
@@ -142,8 +144,43 @@ Your folder in the game is a link to the manager's library, so what you write th
   		return
   ```
 
+## Code that players are warned about
+
+The manager searches the files it installs, including compiled scripts and zips inside your zip, and
+shows the player what it finds before they accept your mod. In an update, anything new is marked
+**NEW**.
+
+| Shown to the player | What sets it off |
+|---|---|
+| Runs other programs | `execute` in a file that names `OS`, `execute_with_pipe`, `create_process`, `create_instance`, `shell_open` |
+| Loads native code | `.gdextension`, `.dll`, `.exe`, `.com` and `.ps1` files, `GDExtensionManager`, `load_extension` |
+| Uses the network | `HTTPRequest`, `StreamPeerTCP`, `PacketPeerUDP`, `WebSocketPeer` and Godot's other network classes |
+| Builds code or calls by name | `source_code`, `Expression`, `bytes_to_var_with_objects`, `ClassDB`, and `call` or `callv` in a file that names `OS` |
+| Loads packed files | `load_resource_pack` |
+| Can't be checked | `.pck` files, zips inside a nested zip, damaged files, compiled scripts of an unknown Godot version, and anything past what the manager reads |
+
+It looks for these words anywhere in a file, comments included. It doesn't follow what your code
+does.
+
+You may use these. A warning doesn't block your mod or say that it is harmful. But you must have a
+good reason for each one, and be able to explain what that code does. If you can't, players may treat
+your mod as dangerous.
+
+- **Leave it out if you can.** Don't ship test code or tools that the mod doesn't need.
+- **Explain it in your README.** For each warning, say which file it is in, what it does, why the mod
+  needs it, and what it runs, contacts or loads. For example: "`Transcoder.gd` runs `ffmpeg` to turn
+  your recorded clips into videos. It runs only when you save a clip."
+- **Name anything you send or download,** and the address it goes to. Ask the player first.
+- **Don't hide it.** Don't build the names of commands from pieces of text, or pack your scripts so
+  that they can't be read. Ship plain `.gd` files if you can.
+- **Explain what is new** in the notes of each update.
+- **If an AI agent wrote the code, you still answer for it.** Have it explain each warning, and check
+  that the explanation is right before you release.
+
 ## Your README
 
+- Explain each warning, as [Code that players are warned about](#code-that-players-are-warned-about)
+  says.
 - Say that the mod contains code, and what it does. The manager shows players a warning and asks
   them to accept it.
 - Give both ways to install:
@@ -162,7 +199,8 @@ Drop the zip on the manager and read the dialog before you accept:
 1. The name and version are right.
 2. Your scripts are listed and none are missing.
 3. Nothing you need is left out.
-4. If you have an older version installed, it is offered as an **Update**.
+4. Every warning is one that your README explains.
+5. If you have an older version installed, it is offered as an **Update**.
 
 Then turn it on, press **Launch** and try it in the game.
 

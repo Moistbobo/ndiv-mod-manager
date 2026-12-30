@@ -113,11 +113,18 @@ change the **Mods folder**. Otherwise mods are kept in `store\` beside the exe.
 - **Mods with code.** Some mods add scripts that the game loads through `override.cfg`. Drop the
   whole zip or folder on the window. A dialog lists what it runs and adds, what is left out, and
   which mods it may clash with. **Add** stays greyed until you tick **I understand**: these mods run
-  code on your PC with your Windows account's access, and the manager doesn't check them. A mod with
+  code on your PC with your Windows account's access. The manager can't tell whether a mod is safe.
+  Only add mods you trust, at your own risk. A mod with
   no `override.cfg` is taken when its `.txt` or `.md` files show the line, and you are asked to check
   it. `.bat` files are never run, read or stored. A mod that replaces part of the game, such as the
   game's mod loader, can be added, and the dialog warns you that the game or other mods may stop
   working.
+  - The dialog also lists what the files it would install reach for: running other programs, native
+    code, the network, building code or calling by name, and loading packed files. Compiled scripts
+    and zips inside the package are searched too, and what can't be searched is listed as such. In an
+    update, **NEW** marks what the version in use didn't have. This is a warning aid, not an
+    antivirus: a mod with nothing listed is not thereby safe, and nothing listed blocks a mod. See
+    [what sets it off](docs/packaging-code-mods.md#code-that-players-are-warned-about).
   - A new one is off. Turning it on under **MODS WITH CODE** also ticks the ordinary mods that came
     with it, and turning it off leaves them ticked. Changes apply at **Launch**. Each profile has
     its own.
@@ -132,7 +139,8 @@ change the **Mods folder**. Otherwise mods are kept in `store\` beside the exe.
     turned on last wins; click the badge for the list.
   - **CHANGED** marks a mod whose code differs from when you accepted it: its `.gd`, `.gdc`,
     `.gdshader`, `.gdextension`, `.tscn`, `.scn`, `.tres`, `.res`, `.dll`, `.exe`, `.pck` and `.zip`
-    files. Click it to accept again. Launch isn't blocked.
+    files. Click it to accept again, with the same list of what its files reach for. Launch isn't
+    blocked.
   - At Launch their folders are linked beside `NDIV.exe`, and their settings go in one block at the
     end of `override.cfg`, between `;ndivmm-begin` and `;ndivmm-end`. Your own lines are not changed.
     A folder you put beside the game by hand is never touched: a mod that needs that name stays out,
@@ -788,6 +796,7 @@ the release: its client ID is the environment's `RELEASE_APP_CLIENT_ID` variable
 | `sound.rs` | Checking sound files |
 | `requires.rs` | Mods that need other mods |
 | `multiplayer.rs` | Which files must match between players, and comparing two lists |
+| `script_mod/findings.rs` | Searching a mod with code for what its files reach for |
 | `conflict.rs`, `patch.rs` | Files replaced, and keys patched, by more than one mod |
 | `item_name.rs` | What a game file is called in the game |
 | `watch.rs` | Noticing new builds |

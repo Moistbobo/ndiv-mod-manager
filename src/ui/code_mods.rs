@@ -4,6 +4,7 @@ use eframe::egui::{
     self, Align, FontId, Layout, Popup, Rect, RectAlign, RichText, Sense, Shape, Stroke, pos2,
     text::LayoutJob, vec2,
 };
+use ndiv_mod_manager::script_mod::findings::{Finding, Group};
 use ndiv_mod_manager::script_mod::{self, live::Clashing};
 use ndiv_mod_manager::text;
 
@@ -24,6 +25,8 @@ const DIALOG_W: f32 = 500.0;
 const LIST_W: f32 = 150.0;
 /// Folders named under a mod before the rest are counted.
 const FOLDERS_NAMED: usize = 2;
+/// Findings of one group listed before the rest are counted.
+const FINDINGS_NAMED: usize = 30;
 
 pub fn row(
     ui: &mut egui::Ui,
@@ -231,6 +234,71 @@ fn replaces_warning(ui: &mut egui::Ui, parts: &[&str]) {
     ui.add(egui::Label::new(words).wrap());
 }
 
+/// A bar that stays in view, so that what is below the fold is not taken for absent.
+fn solid_scroll_bar(ui: &mut egui::Ui) {
+    ui.spacing_mut().scroll = egui::style::ScrollStyle {
+        foreground_color: true,
+        bar_inner_margin: 14.0,
+        ..egui::style::ScrollStyle::solid()
+    };
+}
+
+/// What the mod's files reach for, by group, with what is new first. `new` has a flag for each
+/// finding, or is empty when there is nothing to compare with.
+fn findings_list(ui: &mut egui::Ui, findings: &[Finding], new: &[bool]) {
+    let pal = Palette::of(ui);
+    if findings.is_empty() {
+        ui.add(egui::Label::new(text::findings_none()).wrap());
+        return;
+    }
+    ui.add(egui::Label::new(RichText::new(text::findings_intro()).color(pal.dim)).wrap());
+    for group in Group::ALL {
+        let mut listed: Vec<(&Finding, bool)> = findings
+            .iter()
+            .enumerate()
+            .filter(|(_, f)| f.group == group)
+            .map(|(at, f)| (f, new.get(at).copied().unwrap_or_default()))
+            .collect();
+        if listed.is_empty() {
+            continue;
+        }
+        listed.sort_by_key(|(_, new)| !new);
+        let title = match group {
+            Group::Programs => text::findings_programs(),
+            Group::Native => text::findings_native(),
+            Group::Network => text::findings_network(),
+            Group::Dynamic => text::findings_dynamic(),
+            Group::Packs => text::findings_packs(),
+            Group::Unchecked => text::findings_unchecked(),
+        };
+        let title = RichText::new(title).color(pal.warn).strong();
+        ui.add(egui::Label::new(title).wrap());
+        ui.indent(("findings", group), |ui| {
+            for (finding, new) in listed.iter().take(FINDINGS_NAMED) {
+                let mut words = finding.file.clone();
+                if let Some(line) = finding.line {
+                    words = format!("{words}:{line}");
+                }
+                if let Some(what) = &finding.what {
+                    words = format!("{words} · {what}");
+                }
+                ui.horizontal_top(|ui| {
+                    if *new {
+                        let mark = RichText::new(text::finding_new()).color(pal.accent);
+                        ui.label(mark.size(11.0).strong());
+                    }
+                    ui.add(egui::Label::new(RichText::new(words).monospace().size(11.0)).wrap());
+                });
+            }
+            if listed.len() > FINDINGS_NAMED {
+                let more = text::findings_more(listed.len() - FINDINGS_NAMED);
+                ui.label(RichText::new(more).color(pal.dim));
+            }
+        });
+    }
+    ui.separator();
+}
+
 /// The two versions of an update, the new one set apart.
 fn version_boxes(ui: &mut egui::Ui, from: &str, to: &str) {
     let pal = Palette::of(ui);
@@ -349,7 +417,17 @@ pub fn dialogs(app: &mut App, root: &egui::Ui, actions: &mut Vec<Action>) {
                     text::code_changed_title(&asked.name)
                 },
             );
+            let top = ui.cursor().top();
             replaces_warning(ui, &asked.replaces);
+            let warning = ui.cursor().top() - top;
+            let room = (ui.ctx().content_rect().height() - 320.0).max(120.0) - warning;
+            solid_scroll_bar(ui);
+            egui::ScrollArea::vertical()
+                .max_height(room)
+                .show(ui, |ui| {
+                    ui.set_width(ui.available_width());
+                    findings_list(ui, &asked.findings, &[]);
+                });
             disclaimer(ui, &mut asked.ticked);
             buttons(
                 ui,
@@ -461,10 +539,12 @@ fn add_dialog(ui: &mut egui::Ui, ask: &mut Ask, actions: &mut Vec<Action>) {
     }
     // The warning takes its room from the list, so the buttons stay where they are.
     let room = (ui.ctx().content_rect().height() - 420.0).max(120.0) - warning;
+    solid_scroll_bar(ui);
     egui::ScrollArea::vertical()
         .max_height(room)
         .show(ui, |ui| {
             ui.set_width(ui.available_width());
+            findings_list(ui, &contents.findings, &ask.new);
             facts(ui, &rows);
         });
 
