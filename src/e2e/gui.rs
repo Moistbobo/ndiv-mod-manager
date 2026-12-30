@@ -3,6 +3,7 @@
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
 use std::sync::Arc;
+use std::sync::atomic::Ordering;
 use std::time::{Duration, Instant};
 
 use eframe::egui::{self, Event, Key, Modifiers, PointerButton, Pos2, Rect, epaint::Shape, vec2};
@@ -332,6 +333,22 @@ impl Gui {
         self.frame(vec![event(true)], Vec::new());
         self.frame(vec![event(false)], Vec::new());
         self.settle();
+        self.wait_until_idle();
+    }
+
+    /// Frames until a change on another thread has ended, unless a journey holds it.
+    #[track_caller]
+    fn wait_until_idle(&mut self) {
+        let started = Instant::now();
+        while self.app.busy.is_some() && !crate::busy::HOLD_BUSY.load(Ordering::Relaxed) {
+            assert!(
+                started.elapsed() < Duration::from_secs(300),
+                "{}",
+                self.screen()
+            );
+            std::thread::sleep(Duration::from_millis(1));
+            self.settle();
+        }
     }
 
     pub fn click_at(&mut self, pos: Pos2) {

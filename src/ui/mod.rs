@@ -297,6 +297,9 @@ pub fn draw(app: &mut App, root: &mut egui::Ui) -> Vec<Action> {
     if let Some(job) = &mut app.import {
         import::dialog(job, app.session.profiles.as_ref(), root, &mut actions);
     }
+    if let Some(busy) = &app.busy {
+        busy_dialog(busy, root);
+    }
     status_bar(app, root);
     let page = egui::Frame::new().fill(root.visuals().panel_fill);
     match app.tab {
@@ -578,6 +581,33 @@ fn running_strip(app: &App, ui: &mut egui::Ui) -> Option<f32> {
             ui.add(egui::Label::new(RichText::new(text).color(pal.warn)).wrap());
         });
     Some(strip.response.rect.top())
+}
+
+/// Shown over everything while a long change is made. It closes by itself.
+fn busy_dialog(busy: &crate::busy::Busy, root: &egui::Ui) {
+    let pal = Palette::of(root);
+    let frame = egui::Frame::new()
+        .fill(pal.panel)
+        .stroke(Stroke::new(1.0, pal.line))
+        .corner_radius(6)
+        .inner_margin(egui::Margin::same(18));
+    egui::Modal::new(egui::Id::unique("busy"))
+        .frame(frame)
+        .show(root.ctx(), |ui| {
+            ui.set_width(360.0);
+            ui.horizontal(|ui| {
+                ui.spinner();
+                ui.label(match busy.kind {
+                    crate::busy::Kind::Pilots { on: true, total } => {
+                        text::turning_pilots_on(busy.progress(), total)
+                    }
+                    crate::busy::Kind::Pilots { on: false, total } => {
+                        text::turning_pilots_off(busy.progress(), total)
+                    }
+                    crate::busy::Kind::Launch => text::linking_mods().to_owned(),
+                });
+            });
+        });
 }
 
 /// Warns that unsaved edits won't be part of the launch; Escape or a click outside cancels.
@@ -2802,6 +2832,7 @@ mod tests {
             for action in self.click_pilots(at) {
                 self.app.act(action, &ctx);
             }
+            self.app.wait_until_idle();
         }
 
         fn tick_pilots_row(&mut self, text: &str) {
@@ -2811,6 +2842,7 @@ mod tests {
             for action in self.click_pilots(at) {
                 self.app.act(action, &ctx);
             }
+            self.app.wait_until_idle();
         }
 
         fn pilots_on(&self) -> Vec<&str> {

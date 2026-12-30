@@ -6,6 +6,7 @@ use std::collections::{BTreeMap, BTreeSet, HashSet};
 use std::fs::{File, OpenOptions, TryLockError};
 use std::ops::{Deref, DerefMut};
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::{Duration, Instant};
 
 use crate::added::Added;
@@ -109,7 +110,17 @@ const LOCK_WAIT: Duration = Duration::from_secs(10);
 /// here, so nothing can be changed without the lock.
 pub struct Locked<'a> {
     session: &'a mut Session,
-    _file: File,
+    lock: Option<File>,
+}
+
+/// The lock of a `Locked` whose change goes on elsewhere. Dropping it releases it.
+pub struct Lock(Option<File>);
+
+impl Locked<'_> {
+    /// Keeps the lock for a change made on another thread. `Session::take_back` ends it.
+    pub fn hand_over(mut self) -> Lock {
+        Lock(self.lock.take())
+    }
 }
 
 impl Deref for Locked<'_> {
@@ -367,8 +378,16 @@ impl Session {
         }
         Ok(Locked {
             session: self,
-            _file: file,
+            lock: Some(file),
         })
+    }
+
+    /// The lock again, after a change made with `Locked::hand_over`. What that wrote is ours.
+    pub fn take_back(&mut self, lock: Lock) -> Locked<'_> {
+        Locked {
+            session: self,
+            lock: lock.0,
+        }
     }
 
     /// Refuses any further change once the game folder is not this one.
@@ -1102,6 +1121,22 @@ impl Locked<'_> {
         dep.sync_enabled(mods, self.enabled())
     }
 
+    /// `sync` of what the mods folder holds, to run where it holds up no window.
+    pub fn sync_scanned(&self) -> Result<impl FnOnce() -> Result<SyncReport> + Send + use<>> {
+        let dep = self.deployment().ok_or(Error::GameNotFound)?;
+        if self.profiles.is_none() {
+            return Err(Error::ProfilesUnread);
+        }
+        let store = Store::new(self.store.root());
+        let versions = self.config.mod_versions.clone();
+        let enabled = self.enabled().clone();
+        Ok(move || {
+            let mut scan = store.scan()?;
+            scan.choose(&versions);
+            dep.sync_enabled(&scan.mods, &enabled)
+        })
+    }
+
     /// Saves the chosen versions, but not over a config.json that cannot be read.
     fn save_choices(&self) -> Result<()> {
         config::load::<Config>(&self.paths.config)?;
@@ -1271,20 +1306,34 @@ impl Locked<'_> {
 
     /// Switches on or off those of `names` that are not already there.
     pub fn set_pilots(&self, names: &[String], on: bool) -> Result<Outcome> {
+        self.switch_pilots(names.to_vec(), on)?(&AtomicUsize::new(0))
+    }
+
+    /// `set_pilots`, to run where it holds up no window. `done` counts the names gone through.
+    pub fn switch_pilots(
+        &self,
+        names: Vec<String>,
+        on: bool,
+    ) -> Result<impl FnOnce(&AtomicUsize) -> Result<Outcome> + Send + use<>> {
         self.refuse_while_running(text::close_before_pilots())?;
         let pilots = self.pilots().ok_or(Error::GameNotFound)?;
-        let mut outcome = Outcome::default();
-        // Switching on a pilot the game added would fail, so only the others are touched.
-        for pilot in pilots.list()? {
-            if (pilot.state != PilotState::Off) == on || !names.contains(&pilot.name) {
-                continue;
+        Ok(move |done: &AtomicUsize| {
+            let mut outcome = Outcome::default();
+            for pilot in pilots.list()? {
+                if !names.contains(&pilot.name) {
+                    continue;
+                }
+                // Switching on a pilot the game added would fail, so only the others are touched.
+                if (pilot.state != PilotState::Off) != on {
+                    match pilots.set(&pilot.name, on) {
+                        Ok(()) => outcome.done.push(pilot.name),
+                        Err(e) => outcome.errors.push(e),
+                    }
+                }
+                done.fetch_add(1, Ordering::Relaxed);
             }
-            match pilots.set(&pilot.name, on) {
-                Ok(()) => outcome.done.push(pilot.name),
-                Err(e) => outcome.errors.push(e),
-            }
-        }
-        Ok(outcome)
+            Ok(outcome)
+        })
     }
 
     /// `done` holds the names of the deleted pilots.

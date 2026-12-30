@@ -13,6 +13,7 @@ use ndiv_mod_manager::agent::Access;
 use ndiv_mod_manager::collection;
 use ndiv_mod_manager::config::{AppPaths, Config};
 use ndiv_mod_manager::conflict::{self, Conflict};
+use ndiv_mod_manager::deploy::SyncReport;
 use ndiv_mod_manager::dropbox::{self, AddOutcome, FileKind, UserFile};
 use ndiv_mod_manager::equipment::{self, Backup, ItemRef, ModelSlot};
 use ndiv_mod_manager::error::Error;
@@ -33,7 +34,8 @@ use ndiv_mod_manager::reference::Reference;
 use ndiv_mod_manager::removal::{self, Level};
 use ndiv_mod_manager::replacement;
 use ndiv_mod_manager::requires::{self, Refusal};
-use ndiv_mod_manager::session::{AddedMod, AddedMods, Restore, ScriptStatus, Session};
+use ndiv_mod_manager::script_mod::live;
+use ndiv_mod_manager::session::{AddedMod, AddedMods, Outcome, Restore, ScriptStatus, Session};
 use ndiv_mod_manager::sound;
 use ndiv_mod_manager::store::{self, Store, StoreMod};
 use ndiv_mod_manager::text;
@@ -42,6 +44,7 @@ use ndiv_mod_manager::watch::{self, ReadyMod, WatchEvent, Watcher};
 use ndiv_mod_manager::xinba;
 use ndiv_mod_manager::{game, logger};
 
+mod busy;
 mod code_mods;
 mod poll;
 mod ui;
@@ -317,6 +320,8 @@ struct App {
     pending_confirm: Option<Confirm>,
     /// Set while the launch button asks about unsaved changes.
     pending_launch: bool,
+    /// A change under way on another thread. Nothing else is done until it ends.
+    busy: Option<busy::Busy>,
     /// The installed game's version, from its changelog.
     game_version: Option<String>,
     /// The kit's list of files, when the game is new enough for the Multiplayer tab.
@@ -422,6 +427,7 @@ impl App {
             pending_packages: Vec::new(),
             pending_confirm: None,
             pending_launch: false,
+            busy: None,
             game_version: None,
             mp_reference: None,
             multiplayer: ui::MultiplayerPane::default(),
@@ -2058,7 +2064,54 @@ impl App {
     fn set_pilots(&mut self, names: &[String], on: bool) {
         self.clear_errors();
         self.restore_links();
-        let outcome = match self.session.lock().and_then(|s| s.set_pilots(names, on)) {
+        let started = self.session.lock().and_then(|s| {
+            let work = s.switch_pilots(names.to_vec(), on)?;
+            Ok((work, s.hand_over()))
+        });
+        let (work, lock) = match started {
+            Ok(started) => started,
+            Err(e) => return self.fail(e),
+        };
+        let kind = busy::Kind::Pilots {
+            on,
+            total: names.len(),
+        };
+        self.start_busy(busy::Busy::start(kind, lock, move |done| {
+            busy::Done::Pilots {
+                on,
+                outcome: work(done),
+            }
+        }));
+    }
+
+    fn start_busy(&mut self, busy: busy::Busy) {
+        // A check that started before now would act in the middle of the change.
+        self.check = None;
+        self.busy = Some(busy);
+    }
+
+    /// Takes the lock back and says what the change did.
+    fn finish_busy(&mut self) {
+        let Some(busy) = self.busy.take() else {
+            return;
+        };
+        let (lock, done) = busy.finish();
+        match done {
+            busy::Done::Pilots { on, outcome } => {
+                drop(self.session.take_back(lock));
+                self.show_pilots_switched(on, outcome);
+            }
+            busy::Done::Launch(synced) => {
+                let session = self.session.take_back(lock);
+                let synced = synced.and_then(|report| Ok((report, session.sync_scripts()?)));
+                drop(session);
+                self.finish_launch(synced);
+            }
+        }
+    }
+
+    fn show_pilots_switched(&mut self, on: bool, outcome: ndiv_mod_manager::Result<Outcome>) {
+        let outcome = match outcome {
             Ok(outcome) => outcome,
             Err(e) => return self.fail(e),
         };
@@ -2468,6 +2521,13 @@ impl App {
             .session
             .lock()
             .and_then(|s| Ok((s.sync(&s.scan()?.mods)?, s.sync_scripts()?)));
+        self.show_synced(synced)
+    }
+
+    fn show_synced(
+        &mut self,
+        synced: ndiv_mod_manager::Result<(SyncReport, live::Report)>,
+    ) -> bool {
         match synced {
             Ok((report, scripts)) => {
                 for trouble in &scripts.troubles {
@@ -2515,20 +2575,44 @@ impl App {
         self.launch();
     }
 
+    /// Links the ticked mods, away from the window's thread, then starts the game.
     fn launch(&mut self) {
         self.messages.clear();
         if let Err(e) = self.session.refuse_launch_while_running() {
             return self.fail(e);
         }
-        if !self.sync_now() {
+        // Read under the lock, so that a version another process has just chosen is linked.
+        let started = self.session.lock().and_then(|s| {
+            let work = s.sync_scanned()?;
+            Ok((work, s.hand_over()))
+        });
+        let (work, lock) = match started {
+            Ok(started) => started,
+            Err(e) => return self.fail(e),
+        };
+        self.start_busy(busy::Busy::start(busy::Kind::Launch, lock, move |_| {
+            busy::Done::Launch(work())
+        }));
+    }
+
+    fn finish_launch(&mut self, synced: ndiv_mod_manager::Result<(SyncReport, live::Report)>) {
+        if !self.show_synced(synced) {
             return;
         }
-        // A check under way may have looked for the game before it started.
-        self.check = None;
         if let Some(dir) = self.session.config.game_dir.clone() {
             match game::launch(&dir) {
                 Ok(()) => self.note(text::game_started().into()),
                 Err(e) => self.fail(e),
+            }
+        }
+    }
+
+    #[cfg(test)]
+    pub(crate) fn wait_until_idle(&mut self) {
+        while self.busy.is_some() {
+            std::thread::sleep(Duration::from_millis(1));
+            if self.busy.as_ref().is_some_and(busy::Busy::is_finished) {
+                self.finish_busy();
             }
         }
     }
@@ -3070,6 +3154,16 @@ impl App {
             if actions.iter().any(|a| matches!(a, Action::CloseManager)) {
                 ui.ctx().send_viewport_cmd(egui::ViewportCommand::Close);
             }
+            return;
+        }
+        if self.busy.as_ref().is_some_and(busy::Busy::is_finished) {
+            self.finish_busy();
+        }
+        if self.busy.is_some() {
+            // The change holds the lock, so this frame only draws: nothing is read, written or
+            // taken from the player.
+            ui::draw(self, ui);
+            ui.ctx().request_repaint_after(Duration::from_millis(50));
             return;
         }
         let dropped: Vec<PathBuf> = ui.input(|i| {
@@ -3783,6 +3877,7 @@ mod tests {
         // `app_with_mods` sets the folder after `App::new`, so this records it.
         app.restore_links();
         app.set_pilots(&["Aiko".into()], true);
+        app.wait_until_idle();
         app.set_user_files(FileKind::Translation, &["el.po".into()], true);
         assert!(app.errors.is_empty(), "{:?}", app.errors);
         app
@@ -4671,6 +4766,7 @@ mod tests {
         let (tx, rx) = channel();
         app.check = Some(rx);
         app.set_pilots(&["Aiko".into()], true);
+        app.wait_until_idle();
         let new = app.pilot_list.clone();
         assert_ne!(new, old, "{:?}", app.errors);
         // Fails when the check has been dropped, as it should have been.

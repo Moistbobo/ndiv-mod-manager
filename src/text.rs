@@ -164,6 +164,9 @@ macro_rules! filled {
 }
 
 fixed! {
+    linking_mods: "Putting your mods into the game…", "正在将模组放入游戏…", "正在將模組放入遊戲…", "MODをゲームに配置しています…", "모드를 게임에 넣는 중…",
+        "Poniendo tus mods en el juego…", "Добавляем моды в игру…", "Colocando seus mods no jogo…", "Τα mod σας μπαίνουν στο παιχνίδι…",
+        "Deine Mods werden ins Spiel gebracht…", "Ajout de vos mods au jeu…", "Ajout de vos mods au jeu…", "Dodawanie modów do gry…", "Додаємо ваші моди до гри…";
     // The Multiplayer page.
     tab_multiplayer: "Multiplayer (Experimental)", "联机（实验性）", "連線遊玩（實驗性）", "マルチプレイ（試験的）", "멀티플레이 (실험적)",
         "Multijugador (experimental)", "Мультиплеер (β)", "Multijogador (experimental)", "Πολλοί παίκτες (πειρ.)",
@@ -3716,6 +3719,12 @@ fixed! {
 }
 
 filled! {
+    turning_pilots_on(done: usize, total: usize): "Turning pilots on… {done} of {total}", "正在启用驾驶员… {done}/{total}", "正在啟用駕駛員… {done}/{total}", "パイロットを有効にしています… {done}/{total}", "파일럿 켜는 중… {done}/{total}",
+        "Activando pilotos… {done} de {total}", "Включаем пилотов… {done} из {total}", "Ativando pilotos… {done} de {total}", "Ενεργοποίηση πιλότων… {done} από {total}",
+        "Piloten werden aktiviert… {done} von {total}", "Activation des pilotes… {done} sur {total}", "Activation des pilotes… {done} sur {total}", "Włączanie pilotów… {done} z {total}", "Увімкнення пілотів… {done} з {total}";
+    turning_pilots_off(done: usize, total: usize): "Turning pilots off… {done} of {total}", "正在停用驾驶员… {done}/{total}", "正在停用駕駛員… {done}/{total}", "パイロットを無効にしています… {done}/{total}", "파일럿 끄는 중… {done}/{total}",
+        "Desactivando pilotos… {done} de {total}", "Выключаем пилотов… {done} из {total}", "Desativando pilotos… {done} de {total}", "Απενεργοποίηση πιλότων… {done} από {total}",
+        "Piloten werden deaktiviert… {done} von {total}", "Désactivation des pilotes… {done} sur {total}", "Désactivation des pilotes… {done} sur {total}", "Wyłączanie pilotów… {done} z {total}", "Вимкнення пілотів… {done} з {total}";
     delete_counts(mods: usize, pilots: usize, files: usize, decals: usize): "Mods: {mods} · Pilots: {pilots} · User files: {files} · Decals: {decals}", "模组：{mods} · 驾驶员：{pilots} · 用户文件：{files} · 贴花：{decals}", "模組：{mods} · 駕駛員：{pilots} · 使用者檔案：{files} · 貼花：{decals}", "MOD：{mods} · パイロット：{pilots} · ユーザーファイル：{files} · デカール：{decals}", "모드: {mods} · 파일럿: {pilots} · 사용자 파일: {files} · 데칼: {decals}",
         "Mods: {mods} · Pilotos: {pilots} · Archivos de usuario: {files} · Calcomanías: {decals}", "Моды: {mods} · Пилоты: {pilots} · Файлы пользователя: {files} · Декали: {decals}", "Mods: {mods} · Pilotos: {pilots} · Arquivos do usuário: {files} · Decalques: {decals}", "Mod: {mods} · Πιλότοι: {pilots} · Αρχεία χρήστη: {files} · Decal: {decals}",
         "Mods: {mods} · Piloten: {pilots} · Benutzerdateien: {files} · Abziehbilder: {decals}", "Mods : {mods} · Pilotes : {pilots} · Fichiers utilisateur : {files} · Décalcomanies : {decals}", "Mods : {mods} · Pilotes : {pilots} · Fichiers utilisateur : {files} · Décalques : {decals}", "Mody: {mods} · Piloci: {pilots} · Pliki użytkownika: {files} · Kalkomanie: {decals}", "Моди: {mods} · Пілоти: {pilots} · Файли користувача: {files} · Декалі: {decals}";

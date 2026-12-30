@@ -1,11 +1,14 @@
 //! The window under strain: the smallest size, long names, many items, and work that takes a while.
 
 use eframe::egui::{self, vec2};
+use std::sync::atomic::Ordering;
+
 use ndiv_mod_manager::text::{self, Lang};
 
 use super::gui::{Gui, glb, write};
 use super::journey;
 use crate::Tab;
+use crate::busy::HOLD_BUSY;
 
 const SMALLEST: egui::Vec2 = vec2(1060.0, 520.0);
 
@@ -141,6 +144,102 @@ fn what_does_not_fit_ends_in_an_ellipsis_and_shows_in_full_on_hover() {
             // The long version leaves the mod's name enough to be told apart.
             let header = gui.at(&LONG.to_uppercase());
             assert!(header.width() >= 90.0, "{header:?}");
+        },
+    );
+}
+
+/// 200 pilots and 604 mods of tiny files.
+fn many(gui: &mut Gui) {
+    for n in 0..200 {
+        write(
+            &gui.dir.join(format!("custom_pilots/P{n:03}/P{n:03}.glb")),
+            glb(),
+        );
+    }
+    for n in 0..600 {
+        write(
+            &gui.dir.join(format!("store/m{n:03}/mod.json")),
+            format!(r#"{{"id":"m{n:03}","name":"Mod {n:03}","version":"1.0"}}"#),
+        );
+    }
+    gui.restart();
+}
+
+#[test]
+#[ignore = "prints how long the window stands still"]
+fn longest_frame_under_bulk_work() {
+    journey(module_path!(), "longest_frame_under_bulk_work", |gui| {
+        many(gui);
+        gui.click_starting("Custom Pilots");
+        gui.click(text::select_all());
+        gui.slowest = std::time::Duration::ZERO;
+        let started = std::time::Instant::now();
+        gui.click(text::enable());
+        println!(
+            "enable 200 pilots: longest frame {:?}, all {:?}",
+            gui.slowest,
+            started.elapsed()
+        );
+        gui.click_starting("Mods");
+        gui.click(text::select_all());
+        gui.click_last(text::enable());
+        gui.slowest = std::time::Duration::ZERO;
+        let started = std::time::Instant::now();
+        gui.launch();
+        println!(
+            "launch 604 mods: longest frame {:?}, all {:?}",
+            gui.slowest,
+            started.elapsed()
+        );
+        assert_eq!(gui.linked_mods().len(), 604, "{:?}", gui.app.errors);
+    });
+}
+
+#[test]
+fn the_window_answers_and_says_what_it_is_doing_during_bulk_work() {
+    journey(
+        module_path!(),
+        "the_window_answers_and_says_what_it_is_doing_during_bulk_work",
+        |gui| {
+            many(gui);
+            gui.click_starting("Custom Pilots");
+            gui.click(text::select_all());
+            HOLD_BUSY.store(true, Ordering::Relaxed);
+            gui.click(text::enable());
+            // Frames keep coming while the work is held, and the count goes up.
+            for _ in 0..2000 {
+                if gui.sees(&text::turning_pilots_on(200, 200)) {
+                    break;
+                }
+                std::thread::sleep(std::time::Duration::from_millis(100));
+                gui.settle();
+            }
+            assert!(
+                gui.sees(&text::turning_pilots_on(200, 200)),
+                "{}",
+                gui.screen()
+            );
+            gui.shot("busy_pilots");
+            // Nothing is done for a click meanwhile.
+            gui.click_starting("Mods");
+            assert_eq!(gui.app.tab, Tab::Pilots);
+            HOLD_BUSY.store(false, Ordering::Relaxed);
+            gui.click_starting("Custom Pilots");
+            assert!(gui.app.busy.is_none(), "{}", gui.screen());
+            let linked = super::gui::names(&gui.dir.join("game/custom_pilots"), "");
+            assert_eq!(linked.len(), 200, "{:?}", gui.app.errors);
+
+            gui.click_starting("Mods");
+            gui.click(text::select_all());
+            gui.click_last(text::enable());
+            HOLD_BUSY.store(true, Ordering::Relaxed);
+            gui.click(text::launch());
+            assert!(gui.sees(text::linking_mods()), "{}", gui.screen());
+            gui.shot("busy_launch");
+            HOLD_BUSY.store(false, Ordering::Relaxed);
+            gui.click_starting("Mods");
+            assert!(gui.app.busy.is_none(), "{}", gui.screen());
+            assert_eq!(gui.linked_mods().len(), 604, "{:?}", gui.app.errors);
         },
     );
 }
