@@ -774,3 +774,134 @@ fn script_mods_the_player_turned_on_are_listed_and_synced() {
     assert!(dir.join("one/a.gd").is_file());
     assert_eq!(ok(dir, &["status"])["scripts"], json!([]));
 }
+
+/// Changes the record of a mod that `script_mod` wrote.
+fn edit_record(dir: &Path, id: &str, change: impl FnOnce(&mut Value)) {
+    let path = dir.join(format!("app/script_mods/{id}/1.0/package.json"));
+    let mut record = serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
+    change(&mut record);
+    write(&path, record.to_string().as_bytes());
+}
+
+fn edit_script(dir: &Path, id: &str) {
+    let script = dir.join(format!("app/script_mods/{id}/1.0/files/{id}/a.gd"));
+    write(&script, b"extends Node2D");
+}
+
+#[test]
+fn status_tells_a_changed_script_mod_from_an_untouched_one() {
+    let tmp = setup(&[]);
+    let dir = tmp.path();
+    script_mod(dir, "one", 1);
+    script_mod(dir, "two", 2);
+    window(dir, |locked, _| {
+        locked.accept_script_mod("one").unwrap();
+        locked.accept_script_mod("two").unwrap();
+    });
+    edit_script(dir, "one");
+    // Twice, as looking must not record the change as seen.
+    for _ in 0..2 {
+        let mods = ok(dir, &["status"])["script_mods"].clone();
+        assert_eq!([&mods[0]["id"], &mods[1]["id"]], ["one", "two"]);
+        assert_eq!(mods[0]["changed"], true);
+        assert_eq!(mods[1]["changed"], false);
+        assert_eq!(mods[1]["unaccepted"], false);
+        assert_eq!(mods[1]["replaces"], json!([]));
+    }
+}
+
+#[cfg(windows)]
+#[test]
+fn an_unaccepted_script_mod_is_shown_and_stays_out_of_the_game() {
+    let tmp = setup(&[]);
+    let dir = tmp.path();
+    script_mod(dir, "one", 1);
+    edit_record(dir, "one", |record| record["unaccepted"] = json!(true));
+    window(dir, |locked, _| {
+        locked.set_script_mod("one", true).unwrap().saved.unwrap();
+    });
+    assert_eq!(ok(dir, &["sync"])["script_mods"], json!([]));
+    let shown = &ok(dir, &["status"])["script_mods"][0];
+    assert_eq!(shown["unaccepted"], true);
+    assert_eq!(shown["on"], false);
+}
+
+#[test]
+fn status_names_the_parts_of_the_game_a_script_mod_replaces() {
+    let tmp = setup(&[]);
+    let dir = tmp.path();
+    script_mod(dir, "one", 1);
+    edit_record(dir, "one", |record| {
+        record["settings"] = json!([{ "path": "autoload/Mods", "value": "\"*res://one/a.gd\"" }]);
+    });
+    let shown = &ok(dir, &["status"])["script_mods"][0];
+    assert_eq!(shown["replaces"], json!(["Mods"]));
+}
+
+#[cfg(windows)]
+#[test]
+fn sync_warns_about_a_changed_script_mod_and_still_puts_it_in() {
+    let tmp = setup(&[]);
+    let dir = tmp.path();
+    for (id, speed) in [("one", 1), ("two", 2), ("off", 3)] {
+        script_mod(dir, id, speed);
+    }
+    window(dir, |locked, _| {
+        for id in ["one", "two", "off"] {
+            locked.accept_script_mod(id).unwrap();
+        }
+        locked.set_script_mod("one", true).unwrap().saved.unwrap();
+        locked.set_script_mod("two", true).unwrap().saved.unwrap();
+    });
+    assert_eq!(ok(dir, &["sync"])["warnings"], Value::Null);
+    edit_script(dir, "one");
+    edit_script(dir, "off");
+    // Twice, as putting it in must not record the change as seen.
+    for _ in 0..2 {
+        let synced = ok(dir, &["sync"]);
+        assert_eq!(synced["script_mods"], json!(["one", "two"]));
+        let warnings = synced["warnings"].as_array().unwrap();
+        assert_eq!(warnings.len(), 1, "{warnings:?}");
+        assert!(warnings[0].as_str().unwrap().starts_with("one: "));
+    }
+    let script = std::fs::read_to_string(dir.join("one/a.gd")).unwrap();
+    assert_eq!(script, "extends Node2D");
+}
+
+#[test]
+fn a_zip_with_code_is_left_for_the_window() {
+    let tmp = setup(&[]);
+    let dir = tmp.path();
+    let add = |name: &str, files: &[(&str, &str)]| {
+        let path = dir.join(name);
+        let mut zip = zip::ZipWriter::new(std::fs::File::create(&path).unwrap());
+        for (file, text) in files {
+            zip.start_file(*file, zip::write::SimpleFileOptions::default())
+                .unwrap();
+            std::io::Write::write_all(&mut zip, text.as_bytes()).unwrap();
+        }
+        zip.finish().unwrap();
+        cli(dir, &["mods", "add", &path.display().to_string()])
+    };
+    let script = ("one/a.gd", "extends Node");
+    let settings = ("override.cfg", "[autoload]\none=\"*res://one/a.gd\"\n");
+
+    let (added, said) = add("code.zip", &[script, settings]);
+    let error = said["error"].as_str().unwrap();
+    assert!(!added);
+    assert!(
+        error.contains("mod with code") && error.contains("window"),
+        "{error}"
+    );
+    let (added, said) = add("neither.zip", &[("notes.txt", "hello")]);
+    let error = said["error"].as_str().unwrap();
+    assert!(!added);
+    assert!(error.contains("no mod.json"), "{error}");
+    assert_eq!(ok(dir, &["mods", "list"])["mods"], json!([]));
+    assert_eq!(ok(dir, &["status"])["script_mods"], json!([]));
+
+    let manifest = ("mod.json", r#"{"id":"core","name":"Core","version":"1"}"#);
+    let (added, said) = add("both.zip", &[script, settings, manifest]);
+    assert!(added, "{said}");
+    assert_eq!(listed(dir)["id"], "core");
+}
