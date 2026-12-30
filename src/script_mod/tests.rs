@@ -279,6 +279,13 @@ fn settings_that_can_not_be_used_refuse_the_package() {
             Refusal::Settings(block::Refusal::NotPlain { line: 2 }),
         ),
         (2, "; nothing\n", Refusal::NoSettings),
+        (
+            3,
+            "[autoload]\nXinba=\"res://Pack/Boot.gd\"\n",
+            Refusal::Settings(block::Refusal::GameAutoload {
+                name: "Xinba".into(),
+            }),
+        ),
     ] {
         let zip = zip_of(
             &t.path().join(format!("{n}.zip")),
