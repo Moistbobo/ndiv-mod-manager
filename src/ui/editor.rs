@@ -1495,6 +1495,8 @@ fn firing_cards(
             } else {
                 stat_row(ui, doc, spec, PLAIN, limits);
             }
+            let note = projectile::link_note(doc, projectile::Card::Firepower, spec.key, limits);
+            projectile::link_row(ui, note);
         }
     });
     card(ui, text::projectile_card(), |ui| {
