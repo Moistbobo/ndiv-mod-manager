@@ -1,7 +1,7 @@
 //! Limits and path checks for the zip archives the manager reads.
 
 use std::fs;
-use std::io::{self, Read, Seek, SeekFrom};
+use std::io::{self, BufReader, Read, Seek, SeekFrom};
 use std::path::{Component, Path};
 
 use crate::error::{Error, Result};
@@ -63,9 +63,12 @@ pub(crate) fn is_safe_name(name: &str) -> bool {
             .all(|c| matches!(c, Component::Normal(_)))
 }
 
-pub(crate) fn open(path: &Path) -> Result<zip::ZipArchive<fs::File>> {
+/// A zip open on a file. Unbuffered, reading a zip's list of entries asks Windows for each field.
+pub(crate) type FileZip = zip::ZipArchive<BufReader<fs::File>>;
+
+pub(crate) fn open(path: &Path) -> Result<FileZip> {
     let file = fs::File::open(path).map_err(Error::io(path))?;
-    open_reader(file, path)
+    open_reader(BufReader::new(file), path)
 }
 
 pub(crate) fn open_reader<R: Read + Seek>(reader: R, path: &Path) -> Result<zip::ZipArchive<R>> {
