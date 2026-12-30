@@ -63,7 +63,7 @@ pub fn page(app: &mut App, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
                     ui.label(RichText::new(count).monospace().color(pal.dim));
                 });
             });
-            shown_switch(ui, &mut app.pilot_shown);
+            shown_switch(ui, &mut app.pilot_shown, |_| {});
         });
 
     let filter = app.pilot_filter.trim().to_lowercase();
@@ -181,6 +181,7 @@ pub fn page(app: &mut App, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
                     None,
                     Some(has_model),
                     None,
+                    None,
                 ) {
                     Some(MenuChoice::ContactSheet) => {
                         actions.push(Action::ContactSheet(key.clone()));
@@ -192,7 +193,13 @@ pub fn page(app: &mut App, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
                         actions.push(Action::AskDelete(Tab::Pilots, app.pilot_selection.keys()));
                     }
                     // Pilots are not given an Edit entry.
-                    Some(MenuChoice::Edit | MenuChoice::PlayIn(_)) | None => {}
+                    Some(
+                        MenuChoice::Edit
+                        | MenuChoice::PlayIn(_)
+                        | MenuChoice::Move(_)
+                        | MenuChoice::NewFolder,
+                    )
+                    | None => {}
                 }
             }
 

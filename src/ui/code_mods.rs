@@ -98,7 +98,7 @@ pub fn row(ui: &mut egui::Ui, index: usize, row: &CodeRow, actions: &mut Vec<Act
             .on_hover_cursor(egui::CursorIcon::PointingHand)
     });
 
-    match row_menu(&response, 1, |_| String::new(), None, None, None) {
+    match row_menu(&response, 1, |_| String::new(), None, None, None, None) {
         Some(MenuChoice::Open) => actions.push(Action::OpenLocation(row.files_dir.clone())),
         Some(MenuChoice::Delete) => actions.push(Action::AskCodeDelete(row.id.clone(), None)),
         _ => {}

@@ -11,6 +11,7 @@ pub mod dropbox;
 pub mod equipment;
 pub mod error;
 pub mod export;
+pub mod folders;
 pub mod game;
 pub mod gltf_pack;
 pub mod import;

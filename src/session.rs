@@ -17,6 +17,7 @@ use crate::dropbox::{self, AddOutcome, Dropbox, FileKind, FileState, UserFile};
 use crate::equipment::{self, Locks};
 use crate::equipment::{Backups, ItemRef, PendingFiles};
 use crate::error::{Error, Result};
+use crate::folders::Folders;
 use crate::game::{self, MusicPlace};
 use crate::link::LinkKind;
 use crate::manifest::ManifestEdit;
@@ -45,6 +46,8 @@ pub struct Session {
     pub store: Store,
     /// `None` when added.json could not be read, so that it is not overwritten.
     pub added: Option<Added>,
+    /// `None` when folders.json could not be read, so that it is not overwritten.
+    pub folders: Option<Folders>,
     /// The state files as this session last read or wrote them.
     seen: Snapshot,
     /// Set when `lock` found that someone else had written, until the caller takes it.
@@ -54,8 +57,8 @@ pub struct Session {
 }
 
 /// The files another manager process can change under this one: config, profiles and dates
-/// added, then the four journals and the record of `override.cfg`.
-type Snapshot = [Option<Vec<u8>>; 8];
+/// added, then the four journals, the record of `override.cfg` and the folders.
+type Snapshot = [Option<Vec<u8>>; 9];
 
 fn snapshot(paths: &AppPaths) -> Snapshot {
     [
@@ -67,6 +70,7 @@ fn snapshot(paths: &AppPaths) -> Snapshot {
         &paths.dropbox_journal,
         &paths.script_journal,
         &paths.script_blocks,
+        &paths.folders,
     ]
     .map(|path| std::fs::read(path).ok())
 }
@@ -278,6 +282,9 @@ impl Session {
         let added = config::load::<Added>(&paths.added)
             .map_err(|e| errors.push(e.to_string()))
             .ok();
+        let folders = config::load::<Folders>(&paths.folders)
+            .map_err(|e| errors.push(e.to_string()))
+            .ok();
         // Translations and music now share one folder. Carry the old default `localizations\`
         // folder and the journal's paths over once, unless a folder of the user's own was chosen.
         if lock.is_some() && config_read && config.user_dropbox_source.is_none() {
@@ -305,6 +312,7 @@ impl Session {
             config_read,
             profiles,
             added,
+            folders,
         };
         (session, errors)
     }
@@ -330,6 +338,9 @@ impl Session {
             }
             if now[2] != self.seen[2] {
                 self.added = Some(config::load::<Added>(&self.paths.added)?);
+            }
+            if now[8] != self.seen[8] {
+                self.folders = Some(config::load::<Folders>(&self.paths.folders)?);
             }
             self.seen = now;
             self.reloaded = true;
@@ -893,6 +904,33 @@ impl Locked<'_> {
         }
     }
 
+    /// Changes the folders and saves them. Does nothing when folders.json could not be read.
+    pub fn change_folders(&mut self, change: impl FnOnce(&mut Folders)) -> Result<()> {
+        let Some(folders) = &mut self.folders else {
+            return Ok(());
+        };
+        let before = folders.clone();
+        change(folders);
+        if *folders == before {
+            return Ok(());
+        }
+        let saved = self.save_folders();
+        if saved.is_err() {
+            self.folders = Some(before);
+        }
+        saved
+    }
+
+    /// An install with no folders gets no file.
+    pub fn save_folders(&self) -> Result<()> {
+        match &self.folders {
+            Some(folders) if !folders.is_empty() || self.paths.folders.exists() => {
+                config::save(&self.paths.folders, folders)
+            }
+            _ => Ok(()),
+        }
+    }
+
     pub fn save_added(&self) -> Result<()> {
         match &self.added {
             Some(added) => config::save(&self.paths.added, added),
@@ -1179,6 +1217,9 @@ impl Locked<'_> {
             if let Some(added) = &mut self.added {
                 added.mods.remove(id);
             }
+            if let Some(folders) = &mut self.folders {
+                folders.forget(id);
+            }
             report.ids.push(id.to_owned());
         }
         if choice_gone {
@@ -1186,6 +1227,7 @@ impl Locked<'_> {
         }
         report.errors.extend(self.save_profiles().err());
         report.errors.extend(self.save_added().err());
+        report.errors.extend(self.save_folders().err());
         Ok(report)
     }
 
