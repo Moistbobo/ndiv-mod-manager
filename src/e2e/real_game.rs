@@ -98,7 +98,7 @@ fn the_game_loads_a_mod_that_the_manager_linked() {
             );
             let said = play(&game_dir, &gui.dir.join("game.log"));
             assert!(said.contains(&format!("MODS: loaded {PROBE}")), "{said}");
-            let guns = said.lines().find(|l| l.starts_with("EQUIPMENT: guns"));
+            let guns = said.lines().find(|l| l.starts_with("EQUIPMENT: guns "));
             assert!(guns.is_some_and(|l| l.contains("e2e_probe_gun")), "{said}");
 
             gui.tick("E2E Probe");
