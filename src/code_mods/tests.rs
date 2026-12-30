@@ -111,6 +111,13 @@ impl Window {
             .collect()
     }
 
+    /// Whether these words are drawn, once a new window has been measured.
+    fn shows(&mut self, words: &str) -> bool {
+        self.frame(Vec::new());
+        self.frame(Vec::new());
+        self.frame(Vec::new()).iter().any(|(t, _)| t == words)
+    }
+
     fn click(&mut self, label: &str) {
         // A new window is measured on one frame and drawn from the next.
         self.frame(Vec::new());
@@ -237,22 +244,91 @@ fn an_installed_version_is_refused_without_a_question() {
     assert_eq!(window.errors().len(), 1);
 }
 
-#[test]
-fn a_mod_that_replaces_part_of_the_game_is_refused_by_name() {
-    let mut window = Window::new();
+/// Drops a zip with this `override.cfg`, whose script is in `folder`.
+fn drop_cfg(window: &mut Window, name: &str, folder: &str, cfg: &str) {
     let package = zip(
-        &window.tmp.path().join("Loader.zip"),
+        &window.tmp.path().join(format!("{name}.zip")),
         &[
-            ("override.cfg", "[autoload]\nMods=\"res://x/x.gd\"\n"),
-            ("x/x.gd", "extends Node"),
+            ("override.cfg", cfg),
+            (&format!("{folder}/x.gd"), "extends Node"),
         ],
     );
     window.app.add_dropped(&package);
-    assert!(window.app.code.ask.is_none());
-    assert_eq!(
-        window.errors(),
-        [text::refused_replaces_game("Loader.zip", "Mods")]
-    );
+}
+
+fn sets(name: &str, folder: &str) -> String {
+    format!("[autoload]\n{name}=\"*res://{folder}/x.gd\"\n")
+}
+
+#[test]
+fn a_mod_that_replaces_the_mod_loader_is_asked_about_with_a_warning() {
+    let mut window = Window::new();
+    drop_cfg(&mut window, "Loader", "x", &sets("Mods", "x"));
+    assert_eq!(window.errors(), Vec::<&str>::new());
+    assert!(window.app.code.ask.is_some());
+    assert!(window.shows(text::code_replaces_loader()));
+    window.accept();
+    assert_eq!(window.app.code.rows.len(), 1);
+}
+
+#[test]
+fn the_warning_names_every_part_a_mod_replaces_and_only_then_is_there() {
+    let cases = [
+        ("[autoload]\nCrash=\"*res://x/x.gd\"\n", "Crash"),
+        ("[autoload]\nterrain=\"*res://x/x.gd\"\n", "Terrain"),
+        ("[autoload]\nGAME=null\n", "Game"),
+        ("[autoload_prepend]\nnet.windows=\"*res://x/x.gd\"\n", "Net"),
+        ("[autoload]\nPilots=\"*res://x/x.gd\"\n", "Pilots"),
+        ("[autoload]\nXinba=\"*res://x/x.gd\"\n", "Xinba"),
+        (
+            "[autoload]\nxinba=null\nMods=\"*res://x/x.gd\"\ncrash=null\nmods.windows=null\n",
+            "Mods, Crash, Xinba",
+        ),
+    ];
+    for (cfg, parts) in cases {
+        let mut window = Window::new();
+        drop_cfg(&mut window, "Part", "x", cfg);
+        assert!(window.shows(&text::code_replaces_parts(parts)), "{parts}");
+        assert!(!window.shows(text::code_replaces_loader()), "{parts}");
+        window.accept();
+        assert_eq!(window.errors(), Vec::<&str>::new());
+        assert_eq!(window.app.code.rows.len(), 1);
+    }
+
+    let mut window = Window::new();
+    let package = tree(window.tmp.path(), "1.0");
+    window.app.add_dropped(&package);
+    assert!(!window.shows(&text::code_replaces_parts("Tree")));
+    assert!(!window.shows(text::code_replaces_loader()));
+}
+
+#[test]
+fn two_mods_that_replace_the_loader_clash_and_the_one_turned_on_last_wins() {
+    let mut window = Window::new();
+    drop_cfg(&mut window, "One", "one", &sets("Mods", "one"));
+    window.accept();
+    drop_cfg(&mut window, "Two", "two", &sets("mods", "two"));
+    assert!(window.app.code.ask.as_ref().unwrap().update.is_none());
+    window.accept();
+    let ids: Vec<String> = window.app.code.rows.iter().map(|r| r.id.clone()).collect();
+    let id = |name: &str| {
+        let row = window.app.code.rows.iter().find(|r| r.name == name);
+        row.unwrap().id.clone()
+    };
+    let (one, two) = (id("One"), id("Two"));
+    assert_eq!(ids.len(), 2);
+
+    for (first, last, wins, loses) in [(&one, &two, "two", "one"), (&two, &one, "one", "two")] {
+        window.app.toggle_code_mod(&one, false);
+        window.app.toggle_code_mod(&two, false);
+        window.app.toggle_code_mod(first, true);
+        window.app.toggle_code_mod(last, true);
+        assert!(window.app.code.rows.iter().all(|r| r.clashes));
+        window.app.session.lock().unwrap().sync_scripts().unwrap();
+        let cfg = fs::read_to_string(window.tmp.path().join("game/override.cfg")).unwrap();
+        assert!(cfg.contains(&format!("res://{wins}/x.gd")), "{cfg}");
+        assert!(!cfg.contains(&format!("res://{loses}/x.gd")), "{cfg}");
+    }
 }
 
 #[test]
@@ -308,4 +384,25 @@ fn ticking_an_imported_mod_asks_for_the_disclaimer_first() {
     w.click(text::code_accept());
     assert!(w.app.code.rows[0].on, "{:?}", w.errors());
     assert!(w.app.session.enabled().contains("jet"));
+}
+
+#[test]
+fn an_imported_mod_that_replaces_the_loader_says_so_beside_the_disclaimer() {
+    let mut w = Window::new();
+    drop_cfg(&mut w, "Loader_v1.0", "x", &sets("Mods", "x"));
+    w.accept();
+    let id = w.id();
+    // As an import leaves it.
+    let file = w
+        .tmp
+        .path()
+        .join(format!("script_mods/{id}/1.0/package.json"));
+    let mut record: serde_json::Value = serde_json::from_slice(&fs::read(&file).unwrap()).unwrap();
+    record["unaccepted"] = true.into();
+    write(&file, record.to_string().as_bytes());
+    w.app.refresh();
+
+    w.app.toggle_code_mod(&id, true);
+    assert!(w.app.code.accept.is_some());
+    assert!(w.shows(text::code_replaces_loader()));
 }

@@ -4,7 +4,7 @@ use eframe::egui::{
     self, Align, FontId, Layout, Popup, Rect, RectAlign, RichText, Sense, Shape, Stroke, pos2,
     text::LayoutJob, vec2,
 };
-use ndiv_mod_manager::script_mod::live::Clashing;
+use ndiv_mod_manager::script_mod::{self, live::Clashing};
 use ndiv_mod_manager::text;
 
 use super::export::{modal_frame, progress};
@@ -220,6 +220,17 @@ fn disclaimer(ui: &mut egui::Ui, ticked: &mut bool) {
         });
 }
 
+/// Says which parts of the game a mod stands in for, if any.
+fn replaces_warning(ui: &mut egui::Ui, parts: &[&str]) {
+    let words = match parts {
+        [] => return,
+        ["Mods"] => text::code_replaces_loader().to_owned(),
+        _ => text::code_replaces_parts(&parts.join(", ")),
+    };
+    let words = RichText::new(words).color(Palette::of(ui).warn).strong();
+    ui.add(egui::Label::new(words).wrap());
+}
+
 /// The two versions of an update, the new one set apart.
 fn version_boxes(ui: &mut egui::Ui, from: &str, to: &str) {
     let pal = Palette::of(ui);
@@ -338,6 +349,7 @@ pub fn dialogs(app: &mut App, root: &egui::Ui, actions: &mut Vec<Action>) {
                     text::code_changed_title(&asked.name)
                 },
             );
+            replaces_warning(ui, &asked.replaces);
             disclaimer(ui, &mut asked.ticked);
             buttons(
                 ui,
@@ -402,6 +414,9 @@ fn add_dialog(ui: &mut egui::Ui, ask: &mut Ask, actions: &mut Vec<Action>) {
         let words = RichText::new(text::code_found_in(file)).color(pal.warn);
         ui.add(egui::Label::new(words).wrap());
     }
+    let top = ui.cursor().top();
+    replaces_warning(ui, &script_mod::replaced_parts(&contents.settings));
+    let warning = ui.cursor().top() - top;
 
     let mut rows = Vec::new();
     let runs: Vec<String> = contents
@@ -444,7 +459,8 @@ fn add_dialog(ui: &mut egui::Ui, ask: &mut Ask, actions: &mut Vec<Action>) {
             rows.push((label, list.join(", ")));
         }
     }
-    let room = (ui.ctx().content_rect().height() - 420.0).max(120.0);
+    // The warning takes its room from the list, so the buttons stay where they are.
+    let room = (ui.ctx().content_rect().height() - 420.0).max(120.0) - warning;
     egui::ScrollArea::vertical()
         .max_height(room)
         .show(ui, |ui| {

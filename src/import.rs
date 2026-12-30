@@ -1631,6 +1631,33 @@ mod tests {
     }
 
     #[test]
+    fn an_import_that_holds_a_mod_which_replaces_the_loader_is_taken_in() {
+        let (from, to) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+        let mut source = manager(from.path());
+        let package = from.path().join("dropped/Loader v1.0");
+        put(
+            &package.join("override.cfg"),
+            "[autoload]\nMods=\"*res://L/L.gd\"\n",
+        );
+        put(&package.join("L/L.gd"), "x");
+        let library = source.script_library();
+        let staged = script_mod::inspect(&package).ok().unwrap();
+        let staged = staged.stage(&library, plenty, |_, _| true);
+        let staged = staged.ok().unwrap().unwrap();
+        let mut locked = source.lock().unwrap();
+        locked
+            .add_script_mod(&staged, None, "2026-12-29")
+            .ok()
+            .unwrap();
+        drop(locked);
+        let zip = from.path().join("out.zip");
+        export_of(&source, &zip);
+
+        let mut session = manager(to.path());
+        assert_eq!(import(&mut session, &zip, Target::Merge).script_mods, 1);
+    }
+
+    #[test]
     fn an_imported_version_does_not_take_over_from_the_one_in_use() {
         let (from, to) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
         let mut source = manager(from.path());
@@ -1666,7 +1693,6 @@ mod tests {
         };
         let zip = t.path().join("bad.zip");
         for body in [
-            record("autoload/Mods", "A/A.gd"),
             record("rendering/driver/threads/thread_model", "A/A.gd"),
             record("autoload/A\nB", "A/A.gd"),
             record("autoload/A", "evil.exe"),

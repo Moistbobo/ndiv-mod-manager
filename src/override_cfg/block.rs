@@ -15,7 +15,8 @@ const BEGIN_JOINED: &[u8] = b";ndivmm-begin-joined";
 const END: &[u8] = b";ndivmm-end";
 
 /// The autoloads of game 0.8.0 itself. Setting one replaces a part of the game.
-const GAME_AUTOLOADS: [&str; 7] = ["Mods", "Crash", "Terrain", "Game", "Net", "Pilots", "Xinba"];
+pub const GAME_AUTOLOADS: [&str; 7] =
+    ["Mods", "Crash", "Terrain", "Game", "Net", "Pilots", "Xinba"];
 
 /// Whether an autoload of this name stands in for a part of the game.
 pub fn replaces_game(name: &str) -> bool {
@@ -54,8 +55,6 @@ pub enum Refusal {
     NotPlain { line: usize },
     /// It makes the game load a second settings file.
     SecondFile,
-    /// It sets one of the game's own autoloads.
-    GameAutoload { name: String },
 }
 
 /// Several mods set `path` to different values. `mods` are their places in the list given to
@@ -76,14 +75,7 @@ pub struct Written {
 
 /// Reads the `override.cfg` that came with a mod.
 pub fn read_mod(bytes: &[u8]) -> Result<ModSettings, Refusal> {
-    let scan = followed(bytes)?;
-    for name in &scan.names {
-        if replaces_game(name.name) {
-            return Err(Refusal::GameAutoload {
-                name: name.name.to_owned(),
-            });
-        }
-    }
+    followed(bytes)?;
     let mut read = ModSettings::default();
     for (_, setting) in settings(bytes) {
         if is_unusable(&setting.path) {
@@ -102,13 +94,22 @@ pub fn combine(mods: &[&[Setting]]) -> (Vec<Setting>, Vec<Clash>) {
     let mut combined: Vec<Setting> = Vec::new();
     let mut clashes = Vec::new();
     for setting in mods.iter().copied().flatten() {
-        set(&mut combined, setting.clone());
+        let known = combined
+            .iter_mut()
+            .find(|s| same_path(&s.path, &setting.path));
+        match known {
+            Some(known) => *known = setting.clone(),
+            None => combined.push(setting.clone()),
+        }
     }
     for Setting { path, .. } in &combined {
         let values: Vec<(usize, &str)> = mods
             .iter()
             .enumerate()
-            .filter_map(|(at, settings)| Some((at, value_of(settings, path)?)))
+            .filter_map(|(at, settings)| {
+                let found = settings.iter().find(|s| same_path(&s.path, path));
+                Some((at, found?.value.as_str()))
+            })
             .collect();
         if values.iter().any(|(_, v)| !same_value(v, values[0].1)) {
             clashes.push(Clash {
@@ -299,6 +300,16 @@ fn split(path: &str) -> (&str, &str) {
     path.rsplit_once('/').unwrap_or(("", path))
 }
 
+/// Whether two mods' paths set one thing. The game's own autoloads go by their name in any case.
+fn same_path(a: &str, b: &str) -> bool {
+    a == b
+        || a.eq_ignore_ascii_case(b)
+            && a.split_once('/').is_some_and(|(section, key)| {
+                let name = key.split('.').next().unwrap_or(key);
+                matches!(section, "autoload" | "autoload_prepend") && replaces_game(name)
+            })
+}
+
 fn value_of<'a>(settings: &'a [Setting], path: &str) -> Option<&'a str> {
     let found = settings.iter().find(|s| s.path == path);
     found.map(|s| s.value.as_str())
@@ -365,7 +376,7 @@ mod tests {
     }
 
     #[test]
-    fn a_mod_that_is_unclear_or_replaces_part_of_the_game_is_refused() {
+    fn a_mod_that_is_unclear_is_refused_but_not_one_that_replaces_part_of_the_game() {
         let refusal = |text: &str| read_mod(text.as_bytes()).unwrap_err();
         assert_eq!(
             refusal("[input]\nfire={\n\"deadzone\": 0.5\n}\n"),
@@ -381,10 +392,7 @@ mod tests {
             "autoload_prepend/mods=\"*res://x/mods.gd\"\n",
             "[autoload]\nMods=null\n",
         ] {
-            let Refusal::GameAutoload { name } = refusal(text) else {
-                panic!("{text}");
-            };
-            assert!(name.eq_ignore_ascii_case("mods"));
+            assert_eq!(read(text).len(), 1, "{text}");
         }
     }
 
