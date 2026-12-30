@@ -1320,9 +1320,6 @@ impl App {
         match running.finish() {
             Ok(Some(report)) => {
                 self.export = Some(ui::ExportJob::Done(report));
-                if !self.code.rows.is_empty() {
-                    self.note(text::code_export_left_out().into());
-                }
             }
             Ok(None) => self.note(text::export_cancelled().into()),
             Err(e) => self.fail(e),

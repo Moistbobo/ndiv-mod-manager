@@ -132,6 +132,7 @@ pub(super) fn modal_frame(ui: &egui::Ui) -> egui::Frame {
 
 fn section_label(section: Section) -> &'static str {
     match section {
+        Section::ScriptMods => text::export_code_mods(),
         Section::Mods => text::export_mods(),
         Section::Pilots => text::export_pilots(),
         Section::UserFiles => text::export_user_files(),
