@@ -626,6 +626,47 @@ fn a_mod_new_in_the_version_taken_up_is_ticked_wherever_the_script_mod_is_on() {
 }
 
 #[test]
+fn deleting_the_version_in_use_takes_up_the_mods_of_the_one_left() {
+    let mut s = Sandbox::new();
+    let add = |s: &mut Sandbox, n: &str, of: Option<&str>| {
+        let dir = s.tmp.path().join(format!("dropped/A v{n}.0"));
+        put(&dir.join(OVERRIDE_FILE), settings("A", "A"));
+        put(&dir.join("A/A.gd"), n);
+        let json = format!(r#"{{"id":"gun","name":"Gun","version":"{n}.0"}}"#);
+        put(&dir.join("mods/gun/mod.json"), json);
+        s.add_folder(&dir, of)
+    };
+    let gun = |s: &Session| {
+        let mods = s.scan().unwrap().mods;
+        let gun = mods.iter().find(|m| m.manifest.id == "gun").unwrap();
+        gun.manifest.version.clone()
+    };
+    let delete = |s: &mut Sandbox, id: &str, release: &str| {
+        let mut locked = s.session.lock().unwrap();
+        locked.delete_script_mod(id, Some(release)).unwrap();
+    };
+    let id = add(&mut s, "1", None);
+    add(&mut s, "2", Some(&id));
+    add(&mut s, "3", Some(&id));
+
+    // Deleting a version not in use leaves the player's choice of the ordinary mod alone.
+    s.session
+        .config
+        .mod_versions
+        .insert("gun".into(), "1.0".into());
+    s.session.lock().unwrap().save_config().unwrap();
+    delete(&mut s, &id, "2.0");
+    assert_eq!(gun(&s.session), "1.0");
+
+    let mut locked = s.session.lock().unwrap();
+    assert!(locked.use_script_version(&id, "3.0").unwrap());
+    drop(locked);
+    delete(&mut s, &id, "3.0");
+    assert_eq!(gun(&s.session), "1.0");
+    assert_eq!(gun(&Sandbox::open(s.tmp.path())), "1.0");
+}
+
+#[test]
 fn stopping_anywhere_leaves_a_state_the_next_sync_finishes() {
     let mut s = Sandbox::new();
     put(&s.game(OVERRIDE_FILE), PLAYERS);

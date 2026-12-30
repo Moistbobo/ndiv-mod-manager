@@ -733,6 +733,16 @@ impl Locked<'_> {
         };
         let release = version.record.release.clone();
         self.config.script_versions.insert(m.id.clone(), release);
+        self.choose_bundled_versions(version)?;
+        if let Some(before) = before {
+            self.tick_new_bundled(&m.id, before, version)?;
+            self.save_profiles()?;
+        }
+        self.save_choices()
+    }
+
+    /// Puts in use the versions of the ordinary mods that came with `version`.
+    fn choose_bundled_versions(&mut self, version: &script_mod::Version) -> Result<()> {
         let scan = self.store.scan()?;
         for (id, wanted) in &version.record.bundled {
             let installed = scan.versions.get(id).into_iter().flatten();
@@ -742,11 +752,7 @@ impl Locked<'_> {
                 self.config.mod_versions.insert(id.clone(), version);
             }
         }
-        if let Some(before) = before {
-            self.tick_new_bundled(&m.id, before, version)?;
-            self.save_profiles()?;
-        }
-        self.save_choices()
+        Ok(())
     }
 
     /// Ticks the ordinary mods that `to` brings and `from` did not, wherever the script mod is on.
@@ -835,7 +841,11 @@ impl Locked<'_> {
             }
         } else {
             let to = left.in_use(&self.config.script_versions).clone();
-            self.tick_new_bundled(id, known.in_use(&before.0.script_versions), &to)?;
+            let from = known.in_use(&before.0.script_versions);
+            if from.record.release != to.record.release {
+                self.choose_bundled_versions(&to)?;
+                self.tick_new_bundled(id, from, &to)?;
+            }
             self.config
                 .script_versions
                 .insert(id.to_owned(), to.record.release.clone());
