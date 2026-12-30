@@ -14,8 +14,8 @@ const BEGIN: &[u8] = b";ndivmm-begin";
 const BEGIN_JOINED: &[u8] = b";ndivmm-begin-joined";
 const END: &[u8] = b";ndivmm-end";
 
-/// The autoloads of game 0.7.13 itself. Setting one replaces a part of the game.
-const GAME_AUTOLOADS: [&str; 6] = ["Mods", "Crash", "Terrain", "Game", "Net", "Pilots"];
+/// The autoloads of game 0.8.0 itself. Setting one replaces a part of the game.
+const GAME_AUTOLOADS: [&str; 7] = ["Mods", "Crash", "Terrain", "Game", "Net", "Pilots", "Xinba"];
 
 /// Whether an autoload of this name stands in for a part of the game.
 pub fn replaces_game(name: &str) -> bool {
