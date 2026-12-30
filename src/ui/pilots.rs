@@ -9,7 +9,7 @@ use ndiv_mod_manager::text;
 use super::folders;
 use super::rows::Folder as FolderRow;
 use super::theme::Palette;
-use super::widgets::{caps_label, paint_badge, paint_check};
+use super::widgets::{caps_label, cell, paint_badge, paint_check};
 use super::{
     Action, INDENT, MenuChoice, column_titles, help_lines, keyed_row, paint_added, paint_selected,
     row_menu, selection_bar, shown_switch, tick_box,
@@ -207,18 +207,17 @@ pub fn page(app: &mut App, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
                 let y = rect.center().y;
                 let text = if on { pal.text } else { pal.dim };
                 paint_check(ui, egui::pos2(cols.check, y), on);
-                let p = ui.painter();
-                p.with_clip_rect(egui::Rect::from_x_y_ranges(
-                    rect.left()..=cols.name_end - 8.0,
-                    rect.y_range(),
-                ))
-                .text(
-                    egui::pos2(cols.name + depth, y),
+                let name_x = cols.name + depth;
+                let (_, name_cut) = cell(
+                    ui,
+                    egui::pos2(name_x, y),
                     Align2::LEFT_CENTER,
                     &pilot.name,
                     FontId::proportional(13.5),
                     text,
+                    cols.name_end - 8.0 - name_x,
                 );
+                let p = ui.painter();
                 p.text(
                     egui::pos2(cols.format_right, y),
                     Align2::RIGHT_CENTER,
@@ -255,6 +254,11 @@ pub fn page(app: &mut App, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
                         .click(key, &keys, held.shift, held.command);
                     actions.push(Action::SelectPilot(key.clone()));
                 }
+                let resp = if name_cut {
+                    resp.on_hover_text(&pilot.name)
+                } else {
+                    resp
+                };
                 let resp = resp | tick;
                 if resp.secondary_clicked() && app.pilot_selection.context(key) {
                     actions.push(Action::SelectPilot(key.clone()));

@@ -3,7 +3,7 @@
 use std::sync::Arc;
 
 use eframe::egui::{
-    self, Color32, FontId, Galley, Rect, Response, RichText, Sense, Stroke, WidgetInfo,
+    self, Align2, Color32, FontId, Galley, Rect, Response, RichText, Sense, Stroke, WidgetInfo,
     accesskit::Role,
     text::{LayoutJob, TextWrapping},
     vec2,
@@ -20,6 +20,25 @@ fn galley(ui: &egui::Ui, text: &str, font: FontId, color: Color32) -> Arc<Galley
 pub fn truncated(ui: &egui::Ui, mut job: LayoutJob, width: f32) -> Arc<Galley> {
     job.wrap = TextWrapping::truncate_at_width(width.max(0.0));
     ui.painter().layout_job(job)
+}
+
+/// `text` on one line, held at `at` by `anchor` and ending in an ellipsis if it is wider than
+/// `width`. Returns where it was painted and whether it was cut.
+pub fn cell(
+    ui: &egui::Ui,
+    at: egui::Pos2,
+    anchor: Align2,
+    text: &str,
+    font: FontId,
+    color: Color32,
+    width: f32,
+) -> (Rect, bool) {
+    let job = LayoutJob::simple_singleline(text.to_owned(), font, color);
+    let g = truncated(ui, job, width);
+    let drawn = anchor.anchor_size(at, g.size());
+    let cut = g.elided;
+    ui.painter().galley(drawn.min, g, color);
+    (drawn, cut)
 }
 
 /// Shows on hover what `truncated` had to cut.
@@ -67,8 +86,8 @@ pub fn header_with_room(ui: &mut egui::Ui, title: &str, right: &str, room: f32) 
 
 fn header(ui: &mut egui::Ui, title: &str, right: &str, room: f32, rows: usize) -> Rect {
     let pal = Palette::of(ui);
-    // A long version must not take the title's place.
-    let most = ui.available_width() * 0.35;
+    // Beside a title of one line, a long version must not take the title's place.
+    let most = ui.available_width() * if rows == 1 { 0.25 } else { 0.5 };
     let mut job = LayoutJob::simple_singleline(right.to_owned(), FontId::monospace(11.0), pal.dim);
     job.wrap = TextWrapping::truncate_at_width(most);
     let right_g = ui.painter().layout_job(job);

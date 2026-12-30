@@ -36,20 +36,21 @@ pub fn row(
     let count = text::folder_on(folder.on, folder.total);
     let room = badge_width(ui, &count) + 6.0;
     let name_end = cols.name_end - 8.0 - room;
-    let name = ui
-        .painter()
-        .with_clip_rect(egui::Rect::from_x_y_ranges(
-            rect.left()..=name_end,
-            rect.y_range(),
-        ))
-        .text(
-            egui::pos2(cols.name + INDENT, y),
-            Align2::LEFT_CENTER,
-            folder.name,
-            FontId::proportional(13.5),
-            pal.text,
-        );
-    let right = name.right().min(name_end) + room;
+    let (name, cut) = widgets::cell(
+        ui,
+        egui::pos2(cols.name + INDENT, y),
+        Align2::LEFT_CENTER,
+        folder.name,
+        FontId::proportional(13.5),
+        pal.text,
+        name_end - cols.name - INDENT,
+    );
+    let resp = if cut {
+        resp.on_hover_text(folder.name)
+    } else {
+        resp
+    };
+    let right = name.right() + room;
     paint_badge(ui, egui::pos2(right, y), &count, pal.dim);
 
     let tick = tick_box(ui, rect, cols.name, &key);

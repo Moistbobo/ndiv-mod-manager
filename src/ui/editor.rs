@@ -896,13 +896,18 @@ pub fn list(app: &mut App, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
                         let at = egui::pos2(edge, rect.center().y);
                         edge -= paint_badge(ui, at, badge, color) + 4.0;
                     }
-                    ui.painter().with_clip_rect(rect.with_max_x(edge)).text(
-                        rect.left_center() + vec2(18.0, 0.0),
+                    let left = rect.left_center() + vec2(18.0, 0.0);
+                    let name = item_name(app, item);
+                    let (_, cut) = widgets::cell(
+                        ui,
+                        left,
                         Align2::LEFT_CENTER,
-                        item_name(app, item),
+                        name,
                         FontId::proportional(13.0),
                         pal.text,
+                        edge - left.x,
                     );
+                    let resp = if cut { resp.on_hover_text(name) } else { resp };
                     if resp.clicked() {
                         actions.push(Action::SelectItem(item.clone()));
                     }

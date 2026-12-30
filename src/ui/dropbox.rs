@@ -9,7 +9,7 @@ use ndiv_mod_manager::game::{self, MusicPlace};
 use ndiv_mod_manager::text;
 
 use super::theme::Palette;
-use super::widgets::{caps_label, paint_badge, paint_check, section_header};
+use super::widgets::{caps_label, cell, paint_badge, paint_check, section_header};
 use super::{
     Action, MenuChoice, Selection, Shown, column_titles, help_lines, keyed_row, paint_added,
     paint_selected, place_name, row_menu, selection_bar, shown_switch, tick_box,
@@ -280,19 +280,16 @@ fn panel(ui: &mut egui::Ui, actions: &mut Vec<Action>, running: bool, p: &mut Pa
                 let y = rect.center().y;
                 let color = if on { pal.text } else { pal.dim };
                 paint_check(ui, egui::pos2(cols.check, y), on);
+                let (_, name_cut) = cell(
+                    ui,
+                    egui::pos2(cols.name, y),
+                    Align2::LEFT_CENTER,
+                    &file.name,
+                    FontId::proportional(13.0),
+                    color,
+                    cols.name_end - cols.name,
+                );
                 let painter = ui.painter();
-                painter
-                    .with_clip_rect(egui::Rect::from_x_y_ranges(
-                        rect.left()..=cols.name_end,
-                        rect.y_range(),
-                    ))
-                    .text(
-                        egui::pos2(cols.name, y),
-                        Align2::LEFT_CENTER,
-                        &file.name,
-                        FontId::proportional(13.0),
-                        color,
-                    );
                 painter.text(
                     egui::pos2(cols.detail_right, y),
                     Align2::RIGHT_CENTER,
@@ -325,6 +322,11 @@ fn panel(ui: &mut egui::Ui, actions: &mut Vec<Action>, running: bool, p: &mut Pa
                     let held = ui.input(|i| i.modifiers);
                     p.selection.click(key, &keys, held.shift, held.command);
                 }
+                let resp = if name_cut {
+                    resp.on_hover_text(&file.name)
+                } else {
+                    resp
+                };
                 let resp = resp | tick;
                 if resp.secondary_clicked() {
                     p.selection.context(key);

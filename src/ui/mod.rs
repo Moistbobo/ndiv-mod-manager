@@ -67,8 +67,8 @@ pub use selection::Selection;
 pub use sheet_queue::SheetQueue;
 use theme::Palette;
 use widgets::{
-    badge_width, caps_label, cross_button, paint_badge, paint_check, paint_fold, paint_partial,
-    section_header, status_dot, truncated,
+    badge_width, caps_label, cell, cross_button, paint_badge, paint_check, paint_fold,
+    paint_partial, section_header, status_dot, truncated,
 };
 
 pub use ndiv_mod_manager::render::SheetKey;
@@ -1783,16 +1783,14 @@ fn mod_list(app: &mut App, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
                         pal.faint,
                     );
                 }
-                p.with_clip_rect(egui::Rect::from_x_y_ranges(
-                    cols.author..=cols.author_end,
-                    rect.y_range(),
-                ))
-                .text(
+                let (_, author_cut) = cell(
+                    ui,
                     egui::pos2(cols.author, y),
                     Align2::LEFT_CENTER,
                     &mf.author,
                     FontId::proportional(12.0),
                     sub,
+                    cols.author_end - cols.author,
                 );
                 paint_added(
                     ui,
@@ -1824,16 +1822,14 @@ fn mod_list(app: &mut App, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
                 );
                 let several = app.versions.get(&mf.id);
                 if several.is_none() {
-                    p.with_clip_rect(egui::Rect::from_x_y_ranges(
-                        cols.name_end..=cols.game - 8.0,
-                        rect.y_range(),
-                    ))
-                    .text(
+                    cell(
+                        ui,
                         egui::pos2(cols.version_right, y),
                         Align2::RIGHT_CENTER,
                         &mf.version,
                         FontId::monospace(12.0),
                         text,
+                        cols.version_right - cols.name_end,
                     );
                 }
                 let name_x = depth
@@ -1847,20 +1843,17 @@ fn mod_list(app: &mut App, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
                     .as_ref()
                     .map_or(0.0, |packs| badge_width(ui, packs) + 6.0);
                 let name_end = cols.name_end - 8.0 - packs_room;
-                let name = p
-                    .with_clip_rect(egui::Rect::from_x_y_ranges(
-                        rect.left()..=name_end,
-                        rect.y_range(),
-                    ))
-                    .text(
-                        egui::pos2(name_x, y),
-                        Align2::LEFT_CENTER,
-                        &mf.name,
-                        FontId::proportional(13.5),
-                        text,
-                    );
+                let (name, name_cut) = cell(
+                    ui,
+                    egui::pos2(name_x, y),
+                    Align2::LEFT_CENTER,
+                    &mf.name,
+                    FontId::proportional(13.5),
+                    text,
+                    name_end - name_x,
+                );
                 if let Some(packs) = &packs {
-                    let right = name.right().min(name_end) + packs_room;
+                    let right = name.right() + packs_room;
                     paint_badge(ui, egui::pos2(right, y), packs, sub);
                 }
                 let badge_at = egui::pos2(cols.badge_right, y);
@@ -1882,6 +1875,11 @@ fn mod_list(app: &mut App, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
                     &mf.version,
                     game_text,
                 );
+                for (cut, full) in [(author_cut, &mf.author), (name_cut, &mf.name)] {
+                    if cut {
+                        hover.insert_str(0, &format!("{full}\n"));
+                    }
+                }
                 if !mf.requires.is_empty() {
                     hover.push('\n');
                     hover.push_str(&text::mod_needs(&mod_names(
@@ -2616,9 +2614,7 @@ mod tests {
             assert_eq!(open.tick_x(name), open.tick_x("Lone"), "{name}");
         }
         assert_eq!(open.at("7.a").right(), open.at("7.lone").right());
-        let (long, clip) = open.find(LONG).unwrap();
-        assert!(long.right() > clip.right(), "the name is cut off");
-        assert!(clip.right() < open.at("7.b").left());
+        assert!(open.at(LONG).right() < open.at("7.b").left());
         // Numbers count the top-level rows only.
         assert!(open.has("01") && open.has("02") && !open.has("03"));
     }
@@ -2631,7 +2627,7 @@ mod tests {
         pack.unwrap().manifest.name = LONG.into();
         let painted = screen.frame(Vec::new());
         let count = painted.at(&text::packs_on(0, 2));
-        assert!(painted.find(LONG).unwrap().1.right() < count.left());
+        assert!(painted.at(LONG).right() < count.left());
         assert!(count.right() < painted.at("7.pack").left());
     }
 

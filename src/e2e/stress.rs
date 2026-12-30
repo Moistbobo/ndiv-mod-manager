@@ -11,13 +11,14 @@ const SMALLEST: egui::Vec2 = vec2(1060.0, 520.0);
 
 const LONG: &str = "Very Long Name That Goes On And On And Never Seems To Stop At All Anywhere";
 
+const VERSION: &str = "12.345.6789-beta.final";
+const AUTHOR: &str = "An Author With A Name Far Too Long For One Column";
+
 /// Long names, versions and authors in every list.
 fn crowd(gui: &mut Gui) {
     write(
         &gui.dir.join("store/long/mod.json"),
-        format!(
-            r#"{{"id":"long","name":"{LONG}","version":"12.345.6789-beta.final","author":"An Author With A Name Far Too Long For One Column"}}"#
-        ),
+        format!(r#"{{"id":"long","name":"{LONG}","version":"{VERSION}","author":"{AUTHOR}"}}"#),
     );
     write(
         &gui.dir.join("store/long/data/equipment/guns/long.json"),
@@ -91,6 +92,55 @@ fn nothing_covers_anything_at_the_smallest_size_in_any_language() {
             let label = gui.at("MUSIC").right();
             let hint = gui.all(text::hint_name())[1].left();
             assert!(hint - label >= 8.0, "{label} {hint}\n{}", gui.screen());
+        },
+    );
+}
+
+#[test]
+fn what_does_not_fit_ends_in_an_ellipsis_and_shows_in_full_on_hover() {
+    journey(
+        module_path!(),
+        "what_does_not_fit_ends_in_an_ellipsis_and_shows_in_full_on_hover",
+        |gui| {
+            crowd(gui);
+            gui.size = SMALLEST;
+            gui.settle();
+            for text in [LONG, VERSION, AUTHOR] {
+                assert!(gui.cut(text), "{text}\n{}", gui.screen());
+            }
+            // Cut at its end, so it still starts in its own column.
+            let version = gui.at(VERSION);
+            assert!(version.left() >= gui.at(LONG).right(), "{}", gui.screen());
+            assert!(gui.at(AUTHOR).right() <= gui.at(text::col_added()).left());
+            let row = gui.at(LONG).center();
+            gui.send(egui::Event::PointerMoved(row));
+            assert!(
+                gui.sees_part(&format!("{LONG}\n{AUTHOR}\n")),
+                "{}",
+                gui.screen()
+            );
+
+            for tab in [Tab::Pilots, Tab::UserFiles, Tab::Editor] {
+                gui.app.tab = tab;
+                gui.send(egui::Event::PointerGone);
+                let name = if tab == Tab::Editor {
+                    format!("{LONG} RIFLE")
+                } else {
+                    LONG.to_owned()
+                };
+                let file = if tab == Tab::UserFiles {
+                    format!("{LONG}.wav")
+                } else {
+                    name
+                };
+                assert!(gui.cut(&file), "{tab:?} {file}\n{}", gui.screen());
+                gui.send(egui::Event::PointerMoved(gui.at(&file).center()));
+                assert_eq!(gui.all(&file).len(), 2, "{tab:?}\n{}", gui.screen());
+                gui.shot(&format!("hover_{tab:?}"));
+            }
+            // The long version leaves the mod's name enough to be told apart.
+            let header = gui.at(&LONG.to_uppercase());
+            assert!(header.width() >= 90.0, "{header:?}");
         },
     );
 }
