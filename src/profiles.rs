@@ -139,6 +139,17 @@ impl Profiles {
         self.scripts.retain(|_, scripts| !scripts.is_empty());
     }
 
+    /// Ticks these mods in every profile that has the script mod on.
+    pub(crate) fn tick_where_script_on(&mut self, script: &str, ids: &BTreeSet<String>) {
+        for (profile, scripts) in &self.scripts {
+            if let Some(ticked) = self.profiles.get_mut(profile)
+                && scripts.iter().any(|s| s == script)
+            {
+                ticked.extend(ids.iter().cloned());
+            }
+        }
+    }
+
     /// Turns off a script mod that no longer exists, in every profile.
     pub fn forget_script(&mut self, id: &str) {
         for scripts in self.scripts.values_mut() {
