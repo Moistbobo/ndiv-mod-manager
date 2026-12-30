@@ -8,6 +8,7 @@ use clap::{Parser, Subcommand};
 use ndiv_mod_manager::agent::Access;
 use ndiv_mod_manager::config::AppPaths;
 use ndiv_mod_manager::script_mod::live::{self, Clashing};
+use ndiv_mod_manager::script_mod::replaced_parts;
 use ndiv_mod_manager::session::{Locked, Restore, Session};
 use ndiv_mod_manager::text::{self, Lang};
 use ndiv_mod_manager::{game, logger, override_cfg};
@@ -167,7 +168,8 @@ fn script_mods(session: &Session, warnings: &mut Vec<String>) -> Result<(Value, 
     let (active, gone) = session.active_scripts(&found.mods);
     let place = |id: &str| active.iter().position(|a| a.id == id).map(|at| at + 1);
     let mods = found.mods.iter().map(|m| {
-        let used = &m.in_use(&session.config.script_versions).record;
+        let version = m.in_use(&session.config.script_versions);
+        let used = &version.record;
         let versions = m.versions.iter().map(|v| &v.record.release);
         json!({
             "id": m.id,
@@ -177,6 +179,10 @@ fn script_mods(session: &Session, warnings: &mut Vec<String>) -> Result<(Value, 
             "on": place(&m.id).is_some(),
             // Of those that are on, the last wins a clash.
             "order": place(&m.id),
+            // Only the window accepts a mod or its changes.
+            "changed": version.changed(),
+            "unaccepted": used.unaccepted,
+            "replaces": replaced_parts(&used.settings),
         })
     });
     let mods: Vec<Value> = mods.collect();

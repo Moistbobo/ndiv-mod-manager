@@ -4,7 +4,7 @@ use clap::Subcommand;
 use ndiv_mod_manager::package::{self, Package};
 use ndiv_mod_manager::session::{AddedMod, AddedMods, Locked, Session};
 use ndiv_mod_manager::store::{self, Scan, StoreMod};
-use ndiv_mod_manager::{game, replacement, text};
+use ndiv_mod_manager::{game, replacement, script_mod, text};
 use serde_json::{Value, json};
 
 use crate::{Failure, MAX_NAME_CHARS, Output, cut, prepare};
@@ -150,6 +150,16 @@ fn add_package(locked: &mut Locked, found: Package, warnings: &mut Vec<String>) 
     Ok(json!({ "added_mods": added, "already_installed": installed, "errors": errors }))
 }
 
+/// Whether the window would take this zip as a mod with code, and ask the player about it.
+fn is_code_zip(path: &Path) -> bool {
+    let zip = path
+        .extension()
+        .is_some_and(|e| e.eq_ignore_ascii_case(game::ZIP_EXTENSION));
+    zip && path.is_file()
+        && store::read_manifest(path).is_err()
+        && script_mod::inspect(path).is_ok_and(|package| package.contents().is_some())
+}
+
 fn needs(
     session: &mut Session,
     id: &str,
@@ -282,6 +292,12 @@ pub fn run(session: &mut Session, command: Mods, warnings: &mut Vec<String>) -> 
                 && let Some(found) = package::read(&locked.store, &path)?
             {
                 return add_package(&mut locked, found, warnings);
+            }
+            if is_code_zip(&path) {
+                return Err(Failure::new(format!(
+                    "{} is a mod with code, which only the player can add, in the manager's window",
+                    path.display()
+                )));
             }
             let AddedMod { added, saved } = locked.add_mod(&path)?;
             let errors: Vec<String> = saved.err().iter().map(ToString::to_string).collect();
@@ -422,6 +438,19 @@ pub fn sync(session: &mut Session, warnings: &mut Vec<String>) -> Output {
     let mods = scan(&locked, warnings)?;
     let report = locked.sync(&mods)?;
     let scripts = locked.sync_scripts()?;
+    let library = locked.script_mods()?.mods;
+    for id in &scripts.in_game {
+        let used = library
+            .iter()
+            .find(|m| m.id == *id)
+            .map(|m| m.in_use(&locked.config.script_versions));
+        if let Some(used) = used.filter(|v| v.changed()) {
+            warnings.push(format!(
+                "{}: its scripts changed since the player accepted them",
+                cut(&used.record.name, MAX_NAME_CHARS)
+            ));
+        }
+    }
     let errors: Vec<String> = report
         .apply
         .refused
