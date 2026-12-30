@@ -1350,9 +1350,25 @@ impl App {
         self.refresh_pilots();
     }
 
+    /// Until the Mod Editor has been opened, only lists what the mods list asks about.
     fn sync_editor(&mut self) {
+        if !self.editor.opened() {
+            self.editor
+                .list(&self.mods, self.session.config.game_dir.as_deref());
+            return;
+        }
         let backups = self.session.backups();
         self.editor.sync(
+            &self.mods,
+            &backups,
+            self.session.config.game_dir.as_deref(),
+        );
+    }
+
+    /// The first time the Mod Editor is needed, reads what its page shows.
+    fn open_editor(&mut self) {
+        let backups = self.session.backups();
+        self.editor.open_page(
             &self.mods,
             &backups,
             self.session.config.game_dir.as_deref(),
@@ -1763,6 +1779,7 @@ impl App {
         match added {
             Ok(item) => {
                 self.refresh();
+                self.open_editor();
                 let backups = self.session.backups();
                 self.editor.show(item.clone(), &self.mods, &backups);
                 self.follow_editor_item(&item);
@@ -2880,6 +2897,7 @@ impl App {
             Action::EditMod(id) => {
                 self.model_window.finish_drag(&mut self.editor);
                 self.model_window.stop_tool();
+                self.open_editor();
                 let backups = self.session.backups();
                 self.editor.show_mod(&id, &self.mods, &backups);
                 self.tab = Tab::Editor;
@@ -3361,6 +3379,25 @@ mod tests {
 
     fn folder_of<'a>(app: &'a App, id: &str) -> Option<&'a str> {
         app.session.folders.as_ref().unwrap().of(id)
+    }
+
+    #[test]
+    fn the_mod_editor_is_read_when_its_page_is_first_drawn() {
+        let tmp = tempfile::tempdir().unwrap();
+        let gun = tmp.path().join("store/m/data/equipment/guns/g.json");
+        write(&gun, br#"{"name":"Cannon"}"#);
+        let mut app = app_with_mods(tmp.path(), &[("m", "[]")]);
+        let item = ItemRef {
+            mod_id: "m".into(),
+            kind: Kind::Gun,
+            rel: "data/equipment/guns/g.json".into(),
+        };
+        assert!(app.editor.has_items("m"), "the mods list offers Edit");
+        assert_eq!(app.editor.item_name(&item), "g", "not read yet");
+
+        app.tab = Tab::Editor;
+        frame(&mut app, &window());
+        assert_eq!(app.editor.item_name(&item), "Cannon");
     }
 
     #[test]

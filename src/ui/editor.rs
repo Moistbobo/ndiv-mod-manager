@@ -325,6 +325,8 @@ pub struct EditorPane {
     pub replace: replace::State,
     /// `None` when the mods have to be read again.
     read_from: Option<ReadFrom>,
+    /// The page has been asked for. Until then only what the mods list shows is read.
+    opened: bool,
 }
 
 impl EditorPane {
@@ -619,6 +621,7 @@ impl EditorPane {
     /// Reads the mods again if a file changed since the last read. Unsaved changes are kept, even
     /// while their mod is being rebuilt.
     pub fn sync(&mut self, mods: &[StoreMod], backups: &Backups, game_dir: Option<&Path>) {
+        self.opened = true;
         // Taken before reading, so a file written during the read is seen next time.
         let from = ReadFrom::of(mods, game_dir);
         if from.is_none() || from != self.read_from {
@@ -655,16 +658,21 @@ impl EditorPane {
         }
     }
 
-    /// What the page lists, from the mods and the modding kit. `false` when a mod could not be
-    /// read.
-    fn read_mods(&mut self, mods: &[StoreMod], game_dir: Option<&Path>) -> bool {
+    /// Reads the rest of what the page shows, the first time it is asked for.
+    pub fn open_page(&mut self, mods: &[StoreMod], backups: &Backups, game_dir: Option<&Path>) {
+        if !self.opened {
+            self.sync(mods, backups, game_dir);
+        }
+    }
+
+    pub fn opened(&self) -> bool {
+        self.opened
+    }
+
+    /// Each mod's items and replaced files, which is all the mods list needs. `false` when a mod
+    /// could not be read.
+    pub fn list(&mut self, mods: &[StoreMod], game_dir: Option<&Path>) -> bool {
         let mut whole = true;
-        self.game_files = game_dir.map(equipment::game_files).unwrap_or_default();
-        self.strain = game_dir.map(StrainKit::load).unwrap_or_default();
-        self.beta_ranges = game_dir
-            .and_then(|dir| Reference::load(&game::modding_kit_reference(dir)))
-            .map(|reference| equipment::beta_ranges(&reference))
-            .unwrap_or_default();
         self.items = mods
             .iter()
             .flat_map(|m| {
@@ -676,6 +684,19 @@ impl EditorPane {
             })
             .collect();
         self.replace.sync(mods, game_dir);
+        whole
+    }
+
+    /// What the page lists, from the mods and the modding kit. `false` when a mod could not be
+    /// read.
+    fn read_mods(&mut self, mods: &[StoreMod], game_dir: Option<&Path>) -> bool {
+        self.game_files = game_dir.map(equipment::game_files).unwrap_or_default();
+        self.strain = game_dir.map(StrainKit::load).unwrap_or_default();
+        self.beta_ranges = game_dir
+            .and_then(|dir| Reference::load(&game::modding_kit_reference(dir)))
+            .map(|reference| equipment::beta_ranges(&reference))
+            .unwrap_or_default();
+        let mut whole = self.list(mods, game_dir);
         self.mounting = mods
             .iter()
             .filter(|m| equipment::gives_rack_mounts(m))

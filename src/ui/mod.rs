@@ -262,6 +262,9 @@ const EDITOR_PAGE_MIN_W: f32 = 700.0;
 
 pub fn draw(app: &mut App, root: &mut egui::Ui) -> Vec<Action> {
     let mut actions = Vec::new();
+    if app.tab == Tab::Editor {
+        app.open_editor();
+    }
     top_bar(app, root, &mut actions);
     if app.settings_open {
         settings(app, root, &mut actions);

@@ -153,7 +153,7 @@ struct Item {
 }
 
 enum Source {
-    Zip(zip::ZipArchive<File>),
+    Zip(archive::FileZip),
     Folder,
 }
 
@@ -246,7 +246,7 @@ pub fn inspect(path: &Path) -> Result<Package> {
     Ok(package)
 }
 
-fn zip_items(zip: &mut zip::ZipArchive<File>, path: &Path) -> Result<Vec<Item>> {
+fn zip_items(zip: &mut archive::FileZip, path: &Path) -> Result<Vec<Item>> {
     let mut items = Vec::new();
     let mut names = Names::default();
     for index in 0..zip.len() {
