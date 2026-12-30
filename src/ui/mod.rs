@@ -1866,7 +1866,7 @@ fn mod_list(app: &mut App, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
                 let text = if on { pal.text } else { pal.dim };
                 let sub = if on { pal.dim } else { pal.faint };
 
-                let check = egui::pos2(cols.check, y);
+                let check = egui::pos2(cols.check + depth, y);
                 match ticks {
                     Ticks::Partly => paint_partial(ui, check),
                     Ticks::On | Ticks::Off => paint_check(ui, check, on),
@@ -2009,7 +2009,7 @@ fn mod_list(app: &mut App, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
                         rivals,
                     )));
                 }
-                let tick = tick_box(ui, rect, cols.name, key);
+                let tick = tick_box(ui, rect, cols.name + depth, key);
                 let fold = collection.map(|(.., open)| {
                     let center = egui::pos2(cols.name + depth + 4.0, y);
                     paint_fold(ui, center, open, sub);
@@ -2838,6 +2838,17 @@ mod tests {
     }
 
     #[test]
+    fn a_mod_in_a_folder_is_indented_with_its_tick_box() {
+        let tmp = tempfile::tempdir().unwrap();
+        let mut screen = Screen::new(tmp.path());
+        screen.file(&["lone"]);
+        screen.press("Box");
+        let open = screen.frame(Vec::new());
+        assert_eq!(open.at("Lone").left(), open.at("Box").left());
+        assert_eq!(open.tick_x("Lone"), open.tick_x("Pack") + INDENT);
+    }
+
+    #[test]
     fn a_folders_tick_turns_its_mods_on_and_then_off() {
         let tmp = tempfile::tempdir().unwrap();
         let mut screen = Screen::new(tmp.path());
@@ -2933,6 +2944,7 @@ mod tests {
         screen.press_pilots("Box");
         let open = screen.frame_pilots(Vec::new());
         assert_eq!(open.at("Aiko").left(), open.at("Cara").left() + INDENT);
+        assert_eq!(open.tick_x("Aiko"), open.tick_x("Cara") + INDENT);
         screen.tick_pilots_row("Box");
         assert_eq!(screen.pilots_on(), ["Aiko", "Beni"]);
         screen.tick_pilots_row("Box");
