@@ -748,14 +748,19 @@ scans the exe on VirusTotal, attests the build, and publishes `v<version>`, with
 the commits since the last release, if that version has no release yet.
 
 The `notify` job then posts the version, the typed notes and the release page link to Discord. It
-needs the repository secret `DISCORD_WEBHOOK_URL`. If it fails, use **Re-run failed jobs** on that
+needs the secret `DISCORD_WEBHOOK_URL`. If it fails, use **Re-run failed jobs** on that
 run. That posts the whole announcement again and makes no second release. **Re-run all jobs** posts
 nothing, because the version is then already released.
 
 A push to `release` also gives the exe the Sentry address and uploads its `.pdb`, so that crash
-reports name functions and lines. This needs the repository secrets `SENTRY_DSN`, `SENTRY_ORG`,
+reports name functions and lines. This needs the secrets `SENTRY_DSN`, `SENTRY_ORG`,
 `SENTRY_PROJECT` and `SENTRY_AUTH_TOKEN`. Without `SENTRY_DSN` the release asks nothing and sends
 nothing.
+
+The release secrets belong to the `release` environment, which only the `release` branch may use.
+`SENTRY_DSN` alone is a repository secret, as every released exe contains it. A GitHub App creates
+the release: its client ID is the environment's `RELEASE_APP_CLIENT_ID` variable and its key the
+`RELEASE_APP_PRIVATE_KEY` secret. A tag ruleset lets only that app create tags.
 
 ### Code layout
 

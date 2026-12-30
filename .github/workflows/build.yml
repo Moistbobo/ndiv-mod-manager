@@ -16,11 +16,13 @@ concurrency:
 jobs:
   windows:
     runs-on: windows-latest
+    # "release" holds the release secrets, and only the release branch may use it. A workflow on
+    # any other branch cannot read them.
+    environment: ${{ github.ref == 'refs/heads/release' && 'release' || 'build' }}
     permissions:
-      contents: write
+      contents: read # the release itself is created with the release app's token
       id-token: write      # build provenance attestation
       attestations: write
-      pull-requests: read # the notes typed into the release PR
     outputs:
       created: ${{ steps.release.outputs.created }}
     steps:
@@ -112,12 +114,23 @@ jobs:
           if-no-files-found: error
           retention-days: 30
 
+      # Only this app may create tags, so no other workflow can publish a release.
+      - name: Get the release app's token
+        id: app
+        if: github.ref == 'refs/heads/release'
+        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
+        with:
+          client-id: ${{ vars.RELEASE_APP_CLIENT_ID }}
+          private-key: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
+          permission-contents: write
+          permission-pull-requests: read # the notes typed into the release PR
+
       - name: Publish release
         id: release
         if: github.ref == 'refs/heads/release'
         shell: pwsh
         env:
-          GH_TOKEN: ${{ github.token }}
+          GH_TOKEN: ${{ steps.app.outputs.token }}
           SCAN_URL: ${{ steps.virustotal.outputs.url }}
         run: ./.github/release.ps1 -ScanUrl $env:SCAN_URL
 
@@ -133,6 +146,7 @@ jobs:
   notify:
     needs: windows
     if: needs.windows.outputs.created == 'true'
+    environment: release
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
