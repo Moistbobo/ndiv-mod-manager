@@ -242,6 +242,9 @@ Each row of a patch's form shows the game's value. **Reset** takes your change o
 kit's file with this mod's patch on it, and not what other mods change in the same file. Tick the mod
 on the **Mods** tab to use it in the game.
 
+To undo an **Add…**, right-click the patch or research tree in the list and choose **Remove from
+mod…**. This deletes its file from the mod. A research tree stays while an item still unlocks from it.
+
 You can change:
 
 - **The mod:** author

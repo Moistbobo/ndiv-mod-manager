@@ -132,6 +132,9 @@ pub enum Action {
     AddPatch(String, String),
     /// Adds a research tree to the mod.
     AddResearch(String),
+    /// Ask before taking a patch or research tree out of its mod.
+    AskRemoveItem(ItemRef),
+    RemoveItem,
     AskNewMod,
     /// The new mod dialog's Create button.
     ConfirmNewMod,

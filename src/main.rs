@@ -116,6 +116,8 @@ enum ItemWrite {
 enum Confirm {
     Restore,
     Overwrite,
+    /// Take the selected patch or research tree out of its mod.
+    Remove,
 }
 
 /// The scripts `override.cfg` loads from outside `mods/`, as last read.
@@ -1735,6 +1737,25 @@ impl App {
         self.show_added(added);
     }
 
+    /// Takes the selected item's file out of its mod.
+    fn remove_item(&mut self) {
+        self.clear_errors();
+        let Some(item) = self.editor.selected.clone() else {
+            return;
+        };
+        let Some(m) = self.mods.iter().find(|m| m.manifest.id == item.mod_id) else {
+            return self.fail(text::not_in_folder_now(&item.mod_id));
+        };
+        let removed = self.session.lock().and_then(|s| s.remove_item(m, &item));
+        if let Err(e) = removed {
+            return self.fail(e);
+        }
+        self.model_window.stop_tool();
+        self.editor.forget(&item);
+        self.editor.selected = None;
+        self.refresh();
+    }
+
     fn show_added(&mut self, added: ndiv_mod_manager::Result<ItemRef>) {
         match added {
             Ok(item) => {
@@ -2908,6 +2929,14 @@ impl App {
             }
             Action::AskRestore => self.pending_confirm = Some(Confirm::Restore),
             Action::AskOverwrite => self.pending_confirm = Some(Confirm::Overwrite),
+            Action::AskRemoveItem(item) => {
+                self.act(Action::SelectItem(item), ctx);
+                self.pending_confirm = Some(Confirm::Remove);
+            }
+            Action::RemoveItem => {
+                self.pending_confirm = None;
+                self.remove_item();
+            }
             Action::CancelConfirm => self.pending_confirm = None,
             Action::RestoreItem => {
                 self.pending_confirm = None;

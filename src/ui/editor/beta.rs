@@ -766,7 +766,7 @@ mod window_tests {
     }
 
     #[test]
-    fn the_add_menu_offers_the_classes_to_a_mod_without_them() {
+    fn the_add_menu_offers_the_classes_only_to_a_mod_without_them() {
         let mut window = Window::new(1280.0, "{}", true);
         let drawn = window.drawn();
         let mut adds: Vec<Pos2> = drawn
@@ -780,7 +780,14 @@ mod window_tests {
         window.click(adds[0]);
         let offered = |d: &Drawn| d.words == text::beta_classes() && d.rect.left() < 250.0;
         let listed = window.drawn().iter().filter(|d| offered(d)).count();
-        assert_eq!(listed, 1, "the item in the list, and no menu entry");
+        assert_eq!(listed, 2, "the item in the list, and a menu entry");
+        let drawn = window.drawn();
+        let greyed = drawn.iter().rfind(|d| offered(d)).unwrap();
+        let actions = window.click(greyed.rect.center());
+        assert!(
+            !actions.iter().any(|a| matches!(a, Action::AddPatch(..))),
+            "the entry is greyed out"
+        );
 
         window.click(pos2(600.0, 2000.0));
         window.click(adds[1]);

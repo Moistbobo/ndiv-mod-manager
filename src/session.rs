@@ -1517,6 +1517,13 @@ impl Locked<'_> {
         self.with_default(equipment::add_tree(m)?)
     }
 
+    /// Takes a patch or a research tree out of a mod, with what the backups kept of it.
+    pub fn remove_item(&self, m: &StoreMod, item: &ItemRef) -> Result<()> {
+        self.refuse_while_running(text::close_before_mod())?;
+        equipment::remove_item(m, item)?;
+        self.backups().make_default(item)
+    }
+
     /// An earlier mod of this id may have left backups under a new file's path.
     fn with_default(&self, item: ItemRef) -> Result<ItemRef> {
         self.backups().make_default(&item)?;

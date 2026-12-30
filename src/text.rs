@@ -164,6 +164,12 @@ macro_rules! filled {
 }
 
 fixed! {
+    remove_from_mod: "Remove from mod…", "从模组中移除…", "從模組中移除…", "MODから削除…", "모드에서 제거…",
+        "Quitar del mod…", "Убрать из мода…", "Remover do mod…", "Αφαίρεση από το mod…",
+        "Aus Mod entfernen…", "Retirer du mod…", "Retirer du mod…", "Usuń z moda…", "Прибрати з мода…";
+    remove_file_warning: "The file is deleted from the mod.", "该文件将从模组中删除。", "該檔案將從模組中刪除。", "このファイルはMODから削除されます。", "이 파일은 모드에서 삭제됩니다.",
+        "El archivo se elimina del mod.", "Файл будет удалён из мода.", "O arquivo é excluído do mod.", "Το αρχείο διαγράφεται από το mod.",
+        "Die Datei wird aus der Mod gelöscht.", "Le fichier est supprimé du mod.", "Le fichier est supprimé du mod.", "Plik zostanie usunięty z moda.", "Файл буде видалено з мода.";
     close_unsaved_q: "Close with unsaved changes?", "有未保存的更改，仍要关闭？", "有未儲存的變更，仍要關閉？", "未保存の変更がありますが閉じますか？", "저장하지 않은 변경이 있는데 닫을까요?",
         "¿Cerrar con cambios sin guardar?", "Закрыть с несохранёнными изменениями?", "Fechar com alterações não salvas?", "Κλείσιμο με μη αποθηκευμένες αλλαγές;",
         "Mit ungespeicherten Änderungen schließen?", "Fermer avec des modifications non enregistrées ?", "Fermer avec des modifications non enregistrées ?", "Zamknąć z niezapisanymi zmianami?", "Закрити з незбереженими змінами?";
@@ -3728,6 +3734,12 @@ fixed! {
 }
 
 filled! {
+    remove_file_q(file: &str): "Remove {file} from the mod?", "从模组中移除 {file}？", "從模組中移除 {file}？", "{file} をMODから削除しますか？", "모드에서 {file}을(를) 제거할까요?",
+        "¿Quitar {file} del mod?", "Убрать {file} из мода?", "Remover {file} do mod?", "Αφαίρεση του {file} από το mod;",
+        "{file} aus der Mod entfernen?", "Retirer {file} du mod ?", "Retirer {file} du mod ?", "Usunąć {file} z moda?", "Прибрати {file} з мода?";
+    tree_still_unlocks(n: usize): "Items that this research tree unlocks: {n}. Clear their research first, then remove the tree.", "由此研究树解锁的物品：{n}。请先清除它们的研究设置，再移除研究树。", "由此研究樹解鎖的物品：{n}。請先清除它們的研究設定，再移除研究樹。", "この研究ツリーで解放されるアイテム：{n}。先にそれらの研究設定を外してから、ツリーを削除してください。", "이 연구 트리가 해금하는 항목: {n}. 먼저 해당 항목의 연구 설정을 지운 다음 트리를 제거하세요.",
+        "Objetos que este árbol de investigación desbloquea: {n}. Quita primero su investigación y luego el árbol.", "Предметы, которые открывает это дерево исследований: {n}. Сначала уберите у них исследование, затем удаляйте дерево.", "Itens que esta árvore de pesquisa desbloqueia: {n}. Remova a pesquisa deles primeiro e depois a árvore.", "Αντικείμενα που ξεκλειδώνει αυτό το δέντρο έρευνας: {n}. Αφαιρέστε πρώτα την έρευνά τους και μετά το δέντρο.",
+        "Gegenstände, die dieser Forschungsbaum freischaltet: {n}. Entferne zuerst ihre Forschung, dann den Baum.", "Objets que cet arbre de recherche débloque : {n}. Retirez d'abord leur recherche, puis l'arbre.", "Objets que cet arbre de recherche débloque : {n}. Retirez d'abord leur recherche, puis l'arbre.", "Przedmioty odblokowywane przez to drzewo badań: {n}. Najpierw usuń ich badania, a potem drzewo.", "Предмети, які відкриває це дерево досліджень: {n}. Спочатку приберіть у них дослідження, потім видаляйте дерево.";
     turning_pilots_on(done: usize, total: usize): "Turning pilots on… {done} of {total}", "正在启用驾驶员… {done}/{total}", "正在啟用駕駛員… {done}/{total}", "パイロットを有効にしています… {done}/{total}", "파일럿 켜는 중… {done}/{total}",
         "Activando pilotos… {done} de {total}", "Включаем пилотов… {done} из {total}", "Ativando pilotos… {done} de {total}", "Ενεργοποίηση πιλότων… {done} από {total}",
         "Piloten werden aktiviert… {done} von {total}", "Activation des pilotes… {done} sur {total}", "Activation des pilotes… {done} sur {total}", "Włączanie pilotów… {done} z {total}", "Увімкнення пілотів… {done} з {total}";

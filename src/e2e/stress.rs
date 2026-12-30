@@ -3,6 +3,7 @@
 use eframe::egui::{self, vec2};
 use std::sync::atomic::Ordering;
 
+use ndiv_mod_manager::equipment::{self, Kind};
 use ndiv_mod_manager::text::{self, Lang};
 
 use super::gui::{Gui, glb, write};
@@ -278,6 +279,97 @@ fn closing_over_unsaved_changes_asks_first() {
             // The window then asks to close again, and is let go.
             gui.request_close();
             assert!(!gui.kept_open);
+        },
+    );
+}
+
+#[test]
+fn what_add_made_can_be_removed_again() {
+    journey(
+        module_path!(),
+        "what_add_made_can_be_removed_again",
+        |gui| {
+            gui.click(text::tab_editor());
+            // Alpha Base's header is the first. It has a whole gun of its own, which stays.
+            gui.right_click("ALPHA RIFLE");
+            assert!(!gui.sees(text::remove_from_mod()), "{}", gui.screen());
+            gui.send(escape());
+
+            gui.click(text::add_more());
+            gui.click_topmost(text::add_research());
+            let tree = gui.dir.join("store/alpha/data/research/alpha.json");
+            assert!(tree.is_file(), "{:?}", gui.app.errors);
+            // A second Add… still names the tree, greyed out.
+            gui.click(text::add_more());
+            assert!(gui.sees(text::add_research()), "{}", gui.screen());
+            gui.shot("add_menu_with_tree");
+            gui.send(escape());
+
+            let patch = gui
+                .dir
+                .join("store/delta/patches/delta/data/equipment/guns/stock.json");
+            for (row, file) in [("Alpha Base", &tree), ("STOCK RIFLE", &patch)] {
+                let name = if row == "Alpha Base" {
+                    gui.app
+                        .editor
+                        .selected
+                        .as_ref()
+                        .map(|i| gui.app.editor.item_name(i).to_owned())
+                        .unwrap()
+                } else {
+                    row.to_owned()
+                };
+                gui.right_click(&name);
+                gui.click_topmost(text::remove_from_mod());
+                assert!(file.is_file(), "asked first");
+                assert!(
+                    gui.sees_part(".json"),
+                    "the file is named\n{}",
+                    gui.screen()
+                );
+                gui.shot("remove_confirm");
+                gui.click_topmost(text::remove());
+                assert!(!file.is_file(), "{:?} {}", gui.app.errors, gui.screen());
+            }
+            assert!(gui.app.errors.is_empty(), "{:?}", gui.app.errors);
+            assert!(gui.app.editor.selected.is_none());
+        },
+    );
+}
+
+fn escape() -> egui::Event {
+    egui::Event::Key {
+        key: egui::Key::Escape,
+        physical_key: None,
+        pressed: true,
+        repeat: false,
+        modifiers: egui::Modifiers::NONE,
+    }
+}
+
+#[test]
+fn a_tree_that_an_item_unlocks_from_is_kept() {
+    journey(
+        module_path!(),
+        "a_tree_that_an_item_unlocks_from_is_kept",
+        |gui| {
+            let tree = gui.dir.join("store/alpha/data/research/alpha.json");
+            write(&tree, r#"{"nodes":[{"id":"alpha_node1"}]}"#);
+            write(
+                &gui.dir.join("store/alpha/data/equipment/guns/rifle.json"),
+                r#"{"name":"ALPHA RIFLE","requires_tech":"alpha_node1","stats":{}}"#,
+            );
+            gui.restart();
+            let m = gui.app.mods.iter().find(|m| m.manifest.id == "alpha");
+            let m = m.unwrap().clone();
+            let items = equipment::items(&m).unwrap();
+            let item = items.iter().find(|i| i.kind == Kind::Research).unwrap();
+            let locked = gui.app.session.lock().unwrap();
+            assert_eq!(
+                locked.remove_item(&m, item).unwrap_err().to_string(),
+                text::tree_still_unlocks(1)
+            );
+            assert!(tree.is_file());
         },
     );
 }
