@@ -51,6 +51,8 @@ jobs:
             [[ "$NUMBER" =~ ^[0-9]+$ ]] || { echo "::error::number must be digits"; exit 1; }
             url=$(gh api "repos/$GITHUB_REPOSITORY/issues/$NUMBER/comments" -f body="$BODY" --jq .html_url)
           else
+            # "owner:branch" would open a pull request from somebody's fork under the bot's name.
+            [[ "$HEAD" != *:* ]] || { echo "::error::head must be a branch of this repository"; exit 1; }
             url=$(gh api "repos/$GITHUB_REPOSITORY/pulls" -f base=master -f head="$HEAD" \
               -f title="$TITLE" -f body="$BODY" --jq .html_url)
           fi
