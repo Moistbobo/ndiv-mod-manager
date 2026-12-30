@@ -9,10 +9,10 @@ use ndiv_mod_manager::text;
 use super::folders;
 use super::rows::Folder as FolderRow;
 use super::theme::Palette;
-use super::widgets::{caps_label, paint_badge, paint_check};
+use super::widgets::{caps_label, cell, filter_box, paint_badge, paint_check};
 use super::{
-    Action, INDENT, MenuChoice, column_titles, help_lines, keyed_row, paint_added, paint_selected,
-    row_menu, selection_bar, shown_switch, tick_box,
+    Action, INDENT, MenuChoice, column_titles, delete_pressed, help_lines, keyed_row, list_keys,
+    paint_added, paint_selected, row_menu, selection_bar, shown_switch, tick_box,
 };
 use crate::{App, FolderDialog, FolderKind, Tab};
 
@@ -49,6 +49,7 @@ enum Row<'a> {
 
 pub fn page(app: &mut App, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
     let pal = Palette::of(ui);
+    let takes_keys = list_keys(ui);
     ui.spacing_mut().item_spacing.y = 0.0;
 
     egui::Frame::new()
@@ -63,11 +64,9 @@ pub fn page(app: &mut App, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
                     .filter(|p| p.state != PilotState::Off)
                     .count();
                 let count = format!("{on}/{}", app.pilot_list.len());
-                ui.add(
-                    egui::TextEdit::singleline(&mut app.pilot_filter)
-                        .hint_text(text::hint_name())
-                        .desired_width(ui.available_width() - 48.0),
-                );
+                let width = ui.available_width() - 48.0;
+                let hint = text::hint_name();
+                filter_box(ui, &mut app.pilot_filter, hint, width, takes_keys);
                 ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                     ui.label(RichText::new(count).monospace().color(pal.dim));
                 });
@@ -147,7 +146,18 @@ pub fn page(app: &mut App, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
     let keys: Vec<String> = pilot_lines()
         .map(|(pilot, _)| pilot.name.to_lowercase())
         .collect();
-    if let Some(on) = selection_bar(ui, &mut app.pilot_selection, &keys, &keys, !app.running) {
+    let switch = selection_bar(
+        ui,
+        &mut app.pilot_selection,
+        &keys,
+        &keys,
+        !app.running,
+        takes_keys,
+    );
+    if takes_keys && !app.pilot_selection.is_empty() && delete_pressed(ui) {
+        actions.push(Action::AskDelete(Tab::Pilots, app.pilot_selection.keys()));
+    }
+    if let Some(on) = switch {
         let names = pilot_lines()
             .filter(|(pilot, _)| app.pilot_selection.contains(&pilot.name.to_lowercase()))
             .map(|(pilot, _)| pilot.name.clone())
@@ -207,18 +217,17 @@ pub fn page(app: &mut App, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
                 let y = rect.center().y;
                 let text = if on { pal.text } else { pal.dim };
                 paint_check(ui, egui::pos2(cols.check, y), on);
-                let p = ui.painter();
-                p.with_clip_rect(egui::Rect::from_x_y_ranges(
-                    rect.left()..=cols.name_end - 8.0,
-                    rect.y_range(),
-                ))
-                .text(
-                    egui::pos2(cols.name + depth, y),
+                let name_x = cols.name + depth;
+                let (_, name_cut) = cell(
+                    ui,
+                    egui::pos2(name_x, y),
                     Align2::LEFT_CENTER,
                     &pilot.name,
                     FontId::proportional(13.5),
                     text,
+                    cols.name_end - 8.0 - name_x,
                 );
+                let p = ui.painter();
                 p.text(
                     egui::pos2(cols.format_right, y),
                     Align2::RIGHT_CENTER,
@@ -255,6 +264,11 @@ pub fn page(app: &mut App, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
                         .click(key, &keys, held.shift, held.command);
                     actions.push(Action::SelectPilot(key.clone()));
                 }
+                let resp = if name_cut {
+                    resp.on_hover_text(&pilot.name)
+                } else {
+                    resp
+                };
                 let resp = resp | tick;
                 if resp.secondary_clicked() && app.pilot_selection.context(key) {
                     actions.push(Action::SelectPilot(key.clone()));

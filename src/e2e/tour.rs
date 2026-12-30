@@ -83,7 +83,7 @@ fn playing_with_mods() {
         gui.shot("13_row_selected");
         gui.right_click("Alpha Base");
         gui.shot("14_row_menu");
-        gui.click_topmost(&format!("{}…", text::delete()));
+        gui.click_topmost(text::delete_more());
         gui.shot("15_after_delete_menu");
         if gui.sees(text::cancel()) {
             gui.click_topmost(text::cancel());
@@ -368,18 +368,18 @@ fn deleting_and_details() {
             gui.send(escape());
         }
         gui.right_click("Alpha Base");
-        gui.click_topmost(text::delete());
+        gui.click_topmost(text::delete_more());
         gui.shot("81_delete_a_needed_mod");
         gui.click_topmost(text::cancel());
         gui.click_starting("Custom Pilots");
         gui.right_click("Alva");
         gui.shot("82_pilot_menu");
-        gui.click_topmost(text::delete());
+        gui.click_topmost(text::delete_more());
         gui.shot("83_delete_a_pilot");
         gui.click_topmost(text::cancel());
         gui.click_starting("User files");
         gui.right_click("fr.po");
-        gui.click_topmost(text::delete());
+        gui.click_topmost(text::delete_more());
         gui.shot("84_delete_a_translation");
         gui.click_topmost(text::cancel());
         gui.click_starting("Mods");

@@ -67,8 +67,8 @@ pub use selection::Selection;
 pub use sheet_queue::SheetQueue;
 use theme::Palette;
 use widgets::{
-    badge_width, caps_label, cross_button, paint_badge, paint_check, paint_fold, paint_partial,
-    section_header, status_dot, truncated,
+    badge_width, caps_label, cell, cross_button, paint_badge, paint_check, paint_fold,
+    paint_partial, section_header, status_dot, truncated,
 };
 
 pub use ndiv_mod_manager::render::SheetKey;
@@ -132,6 +132,9 @@ pub enum Action {
     AddPatch(String, String),
     /// Adds a research tree to the mod.
     AddResearch(String),
+    /// Ask before taking a patch or research tree out of its mod.
+    AskRemoveItem(ItemRef),
+    RemoveItem,
     AskNewMod,
     /// The new mod dialog's Create button.
     ConfirmNewMod,
@@ -208,6 +211,9 @@ pub enum Action {
     /// Launch after the warning about unsaved changes.
     ConfirmLaunch,
     CancelLaunch,
+    /// The answers to the warning about closing with unsaved changes.
+    ConfirmClose,
+    CancelClose,
     SetTheme(ThemeChoice),
     SetLanguage(LanguageChoice),
     DismissErrors,
@@ -297,6 +303,12 @@ pub fn draw(app: &mut App, root: &mut egui::Ui) -> Vec<Action> {
     if let Some(job) = &mut app.import {
         import::dialog(job, app.session.profiles.as_ref(), root, &mut actions);
     }
+    if app.pending_close {
+        close_warning(root, &mut actions);
+    }
+    if let Some(busy) = &app.busy {
+        busy_dialog(busy, root);
+    }
     status_bar(app, root);
     let page = egui::Frame::new().fill(root.visuals().panel_fill);
     match app.tab {
@@ -367,28 +379,11 @@ fn top_bar(app: &App, root: &mut egui::Ui, actions: &mut Vec<Action>) {
         .frame(frame)
         .show(root, |ui| {
             ui.horizontal(|ui| {
-                match &app.session.config.game_dir {
-                    Some(dir) => {
-                        let version = app
-                            .game_version
-                            .as_deref()
-                            .unwrap_or(text::version_unknown());
-                        ui.horizontal(|ui| {
-                            ui.spacing_mut().item_spacing.x = 6.0;
-                            ui.label("Never Die in Vain");
-                            ui.label(RichText::new(version).monospace().color(pal.dim));
-                        })
-                        .response
-                        .on_hover_text(text::version_hover(&dir.display(), game::CHANGELOG_FILE));
-                    }
-                    None => {
-                        ui.label(RichText::new(text::game_folder_not_found()).color(pal.warn));
-                        if ui.button(text::choose()).clicked() {
-                            actions.push(Action::PickGameDir);
-                        }
-                    }
-                }
-                divider(ui);
+                let mods_on = app
+                    .mods
+                    .iter()
+                    .filter(|m| app.session.enabled().contains(&m.manifest.id))
+                    .count();
                 let on = app
                     .pilot_list
                     .iter()
@@ -411,16 +406,55 @@ fn top_bar(app: &App, root: &mut egui::Ui, actions: &mut Vec<Action>) {
                     };
                     (Tab::Editor, label)
                 });
-                let tabs = [
-                    (Tab::Mods, text::tab_mods(app.mods.len())),
-                    (Tab::Pilots, text::tab_pilots(on, app.pilot_list.len())),
-                    (Tab::UserFiles, text::tab_user_files(files_on, files_total)),
-                ];
                 let multiplayer = app
                     .mp_reference
                     .is_some()
                     .then(|| (Tab::Multiplayer, text::tab_multiplayer().to_owned()));
-                for (tab, label) in tabs.into_iter().chain(multiplayer).chain(editor) {
+                let tabs: Vec<(Tab, String)> = [
+                    (Tab::Mods, text::tab_mods(mods_on, app.mods.len())),
+                    (Tab::Pilots, text::tab_pilots(on, app.pilot_list.len())),
+                    (Tab::UserFiles, text::tab_user_files(files_on, files_total)),
+                ]
+                .into_iter()
+                .chain(multiplayer)
+                .chain(editor)
+                .collect();
+                let room = game_room(ui, app, &tabs);
+                match &app.session.config.game_dir {
+                    Some(dir) => {
+                        let version = app
+                            .game_version
+                            .as_deref()
+                            .unwrap_or(text::version_unknown());
+                        let named = text_width(ui, GAME_NAME, egui::TextStyle::Body)
+                            + 6.0
+                            + text_width(ui, version, egui::TextStyle::Monospace)
+                            <= room;
+                        ui.horizontal(|ui| {
+                            ui.spacing_mut().item_spacing.x = 6.0;
+                            if named {
+                                ui.label(GAME_NAME);
+                            }
+                            ui.label(RichText::new(version).monospace().color(pal.dim));
+                        })
+                        .response
+                        .on_hover_text(text::version_hover(&dir.display(), game::CHANGELOG_FILE));
+                    }
+                    None => {
+                        let missing = text::game_folder_not_found();
+                        let choose =
+                            widgets::button_width(ui, text::choose()) + ui.spacing().item_spacing.x;
+                        let width = text_width(ui, missing, egui::TextStyle::Body)
+                            .min((room - choose).max(0.0));
+                        let label = egui::Label::new(RichText::new(missing).color(pal.warn));
+                        ui.add_sized(vec2(width, 18.0), label.truncate());
+                        if ui.button(text::choose()).clicked() {
+                            actions.push(Action::PickGameDir);
+                        }
+                    }
+                }
+                divider(ui);
+                for (tab, label) in tabs {
                     if ui.selectable_label(app.tab == tab, label).clicked() {
                         actions.push(Action::ShowTab(tab));
                     }
@@ -479,6 +513,35 @@ fn top_bar(app: &App, root: &mut egui::Ui, actions: &mut Vec<Action>) {
     }
 }
 
+const GAME_NAME: &str = "Never Die in Vain";
+
+/// How wide the game's part of the top bar, before the tabs, can be. In some languages the tabs
+/// and buttons leave little, and Launch would be drawn over Refresh.
+fn game_room(ui: &egui::Ui, app: &App, tabs: &[(Tab, String)]) -> f32 {
+    let launch = if app.running {
+        text::launch_running()
+    } else {
+        text::launch()
+    };
+    let buttons: f32 = tabs
+        .iter()
+        .map(|(_, label)| label.as_str())
+        .chain([text::refresh(), launch])
+        .map(|label| widgets::button_width(ui, label))
+        .sum();
+    // Two dividers, the gear, and the gaps between all of these.
+    let rest = 2.0 * 9.0 + 30.0 + (tabs.len() + 5) as f32 * ui.spacing().item_spacing.x;
+    ui.available_width() - buttons - rest
+}
+
+fn text_width(ui: &egui::Ui, text: &str, style: egui::TextStyle) -> f32 {
+    let font = style.resolve(ui.style());
+    let galley = ui
+        .painter()
+        .layout_no_wrap(text.to_owned(), font, egui::Color32::PLACEHOLDER);
+    galley.size().x
+}
+
 /// The errors that belong to the page in front, each with its path and cause on hover.
 fn problem_lines(app: &App, ui: &mut egui::Ui, color: egui::Color32) {
     for problem in app.problems_here() {
@@ -534,40 +597,101 @@ fn running_strip(app: &App, ui: &mut egui::Ui) -> Option<f32> {
     Some(strip.response.rect.top())
 }
 
-/// Warns that unsaved edits won't be part of the launch; Escape or a click outside cancels.
-fn launch_warning(root: &egui::Ui, actions: &mut Vec<Action>) {
+/// Shown over everything while a long change is made. It closes by itself.
+fn busy_dialog(busy: &crate::busy::Busy, root: &egui::Ui) {
     let pal = Palette::of(root);
     let frame = egui::Frame::new()
         .fill(pal.panel)
         .stroke(Stroke::new(1.0, pal.line))
         .corner_radius(6)
         .inner_margin(egui::Margin::same(18));
-    let response = egui::Modal::new(egui::Id::unique("confirm_launch"))
+    egui::Modal::new(egui::Id::unique("busy"))
+        .frame(frame)
+        .show(root.ctx(), |ui| {
+            ui.set_width(360.0);
+            ui.horizontal(|ui| {
+                ui.spinner();
+                ui.label(match busy.kind {
+                    crate::busy::Kind::Pilots { on: true, total } => {
+                        text::turning_pilots_on(busy.progress(), total)
+                    }
+                    crate::busy::Kind::Pilots { on: false, total } => {
+                        text::turning_pilots_off(busy.progress(), total)
+                    }
+                    crate::busy::Kind::Launch => text::linking_mods().to_owned(),
+                });
+            });
+        });
+}
+
+/// Warns that unsaved edits won't be part of the launch; Escape or a click outside cancels.
+fn launch_warning(root: &egui::Ui, actions: &mut Vec<Action>) {
+    unsaved_warning(
+        root,
+        [
+            text::unsaved_launch_q(),
+            text::unsaved_launch_warning(),
+            text::launch_anyway(),
+        ],
+        [Action::ConfirmLaunch, Action::CancelLaunch],
+        actions,
+    );
+}
+
+/// Asks before unsaved edits are lost with the window; Escape or a click outside cancels.
+fn close_warning(root: &egui::Ui, actions: &mut Vec<Action>) {
+    unsaved_warning(
+        root,
+        [
+            text::close_unsaved_q(),
+            text::close_unsaved_warning(),
+            text::close_without_saving(),
+        ],
+        [Action::ConfirmClose, Action::CancelClose],
+        actions,
+    );
+}
+
+fn unsaved_warning(
+    root: &egui::Ui,
+    [title, warning, go_on]: [&str; 3],
+    [confirm, cancel]: [Action; 2],
+    actions: &mut Vec<Action>,
+) {
+    let pal = Palette::of(root);
+    let frame = egui::Frame::new()
+        .fill(pal.panel)
+        .stroke(Stroke::new(1.0, pal.line))
+        .corner_radius(6)
+        .inner_margin(egui::Margin::same(18));
+    let mut answer = None;
+    let response = egui::Modal::new(egui::Id::unique(title))
         .frame(frame)
         .show(root.ctx(), |ui| {
             ui.set_width(420.0);
             ui.spacing_mut().item_spacing.y = 6.0;
-            ui.label(RichText::new(text::unsaved_launch_q()).size(17.0).strong());
-            ui.label(text::unsaved_launch_warning());
+            ui.label(RichText::new(title).size(17.0).strong());
+            ui.label(warning);
             ui.add_space(6.0);
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                let confirmed =
-                    egui::Button::new(RichText::new(text::launch_anyway()).color(pal.bg).strong())
-                        .fill(pal.warn)
-                        .min_size(vec2(0.0, 28.0));
+                let confirmed = egui::Button::new(RichText::new(go_on).color(pal.bg).strong())
+                    .fill(pal.warn)
+                    .min_size(vec2(0.0, 28.0));
                 if ui.add(confirmed).clicked() {
-                    actions.push(Action::ConfirmLaunch);
+                    answer = Some(true);
                 }
                 if ui
                     .add(egui::Button::new(text::cancel()).min_size(vec2(0.0, 28.0)))
                     .clicked()
                 {
-                    actions.push(Action::CancelLaunch);
+                    answer = Some(false);
                 }
             });
         });
-    if response.should_close() {
-        actions.push(Action::CancelLaunch);
+    if answer == Some(true) {
+        actions.push(confirm);
+    } else if answer == Some(false) || response.should_close() {
+        actions.push(cancel);
     }
 }
 
@@ -1051,18 +1175,14 @@ fn status_bar(app: &App, root: &mut egui::Ui) {
                     ui.label(RichText::new(text::file_conflicts(conflicts, s)).color(pal.warn));
                 }
                 ui.label(RichText::new(text::in_mods_folder(app.deployed.len())).color(pal.dim));
-                if app.watcher.is_some() {
-                    status_dot(
-                        ui,
-                        pal.accent,
-                        RichText::new(text::watching()).color(pal.dim),
-                    );
-                } else {
-                    status_dot(
-                        ui,
-                        pal.danger,
-                        RichText::new(text::not_watching()).color(pal.danger),
-                    );
+                // Without a game there is nothing that a new build would go into.
+                if app.session.config.game_dir.is_some() {
+                    let (dot, said, color) = if app.watcher.is_some() {
+                        (pal.accent, text::watching(), pal.dim)
+                    } else {
+                        (pal.danger, text::not_watching(), pal.danger)
+                    };
+                    status_dot(ui, dot, RichText::new(said).color(color));
                 }
                 if app.running {
                     status_dot(
@@ -1368,7 +1488,7 @@ fn row_menu(
         let delete = if selected > 1 {
             delete_many(selected)
         } else {
-            text::delete().to_owned()
+            text::delete_more().to_owned()
         };
         let danger = Palette::of(ui).danger;
         if ui.button(RichText::new(delete).color(danger)).clicked() {
@@ -1377,6 +1497,16 @@ fn row_menu(
         }
     });
     choice
+}
+
+/// Whether the list on screen takes keyboard shortcuts: not under a dialog, and not while a text
+/// field has the keys.
+fn list_keys(ui: &egui::Ui) -> bool {
+    !ui.ctx().text_edit_focused() && ui.ctx().memory(|m| m.top_modal_layer().is_none())
+}
+
+fn delete_pressed(ui: &egui::Ui) -> bool {
+    ui.input_mut(|i| i.consume_key(egui::Modifiers::NONE, egui::Key::Delete))
 }
 
 /// Select All, Deselect All, and Enable or Disable for the selected rows. `shown` is the rows on
@@ -1388,9 +1518,13 @@ fn selection_bar(
     shown: &[String],
     all: &[String],
     can_switch: bool,
+    keys: bool,
 ) -> Option<bool> {
     let pal = Palette::of(ui);
     selection.retain(shown);
+    if keys && ui.input_mut(|i| i.consume_key(egui::Modifiers::COMMAND, egui::Key::A)) {
+        selection.all(all);
+    }
     let mut choice = None;
     egui::Frame::new()
         .fill(pal.panel)
@@ -1401,6 +1535,24 @@ fn selection_bar(
             bottom: 6,
         })
         .show(ui, |ui| {
+            let count = text::selected(selection.len());
+            let buttons: f32 = [
+                text::select_all(),
+                text::deselect_all(),
+                text::enable(),
+                text::disable(),
+            ]
+            .iter()
+            .map(|label| widgets::button_width(ui, label))
+            .sum();
+            let font = egui::TextStyle::Body.resolve(ui.style());
+            let count_width = ui
+                .painter()
+                .layout_no_wrap(count.clone(), font, pal.dim)
+                .size()
+                .x;
+            // Below the buttons where one line cannot hold both.
+            let below = buttons + count_width + 4.0 * 8.0 > ui.available_width();
             ui.horizontal(|ui| {
                 ui.spacing_mut().item_spacing.x = 8.0;
                 if ui
@@ -1418,7 +1570,9 @@ fn selection_bar(
                 {
                     selection.clear();
                 }
-                ui.label(RichText::new(text::selected(selection.len())).color(pal.dim));
+                if !below {
+                    ui.label(RichText::new(&count).color(pal.dim));
+                }
                 ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                     let any = !selection.is_empty() && can_switch;
                     if ui
@@ -1435,6 +1589,9 @@ fn selection_bar(
                     }
                 });
             });
+            if below {
+                ui.label(RichText::new(&count).color(pal.dim));
+            }
         });
     choice
 }
@@ -1493,6 +1650,7 @@ fn mod_list(app: &mut App, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
     ui.spacing_mut().item_spacing.y = 0.0;
 
     conflicts::warning(app, ui, actions);
+    let takes_keys = list_keys(ui);
 
     egui::Frame::new()
         .fill(pal.panel)
@@ -1518,11 +1676,9 @@ fn mod_list(app: &mut App, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
                     .filter(|m| app.session.enabled().contains(&m.manifest.id))
                     .count();
                 let count = format!("{on}/{}", app.mods.len());
-                ui.add(
-                    egui::TextEdit::singleline(&mut app.filter)
-                        .hint_text(app.filter_field.hint())
-                        .desired_width(ui.available_width() - 48.0),
-                );
+                let width = ui.available_width() - 48.0;
+                let hint = app.filter_field.hint();
+                widgets::filter_box(ui, &mut app.filter, hint, width, takes_keys);
                 ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                     ui.label(RichText::new(count).monospace().color(pal.dim));
                 });
@@ -1558,7 +1714,18 @@ fn mod_list(app: &mut App, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
         .filter(|l| !matches!(l.kind, rows::Kind::Collection { heading: true, .. }))
         .map(|l| l.m.entry_name())
         .collect();
-    if let Some(on) = selection_bar(ui, &mut app.mod_selection, &keys, &matching, true) {
+    let switch = selection_bar(
+        ui,
+        &mut app.mod_selection,
+        &keys,
+        &matching,
+        true,
+        takes_keys,
+    );
+    if takes_keys && !app.mod_selection.is_empty() && delete_pressed(ui) {
+        actions.push(Action::AskDelete(Tab::Mods, app.mod_selection.keys()));
+    }
+    if let Some(on) = switch {
         let mut ids = Vec::new();
         let mut members = BTreeSet::new();
         for line in mod_lines() {
@@ -1714,16 +1881,14 @@ fn mod_list(app: &mut App, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
                         pal.faint,
                     );
                 }
-                p.with_clip_rect(egui::Rect::from_x_y_ranges(
-                    cols.author..=cols.author_end,
-                    rect.y_range(),
-                ))
-                .text(
+                let (_, author_cut) = cell(
+                    ui,
                     egui::pos2(cols.author, y),
                     Align2::LEFT_CENTER,
                     &mf.author,
                     FontId::proportional(12.0),
                     sub,
+                    cols.author_end - cols.author,
                 );
                 paint_added(
                     ui,
@@ -1755,16 +1920,14 @@ fn mod_list(app: &mut App, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
                 );
                 let several = app.versions.get(&mf.id);
                 if several.is_none() {
-                    p.with_clip_rect(egui::Rect::from_x_y_ranges(
-                        cols.name_end..=cols.game - 8.0,
-                        rect.y_range(),
-                    ))
-                    .text(
+                    cell(
+                        ui,
                         egui::pos2(cols.version_right, y),
                         Align2::RIGHT_CENTER,
                         &mf.version,
                         FontId::monospace(12.0),
                         text,
+                        cols.version_right - cols.name_end,
                     );
                 }
                 let name_x = depth
@@ -1778,20 +1941,17 @@ fn mod_list(app: &mut App, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
                     .as_ref()
                     .map_or(0.0, |packs| badge_width(ui, packs) + 6.0);
                 let name_end = cols.name_end - 8.0 - packs_room;
-                let name = p
-                    .with_clip_rect(egui::Rect::from_x_y_ranges(
-                        rect.left()..=name_end,
-                        rect.y_range(),
-                    ))
-                    .text(
-                        egui::pos2(name_x, y),
-                        Align2::LEFT_CENTER,
-                        &mf.name,
-                        FontId::proportional(13.5),
-                        text,
-                    );
+                let (name, name_cut) = cell(
+                    ui,
+                    egui::pos2(name_x, y),
+                    Align2::LEFT_CENTER,
+                    &mf.name,
+                    FontId::proportional(13.5),
+                    text,
+                    name_end - name_x,
+                );
                 if let Some(packs) = &packs {
-                    let right = name.right().min(name_end) + packs_room;
+                    let right = name.right() + packs_room;
                     paint_badge(ui, egui::pos2(right, y), packs, sub);
                 }
                 let badge_at = egui::pos2(cols.badge_right, y);
@@ -1813,6 +1973,11 @@ fn mod_list(app: &mut App, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
                     &mf.version,
                     game_text,
                 );
+                for (cut, full) in [(author_cut, &mf.author), (name_cut, &mf.name)] {
+                    if cut {
+                        hover.insert_str(0, &format!("{full}\n"));
+                    }
+                }
                 if !mf.requires.is_empty() {
                     hover.push('\n');
                     hover.push_str(&text::mod_needs(&mod_names(
@@ -2036,12 +2201,9 @@ fn side_pane(app: &App, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
         .show(ui, |ui| {
             scripts::section(app, ui, actions);
             let to_add: Vec<_> = app.to_add().collect();
-            let live = app
-                .deployed
-                .iter()
-                .filter(|(n, _)| app.session.enabled().contains(game::entry_id(n)))
-                .count();
-            section_header(ui, text::in_game_folder(), &text::linked_count(live));
+            // Every entry in the folder, as listed below and counted in the status bar.
+            let linked = text::linked_count(app.deployed.len());
+            section_header(ui, text::in_game_folder(), &linked);
             if app.deployed.is_empty() && to_add.is_empty() && app.by_hand.is_empty() {
                 ui.add_space(8.0);
                 ui.label(RichText::new(text::nothing_linked()).color(pal.dim));
@@ -2547,9 +2709,7 @@ mod tests {
             assert_eq!(open.tick_x(name), open.tick_x("Lone"), "{name}");
         }
         assert_eq!(open.at("7.a").right(), open.at("7.lone").right());
-        let (long, clip) = open.find(LONG).unwrap();
-        assert!(long.right() > clip.right(), "the name is cut off");
-        assert!(clip.right() < open.at("7.b").left());
+        assert!(open.at(LONG).right() < open.at("7.b").left());
         // Numbers count the top-level rows only.
         assert!(open.has("01") && open.has("02") && !open.has("03"));
     }
@@ -2562,7 +2722,7 @@ mod tests {
         pack.unwrap().manifest.name = LONG.into();
         let painted = screen.frame(Vec::new());
         let count = painted.at(&text::packs_on(0, 2));
-        assert!(painted.find(LONG).unwrap().1.right() < count.left());
+        assert!(painted.at(LONG).right() < count.left());
         assert!(count.right() < painted.at("7.pack").left());
     }
 
@@ -2737,6 +2897,7 @@ mod tests {
             for action in self.click_pilots(at) {
                 self.app.act(action, &ctx);
             }
+            self.app.wait_until_idle();
         }
 
         fn tick_pilots_row(&mut self, text: &str) {
@@ -2746,6 +2907,7 @@ mod tests {
             for action in self.click_pilots(at) {
                 self.app.act(action, &ctx);
             }
+            self.app.wait_until_idle();
         }
 
         fn pilots_on(&self) -> Vec<&str> {

@@ -31,7 +31,7 @@ pub fn row(app: &App, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
                 }
             })
             .response
-            .on_hover_text(text::profile_hover());
+            .on_hover_text(format!("{}\n{}", profiles.active(), text::profile_hover()));
         if ui
             .button(text::new())
             .on_hover_text(text::new_hover())

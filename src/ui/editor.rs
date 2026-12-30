@@ -50,7 +50,7 @@ pub(super) mod replace;
 
 use super::theme::Palette;
 use super::widgets::{self, paint_badge};
-use super::{Action, Shown, keyed_row, paint_selected, shown_switch};
+use super::{Action, Shown, delete_pressed, keyed_row, list_keys, paint_selected, shown_switch};
 use crate::{App, Confirm};
 
 pub(super) use machine::arm_range;
@@ -816,11 +816,11 @@ pub fn list(app: &mut App, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
         .fill(pal.panel)
         .inner_margin(egui::Margin::symmetric(10, 6))
         .show(ui, |ui| {
-            ui.add(
-                egui::TextEdit::singleline(&mut app.editor.filter)
-                    .hint_text(text::editor_filter())
-                    .desired_width(f32::INFINITY),
-            );
+            let takes_keys = list_keys(ui);
+            ui.horizontal(|ui| {
+                let (hint, width) = (text::editor_filter(), ui.available_width());
+                widgets::filter_box(ui, &mut app.editor.filter, hint, width, takes_keys);
+            });
             shown_switch(ui, &mut app.editor.shown, |_| {});
         });
 
@@ -896,17 +896,27 @@ pub fn list(app: &mut App, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
                         let at = egui::pos2(edge, rect.center().y);
                         edge -= paint_badge(ui, at, badge, color) + 4.0;
                     }
-                    ui.painter().with_clip_rect(rect.with_max_x(edge)).text(
-                        rect.left_center() + vec2(18.0, 0.0),
+                    let left = rect.left_center() + vec2(18.0, 0.0);
+                    let name = item_name(app, item);
+                    let (_, cut) = widgets::cell(
+                        ui,
+                        left,
                         Align2::LEFT_CENTER,
-                        item_name(app, item),
+                        name,
                         FontId::proportional(13.0),
                         pal.text,
+                        edge - left.x,
                     );
+                    let resp = if cut { resp.on_hover_text(name) } else { resp };
                     if resp.clicked() {
                         actions.push(Action::SelectItem(item.clone()));
                     }
                     let mut sheet_item = None;
+                    let mut remove_item = app.editor.selected.as_ref() == Some(item)
+                        && equipment::removable(item)
+                        && !app.running
+                        && list_keys(ui)
+                        && delete_pressed(ui);
                     resp.context_menu(|ui| {
                         let can = app
                             .editor
@@ -921,7 +931,25 @@ pub fn list(app: &mut App, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
                             sheet_item = Some(item.clone());
                             ui.close();
                         }
+                        if equipment::removable(item)
+                            && ui
+                                .add_enabled(
+                                    !app.running,
+                                    egui::Button::new(
+                                        RichText::new(text::remove_from_mod())
+                                            .color(Palette::of(ui).danger),
+                                    ),
+                                )
+                                .on_disabled_hover_text(text::close_before_mod())
+                                .clicked()
+                        {
+                            remove_item = true;
+                            ui.close();
+                        }
                     });
+                    if remove_item {
+                        actions.push(Action::AskRemoveItem(item.clone()));
+                    }
                     if let Some(item) = sheet_item {
                         actions.push(Action::ItemContactSheet(item));
                     }
@@ -971,7 +999,8 @@ fn add_menu(
             .items
             .iter()
             .any(|i| i.kind == Kind::Research && i.mod_id == m.manifest.id);
-        if !has_tree && ui.button(text::add_research()).clicked() {
+        let tree = egui::Button::new(text::add_research());
+        if ui.add_enabled(!has_tree, tree).clicked() {
             actions.push(Action::AddResearch(m.manifest.id.clone()));
             ui.close();
         }
@@ -985,9 +1014,9 @@ fn add_menu(
             let text = text::old_game_files(v, game::PATCHES_SINCE);
             ui.label(RichText::new(text).color(pal.warn));
         }
-        if !app.editor.has_target(&m.manifest.id, PILOT_RANKS_FILE)
-            && ui.button(text::pilot_classes()).clicked()
-        {
+        let added = app.editor.has_target(&m.manifest.id, PILOT_RANKS_FILE);
+        let classes = egui::Button::new(text::pilot_classes());
+        if ui.add_enabled(!added, classes).clicked() {
             let id = m.manifest.id.clone();
             actions.push(Action::AddPatch(id, PILOT_RANKS_FILE.to_owned()));
             ui.close();
@@ -999,13 +1028,14 @@ fn add_menu(
             actions.push(Action::AddPatch(id, SERVO_STRAIN_FILE.to_owned()));
             ui.close();
         }
-        if offered.contains(BETA_FILE)
-            && !app.editor.has_target(&m.manifest.id, BETA_FILE)
-            && ui.button(text::beta_classes()).clicked()
-        {
-            let id = m.manifest.id.clone();
-            actions.push(Action::AddPatch(id, BETA_FILE.to_owned()));
-            ui.close();
+        if offered.contains(BETA_FILE) {
+            let added = app.editor.has_target(&m.manifest.id, BETA_FILE);
+            let classes = egui::Button::new(text::beta_classes());
+            if ui.add_enabled(!added, classes).clicked() {
+                let id = m.manifest.id.clone();
+                actions.push(Action::AddPatch(id, BETA_FILE.to_owned()));
+                ui.close();
+            }
         }
         if app.editor.game_files.is_empty() {
             ui.set_max_width(260.0);
@@ -1014,13 +1044,14 @@ fn add_menu(
             ui.label(text::no_game_files(&kit.display()));
             return;
         }
-        if offered.contains(FCS_FILE)
-            && !app.editor.has_target(&m.manifest.id, FCS_FILE)
-            && ui.button(text::add_fcs()).clicked()
-        {
-            let id = m.manifest.id.clone();
-            actions.push(Action::AddPatch(id, FCS_FILE.to_owned()));
-            ui.close();
+        if offered.contains(FCS_FILE) {
+            let added = app.editor.has_target(&m.manifest.id, FCS_FILE);
+            let profiles = egui::Button::new(text::add_fcs());
+            if ui.add_enabled(!added, profiles).clicked() {
+                let id = m.manifest.id.clone();
+                actions.push(Action::AddPatch(id, FCS_FILE.to_owned()));
+                ui.close();
+            }
         }
         for (label, folder) in [
             (text::add_guns(), "data/equipment/guns/"),
@@ -1648,8 +1679,8 @@ fn restore_buttons(ui: &mut egui::Ui, open: &Open, actions: &mut Vec<Action>) {
     }
 }
 
-/// The "are you sure" dialog for Restore original and Overwrite defaults; Escape or a click
-/// outside cancels.
+/// The "are you sure" dialog for Restore original, Overwrite defaults and Remove; Escape or a
+/// click outside cancels.
 pub fn confirm_dialog(app: &App, confirm: Confirm, root: &egui::Ui, actions: &mut Vec<Action>) {
     let Some(item) = &app.editor.selected else {
         return;
@@ -1672,6 +1703,12 @@ pub fn confirm_dialog(app: &App, confirm: Confirm, root: &egui::Ui, actions: &mu
                     text::restore_warning(),
                     text::restore(),
                     Action::RestoreItem,
+                ),
+                Confirm::Remove => (
+                    text::remove_file_q(&item.rel),
+                    text::remove_file_warning(),
+                    text::remove(),
+                    Action::RemoveItem,
                 ),
                 Confirm::Overwrite => (
                     text::overwrite_q(name),

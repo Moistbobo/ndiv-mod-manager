@@ -181,7 +181,10 @@ fn what_is_skipped_is_listed_and_the_result_fits_the_smallest_window_in_german()
             gui.shot("import-summary-german-small");
             run(gui);
 
-            assert!(gui.sees(text::import_skipped()), "{}", gui.screen());
+            // The title says how many there are, shown or not.
+            let title = text::import_skipped().trim_end_matches(':');
+            let counted = format!("{title} (");
+            assert!(gui.sees_part(&counted), "{}", gui.screen());
             assert!(gui.sees_part(": Alpha Base 1.0"), "{}", gui.screen());
             assert!(gui.sees(text::done()), "{}", gui.screen());
             gui.shot("import-finished-skips-german-small");

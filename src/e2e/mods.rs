@@ -13,7 +13,7 @@ fn ticked_mods_are_linked_at_launch_and_unlinked_once_unticked() {
         "ticked_mods_are_linked_at_launch_and_unlinked_once_unticked",
         |gui| {
             assert!(gui.sees("0.7.12"), "{}", gui.screen());
-            assert!(gui.sees(&text::tab_mods(4)), "{}", gui.screen());
+            assert!(gui.sees(&text::tab_mods(0, 4)), "{}", gui.screen());
             assert!(gui.linked_mods().is_empty());
 
             gui.tick("Bravo Addon");
@@ -151,10 +151,10 @@ fn a_dropped_zip_is_added_and_a_right_click_deletes_it() {
 
             gui.drop_file(&zip);
             assert!(gui.sees("Foxtrot Pack"), "{}", gui.screen());
-            assert!(gui.sees(&text::tab_mods(5)), "{}", gui.screen());
+            assert!(gui.sees(&text::tab_mods(0, 5)), "{}", gui.screen());
 
             gui.right_click("Foxtrot Pack");
-            gui.click(text::delete());
+            gui.click_topmost(text::delete_more());
             assert!(
                 gui.sees(text::delete_permanent()),
                 "it asks first:\n{}",
@@ -179,12 +179,12 @@ fn deleting_a_needed_mod_names_the_mods_that_will_stop_working() {
             let warning = text::delete_breaks("Alpha Base", "Bravo Addon");
 
             gui.right_click("Alpha Base");
-            gui.click(text::delete());
+            gui.click_topmost(text::delete_more());
             assert!(gui.sees(&warning), "{}", gui.screen());
             gui.click(text::cancel());
 
             gui.right_click("Delta Patch");
-            gui.click(text::delete());
+            gui.click_topmost(text::delete_more());
             assert!(gui.sees(text::delete_permanent()), "{}", gui.screen());
             assert!(!gui.sees_part("will stop working"), "{}", gui.screen());
         },

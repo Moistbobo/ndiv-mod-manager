@@ -3,6 +3,7 @@
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
 use std::sync::Arc;
+use std::sync::atomic::Ordering;
 use std::time::{Duration, Instant};
 
 use eframe::egui::{self, Event, Key, Modifiers, PointerButton, Pos2, Rect, epaint::Shape, vec2};
@@ -90,12 +91,20 @@ pub struct Gui {
     time: f64,
     /// Every text on screen, with where it is.
     seen: Vec<(String, Rect)>,
+    /// The texts on screen that were cut short.
+    elided: Vec<String>,
     /// Where the mouse was last clicked.
     pub pointer: Pos2,
     /// What was last put on the clipboard.
     pub copied: String,
     /// Whether the window has asked to be closed.
     pub closed: bool,
+    /// Whether the last request to close was turned down.
+    pub kept_open: bool,
+    /// Whether the window has asked to be brought back from the taskbar.
+    pub restored: bool,
+    /// What eframe hands to the app with each call.
+    window: eframe::Frame,
     /// The size of the window that is drawn.
     pub size: egui::Vec2,
     /// The longest one frame has taken, which is how long the window stood still.
@@ -120,9 +129,13 @@ impl Gui {
             ctx: egui::Context::default(),
             time: 0.0,
             seen: Vec::new(),
+            elided: Vec::new(),
             pointer: Pos2::ZERO,
             copied: String::new(),
             closed: false,
+            kept_open: false,
+            restored: false,
+            window: eframe::Frame::_new_kittest(),
             size: SCREEN,
             slowest: Duration::ZERO,
             camera: Camera::from_env(),
@@ -142,39 +155,130 @@ impl Gui {
     }
 
     fn frame(&mut self, events: Vec<Event>, dropped: Vec<PathBuf>) {
+        self.draw(events, dropped, Vec::new());
+    }
+
+    /// The window's close button, or Alt+F4.
+    pub fn request_close(&mut self) {
+        (self.kept_open, self.restored) = (false, false);
+        self.draw(Vec::new(), Vec::new(), vec![egui::ViewportEvent::Close]);
+        self.settle();
+    }
+
+    fn draw(
+        &mut self,
+        events: Vec<Event>,
+        dropped: Vec<PathBuf>,
+        window: Vec<egui::ViewportEvent>,
+    ) {
         self.time += 0.5;
         let input = egui::RawInput {
             screen_rect: Some(Rect::from_min_size(Pos2::ZERO, self.size)),
             time: Some(self.time),
             focused: true,
             events,
+            viewports: std::iter::once((
+                egui::ViewportId::ROOT,
+                egui::ViewportInfo {
+                    events: window,
+                    ..Default::default()
+                },
+            ))
+            .collect(),
             dropped_files: dropped
                 .into_iter()
                 .map(|p| Arc::new(Dropped(p)) as egui::DroppedFileHandle)
                 .collect(),
             ..Default::default()
         };
-        let app = &mut self.app;
+        let (app, window) = (&mut self.app, &mut self.window);
         let started = Instant::now();
-        let mut output = self.ctx.run_ui(input, |ui| app.frame(ui));
+        // The calls of eframe for a window that is seen, in its order.
+        let mut output = self.ctx.run_ui(input, |ui| {
+            eframe::App::logic(app, ui.ctx(), window);
+            eframe::App::ui(app, ui, window);
+        });
         self.slowest = self.slowest.max(started.elapsed());
         if let Some(camera) = &mut self.camera {
             camera.follow(&output);
         }
         output.textures_delta.clear();
-        let asked = output.viewport_output.values().flat_map(|v| &v.commands);
-        self.closed |= asked
-            .into_iter()
-            .any(|c| *c == egui::ViewportCommand::Close);
+        for command in output.viewport_output.values().flat_map(|v| &v.commands) {
+            self.obey(command);
+        }
         for command in &output.platform_output.commands {
             if let egui::OutputCommand::CopyText(text) = command {
                 self.copied.clone_from(text);
             }
         }
         self.seen.clear();
+        self.elided.clear();
         for clipped in &output.shapes {
-            collect(&clipped.shape, clipped.clip_rect, &mut self.seen);
+            collect(
+                &clipped.shape,
+                clipped.clip_rect,
+                &mut self.seen,
+                &mut self.elided,
+            );
         }
+    }
+
+    fn obey(&mut self, command: &egui::ViewportCommand) {
+        self.closed |= *command == egui::ViewportCommand::Close;
+        self.kept_open |= *command == egui::ViewportCommand::CancelClose;
+        self.restored |= *command == egui::ViewportCommand::Minimized(false);
+    }
+
+    /// What eframe does while the window is minimized: `App::logic` alone, with nothing drawn.
+    pub fn minimized_pass(&mut self, events: Vec<egui::ViewportEvent>) {
+        (self.kept_open, self.restored) = (false, false);
+        let info = egui::ViewportInfo {
+            minimized: Some(true),
+            events,
+            ..Default::default()
+        };
+        let input = egui::RawInput {
+            viewports: std::iter::once((egui::ViewportId::ROOT, info)).collect(),
+            ..Default::default()
+        };
+        let (app, window) = (&mut self.app, &mut self.window);
+        let output = self
+            .ctx
+            .run_logic(&input, |ctx| eframe::App::logic(app, ctx, window));
+        for command in output.viewport_commands.values().flatten() {
+            self.obey(command);
+        }
+    }
+
+    /// Writes the window in `lang`, with that language's fonts.
+    pub fn set_lang(&mut self, lang: text::Lang) {
+        text::set_lang(lang);
+        ui::fonts::install(&self.ctx, lang);
+        self.settle();
+    }
+
+    /// The pairs of texts on screen that are drawn over each other.
+    pub fn overlaps(&self) -> Vec<String> {
+        let drawn: Vec<&(String, Rect)> = self
+            .seen
+            .iter()
+            .filter(|(text, _)| !text.trim().is_empty())
+            .collect();
+        let mut found = Vec::new();
+        for (n, (a, at)) in drawn.iter().enumerate() {
+            for (b, other) in &drawn[n + 1..] {
+                let shared = at.intersect(*other);
+                if shared.width() > 1.0 && shared.height() > 1.0 {
+                    found.push(format!("{a:?} at {at:?} and {b:?} at {other:?}"));
+                }
+            }
+        }
+        found
+    }
+
+    /// Whether `text` is on screen with its end cut off.
+    pub fn cut(&self, text: &str) -> bool {
+        self.elided.iter().any(|seen| seen == text)
     }
 
     pub fn ctx(&self) -> &egui::Context {
@@ -292,6 +396,22 @@ impl Gui {
         self.frame(vec![event(true)], Vec::new());
         self.frame(vec![event(false)], Vec::new());
         self.settle();
+        self.wait_until_idle();
+    }
+
+    /// Frames until a change on another thread has ended, unless a journey holds it.
+    #[track_caller]
+    fn wait_until_idle(&mut self) {
+        let started = Instant::now();
+        while self.app.busy.is_some() && !crate::busy::HOLD_BUSY.load(Ordering::Relaxed) {
+            assert!(
+                started.elapsed() < Duration::from_secs(300),
+                "{}",
+                self.screen()
+            );
+            std::thread::sleep(Duration::from_millis(1));
+            self.settle();
+        }
     }
 
     pub fn click_at(&mut self, pos: Pos2) {
@@ -447,15 +567,18 @@ fn start(dir: &Path) -> App {
     app
 }
 
-fn collect(shape: &Shape, clip: Rect, found: &mut Vec<(String, Rect)>) {
+fn collect(shape: &Shape, clip: Rect, found: &mut Vec<(String, Rect)>, elided: &mut Vec<String>) {
     match shape {
         Shape::Text(t) => {
             let at = t.visual_bounding_rect();
             if clip.contains(at.center()) {
-                found.push((t.galley.text().to_owned(), at));
+                found.push((t.galley.text().to_owned(), at.intersect(clip)));
+                if t.galley.elided {
+                    elided.push(t.galley.text().to_owned());
+                }
             }
         }
-        Shape::Vec(shapes) => shapes.iter().for_each(|s| collect(s, clip, found)),
+        Shape::Vec(shapes) => shapes.iter().for_each(|s| collect(s, clip, found, elided)),
         _ => {}
     }
 }

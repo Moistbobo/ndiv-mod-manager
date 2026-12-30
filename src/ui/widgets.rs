@@ -3,11 +3,14 @@
 use std::sync::Arc;
 
 use eframe::egui::{
-    self, Align2, Color32, FontId, Galley, Rect, Response, RichText, Sense, Stroke, WidgetInfo,
+    self, Align2, Color32, FontId, Galley, Key, Modifiers, Rect, Response, RichText, Sense, Stroke,
+    WidgetInfo,
     accesskit::Role,
     text::{LayoutJob, TextWrapping},
     vec2,
 };
+
+use ndiv_mod_manager::text;
 
 use super::theme::Palette;
 
@@ -20,6 +23,25 @@ fn galley(ui: &egui::Ui, text: &str, font: FontId, color: Color32) -> Arc<Galley
 pub fn truncated(ui: &egui::Ui, mut job: LayoutJob, width: f32) -> Arc<Galley> {
     job.wrap = TextWrapping::truncate_at_width(width.max(0.0));
     ui.painter().layout_job(job)
+}
+
+/// `text` on one line, held at `at` by `anchor` and ending in an ellipsis if it is wider than
+/// `width`. Returns where it was painted and whether it was cut.
+pub fn cell(
+    ui: &egui::Ui,
+    at: egui::Pos2,
+    anchor: Align2,
+    text: &str,
+    font: FontId,
+    color: Color32,
+    width: f32,
+) -> (Rect, bool) {
+    let job = LayoutJob::simple_singleline(text.to_owned(), font, color);
+    let g = truncated(ui, job, width);
+    let drawn = anchor.anchor_size(at, g.size());
+    let cut = g.elided;
+    ui.painter().galley(drawn.min, g, color);
+    (drawn, cut)
 }
 
 /// Shows on hover what `truncated` had to cut.
@@ -50,7 +72,7 @@ pub fn paint_badge(ui: &egui::Ui, right_center: egui::Pos2, text: &str, color: C
 
 /// `INSTALLED ........ 3/5` header across the full width.
 pub fn section_header(ui: &mut egui::Ui, title: &str, right: &str) {
-    header_with_room(ui, title, right, 0.0);
+    header(ui, title, right, 0.0, 2);
 }
 
 /// The width of a button that shows `text`.
@@ -60,10 +82,29 @@ pub fn button_width(ui: &egui::Ui, text: &str) -> f32 {
     text_w + 2.0 * ui.spacing().button_padding.x
 }
 
-/// A section header that keeps `room` free at its right end, and returns that area.
+/// A section header on one line that keeps `room` free at its right end, and returns that area.
 pub fn header_with_room(ui: &mut egui::Ui, title: &str, right: &str, room: f32) -> Rect {
+    header(ui, title, right, room, 1)
+}
+
+fn header(ui: &mut egui::Ui, title: &str, right: &str, room: f32, rows: usize) -> Rect {
     let pal = Palette::of(ui);
-    let (rect, response) = ui.allocate_exact_size(vec2(ui.available_width(), 24.0), Sense::hover());
+    // Beside a title of one line, a long version must not take the title's place.
+    let most = ui.available_width() * if rows == 1 { 0.25 } else { 0.5 };
+    let mut job = LayoutJob::simple_singleline(right.to_owned(), FontId::monospace(11.0), pal.dim);
+    job.wrap = TextWrapping::truncate_at_width(most);
+    let right_g = ui.painter().layout_job(job);
+    let right_w = right_g.size().x;
+    let mut job = caps_job(title, 10.5, pal.dim);
+    job.wrap = TextWrapping {
+        max_rows: rows,
+        break_anywhere: rows == 1,
+        ..TextWrapping::wrap_at_width((ui.available_width() - room - right_w - 28.0).max(0.0))
+    };
+    let g = ui.painter().layout_job(job);
+    let height = (g.size().y + 10.0).max(24.0);
+    let (rect, response) =
+        ui.allocate_exact_size(vec2(ui.available_width(), height), Sense::hover());
     let p = ui.painter();
     p.rect_filled(rect, 0.0, pal.panel);
     p.hline(
@@ -71,23 +112,18 @@ pub fn header_with_room(ui: &mut egui::Ui, title: &str, right: &str, room: f32) 
         rect.bottom() - 0.5,
         Stroke::new(1.0, pal.line),
     );
-    let right_w = galley(ui, right, FontId::monospace(11.0), pal.dim).size().x;
-    let g = truncated(
-        ui,
-        caps_job(title, 10.5, pal.dim),
-        rect.width() - room - right_w - 28.0,
-    );
-    full_text_on_hover(response, &g);
+    let response = full_text_on_hover(response, &g);
+    if right_g.elided {
+        response.on_hover_text(right);
+    }
     p.galley(
         rect.left_center() + vec2(10.0, -g.size().y / 2.0),
         g,
         pal.dim,
     );
-    p.text(
-        rect.right_center() - vec2(10.0 + room, 0.0),
-        Align2::RIGHT_CENTER,
-        right,
-        FontId::monospace(11.0),
+    p.galley(
+        rect.right_center() - vec2(10.0 + room + right_w, right_g.size().y / 2.0),
+        right_g,
         pal.dim,
     );
     rect.with_min_x(rect.right() - room)
@@ -236,6 +272,25 @@ pub fn gear_button(ui: &mut egui::Ui) -> Response {
 pub fn paint_cross(painter: &egui::Painter, center: egui::Pos2, color: Color32) {
     for arm in [vec2(4.5, 4.5), vec2(4.5, -4.5)] {
         painter.line_segment([center - arm, center + arm], Stroke::new(1.6, color));
+    }
+}
+
+/// A filter's text field, `width` wide with the button that empties it, which is there once
+/// something is typed. `find` lets Ctrl+F put the cursor in it.
+pub fn filter_box(ui: &mut egui::Ui, value: &mut String, hint: &str, width: f32, find: bool) {
+    let side = 20.0;
+    let room = if value.is_empty() {
+        width
+    } else {
+        width - side - ui.spacing().item_spacing.x
+    };
+    let edit = egui::TextEdit::singleline(value).hint_text(hint);
+    let field = ui.add(edit.desired_width(room));
+    if find && ui.input_mut(|i| i.consume_key(Modifiers::COMMAND, Key::F)) {
+        field.request_focus();
+    }
+    if !value.is_empty() && cross_button(ui, side, text::clear_filter()).clicked() {
+        value.clear();
     }
 }
 

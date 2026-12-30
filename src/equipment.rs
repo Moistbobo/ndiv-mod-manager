@@ -896,6 +896,37 @@ pub fn add_patch(m: &StoreMod, target: &str) -> Result<ItemRef> {
     Ok(item(rel))
 }
 
+/// Whether the editor can take the file out of its mod: what Add… makes. A mod's whole item files
+/// are its own content.
+pub fn removable(item: &ItemRef) -> bool {
+    item.is_patch() || item.kind == Kind::Research
+}
+
+/// Takes a patch or a research tree out of a mod. A tree that items still unlock from stays.
+pub fn remove_item(m: &StoreMod, item: &ItemRef) -> Result<()> {
+    if !removable(item) {
+        return Err(link::unsafe_path(&m.path, &item.rel));
+    }
+    if item.target().starts_with("data/research/") {
+        let tree = Document::parse(&read(m, &item.rel)?).ok();
+        let nodes: BTreeSet<&str> = tree
+            .iter()
+            .flat_map(|tree| tree.entries("nodes"))
+            .filter_map(|node| node.get("id")?.as_str())
+            .collect();
+        let locked = lockables(m, &BTreeMap::new())?
+            .into_iter()
+            .filter(|l| l.tech.as_deref().is_some_and(|tech| nodes.contains(tech)))
+            .count();
+        if locked > 0 {
+            return Err(Error::UserFile(text::tree_still_unlocks(locked)));
+        }
+    }
+    let mut changes = Changes::default();
+    changes.remove.insert(item.rel.clone());
+    apply(m, &changes, &item.rel)
+}
+
 /// The bytes of a picture or sound that replaces one of the game's.
 pub fn read_media(m: &StoreMod, rel: &str) -> Result<Vec<u8>> {
     if !link::is_safe_rel(rel) {

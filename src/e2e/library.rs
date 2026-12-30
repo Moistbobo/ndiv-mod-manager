@@ -31,7 +31,7 @@ fn files_under(dir: &std::path::Path) -> Vec<String> {
 }
 
 /// A WAV file of a tenth of a second of silence.
-fn silence() -> Vec<u8> {
+pub(super) fn silence() -> Vec<u8> {
     let data = vec![0u8; 1600];
     let mut wav = b"RIFF".to_vec();
     wav.extend((36 + data.len() as u32).to_le_bytes());
@@ -106,7 +106,7 @@ fn a_pilot_whose_model_is_gone_cannot_make_a_contact_sheet() {
             assert!(
                 gui.sees(text::open_location())
                     && gui.sees(text::generate_contact_sheet())
-                    && gui.sees(text::delete()),
+                    && gui.sees(text::delete_more()),
                 "{}",
                 gui.screen()
             );
@@ -150,7 +150,7 @@ fn nothing_is_switched_while_the_game_runs() {
             assert!(pilots_in_game(gui).is_empty(), "{}", gui.screen());
             assert_eq!(gui.app.errors.len(), 1, "{:?}", gui.app.errors);
 
-            gui.click(&text::tab_mods(4));
+            gui.click(&text::tab_mods(0, 4));
             gui.tick("Alpha Base");
             gui.click(text::launch());
             assert!(gui.linked_mods().is_empty(), "{:?}", gui.app.errors);

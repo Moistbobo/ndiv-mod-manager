@@ -9,10 +9,11 @@ use ndiv_mod_manager::game::{self, MusicPlace};
 use ndiv_mod_manager::text;
 
 use super::theme::Palette;
-use super::widgets::{caps_label, paint_badge, paint_check, section_header};
+use super::widgets::{caps_label, cell, filter_box, paint_badge, paint_check, section_header};
 use super::{
-    Action, MenuChoice, Selection, Shown, column_titles, help_lines, keyed_row, paint_added,
-    paint_selected, place_name, row_menu, selection_bar, shown_switch, tick_box,
+    Action, MenuChoice, Selection, Shown, column_titles, delete_pressed, help_lines, keyed_row,
+    list_keys, paint_added, paint_selected, place_name, row_menu, selection_bar, shown_switch,
+    tick_box,
 };
 use crate::{App, Tab};
 
@@ -60,6 +61,8 @@ struct Panel<'a> {
     play_in: Option<bool>,
     /// For the left half, which of its two lists is in front.
     decals_in_front: Option<&'a mut bool>,
+    /// Whether this is the panel that keyboard shortcuts act on.
+    keys: bool,
 }
 
 pub fn page(app: &mut App, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
@@ -100,8 +103,10 @@ pub fn page(app: &mut App, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
         decal_selection,
         decals_in_front,
         session,
+        music_keys,
         ..
     } = app;
+    let takes_keys = list_keys(ui);
     let added = session.added.as_ref();
     let translation_dates = added.map(|a| &a.localizations);
     let music_dates = added.map(|a| &a.music);
@@ -116,6 +121,7 @@ pub fn page(app: &mut App, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
             added: added.map(|a| &a.decals),
             play_in: None,
             decals_in_front: Some(decals_in_front),
+            keys: takes_keys && !*music_keys,
         }
     } else {
         Panel {
@@ -128,6 +134,7 @@ pub fn page(app: &mut App, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
             added: translation_dates,
             play_in: None,
             decals_in_front: Some(decals_in_front),
+            keys: takes_keys && !*music_keys,
         }
     };
     let mut music = Panel {
@@ -140,6 +147,7 @@ pub fn page(app: &mut App, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
         added: music_dates,
         play_in: Some(has_folders),
         decals_in_front: None,
+        keys: takes_keys && *music_keys,
     };
 
     // Translations or decals on the left, music on the right, split down the middle.
@@ -148,17 +156,18 @@ pub fn page(app: &mut App, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
     let half = ((width - 1.0) / 2.0).max(0.0);
     ui.horizontal_top(|ui| {
         ui.spacing_mut().item_spacing.x = 0.0;
-        ui.allocate_ui_with_layout(vec2(half, height), Layout::top_down(Align::Min), |ui| {
-            ui.set_min_height(height);
-            panel(ui, actions, running, &mut left);
-        });
+        let first =
+            ui.allocate_ui_with_layout(vec2(half, height), Layout::top_down(Align::Min), |ui| {
+                ui.set_min_height(height);
+                panel(ui, actions, running, &mut left);
+            });
         let (rule, _) = ui.allocate_exact_size(vec2(1.0, height), Sense::hover());
         ui.painter().vline(
             rule.center().x,
             rule.y_range(),
             egui::Stroke::new(1.0, pal.line),
         );
-        ui.allocate_ui_with_layout(
+        let second = ui.allocate_ui_with_layout(
             vec2((width - 1.0 - half).max(0.0), height),
             Layout::top_down(Align::Min),
             |ui| {
@@ -166,6 +175,17 @@ pub fn page(app: &mut App, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
                 panel(ui, actions, running, &mut music);
             },
         );
+        // The keys go to the panel that was clicked last.
+        if takes_keys
+            && ui.input(|i| i.pointer.any_pressed())
+            && let Some(at) = ui.input(|i| i.pointer.interact_pos())
+        {
+            if first.response.rect.contains(at) {
+                *music_keys = false;
+            } else if second.response.rect.contains(at) {
+                *music_keys = true;
+            }
+        }
     });
 }
 
@@ -175,6 +195,8 @@ fn panel(ui: &mut egui::Ui, actions: &mut Vec<Action>, running: bool, p: &mut Pa
         .fill(pal.panel)
         .inner_margin(egui::Margin::symmetric(10, 6))
         .show(ui, |ui| {
+            // The page takes the gap away to set the two panels side by side.
+            ui.spacing_mut().item_spacing.x = 8.0;
             ui.horizontal(|ui| {
                 match p.decals_in_front.as_deref_mut() {
                     Some(front) => {
@@ -189,11 +211,8 @@ fn panel(ui: &mut egui::Ui, actions: &mut Vec<Action>, running: bool, p: &mut Pa
                 }
                 let on = p.files.iter().filter(|l| l.state != FileState::Off).count();
                 let count = format!("{on}/{}", p.files.len());
-                ui.add(
-                    egui::TextEdit::singleline(p.filter)
-                        .hint_text(text::hint_name())
-                        .desired_width(ui.available_width() - 48.0),
-                );
+                let width = ui.available_width() - 48.0;
+                filter_box(ui, p.filter, text::hint_name(), width, p.keys);
                 ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                     ui.label(RichText::new(count).monospace().color(pal.dim));
                 });
@@ -209,7 +228,11 @@ fn panel(ui: &mut egui::Ui, actions: &mut Vec<Action>, running: bool, p: &mut Pa
         .filter(|l| p.shown.admits(l.state != FileState::Off))
         .collect();
     let keys: Vec<String> = shown.iter().map(|l| l.key()).collect();
-    if let Some(on) = selection_bar(ui, p.selection, &keys, &keys, !running) {
+    let switch = selection_bar(ui, p.selection, &keys, &keys, !running, p.keys);
+    if p.keys && !p.selection.is_empty() && delete_pressed(ui) {
+        actions.push(Action::AskDelete(Tab::UserFiles, p.selection.keys()));
+    }
+    if let Some(on) = switch {
         let chosen = keys.iter().filter(|key| p.selection.contains(key));
         actions.push(Action::SetFiles(p.kind, chosen.cloned().collect(), on));
     }
@@ -278,19 +301,16 @@ fn panel(ui: &mut egui::Ui, actions: &mut Vec<Action>, running: bool, p: &mut Pa
                 let y = rect.center().y;
                 let color = if on { pal.text } else { pal.dim };
                 paint_check(ui, egui::pos2(cols.check, y), on);
+                let (_, name_cut) = cell(
+                    ui,
+                    egui::pos2(cols.name, y),
+                    Align2::LEFT_CENTER,
+                    &file.name,
+                    FontId::proportional(13.0),
+                    color,
+                    cols.name_end - cols.name,
+                );
                 let painter = ui.painter();
-                painter
-                    .with_clip_rect(egui::Rect::from_x_y_ranges(
-                        rect.left()..=cols.name_end,
-                        rect.y_range(),
-                    ))
-                    .text(
-                        egui::pos2(cols.name, y),
-                        Align2::LEFT_CENTER,
-                        &file.name,
-                        FontId::proportional(13.0),
-                        color,
-                    );
                 painter.text(
                     egui::pos2(cols.detail_right, y),
                     Align2::RIGHT_CENTER,
@@ -323,6 +343,11 @@ fn panel(ui: &mut egui::Ui, actions: &mut Vec<Action>, running: bool, p: &mut Pa
                     let held = ui.input(|i| i.modifiers);
                     p.selection.click(key, &keys, held.shift, held.command);
                 }
+                let resp = if name_cut {
+                    resp.on_hover_text(&file.name)
+                } else {
+                    resp
+                };
                 let resp = resp | tick;
                 if resp.secondary_clicked() {
                     p.selection.context(key);

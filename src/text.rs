@@ -164,8 +164,32 @@ macro_rules! filled {
 }
 
 fixed! {
+    clear_filter: "Clear the filter", "清除筛选", "清除篩選", "フィルターを消去", "필터 지우기",
+        "Borrar el filtro", "Очистить фильтр", "Limpar o filtro", "Καθαρισμός φίλτρου",
+        "Filter leeren", "Effacer le filtre", "Effacer le filtre", "Wyczyść filtr", "Очистити фільтр";
+    mp_no_mods_on: "You have no mods turned on. You can join an unmodded host.", "你没有启用任何模组。可以加入未装模组的主机。", "你沒有啟用任何模組。可以加入未裝模組的主機。", "有効なMODはありません。MODなしのホストに参加できます。", "켜진 모드가 없습니다. 모드가 없는 호스트에 참가할 수 있습니다.",
+        "No tienes ningún mod activado. Puedes unirte a un anfitrión sin mods.", "У вас нет включённых модов. Можно подключаться к хосту без модов.", "Você não tem nenhum mod ativado. Você pode entrar em um host sem mods.", "Δεν έχετε ενεργό κανένα mod. Μπορείτε να συνδεθείτε σε host χωρίς mod.",
+        "Du hast keine Mods aktiviert. Du kannst einem Host ohne Mods beitreten.", "Vous n'avez aucun mod activé. Vous pouvez rejoindre un hôte sans mods.", "Vous n'avez aucun mod activé. Vous pouvez rejoindre un hôte sans mods.", "Nie masz włączonych modów. Możesz dołączyć do hosta bez modów.", "У вас немає увімкнених модів. Можна приєднатися до хоста без модів.";
+    remove_from_mod: "Remove from mod…", "从模组中移除…", "從模組中移除…", "MODから削除…", "모드에서 제거…",
+        "Quitar del mod…", "Убрать из мода…", "Remover do mod…", "Αφαίρεση από το mod…",
+        "Aus Mod entfernen…", "Retirer du mod…", "Retirer du mod…", "Usuń z moda…", "Прибрати з мода…";
+    remove_file_warning: "The file is deleted from the mod.", "该文件将从模组中删除。", "該檔案將從模組中刪除。", "このファイルはMODから削除されます。", "이 파일은 모드에서 삭제됩니다.",
+        "El archivo se elimina del mod.", "Файл будет удалён из мода.", "O arquivo é excluído do mod.", "Το αρχείο διαγράφεται από το mod.",
+        "Die Datei wird aus der Mod gelöscht.", "Le fichier est supprimé du mod.", "Le fichier est supprimé du mod.", "Plik zostanie usunięty z moda.", "Файл буде видалено з мода.";
+    close_unsaved_q: "Close with unsaved changes?", "有未保存的更改，仍要关闭？", "有未儲存的變更，仍要關閉？", "未保存の変更がありますが閉じますか？", "저장하지 않은 변경이 있는데 닫을까요?",
+        "¿Cerrar con cambios sin guardar?", "Закрыть с несохранёнными изменениями?", "Fechar com alterações não salvas?", "Κλείσιμο με μη αποθηκευμένες αλλαγές;",
+        "Mit ungespeicherten Änderungen schließen?", "Fermer avec des modifications non enregistrées ?", "Fermer avec des modifications non enregistrées ?", "Zamknąć z niezapisanymi zmianami?", "Закрити з незбереженими змінами?";
+    close_unsaved_warning: "Your unsaved Mod Editor and pilot changes will be lost.", "模组编辑器和驾驶员中未保存的更改将会丢失。", "模組編輯器和駕駛員中未儲存的變更將會遺失。", "MODエディターとパイロットの未保存の変更は失われます。", "모드 편집기와 파일럿의 저장하지 않은 변경 사항이 사라집니다.",
+        "Se perderán los cambios sin guardar del editor de mods y de los pilotos.", "Несохранённые изменения в редакторе модов и у пилотов будут потеряны.", "As alterações não salvas do editor de mods e dos pilotos serão perdidas.", "Οι μη αποθηκευμένες αλλαγές στον επεξεργαστή mod και στους πιλότους θα χαθούν.",
+        "Ungespeicherte Änderungen im Mod-Editor und an Piloten gehen verloren.", "Les modifications non enregistrées de l'éditeur de mods et des pilotes seront perdues.", "Les modifications non enregistrées de l'éditeur de mods et des pilotes seront perdues.", "Niezapisane zmiany w edytorze modów i u pilotów zostaną utracone.", "Незбережені зміни в редакторі модів і в пілотів буде втрачено.";
+    close_without_saving: "Close without saving", "不保存并关闭", "不儲存並關閉", "保存せずに閉じる", "저장하지 않고 닫기",
+        "Cerrar sin guardar", "Закрыть без сохранения", "Fechar sem salvar", "Κλείσιμο χωρίς αποθήκευση",
+        "Ohne Speichern schließen", "Fermer sans enregistrer", "Fermer sans enregistrer", "Zamknij bez zapisywania", "Закрити без збереження";
+    linking_mods: "Putting your mods into the game…", "正在将模组放入游戏…", "正在將模組放入遊戲…", "MODをゲームに配置しています…", "모드를 게임에 넣는 중…",
+        "Poniendo tus mods en el juego…", "Добавляем моды в игру…", "Colocando seus mods no jogo…", "Τα mod σας μπαίνουν στο παιχνίδι…",
+        "Deine Mods werden ins Spiel gebracht…", "Ajout de vos mods au jeu…", "Ajout de vos mods au jeu…", "Dodawanie modów do gry…", "Додаємо ваші моди до гри…";
     // The Multiplayer page.
-    tab_multiplayer: "Multiplayer (Experimental)", "联机（实验性）", "連線遊玩（實驗性）", "マルチプレイ（試験的）", "멀티플레이 (실험적)",
+    tab_multiplayer: "Multiplayer (experimental)", "联机（实验性）", "連線遊玩（實驗性）", "マルチプレイ（試験的）", "멀티플레이 (실험적)",
         "Multijugador (experimental)", "Мультиплеер (β)", "Multijogador (experimental)", "Πολλοί παίκτες (πειρ.)",
         "Mehrspieler (experimentell)", "Multijoueur (expérimental)", "Multijoueur (expérimental)", "Gra wieloosobowa (eksp.)", "Мережева гра (експ.)";
     mp_nothing: "Your enabled mods are all your own. You can join an unmodded host.", "已启用的模组都只影响你自己。可以加入未装模组的主机。", "已啟用的模組都只影響你自己。可以加入未裝模組的主機。", "有効なMODはすべて自分だけのものです。MODなしのホストに参加できます。", "켜진 모드는 모두 나에게만 적용됩니다. 모드가 없는 호스트에 참가할 수 있습니다.",
@@ -207,7 +231,7 @@ fixed! {
     mp_tick_hint: "A mod you have never used also needs ticking in the game's MODS menu, then a game restart.", "从未用过的模组还需要在游戏的 MODS 菜单中勾选，然后重启游戏。", "從未用過的模組還需要在遊戲的 MODS 選單中勾選，然後重新啟動遊戲。", "初めて使うMODは、ゲームのMODSメニューでもチェックを入れてから再起動してください。", "처음 쓰는 모드는 게임의 MODS 메뉴에서도 체크한 뒤 게임을 다시 시작해야 합니다.",
         "Un mod que nunca has usado también hay que marcarlo en el menú MODS del juego y reiniciar el juego.", "Мод, который вы ещё не использовали, нужно также отметить в меню MODS в игре и перезапустить игру.", "Um mod que você nunca usou também precisa ser marcado no menu MODS do jogo, e o jogo reiniciado.", "Ένα mod που δεν έχετε χρησιμοποιήσει ποτέ πρέπει να επιλεγεί και στο μενού MODS του παιχνιδιού και να γίνει επανεκκίνηση.",
         "Ein noch nie genutzter Mod muss auch im MODS-Menü des Spiels angehakt und das Spiel neu gestartet werden.", "Un mod jamais utilisé doit aussi être coché dans le menu MODS du jeu, puis le jeu redémarré.", "Un mod jamais utilisé doit aussi être coché dans le menu MODS du jeu, puis le jeu redémarré.", "Mod, którego nigdy nie używałeś, trzeba też zaznaczyć w menu MODS w grze, a potem uruchomić grę ponownie.", "Мод, яким ви ще не користувалися, треба також позначити в меню MODS у грі й перезапустити гру.";
-    mp_actions: "Recommended Actions", "建议操作", "建議操作", "推奨される対応", "권장 조치",
+    mp_actions: "Recommended actions", "建议操作", "建議操作", "推奨される対応", "권장 조치",
         "Acciones recomendadas", "Рекомендуемые действия", "Ações recomendadas", "Προτεινόμενες ενέργειες",
         "Empfohlene Schritte", "Actions recommandées", "Actions recommandées", "Zalecane działania", "Рекомендовані дії";
     mp_copy_actions: "Copy actions", "复制操作", "複製操作", "対応をコピー", "조치 복사",
@@ -761,10 +785,10 @@ fixed! {
     open_location: "Open file location", "打开文件所在位置", "開啟檔案位置", "ファイルの場所を開く", "파일 위치 열기",
         "Abrir ubicación del archivo", "Открыть расположение файла", "Abrir local do arquivo", "Άνοιγμα θέσης αρχείου",
         "Dateispeicherort öffnen", "Ouvrir l'emplacement du fichier", "Ouvrir l'emplacement du fichier", "Otwórz lokalizację pliku", "Відкрити розташування файлу";
-    select_all: "Select All", "全选", "全選", "すべて選択", "모두 선택",
+    select_all: "Select all", "全选", "全選", "すべて選択", "모두 선택",
         "Seleccionar todo", "Выбрать все", "Selecionar tudo", "Επιλογή όλων",
         "Alle auswählen", "Tout sélectionner", "Tout sélectionner", "Zaznacz wszystko", "Вибрати все";
-    deselect_all: "Deselect All", "取消全选", "取消全選", "選択をすべて解除", "모두 선택 해제",
+    deselect_all: "Deselect all", "取消全选", "取消全選", "選択をすべて解除", "모두 선택 해제",
         "Deseleccionar todo", "Снять выделение", "Desmarcar tudo", "Αποεπιλογή όλων",
         "Auswahl aufheben", "Tout désélectionner", "Tout désélectionner", "Odznacz wszystko", "Зняти виділення";
     disable: "Disable", "停用", "停用", "無効にする", "비활성화",
@@ -1478,9 +1502,9 @@ fixed! {
     model_damaged: "the model file is damaged", "模型文件已损坏", "模型檔案已損毀", "モデルファイルが壊れています", "모델 파일이 손상되었습니다",
         "el archivo del modelo está dañado", "файл модели повреждён", "o arquivo do modelo está danificado", "το αρχείο του μοντέλου είναι κατεστραμμένο",
         "die Modelldatei ist beschädigt", "le fichier du modèle est endommagé", "le fichier du modèle est endommagé", "plik modelu jest uszkodzony", "файл моделі пошкоджено";
-    not_glb: "this is not a binary glTF file", "这不是二进制 glTF 文件", "這不是二進位 glTF 檔案", "バイナリ glTF ファイルではありません", "바이너리 glTF 파일이 아닙니다",
-        "no es un archivo glTF binario", "это не двоичный файл glTF", "este não é um arquivo glTF binário", "δεν είναι δυαδικό αρχείο glTF",
-        "das ist keine binäre glTF-Datei", "ce n'est pas un fichier glTF binaire", "ce n'est pas un fichier glTF binaire", "to nie jest binarny plik glTF", "це не двійковий файл glTF";
+    not_glb: "this is not a .glb model file", "这不是 .glb 模型文件", "這不是 .glb 模型檔案", ".glb のモデルファイルではありません", ".glb 모델 파일이 아닙니다",
+        "no es un archivo de modelo .glb", "это не файл модели .glb", "este não é um arquivo de modelo .glb", "δεν είναι αρχείο μοντέλου .glb",
+        "das ist keine .glb-Modelldatei", "ce n'est pas un fichier de modèle .glb", "ce n'est pas un fichier de modèle .glb", "to nie jest plik modelu .glb", "це не файл моделі .glb";
     model_files_too_large: "the model is over 64 MiB with its files", "模型及其文件超过 64 MiB", "模型及其檔案超過 64 MiB", "モデルとそのファイルの合計が 64 MiB を超えています", "모델과 그 파일이 64 MiB를 넘습니다",
         "el modelo pesa más de 64 MiB con sus archivos", "модель вместе с файлами больше 64 МиБ", "o modelo passa de 64 MiB com os arquivos", "το μοντέλο ξεπερνά τα 64 MiB με τα αρχεία του",
         "das Modell ist mit seinen Dateien über 64 MiB groß", "le modèle dépasse 64 Mio avec ses fichiers", "le modèle dépasse 64 Mio avec ses fichiers", "model wraz z plikami przekracza 64 MiB", "модель разом із файлами більша за 64 МіБ";
@@ -1547,9 +1571,9 @@ fixed! {
     no_model: "None", "无", "無", "なし", "없음",
         "Ninguno", "Нет", "Nenhum", "Κανένα",
         "Keines", "Aucun", "Aucun", "Brak", "Немає";
-    model_no_scene: "the model has no scene", "模型中没有场景", "模型中沒有場景", "モデルにシーンがありません", "모델에 장면이 없습니다",
-        "el modelo no tiene escena", "в модели нет сцены", "o modelo não tem cena", "το μοντέλο δεν έχει σκηνή",
-        "das Modell hat keine Szene", "le modèle n'a pas de scène", "le modèle n'a pas de scène", "model nie ma sceny", "у моделі немає сцени";
+    model_no_scene: "the file has no model in it", "文件中没有模型", "檔案中沒有模型", "ファイルにモデルが入っていません", "파일에 모델이 없습니다",
+        "el archivo no contiene ningún modelo", "в файле нет модели", "o arquivo não contém nenhum modelo", "το αρχείο δεν περιέχει μοντέλο",
+        "die Datei enthält kein Modell", "le fichier ne contient aucun modèle", "le fichier ne contient aucun modèle", "plik nie zawiera modelu", "у файлі немає моделі";
     model_bad_triangle: "the model has a triangle that points outside it", "模型中有三角形引用了超出范围的顶点", "模型中有三角形參照了超出範圍的頂點", "モデルに範囲外を参照する三角形があります", "모델에 범위를 벗어난 정점을 참조하는 삼각형이 있습니다",
         "el modelo tiene un triángulo que apunta fuera de él", "в модели есть треугольник, ссылающийся за её пределы", "o modelo tem um triângulo que aponta para fora dele", "το μοντέλο έχει τρίγωνο που δείχνει εκτός του",
         "das Modell hat ein Dreieck, das nach außen verweist", "le modèle a un triangle qui pointe en dehors de lui", "le modèle a un triangle qui pointe en dehors de lui", "model ma trójkąt wskazujący poza siebie", "у моделі є трикутник, що посилається за її межі";
@@ -1939,9 +1963,9 @@ fixed! {
     skipped_patch: "The game skips this patch, as it cannot read it as one.", "游戏无法将此文件作为补丁读取，因此会跳过它。", "遊戲無法將此檔案當作修補檔讀取，因此會略過它。", "ゲームはこのファイルをパッチとして読み取れないため、読み飛ばします。", "게임이 이 파일을 패치로 읽을 수 없어 건너뜁니다.",
         "El juego omite este parche porque no puede leerlo como tal.", "Игра пропускает этот патч: не может прочитать его как патч.", "O jogo ignora este patch, pois não consegue lê-lo como um.", "Το παιχνίδι παραλείπει αυτό το patch, καθώς δεν μπορεί να το διαβάσει ως patch.",
         "Das Spiel überspringt diesen Patch, da es ihn nicht als solchen lesen kann.", "Le jeu ignore ce patch, faute de pouvoir le lire comme tel.", "Le jeu ignore ce patch, faute de pouvoir le lire comme tel.", "Gra pomija tę łatkę, bo nie może jej odczytać jako łatki.", "Гра пропускає цей патч, бо не може прочитати його як патч.";
-    no_items: "No installed mod has a file the editor lists.", "已安装的模组中没有编辑器可列出的文件。", "已安裝的模組中沒有編輯器可列出的檔案。", "インストール済みのMODに、エディターで一覧表示できるファイルはありません。", "설치된 모드에 편집기가 표시할 수 있는 파일이 없습니다.",
-        "Ningún mod instalado tiene un archivo que el editor muestre.", "Ни в одном установленном моде нет файлов, которые показывает редактор.", "Nenhum mod instalado tem um arquivo que o editor liste.", "Κανένα εγκατεστημένο mod δεν έχει αρχείο που να εμφανίζει ο επεξεργαστής.",
-        "Kein installierter Mod hat eine Datei, die der Editor auflistet.", "Aucun mod installé n'a de fichier que l'éditeur répertorie.", "Aucun mod installé n'a de fichier que l'éditeur répertorie.", "Żaden zainstalowany mod nie ma pliku, który pokazuje edytor.", "Жоден встановлений мод не має файлу, який показує редактор.";
+    no_items: "None of your mods has anything to edit here. Press New mod… to make one.", "你的模组中没有可在此编辑的内容。按“新建模组…”来创建一个。", "你的模組中沒有可在此編輯的內容。按「新增模組…」來建立一個。", "ここで編集できる内容を持つMODがありません。「新規MOD…」を押して作成してください。", "여기에서 편집할 내용이 있는 모드가 없습니다. “새 모드…”를 눌러 만드세요.",
+        "Ninguno de tus mods tiene algo que editar aquí. Pulsa Nuevo mod… para crear uno.", "Ни в одном из ваших модов нечего редактировать. Нажмите «Новый мод…», чтобы создать свой.", "Nenhum dos seus mods tem algo para editar aqui. Clique em Novo mod… para criar um.", "Κανένα από τα mod σας δεν έχει κάτι για επεξεργασία εδώ. Πατήστε Νέο mod… για να φτιάξετε ένα.",
+        "Keiner deiner Mods hat hier etwas zu bearbeiten. Drücke „Neue Mod…“, um eine zu erstellen.", "Aucun de vos mods n'a quoi que ce soit à modifier ici. Appuyez sur Nouveau mod… pour en créer un.", "Aucun de vos mods n'a quoi que ce soit à modifier ici. Appuyez sur Nouveau mod… pour en créer un.", "Żaden z twoich modów nie ma tu nic do edycji. Naciśnij Nowy mod…, aby go utworzyć.", "Жоден з ваших модів не має що тут редагувати. Натисніть «Новий мод…», щоб створити свій.";
     nothing_matches: "Nothing matches the filter.", "没有符合筛选条件的项目。", "沒有符合篩選條件的項目。", "条件に合うものはありません。", "필터와 일치하는 항목이 없습니다.",
         "Nada coincide con el filtro.", "Ничего не подходит под фильтр.", "Nada corresponde ao filtro.", "Τίποτα δεν ταιριάζει με το φίλτρο.",
         "Nichts passt zum Filter.", "Rien ne correspond au filtre.", "Rien ne correspond au filtre.", "Nic nie pasuje do filtra.", "Нічого не відповідає фільтру.";
@@ -2872,7 +2896,7 @@ fixed! {
     contact_sheet: "Contact sheet", "联系表", "聯絡表", "コンタクトシート", "콘택트 시트",
         "Hoja de contactos", "Контактный лист", "Folha de contato", "Φύλλο επαφών",
         "Kontaktbogen", "Planche-contact", "Planche-contact", "Arkusz poglądowy", "Контактний аркуш";
-    generate_contact_sheet: "Generate Contact Sheet", "生成联系表", "產生聯絡表", "コンタクトシートを生成", "콘택트 시트 생성",
+    generate_contact_sheet: "Generate contact sheet", "生成联系表", "產生聯絡表", "コンタクトシートを生成", "콘택트 시트 생성",
         "Generar hoja de contactos", "Создать контактный лист", "Gerar folha de contato", "Δημιουργία φύλλου επαφών",
         "Kontaktbogen erstellen", "Créer une planche-contact", "Créer une planche-contact", "Utwórz arkusz poglądowy", "Створити контактний аркуш";
     generate_contact_sheet_hover: "Generate a 360° contact sheet of the model in its rest pose, then preview it before saving", "生成模型静止姿势的 360° 联系表，并在保存前预览", "產生模型靜止姿勢的 360° 聯絡表，並在儲存前預覽", "モデルをレストポーズのまま 360° コンタクトシートにし、保存前にプレビューします", "모델의 정지 자세를 360° 콘택트 시트로 생성하고 저장 전에 미리 봅니다",
@@ -3142,9 +3166,9 @@ fixed! {
     arm_fire: "Gun forward", "枪口朝向", "槍口朝向", "銃の正面", "총 정면",
         "Cañón hacia delante", "Оружие вперёд", "Arma para a frente", "Όπλο προς τα εμπρός",
         "Waffe nach vorn", "Arme vers l'avant", "Arme vers l'avant", "Broń w przód", "Зброя вперед";
-    fcs_profiles_title: "FCS PROFILES", "火控配置", "火控設定檔", "FCS プロファイル", "FCS 프로필",
-        "PERFILES FCS", "ПРОФИЛИ FCS", "PERFIS FCS", "ΠΡΟΦΙΛ FCS",
-        "FCS-PROFILE", "PROFILS FCS", "PROFILS FCS", "PROFILE FCS", "ПРОФІЛІ FCS";
+    fcs_profiles_title: "FCS profiles", "火控配置", "火控設定檔", "FCS プロファイル", "FCS 프로필",
+        "Perfiles FCS", "Профили FCS", "Perfis FCS", "Προφίλ FCS",
+        "FCS-Profile", "Profils FCS", "Profils FCS", "Profile FCS", "Профілі FCS";
     badge_fcs: "FCS", "火控", "火控", "FCS", "FCS",
         "FCS", "FCS", "FCS", "FCS",
         "FCS", "FCS", "FCS", "FCS", "FCS";
@@ -3716,6 +3740,18 @@ fixed! {
 }
 
 filled! {
+    remove_file_q(file: &str): "Remove {file} from the mod?", "从模组中移除 {file}？", "從模組中移除 {file}？", "{file} をMODから削除しますか？", "모드에서 {file}을(를) 제거할까요?",
+        "¿Quitar {file} del mod?", "Убрать {file} из мода?", "Remover {file} do mod?", "Αφαίρεση του {file} από το mod;",
+        "{file} aus der Mod entfernen?", "Retirer {file} du mod ?", "Retirer {file} du mod ?", "Usunąć {file} z moda?", "Прибрати {file} з мода?";
+    tree_still_unlocks(n: usize): "Items that this research tree unlocks: {n}. Clear their research first, then remove the tree.", "由此研究树解锁的物品：{n}。请先清除它们的研究设置，再移除研究树。", "由此研究樹解鎖的物品：{n}。請先清除它們的研究設定，再移除研究樹。", "この研究ツリーで解放されるアイテム：{n}。先にそれらの研究設定を外してから、ツリーを削除してください。", "이 연구 트리가 해금하는 항목: {n}. 먼저 해당 항목의 연구 설정을 지운 다음 트리를 제거하세요.",
+        "Objetos que este árbol de investigación desbloquea: {n}. Quita primero su investigación y luego el árbol.", "Предметы, которые открывает это дерево исследований: {n}. Сначала уберите у них исследование, затем удаляйте дерево.", "Itens que esta árvore de pesquisa desbloqueia: {n}. Remova a pesquisa deles primeiro e depois a árvore.", "Αντικείμενα που ξεκλειδώνει αυτό το δέντρο έρευνας: {n}. Αφαιρέστε πρώτα την έρευνά τους και μετά το δέντρο.",
+        "Gegenstände, die dieser Forschungsbaum freischaltet: {n}. Entferne zuerst ihre Forschung, dann den Baum.", "Objets que cet arbre de recherche débloque : {n}. Retirez d'abord leur recherche, puis l'arbre.", "Objets que cet arbre de recherche débloque : {n}. Retirez d'abord leur recherche, puis l'arbre.", "Przedmioty odblokowywane przez to drzewo badań: {n}. Najpierw usuń ich badania, a potem drzewo.", "Предмети, які відкриває це дерево досліджень: {n}. Спочатку приберіть у них дослідження, потім видаляйте дерево.";
+    turning_pilots_on(done: usize, total: usize): "Turning pilots on… {done} of {total}", "正在启用驾驶员… {done}/{total}", "正在啟用駕駛員… {done}/{total}", "パイロットを有効にしています… {done}/{total}", "파일럿 켜는 중… {done}/{total}",
+        "Activando pilotos… {done} de {total}", "Включаем пилотов… {done} из {total}", "Ativando pilotos… {done} de {total}", "Ενεργοποίηση πιλότων… {done} από {total}",
+        "Piloten werden aktiviert… {done} von {total}", "Activation des pilotes… {done} sur {total}", "Activation des pilotes… {done} sur {total}", "Włączanie pilotów… {done} z {total}", "Увімкнення пілотів… {done} з {total}";
+    turning_pilots_off(done: usize, total: usize): "Turning pilots off… {done} of {total}", "正在停用驾驶员… {done}/{total}", "正在停用駕駛員… {done}/{total}", "パイロットを無効にしています… {done}/{total}", "파일럿 끄는 중… {done}/{total}",
+        "Desactivando pilotos… {done} de {total}", "Выключаем пилотов… {done} из {total}", "Desativando pilotos… {done} de {total}", "Απενεργοποίηση πιλότων… {done} από {total}",
+        "Piloten werden deaktiviert… {done} von {total}", "Désactivation des pilotes… {done} sur {total}", "Désactivation des pilotes… {done} sur {total}", "Wyłączanie pilotów… {done} z {total}", "Вимкнення пілотів… {done} з {total}";
     delete_counts(mods: usize, pilots: usize, files: usize, decals: usize): "Mods: {mods} · Pilots: {pilots} · User files: {files} · Decals: {decals}", "模组：{mods} · 驾驶员：{pilots} · 用户文件：{files} · 贴花：{decals}", "模組：{mods} · 駕駛員：{pilots} · 使用者檔案：{files} · 貼花：{decals}", "MOD：{mods} · パイロット：{pilots} · ユーザーファイル：{files} · デカール：{decals}", "모드: {mods} · 파일럿: {pilots} · 사용자 파일: {files} · 데칼: {decals}",
         "Mods: {mods} · Pilotos: {pilots} · Archivos de usuario: {files} · Calcomanías: {decals}", "Моды: {mods} · Пилоты: {pilots} · Файлы пользователя: {files} · Декали: {decals}", "Mods: {mods} · Pilotos: {pilots} · Arquivos do usuário: {files} · Decalques: {decals}", "Mod: {mods} · Πιλότοι: {pilots} · Αρχεία χρήστη: {files} · Decal: {decals}",
         "Mods: {mods} · Piloten: {pilots} · Benutzerdateien: {files} · Abziehbilder: {decals}", "Mods : {mods} · Pilotes : {pilots} · Fichiers utilisateur : {files} · Décalcomanies : {decals}", "Mods : {mods} · Pilotes : {pilots} · Fichiers utilisateur : {files} · Décalques : {decals}", "Mody: {mods} · Piloci: {pilots} · Pliki użytkownika: {files} · Kalkomanie: {decals}", "Моди: {mods} · Пілоти: {pilots} · Файли користувача: {files} · Декалі: {decals}";
@@ -3877,9 +3913,9 @@ filled! {
     version_hover(dir: &dyn Display, file: &str): "{dir}\nGame version read from {file}", "{dir}\n游戏版本读取自 {file}", "{dir}\n遊戲版本讀取自 {file}", "{dir}\nゲームバージョンは {file} から取得", "{dir}\n게임 버전을 {file}에서 읽음",
         "{dir}\nVersión del juego leída de {file}", "{dir}\nВерсия игры прочитана из {file}", "{dir}\nVersão do jogo lida de {file}", "{dir}\nΗ έκδοση του παιχνιδιού διαβάστηκε από το {file}",
         "{dir}\nSpielversion gelesen aus {file}", "{dir}\nVersion du jeu lue dans {file}", "{dir}\nVersion du jeu lue dans {file}", "{dir}\nWersja gry odczytana z {file}", "{dir}\nВерсію гри прочитано з {file}";
-    tab_mods(n: usize): "Mods ({n})", "模组 ({n})", "模組 ({n})", "MOD ({n})", "모드 ({n})",
-        "Mods ({n})", "Моды ({n})", "Mods ({n})", "Mod ({n})",
-        "Mods ({n})", "Mods ({n})", "Mods ({n})", "Mody ({n})", "Моди ({n})";
+    tab_mods(on: usize, n: usize): "Mods ({on}/{n})", "模组 ({on}/{n})", "模組 ({on}/{n})", "MOD ({on}/{n})", "모드 ({on}/{n})",
+        "Mods ({on}/{n})", "Моды ({on}/{n})", "Mods ({on}/{n})", "Mod ({on}/{n})",
+        "Mods ({on}/{n})", "Mods ({on}/{n})", "Mods ({on}/{n})", "Mody ({on}/{n})", "Моди ({on}/{n})";
     tab_pilots(on: usize, n: usize): "Custom Pilots ({on}/{n})", "自定义驾驶员 ({on}/{n})", "自訂駕駛員 ({on}/{n})", "カスタムパイロット ({on}/{n})", "사용자 지정 파일럿 ({on}/{n})",
         "Pilotos ({on}/{n})", "Пилоты ({on}/{n})", "Pilotos ({on}/{n})", "Πιλότοι ({on}/{n})",
         "Piloten ({on}/{n})", "Pilotes ({on}/{n})", "Pilotes ({on}/{n})", "Piloci ({on}/{n})", "Пілоти ({on}/{n})";

@@ -1,5 +1,6 @@
 //! The import dialogs: what the file holds, the progress, and what was done.
 
+use eframe::egui::scroll_area::ScrollBarVisibility;
 use eframe::egui::{self, Align, Layout, RichText, vec2};
 use ndiv_mod_manager::import::{Archive, Kind, Report, Staged, Target};
 use ndiv_mod_manager::profiles::{MAX_NAME, Profiles};
@@ -172,12 +173,16 @@ fn finished(report: &Report, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
     if groups.iter().any(|(_, names)| !names.is_empty()) {
         egui::ScrollArea::vertical()
             .max_height(200.0)
+            // Always drawn, so that a list with more below does not look complete.
+            .scroll_bar_visibility(ScrollBarVisibility::AlwaysVisible)
             .show(ui, |ui| {
                 ui.set_width(ui.available_width());
                 for (title, names) in groups {
                     if names.is_empty() {
                         continue;
                     }
+                    let title = title.trim_end_matches([':', '：']).trim_end();
+                    let title = format!("{title} ({})", names.len());
                     ui.label(RichText::new(title).color(pal.warn));
                     for name in names {
                         ui.label(RichText::new(name).monospace().size(12.0).color(pal.dim));

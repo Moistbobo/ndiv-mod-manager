@@ -65,6 +65,10 @@ change the **Mods folder**. Otherwise mods are kept in `store\` beside the exe.
 - **Select several.** Shift+click selects a range. Ctrl+click adds or removes one. **Enable** and
   **Disable** act on the selection.
 - **Right-click** a mod to edit it, show it in Explorer, or delete it.
+- **Keys.** **Ctrl+A** selects all the rows shown, **Delete** deletes the selection after asking, and
+  **Ctrl+F** puts the cursor in the filter. They work on Mods, Custom pilots and User files, where
+  they act on the panel you clicked last. In the Mod Editor, **Ctrl+F** finds an item and **Delete**
+  removes a patch or research tree. **✕** beside a filter empties it.
 - **In the game folder.** The side panel lists mods by name. A mod you put in the game's `mods`
   folder yourself shows **ADDED IN GAME**; the manager does not change it.
 - **Several versions.** Drop another version of a mod onto the window to keep both. The **VERSION**
@@ -86,7 +90,7 @@ change the **Mods folder**. Otherwise mods are kept in `store\` beside the exe.
   tick turns all of them on or off, and shows a dash while only some are on. Unticking it keeps the
   members that another ticked mod needs. There is one level only, and a mod that two collections
   need stays on its own row. When the filter or the switch hides some members of an unfolded
-  collection, the row's tick still changes the whole package. **Select All** takes the collection's
+  collection, the row's tick still changes the whole package. **Select all** takes the collection's
   own row only if it matches too, and **Enable** / **Disable** do not add the hidden members to it.
   What a selected mod needs, or what needs it, still follows it as above.
 - **Folders.** Sort the list into folders. Select mods, right-click them and use **Move to folder**.
@@ -192,7 +196,7 @@ The list shows these files under each mod:
 
 - **Guns, shields and racks:** `data/equipment/guns`, `shields` and `racks`
 - **Machines:** `data/tsf_stats`, and each custom TSF's `tsf/<folder>/tsf.json`
-- **Aim profiles:** `data/pylon_fcs.json`, listed as **FCS PROFILES**
+- **Aim profiles:** `data/pylon_fcs.json`, listed as **FCS profiles**
 - **BETA numbers:** `data/beta_kinds.json`
 - **Patches:** every `.json` under `patches/<mod id>/data`, marked **PATCH** and named after the game
   file it changes
@@ -241,6 +245,9 @@ Each row of a patch's form shows the game's value. **Reset** takes your change o
 **Add…** lists only the files that the modding kit in your game folder includes. The form shows the
 kit's file with this mod's patch on it, and not what other mods change in the same file. Tick the mod
 on the **Mods** tab to use it in the game.
+
+To undo an **Add…**, right-click the patch or research tree in the list and choose **Remove from
+mod…**. This deletes its file from the mod. A research tree stays while an item still unlocks from it.
 
 You can change:
 
@@ -321,7 +328,7 @@ Good to know:
 - **Adjust in 3D** on a custom TSF's **NOZZLE** card shows its model in plain grey, and dragging an
   arrow moves the exhaust flame. It needs a `.glb` with both nozzle joints. The view is
   approximate, so check the placement in the game.
-- **Generate Contact Sheet** is in the right-click menu of every item in the Mod Editor's list. It
+- **Generate contact sheet** is in the right-click menu of every item in the Mod Editor's list. It
   renders the same nine-view JPG as a pilot's sheet, previews it in the contact sheet window, and
   suggests `<item> contact sheet.jpg` when saving. It needs the same model as **Preview model**: a `.glb`,
   or the copy Godot imported of a static one.
@@ -336,7 +343,7 @@ Good to know:
 - **Ctrl+Z** undoes your last unsaved change to the item, and **Ctrl+Y** or **Ctrl+Shift+Z** redoes it. It works only in the Mod Editor tab. Save, Discard, Restore and Overwrite defaults are not undone.
 - **Restore original** undoes everything since your first save. It asks first, because it can't be undone.
 - Rebuilding or updating a mod replaces your edits.
-- Unsaved edits are lost when you close the manager.
+- Closing the manager with unsaved edits, here or on a pilot, asks first.
 - In multiplayer, everyone needs the same files.
 
 The hold points of a two-handed gun (`two_palm`, `two_support`, `two_butt`) have no editor yet. A Positioning card was built, but changing them did not work in game 0.7.8, so it is hidden. It will be tried again in a future version. The points can still be edited by hand in the gun's `.json`, and the editor keeps them.
@@ -359,23 +366,23 @@ Click a pilot to open the side panel:
   you never set is left to the pilot's class. Needs game version 0.7.10 or newer.
 - **Save** writes the background and style to `pilot.json`, and needs the game closed.
 
-Right-click the pilot row and choose **Generate Contact Sheet** (Mod Editor items have the same
+Right-click the pilot row and choose **Generate contact sheet** (Mod Editor items have the same
 entry in their list's right-click menu):
 
-- **Generate Contact Sheet** makes a shareable JPG of the model with a fixed 3×3 grid of nine
+- **Generate contact sheet** makes a shareable JPG of the model with a fixed 3×3 grid of nine
   angles spaced around it (0° to 320°, a full 360° turn) and a band of statistics: triangles,
   materials, draw calls, textures, and estimated VRAM usage (every image in the file as uncompressed RGBA with
   mipmaps, plus the mesh data). Every angle shows the model in
   its resting T/A pose, with no animation applied, so models that do not work with the shared
   animation clips still produce a clean sheet. Morph targets stay in their default shape.
-  - Choosing **Generate Contact Sheet** renders the sheet in the background and opens a preview.
+  - Choosing **Generate contact sheet** renders the sheet in the background and opens a preview.
     Once it is ready, **Save JPG…** asks where to save it (suggesting `<pilot> contact sheet.jpg`).
     Nothing is written into the pilot's folder or anywhere else until you save it.
   - One sheet renders at a time; switching pilots or tabs does not stop it. Pending jobs can be
     removed, a running job can be cancelled, and failed jobs can be retried. **Clear finished**
-    releases stored sheets. Choosing **Generate Contact Sheet** again while a finished sheet is
+    releases stored sheets. Choosing **Generate contact sheet** again while a finished sheet is
     still current reuses it without rendering it again.
-  - If the model changes, its old sheet is marked as stale. Choose **Generate Contact Sheet**
+  - If the model changes, its old sheet is marked as stale. Choose **Generate contact sheet**
     again, then save it to refresh the file.
   - Everything is rendered inside the manager with the preview's shaders and the fonts the window
     already uses. Blender or another external tool is not needed.
@@ -414,7 +421,7 @@ work the same way and need game version 0.7.6 or newer.
   folder of your User Dropbox folder. Decals already in another game folder are not picked up by
   themselves: drop them onto the window once.
 
-Each panel has its own filter, **All / Enabled / Disabled** switch, **Select All** / **Deselect All**,
+Each panel has its own filter, **All / Enabled / Disabled** switch, **Select all** / **Deselect all**,
 **Enable** / **Disable**, and right-click menu (show in Explorer, delete).
 
 The game must be closed to tick, untick or delete.

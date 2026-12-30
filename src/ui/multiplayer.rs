@@ -322,6 +322,8 @@ pub fn page(app: &mut App, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
     advance(app, ui.ctx());
     let game_version = app.game_version.clone().unwrap_or_default();
     let running = app.running;
+    let on = app.session.enabled();
+    let any_on = app.mods.iter().any(|m| on.contains(&m.manifest.id));
     let MultiplayerPane {
         read,
         comparing,
@@ -347,7 +349,7 @@ pub fn page(app: &mut App, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
                             snapshot.mods.iter().map(|m| m.installed.clone()).collect();
                         multiplayer::compare(&installed, theirs)
                     });
-                    heading(ui, mine.mods.len(), rows.as_deref());
+                    heading(ui, mine.mods.len(), any_on, rows.as_deref());
                     buttons(ui, &mine, comparing, pasted, actions);
                     let pal = Palette::of(ui);
                     if *comparing {
@@ -428,7 +430,7 @@ fn progress(ui: &mut egui::Ui, reading: &Reading) {
         });
 }
 
-fn heading(ui: &mut egui::Ui, counting: usize, rows: Option<&[Row]>) {
+fn heading(ui: &mut egui::Ui, counting: usize, any_on: bool, rows: Option<&[Row]>) {
     let pal = Palette::of(ui);
     let (title, color, hint) = match rows {
         Some(rows) => {
@@ -439,6 +441,7 @@ fn heading(ui: &mut egui::Ui, counting: usize, rows: Option<&[Row]>) {
             let color = if n == 0 { pal.accent } else { pal.warn };
             (text::mp_differences(n), color, text::mp_compare_hint())
         }
+        None if !any_on => (text::mp_no_mods_on().into(), pal.text, text::mp_rule()),
         None if counting == 0 => (text::mp_nothing().into(), pal.text, text::mp_rule()),
         None => (text::mp_must_match(counting), pal.text, text::mp_rule()),
     };
