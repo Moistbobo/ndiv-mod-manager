@@ -1,6 +1,7 @@
 //! The window: top bar, mod list, side pane, status bar. Drawing only reads `App`; anything the
 //! user does comes back as an `Action` for `App::act` to carry out.
 
+mod bidi;
 mod code_mods;
 mod conflicts;
 mod delete;
