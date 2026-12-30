@@ -2,9 +2,11 @@
 
 use std::io::Write;
 
+use ndiv_mod_manager::config::LanguageChoice;
 use ndiv_mod_manager::text;
 
 use super::journey;
+use super::tour::speak;
 
 #[test]
 fn ticked_mods_are_linked_at_launch_and_unlinked_once_unticked() {
@@ -244,6 +246,67 @@ fn a_tick_while_the_game_runs_says_when_it_applies() {
             assert!(!gui.sees(at_launch), "{}", gui.screen());
             gui.launch();
             assert_eq!(gui.linked_mods(), ["alpha", "delta"], "{}", gui.screen());
+        },
+    );
+}
+
+#[test]
+fn the_tallest_add_dialog_fits_the_smallest_window() {
+    journey(
+        module_path!(),
+        "the_tallest_add_dialog_fits_the_smallest_window",
+        |gui| {
+            let dir = gui.dir.clone();
+            let zip_of = |name: &str, files: &[(&str, &str)]| {
+                let path = dir.join(name);
+                let mut zip = zip::ZipWriter::new(std::fs::File::create(&path).unwrap());
+                for (file, body) in files {
+                    zip.start_file(*file, zip::write::SimpleFileOptions::default())
+                        .unwrap();
+                    zip.write_all(body.as_bytes()).unwrap();
+                }
+                zip.finish().unwrap();
+                path
+            };
+            let first = zip_of(
+                "All_v1.0.zip",
+                &[
+                    ("override.cfg", "[autoload]\nBoot=\"*res://x/x.gd\"\n"),
+                    ("x/x.gd", "extends Node\n"),
+                ],
+            );
+            gui.drop_file(&first);
+            gui.click(text::i_understand());
+            gui.click(text::code_add());
+            let started = std::time::Instant::now();
+            while gui.app.code.rows.is_empty() {
+                assert!(started.elapsed().as_secs() < 30, "{}", gui.screen());
+                std::thread::sleep(std::time::Duration::from_millis(5));
+                gui.settle();
+            }
+
+            // An update that replaces every part, found in a text file, in a long language.
+            speak(gui, LanguageChoice::El, text::Lang::El);
+            let parts = ["Mods", "Crash", "Terrain", "Game", "Net", "Pilots", "Xinba"];
+            let lines: String = ["Boot"]
+                .iter()
+                .chain(&parts)
+                .map(|name| format!("{name}=\"res://x/x.gd\"\n"))
+                .collect();
+            let second = zip_of(
+                "All_v2.0.zip",
+                &[("README.txt", &lines), ("x/x.gd", "extends Node\n")],
+            );
+            gui.drop_file(&second);
+            let title = gui.at(&text::code_update_title("All", "2.0"));
+            let warning = gui.at(&text::code_replaces_parts(&parts.join(", ")));
+            let update = gui.at(text::code_update());
+            let cancel = gui.at(text::cancel());
+            // The frame around the dialog needs some room beyond its first and last words.
+            assert!(title.top() > 15.0, "{title:?}");
+            assert!(warning.bottom() < update.top(), "{warning:?}");
+            assert!(update.bottom() < 505.0, "{update:?}");
+            assert!(cancel.bottom() < 505.0, "{cancel:?}");
         },
     );
 }

@@ -737,6 +737,14 @@ fn autoload_name(setting: &Setting) -> Option<&str> {
     matches!(section, "autoload" | "autoload_prepend").then_some(name)
 }
 
+/// The parts of the game that these settings replace, named as the game names them.
+pub fn replaced_parts(settings: &[Setting]) -> Vec<&'static str> {
+    let names: Vec<&str> = settings.iter().filter_map(autoload_name).collect();
+    let mut parts = block::GAME_AUTOLOADS.to_vec();
+    parts.retain(|part| names.iter().any(|name| name.eq_ignore_ascii_case(part)));
+    parts
+}
+
 /// The script an autoload loads. A `*` in front only makes it reachable by name.
 fn autoload_target(setting: &Setting) -> Option<&str> {
     autoload_name(setting)?;
@@ -1036,9 +1044,11 @@ impl ScriptMod {
     /// These mods carry no id, so this goes by what they put in the game: the same autoload name,
     /// or half of the package's folders.
     fn is_updated_by(&self, contents: &Contents) -> bool {
+        // A part of the game is no mod's own name: two that replace it are two mods.
         let names = |settings: &[Setting]| -> HashSet<String> {
             let names = settings.iter().filter_map(autoload_name);
-            names.map(str::to_owned).collect()
+            let own = names.filter(|name| !block::replaces_game(name));
+            own.map(str::to_owned).collect()
         };
         let folders = |linked: &Linked| -> HashSet<String> {
             linked.folders.iter().map(|f| f.to_lowercase()).collect()

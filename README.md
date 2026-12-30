@@ -114,14 +114,16 @@ change the **Mods folder**. Otherwise mods are kept in `store\` beside the exe.
   code on your PC with your Windows account's access, and the manager doesn't check them. A mod with
   no `override.cfg` is taken when its `.txt` or `.md` files show the line, and you are asked to check
   it. `.bat` files are never run, read or stored. A mod that replaces part of the game, such as the
-  game's mod loader, is refused.
+  game's mod loader, can be added, and the dialog warns you that the game or other mods may stop
+  working.
   - A new one is off. Turning it on under **MODS WITH CODE** also ticks the ordinary mods that came
     with it, and turning it off leaves them ticked. Changes apply at **Launch**. Each profile has
     its own.
   - A package that shares a script name, or at least half of its folders, with an installed mod is
-    offered as an **Update**. The new version is kept beside the old one. The row's version button
-    switches back or deletes one, and right-clicking the row deletes the mod. Deleting all of it
-    names how many files you or the mod added, which go with it.
+    offered as an **Update**. A name of the game's own, such as `Mods`, doesn't count. The new
+    version is kept beside the old one. The row's version button switches back or deletes one, and
+    right-clicking the row deletes the mod. Deleting all of it names how many files you or the mod
+    added, which go with it.
   - Game 0.8.0 has Xinba's mod built in. A copy of the old one, in the library or put in by hand,
     is marked **BUILT IN**, and a note says what to turn off. The manager switches nothing off itself.
   - **CLASH** marks mods that are on and bring different files or settings under one name. The one

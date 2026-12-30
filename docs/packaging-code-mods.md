@@ -79,11 +79,14 @@ of theirs, together with those of other mods. To do that it must understand ever
 | A value over several lines, such as an `[input]` action | Refused. Add the action in your script with `InputMap` |
 | A `Vector2(...)`, `Color(...)` or array value | Refused. Set it in your script |
 | A byte order mark (Notepad's "UTF-8 with BOM") | Refused. Save as plain UTF-8 |
-| An autoload named `Mods`, `Crash`, `Terrain`, `Game`, `Net`, `Pilots` or `Xinba` | Refused, because it replaces part of the game |
+| An autoload named `Mods`, `Crash`, `Terrain`, `Game`, `Net`, `Pilots` or `Xinba` | Allowed. The player is warned that you replace part of the game |
 | `application/config/project_settings_override` | Refused, because it loads a second settings file |
 | The renderer driver or `driver/threads/thread_model` | Ignored. They are the player's settings |
 
 One mod with one autoload is easiest to combine. Start your other scripts from that one.
+
+If you replace part of the game, extend the game's own script, so that the rest keeps working. For
+`Mods`, start your script with `extends "res://scripts/mods.gd"`.
 
 ## Names and versions
 
@@ -94,8 +97,8 @@ These mods have no ID, so the manager goes by names.
   uses the date it was added.
 - **New number for every release.** A version the player already has is refused.
 - **Updates:** a zip is offered as an update if it shares an autoload name with an installed mod, or
-  if at least half of its top folders are the same. Rename both and players get a second mod
-  instead of an update.
+  if at least half of its top folders are the same. The game's own names, such as `Mods`, don't
+  count. Rename both and players get a second mod instead of an update.
 - **Generic names cause trouble.** With a folder called `Scripts` or an autoload called `Main`, your
   mod can be offered as an update of someone else's. Add your name or a tag.
 
@@ -169,5 +172,4 @@ Then turn it on, press **Launch** and try it in the game.
 | its override.cfg sets nothing the manager would use | Add your line under `[autoload]` |
 | the manager can't combine line N of its override.cfg | Make that line a plain one-line setting. For line 1, check for a byte order mark |
 | its override.cfg loads a second settings file | Remove `project_settings_override` |
-| it replaces part of the game | Rename the autoload |
 | it holds a file the manager will not write | Rename that file. Windows must allow the name, and links aren't accepted |

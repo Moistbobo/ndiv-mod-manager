@@ -816,6 +816,34 @@ fn the_players_own_scripts_are_switched_beside_the_block() {
     assert_eq!(s.cfg().as_deref(), Some(PLAYERS));
 }
 
+#[test]
+fn the_players_own_loader_line_comes_back_when_the_mod_is_off() {
+    for players in [PLAYERS, "[autoload]\nMods=\"res://own/mods.gd\"\n"] {
+        let mut s = Sandbox::new();
+        put(&s.game(OVERRIDE_FILE), players);
+        let id = s.add(
+            "Tree v1",
+            &[
+                (OVERRIDE_FILE, &settings("Mods", "Tree")),
+                ("Tree/Mods.gd", "x"),
+            ],
+            None,
+        );
+        s.turn(&id, true);
+        s.sync();
+        let cfg = rewritten(&s.cfg().unwrap());
+        assert!(cfg.contains("Mods=\"*res://Tree/Mods.gd\""), "{cfg}");
+        put(&s.game(OVERRIDE_FILE), &cfg);
+        s.turn(&id, false);
+        s.sync();
+        let says = |cfg: &str| -> Vec<String> {
+            let lines = cfg.lines().filter(|line| !line.is_empty());
+            lines.map(str::to_owned).collect()
+        };
+        assert_eq!(says(&s.cfg().unwrap()), says(&rewritten(players)));
+    }
+}
+
 /// Runs a real game with real packages: `NDIVMM_SCRIPT_GAME` is a game folder to link from, on
 /// the drive of `NDIVMM_SCRIPT_WORK`, a folder to work in. `NDIVMM_SCRIPT_MODS` lists the
 /// packages, split by `;`. Each run's log stays in the work folder.

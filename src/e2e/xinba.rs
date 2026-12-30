@@ -47,6 +47,10 @@ fn add(gui: &mut Gui, files: &[(&str, &str)]) {
     gui.drop_file(&path);
     gui.click(text::i_understand());
     gui.click(text::code_add());
+    wait_for_row(gui);
+}
+
+fn wait_for_row(gui: &mut Gui) {
     let started = Instant::now();
     while !gui.sees(NAME) {
         assert!(
@@ -119,6 +123,88 @@ fn the_library_copy_is_marked_until_it_and_its_packs_are_off() {
             gui.click(text::select_all());
             gui.click(text::disable());
             assert_shows(gui, true, false, false, false);
+        },
+    );
+}
+
+/// The layout of Tech Tree 4.2.0: his loader, but none of the old scripts it could start.
+fn drop_4_2_0(gui: &mut Gui) {
+    let path = gui.dir.join(format!("{NAME}_v4.2.0.zip"));
+    let mut zip = zip::ZipWriter::new(std::fs::File::create(&path).unwrap());
+    for (name, contents) in [
+        (
+            "override.cfg",
+            "[autoload]\nXinbaModules=\"res://XinbaModules.gd\"\nMods=\"*res://Xinba420/Start.gd\"\n",
+        ),
+        ("XinbaModules.gd", LOADER),
+        ("Xinba420/Start.gd", "extends \"res://scripts/mods.gd\"\n"),
+        ("NDIV_Loadouts/Entry.gd", "extends Node\n"),
+    ] {
+        zip.start_file(name, zip::write::SimpleFileOptions::default())
+            .unwrap();
+        zip.write_all(contents.as_bytes()).unwrap();
+    }
+    zip.finish().unwrap();
+    gui.drop_file(&path);
+}
+
+#[test]
+fn tech_tree_4_2_0_alone_is_not_marked_built_in() {
+    journey(
+        module_path!(),
+        "tech_tree_4_2_0_alone_is_not_marked_built_in",
+        |gui| {
+            game_is(gui, "0.8.0");
+            drop_4_2_0(gui);
+            assert!(gui.sees(text::code_replaces_loader()), "{}", gui.screen());
+            gui.click(text::i_understand());
+            gui.click(text::code_add());
+            wait_for_row(gui);
+            gui.click(NAME);
+            assert!(gui.sees(text::badge_runs_code()), "{}", gui.screen());
+            assert_shows(gui, false, false, false, false);
+        },
+    );
+}
+
+#[test]
+fn tech_tree_4_2_0_updates_4_1_8_without_the_built_in_mark() {
+    journey(
+        module_path!(),
+        "tech_tree_4_2_0_updates_4_1_8_without_the_built_in_mark",
+        |gui| {
+            game_is(gui, "0.8.0");
+            add_research(gui);
+            assert_shows(gui, true, true, false, true);
+            drop_4_2_0(gui);
+            assert!(gui.sees(text::code_update()), "{}", gui.screen());
+            gui.click(text::i_understand());
+            gui.click(text::code_update());
+            let started = Instant::now();
+            while gui.app.code.rows[0].release != "4.2.0" {
+                assert!(
+                    started.elapsed() < Duration::from_secs(30),
+                    "{}",
+                    gui.screen()
+                );
+                std::thread::sleep(Duration::from_millis(5));
+                gui.settle();
+            }
+            gui.settle();
+            // The ordinary mods of 4.1.8 are still ticked, which the packs note is about.
+            assert_shows(gui, false, false, false, true);
+            gui.tick(PACK);
+            gui.tick(OTHERS_PACK);
+            assert_shows(gui, false, false, false, false);
+
+            let id = gui.app.code.rows[0].id.clone();
+            gui.app.use_code_version(&id, "4.1.8");
+            gui.app.session.lock().unwrap().sync_scripts().unwrap();
+            let cfg = std::fs::read_to_string(gui.dir.join("game/override.cfg")).unwrap();
+            assert!(
+                cfg.contains("XinbaModules.gd") && !cfg.contains("Mods="),
+                "{cfg}"
+            );
         },
     );
 }

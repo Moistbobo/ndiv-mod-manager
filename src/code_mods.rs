@@ -48,6 +48,8 @@ pub struct CodeRow {
     pub clashes: bool,
     /// It starts Xinba's own scripts.
     pub xinba: bool,
+    /// The parts of the game it replaces.
+    pub replaces: Vec<&'static str>,
 }
 
 /// The question before a package is added.
@@ -92,6 +94,7 @@ pub struct Accept {
     pub unaccepted: bool,
     pub id: String,
     pub name: String,
+    pub replaces: Vec<&'static str>,
     pub ticked: bool,
 }
 
@@ -108,9 +111,6 @@ fn refused(path: &Path, refusal: &Refusal) -> String {
         Refusal::NoSettings => text::refused_no_settings(&name),
         Refusal::Settings(block::Refusal::NotPlain { line }) => text::refused_line(&name, *line),
         Refusal::Settings(block::Refusal::SecondFile) => text::refused_second_file(&name),
-        Refusal::Settings(block::Refusal::GameAutoload { name: part }) => {
-            text::refused_replaces_game(&name, part)
-        }
         Refusal::UnsafeName(file) => text::refused_unsafe(&name, file),
     }
 }
@@ -344,6 +344,7 @@ impl App {
                     changed: used.changed(),
                     clashes: clashing.contains(&m.id.as_str()),
                     xinba: used.starts_xinba(),
+                    replaces: script_mod::replaced_parts(&used.record.settings),
                 }
             })
             .collect();
@@ -447,6 +448,7 @@ impl App {
                 id: row.id.clone(),
                 name: row.name.clone(),
                 unaccepted: row.unaccepted,
+                replaces: row.replaces.clone(),
                 ticked: false,
             });
         }
