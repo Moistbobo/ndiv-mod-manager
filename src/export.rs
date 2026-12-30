@@ -743,6 +743,7 @@ mod tests {
                 "rpm": true,
                 "game_dir": dir.join("game"),
                 "script_hashes": {"x": {"y": "z"}},
+                "telemetry": {"on": {"id": "an-install-id"}},
             })
             .to_string(),
         );
@@ -771,7 +772,14 @@ mod tests {
         let folder = dir.file_name().unwrap().to_str().unwrap();
         for name in wanted.iter().filter(|n| n.ends_with(".json")) {
             let text = String::from_utf8(read(&dest, name)).unwrap();
-            for needle in [folder, "script_hashes", "game_dir", "_source"] {
+            for needle in [
+                folder,
+                "script_hashes",
+                "game_dir",
+                "_source",
+                "telemetry",
+                "an-install-id",
+            ] {
                 assert!(!text.contains(needle), "{name} holds {needle}: {text}");
             }
         }

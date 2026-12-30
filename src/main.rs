@@ -11,7 +11,7 @@ use eframe::egui;
 use ndiv_mod_manager::added;
 use ndiv_mod_manager::agent::Access;
 use ndiv_mod_manager::collection;
-use ndiv_mod_manager::config::{AppPaths, Config};
+use ndiv_mod_manager::config::{AppPaths, Config, Sharing};
 use ndiv_mod_manager::conflict::{self, Conflict};
 use ndiv_mod_manager::deploy::SyncReport;
 use ndiv_mod_manager::dropbox::{self, AddOutcome, FileKind, UserFile};
@@ -47,7 +47,9 @@ use ndiv_mod_manager::{game, logger};
 mod busy;
 mod code_mods;
 mod poll;
+mod telemetry;
 mod ui;
+use telemetry::Telemetry;
 use ui::{Action, SheetKey, SoundSource, Turn};
 
 /// Which page the window shows.
@@ -239,6 +241,7 @@ fn main() -> eframe::Result {
 
 struct App {
     session: Session,
+    telemetry: Telemetry,
     profile_dialog: Option<ProfileDialog>,
     folder_dialog: Option<(FolderKind, FolderDialog)>,
     /// The active profile when the dialog was opened.
@@ -365,9 +368,13 @@ struct App {
 impl App {
     fn new(paths: AppPaths, exe_dir: &Path) -> Self {
         let (session, errors) = Session::open(paths, exe_dir);
+        // First of all, so that a crash while the library is read is reported.
+        let mut telemetry = Telemetry::of_build();
+        telemetry.apply(session.config.telemetry.as_ref());
         let (tx, rx) = channel();
         let mut app = Self {
             session,
+            telemetry,
             profile_dialog: None,
             folder_dialog: None,
             profile_dialog_for: String::new(),
@@ -464,7 +471,52 @@ impl App {
         app.refresh();
         app.recover();
         app.restore_links();
+        app.describe_setup();
         app
+    }
+
+    /// Whether to ask about sharing. Not over a config.json that cannot be read: it may hold the
+    /// answer.
+    fn asks_telemetry(&self) -> bool {
+        self.telemetry.available()
+            && self.session.config_read
+            && self.session.config.telemetry.is_none()
+    }
+
+    /// Takes the player's answer. Sharing starts only once it is saved, and stops in any case.
+    fn set_telemetry(&mut self, on: bool) {
+        let before = self.session.config.telemetry.clone();
+        let answer = if on {
+            Sharing::On {
+                id: sentry::types::random_uuid().to_string(),
+            }
+        } else {
+            self.telemetry.stop();
+            Sharing::Off
+        };
+        let saved = self.session.lock().and_then(|mut session| {
+            session.config.telemetry = Some(answer);
+            session.save_config()
+        });
+        if let Err(e) = saved {
+            if on {
+                self.session.config.telemetry = before;
+            }
+            return self.fail(e);
+        }
+        self.telemetry.apply(self.session.config.telemetry.as_ref());
+        self.describe_setup();
+    }
+
+    fn describe_setup(&mut self) {
+        self.telemetry.setup(&telemetry::Setup {
+            game_version: self.game_version.as_deref(),
+            language: text::lang().code(),
+            mod_editor: self.session.config.mod_editor,
+            mods: self.mods.len(),
+            pilots: self.pilot_list.len(),
+            user_files: self.translation_list.len() + self.music_list.len() + self.decal_list.len(),
+        });
     }
 
     fn recover(&mut self) {
@@ -1429,6 +1481,7 @@ impl App {
                 let erased = dialog.erased();
                 self.delete_all = Some(dialog);
                 if erased {
+                    self.telemetry.stop();
                     return;
                 }
             }
@@ -2480,6 +2533,7 @@ impl App {
     }
 
     fn add_dropped(&mut self, path: &Path) {
+        self.telemetry.used("drop_file");
         let is_model = path.is_file()
             && path.extension().is_some_and(|e| {
                 game::PILOT_MODEL_EXTENSIONS
@@ -2720,6 +2774,7 @@ impl App {
     /// Shows the settings, profiles and library as they are now.
     fn show_reloaded(&mut self, ctx: &egui::Context) {
         self.check = None;
+        self.telemetry.apply(self.session.config.telemetry.as_ref());
         // Installing fonts reads large files, so only a changed language does it.
         let lang = self.session.config.language.lang();
         if lang != text::lang() {
@@ -2785,6 +2840,7 @@ impl App {
     fn act(&mut self, action: Action, ctx: &egui::Context) {
         // So that the click acts on what is on disk, not on lists read before someone else wrote.
         self.follow_outside_changes(ctx);
+        self.telemetry.count(&action);
         match action {
             Action::SetMods(ids, on) => self.set_mods(ids, on),
             Action::SetSelected(ids, members, on) => self.set_selected(ids, members, on),
@@ -3088,6 +3144,7 @@ impl App {
             }
             Action::CancelModEditor => self.version_presses = 0,
             Action::SetAgentAccess(on) => self.set_agent_access(on),
+            Action::SetTelemetry(on) => self.set_telemetry(on),
             Action::OpenConflicts => {
                 // The order may have been changed in the game since the last refresh.
                 self.refresh_load_order();

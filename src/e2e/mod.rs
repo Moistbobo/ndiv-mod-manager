@@ -23,6 +23,7 @@ mod real_game;
 mod settings;
 mod side_panel;
 mod stress;
+mod telemetry;
 mod tour;
 mod xinba;
 

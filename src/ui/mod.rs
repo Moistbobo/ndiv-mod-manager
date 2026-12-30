@@ -25,6 +25,7 @@ mod rows;
 mod scripts;
 mod selection;
 mod sheet_queue;
+mod telemetry;
 pub mod theme;
 pub mod toasts;
 mod versions;
@@ -249,6 +250,8 @@ pub enum Action {
     CancelModEditor,
     /// Whether `ndivmm-cli` may be used here.
     SetAgentAccess(bool),
+    /// Whether crash reports and usage statistics are shared.
+    SetTelemetry(bool),
     /// The popup that shows what each conflict overwrites.
     OpenConflicts,
     CloseConflicts,
@@ -309,6 +312,9 @@ pub fn draw(app: &mut App, root: &mut egui::Ui) -> Vec<Action> {
     }
     if app.pending_close {
         close_warning(root, &mut actions);
+    }
+    if app.asks_telemetry() {
+        telemetry::dialog(root, &mut actions);
     }
     if let Some(busy) = &app.busy {
         busy_dialog(busy, root);
@@ -988,6 +994,10 @@ fn settings(app: &App, root: &egui::Ui, actions: &mut Vec<Action>) {
                             .color(pal.dim)
                             .size(12.0);
                         ui.label(warning);
+                        ui.add_space(10.0);
+                    }
+                    if app.telemetry.available() {
+                        telemetry::setting(app, ui, actions);
                         ui.add_space(10.0);
                     }
                     let version = RichText::new(text::manager_version(env!("CARGO_PKG_VERSION")))

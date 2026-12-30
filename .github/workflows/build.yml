@@ -38,6 +38,9 @@ jobs:
         run: ./check.ps1
 
       - name: Build release
+        env:
+          # Without it the manager neither asks nor sends anything, so only a release has it.
+          SENTRY_DSN: ${{ github.ref == 'refs/heads/release' && secrets.SENTRY_DSN || '' }}
         run: cargo build --release --locked
 
       - name: Check dependencies
@@ -64,6 +67,23 @@ jobs:
         env:
           VT_API_KEY: ${{ secrets.VT_API_KEY }}
         run: ./.github/vt-scan.ps1
+
+      # Before the release, so that its first crash report already has names and lines.
+      - name: Upload debug symbols to Sentry
+        if: github.ref == 'refs/heads/release'
+        shell: pwsh
+        env:
+          SENTRY_DSN: ${{ secrets.SENTRY_DSN }}
+          SENTRY_ORG: ${{ secrets.SENTRY_ORG }}
+          SENTRY_PROJECT: ${{ secrets.SENTRY_PROJECT }}
+          SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
+        run: |
+          if (-not $env:SENTRY_DSN) {
+            Write-Host "::warning::SENTRY_DSN is not set, so this release sends no crash reports."
+            exit 0
+          }
+          npx --yes sentry@4.9.0 debug-file upload "$env:SENTRY_ORG/$env:SENTRY_PROJECT" target/release/ndiv_mod_manager.pdb --type pdb --wait
+          exit $LASTEXITCODE
 
       - name: Attest build provenance
         if: github.ref == 'refs/heads/release'
