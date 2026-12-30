@@ -16,7 +16,8 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  windows:
+  # Not "windows": master requires the check of that name, from checks.yml.
+  journeys:
     runs-on: windows-latest
     timeout-minutes: 45
     steps:

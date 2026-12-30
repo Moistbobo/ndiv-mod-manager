@@ -2,13 +2,16 @@ name: checks
 
 on:
   pull_request:
+  # Two pull requests can each pass and still break together.
+  push:
+    branches: [master]
 
 permissions:
   contents: read
 
-# One check run per PR; a new push cancels the stale run.
+# One check run per ref; a new push to a PR cancels the stale run, and every merge keeps its own.
 concurrency:
-  group: checks-${{ github.ref }}
+  group: checks-${{ github.event_name == 'push' && github.sha || github.ref }}
   cancel-in-progress: true
 
 jobs:
