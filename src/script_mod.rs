@@ -29,7 +29,20 @@ use crate::{archive, bounded, game, link, store, text, xinba};
 const RECORD_FILE: &str = "package.json";
 const FILES_DIR: &str = "files";
 /// The files whose change makes the player accept a mod again.
-const CODE: [&str; 4] = ["gd", "gdshader", "tscn", "tres"];
+const CODE: [&str; 12] = [
+    "gd",
+    "gdc",
+    "gdshader",
+    "gdextension",
+    "tscn",
+    "scn",
+    "tres",
+    "res",
+    "dll",
+    "exe",
+    "pck",
+    "zip",
+];
 /// In the staging folder: the version folder to put in place, and the bundled mods.
 const STAGED_VERSION: &str = "version";
 const STAGED_MODS: &str = "bundled";

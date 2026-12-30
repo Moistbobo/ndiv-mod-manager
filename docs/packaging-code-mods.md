@@ -111,8 +111,9 @@ Your folder in the game is a link to the manager's library, so what you write th
   `settings.default.cfg` and create `settings.cfg` on first run.
 - Settings can also go in `user://`, which doesn't depend on the version.
 - Deleting the mod in the manager deletes what it wrote in its folder. Files in `user://` stay.
-- **Don't write `.gd`, `.gdshader`, `.tscn` or `.tres` files over your own.** The manager then marks
-  the mod **CHANGED** and asks the player to accept it again.
+- **Don't write over your own code files:** `.gd`, `.gdc`, `.gdshader`, `.gdextension`, `.tscn`,
+  `.scn`, `.tres`, `.res`, `.dll`, `.exe`, `.pck` or `.zip`. The manager then marks the mod
+  **CHANGED** and asks the player to accept it again.
 
 ## Other mods
 
