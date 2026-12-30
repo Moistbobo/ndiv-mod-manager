@@ -1411,10 +1411,10 @@ impl App {
     }
 
     fn ask_export(&mut self) {
-        let today = chrono::Local::now().format("%Y-%m-%d");
+        let now = chrono::Local::now().format("%Y-%m-%d-%H%M%S");
         let picked = rfd::FileDialog::new()
             .add_filter("zip", &["zip"])
-            .set_file_name(format!("ndiv-backup-{today}.zip"))
+            .set_file_name(format!("ndiv-mods-backup-{now}.zip"))
             .save_file();
         if let Some(path) = picked {
             self.start_export(path);
