@@ -20,6 +20,9 @@ jobs:
       contents: write
       id-token: write      # build provenance attestation
       attestations: write
+      pull-requests: read # the notes typed into the release PR
+    outputs:
+      created: ${{ steps.release.outputs.created }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
@@ -110,9 +113,38 @@ jobs:
           retention-days: 30
 
       - name: Publish release
+        id: release
         if: github.ref == 'refs/heads/release'
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
           SCAN_URL: ${{ steps.virustotal.outputs.url }}
         run: ./.github/release.ps1 -ScanUrl $env:SCAN_URL
+
+      - name: Keep the Discord messages for the notify job
+        if: steps.release.outputs.created == 'true'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: discord-messages
+          path: target/release/discord.json
+          if-no-files-found: error
+
+  # Its own job, so that it can be run again without a second release.
+  notify:
+    needs: windows
+    if: needs.windows.outputs.created == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: discord-messages
+          path: ${{ runner.temp }}
+
+      - name: Post to Discord
+        shell: pwsh
+        env:
+          DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
+        run: ./.github/notify-discord.ps1 "$env:RUNNER_TEMP/discord.json"
