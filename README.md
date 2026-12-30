@@ -336,7 +336,7 @@ Good to know:
 - **Ctrl+Z** undoes your last unsaved change to the item, and **Ctrl+Y** or **Ctrl+Shift+Z** redoes it. It works only in the Mod Editor tab. Save, Discard, Restore and Overwrite defaults are not undone.
 - **Restore original** undoes everything since your first save. It asks first, because it can't be undone.
 - Rebuilding or updating a mod replaces your edits.
-- Unsaved edits are lost when you close the manager.
+- Closing the manager with unsaved edits, here or on a pilot, asks first.
 - In multiplayer, everyone needs the same files.
 
 The hold points of a two-handed gun (`two_palm`, `two_support`, `two_butt`) have no editor yet. A Positioning card was built, but changing them did not work in game 0.7.8, so it is hidden. It will be tried again in a future version. The points can still be edited by hand in the gun's `.json`, and the editor keeps them.

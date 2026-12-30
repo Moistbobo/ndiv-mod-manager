@@ -208,6 +208,9 @@ pub enum Action {
     /// Launch after the warning about unsaved changes.
     ConfirmLaunch,
     CancelLaunch,
+    /// The answers to the warning about closing with unsaved changes.
+    ConfirmClose,
+    CancelClose,
     SetTheme(ThemeChoice),
     SetLanguage(LanguageChoice),
     DismissErrors,
@@ -296,6 +299,9 @@ pub fn draw(app: &mut App, root: &mut egui::Ui) -> Vec<Action> {
     }
     if let Some(job) = &mut app.import {
         import::dialog(job, app.session.profiles.as_ref(), root, &mut actions);
+    }
+    if app.pending_close {
+        close_warning(root, &mut actions);
     }
     if let Some(busy) = &app.busy {
         busy_dialog(busy, root);
@@ -612,38 +618,72 @@ fn busy_dialog(busy: &crate::busy::Busy, root: &egui::Ui) {
 
 /// Warns that unsaved edits won't be part of the launch; Escape or a click outside cancels.
 fn launch_warning(root: &egui::Ui, actions: &mut Vec<Action>) {
+    unsaved_warning(
+        root,
+        [
+            text::unsaved_launch_q(),
+            text::unsaved_launch_warning(),
+            text::launch_anyway(),
+        ],
+        [Action::ConfirmLaunch, Action::CancelLaunch],
+        actions,
+    );
+}
+
+/// Asks before unsaved edits are lost with the window; Escape or a click outside cancels.
+fn close_warning(root: &egui::Ui, actions: &mut Vec<Action>) {
+    unsaved_warning(
+        root,
+        [
+            text::close_unsaved_q(),
+            text::close_unsaved_warning(),
+            text::close_without_saving(),
+        ],
+        [Action::ConfirmClose, Action::CancelClose],
+        actions,
+    );
+}
+
+fn unsaved_warning(
+    root: &egui::Ui,
+    [title, warning, go_on]: [&str; 3],
+    [confirm, cancel]: [Action; 2],
+    actions: &mut Vec<Action>,
+) {
     let pal = Palette::of(root);
     let frame = egui::Frame::new()
         .fill(pal.panel)
         .stroke(Stroke::new(1.0, pal.line))
         .corner_radius(6)
         .inner_margin(egui::Margin::same(18));
-    let response = egui::Modal::new(egui::Id::unique("confirm_launch"))
+    let mut answer = None;
+    let response = egui::Modal::new(egui::Id::unique(title))
         .frame(frame)
         .show(root.ctx(), |ui| {
             ui.set_width(420.0);
             ui.spacing_mut().item_spacing.y = 6.0;
-            ui.label(RichText::new(text::unsaved_launch_q()).size(17.0).strong());
-            ui.label(text::unsaved_launch_warning());
+            ui.label(RichText::new(title).size(17.0).strong());
+            ui.label(warning);
             ui.add_space(6.0);
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                let confirmed =
-                    egui::Button::new(RichText::new(text::launch_anyway()).color(pal.bg).strong())
-                        .fill(pal.warn)
-                        .min_size(vec2(0.0, 28.0));
+                let confirmed = egui::Button::new(RichText::new(go_on).color(pal.bg).strong())
+                    .fill(pal.warn)
+                    .min_size(vec2(0.0, 28.0));
                 if ui.add(confirmed).clicked() {
-                    actions.push(Action::ConfirmLaunch);
+                    answer = Some(true);
                 }
                 if ui
                     .add(egui::Button::new(text::cancel()).min_size(vec2(0.0, 28.0)))
                     .clicked()
                 {
-                    actions.push(Action::CancelLaunch);
+                    answer = Some(false);
                 }
             });
         });
-    if response.should_close() {
-        actions.push(Action::CancelLaunch);
+    if answer == Some(true) {
+        actions.push(confirm);
+    } else if answer == Some(false) || response.should_close() {
+        actions.push(cancel);
     }
 }
 

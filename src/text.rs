@@ -164,6 +164,15 @@ macro_rules! filled {
 }
 
 fixed! {
+    close_unsaved_q: "Close with unsaved changes?", "有未保存的更改，仍要关闭？", "有未儲存的變更，仍要關閉？", "未保存の変更がありますが閉じますか？", "저장하지 않은 변경이 있는데 닫을까요?",
+        "¿Cerrar con cambios sin guardar?", "Закрыть с несохранёнными изменениями?", "Fechar com alterações não salvas?", "Κλείσιμο με μη αποθηκευμένες αλλαγές;",
+        "Mit ungespeicherten Änderungen schließen?", "Fermer avec des modifications non enregistrées ?", "Fermer avec des modifications non enregistrées ?", "Zamknąć z niezapisanymi zmianami?", "Закрити з незбереженими змінами?";
+    close_unsaved_warning: "Your unsaved Mod Editor and pilot changes will be lost.", "模组编辑器和驾驶员中未保存的更改将会丢失。", "模組編輯器和駕駛員中未儲存的變更將會遺失。", "MODエディターとパイロットの未保存の変更は失われます。", "모드 편집기와 파일럿의 저장하지 않은 변경 사항이 사라집니다.",
+        "Se perderán los cambios sin guardar del editor de mods y de los pilotos.", "Несохранённые изменения в редакторе модов и у пилотов будут потеряны.", "As alterações não salvas do editor de mods e dos pilotos serão perdidas.", "Οι μη αποθηκευμένες αλλαγές στον επεξεργαστή mod και στους πιλότους θα χαθούν.",
+        "Ungespeicherte Änderungen im Mod-Editor und an Piloten gehen verloren.", "Les modifications non enregistrées de l'éditeur de mods et des pilotes seront perdues.", "Les modifications non enregistrées de l'éditeur de mods et des pilotes seront perdues.", "Niezapisane zmiany w edytorze modów i u pilotów zostaną utracone.", "Незбережені зміни в редакторі модів і в пілотів буде втрачено.";
+    close_without_saving: "Close without saving", "不保存并关闭", "不儲存並關閉", "保存せずに閉じる", "저장하지 않고 닫기",
+        "Cerrar sin guardar", "Закрыть без сохранения", "Fechar sem salvar", "Κλείσιμο χωρίς αποθήκευση",
+        "Ohne Speichern schließen", "Fermer sans enregistrer", "Fermer sans enregistrer", "Zamknij bez zapisywania", "Закрити без збереження";
     linking_mods: "Putting your mods into the game…", "正在将模组放入游戏…", "正在將模組放入遊戲…", "MODをゲームに配置しています…", "모드를 게임에 넣는 중…",
         "Poniendo tus mods en el juego…", "Добавляем моды в игру…", "Colocando seus mods no jogo…", "Τα mod σας μπαίνουν στο παιχνίδι…",
         "Deine Mods werden ins Spiel gebracht…", "Ajout de vos mods au jeu…", "Ajout de vos mods au jeu…", "Dodawanie modów do gry…", "Додаємо ваші моди до гри…";

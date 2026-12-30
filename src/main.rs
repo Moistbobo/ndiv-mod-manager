@@ -320,6 +320,10 @@ struct App {
     pending_confirm: Option<Confirm>,
     /// Set while the launch button asks about unsaved changes.
     pending_launch: bool,
+    /// Set while the manager asks whether to close over unsaved changes.
+    pending_close: bool,
+    /// The answer was yes, so the next request to close goes through.
+    close_confirmed: bool,
     /// A change under way on another thread. Nothing else is done until it ends.
     busy: Option<busy::Busy>,
     /// The installed game's version, from its changelog.
@@ -427,6 +431,8 @@ impl App {
             pending_packages: Vec::new(),
             pending_confirm: None,
             pending_launch: false,
+            pending_close: false,
+            close_confirmed: false,
             busy: None,
             game_version: None,
             mp_reference: None,
@@ -1357,6 +1363,7 @@ impl App {
             && self.pending_packages.is_empty()
             && self.pending_confirm.is_none()
             && !self.pending_launch
+            && !self.pending_close
             && self.pending_script.is_none()
             && self.profile_dialog.is_none()
             && self.folder_dialog.is_none()
@@ -2084,6 +2091,19 @@ impl App {
         }));
     }
 
+    fn has_unsaved(&self) -> bool {
+        self.editor.has_unsaved() || self.pane.has_unsaved()
+    }
+
+    /// Keeps the window open over unsaved changes, to ask, and over a change that is under way.
+    fn on_close_requested(&mut self, ctx: &egui::Context) {
+        let asks = self.busy.is_none() && self.has_unsaved() && !self.close_confirmed;
+        if asks || self.busy.is_some() {
+            ctx.send_viewport_cmd(egui::ViewportCommand::CancelClose);
+        }
+        self.pending_close = asks;
+    }
+
     fn start_busy(&mut self, busy: busy::Busy) {
         // A check that started before now would act in the middle of the change.
         self.check = None;
@@ -2568,7 +2588,7 @@ impl App {
         if let Err(e) = self.session.refuse_launch_while_running() {
             return self.fail(e);
         }
-        if self.editor.has_unsaved() || self.pane.has_unsaved() {
+        if self.has_unsaved() {
             self.pending_launch = true;
             return;
         }
@@ -2949,6 +2969,12 @@ impl App {
                 self.launch();
             }
             Action::CancelLaunch => self.pending_launch = false,
+            Action::ConfirmClose => {
+                self.pending_close = false;
+                self.close_confirmed = true;
+                ctx.send_viewport_cmd(egui::ViewportCommand::Close);
+            }
+            Action::CancelClose => self.pending_close = false,
             Action::SetTheme(choice) => {
                 self.change_config(|config| config.theme = choice);
                 ui::theme::apply(ctx, choice);
@@ -3155,6 +3181,9 @@ impl App {
                 ui.ctx().send_viewport_cmd(egui::ViewportCommand::Close);
             }
             return;
+        }
+        if ui.input(|i| i.viewport().close_requested()) {
+            self.on_close_requested(ui.ctx());
         }
         if self.busy.as_ref().is_some_and(busy::Busy::is_finished) {
             self.finish_busy();

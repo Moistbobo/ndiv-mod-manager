@@ -243,3 +243,41 @@ fn the_window_answers_and_says_what_it_is_doing_during_bulk_work() {
         },
     );
 }
+
+#[test]
+fn closing_over_unsaved_changes_asks_first() {
+    journey(
+        module_path!(),
+        "closing_over_unsaved_changes_asks_first",
+        |gui| {
+            gui.request_close();
+            assert!(!gui.kept_open && !gui.sees(text::close_unsaved_q()));
+
+            gui.click(text::tab_editor());
+            gui.click("ALPHA RIFLE");
+            let label = gui.at(text::stat_damage());
+            let value = gui
+                .all("3.00")
+                .into_iter()
+                .find(|at| (at.center().y - label.center().y).abs() < 8.0)
+                .unwrap();
+            gui.type_at(value.center(), "7");
+            assert!(gui.app.editor.has_unsaved(), "{}", gui.screen());
+
+            gui.request_close();
+            assert!(gui.kept_open, "{}", gui.screen());
+            assert!(gui.sees(text::close_unsaved_q()), "{}", gui.screen());
+            gui.shot("close_dialog");
+            gui.click(text::cancel());
+            assert!(!gui.closed && !gui.sees(text::close_unsaved_q()));
+            assert!(gui.app.editor.has_unsaved());
+
+            gui.request_close();
+            gui.click(text::close_without_saving());
+            assert!(gui.closed, "{}", gui.screen());
+            // The window then asks to close again, and is let go.
+            gui.request_close();
+            assert!(!gui.kept_open);
+        },
+    );
+}

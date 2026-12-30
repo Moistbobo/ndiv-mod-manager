@@ -99,6 +99,8 @@ pub struct Gui {
     pub copied: String,
     /// Whether the window has asked to be closed.
     pub closed: bool,
+    /// Whether the last request to close was turned down.
+    pub kept_open: bool,
     /// The size of the window that is drawn.
     pub size: egui::Vec2,
     /// The longest one frame has taken, which is how long the window stood still.
@@ -127,6 +129,7 @@ impl Gui {
             pointer: Pos2::ZERO,
             copied: String::new(),
             closed: false,
+            kept_open: false,
             size: SCREEN,
             slowest: Duration::ZERO,
             camera: Camera::from_env(),
@@ -146,12 +149,36 @@ impl Gui {
     }
 
     fn frame(&mut self, events: Vec<Event>, dropped: Vec<PathBuf>) {
+        self.draw(events, dropped, Vec::new());
+    }
+
+    /// The window's close button, or Alt+F4.
+    pub fn request_close(&mut self) {
+        self.kept_open = false;
+        self.draw(Vec::new(), Vec::new(), vec![egui::ViewportEvent::Close]);
+        self.settle();
+    }
+
+    fn draw(
+        &mut self,
+        events: Vec<Event>,
+        dropped: Vec<PathBuf>,
+        window: Vec<egui::ViewportEvent>,
+    ) {
         self.time += 0.5;
         let input = egui::RawInput {
             screen_rect: Some(Rect::from_min_size(Pos2::ZERO, self.size)),
             time: Some(self.time),
             focused: true,
             events,
+            viewports: std::iter::once((
+                egui::ViewportId::ROOT,
+                egui::ViewportInfo {
+                    events: window,
+                    ..Default::default()
+                },
+            ))
+            .collect(),
             dropped_files: dropped
                 .into_iter()
                 .map(|p| Arc::new(Dropped(p)) as egui::DroppedFileHandle)
@@ -166,10 +193,10 @@ impl Gui {
             camera.follow(&output);
         }
         output.textures_delta.clear();
-        let asked = output.viewport_output.values().flat_map(|v| &v.commands);
-        self.closed |= asked
-            .into_iter()
-            .any(|c| *c == egui::ViewportCommand::Close);
+        for command in output.viewport_output.values().flat_map(|v| &v.commands) {
+            self.closed |= *command == egui::ViewportCommand::Close;
+            self.kept_open |= *command == egui::ViewportCommand::CancelClose;
+        }
         for command in &output.platform_output.commands {
             if let egui::OutputCommand::CopyText(text) = command {
                 self.copied.clone_from(text);
