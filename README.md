@@ -679,6 +679,9 @@ cargo test e2e::tour -- --ignored
 
 `NDIV_SHOTS_CONTENT` can name a folder of real mods, pilots and user files to fill the window with.
 
+The `ui-smoke` workflow runs the journeys and takes these pictures once a day. Download them from
+the run's `ui-screens` artifact, or start a run by hand from the Actions tab.
+
 Two tests read real mods and the installed modding kit. They are skipped by default. To run them:
 
 ```powershell

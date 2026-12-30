@@ -1,0 +1,45 @@
+name: ui-smoke
+
+on:
+  schedule:
+    - cron: '17 6 * * *' # Daily, 06:17 UTC
+  workflow_dispatch:
+  # So that a change to this file is tried before it is merged.
+  pull_request:
+    paths: [.github/workflows/ui-smoke.yml]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ui-smoke-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+      - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
+        with:
+          toolchain: stable
+
+      - name: Journeys
+        run: "cargo test --locked --bin ndiv_mod_manager e2e::"
+
+      # A picture of each screen, for a person to look over.
+      - name: Screen pictures
+        if: ${{ !cancelled() }}
+        env:
+          NDIV_SHOTS: ${{ github.workspace }}\shots
+        run: cargo test --locked --bin ndiv_mod_manager -- --include-ignored e2e::tour reading_pictures
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: ${{ !cancelled() }}
+        with:
+          name: ui-screens
+          path: shots/
+          if-no-files-found: error
+          retention-days: 14
