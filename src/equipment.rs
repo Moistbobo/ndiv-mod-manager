@@ -1061,7 +1061,7 @@ pub fn sound_bytes(
 }
 
 /// The `.glb` an item's "model" names: the mod's own, else the game's copy in the modding kit.
-/// `None` when neither has it, as with a mod that ships only Godot's imported model.
+/// A mod that ships only Godot's imported copy of its own gives that. `None` when there is none.
 pub fn model_source(m: &StoreMod, model: &str, game_dir: Option<&Path>) -> Result<Option<Source>> {
     let Some(rel) = mod_path(model) else {
         return Ok(None);
@@ -1080,9 +1080,29 @@ pub fn model_source(m: &StoreMod, model: &str, game_dir: Option<&Path>) -> Resul
                 entry: rel.to_owned(),
             }),
     };
+    let own = match own {
+        Some(source) => Some(source),
+        None => imported_source(m, rel)?,
+    };
     Ok(own.or_else(|| {
         let games = game::modding_kit_files(game_dir?).join(rel);
         games.is_file().then_some(Source::File(games))
+    }))
+}
+
+/// The mod's `.import` file for a model says where Godot put it.
+fn imported_source(m: &StoreMod, rel: &str) -> Result<Option<Source>> {
+    let import = format!("{rel}.import");
+    let file = match m.kind {
+        ModKind::Folder => link::confined_rel(&m.path, &import)
+            .ok()
+            .filter(|p| p.is_file()),
+        ModKind::Zip => m.list_files()?.contains(&import).then(|| m.path.clone()),
+    };
+    Ok(file.map(|file| Source::Imported {
+        file,
+        root: m.path.clone(),
+        model: rel.to_owned(),
     }))
 }
 
