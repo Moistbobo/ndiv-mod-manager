@@ -65,9 +65,16 @@ pub(super) fn dialog(
     }
 }
 
-fn counts(mods: usize, pilots: usize, user_files: usize, profiles: usize) -> String {
+fn counts(
+    mods: usize,
+    script_mods: usize,
+    pilots: usize,
+    user_files: usize,
+    profiles: usize,
+) -> String {
     [
         (text::export_mods(), mods),
+        (text::export_code_mods(), script_mods),
         (text::export_pilots(), pilots),
         (text::export_user_files(), user_files),
         (text::import_profiles(), profiles),
@@ -94,6 +101,7 @@ fn question(
     let held = archive.contents();
     ui.label(counts(
         held.mods,
+        held.script_mods,
         held.pilots,
         held.user_files,
         held.profiles,
@@ -132,6 +140,7 @@ fn finished(report: &Report, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
     ui.label(text::import_added());
     ui.label(counts(
         report.mods,
+        report.script_mods,
         report.pilots,
         report.user_files,
         report.profiles,
@@ -145,6 +154,7 @@ fn finished(report: &Report, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
                 Kind::Pilot => text::export_pilots(),
                 Kind::UserFile => text::export_user_files(),
                 Kind::Profile => text::import_profiles(),
+                Kind::CodeMod => text::export_code_mods(),
             };
             format!("{label}: {name}")
         })

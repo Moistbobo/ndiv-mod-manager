@@ -574,10 +574,12 @@ impl Session {
         let mut gone = Vec::new();
         for id in on {
             match mods.iter().find(|m| m.id == *id) {
-                Some(m) => active.push(Active {
-                    id,
-                    version: m.in_use(&self.config.script_versions),
-                }),
+                Some(m) => {
+                    let version = m.in_use(&self.config.script_versions);
+                    if !version.record.unaccepted {
+                        active.push(Active { id, version });
+                    }
+                }
                 None => gone.push(id.as_str()),
             }
         }

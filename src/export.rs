@@ -1,13 +1,17 @@
 //! Everything the manager holds for the player, in one zip.
 //!
-//! # Archive format, version 1
+//! # Archive format, version 2
+//!
+//! Version 2 added the mods with code. An export without any is written as version 1, which older
+//! releases read.
 //!
 //! ```text
 //! manifest.json
-//! settings.json        theme, language, rpm, mod_editor, mod_versions
+//! settings.json        theme, language, rpm, mod_editor, mod_versions, script_versions
 //! profiles.json        as the manager keeps it
 //! added.json           as the manager keeps it
 //! mods/...             the mods folder: zips as files, folder mods as trees
+//! script_mods/...      <id>/<version>/ package.json and files/, the mods with code
 //! pilots/...           pilot folders and loose models
 //! user_files/...       translations and music; menu/ base/ combat/ music; decals/ pictures
 //! edit_backups/...     <mod id>/<path>.orig and .saved
@@ -41,6 +45,7 @@ use crate::import::STAGING_PREFIX;
 use crate::link;
 use crate::pilots;
 use crate::profiles::Profiles;
+use crate::script_mod;
 use crate::session::Session;
 use crate::store;
 use crate::text;
@@ -65,7 +70,7 @@ pub struct Manifest {
 }
 
 impl Versioned for Manifest {
-    const VERSION: u32 = 1;
+    const VERSION: u32 = 2;
 }
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -74,6 +79,8 @@ pub struct Counts {
     pub pilots: usize,
     pub user_files: usize,
     pub profiles: usize,
+    #[serde(default)]
+    pub script_mods: usize,
 }
 
 /// What is switched on in the game from the library.
@@ -93,11 +100,14 @@ pub(crate) struct Settings {
     pub(crate) rpm: bool,
     pub(crate) mod_editor: bool,
     pub(crate) mod_versions: BTreeMap<String, String>,
+    #[serde(default)]
+    pub(crate) script_versions: BTreeMap<String, String>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Section {
     Mods,
+    ScriptMods,
     Pilots,
     UserFiles,
     EditBackups,
@@ -107,6 +117,7 @@ pub enum Section {
 /// lock while it copies.
 pub struct Source {
     mods: PathBuf,
+    script_mods: PathBuf,
     pilots: PathBuf,
     user_files: PathBuf,
     edit_backups: PathBuf,
@@ -150,6 +161,10 @@ impl Source {
             paths.script_blocks.clone(),
             paths.log.clone(),
         ];
+        // What the game wrote into a folder that mods share goes back to the library first.
+        if !session.game_running() {
+            script_mod::live::collect(&paths.script_mods)?;
+        }
         let on = On {
             pilots: on_in(&paths.pilot_journal, &pilots)?,
             files: {
@@ -168,6 +183,7 @@ impl Source {
         };
         Ok(Self {
             mods: session.store.root().to_path_buf(),
+            script_mods: paths.script_mods.clone(),
             pilots,
             user_files,
             edit_backups: paths.edit_backups.clone(),
@@ -179,6 +195,7 @@ impl Source {
                 rpm: config.rpm,
                 mod_editor: config.mod_editor,
                 mod_versions: config.mod_versions.clone(),
+                script_versions: config.script_versions.clone(),
             },
             profiles: profiles.clone().without_scripts(),
             added: added.clone(),
@@ -293,6 +310,29 @@ impl Contents {
         Ok(())
     }
 
+    /// Each version's `package.json` and files. The folders that mods share in the game are
+    /// built again from these.
+    fn script_mods(&mut self, root: &Path) -> Result<()> {
+        let (mods, problems) = script_mod::Library::new(root).scan()?;
+        if let Some(problem) = problems.into_iter().next() {
+            return Err(Error::Export(problem));
+        }
+        for m in mods {
+            self.counts.script_mods += 1;
+            for version in &m.versions {
+                let Some(folder) = version.dir().file_name().and_then(|n| n.to_str()) else {
+                    continue;
+                };
+                let name = format!("script_mods/{}/{folder}", m.id);
+                let record = version.dir().join("package.json");
+                self.add(record, format!("{name}/package.json"), Section::ScriptMods)?;
+                let files = version.files_dir();
+                self.walk(&files, &format!("{name}/files"), Section::ScriptMods)?;
+            }
+        }
+        Ok(())
+    }
+
     fn pilots(&mut self, root: &Path) -> Result<()> {
         for (path, name) in self.entries(root, "pilots")? {
             if !pilots::is_library_pilot(&path) {
@@ -353,6 +393,7 @@ impl Contents {
 fn collect(source: &Source) -> Result<Contents> {
     let mut contents = Contents::default();
     contents.mods(&source.mods)?;
+    contents.script_mods(&source.script_mods)?;
     contents.pilots(&source.pilots)?;
     contents.user_files(&source.user_files, &source.dropbox_journal)?;
     contents.walk(&source.edit_backups, "edit_backups", Section::EditBackups)?;
@@ -458,6 +499,7 @@ fn options(name: &str) -> SimpleFileOptions {
 fn refuse_destination(source: &Source, contents: &Contents, dest: &Path) -> Result<()> {
     let folders = [
         &source.mods,
+        &source.script_mods,
         &source.pilots,
         &source.user_files,
         &source.edit_backups,
@@ -483,7 +525,12 @@ fn write_headers<W: Write + std::io::Seek>(
     dest: &Path,
 ) -> Result<()> {
     let manifest = Manifest {
-        version: Manifest::VERSION,
+        // Releases from before mods with code read version 1.
+        version: if contents.counts.script_mods > 0 {
+            Manifest::VERSION
+        } else {
+            1
+        },
         format: FORMAT.into(),
         app_version: env!("CARGO_PKG_VERSION").into(),
         created: SystemTime::now()
@@ -711,7 +758,8 @@ mod tests {
                 mods: 2,
                 pilots: 2,
                 user_files: 6,
-                profiles: 1
+                profiles: 1,
+                script_mods: 0
             }
         );
     }

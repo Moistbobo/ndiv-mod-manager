@@ -322,7 +322,14 @@ pub fn dialogs(app: &mut App, root: &egui::Ui, actions: &mut Vec<Action>) {
     if let Some(asked) = &mut app.code.accept {
         let close = Some(Action::CancelCodeAccept);
         modal(root, "code_accept", close, actions, |ui, actions| {
-            heading(ui, text::code_changed_title(&asked.name));
+            heading(
+                ui,
+                if asked.unaccepted {
+                    text::code_turn_on_title(&asked.name)
+                } else {
+                    text::code_changed_title(&asked.name)
+                },
+            );
             disclaimer(ui, &mut asked.ticked);
             buttons(
                 ui,

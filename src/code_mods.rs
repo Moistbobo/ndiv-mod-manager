@@ -33,6 +33,8 @@ pub struct CodeMods {
 }
 
 pub struct CodeRow {
+    /// Imported, and its disclaimer not accepted yet.
+    pub unaccepted: bool,
     pub id: String,
     pub name: String,
     /// The version in use.
@@ -85,6 +87,7 @@ pub struct CodeDelete {
 }
 
 pub struct Accept {
+    pub unaccepted: bool,
     pub id: String,
     pub name: String,
     pub ticked: bool,
@@ -335,6 +338,7 @@ impl App {
                     folders: used.linked().folders.into_iter().collect(),
                     files_dir: used.files_dir(),
                     on: on.iter().any(|a| a.id == m.id),
+                    unaccepted: used.record.unaccepted,
                     changed: used.changed(),
                     clashes: clashing.contains(&m.id.as_str()),
                 }
@@ -348,6 +352,10 @@ impl App {
 
     pub(crate) fn toggle_code_mod(&mut self, id: &str, on: bool) {
         self.clear_errors();
+        let row = self.code.rows.iter().find(|r| r.id == id);
+        if on && row.is_some_and(|r| r.unaccepted) {
+            return self.ask_code_accept(id);
+        }
         let ticked = self
             .session
             .lock()
@@ -435,6 +443,7 @@ impl App {
             self.code.accept = Some(Accept {
                 id: row.id.clone(),
                 name: row.name.clone(),
+                unaccepted: row.unaccepted,
                 ticked: false,
             });
         }
@@ -449,8 +458,14 @@ impl App {
             .session
             .lock()
             .and_then(|s| s.accept_script_mod(&asked.id));
-        if let Err(e) = accepted {
-            self.fail(e);
+        match accepted {
+            // An imported one was asked about because the player ticked it.
+            Ok(()) if asked.unaccepted => {
+                self.refresh_code_mods();
+                return self.toggle_code_mod(&asked.id, true);
+            }
+            Ok(()) => {}
+            Err(e) => self.fail(e),
         }
         self.refresh_code_mods();
     }
