@@ -45,6 +45,8 @@ pub struct CodeRow {
     pub folders: Vec<String>,
     pub files_dir: PathBuf,
     pub on: bool,
+    /// Its place among the mods that are on, from 1. The highest wins a clash.
+    pub priority: Option<usize>,
     pub changed: bool,
     pub clashes: bool,
     /// It starts Xinba's own scripts.
@@ -362,6 +364,7 @@ impl App {
             .iter()
             .map(|m| {
                 let used = m.in_use(&self.session.config.script_versions);
+                let place = on.iter().position(|a| a.id == m.id);
                 CodeRow {
                     id: m.id.clone(),
                     name: used.record.name.clone(),
@@ -373,7 +376,8 @@ impl App {
                         .collect(),
                     folders: used.linked().folders.into_iter().collect(),
                     files_dir: used.files_dir(),
-                    on: on.iter().any(|a| a.id == m.id),
+                    on: place.is_some(),
+                    priority: place.map(|at| at + 1),
                     unaccepted: used.record.unaccepted,
                     changed: used.changed(),
                     clashes: clashing.contains(&m.id.as_str()),
@@ -407,6 +411,18 @@ impl App {
             Err(e) => self.fail(e),
         }
         self.refresh();
+    }
+
+    pub(crate) fn move_code_mod(&mut self, id: &str, up: bool) {
+        self.clear_errors();
+        let moved = self
+            .session
+            .lock()
+            .and_then(|mut s| s.move_script_mod(id, up));
+        if let Err(e) = moved {
+            self.fail(e);
+        }
+        self.refresh_code_mods();
     }
 
     pub(crate) fn use_code_version(&mut self, id: &str, release: &str) {

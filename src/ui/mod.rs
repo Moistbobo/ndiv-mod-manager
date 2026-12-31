@@ -90,6 +90,8 @@ pub enum Action {
     CancelCodeAdd,
     CancelUnpack,
     ToggleCodeMod(String, bool),
+    /// A mod's id, and whether it moves up or down.
+    MoveCodeMod(String, bool),
     /// A mod's id and the version to use.
     UseCodeVersion(String, String),
     /// A mod's id, and one version of it or `None` for all.
@@ -1412,6 +1414,8 @@ enum MenuChoice {
     PlayIn(MusicPlace),
     Move(Option<String>),
     NewFolder,
+    /// A mod's priority, up or down.
+    Shift(bool),
 }
 
 pub fn place_name(place: MusicPlace) -> &'static str {
@@ -1426,6 +1430,7 @@ pub fn place_name(place: MusicPlace) -> &'static str {
 /// The right-click menu of a row. `selected` is how many rows Delete would take. `edit` adds Edit,
 /// greyed out when `false`. `contact_sheet` adds Generate Contact Sheet, greyed out when `false`.
 /// `play_in` adds the choice of a song's folder, greyed out when `false`.
+#[allow(clippy::too_many_arguments)]
 fn row_menu(
     response: &egui::Response,
     selected: usize,
@@ -1435,6 +1440,8 @@ fn row_menu(
     play_in: Option<bool>,
     // The folders, and whether the selection can move.
     move_to: Option<(&[&str], bool)>,
+    // Whether it can go up, and whether it can go down.
+    priority: Option<(bool, bool)>,
 ) -> Option<MenuChoice> {
     let mut choice = None;
     response.context_menu(|ui| {
@@ -1447,6 +1454,17 @@ fn row_menu(
         {
             choice = Some(MenuChoice::Edit);
             ui.close();
+        }
+        if let Some((up, down)) = priority {
+            for (can, label, goes_up) in [
+                (up, text::move_up(), true),
+                (down, text::move_down(), false),
+            ] {
+                if ui.add_enabled(can, egui::Button::new(label)).clicked() {
+                    choice = Some(MenuChoice::Shift(goes_up));
+                    ui.close();
+                }
+            }
         }
         if ui.button(text::open_location()).clicked() {
             choice = Some(MenuChoice::Open);
@@ -2105,6 +2123,7 @@ fn mod_list(app: &mut App, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
                     None,
                     None,
                     move_to,
+                    None,
                 ) {
                     Some(MenuChoice::Move(to)) => {
                         actions.push(Action::MoveToFolder(FolderKind::Mods, moving, to));
@@ -2125,7 +2144,10 @@ fn mod_list(app: &mut App, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
                     Some(MenuChoice::Delete) => {
                         actions.push(Action::AskDelete(Tab::Mods, app.mod_selection.keys()));
                     }
-                    Some(MenuChoice::ContactSheet | MenuChoice::PlayIn(_)) | None => {}
+                    Some(
+                        MenuChoice::ContactSheet | MenuChoice::PlayIn(_) | MenuChoice::Shift(_),
+                    )
+                    | None => {}
                 }
             }
             if let Some(rivals) = hovered_rivals {

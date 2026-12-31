@@ -137,8 +137,11 @@ change the **Mods folder**. Otherwise mods are kept in `store\` beside the exe.
     added, which go with it.
   - Game 0.8.0 has Xinba's mod built in. A copy of the old one, in the library or put in by hand,
     is marked **BUILT IN**, and a note says what to turn off. The manager switches nothing off itself.
-  - **CLASH** marks mods that are on and bring different files or settings under one name. The one
-    turned on last wins; click the badge for the list.
+  - **CLASH** marks mods that are on and bring different files or settings under one name. Click
+    the badge for the list.
+  - Each mod that is on shows its priority, starting with the order you turned them on. In a clash
+    the higher number wins. Right-click the row to **Move up** (a lower number) or **Move down** (a
+    higher one).
   - **CHANGED** marks a mod whose code differs from when you accepted it: its `.gd`, `.gdc`,
     `.gdshader`, `.gdextension`, `.tscn`, `.scn`, `.tres`, `.res`, `.dll`, `.exe`, `.pck` and `.zip`
     files. Click it to accept again, with the same list of what its files reach for. Launch isn't

@@ -119,6 +119,10 @@ impl Window {
     }
 
     fn click(&mut self, label: &str) {
+        self.press(label, PointerButton::Primary);
+    }
+
+    fn press(&mut self, label: &str, button: PointerButton) {
         // A new window is measured on one frame and drawn from the next.
         self.frame(Vec::new());
         self.frame(Vec::new());
@@ -130,7 +134,7 @@ impl Window {
             .1;
         let button = |pressed| Event::PointerButton {
             pos,
-            button: PointerButton::Primary,
+            button,
             pressed,
             modifiers: Default::default(),
         };
@@ -432,6 +436,61 @@ fn two_mods_that_replace_the_loader_clash_and_the_one_turned_on_last_wins() {
         assert!(cfg.contains(&format!("res://{wins}/x.gd")), "{cfg}");
         assert!(!cfg.contains(&format!("res://{loses}/x.gd")), "{cfg}");
     }
+}
+
+impl Window {
+    /// The priority of each mod, by name.
+    fn priorities(&self) -> Vec<(&str, Option<usize>)> {
+        let rows = self.app.code.rows.iter();
+        let mut all: Vec<_> = rows.map(|r| (r.name.as_str(), r.priority)).collect();
+        all.sort();
+        all
+    }
+
+    /// The mod that the clashes dialog names as the one used.
+    fn used_in_clash(&mut self) -> String {
+        self.app.code.clashes_open = true;
+        assert!(self.shows(text::clash_used()));
+        let texts = self.frame(Vec::new());
+        self.app.code.clashes_open = false;
+        let at = texts.iter().position(|(t, _)| t == text::clash_used());
+        texts[at.unwrap() + 1].0.clone()
+    }
+}
+
+#[test]
+fn mods_that_are_on_are_numbered_and_the_menu_moves_them() {
+    let mut w = Window::new();
+    for (name, folder) in [("One", "one"), ("Two", "two"), ("Three", "three")] {
+        drop_cfg(&mut w, name, folder, &sets("Mods", folder));
+        w.accept();
+    }
+    assert!(!w.shows("1"));
+    for name in ["Two", "One"] {
+        let row = w.app.code.rows.iter().find(|r| r.name == name);
+        let id = row.unwrap().id.clone();
+        w.app.toggle_code_mod(&id, true);
+    }
+    let two_first = [("One", Some(2)), ("Three", None), ("Two", Some(1))];
+    let one_first = [("One", Some(1)), ("Three", None), ("Two", Some(2))];
+    assert_eq!(w.priorities(), two_first);
+    assert!(w.shows("1") && w.shows("2") && !w.shows("3"));
+    assert_eq!(w.used_in_clash(), "One");
+
+    w.press("Two", PointerButton::Secondary);
+    w.click(text::move_up());
+    assert_eq!(w.priorities(), two_first, "greyed out on number 1");
+    w.press("Two", PointerButton::Secondary);
+    w.click(text::move_down());
+    assert_eq!(w.priorities(), one_first);
+    assert_eq!(w.used_in_clash(), "Two");
+    w.press("Two", PointerButton::Secondary);
+    w.click(text::move_down());
+    assert_eq!(w.priorities(), one_first, "greyed out on the last");
+
+    w.app = App::new(AppPaths::in_dir(w.tmp.path()), w.tmp.path());
+    w.app.refresh();
+    assert_eq!(w.priorities(), one_first, "after a restart");
 }
 
 #[test]

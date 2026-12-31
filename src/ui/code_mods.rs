@@ -18,7 +18,10 @@ use crate::App;
 use crate::code_mods::{Ask, CodeRow};
 
 const ROW_H: f32 = 40.0;
-const TEXT_X: f32 = 32.0;
+const TEXT_X: f32 = 60.0;
+/// The middle of the priority number, between the box and the name.
+const NUMBER_X: f32 = 41.0;
+const NUMBER_W: f32 = 22.0;
 const VERSION_W: f32 = 84.0;
 const DIALOG_W: f32 = 500.0;
 /// The list of versions.
@@ -32,6 +35,8 @@ pub fn row(
     ui: &mut egui::Ui,
     index: usize,
     row: &CodeRow,
+    // How many rows have a priority.
+    numbered: usize,
     built_in: bool,
     actions: &mut Vec<Action>,
 ) {
@@ -54,6 +59,25 @@ pub fn row(
         Stroke::new(1.0, pal.line.gamma_multiply(0.5)),
     );
     paint_check(ui, pos2(rect.left() + 17.0, rect.center().y), row.on);
+    if let Some(priority) = row.priority {
+        let center = pos2(rect.left() + NUMBER_X, rect.center().y);
+        let area = Rect::from_center_size(center, vec2(NUMBER_W, 18.0));
+        painter.rect_stroke(
+            area,
+            3.0,
+            Stroke::new(1.0, pal.line),
+            egui::StrokeKind::Inside,
+        );
+        painter.text(
+            center,
+            egui::Align2::CENTER_CENTER,
+            priority,
+            FontId::monospace(11.0),
+            pal.text,
+        );
+        ui.interact(area, id.with("priority"), Sense::hover())
+            .on_hover_text(text::code_priority_hover());
+    }
 
     let (label, color) = if row.changed {
         (text::badge_changed(), pal.danger)
@@ -109,8 +133,11 @@ pub fn row(
             .on_hover_cursor(egui::CursorIcon::PointingHand)
     });
 
-    match row_menu(&response, 1, |_| String::new(), None, None, None, None) {
+    let can_move = row.priority.map(|n| (n > 1, n < numbered));
+    let no_many = |_| String::new();
+    match row_menu(&response, 1, no_many, None, None, None, None, can_move) {
         Some(MenuChoice::Open) => actions.push(Action::OpenLocation(row.files_dir.clone())),
+        Some(MenuChoice::Shift(up)) => actions.push(Action::MoveCodeMod(row.id.clone(), up)),
         Some(MenuChoice::Delete) => actions.push(Action::AskCodeDelete(row.id.clone(), None)),
         _ => {}
     }
