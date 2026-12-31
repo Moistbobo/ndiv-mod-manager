@@ -14,7 +14,51 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  # A release that lacks a credential fails here in seconds, not after the build and the scan.
+  preflight:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    environment: ${{ github.ref == 'refs/heads/release' && 'release' || 'build' }}
+    permissions: {}
+    steps:
+      - name: Check the release settings are set
+        if: github.ref == 'refs/heads/release'
+        env:
+          RELEASE_APP_CLIENT_ID: ${{ vars.RELEASE_APP_CLIENT_ID }}
+          RELEASE_APP_PRIVATE_KEY: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
+          DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
+          SENTRY_DSN: ${{ secrets.SENTRY_DSN }}
+          SENTRY_ORG: ${{ secrets.SENTRY_ORG }}
+          SENTRY_PROJECT: ${{ secrets.SENTRY_PROJECT }}
+          SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
+        run: |
+          names="RELEASE_APP_CLIENT_ID RELEASE_APP_PRIVATE_KEY DISCORD_WEBHOOK_URL"
+          # Without SENTRY_DSN no debug symbols are uploaded.
+          if [ -n "$SENTRY_DSN" ]; then
+            names="$names SENTRY_ORG SENTRY_PROJECT SENTRY_AUTH_TOKEN"
+          fi
+          missing=0
+          for name in $names; do
+            if [ -z "${!name}" ]; then
+              echo "::error::$name is not set in the release environment."
+              missing=1
+            fi
+          done
+          exit $missing
+
+      # Fails when the app is not installed here or lacks a permission. The token is not used, and
+      # is revoked when this job ends.
+      - name: Check the release app can get a token
+        if: github.ref == 'refs/heads/release'
+        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
+        with:
+          client-id: ${{ vars.RELEASE_APP_CLIENT_ID }}
+          private-key: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
+          permission-contents: write
+          permission-pull-requests: read
+
   windows:
+    needs: preflight
     runs-on: windows-latest
     # "release" holds the release secrets, and only the release branch may use it. A workflow on
     # any other branch cannot read them.
