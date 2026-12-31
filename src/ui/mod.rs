@@ -1366,7 +1366,11 @@ fn keyed_row(
 ) -> (egui::Rect, egui::Response) {
     let pal = Palette::of(ui);
     let (_, rect) = ui.allocate_space(vec2(ui.available_width(), ROW_H));
-    let resp = ui.interact(rect, ui.scope_id().with(("row", key)), Sense::click());
+    let resp = ui.interact(
+        rect,
+        ui.scope_id().with(("row", key)),
+        Sense::click_and_drag(),
+    );
     let p = ui.painter();
     if resp.hovered() {
         p.rect_filled(rect, 0.0, pal.hover);
@@ -2097,6 +2101,39 @@ fn mod_list(app: &mut App, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
                     app.mod_selection.context(key);
                 }
                 let can_edit = app.editor.has_items(&mf.id);
+                // Dragging a row files it, or the selected rows, into the folder it is dropped
+                // on. A collection goes whole; a member moves only with its collection.
+                if resp.drag_started_by(egui::PointerButton::Primary)
+                    && !matches!(line.kind, rows::Kind::Member)
+                {
+                    let mut ids = Vec::new();
+                    if app.mod_selection.contains(key) {
+                        for picked in mod_lines() {
+                            if matches!(picked.kind, rows::Kind::Member)
+                                || !app.mod_selection.contains(&picked.m.entry_name())
+                            {
+                                continue;
+                            }
+                            ids.push(picked.m.manifest.id.clone());
+                            ids.extend(
+                                app.collections
+                                    .get(&picked.m.manifest.id)
+                                    .into_iter()
+                                    .flatten()
+                                    .cloned(),
+                            );
+                        }
+                    } else {
+                        ids.push(mf.id.clone());
+                        ids.extend(app.collections.get(&mf.id).into_iter().flatten().cloned());
+                    }
+                    if !ids.is_empty() {
+                        resp.dnd_set_drag_payload(folders::DraggedItems {
+                            kind: FolderKind::Mods,
+                            ids,
+                        });
+                    }
+                }
                 // What a move takes: the selected rows' own mods, with their collections'
                 // members. A member moves only with its collection.
                 let mut moving = Vec::new();

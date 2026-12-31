@@ -13,6 +13,12 @@ use super::widgets::{self, badge_width, paint_badge, paint_check, paint_fold, pa
 use super::{Action, Columns, INDENT, keyed_row, tick_box};
 use crate::{App, FolderDialog, FolderKind};
 
+/// What a mod or pilot row carries while it is dragged onto a folder.
+pub struct DraggedItems {
+    pub kind: FolderKind,
+    pub ids: Vec<String>,
+}
+
 /// Returns whether the row was clicked to fold or unfold it.
 pub fn row(
     ui: &mut egui::Ui,
@@ -26,6 +32,28 @@ pub fn row(
     let (rect, resp) = keyed_row(ui, index, &key);
     let cols = Columns::new(rect);
     let y = rect.center().y;
+    let drop_target = resp.container_contains_pointer()
+        && egui::DragAndDrop::payload::<DraggedItems>(ui.ctx())
+            .is_some_and(|items| items.kind == kind);
+    if drop_target {
+        ui.painter()
+            .rect_filled(rect, 0.0, pal.accent.gamma_multiply(0.18));
+        ui.painter().rect_stroke(
+            rect,
+            0.0,
+            Stroke::new(1.0, pal.accent),
+            egui::StrokeKind::Inside,
+        );
+        if ui.input(|i| i.pointer.any_released())
+            && let Some(items) = egui::DragAndDrop::take_payload::<DraggedItems>(ui.ctx())
+        {
+            actions.push(Action::MoveToFolder(
+                items.kind,
+                items.ids.to_vec(),
+                Some(folder.name.to_owned()),
+            ));
+        }
+    }
     let check = egui::pos2(cols.check, y);
     match folder.ticks {
         Ticks::Partly => paint_partial(ui, check),

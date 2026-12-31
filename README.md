@@ -95,12 +95,12 @@ change the **Mods folder**. Otherwise mods are kept in `store\` beside the exe.
   collection, the row's tick still changes the whole package. **Select all** takes the collection's
   own row only if it matches too, and **Enable** / **Disable** do not add the hidden members to it.
   What a selected mod needs, or what needs it, still follows it as above.
-- **Folders.** Sort the list into folders. Select mods, right-click them and use **Move to folder**.
-  **New folder** above the list makes an empty one, and right-clicking a folder renames or deletes
-  it. Deleting a folder keeps its mods. A folder's triangle unfolds it, and its tick turns all of its
-  mods on or off. A mod is in one folder or none, folders are the same in every profile, and they do
-  not change which mods load or their order. A collection moves as a whole. Mods with code are listed
-  in the side panel and have no folders.
+- **Folders.** Sort the list into folders. Select mods, right-click them and use **Move to folder**,
+  or drag them onto a folder's row. **New folder** above the list makes an empty one, and
+  right-clicking a folder renames or deletes it. Deleting a folder keeps its mods. A folder's
+  triangle unfolds it, and its tick turns all of its mods on or off. A mod is in one folder or none,
+  folders are the same in every profile, and they do not change which mods load or their order. A
+  collection moves as a whole. Mods with code are listed in the side panel and have no folders.
   **Auto categorize** files the mods that are in no folder by what they hold: guns, shields, racks,
   machines, aim profiles, Beta, pilots, strain or research. A mod with several of these goes to
   **Mixed**, a collection to **Packages**, and a mod with none, such as a texture or sound swap, to
@@ -406,10 +406,10 @@ entry in their list's right-click menu):
     already uses. Blender or another external tool is not needed.
 
 - **Folders.** Sort the pilot list into folders the same way as mods: select pilots, right-click
-  them and use **Move to folder**. **New folder** above the list makes an empty one, and
-  right-clicking a folder renames or deletes it. Deleting a folder keeps its pilots. A folder's
-  triangle unfolds it, and its tick turns all of its pilots on or off. A pilot is in one folder or
-  none, and folders do not change which pilots are on.
+  them and use **Move to folder**, or drag them onto a folder's row. **New folder** above the list
+  makes an empty one, and right-clicking a folder renames or deletes it. Deleting a folder keeps
+  its pilots. A folder's triangle unfolds it, and its tick turns all of its pilots on or off. A
+  pilot is in one folder or none, and folders do not change which pilots are on.
 
 To update a model, put the new `name.glb` beside the pilot's `name\` folder, then untick and tick
 it.
