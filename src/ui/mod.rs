@@ -45,7 +45,6 @@ use ndiv_mod_manager::dropbox::{FileKind, FileState};
 use ndiv_mod_manager::equipment::{ItemRef, Side};
 use ndiv_mod_manager::game;
 use ndiv_mod_manager::game::MusicPlace;
-use ndiv_mod_manager::link::LinkKind;
 use ndiv_mod_manager::manifest::ModManifest;
 use ndiv_mod_manager::pilots::PilotState;
 use ndiv_mod_manager::removal::Level;
@@ -2232,28 +2231,9 @@ fn mod_names(
     names.join(", ")
 }
 
-fn link_label(kind: LinkKind) -> &'static str {
-    match kind {
-        LinkKind::Junction => text::badge_junction(),
-        LinkKind::Hardlink => text::badge_hardlink(),
-        LinkKind::Copy => text::badge_copy(),
-    }
-}
-
-/// The sign at the left of a side pane row.
-fn side_mark(ui: &egui::Ui, rect: egui::Rect, mark: &str, color: egui::Color32) {
-    ui.painter().text(
-        rect.left_center() + vec2(18.0, 0.0),
-        Align2::CENTER_CENTER,
-        mark,
-        FontId::monospace(13.0),
-        color,
-    );
-}
-
 /// A mod's name in a side pane row, cut short of the row's right end.
 fn side_name(ui: &egui::Ui, rect: egui::Rect, name: &str, color: egui::Color32) {
-    let left = rect.left() + 32.0;
+    let left = rect.left() + 10.0;
     let mut job = egui::text::LayoutJob::simple_singleline(
         name.to_owned(),
         FontId::proportional(13.0),
@@ -2277,34 +2257,6 @@ fn side_pane(app: &App, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
         .auto_shrink(false)
         .show(ui, |ui| {
             scripts::section(app, ui, actions);
-            let to_add: Vec<_> = app.to_add().collect();
-            let to_remove: Vec<_> = app.to_remove().collect();
-            let changes = to_add.len() + to_remove.len();
-            if changes > 0 {
-                section_header(ui, text::next_launch_header(), &changes.to_string());
-                for (i, m) in to_add.iter().enumerate() {
-                    let (rect, resp) = keyed_row(ui, i, ("add", &m.manifest.id));
-                    let full = app.mod_name(&m.manifest.id);
-                    side_mark(ui, rect, "+", pal.accent);
-                    side_name(ui, rect, &full, pal.text);
-                    resp.on_hover_text(format!(
-                        "{full}\n{}\n{}",
-                        m.manifest.id,
-                        text::on_launch_hover()
-                    ));
-                }
-                for (i, (name, kind)) in to_remove.iter().enumerate() {
-                    let (rect, resp) = keyed_row(ui, to_add.len() + i, ("remove", name));
-                    let full = app.mod_name(game::entry_id(name));
-                    side_mark(ui, rect, "−", pal.danger);
-                    side_name(ui, rect, &full, pal.dim);
-                    resp.on_hover_text(format!(
-                        "{full}\n{name} · {}\n{}",
-                        link_label(*kind),
-                        text::ticked_off_hover()
-                    ));
-                }
-            }
             if !app.by_hand.is_empty() {
                 let count = app.by_hand.len().to_string();
                 section_header(ui, text::badge_added_in_game(), &count);
@@ -2449,16 +2401,13 @@ impl App {
         })
     }
 
-    /// Linked mods that are no longer ticked.
-    fn to_remove(&self) -> impl Iterator<Item = &(String, LinkKind)> {
-        self.deployed
-            .iter()
-            .filter(|(n, _)| !self.session.enabled().contains(game::entry_id(n)))
-    }
-
     /// Whether the ticks differ from what the game folder links.
     fn ticks_waiting(&self) -> bool {
-        self.to_add().next().is_some() || self.to_remove().next().is_some()
+        self.to_add().next().is_some()
+            || self
+                .deployed
+                .iter()
+                .any(|(n, _)| !self.session.enabled().contains(game::entry_id(n)))
     }
 
     pub(crate) fn game_conflicts(&self) -> impl Iterator<Item = &Conflict> {

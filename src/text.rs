@@ -934,18 +934,9 @@ fixed! {
     badge_copy: "COPY", "副本", "副本", "コピー", "복사본",
         "COPIA", "КОПИЯ", "CÓPIA", "ΑΝΤΙΓΡΑΦΟ",
         "KOPIE", "COPIE", "COPIE", "KOPIA", "КОПІЯ";
-    next_launch_header: "CHANGES ON NEXT LAUNCH", "下次启动时的更改", "下次啟動時的變更", "次回起動時の変更", "다음 실행 시 변경 사항",
-        "CAMBIOS AL INICIAR", "ИЗМЕНЕНИЯ ПРИ ЗАПУСКЕ", "MUDANÇAS AO INICIAR", "ΑΛΛΑΓΕΣ ΣΤΗΝ ΕΚΚΙΝΗΣΗ",
-        "ÄNDERUNGEN BEIM START", "CHANGEMENTS AU LANCEMENT", "CHANGEMENTS AU LANCEMENT", "ZMIANY PRZY STARCIE", "ЗМІНИ ПІД ЧАС ЗАПУСКУ";
-    ticked_off_hover: "Ticked off: removed from the game's mods folder on Launch.", "已取消勾选：启动时会从游戏的模组文件夹中移除。", "已取消勾選：啟動時會從遊戲的模組資料夾中移除。", "チェックを外したため、起動時にゲームのMODフォルダーから削除されます。", "체크 해제됨: 게임 실행 시 게임의 모드 폴더에서 제거됩니다.",
-        "Desmarcado: se quitará de la carpeta de mods del juego al Iniciar.", "Отметка снята: при запуске будет удалён из папки модов игры.", "Desmarcado: será removido da pasta de mods do jogo ao Iniciar.", "Αποεπιλεγμένο: θα αφαιρεθεί από τον φάκελο mod του παιχνιδιού κατά την Εκκίνηση.",
-        "Haken entfernt: wird beim Starten aus dem Mod-Ordner des Spiels entfernt.", "Décoché : sera retiré du dossier mods du jeu au lancement.", "Décoché : sera retiré du dossier mods du jeu au lancement.", "Odznaczony: po uruchomieniu zostanie usunięty z folderu modów gry.", "Позначку знято: під час запуску буде прибрано з теки модів гри.";
     added_by_hand_hover: "This mod is not managed by the mod manager.", "此模组不由模组管理器管理。", "此模組不由模組管理員管理。", "このMODはMODマネージャーの管理対象外です。", "이 모드는 모드 관리자가 관리하지 않습니다.",
         "Este mod no está gestionado por el gestor de mods.", "Этот мод не управляется менеджером модов.", "Este mod não é gerenciado pelo gerenciador de mods.", "Αυτό το mod δεν το διαχειρίζεται ο διαχειριστής mod.",
         "Dieser Mod wird nicht vom Mod-Manager verwaltet.", "Ce mod n'est pas géré par le gestionnaire de mods.", "Ce mod n'est pas géré par le gestionnaire de mods.", "Ten mod nie jest zarządzany przez menedżera modów.", "Цей мод не керується менеджером модів.";
-    on_launch_hover: "Linked when you press Launch. The first time, tick it in the game's MODS menu and restart.", "按“启动游戏”时链接。首次使用时，请在游戏的 MODS 菜单中勾选并重启游戏。", "按「啟動遊戲」時連結。首次使用時，請在遊戲的 MODS 選單中勾選並重新啟動遊戲。", "「ゲーム起動」を押すとリンクされます。初回はゲームの MODS メニューでチェックして再起動してください。", "'게임 실행'을 누르면 링크됩니다. 처음에는 게임의 MODS 메뉴에서 체크한 뒤 재시작하세요.",
-        "Se enlaza al pulsar Iniciar. La primera vez, márcalo en el menú MODS del juego y reinicia.", "Подключается при нажатии «Запустить». В первый раз отметьте его в меню MODS игры и перезапустите её.", "Vinculado quando você clica em Iniciar. Na primeira vez, marque-o no menu MODS do jogo e reinicie.", "Συνδέεται όταν πατήσετε Εκκίνηση. Την πρώτη φορά, επιλέξτε το στο μενού MODS του παιχνιδιού και κάντε επανεκκίνηση.",
-        "Wird beim Klick auf Starten verknüpft. Beim ersten Mal im MODS-Menü des Spiels anhaken und neu starten.", "Lié quand vous cliquez sur Lancer. La première fois, cochez-le dans le menu MODS du jeu et redémarrez.", "Lié quand vous cliquez sur Démarrer. La première fois, cochez-le dans le menu MODS du jeu et redémarrez.", "Podłączany po naciśnięciu Uruchom. Za pierwszym razem zaznacz go w menu MODS gry i uruchom grę ponownie.", "Підключається, коли ви натискаєте «Запустити». Першого разу позначте його в меню MODS гри та перезапустіть її.";
     conflicts_header: "CONFLICTS", "冲突", "衝突", "競合", "충돌",
         "CONFLICTOS", "КОНФЛИКТЫ", "CONFLITOS", "ΣΥΓΚΡΟΥΣΕΙΣ",
         "KONFLIKTE", "CONFLITS", "CONFLITS", "KONFLIKTY", "КОНФЛІКТИ";

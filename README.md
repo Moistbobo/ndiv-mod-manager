@@ -71,9 +71,8 @@ change the **Mods folder**. Otherwise mods are kept in `store\` beside the exe.
   **Ctrl+F** puts the cursor in the filter. They work on Mods, Custom pilots and User files, where
   they act on the panel you clicked last. In the Mod Editor, **Ctrl+F** finds an item and **Delete**
   removes a patch or research tree. **✕** beside a filter empties it.
-- **In the game folder.** When your ticks differ from the game's `mods` folder, the side panel
-  lists under **CHANGES ON NEXT LAUNCH** what will be added (**+**) and removed (**−**). A mod you
-  put in the folder yourself is listed under **ADDED IN GAME**; the manager does not change it.
+- **Added in game.** The side panel lists the mods you put in the game's `mods` folder yourself
+  under **ADDED IN GAME**; the manager does not change them.
 - **Several versions.** Drop another version of a mod onto the window to keep both. The **VERSION**
   column then has a list: click a version to use it from the next launch, or **✕** to delete only
   that one. All profiles use the same version. Deleting the mod from its row deletes every version.

@@ -1,23 +1,13 @@
 //! Long names and headings in the side panel, at the smallest window.
 
-use eframe::egui::{Event, Rect, vec2};
-use ndiv_mod_manager::config::LanguageChoice;
+use eframe::egui::{Event, vec2};
 use ndiv_mod_manager::text;
 
-use super::gui::{Gui, write};
+use super::gui::write;
 use super::journey;
 
 const SMALLEST: eframe::egui::Vec2 = vec2(1060.0, 520.0);
 const LONG_NAME: &str = "Two Dogs On A Toyota Hilux Chasing The Whole Convoy";
-
-/// The side panel's copy of a text that the mod list shows too.
-#[track_caller]
-fn in_side_panel(gui: &Gui, text: &str) -> Rect {
-    let found = gui.all(text).into_iter();
-    found
-        .max_by(|a, b| a.left().total_cmp(&b.left()))
-        .unwrap_or_else(|| panic!("{text:?} is not on screen:\n{}", gui.screen()))
-}
 
 #[test]
 fn a_long_mod_name_stops_short_of_the_window_edge_and_hover_shows_it_all() {
@@ -26,43 +16,23 @@ fn a_long_mod_name_stops_short_of_the_window_edge_and_hover_shows_it_all() {
         "a_long_mod_name_stops_short_of_the_window_edge_and_hover_shows_it_all",
         |gui| {
             write(
-                &gui.dir.join("store/hilux/mod.json"),
+                &gui.dir.join("game/mods/hilux/mod.json"),
                 format!(r#"{{"id":"hilux","name":"{LONG_NAME}","version":"1.0"}}"#),
             );
             gui.restart();
             gui.size = SMALLEST;
             gui.settle();
-            gui.tick(LONG_NAME);
-            gui.shot("long_name_on_next_launch");
-            let name = in_side_panel(gui, LONG_NAME);
+            gui.shot("long_name_added_in_game");
+            let name = gui.at(LONG_NAME);
             assert!(name.right() <= SMALLEST.x - 10.0, "{}", gui.screen());
 
             gui.send(Event::PointerMoved(name.center()));
             gui.shot("long_name_hover");
             assert!(
-                gui.sees_part(&format!("{LONG_NAME}\nhilux")),
+                gui.sees_part(&format!("{LONG_NAME}\n{}", text::added_by_hand_hover())),
                 "{}",
                 gui.screen()
             );
-        },
-    );
-}
-
-#[test]
-fn a_long_heading_wraps_short_of_its_count() {
-    journey(
-        module_path!(),
-        "a_long_heading_wraps_short_of_its_count",
-        |gui| {
-            gui.app.session.config.language = LanguageChoice::Es;
-            gui.app.session.lock().unwrap().save_config().unwrap();
-            gui.restart();
-            crate::ui::fonts::install(gui.ctx(), text::Lang::Es);
-            gui.size = SMALLEST;
-            gui.settle();
-            gui.tick("Delta Patch");
-            gui.shot("long_heading_es");
-            assert!(!gui.cut(text::next_launch_header()), "{}", gui.screen());
         },
     );
 }
