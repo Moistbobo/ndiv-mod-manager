@@ -1455,10 +1455,6 @@ fn row_menu(
             choice = Some(MenuChoice::Edit);
             ui.close();
         }
-        if ui.button(text::open_location()).clicked() {
-            choice = Some(MenuChoice::Open);
-            ui.close();
-        }
         if let Some((up, down)) = priority {
             for (can, label, goes_up) in [
                 (up, text::move_up(), true),
@@ -1469,6 +1465,10 @@ fn row_menu(
                     ui.close();
                 }
             }
+        }
+        if ui.button(text::open_location()).clicked() {
+            choice = Some(MenuChoice::Open);
+            ui.close();
         }
         if let Some(can) = contact_sheet
             && ui

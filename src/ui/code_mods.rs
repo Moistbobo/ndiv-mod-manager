@@ -18,7 +18,10 @@ use crate::App;
 use crate::code_mods::{Ask, CodeRow};
 
 const ROW_H: f32 = 40.0;
-const TEXT_X: f32 = 32.0;
+const TEXT_X: f32 = 60.0;
+/// The middle of the priority number, between the box and the name.
+const NUMBER_X: f32 = 41.0;
+const NUMBER_W: f32 = 22.0;
 const VERSION_W: f32 = 84.0;
 const DIALOG_W: f32 = 500.0;
 /// The list of versions.
@@ -56,6 +59,25 @@ pub fn row(
         Stroke::new(1.0, pal.line.gamma_multiply(0.5)),
     );
     paint_check(ui, pos2(rect.left() + 17.0, rect.center().y), row.on);
+    if let Some(priority) = row.priority {
+        let center = pos2(rect.left() + NUMBER_X, rect.center().y);
+        let area = Rect::from_center_size(center, vec2(NUMBER_W, 18.0));
+        painter.rect_stroke(
+            area,
+            3.0,
+            Stroke::new(1.0, pal.line),
+            egui::StrokeKind::Inside,
+        );
+        painter.text(
+            center,
+            egui::Align2::CENTER_CENTER,
+            priority,
+            FontId::monospace(11.0),
+            pal.text,
+        );
+        ui.interact(area, id.with("priority"), Sense::hover())
+            .on_hover_text(text::code_priority_hover());
+    }
 
     let (label, color) = if row.changed {
         (text::badge_changed(), pal.danger)
@@ -71,15 +93,6 @@ pub fn row(
     // The badge beside the name and the version beside the folders, so both lines have room.
     let right = pos2(rect.right() - 10.0, rect.top() + 12.0);
     let badge_w = paint_badge(ui, right, label, color);
-    let mut badges_w = badge_w;
-    if let Some(priority) = row.priority {
-        let right = right - vec2(badge_w + 4.0, 0.0);
-        let width = paint_badge(ui, right, &priority.to_string(), pal.dim);
-        let area = Rect::from_min_max(right - vec2(width, 9.0), right + vec2(0.0, 9.0));
-        ui.interact(area, id.with("priority"), Sense::hover())
-            .on_hover_text(text::code_priority_hover());
-        badges_w += 4.0 + width;
-    }
     let version = Rect::from_min_max(
         pos2(rect.right() - 10.0 - VERSION_W, rect.top() + 21.0),
         pos2(rect.right() - 10.0, rect.bottom() - 2.0),
@@ -93,7 +106,7 @@ pub fn row(
     let left = rect.left() + TEXT_X;
     let mut response = response;
     for (words, y, size, color, end) in [
-        (&row.name, 12.0, 13.0, name_color, right.x - badges_w),
+        (&row.name, 12.0, 13.0, name_color, right.x - badge_w),
         (&folders, 30.0, 11.0, pal.dim, version.left()),
     ] {
         let job = LayoutJob::simple_singleline(words.clone(), FontId::proportional(size), color);
