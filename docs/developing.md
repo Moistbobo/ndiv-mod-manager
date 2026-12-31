@@ -77,6 +77,10 @@ reports name functions and lines. This needs the secrets `SENTRY_DSN`, `SENTRY_O
 `SENTRY_PROJECT` and `SENTRY_AUTH_TOKEN`. Without `SENTRY_DSN` the release asks nothing and sends
 nothing.
 
+On `release`, the `preflight` job runs before the build. It fails if a release setting is not set, or
+if the app cannot get a token for this repository. It does not test the Sentry token or the Discord
+webhook, only that they are set.
+
 The release secrets belong to the `release` environment, which only the `release` branch may use.
 `SENTRY_DSN` alone is a repository secret, as every released exe contains it. A GitHub App creates
 the release: its client ID is the environment's `RELEASE_APP_CLIENT_ID` variable and its key the
