@@ -21,7 +21,7 @@ pub struct Profiles {
     /// Always a key of `profiles`.
     active: String,
     profiles: BTreeMap<String, BTreeSet<String>>,
-    /// The script mods that are on, by profile, in the order they were turned on.
+    /// The script mods that are on, by profile, in order of priority: the last wins a clash.
     #[serde(skip_serializing_if = "BTreeMap::is_empty")]
     scripts: BTreeMap<String, Vec<String>>,
 }
@@ -123,7 +123,7 @@ impl Profiles {
         }
     }
 
-    /// The script mods that are on in the active profile, the one turned on last at the end.
+    /// The script mods that are on in the active profile. The last wins a clash.
     pub fn scripts(&self) -> &[String] {
         self.scripts.get(&self.active).map_or(&[], Vec::as_slice)
     }
@@ -137,6 +137,25 @@ impl Profiles {
             scripts.push(id.into());
         }
         self.scripts.retain(|_, scripts| !scripts.is_empty());
+    }
+
+    /// Moves a script mod up or down in the active profile, by trading places with the nearest one
+    /// that is `loaded`. Does nothing when there is none on that side.
+    pub fn move_script(&mut self, id: &str, up: bool, loaded: &BTreeSet<String>) {
+        let Some(scripts) = self.scripts.get_mut(&self.active) else {
+            return;
+        };
+        let Some(from) = scripts.iter().position(|s| s == id) else {
+            return;
+        };
+        let to = if up {
+            (0..from).rfind(|at| loaded.contains(&scripts[*at]))
+        } else {
+            (from + 1..scripts.len()).find(|at| loaded.contains(&scripts[*at]))
+        };
+        if let Some(to) = to {
+            scripts.swap(from, to);
+        }
     }
 
     /// Ticks these mods in every profile that has the script mod on.
@@ -329,6 +348,25 @@ mod tests {
         config::save(&path, &p).unwrap();
         let back = Profiles::open(&path, &ids(&[])).unwrap();
         assert_eq!((back.active(), back.enabled()), ("Heavy", &ids(&["b"])));
+    }
+
+    #[test]
+    fn a_script_moves_past_those_that_are_not_loaded() {
+        let mut p = Profiles::default();
+        for id in ["a", "gone", "b", "new", "c"] {
+            p.set_script(id, true);
+        }
+        let loaded = ids(&["a", "b", "c"]);
+        p.move_script("a", false, &loaded);
+        assert_eq!(p.scripts(), ["b", "gone", "a", "new", "c"]);
+        p.move_script("c", true, &loaded);
+        assert_eq!(p.scripts(), ["b", "gone", "c", "new", "a"]);
+
+        let ends = p.clone();
+        p.move_script("b", true, &loaded);
+        p.move_script("a", false, &loaded);
+        p.move_script("off", true, &loaded);
+        assert_eq!(p, ends);
     }
 
     #[test]

@@ -32,6 +32,8 @@ pub fn row(
     ui: &mut egui::Ui,
     index: usize,
     row: &CodeRow,
+    // How many rows have a priority.
+    numbered: usize,
     built_in: bool,
     actions: &mut Vec<Action>,
 ) {
@@ -69,6 +71,15 @@ pub fn row(
     // The badge beside the name and the version beside the folders, so both lines have room.
     let right = pos2(rect.right() - 10.0, rect.top() + 12.0);
     let badge_w = paint_badge(ui, right, label, color);
+    let mut badges_w = badge_w;
+    if let Some(priority) = row.priority {
+        let right = right - vec2(badge_w + 4.0, 0.0);
+        let width = paint_badge(ui, right, &priority.to_string(), pal.dim);
+        let area = Rect::from_min_max(right - vec2(width, 9.0), right + vec2(0.0, 9.0));
+        ui.interact(area, id.with("priority"), Sense::hover())
+            .on_hover_text(text::code_priority_hover());
+        badges_w += 4.0 + width;
+    }
     let version = Rect::from_min_max(
         pos2(rect.right() - 10.0 - VERSION_W, rect.top() + 21.0),
         pos2(rect.right() - 10.0, rect.bottom() - 2.0),
@@ -82,7 +93,7 @@ pub fn row(
     let left = rect.left() + TEXT_X;
     let mut response = response;
     for (words, y, size, color, end) in [
-        (&row.name, 12.0, 13.0, name_color, right.x - badge_w),
+        (&row.name, 12.0, 13.0, name_color, right.x - badges_w),
         (&folders, 30.0, 11.0, pal.dim, version.left()),
     ] {
         let job = LayoutJob::simple_singleline(words.clone(), FontId::proportional(size), color);
@@ -109,8 +120,11 @@ pub fn row(
             .on_hover_cursor(egui::CursorIcon::PointingHand)
     });
 
-    match row_menu(&response, 1, |_| String::new(), None, None, None, None) {
+    let can_move = row.priority.map(|n| (n > 1, n < numbered));
+    let no_many = |_| String::new();
+    match row_menu(&response, 1, no_many, None, None, None, None, can_move) {
         Some(MenuChoice::Open) => actions.push(Action::OpenLocation(row.files_dir.clone())),
+        Some(MenuChoice::Shift(up)) => actions.push(Action::MoveCodeMod(row.id.clone(), up)),
         Some(MenuChoice::Delete) => actions.push(Action::AskCodeDelete(row.id.clone(), None)),
         _ => {}
     }

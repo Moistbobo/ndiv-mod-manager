@@ -294,6 +294,7 @@ pub fn page(app: &mut App, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
                     Some(has_model),
                     None,
                     move_to,
+                    None,
                 ) {
                     Some(MenuChoice::Move(to)) => {
                         actions.push(Action::MoveToFolder(FolderKind::Pilots, moving, to));
@@ -317,7 +318,8 @@ pub fn page(app: &mut App, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
                         actions.push(Action::AskDelete(Tab::Pilots, app.pilot_selection.keys()));
                     }
                     // Pilots are not given an Edit entry.
-                    Some(MenuChoice::Edit | MenuChoice::PlayIn(_)) | None => {}
+                    Some(MenuChoice::Edit | MenuChoice::PlayIn(_) | MenuChoice::Shift(_))
+                    | None => {}
                 }
             }
 

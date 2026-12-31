@@ -606,8 +606,8 @@ impl Session {
         Ok(ScriptMods { mods, problems })
     }
 
-    /// The script mods that are on in the active profile, in the order they were turned on, and
-    /// the ids of those that are not in the library.
+    /// The script mods that are on in the active profile, where the last wins a clash, and the ids
+    /// of those that are not in the library.
     pub fn active_scripts<'a>(&'a self, mods: &'a [ScriptMod]) -> (Vec<Active<'a>>, Vec<&'a str>) {
         let on = self.profiles.as_ref().map_or(&[][..], Profiles::scripts);
         let mut active = Vec::new();
@@ -720,6 +720,17 @@ impl Locked<'_> {
         let deployed = self.deployed()?;
         self.set_mods(&mods, &deployed, bundled, true)
             .ok_or(Error::ProfilesUnread)
+    }
+
+    /// Moves a script mod up or down among those that are on in the active profile. The game gets
+    /// it at the next sync.
+    pub fn move_script_mod(&mut self, id: &str, up: bool) -> Result<()> {
+        let found = self.script_mods()?;
+        let (active, _) = self.active_scripts(&found.mods);
+        let loaded = active.iter().map(|a| a.id.to_owned()).collect();
+        let profiles = self.profiles.as_mut().ok_or(Error::ProfilesUnread)?;
+        profiles.move_script(id, up, &loaded);
+        self.save_profiles()
     }
 
     /// Puts an unpacked package in the library, as a new mod or as another version of `of`, which

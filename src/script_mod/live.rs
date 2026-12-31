@@ -7,7 +7,7 @@
 //!
 //! A folder that one mod brings is a junction to the library, so what a script writes there lands
 //! in the library. A folder that several bring is built from hard links in `.merged`, with the
-//! file of the mod turned on last winning. What is written there is copied back by `collect`.
+//! file of the last mod winning. What is written there is copied back by `collect`.
 
 use std::collections::{BTreeMap, BTreeSet, HashSet};
 use std::fmt;
@@ -140,7 +140,7 @@ impl fmt::Display for Trouble {
 
 #[derive(Debug, Default)]
 pub struct Report {
-    /// Ids of the script mods that are in the game now, in the order they were turned on.
+    /// Ids of the script mods that are in the game now, in order of priority.
     pub in_game: Vec<String>,
     pub troubles: Vec<Trouble>,
     /// Settings of the player's own that a mod gives another value.
@@ -149,8 +149,8 @@ pub struct Report {
     pub changed: bool,
 }
 
-/// Where several mods bring something different. `mods` are their places in the order they were
-/// turned on, and the last one wins.
+/// Where several mods bring something different. `mods` are their places in the order of
+/// priority, and the last one wins.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Clash {
     pub what: Clashing,

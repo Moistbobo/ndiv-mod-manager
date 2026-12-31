@@ -2850,6 +2850,7 @@ impl App {
             Action::CancelCodeAdd => self.cancel_code_add(),
             Action::CancelUnpack => self.cancel_unpack(),
             Action::ToggleCodeMod(id, on) => self.toggle_code_mod(&id, on),
+            Action::MoveCodeMod(id, up) => self.move_code_mod(&id, up),
             Action::UseCodeVersion(id, release) => self.use_code_version(&id, &release),
             Action::AskCodeDelete(id, release) => self.ask_code_delete(&id, release),
             Action::ConfirmCodeDelete => self.confirm_code_delete(),
