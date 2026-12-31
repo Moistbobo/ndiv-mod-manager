@@ -140,8 +140,8 @@ change the **Mods folder**. Otherwise mods are kept in `store\` beside the exe.
   - **CLASH** marks mods that are on and bring different files or settings under one name. Click
     the badge for the list.
   - Mods that are on are listed first, by priority, starting with the order you turned them on. In
-    a clash the higher number, lower in the list, wins. Right-click a row to **Move up** (a lower
-    number) or **Move down** (a higher one).
+    a clash the higher number, lower in the list, wins. Drag a row to another place, or right-click
+    it to **Move up** (a lower number) or **Move down** (a higher one).
   - **CHANGED** marks a mod whose code differs from when you accepted it: its `.gd`, `.gdc`,
     `.gdshader`, `.gdextension`, `.tscn`, `.scn`, `.tres`, `.res`, `.dll`, `.exe`, `.pck` and `.zip`
     files. Click it to accept again, with the same list of what its files reach for. Launch isn't

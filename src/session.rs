@@ -733,6 +733,13 @@ impl Locked<'_> {
         self.save_profiles()
     }
 
+    /// Moves a script mod that is on to where another is. The game gets it at the next sync.
+    pub fn drag_script_mod(&mut self, id: &str, onto: &str) -> Result<()> {
+        let profiles = self.profiles.as_mut().ok_or(Error::ProfilesUnread)?;
+        profiles.move_script_to(id, onto);
+        self.save_profiles()
+    }
+
     /// Puts an unpacked package in the library, as a new mod or as another version of `of`, which
     /// becomes the one in use, and its ordinary mods in the mods folder. A new one is off.
     pub fn add_script_mod(

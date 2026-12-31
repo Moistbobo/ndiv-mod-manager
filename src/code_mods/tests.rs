@@ -447,6 +447,24 @@ impl Window {
         all
     }
 
+    /// Drags the row that reads `from` onto the one that reads `to`.
+    fn drag(&mut self, from: &str, to: &str) {
+        self.frame(Vec::new());
+        self.frame(Vec::new());
+        let texts = self.frame(Vec::new());
+        let at = |label: &str| texts.iter().rfind(|(t, _)| t == label).unwrap().1;
+        let (from, to) = (at(from), at(to));
+        let button = |pos, pressed| Event::PointerButton {
+            pos,
+            button: PointerButton::Primary,
+            pressed,
+            modifiers: Default::default(),
+        };
+        self.frame(vec![Event::PointerMoved(from), button(from, true)]);
+        self.frame(vec![Event::PointerMoved(to)]);
+        self.frame(vec![button(to, false)]);
+    }
+
     /// The mods' names from the top of the list down, as drawn.
     fn listed(&mut self) -> Vec<String> {
         self.frame(Vec::new());
@@ -499,6 +517,15 @@ fn mods_that_are_on_are_numbered_and_the_menu_moves_them() {
     w.press("Two", PointerButton::Secondary);
     w.click(text::move_down());
     assert_eq!(w.priorities(), one_first, "greyed out on the last");
+
+    w.drag("Two", "One");
+    assert_eq!(w.listed(), ["Two", "One", "Three"], "dragged up");
+    assert_eq!(w.used_in_clash(), "One");
+    w.drag("Two", "One");
+    assert_eq!(w.listed(), ["One", "Two", "Three"], "dragged down");
+    w.drag("Three", "One");
+    w.drag("One", "Three");
+    assert_eq!(w.priorities(), one_first, "one that is off takes no part");
 
     w.app = App::new(AppPaths::in_dir(w.tmp.path()), w.tmp.path());
     w.app.refresh();

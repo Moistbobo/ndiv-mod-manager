@@ -428,6 +428,18 @@ impl App {
         self.refresh_code_mods();
     }
 
+    pub(crate) fn drag_code_mod(&mut self, id: &str, onto: &str) {
+        self.clear_errors();
+        let moved = self
+            .session
+            .lock()
+            .and_then(|mut s| s.drag_script_mod(id, onto));
+        if let Err(e) = moved {
+            self.fail(e);
+        }
+        self.refresh_code_mods();
+    }
+
     pub(crate) fn use_code_version(&mut self, id: &str, release: &str) {
         self.clear_errors();
         let used = self
