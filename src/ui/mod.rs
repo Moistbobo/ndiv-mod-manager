@@ -2257,17 +2257,6 @@ fn side_pane(app: &App, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
         .auto_shrink(false)
         .show(ui, |ui| {
             scripts::section(app, ui, actions);
-            if !app.by_hand.is_empty() {
-                let count = app.by_hand.len().to_string();
-                section_header(ui, text::badge_added_in_game(), &count);
-                for (i, m) in app.by_hand.iter().enumerate() {
-                    let (rect, resp) = keyed_row(ui, i, ("by hand", &m.id));
-                    let full = app.mod_name(&m.id);
-                    side_name(ui, rect, &full, pal.text);
-                    resp.on_hover_text(format!("{full}\n{}", text::added_by_hand_hover()));
-                }
-            }
-
             let conflicts: Vec<_> = app.game_conflicts().collect();
             section_header(ui, text::conflicts_header(), &conflicts.len().to_string());
             if conflicts.is_empty() {
@@ -2310,6 +2299,18 @@ fn side_pane(app: &App, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
                 }
             }
 
+            // Below the conflicts: this list has no limit.
+            if !app.by_hand.is_empty() {
+                let count = app.by_hand.len().to_string();
+                section_header(ui, text::badge_added_in_game(), &count);
+                for (i, m) in app.by_hand.iter().enumerate() {
+                    let (rect, resp) = keyed_row(ui, i, ("by hand", &m.id));
+                    let full = app.mod_name(&m.id);
+                    side_name(ui, rect, &full, pal.text);
+                    resp.on_hover_text(format!("{full}\n{}", text::added_by_hand_hover()));
+                }
+            }
+
             section_header(ui, text::how_it_works(), "");
             egui::Frame::new()
                 .inner_margin(egui::Margin::symmetric(10, 8))
@@ -2343,7 +2344,9 @@ fn conflict_title(c: &Conflict) -> String {
 fn conflict_hover(app: &App, c: &Conflict) -> String {
     const MOST: usize = 12;
     if c.keys.is_empty() {
-        return text::lower_wins(&c.path);
+        // The row has room for only the first of long names.
+        let names = app.mod_names(&c.mod_ids);
+        return format!("{}\n\n{names}", text::lower_wins(&c.path));
     }
     let mut keys: Vec<String> = c
         .keys

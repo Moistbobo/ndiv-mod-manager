@@ -71,3 +71,61 @@ fn long_script_and_conflict_rows_stop_short_of_what_is_on_their_right() {
         },
     );
 }
+
+#[test]
+fn a_file_conflict_names_every_mod_on_hover() {
+    journey(
+        module_path!(),
+        "a_file_conflict_names_every_mod_on_hover",
+        |gui| {
+            let long = "Heavy Cannon Overhaul With A Very Long Name";
+            for (id, name) in [("f1", long), ("f2", "Another Cannon Pack")] {
+                let dir = gui.dir.join(format!("store/{id}"));
+                write(
+                    &dir.join("mod.json"),
+                    format!(r#"{{"id":"{id}","name":"{name}","version":"1.0"}}"#),
+                );
+                write(&dir.join("weapons/cannon/model.glb"), id);
+            }
+            gui.restart();
+            gui.tick(long);
+            gui.tick("Another Cannon Pack");
+
+            let row = gui.at("weapons/cannon/model.glb");
+            gui.send(Event::PointerMoved(row.center()));
+            gui.shot("file_conflict_hover");
+            // In the order the row has them.
+            let names = gui
+                .app
+                .mod_names(&gui.app.game_conflicts().next().unwrap().mod_ids);
+            assert!(names.contains(long) && names.contains("Another Cannon Pack"));
+            assert!(
+                gui.sees_part(&format!("win this file.\n\n{names}"))
+                    || gui.sees_part(&format!("wins this file.\n\n{names}")),
+                "{}",
+                gui.screen()
+            );
+        },
+    );
+}
+
+#[test]
+fn conflicts_stay_in_view_however_many_mods_were_added_in_game() {
+    journey(
+        module_path!(),
+        "conflicts_stay_in_view_however_many_mods_were_added_in_game",
+        |gui| {
+            for n in 0..30 {
+                write(
+                    &gui.dir.join(format!("game/mods/h{n:02}/mod.json")),
+                    format!(r#"{{"id":"h{n:02}","name":"Hand Mod {n:02}","version":"1.0"}}"#),
+                );
+            }
+            gui.restart();
+            gui.size = SMALLEST;
+            gui.settle();
+            gui.shot("many_added_in_game");
+            assert!(gui.sees(text::conflicts_header()), "{}", gui.screen());
+        },
+    );
+}
