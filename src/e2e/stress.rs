@@ -68,10 +68,6 @@ fn nothing_covers_anything_at_the_smallest_size_in_any_language() {
                     gui.settle();
                     gui.wait_for_mods();
                     gui.shot(&format!("overlap_{lang:?}_{tab:?}"));
-                    if tab == Tab::Mods {
-                        let heading = text::in_game_folder();
-                        assert!(!gui.cut(heading), "{lang:?}: {heading}");
-                    }
                     found.extend(
                         gui.overlaps()
                             .into_iter()
@@ -401,24 +397,6 @@ fn an_empty_manager_says_what_is_so() {
         gui.settle();
         assert!(!gui.sees(text::watching()), "{}", gui.screen());
     });
-}
-
-#[test]
-fn the_side_panel_counts_what_the_status_bar_does_while_the_game_runs() {
-    journey(
-        module_path!(),
-        "the_side_panel_counts_what_the_status_bar_does_while_the_game_runs",
-        |gui| {
-            gui.tick("Alpha Base");
-            gui.tick("Delta Patch");
-            gui.launch();
-            let _game = gui.run_game();
-            gui.click(text::refresh());
-            gui.tick("Delta Patch");
-            assert!(gui.sees(&text::linked_count(2)), "{}", gui.screen());
-            assert!(gui.sees(&text::in_mods_folder(2)), "{}", gui.screen());
-        },
-    );
 }
 
 #[test]

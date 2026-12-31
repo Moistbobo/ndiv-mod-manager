@@ -45,7 +45,6 @@ use ndiv_mod_manager::dropbox::{FileKind, FileState};
 use ndiv_mod_manager::equipment::{ItemRef, Side};
 use ndiv_mod_manager::game;
 use ndiv_mod_manager::game::MusicPlace;
-use ndiv_mod_manager::link::LinkKind;
 use ndiv_mod_manager::manifest::ModManifest;
 use ndiv_mod_manager::pilots::PilotState;
 use ndiv_mod_manager::removal::Level;
@@ -2232,37 +2231,18 @@ fn mod_names(
     names.join(", ")
 }
 
-fn link_label(kind: LinkKind) -> &'static str {
-    match kind {
-        LinkKind::Junction => text::badge_junction(),
-        LinkKind::Hardlink => text::badge_hardlink(),
-        LinkKind::Copy => text::badge_copy(),
-    }
-}
-
-/// A mod's name in a side pane row, cut short of the badge at the row's right end.
-fn side_name(
-    ui: &egui::Ui,
-    rect: egui::Rect,
-    name: &str,
-    color: egui::Color32,
-    badge: Option<&str>,
-) -> egui::Rect {
-    let left = rect.left() + 62.0;
-    let badge = badge.map_or(0.0, |badge| badge_width(ui, badge) + 8.0);
+/// A mod's name in a side pane row, cut short of the row's right end.
+fn side_name(ui: &egui::Ui, rect: egui::Rect, name: &str, color: egui::Color32) {
+    let left = rect.left() + 10.0;
     let mut job = egui::text::LayoutJob::simple_singleline(
         name.to_owned(),
         FontId::proportional(13.0),
         color,
     );
-    job.wrap = egui::text::TextWrapping::truncate_at_width(rect.right() - 10.0 - badge - left);
+    job.wrap = egui::text::TextWrapping::truncate_at_width(rect.right() - 10.0 - left);
     let g = ui.painter().layout_job(job);
-    let at = egui::Rect::from_min_size(
-        egui::pos2(left, rect.center().y - g.size().y / 2.0),
-        g.size(),
-    );
-    ui.painter().galley(at.min, g, color);
-    at
+    let at = egui::pos2(left, rect.center().y - g.size().y / 2.0);
+    ui.painter().galley(at, g, color);
 }
 
 fn side_pane(app: &App, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
@@ -2277,79 +2257,6 @@ fn side_pane(app: &App, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
         .auto_shrink(false)
         .show(ui, |ui| {
             scripts::section(app, ui, actions);
-            let to_add: Vec<_> = app.to_add().collect();
-            // Every entry in the folder, as listed below and counted in the status bar.
-            let linked = text::linked_count(app.deployed.len());
-            section_header(ui, text::in_game_folder(), &linked);
-            if app.deployed.is_empty() && to_add.is_empty() && app.by_hand.is_empty() {
-                ui.add_space(8.0);
-                ui.label(RichText::new(text::nothing_linked()).color(pal.dim));
-                ui.add_space(8.0);
-            }
-            let mut i = 0;
-            let mut linked_no = 0;
-            for (name, kind) in &app.deployed {
-                let on = app.session.enabled().contains(game::entry_id(name));
-                let (rect, resp) = row(ui, i);
-                i += 1;
-                let p = ui.painter();
-                let num = if on {
-                    linked_no += 1;
-                    format!("{linked_no:02}")
-                } else {
-                    "–".into()
-                };
-                p.text(
-                    rect.left_center() + vec2(30.0, 0.0),
-                    Align2::RIGHT_CENTER,
-                    num,
-                    FontId::monospace(11.0),
-                    pal.faint,
-                );
-                paint_check(ui, rect.left_center() + vec2(46.0, 0.0), on);
-                let color = if on { pal.text } else { pal.faint };
-                let full = app.mod_name(game::entry_id(name));
-                let at = side_name(ui, rect, &full, color, None);
-                let mut hover = format!("{full}\n{name} · {}", link_label(*kind));
-                if !on {
-                    let y = rect.center().y;
-                    ui.painter().hline(at.x_range(), y, Stroke::new(1.0, color));
-                    hover.push('\n');
-                    hover.push_str(text::ticked_off_hover());
-                }
-                resp.on_hover_text(hover);
-            }
-            for m in &to_add {
-                let (rect, resp) = row(ui, i);
-                i += 1;
-                let p = ui.painter();
-                p.text(
-                    rect.left_center() + vec2(30.0, 0.0),
-                    Align2::RIGHT_CENTER,
-                    "+",
-                    FontId::monospace(11.0),
-                    pal.accent,
-                );
-                let full = app.mod_name(&m.manifest.id);
-                let badge = text::badge_on_launch();
-                side_name(ui, rect, &full, pal.dim, Some(badge));
-                paint_badge(ui, rect.right_center() - vec2(10.0, 0.0), badge, pal.dim);
-                resp.on_hover_text(format!(
-                    "{full}\n{}\n{}",
-                    m.manifest.id,
-                    text::on_launch_hover()
-                ));
-            }
-            for m in &app.by_hand {
-                let (rect, resp) = row(ui, i);
-                i += 1;
-                let full = app.mod_name(&m.id);
-                let badge = text::badge_added_in_game();
-                side_name(ui, rect, &full, pal.text, Some(badge));
-                paint_badge(ui, rect.right_center() - vec2(10.0, 0.0), badge, pal.info);
-                resp.on_hover_text(format!("{full}\n{}", text::added_by_hand_hover()));
-            }
-
             let conflicts: Vec<_> = app.game_conflicts().collect();
             section_header(ui, text::conflicts_header(), &conflicts.len().to_string());
             if conflicts.is_empty() {
@@ -2392,6 +2299,18 @@ fn side_pane(app: &App, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
                 }
             }
 
+            // Below the conflicts: this list has no limit.
+            if !app.by_hand.is_empty() {
+                let count = app.by_hand.len().to_string();
+                section_header(ui, text::badge_added_in_game(), &count);
+                for (i, m) in app.by_hand.iter().enumerate() {
+                    let (rect, resp) = keyed_row(ui, i, ("by hand", &m.id));
+                    let full = app.mod_name(&m.id);
+                    side_name(ui, rect, &full, pal.text);
+                    resp.on_hover_text(format!("{full}\n{}", text::added_by_hand_hover()));
+                }
+            }
+
             section_header(ui, text::how_it_works(), "");
             egui::Frame::new()
                 .inner_margin(egui::Margin::symmetric(10, 8))
@@ -2425,7 +2344,9 @@ fn conflict_title(c: &Conflict) -> String {
 fn conflict_hover(app: &App, c: &Conflict) -> String {
     const MOST: usize = 12;
     if c.keys.is_empty() {
-        return text::lower_wins(&c.path);
+        // The row has room for only the first of long names.
+        let names = app.mod_names(&c.mod_ids);
+        return format!("{}\n\n{names}", text::lower_wins(&c.path));
     }
     let mut keys: Vec<String> = c
         .keys
