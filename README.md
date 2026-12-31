@@ -129,8 +129,10 @@ change the **Mods folder**. Otherwise mods are kept in `store\` beside the exe.
     with it, and turning it off leaves them ticked. Changes apply at **Launch**. Each profile has
     its own.
   - A package that shares a script name, or at least half of its folders, with an installed mod is
-    offered as an **Update**. A name of the game's own, such as `Mods`, doesn't count. The new
-    version is kept beside the old one. The row's version button switches back or deletes one, and
+    offered as an **Update**, or you can **Add as a separate mod**. A name of the game's own, such
+    as `Mods`, doesn't count. When all they share is Xinba's loader (`XinbaModules`) and their
+    titles differ, adding it separately is the main button. The new version of an update is kept
+    beside the old one. The row's version button switches back or deletes one, and
     right-clicking the row deletes the mod. Deleting all of it names how many files you or the mod
     added, which go with it.
   - Game 0.8.0 has Xinba's mod built in. A copy of the old one, in the library or put in by hand,

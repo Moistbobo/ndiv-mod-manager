@@ -875,7 +875,8 @@ fn real_packages_run_in_the_real_game() {
         let library = session.script_library();
         let package = script_mod::inspect(Path::new(path)).unwrap();
         let mods = session.script_mods().unwrap().mods;
-        let of = script_mod::updated_by(&mods, package.contents().unwrap()).map(|m| m.id.clone());
+        let of = script_mod::updated_by(&mods, package.contents().unwrap())
+            .map(|m| m.installed.id.clone());
         let staged = package.stage(&library, crate::import::free_space, |_, _| true);
         let staged = staged.unwrap().unwrap();
         let mut locked = session.lock().unwrap();

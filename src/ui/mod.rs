@@ -84,7 +84,9 @@ pub enum Action {
     ConfirmPackage,
     CancelPackage,
     /// The answers to the dialog about a dropped mod that runs code.
-    ConfirmCodeAdd,
+    ConfirmCodeAdd {
+        separate: bool,
+    },
     CancelCodeAdd,
     CancelUnpack,
     ToggleCodeMod(String, bool),

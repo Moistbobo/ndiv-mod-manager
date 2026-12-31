@@ -377,6 +377,65 @@ fn an_update_shares_an_autoload_name_or_half_of_the_folders() {
     assert!(updated_by(&mods, &contents(&bare)).is_none());
 }
 
+fn loader_package(dir: &Path, file: &str, folder: &str) -> PathBuf {
+    let boot = format!("{folder}/boot.gd");
+    zip_of(
+        &dir.join(file),
+        &[
+            (
+                "override.cfg",
+                "[autoload]\nXinbaModules=\"res://XinbaModules.gd\"\n",
+            ),
+            ("XinbaModules.gd", file),
+            (&boot, "x"),
+        ],
+    )
+}
+
+#[test]
+fn the_best_match_wins_over_the_first() {
+    let t = tempfile::tempdir().unwrap();
+    let library = Library::new(t.path().join("library"));
+    for (file, folder) in [
+        ("DIV_0713_TECH TREE_v4.2.0.zip", "NDIV_Loadouts"),
+        ("LASER REWORK_v24.zip", "NDIV_Optics"),
+    ] {
+        let zip = loader_package(t.path(), file, folder);
+        library.add(&stage(&zip, &library), None, TODAY).unwrap();
+    }
+    let mods = library.scan().unwrap().0;
+    let later = loader_package(t.path(), "LASER REWORK_v25.zip", "NDIV_Optics");
+    let found = updated_by(&mods, &contents(&later)).map(|m| m.installed.id.as_str());
+    assert_eq!(found, Some("laser_rework"));
+}
+
+#[test]
+fn a_shared_loader_alone_is_a_weak_match() {
+    let t = tempfile::tempdir().unwrap();
+    let library = Library::new(t.path().join("library"));
+    let tree = loader_package(
+        t.path(),
+        "DIV_0713_TECH TREE_v4.1.8_Full.zip",
+        "NDIV_Loadouts",
+    );
+    library.add(&stage(&tree, &library), None, TODAY).unwrap();
+    let mods = library.scan().unwrap().0;
+    for (file, folder, strength) in [
+        ("LASER REWORK_v24.zip", "NDIV_Optics", Strength::LoaderOnly),
+        // The title alone, and a folder alone, are enough.
+        (
+            "NDIV_0714_Tech-Tree_v4.2.0_R3.zip",
+            "Other",
+            Strength::Strong,
+        ),
+        ("Else_v1.0.zip", "NDIV_Loadouts", Strength::Strong),
+    ] {
+        let new = loader_package(t.path(), file, folder);
+        let found = updated_by(&mods, &contents(&new)).map(|m| m.strength);
+        assert_eq!(found, Some(strength), "{file}");
+    }
+}
+
 #[test]
 fn versions_are_kept_side_by_side_and_only_once() {
     let t = tempfile::tempdir().unwrap();
@@ -600,7 +659,8 @@ fn real_packages_are_read_and_stored() {
         };
         let read = package.contents().unwrap().clone();
         println!("{path}\n  read in {:?}: {read:#?}", started.elapsed());
-        let of = updated_by(&library.scan().unwrap().0, &read).map(|m| m.id.clone());
+        let mods = library.scan().unwrap().0;
+        let of = updated_by(&mods, &read).map(|m| m.installed.id.clone());
         let started = std::time::Instant::now();
         let staged = package.stage(&library, import::free_space, |_, _| true);
         let added = library

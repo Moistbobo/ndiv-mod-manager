@@ -2846,7 +2846,7 @@ impl App {
             Action::SetSelected(ids, members, on) => self.set_selected(ids, members, on),
             Action::ConfirmPackage => self.confirm_package(),
             Action::CancelPackage => self.cancel_package(),
-            Action::ConfirmCodeAdd => self.confirm_code_add(),
+            Action::ConfirmCodeAdd { separate } => self.confirm_code_add(separate),
             Action::CancelCodeAdd => self.cancel_code_add(),
             Action::CancelUnpack => self.cancel_unpack(),
             Action::ToggleCodeMod(id, on) => self.toggle_code_mod(&id, on),

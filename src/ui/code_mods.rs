@@ -346,18 +346,25 @@ fn heading(ui: &mut egui::Ui, title: String) {
     ui.add(egui::Label::new(RichText::new(title).size(17.0).strong()).wrap());
 }
 
+/// `main` is the green button, `other` a second way to confirm. Both wait for `enabled`.
 fn buttons(
     ui: &mut egui::Ui,
-    confirm: &str,
+    main: (&str, Action),
+    other: Option<(&str, Action)>,
     enabled: bool,
-    yes: Action,
     no: Action,
     actions: &mut Vec<Action>,
 ) {
     ui.add_space(6.0);
     ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-        if primary_button(ui, confirm, enabled).clicked() {
-            actions.push(yes);
+        if primary_button(ui, main.0, enabled).clicked() {
+            actions.push(main.1);
+        }
+        if let Some((label, yes)) = other {
+            let button = egui::Button::new(label).min_size(vec2(0.0, 28.0));
+            if ui.add_enabled(enabled, button).clicked() {
+                actions.push(yes);
+            }
         }
         if ui
             .add(egui::Button::new(text::cancel()).min_size(vec2(0.0, 28.0)))
@@ -431,9 +438,9 @@ pub fn dialogs(app: &mut App, root: &egui::Ui, actions: &mut Vec<Action>) {
             disclaimer(ui, &mut asked.ticked);
             buttons(
                 ui,
-                text::code_accept(),
+                (text::code_accept(), Action::ConfirmCodeAccept),
+                None,
                 asked.ticked,
-                Action::ConfirmCodeAccept,
                 Action::CancelCodeAccept,
                 actions,
             );
@@ -479,6 +486,11 @@ fn add_dialog(ui: &mut egui::Ui, ask: &mut Ask, actions: &mut Vec<Action>) {
     let pal = Palette::of(ui);
     let contents = &ask.contents;
     match &ask.update {
+        Some(update) if update.weak => {
+            heading(ui, text::code_add_title().to_owned());
+            let body = text::code_weak_match(&update.name);
+            ui.add(egui::Label::new(body).wrap());
+        }
         Some(update) => {
             heading(ui, text::code_update_title(&update.name, &ask.release));
             version_boxes(ui, &update.from, &ask.release);
@@ -524,7 +536,10 @@ fn add_dialog(ui: &mut egui::Ui, ask: &mut Ask, actions: &mut Vec<Action>) {
         ask.clashes.join(", ")
     };
     rows.push((text::fact_clashes(), clashes));
-    if let Some(update) = ask.update.as_ref().filter(|u| u.added > 0) {
+    if let Some(name) = &ask.separate_clash {
+        rows.push((text::fact_separate_clash(), name.clone()));
+    }
+    if let Some(update) = ask.update.as_ref().filter(|u| u.added > 0 && !u.weak) {
         rows.push((text::fact_moved(), text::code_files(update.added)));
     }
     rows.push((text::fact_multiplayer(), text::fact_code_mod().to_owned()));
@@ -549,19 +564,15 @@ fn add_dialog(ui: &mut egui::Ui, ask: &mut Ask, actions: &mut Vec<Action>) {
         });
 
     disclaimer(ui, &mut ask.ticked);
-    let confirm = if ask.update.is_some() {
-        text::code_update()
-    } else {
-        text::code_add()
+    let add = |separate| Action::ConfirmCodeAdd { separate };
+    let update = (text::code_update(), add(false));
+    let separate = (text::code_add_separate(), add(true));
+    let (main, other) = match &ask.update {
+        Some(found) if found.weak => (separate, Some(update)),
+        Some(_) => (update, Some(separate)),
+        None => ((text::code_add(), add(false)), None),
     };
-    buttons(
-        ui,
-        confirm,
-        ask.ticked,
-        Action::ConfirmCodeAdd,
-        Action::CancelCodeAdd,
-        actions,
-    );
+    buttons(ui, main, other, ask.ticked, Action::CancelCodeAdd, actions);
 }
 
 fn clashes(app: &App, root: &egui::Ui, actions: &mut Vec<Action>) {
