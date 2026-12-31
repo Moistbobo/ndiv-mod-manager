@@ -359,7 +359,7 @@ impl App {
             .iter()
             .flat_map(|c| c.mods.iter().map(|at| on[*at].id))
             .collect();
-        let rows = found
+        let mut rows: Vec<CodeRow> = found
             .mods
             .iter()
             .map(|m| {
@@ -386,6 +386,9 @@ impl App {
                 }
             })
             .collect();
+        // Those on first, in priority order, so that a move takes the row along. The sort is
+        // stable: the rest stay as the library lists them.
+        rows.sort_by_key(|r| (r.priority.is_none(), r.priority));
         let on_names = on.iter().map(|a| a.version.record.name.clone()).collect();
         self.code.rows = rows;
         self.code.clashes = clashes;

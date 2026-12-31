@@ -447,6 +447,16 @@ impl Window {
         all
     }
 
+    /// The mods' names from the top of the list down, as drawn.
+    fn listed(&mut self) -> Vec<String> {
+        self.frame(Vec::new());
+        self.frame(Vec::new());
+        let mut names: Vec<_> = self.frame(Vec::new());
+        names.retain(|(t, _)| ["One", "Two", "Three"].contains(&t.as_str()));
+        names.sort_by(|a, b| a.1.y.total_cmp(&b.1.y));
+        names.into_iter().map(|(t, _)| t).collect()
+    }
+
     /// The mod that the clashes dialog names as the one used.
     fn used_in_clash(&mut self) -> String {
         self.app.code.clashes_open = true;
@@ -474,6 +484,7 @@ fn mods_that_are_on_are_numbered_and_the_menu_moves_them() {
     let two_first = [("One", Some(2)), ("Three", None), ("Two", Some(1))];
     let one_first = [("One", Some(1)), ("Three", None), ("Two", Some(2))];
     assert_eq!(w.priorities(), two_first);
+    assert_eq!(w.listed(), ["Two", "One", "Three"], "those on come first");
     assert!(w.shows("1") && w.shows("2") && !w.shows("3"));
     assert_eq!(w.used_in_clash(), "One");
 
@@ -483,6 +494,7 @@ fn mods_that_are_on_are_numbered_and_the_menu_moves_them() {
     w.press("Two", PointerButton::Secondary);
     w.click(text::move_down());
     assert_eq!(w.priorities(), one_first);
+    assert_eq!(w.listed(), ["One", "Two", "Three"], "the row moved");
     assert_eq!(w.used_in_clash(), "Two");
     w.press("Two", PointerButton::Secondary);
     w.click(text::move_down());
