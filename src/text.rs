@@ -439,6 +439,12 @@ fixed! {
     class_heavy_laser: "Heavy laser-class", "重光线级", "重光線級", "重光線級", "중광선급",
         "Clase Heavy Laser", "Класс Heavy Laser", "Classe Heavy Laser", "Κλάση Heavy Laser",
         "Heavy-Laser-Klasse", "Classe Heavy Laser", "Classe Heavy Laser", "Klasa Heavy Laser", "Клас Heavy Laser";
+    class_reaver: "Reaver-class", "Reaver 级", "Reaver 級", "Reaver級", "Reaver급",
+        "Clase Reaver", "Класс Reaver", "Classe Reaver", "Κλάση Reaver",
+        "Reaver-Klasse", "Classe Reaver", "Classe Reaver", "Klasa Reaver", "Клас Reaver";
+    class_big: "Big-class", "Big 级", "Big 級", "Big級", "Big급",
+        "Clase Big", "Класс Big", "Classe Big", "Κλάση Big",
+        "Big-Klasse", "Classe Big", "Classe Big", "Klasa Big", "Клас Big";
     blade_kills: "Blade kills", "近战击杀", "近戰擊殺", "ブレード撃破", "도검 처치",
         "Bajas con hoja", "Убийства клинком", "Abates com lâmina", "Εξοντώσεις με λεπίδα",
         "Klingenabschüsse", "Éliminations à la lame", "Éliminations à la lame", "Zabicia ostrzem", "Убивства клинком";
