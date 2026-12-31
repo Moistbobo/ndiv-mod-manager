@@ -322,6 +322,11 @@ impl Limits {
         self.fcs.get(key)
     }
 
+    /// Where a point of a gun may be, on each axis.
+    pub fn point_range(limits: Option<&Self>) -> RangeInclusive<f64> {
+        limits.and_then(|l| l.point.clone()).unwrap_or(-50.0..=50.0)
+    }
+
     /// Where a gun may sit on the pylon, on each axis.
     pub fn pylon_offset_range(limits: Option<&Self>) -> RangeInclusive<f64> {
         limits

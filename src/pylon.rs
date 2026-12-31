@@ -52,6 +52,14 @@ impl Placement {
             Vec3::from(self.offset.map(|v| v as f32)),
         )
     }
+
+    /// What raising each number of `rot` turns the gun about, by the right-hand rule. The turns
+    /// nest as `matrix` applies them: y carries x, and both carry z.
+    pub fn turn_axes(&self) -> [Vec3; 3] {
+        let [x, y, _] = self.rot.map(|degrees| (degrees as f32).to_radians());
+        let y = Quat::from_rotation_y(y);
+        [y * Vec3::X, Vec3::Y, y * Quat::from_rotation_x(x) * Vec3::Z]
+    }
 }
 
 /// The kit's two files about the F-4's pylons.
@@ -256,6 +264,24 @@ mod tests {
         };
         let point = placement.matrix().transform_point3(Vec3::Y);
         assert!(near(point.to_array(), [1.0, 0.0, 0.0]), "{point}");
+    }
+
+    #[test]
+    fn raising_one_angle_turns_the_gun_about_its_axis() {
+        let start = Placement {
+            rot: [35.0, -70.0, 110.0],
+            ..Placement::default()
+        };
+        for (i, axis) in start.turn_axes().into_iter().enumerate() {
+            let mut turned = start;
+            turned.rot[i] += 25.0;
+            let about = Mat4::from_axis_angle(axis, 25f32.to_radians());
+            for point in [Vec3::X, Vec3::Y, Vec3::Z] {
+                let expected = about.transform_point3(start.matrix().transform_point3(point));
+                let got = turned.matrix().transform_point3(point);
+                assert!(near(got.to_array(), expected.to_array()), "{i}: {got}");
+            }
+        }
     }
 
     #[test]

@@ -5,9 +5,10 @@
 //!
 //! `NDIV_SHOTS_CONTENT` can name a folder of real mods, pilots and user files to fill it with.
 
-use eframe::egui::{Pos2, vec2};
+use eframe::egui::{Event, Key, Modifiers, Pos2, vec2};
 use ndiv_mod_manager::config::{LanguageChoice, ThemeChoice};
 use ndiv_mod_manager::text;
+use serde_json::json;
 
 use super::gui::{Gui, glb, write};
 use super::{journey, xinba};
@@ -28,14 +29,8 @@ pub(super) fn open_settings(gui: &mut Gui) {
     gui.click_at(gear);
 }
 
-fn escape() -> eframe::egui::Event {
-    eframe::egui::Event::Key {
-        key: eframe::egui::Key::Escape,
-        physical_key: None,
-        pressed: true,
-        repeat: false,
-        modifiers: eframe::egui::Modifiers::NONE,
-    }
+fn escape() -> Event {
+    key(Key::Escape)
 }
 
 fn drop_new(gui: &mut Gui, name: &str, bytes: &[u8]) {
@@ -153,6 +148,180 @@ fn editing() {
         gui.shot("35_add_menu");
         gui.click_topmost(text::add_guns());
         gui.shot("36_choose_a_gun");
+    });
+}
+
+/// A `.glb` of boxes, each with a name, a middle and half its size.
+fn boxes(list: &[(&str, [f32; 3], [f32; 3])]) -> Vec<u8> {
+    let mut bin: Vec<u8> = Vec::new();
+    for corner in 0..8 {
+        for axis in 0..3 {
+            let side = if corner >> axis & 1 == 1 { 1f32 } else { -1.0 };
+            bin.extend(side.to_le_bytes());
+        }
+    }
+    let triangles: [u16; 36] = [
+        0, 2, 1, 1, 2, 3, 4, 5, 6, 5, 7, 6, 0, 1, 4, 1, 5, 4, 2, 6, 3, 3, 6, 7, 0, 4, 2, 2, 4, 6,
+        1, 3, 5, 3, 7, 5,
+    ];
+    bin.extend(triangles.iter().flat_map(|i| i.to_le_bytes()));
+    let nodes: Vec<_> = list
+        .iter()
+        .map(|(name, at, half)| json!({"name": name, "mesh": 0, "translation": at, "scale": half}))
+        .collect();
+    let file = json!({
+        "asset": {"version": "2.0"}, "scene": 0,
+        "scenes": [{"nodes": (0..nodes.len()).collect::<Vec<_>>()}], "nodes": nodes,
+        "meshes": [{"primitives": [{"attributes": {"POSITION": 0}, "indices": 1}]}],
+        "buffers": [{"byteLength": bin.len()}],
+        "bufferViews": [{"buffer": 0, "byteLength": 96},
+                        {"buffer": 0, "byteOffset": 96, "byteLength": 72}],
+        "accessors": [{"bufferView": 0, "componentType": 5126, "count": 8, "type": "VEC3",
+                       "min": [-1, -1, -1], "max": [1, 1, 1]},
+                      {"bufferView": 1, "componentType": 5123, "count": 36, "type": "SCALAR"}],
+    });
+    let mut text = file.to_string().into_bytes();
+    text.resize(text.len().next_multiple_of(4), b' ');
+    let mut out = b"glTF".to_vec();
+    out.extend(2u32.to_le_bytes());
+    out.extend(((28 + text.len() + bin.len()) as u32).to_le_bytes());
+    for (kind, chunk) in [(b"JSON", &text), (b"BIN\0", &bin)] {
+        out.extend((chunk.len() as u32).to_le_bytes());
+        out.extend(kind);
+        out.extend(chunk);
+    }
+    out
+}
+
+/// A gun on the pylon, the F-4's body and a custom TSF, all made of boxes.
+fn add_models(gui: &mut Gui) {
+    let kit = gui.dir.join("game/mods/MODDING_KIT");
+    let f4 = kit.join("game_files/assets/tsf/f4");
+    let plate = boxes(&[("gaplatel_dk", [0.0, 0.0, 0.0], [0.3, 0.8, 0.1])]);
+    write(&f4.join("f4_pylons.glb"), plate);
+    let turn = std::f32::consts::FRAC_1_SQRT_2;
+    let pivots = json!({"modes": {"fwd": {"plate": [turn, 0, 0, turn]}, "over": {"k": 2}}});
+    write(&f4.join("f4_pylons.json"), pivots.to_string());
+    let body = [
+        ("torso_dk", [0.0, 2.5, 0.0], [2.5, 3.0, 2.0]),
+        ("padl_lt", [0.0; 3], [1.0, 1.2, 1.5]),
+        ("padr_lt", [0.0; 3], [1.0, 1.2, 1.5]),
+        ("hips_dk", [0.0, -3.0, 0.0], [1.8, 3.5, 1.6]),
+    ];
+    write(&f4.join("f4_torso.glb"), boxes(&body));
+    let joint = |name, at| (name, at, [1.0; 3]);
+    let skeleton = boxes(&[
+        joint("JOINT_padl", [-3.8, 13.5, 0.0]),
+        joint("JOINT_padr", [3.8, 13.5, 0.0]),
+        joint("JOINT_torso_waist", [0.0, 9.5, 0.0]),
+        joint("JOINT_hips", [0.0, 7.5, 0.0]),
+    ]);
+    write(&kit.join("reference/tsf_f4_skeleton.glb"), skeleton);
+
+    let alpha = gui.dir.join("store/alpha");
+    let gun = [
+        ("body", [0.0, 0.0, 0.0], [0.3, 0.5, 2.0]),
+        ("barrel", [0.0, 0.2, -3.5], [0.12, 0.12, 1.6]),
+        ("grip", [0.0, -1.0, 0.8], [0.15, 0.6, 0.3]),
+    ];
+    write(&alpha.join("assets/rifle.glb"), boxes(&gun));
+    let rifle = json!({
+        "name": "ALPHA RIFLE", "model": "res://assets/rifle.glb", "stats": {"rate": 10, "dmg": 3},
+        "points": {"muzzle2": [0, -0.4, -2]},
+        "pylon": {"ok": true, "offset": [0, 0, 0], "rot": [0, 0, 0], "scale": 1},
+    });
+    write(
+        &alpha.join("data/equipment/guns/rifle.json"),
+        rifle.to_string(),
+    );
+    let mounts = json!([{"side": "left", "offset": [-0.9, 1.3, 0.4], "rot": [0, 20, 0]}]);
+    let phantom = json!({"name": "PHANTOM", "pauldron_mounts": mounts, "aux_pylons": mounts});
+    write(&alpha.join("data/tsf_stats/f4.json"), phantom.to_string());
+    let machine = [
+        ("torso", [0.0, 2.0, 0.0], [0.9, 1.2, 0.6]),
+        ("JOINT_nozzlel", [-0.7, 1.0, 0.9], [0.3, 0.5, 0.3]),
+        ("JOINT_nozzler", [0.7, 1.0, 0.9], [0.3, 0.5, 0.3]),
+    ];
+    write(&alpha.join("tsf/f5/f5.glb"), boxes(&machine));
+    let tsf = json!({"name": "TIGER", "base": "f4", "nozzle": {"r": {"pitch": 10, "yaw": 25}}});
+    write(&alpha.join("tsf/f5/tsf.json"), tsf.to_string());
+}
+
+/// Presses **Adjust in 3D** in the row or card of `label`, once the page is scrolled to it.
+#[track_caller]
+fn adjust(gui: &mut Gui, label: &str) {
+    // The 3D window of the field before is over the page.
+    gui.app.model_window.open = false;
+    gui.settle();
+    let below = |gui: &Gui| {
+        let label = *gui.all(label).first()?;
+        let mut buttons = gui.all(text::adjust_in_3d()).into_iter();
+        buttons.find(|at| at.top() > label.top() - 8.0)
+    };
+    for _ in 0..12 {
+        if let Some(at) = below(gui) {
+            return gui.click_at(at.center());
+        }
+        gui.scroll(Pos2::new(700.0, 400.0), -150.0);
+    }
+    panic!("no button for {label:?}:\n{}", gui.screen());
+}
+
+fn key(key: Key) -> Event {
+    Event::Key {
+        key,
+        physical_key: None,
+        pressed: true,
+        repeat: false,
+        modifiers: Modifiers::NONE,
+    }
+}
+
+/// Waits for the model to load.
+fn wait_for_model(gui: &mut Gui) {
+    let started = std::time::Instant::now();
+    while gui.sees(text::loading()) && started.elapsed().as_secs() < 20 {
+        std::thread::sleep(std::time::Duration::from_millis(5));
+        gui.settle();
+    }
+}
+
+#[test]
+#[ignore = "takes pictures: set NDIV_SHOTS"]
+fn adjusting_in_3d() {
+    tour("adjusting_in_3d", |gui| {
+        add_models(gui);
+        gui.restart();
+        gui.click_starting(text::tab_editor());
+        let all = [
+            ("move", Key::W, text::tool_move()),
+            ("rotate", Key::E, text::tool_rotate()),
+            ("scale", Key::R, text::tool_scale()),
+        ];
+        for (item, label, name, tools) in [
+            ("ALPHA RIFLE", text::alternate_fire_point(), "point", 1),
+            ("ALPHA RIFLE", text::pylon_card(), "pylon", 3),
+            ("PHANTOM", text::mounts_card(), "rack", 2),
+            ("PHANTOM", text::arms_card(), "arm", 2),
+            ("TIGER", text::nozzle_card(), "nozzle", 3),
+        ] {
+            gui.click(item);
+            adjust(gui, label);
+            wait_for_model(gui);
+            for (index, (tool, pressed, button)) in all.into_iter().enumerate() {
+                assert_eq!(
+                    gui.sees(button),
+                    tools > 1 && index < tools,
+                    "{name} {tool}"
+                );
+                if index < tools {
+                    gui.send(key(pressed));
+                    gui.shot(&format!("38_adjust_{name}_{tool}"));
+                }
+            }
+        }
+        gui.point_at(text::tool_rotate());
+        gui.shot("39_adjust_tooltip");
     });
 }
 

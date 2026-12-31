@@ -7,7 +7,7 @@ use std::ops::RangeInclusive;
 use serde_json::{Value, json};
 
 use super::mounts::is_read;
-use super::{Document, STANDARD_PROFILE, Side, short_number, three};
+use super::{Document, STANDARD_PROFILE, Side, changed_numbers, short_number, three};
 
 pub const AUX_PYLONS: &str = "aux_pylons";
 pub const PYLON_FCS: &str = "pylon_fcs";
@@ -186,8 +186,9 @@ impl Document {
     }
 
     fn set_arm_numbers(&mut self, side: Side, key: ArmKey, values: &[f64], decimals: u8) {
-        let values = values.iter().map(|v| short_number(*v, decimals)).collect();
-        self.set_entry(AUX_PYLONS, side, key.key(), Some(Value::Array(values)));
+        let stored = self.entry(AUX_PYLONS, side).and_then(|e| e.get(key.key()));
+        let values = changed_numbers(values, stored, |v| short_number(v, decimals));
+        self.set_entry(AUX_PYLONS, side, key.key(), Some(values));
     }
 
     /// Anything but one id or a pair of them reads as the standard profile.

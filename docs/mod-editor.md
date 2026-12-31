@@ -130,23 +130,29 @@ Good to know:
   **Reset** removes the point, so the gun has no alternate fire.
 - **Adjust in 3D** beside the alternate fire point opens the model preview with colored X, Y and Z
   arrows. Drag an arrow to move that coordinate in the model's own frame, or drag elsewhere to
-  rotate the view. An orange arrow from the point shows the direction alternate fire travels (out
+  turn the view. An orange arrow from the point shows the direction alternate fire travels (out
   of the barrel, along the model's -Z). **Save** writes the result into the item file; the `.glb`
   is not changed.
+- **Move, Rotate and Scale** are buttons in the corner of **Adjust in 3D** when the open field has
+  more than one of them. The keys are **W**, **E** and **R**. **Rotate** shows a ring for each angle,
+  and **Scale** shows a square that resizes evenly. The value shows beside the handles while you
+  drag, and one **Ctrl+Z** undoes the whole drag.
 - **Back pylon** on a gun's page adds or removes its `pylon` block, which lets the gun ride a back
   pylon from game 0.7.10. You can set its offset, rotation and scale there. **Adjust in 3D** shows
-  the gun against the F-4 pylon from the modding kit, and dragging an arrow moves the offset. That
+  the gun against the F-4 pylon from the modding kit, where you can move, rotate and scale it. That
   view is approximate, so check the placement in the game.
 - **Rack mounts** on a machine's page adds or removes its `pauldron_mounts`, without which the
   hangar offers no pauldron rack. **Copy to other side** mirrors a mount. On the F-4, **Adjust in
-  3D** shows the body from the modding kit, and dragging an arrow moves the offset. The rack itself
-  is not drawn, and the view is approximate, so check the placement in the game.
+  3D** shows the body from the modding kit, where you can move and rotate the mount. An extra arm's
+  mount works the same way. The rack or arm itself is not drawn, and the view is approximate, so
+  check the placement in the game.
 - **Custom TSF stats** start from the base machine's. Once you change one number in a group (drag,
   armour or movement), the whole group is written to `tsf.json`, so the rest of the group keeps the
   value you saw.
-- **Adjust in 3D** on a custom TSF's **NOZZLE** card shows its model in plain grey, and dragging an
-  arrow moves the exhaust flame. It needs a `.glb` with both nozzle joints. The view is
-  approximate, so check the placement in the game.
+- **Adjust in 3D** on a custom TSF's **NOZZLE** card shows its model in plain grey, where you can move
+  the exhaust flame, turn its pitch and outward angle, and change its size. The flame itself is not
+  drawn: an orange arrow shows its direction and gets longer with the size. It needs a `.glb` with
+  both nozzle joints. The view is approximate, so check the placement in the game.
 - **Generate contact sheet** is in the right-click menu of every item in the Mod Editor's list. It
   renders the same nine-view JPG as a pilot's sheet, previews it in the contact sheet window, and
   suggests `<item> contact sheet.jpg` when saving. It needs the same model as **Preview model**: a `.glb`,
