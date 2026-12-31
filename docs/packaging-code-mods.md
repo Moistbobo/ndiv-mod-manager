@@ -100,7 +100,12 @@ These mods have no ID, so the manager goes by names.
 - **New number for every release.** A version the player already has is refused.
 - **Updates:** a zip is offered as an update if it shares an autoload name with an installed mod, or
   if at least half of its top folders are the same. The game's own names, such as `Mods`, don't
-  count. Rename both and players get a second mod instead of an update.
+  count. Rename both and players get a second mod instead of an update. The player can also choose
+  to add your zip as a separate mod.
+- **Xinba's loader:** if all your zip shares with an installed mod is the `XinbaModules` autoload,
+  and their titles differ, the dialog offers to add it as a separate mod first. The title is the
+  file name without version numbers, a leading `NDIV_<game>` or `DIV_<game>`, and a trailing `Full`,
+  `Update` or `R<n>`.
 - **Generic names cause trouble.** With a folder called `Scripts` or an autoload called `Main`, your
   mod can be offered as an update of someone else's. Add your name or a tag.
 
@@ -122,12 +127,12 @@ Your folder in the game is a link to the manager's library, so what you write th
 - **Don't edit `override.cfg`,** from a script or an installer. The manager writes its block again at
   Launch. Never touch lines that start with `;ndivmm-`.
 - **Shared folders:** if two mods ship the same top folder, the manager merges them. Where the same
-  file differs, the player sees **CLASH** and the mod turned on last wins. Do this only on purpose,
-  such as for an add-on, and give the add-on its own autoload name. An add-on is offered as an
-  update of the main mod if half or more of its top folders are the main mod's. Give it at least two
-  folders of its own for each one it shares.
-- **Load order** is the order the player turned the mods on. If you need another mod, look for it
-  with `get_node_or_null` once the game is running, not at startup.
+  file differs, the player sees **CLASH** and the mod with the higher priority number wins. Do
+  this only on purpose, such as for an add-on, and give the add-on its own autoload name. An add-on
+  is offered as an update of the main mod if half or more of its top folders are the main mod's.
+  Give it at least two folders of its own for each one it shares.
+- **Load order** is the order the player turned the mods on, or moved them to. If you need
+  another mod, look for it with `get_node_or_null` once the game is running, not at startup.
 
 ## Scripts
 

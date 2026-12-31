@@ -18,7 +18,10 @@ use crate::App;
 use crate::code_mods::{Ask, CodeRow};
 
 const ROW_H: f32 = 40.0;
-const TEXT_X: f32 = 32.0;
+const TEXT_X: f32 = 60.0;
+/// The middle of the priority number, between the box and the name.
+const NUMBER_X: f32 = 41.0;
+const NUMBER_W: f32 = 22.0;
 const VERSION_W: f32 = 84.0;
 const DIALOG_W: f32 = 500.0;
 /// The list of versions.
@@ -28,17 +31,30 @@ const FOLDERS_NAMED: usize = 2;
 /// Findings of one group listed before the rest are counted.
 const FINDINGS_NAMED: usize = 30;
 
+/// What a mod that is on carries while it is dragged to another priority.
+struct Dragged {
+    id: String,
+    priority: usize,
+}
+
 pub fn row(
     ui: &mut egui::Ui,
     index: usize,
     row: &CodeRow,
+    // How many rows have a priority.
+    numbered: usize,
     built_in: bool,
     actions: &mut Vec<Action>,
 ) {
     let pal = Palette::of(ui);
     let (_, rect) = ui.allocate_space(vec2(ui.available_width(), ROW_H));
     let id = ui.scope_id().with(("code", &row.id));
-    let response = ui.interact(rect, id, Sense::click());
+    // Only a mod that is on has a priority to change.
+    let sense = match row.priority {
+        Some(_) => Sense::click_and_drag(),
+        None => Sense::click(),
+    };
+    let response = ui.interact(rect, id, sense);
     response.widget_info(|| {
         egui::WidgetInfo::selected(egui::accesskit::Role::CheckBox, true, row.on, &row.name)
     });
@@ -54,6 +70,25 @@ pub fn row(
         Stroke::new(1.0, pal.line.gamma_multiply(0.5)),
     );
     paint_check(ui, pos2(rect.left() + 17.0, rect.center().y), row.on);
+    if let Some(priority) = row.priority {
+        let center = pos2(rect.left() + NUMBER_X, rect.center().y);
+        let area = Rect::from_center_size(center, vec2(NUMBER_W, 18.0));
+        painter.rect_stroke(
+            area,
+            3.0,
+            Stroke::new(1.0, pal.line),
+            egui::StrokeKind::Inside,
+        );
+        painter.text(
+            center,
+            egui::Align2::CENTER_CENTER,
+            priority,
+            FontId::monospace(11.0),
+            pal.text,
+        );
+        ui.interact(area, id.with("priority"), Sense::hover())
+            .on_hover_text(text::code_priority_hover());
+    }
 
     let (label, color) = if row.changed {
         (text::badge_changed(), pal.danger)
@@ -103,14 +138,40 @@ pub fn row(
         let pos = pos2(x, version.center().y - galley.size().y / 2.0);
         ui.painter().galley(pos, galley, pal.dim);
     }
+    if let Some(priority) = row.priority {
+        if response.drag_started_by(egui::PointerButton::Primary) {
+            let id = row.id.clone();
+            response.dnd_set_drag_payload(Dragged { id, priority });
+        }
+        // The line is on the side of the row where the dragged one will land.
+        if let Some(dragged) = response.dnd_hover_payload::<Dragged>()
+            && dragged.id != row.id
+        {
+            let y = if dragged.priority < priority {
+                rect.bottom() - 1.0
+            } else {
+                rect.top() + 1.0
+            };
+            let line = Stroke::new(2.0, pal.accent);
+            ui.painter().hline(rect.x_range(), y, line);
+        }
+        if let Some(dragged) = response.dnd_release_payload::<Dragged>()
+            && dragged.id != row.id
+        {
+            actions.push(Action::DragCodeMod(dragged.id.clone(), row.id.clone()));
+        }
+    }
     let area = Rect::from_min_max(right - vec2(badge_w, 9.0), right + vec2(0.0, 9.0));
     let badge = (row.changed || row.clashes).then(|| {
         ui.interact(area, id.with("badge"), Sense::click())
             .on_hover_cursor(egui::CursorIcon::PointingHand)
     });
 
-    match row_menu(&response, 1, |_| String::new(), None, None, None, None) {
+    let can_move = row.priority.map(|n| (n > 1, n < numbered));
+    let no_many = |_| String::new();
+    match row_menu(&response, 1, no_many, None, None, None, None, can_move) {
         Some(MenuChoice::Open) => actions.push(Action::OpenLocation(row.files_dir.clone())),
+        Some(MenuChoice::Shift(up)) => actions.push(Action::MoveCodeMod(row.id.clone(), up)),
         Some(MenuChoice::Delete) => actions.push(Action::AskCodeDelete(row.id.clone(), None)),
         _ => {}
     }
@@ -346,18 +407,25 @@ fn heading(ui: &mut egui::Ui, title: String) {
     ui.add(egui::Label::new(RichText::new(title).size(17.0).strong()).wrap());
 }
 
+/// `main` is the green button, `other` a second way to confirm. Both wait for `enabled`.
 fn buttons(
     ui: &mut egui::Ui,
-    confirm: &str,
+    main: (&str, Action),
+    other: Option<(&str, Action)>,
     enabled: bool,
-    yes: Action,
     no: Action,
     actions: &mut Vec<Action>,
 ) {
     ui.add_space(6.0);
     ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-        if primary_button(ui, confirm, enabled).clicked() {
-            actions.push(yes);
+        if primary_button(ui, main.0, enabled).clicked() {
+            actions.push(main.1);
+        }
+        if let Some((label, yes)) = other {
+            let button = egui::Button::new(label).min_size(vec2(0.0, 28.0));
+            if ui.add_enabled(enabled, button).clicked() {
+                actions.push(yes);
+            }
         }
         if ui
             .add(egui::Button::new(text::cancel()).min_size(vec2(0.0, 28.0)))
@@ -431,9 +499,9 @@ pub fn dialogs(app: &mut App, root: &egui::Ui, actions: &mut Vec<Action>) {
             disclaimer(ui, &mut asked.ticked);
             buttons(
                 ui,
-                text::code_accept(),
+                (text::code_accept(), Action::ConfirmCodeAccept),
+                None,
                 asked.ticked,
-                Action::ConfirmCodeAccept,
                 Action::CancelCodeAccept,
                 actions,
             );
@@ -479,6 +547,11 @@ fn add_dialog(ui: &mut egui::Ui, ask: &mut Ask, actions: &mut Vec<Action>) {
     let pal = Palette::of(ui);
     let contents = &ask.contents;
     match &ask.update {
+        Some(update) if update.weak => {
+            heading(ui, text::code_add_title().to_owned());
+            let body = text::code_weak_match(&update.name);
+            ui.add(egui::Label::new(body).wrap());
+        }
         Some(update) => {
             heading(ui, text::code_update_title(&update.name, &ask.release));
             version_boxes(ui, &update.from, &ask.release);
@@ -524,7 +597,10 @@ fn add_dialog(ui: &mut egui::Ui, ask: &mut Ask, actions: &mut Vec<Action>) {
         ask.clashes.join(", ")
     };
     rows.push((text::fact_clashes(), clashes));
-    if let Some(update) = ask.update.as_ref().filter(|u| u.added > 0) {
+    if let Some(name) = &ask.separate_clash {
+        rows.push((text::fact_separate_clash(), name.clone()));
+    }
+    if let Some(update) = ask.update.as_ref().filter(|u| u.added > 0 && !u.weak) {
         rows.push((text::fact_moved(), text::code_files(update.added)));
     }
     rows.push((text::fact_multiplayer(), text::fact_code_mod().to_owned()));
@@ -549,19 +625,15 @@ fn add_dialog(ui: &mut egui::Ui, ask: &mut Ask, actions: &mut Vec<Action>) {
         });
 
     disclaimer(ui, &mut ask.ticked);
-    let confirm = if ask.update.is_some() {
-        text::code_update()
-    } else {
-        text::code_add()
+    let add = |separate| Action::ConfirmCodeAdd { separate };
+    let update = (text::code_update(), add(false));
+    let separate = (text::code_add_separate(), add(true));
+    let (main, other) = match &ask.update {
+        Some(found) if found.weak => (separate, Some(update)),
+        Some(_) => (update, Some(separate)),
+        None => ((text::code_add(), add(false)), None),
     };
-    buttons(
-        ui,
-        confirm,
-        ask.ticked,
-        Action::ConfirmCodeAdd,
-        Action::CancelCodeAdd,
-        actions,
-    );
+    buttons(ui, main, other, ask.ticked, Action::CancelCodeAdd, actions);
 }
 
 fn clashes(app: &App, root: &egui::Ui, actions: &mut Vec<Action>) {

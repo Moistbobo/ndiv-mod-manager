@@ -10,7 +10,7 @@ use ndiv_mod_manager::error::{Error, short_name};
 use ndiv_mod_manager::override_cfg::block;
 use ndiv_mod_manager::script_mod::findings::Finding;
 use ndiv_mod_manager::script_mod::live::{self, Clash};
-use ndiv_mod_manager::script_mod::{self, Contents, Package, Problem, Refusal, Staged};
+use ndiv_mod_manager::script_mod::{self, Contents, Package, Problem, Refusal, Staged, Strength};
 use ndiv_mod_manager::{added, game, import, package, store, text};
 
 use crate::{App, Tab, ui};
@@ -45,6 +45,8 @@ pub struct CodeRow {
     pub folders: Vec<String>,
     pub files_dir: PathBuf,
     pub on: bool,
+    /// Its place among the mods that are on, from 1. The highest wins a clash.
+    pub priority: Option<usize>,
     pub changed: bool,
     pub clashes: bool,
     /// It starts Xinba's own scripts.
@@ -63,6 +65,9 @@ pub struct Ask {
     pub release: String,
     /// Installed mods that are on and may clash with it.
     pub clashes: Vec<String>,
+    /// The mod it can update, when that one is on and would clash with it as a separate mod.
+    /// Empty for a weak match, which `clashes` covers.
+    pub separate_clash: Option<String>,
     /// For each of the contents' findings, whether the version in use has no such thing.
     pub new: Vec<bool>,
     pub ticked: bool,
@@ -75,6 +80,8 @@ pub struct Update {
     pub from: String,
     /// Files the mod or the player added, which follow the version in use.
     pub added: usize,
+    /// All they share is the loader, so it is more likely another mod.
+    pub weak: bool,
 }
 
 pub struct Unpack {
@@ -169,7 +176,8 @@ impl App {
             Ok(found) => found,
             Err(e) => return self.fail(e),
         };
-        let known = script_mod::updated_by(&found.mods, &contents);
+        let matched = script_mod::updated_by(&found.mods, &contents);
+        let known = matched.map(|m| m.installed);
         let release = contents.version.clone().unwrap_or_else(|| {
             let date = today().replace('-', ".");
             let numbered = (2..).map(|n| format!("{date}.{n}"));
@@ -178,12 +186,18 @@ impl App {
                 .find(|r| known.is_none_or(|m| m.version(r).is_none()))
                 .expect("the numbers do not end")
         });
-        if let Some(there) = known.and_then(|m| m.version(&release)) {
+        let there = known.and_then(|m| m.version(&release));
+        if let Some(there) = there
+            && script_mod::same_title(&there.record.name, &contents.name)
+        {
             return self.fail(Error::AlreadyInStore {
                 id: there.record.name.clone(),
                 version: there.record.release.clone(),
             });
         }
+        // Another mod that happens to have a version of that number can only be added.
+        let known = known.filter(|_| there.is_none());
+        let weak = matched.is_some_and(|m| m.strength == Strength::LoaderOnly);
         let update = known.map(|m| {
             let used = m.in_use(&self.session.config.script_versions);
             Update {
@@ -196,17 +210,24 @@ impl App {
                     .filter_map(|v| v.added_files().ok())
                     .map(|files| files.len())
                     .sum(),
+                weak,
             }
         });
-        let new = match known {
+        let new = match known.filter(|_| !weak) {
             Some(m) => m
                 .in_use(&self.session.config.script_versions)
                 .new_findings(&contents.findings),
             None => vec![false; contents.findings.len()],
         };
-        let (mut on, _) = self.session.active_scripts(&found.mods);
-        on.retain(|a| known.is_none_or(|m| m.id != a.id));
-        let clashes = script_mod::may_clash(&contents, &on);
+        let (on, _) = self.session.active_scripts(&found.mods);
+        // An update replaces the version of the mod that is on, so only a strong match leaves it
+        // out of the list.
+        let replaced = known.filter(|_| !weak);
+        let (replaced, others): (Vec<_>, Vec<_>) = on
+            .into_iter()
+            .partition(|a| replaced.is_some_and(|m| m.id == a.id));
+        let clashes = script_mod::may_clash(&contents, &others);
+        let separate_clash = script_mod::may_clash(&contents, &replaced).pop();
         self.code.ask = Some(Ask {
             file: short_name(package.path()).into_owned(),
             package,
@@ -214,6 +235,7 @@ impl App {
             update,
             release,
             clashes,
+            separate_clash,
             new,
             ticked: false,
         });
@@ -231,15 +253,17 @@ impl App {
         self.code.unpack = Some(Unpack { job, of, path });
     }
 
-    /// The dialog's Add or Update button.
-    pub(crate) fn confirm_code_add(&mut self) {
+    /// The dialog's Add or Update button, or with `separate` the one that adds a package as a mod
+    /// of its own although it can update one.
+    pub(crate) fn confirm_code_add(&mut self, separate: bool) {
         if !self.code.ask.as_ref().is_some_and(|ask| ask.ticked) {
             return;
         }
         let ask = self.code.ask.take().expect("just seen");
         self.tab = Tab::Mods;
         self.clear_errors();
-        self.unpack(ask.package, ask.update.map(|u| u.id));
+        let update = ask.update.filter(|_| !separate);
+        self.unpack(ask.package, update.map(|u| u.id));
     }
 
     pub(crate) fn cancel_code_add(&mut self) {
@@ -335,11 +359,12 @@ impl App {
             .iter()
             .flat_map(|c| c.mods.iter().map(|at| on[*at].id))
             .collect();
-        let rows = found
+        let mut rows: Vec<CodeRow> = found
             .mods
             .iter()
             .map(|m| {
                 let used = m.in_use(&self.session.config.script_versions);
+                let place = on.iter().position(|a| a.id == m.id);
                 CodeRow {
                     id: m.id.clone(),
                     name: used.record.name.clone(),
@@ -351,7 +376,8 @@ impl App {
                         .collect(),
                     folders: used.linked().folders.into_iter().collect(),
                     files_dir: used.files_dir(),
-                    on: on.iter().any(|a| a.id == m.id),
+                    on: place.is_some(),
+                    priority: place.map(|at| at + 1),
                     unaccepted: used.record.unaccepted,
                     changed: used.changed(),
                     clashes: clashing.contains(&m.id.as_str()),
@@ -360,6 +386,9 @@ impl App {
                 }
             })
             .collect();
+        // Those on first, in priority order, so that a move takes the row along. The sort is
+        // stable: the rest stay as the library lists them.
+        rows.sort_by_key(|r| (r.priority.is_none(), r.priority));
         let on_names = on.iter().map(|a| a.version.record.name.clone()).collect();
         self.code.rows = rows;
         self.code.clashes = clashes;
@@ -385,6 +414,30 @@ impl App {
             Err(e) => self.fail(e),
         }
         self.refresh();
+    }
+
+    pub(crate) fn move_code_mod(&mut self, id: &str, up: bool) {
+        self.clear_errors();
+        let moved = self
+            .session
+            .lock()
+            .and_then(|mut s| s.move_script_mod(id, up));
+        if let Err(e) = moved {
+            self.fail(e);
+        }
+        self.refresh_code_mods();
+    }
+
+    pub(crate) fn drag_code_mod(&mut self, id: &str, onto: &str) {
+        self.clear_errors();
+        let moved = self
+            .session
+            .lock()
+            .and_then(|mut s| s.drag_script_mod(id, onto));
+        if let Err(e) = moved {
+            self.fail(e);
+        }
+        self.refresh_code_mods();
     }
 
     pub(crate) fn use_code_version(&mut self, id: &str, release: &str) {

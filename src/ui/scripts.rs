@@ -24,7 +24,7 @@ pub fn section(app: &App, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
     let built_in = app.has_xinba_built_in();
     for (index, row) in library.iter().enumerate() {
         let xinba = built_in && row.xinba;
-        code_mods::row(ui, index, row, xinba, actions);
+        code_mods::row(ui, index, row, app.code.on_names.len(), xinba, actions);
         if xinba && row.on {
             note(ui, text::xinba_untick(), pal.warn);
         }

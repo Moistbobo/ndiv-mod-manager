@@ -84,10 +84,16 @@ pub enum Action {
     ConfirmPackage,
     CancelPackage,
     /// The answers to the dialog about a dropped mod that runs code.
-    ConfirmCodeAdd,
+    ConfirmCodeAdd {
+        separate: bool,
+    },
     CancelCodeAdd,
     CancelUnpack,
     ToggleCodeMod(String, bool),
+    /// A mod's id, and whether it moves up or down.
+    MoveCodeMod(String, bool),
+    /// Puts the first mod where the second is in the priority order.
+    DragCodeMod(String, String),
     /// A mod's id and the version to use.
     UseCodeVersion(String, String),
     /// A mod's id, and one version of it or `None` for all.
@@ -1362,7 +1368,11 @@ fn keyed_row(
 ) -> (egui::Rect, egui::Response) {
     let pal = Palette::of(ui);
     let (_, rect) = ui.allocate_space(vec2(ui.available_width(), ROW_H));
-    let resp = ui.interact(rect, ui.scope_id().with(("row", key)), Sense::click());
+    let resp = ui.interact(
+        rect,
+        ui.scope_id().with(("row", key)),
+        Sense::click_and_drag(),
+    );
     let p = ui.painter();
     if resp.hovered() {
         p.rect_filled(rect, 0.0, pal.hover);
@@ -1410,6 +1420,8 @@ enum MenuChoice {
     PlayIn(MusicPlace),
     Move(Option<String>),
     NewFolder,
+    /// A mod's priority, up or down.
+    Shift(bool),
 }
 
 pub fn place_name(place: MusicPlace) -> &'static str {
@@ -1424,6 +1436,7 @@ pub fn place_name(place: MusicPlace) -> &'static str {
 /// The right-click menu of a row. `selected` is how many rows Delete would take. `edit` adds Edit,
 /// greyed out when `false`. `contact_sheet` adds Generate Contact Sheet, greyed out when `false`.
 /// `play_in` adds the choice of a song's folder, greyed out when `false`.
+#[allow(clippy::too_many_arguments)]
 fn row_menu(
     response: &egui::Response,
     selected: usize,
@@ -1433,6 +1446,8 @@ fn row_menu(
     play_in: Option<bool>,
     // The folders, and whether the selection can move.
     move_to: Option<(&[&str], bool)>,
+    // Whether it can go up, and whether it can go down.
+    priority: Option<(bool, bool)>,
 ) -> Option<MenuChoice> {
     let mut choice = None;
     response.context_menu(|ui| {
@@ -1445,6 +1460,17 @@ fn row_menu(
         {
             choice = Some(MenuChoice::Edit);
             ui.close();
+        }
+        if let Some((up, down)) = priority {
+            for (can, label, goes_up) in [
+                (up, text::move_up(), true),
+                (down, text::move_down(), false),
+            ] {
+                if ui.add_enabled(can, egui::Button::new(label)).clicked() {
+                    choice = Some(MenuChoice::Shift(goes_up));
+                    ui.close();
+                }
+            }
         }
         if ui.button(text::open_location()).clicked() {
             choice = Some(MenuChoice::Open);
@@ -2077,6 +2103,39 @@ fn mod_list(app: &mut App, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
                     app.mod_selection.context(key);
                 }
                 let can_edit = app.editor.has_items(&mf.id);
+                // Dragging a row files it, or the selected rows, into the folder it is dropped
+                // on. A collection goes whole; a member moves only with its collection.
+                if resp.drag_started_by(egui::PointerButton::Primary)
+                    && !matches!(line.kind, rows::Kind::Member)
+                {
+                    let mut ids = Vec::new();
+                    if app.mod_selection.contains(key) {
+                        for picked in mod_lines() {
+                            if matches!(picked.kind, rows::Kind::Member)
+                                || !app.mod_selection.contains(&picked.m.entry_name())
+                            {
+                                continue;
+                            }
+                            ids.push(picked.m.manifest.id.clone());
+                            ids.extend(
+                                app.collections
+                                    .get(&picked.m.manifest.id)
+                                    .into_iter()
+                                    .flatten()
+                                    .cloned(),
+                            );
+                        }
+                    } else {
+                        ids.push(mf.id.clone());
+                        ids.extend(app.collections.get(&mf.id).into_iter().flatten().cloned());
+                    }
+                    if !ids.is_empty() {
+                        resp.dnd_set_drag_payload(folders::DraggedItems {
+                            kind: FolderKind::Mods,
+                            ids,
+                        });
+                    }
+                }
                 // What a move takes: the selected rows' own mods, with their collections'
                 // members. A member moves only with its collection.
                 let mut moving = Vec::new();
@@ -2103,6 +2162,7 @@ fn mod_list(app: &mut App, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
                     None,
                     None,
                     move_to,
+                    None,
                 ) {
                     Some(MenuChoice::Move(to)) => {
                         actions.push(Action::MoveToFolder(FolderKind::Mods, moving, to));
@@ -2123,7 +2183,10 @@ fn mod_list(app: &mut App, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
                     Some(MenuChoice::Delete) => {
                         actions.push(Action::AskDelete(Tab::Mods, app.mod_selection.keys()));
                     }
-                    Some(MenuChoice::ContactSheet | MenuChoice::PlayIn(_)) | None => {}
+                    Some(
+                        MenuChoice::ContactSheet | MenuChoice::PlayIn(_) | MenuChoice::Shift(_),
+                    )
+                    | None => {}
                 }
             }
             if let Some(rivals) = hovered_rivals {

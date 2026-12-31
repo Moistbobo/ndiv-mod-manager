@@ -360,6 +360,7 @@ fn panel(ui: &mut egui::Ui, actions: &mut Vec<Action>, running: bool, p: &mut Pa
                     None,
                     p.play_in,
                     None,
+                    None,
                 ) {
                     Some(MenuChoice::Open) => {
                         actions.push(Action::OpenLocation(file.path.clone()));
@@ -375,7 +376,8 @@ fn panel(ui: &mut egui::Ui, actions: &mut Vec<Action>, running: bool, p: &mut Pa
                         MenuChoice::Edit
                         | MenuChoice::ContactSheet
                         | MenuChoice::Move(_)
-                        | MenuChoice::NewFolder,
+                        | MenuChoice::NewFolder
+                        | MenuChoice::Shift(_),
                     )
                     | None => {}
                 }

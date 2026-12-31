@@ -89,7 +89,7 @@ pub fn read_mod(bytes: &[u8]) -> Result<ModSettings, Refusal> {
     Ok(read)
 }
 
-/// The settings of mods in the order they were turned on, and where they clash.
+/// The settings of mods in order of priority, and where they clash.
 pub fn combine(mods: &[&[Setting]]) -> (Vec<Setting>, Vec<Clash>) {
     let mut combined: Vec<Setting> = Vec::new();
     let mut clashes = Vec::new();

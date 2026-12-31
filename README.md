@@ -95,12 +95,12 @@ change the **Mods folder**. Otherwise mods are kept in `store\` beside the exe.
   collection, the row's tick still changes the whole package. **Select all** takes the collection's
   own row only if it matches too, and **Enable** / **Disable** do not add the hidden members to it.
   What a selected mod needs, or what needs it, still follows it as above.
-- **Folders.** Sort the list into folders. Select mods, right-click them and use **Move to folder**.
-  **New folder** above the list makes an empty one, and right-clicking a folder renames or deletes
-  it. Deleting a folder keeps its mods. A folder's triangle unfolds it, and its tick turns all of its
-  mods on or off. A mod is in one folder or none, folders are the same in every profile, and they do
-  not change which mods load or their order. A collection moves as a whole. Mods with code are listed
-  in the side panel and have no folders.
+- **Folders.** Sort the list into folders. Select mods, right-click them and use **Move to folder**,
+  or drag them onto a folder's row. **New folder** above the list makes an empty one, and
+  right-clicking a folder renames or deletes it. Deleting a folder keeps its mods. A folder's
+  triangle unfolds it, and its tick turns all of its mods on or off. A mod is in one folder or none,
+  folders are the same in every profile, and they do not change which mods load or their order. A
+  collection moves as a whole. Mods with code are listed in the side panel and have no folders.
   **Auto categorize** files the mods that are in no folder by what they hold: guns, shields, racks,
   machines, aim profiles, Beta, pilots, strain or research. A mod with several of these goes to
   **Mixed**, a collection to **Packages**, and a mod with none, such as a texture or sound swap, to
@@ -129,14 +129,19 @@ change the **Mods folder**. Otherwise mods are kept in `store\` beside the exe.
     with it, and turning it off leaves them ticked. Changes apply at **Launch**. Each profile has
     its own.
   - A package that shares a script name, or at least half of its folders, with an installed mod is
-    offered as an **Update**. A name of the game's own, such as `Mods`, doesn't count. The new
-    version is kept beside the old one. The row's version button switches back or deletes one, and
+    offered as an **Update**, or you can **Add as a separate mod**. A name of the game's own, such
+    as `Mods`, doesn't count. When all they share is Xinba's loader (`XinbaModules`) and their
+    titles differ, adding it separately is the main button. The new version of an update is kept
+    beside the old one. The row's version button switches back or deletes one, and
     right-clicking the row deletes the mod. Deleting all of it names how many files you or the mod
     added, which go with it.
   - Game 0.8.0 has Xinba's mod built in. A copy of the old one, in the library or put in by hand,
     is marked **BUILT IN**, and a note says what to turn off. The manager switches nothing off itself.
-  - **CLASH** marks mods that are on and bring different files or settings under one name. The one
-    turned on last wins; click the badge for the list.
+  - **CLASH** marks mods that are on and bring different files or settings under one name. Click
+    the badge for the list.
+  - Mods that are on are listed first, by priority, starting with the order you turned them on. In
+    a clash the higher number, lower in the list, wins. Drag a row to another place, or right-click
+    it to **Move up** (a lower number) or **Move down** (a higher one).
   - **CHANGED** marks a mod whose code differs from when you accepted it: its `.gd`, `.gdc`,
     `.gdshader`, `.gdextension`, `.tscn`, `.scn`, `.tres`, `.res`, `.dll`, `.exe`, `.pck` and `.zip`
     files. Click it to accept again, with the same list of what its files reach for. Launch isn't
@@ -401,10 +406,10 @@ entry in their list's right-click menu):
     already uses. Blender or another external tool is not needed.
 
 - **Folders.** Sort the pilot list into folders the same way as mods: select pilots, right-click
-  them and use **Move to folder**. **New folder** above the list makes an empty one, and
-  right-clicking a folder renames or deletes it. Deleting a folder keeps its pilots. A folder's
-  triangle unfolds it, and its tick turns all of its pilots on or off. A pilot is in one folder or
-  none, and folders do not change which pilots are on.
+  them and use **Move to folder**, or drag them onto a folder's row. **New folder** above the list
+  makes an empty one, and right-clicking a folder renames or deletes it. Deleting a folder keeps
+  its pilots. A folder's triangle unfolds it, and its tick turns all of its pilots on or off. A
+  pilot is in one folder or none, and folders do not change which pilots are on.
 
 To update a model, put the new `name.glb` beside the pilot's `name\` folder, then untick and tick
 it.

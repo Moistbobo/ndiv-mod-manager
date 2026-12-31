@@ -473,6 +473,39 @@ impl Gui {
         self.press(at, PointerButton::Secondary, Modifiers::NONE);
     }
 
+    /// Drags with the left button held from one point to another.
+    pub fn drag(&mut self, from: Pos2, to: Pos2) {
+        self.pointer = from;
+        self.frame(vec![Event::PointerMoved(from)], Vec::new());
+        self.frame(
+            vec![Event::PointerButton {
+                pos: from,
+                button: PointerButton::Primary,
+                pressed: true,
+                modifiers: Modifiers::NONE,
+            }],
+            Vec::new(),
+        );
+        let steps = 4;
+        for step in 1..=steps {
+            let t = step as f32 / steps as f32;
+            let pos = Pos2::new(from.x + (to.x - from.x) * t, from.y + (to.y - from.y) * t);
+            self.pointer = pos;
+            self.frame(vec![Event::PointerMoved(pos)], Vec::new());
+        }
+        self.frame(
+            vec![Event::PointerButton {
+                pos: to,
+                button: PointerButton::Primary,
+                pressed: false,
+                modifiers: Modifiers::NONE,
+            }],
+            Vec::new(),
+        );
+        self.settle();
+        self.wait_until_idle();
+    }
+
     /// The checkbox of the list row that shows `name`.
     #[track_caller]
     pub fn tick(&mut self, name: &str) {

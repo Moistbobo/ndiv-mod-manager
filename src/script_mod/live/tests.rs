@@ -317,6 +317,43 @@ fn the_mod_turned_on_last_wins_and_the_clashes_are_named() {
 }
 
 #[test]
+fn a_moved_mod_wins_and_each_profile_keeps_its_own_order() {
+    let mut s = Sandbox::new();
+    let (a, b) = two(&mut s);
+    // One that is not in the library any more, which a move steps over.
+    for id in [&a, "gone", &b] {
+        s.turn(id, true);
+    }
+    s.sync();
+    assert_eq!(s.read("Lib/one.gd").as_deref(), Some("b"));
+
+    let move_ = |s: &mut Sandbox, up| {
+        let mut locked = s.session.lock().unwrap();
+        locked.move_script_mod(&a, up).unwrap();
+    };
+    move_(&mut s, false);
+    assert_eq!(s.read("Lib/one.gd").as_deref(), Some("b"), "until a sync");
+    assert_eq!(s.sync().in_game, [b.clone(), a.clone()]);
+    assert_eq!(s.read("Lib/one.gd").as_deref(), Some("a"));
+    let cfg = s.cfg().unwrap();
+    assert!(cfg.contains("speed=2\n"), "{cfg}");
+
+    let change = |s: &mut Sandbox, change: &dyn Fn(&mut crate::profiles::Profiles)| {
+        let mut locked = s.session.lock().unwrap();
+        change(locked.profiles.as_mut().unwrap());
+        locked.save_profiles().unwrap();
+    };
+    change(&mut s, &|p| p.create("Two").unwrap());
+    move_(&mut s, true);
+    s.session = Sandbox::open(s.tmp.path());
+    assert_eq!(s.sync().in_game, [a.clone(), b.clone()]);
+    change(&mut s, &|p| assert!(p.select("Default")));
+    assert_eq!(s.sync().in_game, [b.clone(), a.clone()]);
+    change(&mut s, &|p| assert!(p.select("Two")));
+    assert_eq!(s.sync().in_game, [a.clone(), b.clone()]);
+}
+
+#[test]
 fn what_the_game_writes_in_a_shared_folder_reaches_the_mods() {
     let mut s = Sandbox::new();
     let (a, b) = two(&mut s);
@@ -875,7 +912,8 @@ fn real_packages_run_in_the_real_game() {
         let library = session.script_library();
         let package = script_mod::inspect(Path::new(path)).unwrap();
         let mods = session.script_mods().unwrap().mods;
-        let of = script_mod::updated_by(&mods, package.contents().unwrap()).map(|m| m.id.clone());
+        let of = script_mod::updated_by(&mods, package.contents().unwrap())
+            .map(|m| m.installed.id.clone());
         let staged = package.stage(&library, crate::import::free_space, |_, _| true);
         let staged = staged.unwrap().unwrap();
         let mut locked = session.lock().unwrap();

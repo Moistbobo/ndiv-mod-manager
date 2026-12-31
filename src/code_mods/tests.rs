@@ -66,7 +66,7 @@ impl Window {
     /// Ticks the box, presses the button and waits for the unpacking.
     fn accept(&mut self) {
         self.app.code.ask.as_mut().expect("a question").ticked = true;
-        self.app.confirm_code_add();
+        self.app.confirm_code_add(false);
         let start = Instant::now();
         while self.app.code.unpack.is_some() {
             assert!(start.elapsed() < Duration::from_secs(30), "still unpacking");
@@ -119,6 +119,10 @@ impl Window {
     }
 
     fn click(&mut self, label: &str) {
+        self.press(label, PointerButton::Primary);
+    }
+
+    fn press(&mut self, label: &str, button: PointerButton) {
         // A new window is measured on one frame and drawn from the next.
         self.frame(Vec::new());
         self.frame(Vec::new());
@@ -130,13 +134,116 @@ impl Window {
             .1;
         let button = |pressed| Event::PointerButton {
             pos,
-            button: PointerButton::Primary,
+            button,
             pressed,
             modifiers: Default::default(),
         };
         self.frame(vec![Event::PointerMoved(pos), button(true)]);
         self.frame(vec![button(false)]);
     }
+}
+
+/// A zip of a mod that runs through Xinba's loader and keeps its files in `folder`.
+fn loader(dir: &Path, file: &str, folder: &str) -> PathBuf {
+    zip(
+        &dir.join(file),
+        &[
+            (
+                "override.cfg",
+                "[autoload]\nXinbaModules=\"res://XinbaModules.gd\"\n",
+            ),
+            ("XinbaModules.gd", file),
+            (&format!("{folder}/boot.gd"), "extends Node"),
+        ],
+    )
+}
+
+impl Window {
+    /// Presses a button of the dialog about a package and waits for the unpacking.
+    fn answer(&mut self, label: &str) {
+        self.click(text::i_understand());
+        self.click(label);
+        assert!(self.app.code.ask.is_none());
+        let start = Instant::now();
+        while self.app.code.unpack.is_some() {
+            assert!(start.elapsed() < Duration::from_secs(30), "still unpacking");
+            std::thread::sleep(Duration::from_millis(5));
+            self.app.follow_code_mods(&self.ctx);
+        }
+    }
+
+    /// Each mod's name and versions, by name.
+    fn mods(&self) -> Vec<(String, Vec<String>)> {
+        let rows = self.app.code.rows.iter();
+        let mut mods: Vec<_> = rows.map(|r| (r.name.clone(), r.releases.clone())).collect();
+        mods.sort();
+        mods
+    }
+}
+
+fn named(name: &str, releases: &[&str]) -> (String, Vec<String>) {
+    let releases = releases.iter().map(|r| (*r).to_owned()).collect();
+    (name.to_owned(), releases)
+}
+
+#[test]
+fn a_package_that_shares_only_the_loader_is_added_beside_and_updates_go_to_their_own() {
+    let mut window = Window::new();
+    let dir = window.tmp.path().to_path_buf();
+    let tree = loader(&dir, "TECH TREE_v4.2.0.zip", "NDIV_Loadouts");
+    window.app.add_dropped(&tree);
+    window.accept();
+    let id = window.id();
+    window.app.toggle_code_mod(&id, true);
+
+    // The same version number as the tree, which is not the same package.
+    let laser = loader(&dir, "LASER REWORK_v4.2.0.zip", "NDIV_Optics");
+    window.app.add_dropped(&laser);
+    let ask = window.app.code.ask.as_ref().expect("asked, not refused");
+    assert!(ask.update.is_none());
+    assert_eq!(ask.clashes, ["TECH TREE"]);
+    window.app.cancel_code_add();
+
+    let laser = loader(&dir, "LASER REWORK_v24.zip", "NDIV_Optics");
+    window.app.add_dropped(&laser);
+    let ask = window.app.code.ask.as_ref().unwrap();
+    assert!(ask.update.as_ref().unwrap().weak);
+    assert_eq!(ask.clashes, ["TECH TREE"]);
+    assert!(!window.shows(&text::code_update_title("TECH TREE", "24")));
+    window.answer(text::code_add_separate());
+    assert_eq!(
+        window.mods(),
+        [
+            named("LASER REWORK", &["24"]),
+            named("TECH TREE", &["4.2.0"])
+        ]
+    );
+
+    let later = loader(&dir, "LASER REWORK_v25.zip", "NDIV_Optics");
+    window.app.add_dropped(&later);
+    let ask = window.app.code.ask.as_ref().unwrap();
+    assert_eq!(ask.update.as_ref().unwrap().name, "LASER REWORK");
+    window.answer(text::code_update());
+    assert_eq!(
+        window.mods(),
+        [
+            named("LASER REWORK", &["25", "24"]),
+            named("TECH TREE", &["4.2.0"])
+        ]
+    );
+}
+
+#[test]
+fn the_button_that_is_not_the_main_one_does_what_it_says() {
+    let mut window = Window::new();
+    window.add("1.0");
+    let newer = tree(window.tmp.path(), "1.1");
+    window.app.add_dropped(&newer);
+    window.answer(text::code_add_separate());
+    assert_eq!(
+        window.mods(),
+        [named("Tree", &["1.0"]), named("Tree", &["1.1"])]
+    );
 }
 
 #[test]
@@ -329,6 +436,100 @@ fn two_mods_that_replace_the_loader_clash_and_the_one_turned_on_last_wins() {
         assert!(cfg.contains(&format!("res://{wins}/x.gd")), "{cfg}");
         assert!(!cfg.contains(&format!("res://{loses}/x.gd")), "{cfg}");
     }
+}
+
+impl Window {
+    /// The priority of each mod, by name.
+    fn priorities(&self) -> Vec<(&str, Option<usize>)> {
+        let rows = self.app.code.rows.iter();
+        let mut all: Vec<_> = rows.map(|r| (r.name.as_str(), r.priority)).collect();
+        all.sort();
+        all
+    }
+
+    /// Drags the row that reads `from` onto the one that reads `to`.
+    fn drag(&mut self, from: &str, to: &str) {
+        self.frame(Vec::new());
+        self.frame(Vec::new());
+        let texts = self.frame(Vec::new());
+        let at = |label: &str| texts.iter().rfind(|(t, _)| t == label).unwrap().1;
+        let (from, to) = (at(from), at(to));
+        let button = |pos, pressed| Event::PointerButton {
+            pos,
+            button: PointerButton::Primary,
+            pressed,
+            modifiers: Default::default(),
+        };
+        self.frame(vec![Event::PointerMoved(from), button(from, true)]);
+        self.frame(vec![Event::PointerMoved(to)]);
+        self.frame(vec![button(to, false)]);
+    }
+
+    /// The mods' names from the top of the list down, as drawn.
+    fn listed(&mut self) -> Vec<String> {
+        self.frame(Vec::new());
+        self.frame(Vec::new());
+        let mut names: Vec<_> = self.frame(Vec::new());
+        names.retain(|(t, _)| ["One", "Two", "Three"].contains(&t.as_str()));
+        names.sort_by(|a, b| a.1.y.total_cmp(&b.1.y));
+        names.into_iter().map(|(t, _)| t).collect()
+    }
+
+    /// The mod that the clashes dialog names as the one used.
+    fn used_in_clash(&mut self) -> String {
+        self.app.code.clashes_open = true;
+        assert!(self.shows(text::clash_used()));
+        let texts = self.frame(Vec::new());
+        self.app.code.clashes_open = false;
+        let at = texts.iter().position(|(t, _)| t == text::clash_used());
+        texts[at.unwrap() + 1].0.clone()
+    }
+}
+
+#[test]
+fn mods_that_are_on_are_numbered_and_the_menu_moves_them() {
+    let mut w = Window::new();
+    for (name, folder) in [("One", "one"), ("Two", "two"), ("Three", "three")] {
+        drop_cfg(&mut w, name, folder, &sets("Mods", folder));
+        w.accept();
+    }
+    assert!(!w.shows("1"));
+    for name in ["Two", "One"] {
+        let row = w.app.code.rows.iter().find(|r| r.name == name);
+        let id = row.unwrap().id.clone();
+        w.app.toggle_code_mod(&id, true);
+    }
+    let two_first = [("One", Some(2)), ("Three", None), ("Two", Some(1))];
+    let one_first = [("One", Some(1)), ("Three", None), ("Two", Some(2))];
+    assert_eq!(w.priorities(), two_first);
+    assert_eq!(w.listed(), ["Two", "One", "Three"], "those on come first");
+    assert!(w.shows("1") && w.shows("2") && !w.shows("3"));
+    assert_eq!(w.used_in_clash(), "One");
+
+    w.press("Two", PointerButton::Secondary);
+    w.click(text::move_up());
+    assert_eq!(w.priorities(), two_first, "greyed out on number 1");
+    w.press("Two", PointerButton::Secondary);
+    w.click(text::move_down());
+    assert_eq!(w.priorities(), one_first);
+    assert_eq!(w.listed(), ["One", "Two", "Three"], "the row moved");
+    assert_eq!(w.used_in_clash(), "Two");
+    w.press("Two", PointerButton::Secondary);
+    w.click(text::move_down());
+    assert_eq!(w.priorities(), one_first, "greyed out on the last");
+
+    w.drag("Two", "One");
+    assert_eq!(w.listed(), ["Two", "One", "Three"], "dragged up");
+    assert_eq!(w.used_in_clash(), "One");
+    w.drag("Two", "One");
+    assert_eq!(w.listed(), ["One", "Two", "Three"], "dragged down");
+    w.drag("Three", "One");
+    w.drag("One", "Three");
+    assert_eq!(w.priorities(), one_first, "one that is off takes no part");
+
+    w.app = App::new(AppPaths::in_dir(w.tmp.path()), w.tmp.path());
+    w.app.refresh();
+    assert_eq!(w.priorities(), one_first, "after a restart");
 }
 
 #[test]
