@@ -119,7 +119,7 @@ fn what_a_profile_leaves_out_is_standards() {
     assert_eq!(value(&doc, &["score", "laser"]), None);
     assert_eq!(value(&doc, &["score", "tank"]), None);
     assert_eq!(value(&doc, &["score", "grappler"]), Some(60.0));
-    assert_eq!(value(&doc, &["range", "warrior"]), None);
+    assert_eq!(value(&doc, &["range", "warrior"]), Some(300.0));
     doc.reset_profile_value("mine", &["score", "laser"]);
     assert_eq!(value(&doc, &["score", "laser"]), Some(100.0));
 }

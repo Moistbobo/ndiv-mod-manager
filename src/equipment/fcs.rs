@@ -68,45 +68,69 @@ pub const CHOOSING: [FcsSpec; 8] = specs! {
     "ahead_full_kmh" fcs_ahead_full fcs_ahead_full_help 0 " km/h" 360.0 1.0 1000.0;
 };
 
-/// A BETA class with the standard profile's numbers for it; `None` is never fired on.
+/// A BETA class with the standard profile's numbers for it.
 #[derive(Debug)]
 pub struct ClassSpec {
     pub class: &'static str,
     pub label: fn() -> &'static str,
-    pub score: Option<f64>,
-    pub range: Option<f64>,
+    pub score: f64,
+    pub range: f64,
 }
 
-pub const CLASSES: [ClassSpec; 5] = [
+pub const CLASSES: [ClassSpec; 9] = [
     ClassSpec {
         class: "laser",
         label: text::class_laser,
-        score: Some(100.0),
-        range: Some(1500.0),
+        score: 100.0,
+        range: 1500.0,
+    },
+    ClassSpec {
+        class: "heavy_laser",
+        label: text::class_heavy_laser,
+        score: 95.0,
+        range: 1200.0,
+    },
+    ClassSpec {
+        class: "reaver",
+        label: text::class_reaver,
+        score: 80.0,
+        range: 700.0,
     },
     ClassSpec {
         class: "grappler",
         label: text::class_grappler,
-        score: Some(60.0),
-        range: Some(700.0),
+        score: 60.0,
+        range: 700.0,
+    },
+    ClassSpec {
+        class: "big",
+        label: text::class_big,
+        score: 45.0,
+        range: 700.0,
+    },
+    ClassSpec {
+        class: "fort",
+        label: text::class_fort,
+        score: 40.0,
+        range: 600.0,
     },
     ClassSpec {
         class: "tank",
         label: text::class_tank,
-        score: Some(30.0),
-        range: Some(600.0),
+        score: 30.0,
+        range: 600.0,
     },
     ClassSpec {
         class: "destroyer",
         label: text::class_destroyer,
-        score: Some(20.0),
-        range: Some(700.0),
+        score: 20.0,
+        range: 700.0,
     },
     ClassSpec {
         class: "warrior",
         label: text::class_soldier,
-        score: None,
-        range: None,
+        score: 8.0,
+        range: 300.0,
     },
 ];
 
@@ -232,11 +256,11 @@ fn game_default(path: &[&str]) -> Option<f64> {
             .map(|spec| spec.default),
         [value, class] => {
             let class = CLASSES.iter().find(|spec| spec.class == *class)?;
-            if *value == ClassValue::Score.key() {
+            Some(if *value == ClassValue::Score.key() {
                 class.score
             } else {
                 class.range
-            }
+            })
         }
         _ => None,
     }

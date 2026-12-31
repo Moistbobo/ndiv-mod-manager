@@ -259,17 +259,25 @@ mod tests {
         for class in &CLASSES {
             assert!(page.shows((class.label)()), "{}", class.class);
         }
-        // Laser down to Destroyer start from the game's numbers; the Soldier-class has none.
-        // A range's box is known by its unit.
-        for score in ["100", "60", "30", "20", text::fcs_never()] {
+        for score in ["100", "95", "80", "60", "45", "40", "30", "20", "8"] {
             assert!(page.shows(score), "{score}");
         }
+        // A range's box is known by its unit.
         assert_eq!(
             count(&mut page, "m"),
-            4 + 1,
-            "four ranges and the close range"
+            9 + 1,
+            "nine ranges and the close range"
         );
-        assert_eq!(count(&mut page, "—"), 1);
+        assert!(!page.shows(text::fcs_never()));
+    }
+
+    #[test]
+    fn a_class_a_profile_nulls_is_never_fired_on() {
+        let mut page = page(
+            r#"{"profiles": {"standard": {"score": {"warrior": null}, "range": {"warrior": null}}}}"#,
+        );
+        assert!(page.shows(text::fcs_never()));
+        assert!(page.shows("—"));
     }
 
     #[test]
