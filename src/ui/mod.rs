@@ -92,6 +92,8 @@ pub enum Action {
     ToggleCodeMod(String, bool),
     /// A mod's id, and whether it moves up or down.
     MoveCodeMod(String, bool),
+    /// Puts the first mod where the second is in the priority order.
+    DragCodeMod(String, String),
     /// A mod's id and the version to use.
     UseCodeVersion(String, String),
     /// A mod's id, and one version of it or `None` for all.

@@ -359,7 +359,7 @@ impl App {
             .iter()
             .flat_map(|c| c.mods.iter().map(|at| on[*at].id))
             .collect();
-        let rows = found
+        let mut rows: Vec<CodeRow> = found
             .mods
             .iter()
             .map(|m| {
@@ -386,6 +386,9 @@ impl App {
                 }
             })
             .collect();
+        // Those on first, in priority order, so that a move takes the row along. The sort is
+        // stable: the rest stay as the library lists them.
+        rows.sort_by_key(|r| (r.priority.is_none(), r.priority));
         let on_names = on.iter().map(|a| a.version.record.name.clone()).collect();
         self.code.rows = rows;
         self.code.clashes = clashes;
@@ -419,6 +422,18 @@ impl App {
             .session
             .lock()
             .and_then(|mut s| s.move_script_mod(id, up));
+        if let Err(e) = moved {
+            self.fail(e);
+        }
+        self.refresh_code_mods();
+    }
+
+    pub(crate) fn drag_code_mod(&mut self, id: &str, onto: &str) {
+        self.clear_errors();
+        let moved = self
+            .session
+            .lock()
+            .and_then(|mut s| s.drag_script_mod(id, onto));
         if let Err(e) = moved {
             self.fail(e);
         }

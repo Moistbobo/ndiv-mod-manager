@@ -31,6 +31,12 @@ const FOLDERS_NAMED: usize = 2;
 /// Findings of one group listed before the rest are counted.
 const FINDINGS_NAMED: usize = 30;
 
+/// What a mod that is on carries while it is dragged to another priority.
+struct Dragged {
+    id: String,
+    priority: usize,
+}
+
 pub fn row(
     ui: &mut egui::Ui,
     index: usize,
@@ -43,7 +49,12 @@ pub fn row(
     let pal = Palette::of(ui);
     let (_, rect) = ui.allocate_space(vec2(ui.available_width(), ROW_H));
     let id = ui.scope_id().with(("code", &row.id));
-    let response = ui.interact(rect, id, Sense::click());
+    // Only a mod that is on has a priority to change.
+    let sense = match row.priority {
+        Some(_) => Sense::click_and_drag(),
+        None => Sense::click(),
+    };
+    let response = ui.interact(rect, id, sense);
     response.widget_info(|| {
         egui::WidgetInfo::selected(egui::accesskit::Role::CheckBox, true, row.on, &row.name)
     });
@@ -126,6 +137,29 @@ pub fn row(
         let x = version.right() - galley.size().x;
         let pos = pos2(x, version.center().y - galley.size().y / 2.0);
         ui.painter().galley(pos, galley, pal.dim);
+    }
+    if let Some(priority) = row.priority {
+        if response.drag_started_by(egui::PointerButton::Primary) {
+            let id = row.id.clone();
+            response.dnd_set_drag_payload(Dragged { id, priority });
+        }
+        // The line is on the side of the row where the dragged one will land.
+        if let Some(dragged) = response.dnd_hover_payload::<Dragged>()
+            && dragged.id != row.id
+        {
+            let y = if dragged.priority < priority {
+                rect.bottom() - 1.0
+            } else {
+                rect.top() + 1.0
+            };
+            let line = Stroke::new(2.0, pal.accent);
+            ui.painter().hline(rect.x_range(), y, line);
+        }
+        if let Some(dragged) = response.dnd_release_payload::<Dragged>()
+            && dragged.id != row.id
+        {
+            actions.push(Action::DragCodeMod(dragged.id.clone(), row.id.clone()));
+        }
     }
     let area = Rect::from_min_max(right - vec2(badge_w, 9.0), right + vec2(0.0, 9.0));
     let badge = (row.changed || row.clashes).then(|| {

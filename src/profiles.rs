@@ -158,6 +158,19 @@ impl Profiles {
         }
     }
 
+    /// Moves a script mod to where `onto` is in the active profile. Those between shift one
+    /// place toward where it was.
+    pub fn move_script_to(&mut self, id: &str, onto: &str) {
+        let Some(scripts) = self.scripts.get_mut(&self.active) else {
+            return;
+        };
+        let at = |id: &str| scripts.iter().position(|s| s == id);
+        if let (Some(from), Some(to)) = (at(id), at(onto)) {
+            let moved = scripts.remove(from);
+            scripts.insert(to, moved);
+        }
+    }
+
     /// Ticks these mods in every profile that has the script mod on.
     pub(crate) fn tick_where_script_on(&mut self, script: &str, ids: &BTreeSet<String>) {
         for (profile, scripts) in &self.scripts {
