@@ -2,7 +2,7 @@ use std::collections::BTreeSet;
 use std::fs;
 use std::io::{Read, Write};
 use std::path::Path;
-use std::rc::Rc;
+use std::sync::Arc;
 
 use ndiv_mod_manager::Error;
 use ndiv_mod_manager::conflict;
@@ -612,7 +612,7 @@ fn hangar_settings_reach_a_whole_file_and_a_patch_and_reset_takes_them_out() {
         r#"{"picker":"blade","requires_tech":"ex_carbine","drag":0.04,"issued":false}"#,
     )
     .unwrap();
-    let game = Rc::new(serde_json::from_str(r#"{"name":"G","order":10}"#).unwrap());
+    let game = Arc::new(serde_json::from_str(r#"{"name":"G","order":10}"#).unwrap());
     let whole = Document::parse(br#"{"name":"G"}"#).unwrap();
     let patch = Document::patched(game, b"{}").unwrap();
     for (mut doc, kept) in [(whole, Some("G")), (patch, None)] {
@@ -783,10 +783,10 @@ fn a_picked_sound_goes_in_with_the_save_and_out_with_the_restore() {
         let edited = doc.to_bytes();
         // A second pick that was replaced before saving stays out.
         let picked = PendingFiles::from([
-            (sound.clone(), Rc::new(b"one".to_vec())),
+            (sound.clone(), Arc::new(b"one".to_vec())),
             (
                 sound.replace("big_boom", "unused"),
-                Rc::new(b"two".to_vec()),
+                Arc::new(b"two".to_vec()),
             ),
         ]);
         f.backups
@@ -934,7 +934,7 @@ fn a_sound_is_read_from_the_unsaved_picks_then_the_mod_then_the_kit() {
     fs::write(kit.join("base.wav"), b"kit").unwrap();
     for id in ["zipmod", "foldermod"] {
         let (m, item) = f.get(id);
-        let pending = PendingFiles::from([(item.rel.clone(), Rc::new(b"picked".to_vec()))]);
+        let pending = PendingFiles::from([(item.rel.clone(), Arc::new(b"picked".to_vec()))]);
         let find = |sound: &str, pending| {
             equipment::sound_bytes(&m, sound, pending, Some(&game), None).unwrap()
         };
@@ -963,7 +963,7 @@ fn an_oversized_sound_in_the_mod_or_picks_is_refused_before_it_is_read() {
     for id in ["zipmod", "foldermod"] {
         let (m, _) = f.get(id);
         let rel = format!("res://{GUN}");
-        let pending = PendingFiles::from([(GUN.to_owned(), Rc::new(b"one".to_vec()))]);
+        let pending = PendingFiles::from([(GUN.to_owned(), Arc::new(b"one".to_vec()))]);
         assert!(matches!(
             equipment::sound_bytes(&m, &rel, &pending, None, Some(0)),
             Err(Error::UserFile(why)) if why == sound::too_big_message(3, Some(0))
@@ -1009,7 +1009,7 @@ fn a_new_default_is_what_a_restore_returns_to_and_keeps_its_sounds() {
             let mut doc = Document::parse(&opened).unwrap();
             doc.set_sound("fire", &format!("res://{rel}"));
             let new = doc.to_bytes();
-            let sounds = PendingFiles::from([(rel.clone(), Rc::new(b"sound".to_vec()))]);
+            let sounds = PendingFiles::from([(rel.clone(), Arc::new(b"sound".to_vec()))]);
             f.backups.save(&m, &item, &opened, &new, &sounds).unwrap();
             (new, rel)
         };
@@ -1421,7 +1421,7 @@ fn unsafe_pending_sound_paths_are_not_written() {
     let mut doc = Document::parse(ORIGINAL).unwrap();
     doc.set_sound("fire", "res://../escaped.wav");
     let edited = doc.to_bytes();
-    let picked = PendingFiles::from([("../escaped.wav".to_string(), Rc::new(b"bad".to_vec()))]);
+    let picked = PendingFiles::from([("../escaped.wav".to_string(), Arc::new(b"bad".to_vec()))]);
     f.backups
         .save(&m, &item, ORIGINAL, &edited, &picked)
         .unwrap();
@@ -1674,7 +1674,7 @@ fn gun(json: &str) -> Document {
 
 fn gun_patch(game: &str, patch: &str) -> Document {
     let game: serde_json::Value = serde_json::from_str(game).unwrap();
-    let game = Rc::new(game.as_object().unwrap().clone());
+    let game = Arc::new(game.as_object().unwrap().clone());
     Document::patched(game, patch.as_bytes()).unwrap()
 }
 

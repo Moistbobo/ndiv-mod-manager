@@ -71,6 +71,20 @@ impl State {
         }
     }
 
+    /// Takes over what another `State` read, as `sync` would have.
+    pub fn adopt(&mut self, read: Self) {
+        self.game_media = read.game_media;
+        self.files = read.files;
+        self.thumbs.clear();
+        if self
+            .shown
+            .as_ref()
+            .is_some_and(|id| !self.files.contains_key(id))
+        {
+            self.shown = None;
+        }
+    }
+
     pub fn forget_mod(&mut self, mod_id: &str) {
         self.files.remove(mod_id);
         self.thumbs.retain(|(id, _), _| id != mod_id);

@@ -3,7 +3,7 @@
 use std::fs;
 use std::io::Write;
 use std::path::Path;
-use std::rc::Rc;
+use std::sync::Arc;
 
 use ndiv_mod_manager::equipment::{self, Backups, Document, ModelSlot, PendingFiles};
 use ndiv_mod_manager::model::{MAX_MODEL_BYTES, Model, Part, Vertex};
@@ -49,7 +49,7 @@ fn one_node() -> Value {
     json!([{"mesh": 0}])
 }
 
-fn model(path: &Path) -> Rc<Model> {
+fn model(path: &Path) -> Arc<Model> {
     match tscn::load(path) {
         Ok(Picked::Model(model)) => model,
         Ok(Picked::Scene(_)) => panic!("read as a scene"),
@@ -251,7 +251,7 @@ fn save(m: &StoreMod, backups: &Backups, scene: Option<&str>) {
             let bytes = scene.as_bytes().to_vec();
             let rel = equipment::model_path(m, &files, "My Shell.glb", &bytes).unwrap();
             doc.set_model(ModelSlot::Projectile, &format!("res://{rel}"));
-            files.insert(rel, Rc::new(bytes));
+            files.insert(rel, Arc::new(bytes));
         }
         None => doc.reset(ModelSlot::Projectile.path()),
     }

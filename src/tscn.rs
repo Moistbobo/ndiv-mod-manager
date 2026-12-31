@@ -4,7 +4,7 @@
 use std::collections::{BTreeMap, HashMap};
 use std::fmt::Write as _;
 use std::path::Path;
-use std::rc::Rc;
+use std::sync::Arc;
 
 use glam::{Mat3, Vec3};
 
@@ -69,7 +69,7 @@ pub enum Picked {
     /// A `.tscn`, copied as it is.
     Scene(Vec<u8>),
     /// A `.glb` or `.gltf`, converted.
-    Model(Rc<Model>),
+    Model(Arc<Model>),
 }
 
 pub fn load(path: &Path) -> Result<Picked, String> {
@@ -99,7 +99,7 @@ pub fn load(path: &Path) -> Result<Picked, String> {
 }
 
 fn converted(glb: &[u8]) -> Result<Picked, String> {
-    Ok(Picked::Model(Rc::new(model::parse_guarded(glb)?.model)))
+    Ok(Picked::Model(Arc::new(model::parse_guarded(glb)?.model)))
 }
 
 /// A scene that stands on its own: the files it refers to would not be in the mod.

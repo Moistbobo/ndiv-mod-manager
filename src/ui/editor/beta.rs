@@ -293,7 +293,7 @@ fn cell(ui: &mut egui::Ui, width: f32, add: impl FnOnce(&mut egui::Ui)) {
 
 #[cfg(test)]
 mod tests {
-    use std::rc::Rc;
+    use std::sync::Arc;
 
     use serde_json::{Value, json};
 
@@ -307,7 +307,7 @@ mod tests {
     }
 
     fn page(patch: Value) -> Page {
-        let doc = Document::patched(Rc::new(kit()), patch.to_string().as_bytes()).unwrap();
+        let doc = Document::patched(Arc::new(kit()), patch.to_string().as_bytes()).unwrap();
         let ranges = BetaRanges::from([
             ("kinds.tank.hp".to_owned(), 0.5..=5000.0),
             ("kinds.tank.armour.front.rifle".to_owned(), 0.0..=4.0),
@@ -558,7 +558,7 @@ mod window_tests {
             app.session.config.game_dir = Some(tmp.join("game"));
             app.mods = app.session.store.scan().unwrap().mods;
             app.tab = Tab::Editor;
-            app.sync_editor();
+            app.open_editor();
             let item = ItemRef {
                 mod_id: "m".into(),
                 kind: Kind::Beta,

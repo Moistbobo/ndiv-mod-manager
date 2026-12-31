@@ -555,8 +555,13 @@ pub(crate) fn copy_dir(src: &Path, dst: &Path) -> Result<()> {
 
 pub(crate) fn is_reparse_or_symlink(p: &Path) -> bool {
     fs::symlink_metadata(p)
-        .map(|m| m.file_type().is_symlink() || is_junction_meta(&m))
+        .map(|m| is_link_meta(&m))
         .unwrap_or(false)
+}
+
+/// `is_reparse_or_symlink`, for metadata that does not follow links.
+pub(crate) fn is_link_meta(m: &fs::Metadata) -> bool {
+    m.file_type().is_symlink() || is_junction_meta(m)
 }
 
 #[cfg(windows)]

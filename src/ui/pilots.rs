@@ -12,7 +12,7 @@ use super::theme::Palette;
 use super::widgets::{caps_label, cell, filter_box, paint_badge, paint_check};
 use super::{
     Action, INDENT, MenuChoice, column_titles, delete_pressed, help_lines, keyed_row, list_keys,
-    paint_added, paint_selected, row_menu, selection_bar, shown_switch, tick_box,
+    paint_added, paint_selected, row_menu, selection_bar, shown_switch, skip_row, tick_box,
 };
 use crate::{App, FolderDialog, FolderKind, Tab};
 
@@ -190,6 +190,9 @@ pub fn page(app: &mut App, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
                 note(ui, text::no_pilot_match());
             }
             for (i, row) in rows.iter().enumerate() {
+                if skip_row(ui) {
+                    continue;
+                }
                 let (pilot, filed) = match row {
                     Row::Folder(folder) => {
                         if folders::row(ui, i, folder, FolderKind::Pilots, actions)

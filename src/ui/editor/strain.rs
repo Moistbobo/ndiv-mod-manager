@@ -513,6 +513,7 @@ mod tests {
         app.session.config.game_dir = Some(game_dir);
         app.refresh();
         app.tab = Tab::Editor;
+        app.open_editor();
         let item = equipment::items(&app.mods[0]).unwrap().remove(0);
         app.editor.select(item, &app.mods, &app.session.backups());
 

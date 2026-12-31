@@ -273,8 +273,10 @@ const EDITOR_PAGE_MIN_W: f32 = 700.0;
 pub fn draw(app: &mut App, root: &mut egui::Ui) -> Vec<Action> {
     let mut actions = Vec::new();
     if app.tab == Tab::Editor {
-        app.open_editor();
+        app.visit_editor(root.ctx());
     }
+    // Until the mods have been read for it, the page has nothing to show.
+    let editor_unread = app.tab == Tab::Editor && !app.editor.opened();
     top_bar(app, root, &mut actions);
     if app.settings_open {
         settings(app, root, &mut actions);
@@ -347,6 +349,7 @@ pub fn draw(app: &mut App, root: &mut egui::Ui) -> Vec<Action> {
                 .frame(page)
                 .show(root, |ui| pilot_pane::show(app, ui, &mut actions));
         }
+        Tab::Editor if editor_unread => {}
         Tab::Editor => {
             let widest = (root.available_width() - EDITOR_PAGE_MIN_W).max(240.0);
             egui::Panel::left("editor_list")
@@ -364,11 +367,18 @@ pub fn draw(app: &mut App, root: &mut egui::Ui) -> Vec<Action> {
         .show(root, |ui| match app.tab {
             Tab::Mods => mod_list(app, ui, &mut actions),
             Tab::Pilots => pilots::page(app, ui, &mut actions),
+            Tab::Editor if editor_unread => {
+                ui.vertical_centered(|ui| {
+                    ui.add_space(24.0);
+                    ui.spinner();
+                    ui.label(RichText::new(text::mp_reading()).color(Palette::of(ui).dim));
+                });
+            }
             Tab::Editor => editor::page(app, ui, &mut actions),
             Tab::UserFiles => dropbox::page(app, ui, &mut actions),
             Tab::Multiplayer => multiplayer::page(app, ui, &mut actions),
         });
-    if app.tab == Tab::Editor {
+    if app.tab == Tab::Editor && !editor_unread {
         model_window::show(app, root, &mut actions);
     }
     sheet_queue::window(app, root.ctx(), &mut actions);
@@ -1189,6 +1199,10 @@ fn status_bar(app: &App, root: &mut egui::Ui) {
                 ui.style_mut()
                     .text_styles
                     .insert(egui::TextStyle::Body, FontId::proportional(12.0));
+                if app.reading.is_some() {
+                    ui.add(egui::Spinner::new().size(12.0));
+                    ui.label(RichText::new(text::mp_reading()).color(pal.dim));
+                }
                 let conflicts = app.game_conflicts().count();
                 if conflicts > 0 {
                     let s = if conflicts == 1 { "" } else { "s" };
@@ -1356,6 +1370,12 @@ impl Columns {
 }
 
 /// One clickable list row. Returns the row rect and whether it was clicked.
+/// Takes the room of a row that is out of view, so that a long list only draws the rows on
+/// screen. Returns whether it did.
+fn skip_row(ui: &mut egui::Ui) -> bool {
+    widgets::skip(ui, ROW_H)
+}
+
 fn row(ui: &mut egui::Ui, index: usize) -> (egui::Rect, egui::Response) {
     keyed_row(ui, index, index)
 }
@@ -1812,6 +1832,9 @@ fn mod_list(app: &mut App, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
             if !missing.is_empty() {
                 section_header(ui, text::not_in_mods_folder(), &missing.len().to_string());
                 for (i, id) in missing.iter().enumerate() {
+                    if skip_row(ui) {
+                        continue;
+                    }
                     let (rect, resp) = row(ui, i);
                     let cols = Columns::new(rect);
                     paint_check(ui, egui::pos2(cols.check, rect.center().y), true);
@@ -1849,6 +1872,9 @@ fn mod_list(app: &mut App, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
             let mut hovered_rivals = None;
             let folder_names = app.session.folders.as_ref().map(|f| f.names());
             for (i, row) in shown.iter().enumerate() {
+                if skip_row(ui) {
+                    continue;
+                }
                 let line = match row {
                     rows::Row::Mod(line) => line,
                     rows::Row::Folder(folder) => {

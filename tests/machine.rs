@@ -1,5 +1,5 @@
 use std::fs;
-use std::rc::Rc;
+use std::sync::Arc;
 
 use ndiv_mod_manager::equipment::{
     ARMOUR, ARMOUR_PAIRS, DRAG, Document, MOVEMENT, MachineSpec, RackMount, Side, game_files,
@@ -10,7 +10,7 @@ use ndiv_mod_manager::reference::Reference;
 use serde_json::{Value, json};
 
 fn patched(game: Value, patch: Value) -> Document {
-    let game = Rc::new(game.as_object().unwrap().clone());
+    let game = Arc::new(game.as_object().unwrap().clone());
     Document::patched(game, patch.to_string().as_bytes()).unwrap()
 }
 

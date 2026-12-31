@@ -2,7 +2,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
-use std::rc::Rc;
+use std::sync::Arc;
 
 use ndiv_mod_manager::equipment::{
     self, Document, ItemRef, Kind, ModelSlot, Problem, Research, STATS,
@@ -28,7 +28,7 @@ struct Check<'a> {
     mods: &'a [StoreMod],
     game_dir: Option<&'a Path>,
     limits: Option<Limits>,
-    game_files: BTreeMap<String, Rc<Map<String, Value>>>,
+    game_files: BTreeMap<String, Arc<Map<String, Value>>>,
     research: Research,
     problems: Vec<String>,
     /// Files only checked to be JSON, by what they are.

@@ -3,7 +3,7 @@
 
 use crate::text;
 use std::cmp::Reverse;
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::fs;
 use std::io::{Cursor, Read, Seek};
 use std::path::{Path, PathBuf};
@@ -14,6 +14,7 @@ use crate::bounded;
 use crate::error::{Error, Result};
 use crate::game;
 use crate::import::STAGING_PREFIX;
+use crate::kept::{self, Kept};
 use crate::link::{self, LinkKind};
 use crate::manifest::{MAX_MANIFEST_BYTES, ModManifest};
 
@@ -22,6 +23,11 @@ pub enum ModKind {
     Folder,
     Zip,
 }
+
+/// The manifest of each entry of the mods folder, by the zip or the folder's `mod.json`.
+static MANIFESTS: Kept<ModManifest> = Kept::new();
+/// The file list of each zip mod.
+static ZIP_FILES: Kept<Vec<String>> = Kept::new();
 
 /// Each file's size and modified time. A zip has one entry, the archive itself.
 pub type Stamp = BTreeMap<String, (u64, SystemTime)>;
@@ -58,7 +64,10 @@ impl StoreMod {
             Some((meta.len(), meta.modified().ok()?))
         };
         match self.kind {
-            ModKind::Zip => Some(Stamp::from([(String::new(), of(&self.path)?)])),
+            ModKind::Zip => {
+                let stat = kept::stat(&self.path).ok()?;
+                Some(Stamp::from([(String::new(), stat)]))
+            }
             ModKind::Folder => self
                 .list_files()
                 .ok()?
@@ -75,24 +84,8 @@ impl StoreMod {
     pub fn list_files(&self) -> Result<Vec<String>> {
         match self.kind {
             ModKind::Zip => {
-                let mut zip = archive::open(&self.path)?;
-                let mut out = Vec::new();
-                for i in 0..zip.len() {
-                    let entry = zip.by_index_raw(i).map_err(|source| Error::Zip {
-                        path: self.path.clone(),
-                        source,
-                    })?;
-                    if !entry.is_file() {
-                        continue;
-                    }
-                    let Ok(name) = entry.name() else {
-                        continue;
-                    };
-                    if archive::is_safe_name(&name) {
-                        out.push(name.into_owned());
-                    }
-                }
-                Ok(out)
+                let stat = kept::stat(&self.path).map_err(Error::io(&self.path))?;
+                ZIP_FILES.get(&self.path, stat, || zip_files(&self.path))
             }
             ModKind::Folder => {
                 let mut out = Vec::new();
@@ -101,6 +94,27 @@ impl StoreMod {
             }
         }
     }
+}
+
+fn zip_files(path: &Path) -> Result<Vec<String>> {
+    let mut zip = archive::open(path)?;
+    let mut out = Vec::new();
+    for i in 0..zip.len() {
+        let entry = zip.by_index_raw(i).map_err(|source| Error::Zip {
+            path: path.to_path_buf(),
+            source,
+        })?;
+        if !entry.is_file() {
+            continue;
+        }
+        let Ok(name) = entry.name() else {
+            continue;
+        };
+        if archive::is_safe_name(&name) {
+            out.push(name.into_owned());
+        }
+    }
+    Ok(out)
 }
 
 pub(crate) fn walk(dir: &Path, prefix: &str, out: &mut Vec<String>) -> Result<()> {
@@ -129,39 +143,60 @@ pub(crate) fn is_staging(path: &Path) -> bool {
 
 /// Reads and validates mod.json from a folder or a zip.
 pub fn read_manifest(path: &Path) -> Result<(ModManifest, ModKind)> {
+    read_listed(path, None)
+}
+
+/// `read_manifest`, for a file whose metadata the folder listing gave.
+fn read_listed(path: &Path, listed: Option<fs::Metadata>) -> Result<(ModManifest, ModKind)> {
     let not_a_mod = |reason: &str| Error::NotAMod {
         path: path.to_path_buf(),
         reason: reason.into(),
     };
-    let max_bytes = MAX_MANIFEST_BYTES as u64;
-    if path.is_dir() {
+    let meta = listed.or_else(|| fs::metadata(path).ok());
+    if meta.as_ref().is_some_and(fs::Metadata::is_dir) {
         let file = path.join(game::MANIFEST_FILE);
-        if !file.is_file() {
+        let Some(meta) = fs::metadata(&file).ok().filter(fs::Metadata::is_file) else {
             return Err(not_a_mod(text::no_mod_json_folder()));
-        }
-        let bytes = bounded::read_file(&file, max_bytes).map_err(|source| {
-            if bounded::is_too_large(&source) {
-                Error::TooLarge {
-                    path: file.clone(),
-                    max_bytes,
-                }
-            } else {
-                Error::Io {
-                    path: file.clone(),
-                    source,
-                }
-            }
-        })?;
-        return Ok((ModManifest::parse(&bytes)?, ModKind::Folder));
+        };
+        let manifest = match kept::stat_of(&meta) {
+            Ok(stat) => MANIFESTS.get(&file, stat, || folder_manifest(&file))?,
+            Err(_) => folder_manifest(&file)?,
+        };
+        return Ok((manifest, ModKind::Folder));
     }
     let is_zip = path
         .extension()
         .is_some_and(|e| e.eq_ignore_ascii_case(game::ZIP_EXTENSION));
-    if !path.is_file() || !is_zip {
+    let Some(meta) = meta.filter(|meta| meta.is_file() && is_zip) else {
         return Err(not_a_mod(text::expected_zip()));
-    }
-    let file = fs::File::open(path).map_err(Error::io(path))?;
-    Ok((manifest_from_zip(file, path)?, ModKind::Zip))
+    };
+    let read = || {
+        let file = fs::File::open(path).map_err(Error::io(path))?;
+        manifest_from_zip(file, path)
+    };
+    let manifest = match kept::stat_of(&meta) {
+        Ok(stat) => MANIFESTS.get(path, stat, read)?,
+        Err(_) => read()?,
+    };
+    Ok((manifest, ModKind::Zip))
+}
+
+fn folder_manifest(file: &Path) -> Result<ModManifest> {
+    let max_bytes = MAX_MANIFEST_BYTES as u64;
+    let bytes = bounded::read_file(file, max_bytes).map_err(|source| {
+        if bounded::is_too_large(&source) {
+            Error::TooLarge {
+                path: file.to_path_buf(),
+                max_bytes,
+            }
+        } else {
+            Error::Io {
+                path: file.to_path_buf(),
+                source,
+            }
+        }
+    })?;
+    ModManifest::parse(&bytes)
 }
 
 fn manifest_from_zip<R: Read + Seek>(reader: R, path: &Path) -> Result<ModManifest> {
@@ -231,9 +266,16 @@ pub struct Scan {
     pub problems: Vec<String>,
     /// The ids that more than one entry has.
     pub duplicates: BTreeSet<String>,
+    /// Each zip's size and modified time, as the folder listing gave them.
+    stats: HashMap<PathBuf, kept::Stat>,
 }
 
 impl Scan {
+    /// For reading the mods just listed without looking at each zip again. See `kept::Seen`.
+    pub fn seen(&mut self) -> kept::Seen {
+        kept::Seen::new(std::mem::take(&mut self.stats))
+    }
+
     /// Whether that version of the mod is in the mods folder, in use or not.
     pub fn has(&self, id: &str, version: &str) -> bool {
         self.mods
@@ -287,16 +329,26 @@ impl Store {
             versions: BTreeMap::new(),
             problems: Vec::new(),
             duplicates: BTreeSet::new(),
+            stats: HashMap::new(),
         };
         if !self.root.is_dir() {
             return Ok(scan);
         }
         for entry in fs::read_dir(&self.root).map_err(Error::io(&self.root))? {
-            let path = entry.map_err(Error::io(&self.root))?.path();
+            let entry = entry.map_err(Error::io(&self.root))?;
+            let path = entry.path();
             if is_staging(&path) {
                 continue;
             }
-            match read_manifest(&path) {
+            // Comes with the listing on Windows. A link's own would not be its target's.
+            let listed = entry
+                .metadata()
+                .ok()
+                .filter(|meta| meta.is_file() && !link::is_link_meta(meta));
+            if let Some(stat) = listed.as_ref().and_then(|meta| kept::stat_of(meta).ok()) {
+                scan.stats.insert(path.clone(), stat);
+            }
+            match read_listed(&path, listed) {
                 Ok((manifest, kind)) => {
                     let m = StoreMod {
                         manifest,

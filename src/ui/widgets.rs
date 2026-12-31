@@ -82,6 +82,22 @@ pub fn button_width(ui: &egui::Ui, text: &str) -> f32 {
     text_w + 2.0 * ui.spacing().button_padding.x
 }
 
+/// The height of a `header_with_room`.
+pub fn header_height(ui: &egui::Ui) -> f32 {
+    let job = caps_job("A", 10.5, Color32::PLACEHOLDER);
+    (ui.painter().layout_job(job).size().y + 10.0).max(24.0)
+}
+
+/// Takes `height` of room if it is all out of view. Returns whether it did.
+pub fn skip(ui: &mut egui::Ui, height: f32) -> bool {
+    let size = egui::vec2(ui.available_width(), height);
+    let out = !ui.is_rect_visible(Rect::from_min_size(ui.cursor().min, size));
+    if out {
+        ui.allocate_space(size);
+    }
+    out
+}
+
 /// A section header on one line that keeps `room` free at its right end, and returns that area.
 pub fn header_with_room(ui: &mut egui::Ui, title: &str, right: &str, room: f32) -> Rect {
     header(ui, title, right, room, 1)

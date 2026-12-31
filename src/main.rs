@@ -3,7 +3,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
-use std::rc::Rc;
+use std::sync::Arc;
 use std::sync::mpsc::{Receiver, Sender, TryRecvError, channel};
 use std::time::{Duration, Instant};
 
@@ -47,6 +47,7 @@ use ndiv_mod_manager::{game, logger};
 mod busy;
 mod code_mods;
 mod poll;
+mod reading;
 mod telemetry;
 mod ui;
 use telemetry::Telemetry;
@@ -333,6 +334,8 @@ struct App {
     close_confirmed: bool,
     /// A change under way on another thread. Nothing else is done until it ends.
     busy: Option<busy::Busy>,
+    /// The mods being read on another thread, for Refresh or the Mod Editor.
+    reading: Option<reading::Reading>,
     /// The installed game's version, from its changelog.
     game_version: Option<String>,
     /// The kit's list of files, when the game is new enough for the Multiplayer tab.
@@ -446,6 +449,7 @@ impl App {
             music_keys: false,
             close_confirmed: false,
             busy: None,
+            reading: None,
             game_version: None,
             mp_reference: None,
             multiplayer: ui::MultiplayerPane::default(),
@@ -803,8 +807,14 @@ impl App {
     }
 
     fn refresh(&mut self) {
+        if let Some(reading) = &mut self.reading {
+            reading.outdated = true;
+        }
+        // Lasts for the whole refresh.
+        let mut _seen = None;
         match self.session.scan() {
-            Ok(scan) => {
+            Ok(mut scan) => {
+                _seen = Some(scan.seen());
                 self.mods = scan.mods;
                 self.versions = scan.versions;
                 self.duplicates = scan.duplicates;
@@ -1417,6 +1427,80 @@ impl App {
         );
     }
 
+    /// The Mod Editor is on screen. The first time, its mods are read on another thread.
+    fn visit_editor(&mut self, ctx: &egui::Context) {
+        if !self.editor.opened() && self.reading.is_none() {
+            self.read_for_editor(None, ctx);
+        }
+    }
+
+    /// Reads for the Mod Editor on another thread, and then shows the mod `show`.
+    fn read_for_editor(&mut self, show: Option<String>, ctx: &egui::Context) {
+        let mut then = self.wanted();
+        then.editor = true;
+        then.show = show;
+        self.read_then(then, ctx);
+    }
+
+    /// What is already to be done once the read under way ends.
+    fn wanted(&self) -> reading::Then {
+        let reading = self.reading.as_ref();
+        reading.map_or_else(Default::default, |r| r.then.clone())
+    }
+
+    /// Reads the mods on another thread and then does `then`. A read under way does for it,
+    /// unless the Mod Editor now needs more than that one reads.
+    fn read_then(&mut self, then: reading::Then, ctx: &egui::Context) {
+        match &mut self.reading {
+            Some(reading) if reading.for_editor || !then.editor => reading.then = then,
+            _ => self.reading = Some(reading::Reading::start(self, then, ctx.clone())),
+        }
+    }
+
+    fn show_in_editor(&mut self, mod_id: &str) {
+        let backups = self.session.backups();
+        self.editor.show_mod(mod_id, &self.mods, &backups);
+        if let Some(item) = self.editor.selected.clone() {
+            self.follow_editor_item(&item);
+        }
+    }
+
+    /// The Refresh button. Reads the mods on another thread, so that the window keeps
+    /// drawing, and then does the rest of `refresh_all`.
+    fn ask_refresh(&mut self, ctx: &egui::Context) {
+        let mut then = self.wanted();
+        then.refresh = true;
+        self.read_then(then, ctx);
+    }
+
+    fn finish_reading(&mut self) {
+        // Refreshing would wait for the lock that an import or a removal holds.
+        if self.import.is_some() || self.delete_all.is_some() {
+            return;
+        }
+        let Some((then, editor)) = self.reading.as_ref().and_then(reading::Reading::poll) else {
+            return;
+        };
+        let outdated = self.reading.take().is_some_and(|r| r.outdated);
+        if let Some(read) = editor {
+            self.editor.adopt(read);
+        }
+        if then.refresh {
+            self.refresh_all();
+        }
+        if then.editor {
+            // Opens it here if the thread could not.
+            self.open_editor();
+            // The mods were refreshed while the thread was reading them.
+            if outdated {
+                self.sync_editor();
+            }
+            if let Some(id) = then.show.filter(|_| self.tab == Tab::Editor) {
+                self.show_in_editor(&id);
+            }
+        }
+    }
+
     /// The first time the Mod Editor is needed, reads what its page shows.
     fn open_editor(&mut self) {
         let backups = self.session.backups();
@@ -1961,7 +2045,7 @@ impl App {
             Err(e) => return self.fail(e),
         };
         open.doc.set_sound(key, &format!("res://{rel}"));
-        open.files.insert(rel, Rc::new(picked.bytes));
+        open.files.insert(rel, Arc::new(picked.bytes));
         let seconds = picked.seconds;
         self.note(text::sound_added(&name, seconds));
         if let Some(before) = before {
@@ -2071,7 +2155,7 @@ impl App {
             }
         };
         open.doc.set_model(slot, &format!("res://{rel}"));
-        files.insert(rel.clone(), Rc::new(bytes));
+        files.insert(rel.clone(), Arc::new(bytes));
         match turn {
             Some(turn) => turns.insert(rel, turn),
             None => turns.remove(&rel),
@@ -2895,7 +2979,7 @@ impl App {
                 ctx.copy_text(copied);
                 self.note(message.into());
             }
-            Action::Refresh => self.refresh_all(),
+            Action::Refresh => self.ask_refresh(ctx),
             Action::PickGameDir => self.pick_game_dir(),
             Action::PickModsSource => {
                 if let Some(dir) =
@@ -2955,12 +3039,11 @@ impl App {
             Action::EditMod(id) => {
                 self.model_window.finish_drag(&mut self.editor);
                 self.model_window.stop_tool();
-                self.open_editor();
-                let backups = self.session.backups();
-                self.editor.show_mod(&id, &self.mods, &backups);
                 self.tab = Tab::Editor;
-                if let Some(item) = self.editor.selected.clone() {
-                    self.follow_editor_item(&item);
+                if self.editor.opened() {
+                    self.show_in_editor(&id);
+                } else {
+                    self.read_for_editor(Some(id), ctx);
                 }
             }
             Action::SelectItem(item) => {
@@ -3345,6 +3428,7 @@ impl App {
                 WatchEvent::Failed(e) => self.fail(e),
             }
         }
+        self.finish_reading();
         self.finish_check();
         if self.check.is_none() && self.last_poll.elapsed() >= WAIT_POLL {
             self.start_check(ui.ctx());
@@ -3455,8 +3539,54 @@ mod tests {
         assert_eq!(app.editor.item_name(&item), "g", "not read yet");
 
         app.tab = Tab::Editor;
-        frame(&mut app, &window());
+        let ctx = window();
+        frame(&mut app, &ctx);
+        assert!(app.reading.is_some(), "read on another thread");
+        assert_eq!(app.editor.item_name(&item), "g");
+        read_through(&mut app, &ctx);
         assert_eq!(app.editor.item_name(&item), "Cannon");
+    }
+
+    #[test]
+    fn refresh_reads_on_another_thread_and_then_lists_what_is_new() {
+        let tmp = tempfile::tempdir().unwrap();
+        let mut app = app_with_mods(tmp.path(), &[("m", "[]")]);
+        write(
+            &tmp.path().join("store/n/mod.json"),
+            br#"{"id":"n","name":"n","version":"1"}"#,
+        );
+        let ctx = window();
+        app.act(Action::Refresh, &ctx);
+        assert_eq!(app.mods.len(), 1, "nothing is taken over yet");
+        read_through(&mut app, &ctx);
+        assert_eq!(app.mods.len(), 2);
+    }
+
+    #[test]
+    fn a_refresh_asked_for_while_the_mod_editor_is_being_read_still_happens() {
+        let tmp = tempfile::tempdir().unwrap();
+        let mut app = app_with_mods(tmp.path(), &[("m", "[]")]);
+        let ctx = window();
+        app.tab = Tab::Editor;
+        frame(&mut app, &ctx);
+        write(
+            &tmp.path().join("store/n/mod.json"),
+            br#"{"id":"n","name":"n","version":"1"}"#,
+        );
+        app.act(Action::Refresh, &ctx);
+        read_through(&mut app, &ctx);
+        assert_eq!(app.mods.len(), 2);
+        assert!(app.editor.opened());
+    }
+
+    /// Draws frames until what is being read on another thread has been taken over.
+    fn read_through(app: &mut App, ctx: &egui::Context) {
+        let started = Instant::now();
+        while app.reading.is_some() {
+            assert!(started.elapsed() < Duration::from_secs(60), "still reading");
+            std::thread::sleep(Duration::from_millis(1));
+            frame(app, ctx);
+        }
     }
 
     #[test]

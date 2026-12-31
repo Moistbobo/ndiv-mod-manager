@@ -6,7 +6,7 @@ mod common;
 use std::collections::BTreeMap;
 use std::path::Path;
 use std::process::{Command, Stdio};
-use std::rc::Rc;
+use std::sync::Arc;
 
 use common::*;
 use ndiv_mod_manager::config::AppPaths;
@@ -613,7 +613,7 @@ fn a_projectile_model_is_converted_as_the_window_converts_it() {
                 .into_bytes();
             let rel = equipment::model_path(m, added, "shot.glb", &scene).unwrap();
             doc.set_model(ModelSlot::Projectile, &format!("res://{rel}"));
-            added.insert(rel, Rc::new(scene));
+            added.insert(rel, Arc::new(scene));
         });
     });
     assert!(

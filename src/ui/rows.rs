@@ -81,7 +81,7 @@ where
     A: Fn(bool) -> bool,
 {
     let mut sorted: Vec<&StoreMod> = mods.iter().collect();
-    sorted.sort_by_key(|m| m.manifest.name.to_lowercase());
+    sorted.sort_by_cached_key(|m| m.manifest.name.to_lowercase());
     let member_ids: BTreeSet<&String> = view.collections.values().flatten().collect();
     let top: Vec<&StoreMod> = sorted
         .iter()

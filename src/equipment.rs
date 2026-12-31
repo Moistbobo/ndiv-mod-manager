@@ -50,7 +50,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::io::Write;
 use std::path::{Path, PathBuf};
-use std::rc::Rc;
+use std::sync::Arc;
 
 use serde::Serialize;
 use serde_json::{Map, Value};
@@ -72,7 +72,7 @@ use crate::tscn;
 
 /// Sound and model files picked for an item and not yet saved, by their path in the mod. The bytes are
 /// shared so that undo snapshots of a draft stay cheap.
-pub type PendingFiles = BTreeMap<String, Rc<Vec<u8>>>;
+pub type PendingFiles = BTreeMap<String, Arc<Vec<u8>>>;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum Kind {
@@ -322,7 +322,7 @@ pub struct Document {
     pub(crate) aside: Map<String, Value>,
     launcher: Launcher,
     /// The stat blocks a custom TSF takes where its `tsf.json` has none. Never saved.
-    inherited: Option<Rc<Map<String, Value>>>,
+    inherited: Option<Arc<Map<String, Value>>>,
 }
 
 /// Equal when a save would write the same, so what is set aside does not count.
@@ -335,7 +335,7 @@ impl PartialEq for Document {
 #[derive(Debug, Clone, PartialEq)]
 struct Patched {
     /// The kit's copy of the game's file.
-    game: Rc<Map<String, Value>>,
+    game: Arc<Map<String, Value>>,
     /// What a save writes. Keys the editor does not know stay as they were read.
     patch: Map<String, Value>,
 }
@@ -366,7 +366,7 @@ impl Document {
     /// The patch in `bytes` on the game's file. A patch that merges records by id is read as a
     /// plain file instead, as the editor cannot change one.
     pub fn patched(
-        game: Rc<Map<String, Value>>,
+        game: Arc<Map<String, Value>>,
         bytes: &[u8],
     ) -> std::result::Result<Self, String> {
         let patch = Self::object(bytes)?;
@@ -416,7 +416,7 @@ impl Document {
     }
 
     /// The game's file that the patch is on.
-    pub fn game(&self) -> Option<&Rc<Map<String, Value>>> {
+    pub fn game(&self) -> Option<&Arc<Map<String, Value>>> {
         self.patched.as_ref().map(|p| &p.game)
     }
 
@@ -831,12 +831,12 @@ pub fn number(value: f64, decimals: u8) -> Value {
 /// The game's gun, shield, machine, pilot class and BETA class files, as the modding kit has them,
 /// by their path `data/...`. The kit leaves some of the game's files out; the editor has no values
 /// to show for those, except the s94, which gets an empty one.
-pub fn game_files(game_dir: &Path) -> BTreeMap<String, Rc<Map<String, Value>>> {
+pub fn game_files(game_dir: &Path) -> BTreeMap<String, Arc<Map<String, Value>>> {
     let kit = game::modding_kit_files(game_dir);
     let mut found = BTreeMap::new();
     let read = |path: &Path| {
         let bytes = bounded::read_file(path, MAX_ITEM_BYTES).ok()?;
-        Some(Rc::new(Document::parse(&bytes).ok()?.values))
+        Some(Arc::new(Document::parse(&bytes).ok()?.values))
     };
     for single in [PILOT_RANKS_FILE, BETA_FILE] {
         if let Some(file) = read(&kit.join(single)) {
@@ -875,7 +875,7 @@ pub fn game_files(game_dir: &Path) -> BTreeMap<String, Rc<Map<String, Value>>> {
 
 /// The game files a new patch can be of, given the kit's copies in `game_files`. The pilot
 /// classes and the servo strain need no copy.
-pub fn patch_targets(game_files: &BTreeMap<String, Rc<Map<String, Value>>>) -> BTreeSet<String> {
+pub fn patch_targets(game_files: &BTreeMap<String, Arc<Map<String, Value>>>) -> BTreeSet<String> {
     let mut targets: BTreeSet<String> = game_files.keys().cloned().collect();
     targets.extend([PILOT_RANKS_FILE, SERVO_STRAIN_FILE].map(str::to_owned));
     // The game ships it, so it can be patched without a copy in the kit.

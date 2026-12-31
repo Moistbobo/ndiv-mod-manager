@@ -1,4 +1,4 @@
-use std::rc::Rc;
+use std::sync::Arc;
 
 use ndiv_mod_manager::equipment::{ArmKey, Document, MachineFcs, Part, Side};
 use ndiv_mod_manager::limits::Limits;
@@ -10,7 +10,7 @@ fn whole(file: Value) -> Document {
 }
 
 fn patched(game: Value, patch: Value) -> Document {
-    let game = Rc::new(game.as_object().unwrap().clone());
+    let game = Arc::new(game.as_object().unwrap().clone());
     Document::patched(game, patch.to_string().as_bytes()).unwrap()
 }
 
