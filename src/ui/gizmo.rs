@@ -243,7 +243,7 @@ impl View {
         let side = self.project(point + self.turn * Vec3::X)?;
         let pixels_per_metre = self.project(point)?.distance(side);
         (pixels_per_metre.is_finite() && pixels_per_metre >= 1e-4)
-            .then(|| HANDLE_PX / pixels_per_metre)
+            .then_some(HANDLE_PX / pixels_per_metre)
     }
 }
 
