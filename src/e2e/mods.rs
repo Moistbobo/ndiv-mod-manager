@@ -30,6 +30,7 @@ fn ticked_mods_are_linked_at_launch_and_unlinked_once_unticked() {
             let said = text::also_ticked("Alpha Base");
             assert!(gui.sees_part(&said), "{}", gui.screen());
             gui.shot("also_ticked");
+            assert!(gui.sees(text::next_launch_header()), "{}", gui.screen());
             gui.tick("Delta Patch");
             gui.tick("Echo Patch");
             assert_eq!(gui.app.game_conflicts().count(), 1);
@@ -48,8 +49,9 @@ fn ticked_mods_are_linked_at_launch_and_unlinked_once_unticked() {
             assert!(gui.sees_part(text::game_started()), "{}", gui.screen());
             assert!(gui.app.errors.is_empty(), "{:?}", gui.app.errors);
             gui.shot("launched");
-            // Once in the list and once in the side pane.
-            assert_eq!(gui.all("Alpha Base").len(), 2, "{}", gui.screen());
+            // Nothing is left to change, so only the list names it.
+            assert!(!gui.sees(text::next_launch_header()), "{}", gui.screen());
+            assert_eq!(gui.all("Alpha Base").len(), 1, "{}", gui.screen());
             for badge in [
                 text::badge_junction(),
                 text::badge_hardlink(),
@@ -70,6 +72,9 @@ fn ticked_mods_are_linked_at_launch_and_unlinked_once_unticked() {
             gui.click(text::select_all());
             gui.click(text::disable());
             assert!(gui.app.session.enabled().is_empty());
+            assert!(gui.sees(text::next_launch_header()), "{}", gui.screen());
+            assert_eq!(gui.all("Alpha Base").len(), 2, "{}", gui.screen());
+            gui.shot("to_remove");
             gui.launch();
             assert!(gui.linked_mods().is_empty(), "{}", gui.screen());
         },
@@ -82,7 +87,7 @@ fn a_mod_put_in_the_game_by_hand_is_listed_by_name() {
         module_path!(),
         "a_mod_put_in_the_game_by_hand_is_listed_by_name",
         |gui| {
-            assert!(gui.sees(text::nothing_linked()), "{}", gui.screen());
+            assert!(!gui.sees(text::badge_added_in_game()), "{}", gui.screen());
 
             super::gui::write(
                 &gui.dir.join("game/mods/by_hand/mod.json"),
@@ -92,7 +97,6 @@ fn a_mod_put_in_the_game_by_hand_is_listed_by_name() {
 
             assert!(gui.sees_part("Golf Skins"), "{}", gui.screen());
             assert!(gui.sees(text::badge_added_in_game()), "{}", gui.screen());
-            assert!(!gui.sees(text::nothing_linked()), "{}", gui.screen());
             gui.shot("added_in_game");
         },
     );

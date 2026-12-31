@@ -20,10 +20,10 @@ fn in_side_panel(gui: &Gui, text: &str) -> Rect {
 }
 
 #[test]
-fn a_long_mod_name_stops_short_of_its_badge_and_hover_shows_it_all() {
+fn a_long_mod_name_stops_short_of_the_window_edge_and_hover_shows_it_all() {
     journey(
         module_path!(),
-        "a_long_mod_name_stops_short_of_its_badge_and_hover_shows_it_all",
+        "a_long_mod_name_stops_short_of_the_window_edge_and_hover_shows_it_all",
         |gui| {
             write(
                 &gui.dir.join("store/hilux/mod.json"),
@@ -33,15 +33,7 @@ fn a_long_mod_name_stops_short_of_its_badge_and_hover_shows_it_all() {
             gui.size = SMALLEST;
             gui.settle();
             gui.tick(LONG_NAME);
-            gui.shot("long_name_on_launch");
-            assert!(
-                in_side_panel(gui, LONG_NAME).right() <= gui.at(text::badge_on_launch()).left(),
-                "{}",
-                gui.screen()
-            );
-
-            gui.launch();
-            gui.shot("long_name_linked");
+            gui.shot("long_name_on_next_launch");
             let name = in_side_panel(gui, LONG_NAME);
             assert!(name.right() <= SMALLEST.x - 10.0, "{}", gui.screen());
 
@@ -68,14 +60,9 @@ fn a_long_heading_wraps_short_of_its_count() {
             crate::ui::fonts::install(gui.ctx(), text::Lang::Es);
             gui.size = SMALLEST;
             gui.settle();
+            gui.tick("Delta Patch");
             gui.shot("long_heading_es");
-            let heading = gui.at(text::in_game_folder());
-            assert!(
-                heading.right() <= gui.at(&text::linked_count(0)).left() - 8.0,
-                "{}",
-                gui.screen()
-            );
-            assert!(!gui.cut(text::in_game_folder()), "{}", gui.screen());
+            assert!(!gui.cut(text::next_launch_header()), "{}", gui.screen());
         },
     );
 }

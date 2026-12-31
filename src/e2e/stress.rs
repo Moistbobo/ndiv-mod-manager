@@ -69,7 +69,7 @@ fn nothing_covers_anything_at_the_smallest_size_in_any_language() {
                     gui.wait_for_mods();
                     gui.shot(&format!("overlap_{lang:?}_{tab:?}"));
                     if tab == Tab::Mods {
-                        let heading = text::in_game_folder();
+                        let heading = text::next_launch_header();
                         assert!(!gui.cut(heading), "{lang:?}: {heading}");
                     }
                     found.extend(
@@ -404,10 +404,10 @@ fn an_empty_manager_says_what_is_so() {
 }
 
 #[test]
-fn the_side_panel_counts_what_the_status_bar_does_while_the_game_runs() {
+fn a_mod_unticked_while_the_game_runs_is_listed_for_the_next_launch() {
     journey(
         module_path!(),
-        "the_side_panel_counts_what_the_status_bar_does_while_the_game_runs",
+        "a_mod_unticked_while_the_game_runs_is_listed_for_the_next_launch",
         |gui| {
             gui.tick("Alpha Base");
             gui.tick("Delta Patch");
@@ -415,7 +415,9 @@ fn the_side_panel_counts_what_the_status_bar_does_while_the_game_runs() {
             let _game = gui.run_game();
             gui.click(text::refresh());
             gui.tick("Delta Patch");
-            assert!(gui.sees(&text::linked_count(2)), "{}", gui.screen());
+            assert!(gui.sees(text::next_launch_header()), "{}", gui.screen());
+            // Once in the list and once in the side pane.
+            assert_eq!(gui.all("Delta Patch").len(), 2, "{}", gui.screen());
             assert!(gui.sees(&text::in_mods_folder(2)), "{}", gui.screen());
         },
     );

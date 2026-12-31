@@ -2240,29 +2240,29 @@ fn link_label(kind: LinkKind) -> &'static str {
     }
 }
 
-/// A mod's name in a side pane row, cut short of the badge at the row's right end.
-fn side_name(
-    ui: &egui::Ui,
-    rect: egui::Rect,
-    name: &str,
-    color: egui::Color32,
-    badge: Option<&str>,
-) -> egui::Rect {
-    let left = rect.left() + 62.0;
-    let badge = badge.map_or(0.0, |badge| badge_width(ui, badge) + 8.0);
+/// The sign at the left of a side pane row.
+fn side_mark(ui: &egui::Ui, rect: egui::Rect, mark: &str, color: egui::Color32) {
+    ui.painter().text(
+        rect.left_center() + vec2(18.0, 0.0),
+        Align2::CENTER_CENTER,
+        mark,
+        FontId::monospace(13.0),
+        color,
+    );
+}
+
+/// A mod's name in a side pane row, cut short of the row's right end.
+fn side_name(ui: &egui::Ui, rect: egui::Rect, name: &str, color: egui::Color32) {
+    let left = rect.left() + 32.0;
     let mut job = egui::text::LayoutJob::simple_singleline(
         name.to_owned(),
         FontId::proportional(13.0),
         color,
     );
-    job.wrap = egui::text::TextWrapping::truncate_at_width(rect.right() - 10.0 - badge - left);
+    job.wrap = egui::text::TextWrapping::truncate_at_width(rect.right() - 10.0 - left);
     let g = ui.painter().layout_job(job);
-    let at = egui::Rect::from_min_size(
-        egui::pos2(left, rect.center().y - g.size().y / 2.0),
-        g.size(),
-    );
-    ui.painter().galley(at.min, g, color);
-    at
+    let at = egui::pos2(left, rect.center().y - g.size().y / 2.0);
+    ui.painter().galley(at, g, color);
 }
 
 fn side_pane(app: &App, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
@@ -2278,76 +2278,42 @@ fn side_pane(app: &App, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
         .show(ui, |ui| {
             scripts::section(app, ui, actions);
             let to_add: Vec<_> = app.to_add().collect();
-            // Every entry in the folder, as listed below and counted in the status bar.
-            let linked = text::linked_count(app.deployed.len());
-            section_header(ui, text::in_game_folder(), &linked);
-            if app.deployed.is_empty() && to_add.is_empty() && app.by_hand.is_empty() {
-                ui.add_space(8.0);
-                ui.label(RichText::new(text::nothing_linked()).color(pal.dim));
-                ui.add_space(8.0);
-            }
-            let mut i = 0;
-            let mut linked_no = 0;
-            for (name, kind) in &app.deployed {
-                let on = app.session.enabled().contains(game::entry_id(name));
-                let (rect, resp) = row(ui, i);
-                i += 1;
-                let p = ui.painter();
-                let num = if on {
-                    linked_no += 1;
-                    format!("{linked_no:02}")
-                } else {
-                    "–".into()
-                };
-                p.text(
-                    rect.left_center() + vec2(30.0, 0.0),
-                    Align2::RIGHT_CENTER,
-                    num,
-                    FontId::monospace(11.0),
-                    pal.faint,
-                );
-                paint_check(ui, rect.left_center() + vec2(46.0, 0.0), on);
-                let color = if on { pal.text } else { pal.faint };
-                let full = app.mod_name(game::entry_id(name));
-                let at = side_name(ui, rect, &full, color, None);
-                let mut hover = format!("{full}\n{name} · {}", link_label(*kind));
-                if !on {
-                    let y = rect.center().y;
-                    ui.painter().hline(at.x_range(), y, Stroke::new(1.0, color));
-                    hover.push('\n');
-                    hover.push_str(text::ticked_off_hover());
+            let to_remove: Vec<_> = app.to_remove().collect();
+            let changes = to_add.len() + to_remove.len();
+            if changes > 0 {
+                section_header(ui, text::next_launch_header(), &changes.to_string());
+                for (i, m) in to_add.iter().enumerate() {
+                    let (rect, resp) = keyed_row(ui, i, ("add", &m.manifest.id));
+                    let full = app.mod_name(&m.manifest.id);
+                    side_mark(ui, rect, "+", pal.accent);
+                    side_name(ui, rect, &full, pal.text);
+                    resp.on_hover_text(format!(
+                        "{full}\n{}\n{}",
+                        m.manifest.id,
+                        text::on_launch_hover()
+                    ));
                 }
-                resp.on_hover_text(hover);
+                for (i, (name, kind)) in to_remove.iter().enumerate() {
+                    let (rect, resp) = keyed_row(ui, to_add.len() + i, ("remove", name));
+                    let full = app.mod_name(game::entry_id(name));
+                    side_mark(ui, rect, "−", pal.danger);
+                    side_name(ui, rect, &full, pal.dim);
+                    resp.on_hover_text(format!(
+                        "{full}\n{name} · {}\n{}",
+                        link_label(*kind),
+                        text::ticked_off_hover()
+                    ));
+                }
             }
-            for m in &to_add {
-                let (rect, resp) = row(ui, i);
-                i += 1;
-                let p = ui.painter();
-                p.text(
-                    rect.left_center() + vec2(30.0, 0.0),
-                    Align2::RIGHT_CENTER,
-                    "+",
-                    FontId::monospace(11.0),
-                    pal.accent,
-                );
-                let full = app.mod_name(&m.manifest.id);
-                let badge = text::badge_on_launch();
-                side_name(ui, rect, &full, pal.dim, Some(badge));
-                paint_badge(ui, rect.right_center() - vec2(10.0, 0.0), badge, pal.dim);
-                resp.on_hover_text(format!(
-                    "{full}\n{}\n{}",
-                    m.manifest.id,
-                    text::on_launch_hover()
-                ));
-            }
-            for m in &app.by_hand {
-                let (rect, resp) = row(ui, i);
-                i += 1;
-                let full = app.mod_name(&m.id);
-                let badge = text::badge_added_in_game();
-                side_name(ui, rect, &full, pal.text, Some(badge));
-                paint_badge(ui, rect.right_center() - vec2(10.0, 0.0), badge, pal.info);
-                resp.on_hover_text(format!("{full}\n{}", text::added_by_hand_hover()));
+            if !app.by_hand.is_empty() {
+                let count = app.by_hand.len().to_string();
+                section_header(ui, text::badge_added_in_game(), &count);
+                for (i, m) in app.by_hand.iter().enumerate() {
+                    let (rect, resp) = keyed_row(ui, i, ("by hand", &m.id));
+                    let full = app.mod_name(&m.id);
+                    side_name(ui, rect, &full, pal.text);
+                    resp.on_hover_text(format!("{full}\n{}", text::added_by_hand_hover()));
+                }
             }
 
             let conflicts: Vec<_> = app.game_conflicts().collect();
@@ -2483,13 +2449,16 @@ impl App {
         })
     }
 
+    /// Linked mods that are no longer ticked.
+    fn to_remove(&self) -> impl Iterator<Item = &(String, LinkKind)> {
+        self.deployed
+            .iter()
+            .filter(|(n, _)| !self.session.enabled().contains(game::entry_id(n)))
+    }
+
     /// Whether the ticks differ from what the game folder links.
     fn ticks_waiting(&self) -> bool {
-        self.to_add().next().is_some()
-            || self
-                .deployed
-                .iter()
-                .any(|(n, _)| !self.session.enabled().contains(game::entry_id(n)))
+        self.to_add().next().is_some() || self.to_remove().next().is_some()
     }
 
     pub(crate) fn game_conflicts(&self) -> impl Iterator<Item = &Conflict> {
