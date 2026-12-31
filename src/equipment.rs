@@ -24,7 +24,7 @@ pub use beta::{
 };
 pub use custom::{
     COCKPIT_OFFSET_RANGE, COCKPIT_VOICES, CUSTOM_BASES, NOZZLE, NozzleSpec, custom_base,
-    custom_model_path, custom_tsf, inherited_stats, nozzle_direction,
+    custom_model_path, custom_tsf, inherited_stats, nozzle_direction, nozzle_turn_axes,
 };
 pub use fcs::{
     AIMING, CHOOSING, CLASSES, ClassSpec, ClassValue, FCS_FILE, FcsSpec, IdProblem,
@@ -735,6 +735,21 @@ fn short_number(value: f64, decimals: u8) -> Value {
     let rounded = number(value, decimals);
     let whole = rounded.as_f64().filter(|v| v.fract() == 0.0);
     whole.map_or(rounded, |v| Value::from(v as i64))
+}
+
+/// `values` as `write` puts each, but one equal to the number stored in its place stays as the
+/// file has it.
+fn changed_numbers(values: &[f64], stored: Option<&Value>, write: impl Fn(f64) -> Value) -> Value {
+    let stored = stored
+        .and_then(Value::as_array)
+        .map_or(&[][..], Vec::as_slice);
+    let kept = |i: usize, v: f64| stored.get(i).filter(|old| old.as_f64() == Some(v)).cloned();
+    let values = values.iter().enumerate();
+    Value::Array(
+        values
+            .map(|(i, &v)| kept(i, v).unwrap_or_else(|| write(v)))
+            .collect(),
+    )
 }
 
 /// Three numbers, as a point is written.

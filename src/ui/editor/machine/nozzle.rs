@@ -1,6 +1,8 @@
 //! The cards only a custom TSF's page has: where its exhausts sit, its cockpit, and the research
 //! that unlocks it.
 
+use std::ops::RangeInclusive;
+
 use eframe::egui::{self, RichText, vec2};
 use ndiv_mod_manager::equipment::{Document, ItemRef, NOZZLE, NozzleSpec, Side};
 use ndiv_mod_manager::game;
@@ -17,6 +19,16 @@ const LABEL_W: f32 = 96.0;
 /// The version a newer key needs, beside its name.
 const SINCE_W: f32 = 40.0;
 const END_W: f32 = 70.0;
+
+pub(in crate::ui) fn nozzle_range(
+    limits: Option<&Limits>,
+    spec: &NozzleSpec,
+) -> RangeInclusive<f64> {
+    limits
+        .and_then(|l| l.nozzle(spec.key))
+        .cloned()
+        .unwrap_or(spec.range.0..=spec.range.1)
+}
 
 pub(super) fn cards(
     ui: &mut egui::Ui,
@@ -106,10 +118,7 @@ fn row(
     limits: Option<&Limits>,
 ) {
     let pal = Palette::of(ui);
-    let range = limits
-        .and_then(|l| l.nozzle(spec.key))
-        .cloned()
-        .unwrap_or(spec.range.0..=spec.range.1);
+    let range = nozzle_range(limits, spec);
     let decimals = usize::from(spec.decimals);
     let asked = doc.nozzle(side, spec);
     let mut value = asked.unwrap_or(spec.default);

@@ -5,7 +5,7 @@ use std::ops::RangeInclusive;
 
 use serde_json::{Value, json};
 
-use super::{Document, Kind, custom_tsf, number, read, three};
+use super::{Document, Kind, changed_numbers, custom_tsf, number, read, three};
 use crate::patch;
 use crate::store::StoreMod;
 
@@ -102,8 +102,9 @@ impl Document {
     }
 
     fn set_rack_numbers(&mut self, side: Side, key: &str, values: [f64; 3], decimals: u8) {
-        let values = values.map(|v| number(v, decimals)).to_vec();
-        self.set_entry(PAULDRON_MOUNTS, side, key, Some(Value::Array(values)));
+        let stored = self.entry(PAULDRON_MOUNTS, side).and_then(|e| e.get(key));
+        let values = changed_numbers(&values, stored, |v| number(v, decimals));
+        self.set_entry(PAULDRON_MOUNTS, side, key, Some(values));
     }
 
     /// The list at `key` of entries that each name a side.

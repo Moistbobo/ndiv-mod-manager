@@ -10,6 +10,7 @@ mod editor;
 mod export;
 mod folders;
 pub mod fonts;
+mod gizmo;
 pub mod icon;
 mod import;
 mod model_window;
