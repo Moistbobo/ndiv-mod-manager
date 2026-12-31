@@ -347,10 +347,12 @@ impl Gui {
     pub fn settle(&mut self) {
         let started = Instant::now();
         loop {
+            // What has just been read still needs its three frames.
+            let was_reading = self.app.reading.is_some();
             for _ in 0..3 {
                 self.frame(Vec::new(), Vec::new());
             }
-            if self.app.reading.is_none() {
+            if !was_reading && self.app.reading.is_none() {
                 return;
             }
             assert!(
