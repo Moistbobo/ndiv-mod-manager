@@ -1,0 +1,53 @@
+name: Bug report
+description: The mod manager does something wrong, crashes, or shows a wrong text.
+title: "[BUG]: "
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        This page is for the **mod manager**, not for the game or for a single mod.
+        If the same thing happens with the mod put into the game's `mods` folder by hand, tell the mod's author instead.
+
+        You can write in any language.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: Say what you expected too. You can drop screenshots here.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: How can we make it happen?
+      description: If a mod is involved, give its name, its version and a link to it.
+      placeholder: |
+        1. Drop the mod onto the window
+        2. Tick it
+        3. Press Launch
+    validations:
+      required: true
+  - type: input
+    id: manager-version
+    attributes:
+      label: Manager version
+      description: It is in the window's title.
+      placeholder: "0.6.0"
+    validations:
+      required: true
+  - type: input
+    id: game-version
+    attributes:
+      label: Game version
+      description: The manager shows it in the settings (gear button), under the game folder.
+      placeholder: "0.8.0"
+    validations:
+      required: true
+  - type: textarea
+    id: log
+    attributes:
+      label: Log
+      description: |
+        Drop `ndiv_mod_manager.log` here. It is in the same folder as the manager's exe.
+        This page is public, and the log holds folder paths, which can include your Windows user name. It also names your mods and graphics card. Remove what you don't want to share.
