@@ -880,6 +880,30 @@ mod tests {
     }
 
     #[test]
+    fn a_mod_holding_only_an_imported_map_is_not_listed() {
+        let tmp = tempfile::tempdir().unwrap();
+        let mut app = app(tmp.path(), "0.8.1");
+        let island = tmp.path().join("store/island");
+        write(
+            &island.join("mod.json"),
+            r#"{"id":"island","name":"island","version":"1"}"#,
+        );
+        for file in [
+            "data/zones/map_island.json",
+            "data/missions/open_map_island.json",
+            "data/sorties/zones/map_island.json",
+        ] {
+            write(&island.join(file), "{}");
+        }
+        app.refresh();
+        app.set_mods(vec!["island".into()], true);
+        app.tab = Tab::Multiplayer;
+        let page = drawn(&mut app);
+        assert!(page.contains(&text::mp_must_match(1)), "{page}");
+        assert!(!page.contains("island"), "{page}");
+    }
+
+    #[test]
     fn a_mod_whose_size_and_time_are_unchanged_is_not_read_again() {
         let tmp = tempfile::tempdir().unwrap();
         let mut app = opened(tmp.path());
