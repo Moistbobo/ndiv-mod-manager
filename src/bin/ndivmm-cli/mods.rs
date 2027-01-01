@@ -31,6 +31,8 @@ pub enum Mods {
         #[arg(long)]
         clear: bool,
     },
+    /// Set a mod's author
+    Author { id: String, author: String },
     /// Put a picture or sound into a mod in place of one of the game's
     Replace {
         id: String,
@@ -311,6 +313,14 @@ pub fn run(session: &mut Session, command: Mods, warnings: &mut Vec<String>) -> 
         Mods::Needs { id, set, clear } => {
             let set = set.or(clear.then(Vec::new));
             needs(session, &id, set, warnings)
+        }
+        Mods::Author { id, author } => {
+            let locked = prepare(session, warnings)?;
+            let mods = scan(&locked, warnings)?;
+            let m = find(&mods, std::slice::from_ref(&id))?[0];
+            let author = author.trim();
+            locked.set_author(m, author.to_owned())?;
+            Ok(json!({ "mod": id, "author": cut(author, MAX_NAME_CHARS) }))
         }
         Mods::Replace {
             id,

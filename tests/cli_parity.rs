@@ -339,6 +339,27 @@ fn needs_are_written_and_a_loop_is_refused() {
 }
 
 #[test]
+fn an_author_is_set_in_the_manifest_alone() {
+    let (tmp, printed) = alike(
+        |_| {},
+        &["mods", "author", "core", " Xinba "],
+        |_, locked, mods| {
+            locked.set_author(core(mods), "Xinba".into()).unwrap();
+        },
+    );
+    assert_eq!(printed["author"], "Xinba");
+    let dir = tmp.path();
+    let listed = ok(dir, &["mods", "list"])["mods"].clone();
+    assert_eq!(listed[0]["author"], "Xinba");
+    assert_eq!(listed[1]["author"], "");
+    let core_files: Vec<_> = std::fs::read_dir(dir.join(CORE))
+        .unwrap()
+        .map(|e| e.unwrap().file_name())
+        .collect();
+    assert_eq!(core_files, ["mod.json"]);
+}
+
+#[test]
 fn a_picture_is_replaced_as_the_window_does_it() {
     let tmp = setup(&[("core", "[]")]);
     let dir = tmp.path();
@@ -487,6 +508,7 @@ fn nothing_the_window_refuses_while_the_game_runs_is_done() {
     assert_eq!(ok(dir, &["status"])["game_running"], true);
     let refusals: &[&[&str]] = &[
         &["mods", "needs", "core", "--set", "extra"],
+        &["mods", "author", "core", "Other"],
         &["mods", "replace", "core", "assets/sign.png", &sign],
         &["mods", "delete", "core", "--version", "1.0", "--yes"],
         &["items", "patch", "core", GAME_GUN],
