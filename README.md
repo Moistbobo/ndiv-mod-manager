@@ -92,6 +92,7 @@ and says how to get a copy of your data or have it deleted.
 
 | Manager | Never Die in Vain |
 |---|---|
+| 0.6.3 | 0.8.1 and older. Adds translations from a dropped zip and a **Get translations** menu. The first-start question and the settings link to the data collection policy, and the settings show your random ID. |
 | 0.6.2 | 0.8.1 and older. Draws the window with DirectX 12 where the PC supports it, to avoid a startup crash in a Vulkan graphics driver. |
 | 0.6.1 | 0.8.1 and older. Adds rotate and scale to **Adjust in 3D** and the four missing classes to the aim profile editor. Leaves maps made with **MAP IMPORT** out of the Multiplayer tab. |
 | 0.6.0 | 0.7.10 and older. Adds a Multiplayer tab that compares mod lists, keeping several versions of a mod, handling a big mod package as one, and more in the Mod Editor: racks, machines, custom TSFs, pilot classes, research trees, patches of game files, replaced textures and sounds, and custom projectile and rack models. Also sets a custom pilot's flying style and turns `override.cfg` scripts on and off. |
