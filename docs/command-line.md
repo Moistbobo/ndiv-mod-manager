@@ -72,6 +72,7 @@ ndivmm-cli mods new "My Mod"
 ndivmm-cli items patch my_mod data/equipment/guns/type87.json
 ndivmm-cli items set other_mod rifle projectile.kind=missile lock.max_locks=4 pylon=true
 ndivmm-cli items set other_mod rifle projectile.model=missile.glb --nose up
+ndivmm-cli items set other_mod rifle sound.fire=boom.ogg
 ```
 
 `delete` removes files for good, so it needs `--yes`. Without it, it lists what it would delete.
