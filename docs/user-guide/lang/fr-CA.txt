@@ -1,0 +1,30 @@
+@base fr
+desc: Comment utiliser NDIV Mod Manager, le gestionnaire de mods de Never Die in Vain. La lieutenante Shiori Nakazawa vous montre chaque partie, en images.
+rank: Lt Nakazawa
+alt_hero: La lieutenante Shiori Nakazawa en uniforme de cérémonie, une baguette à la main
+theme_runnen: Runnen vert ranger
+s_hi1: E-euh. Bonjour. Je suis la lieutenante Shiori Nakazawa, et je vais vous présenter le gestionnaire de mods.
+p_warn: L’exe n’est pas signé, donc SmartScreen peut indiquer que l’éditeur est inconnu. Chaque version est compilée par GitHub Actions, et ses notes donnent un SHA-256 et, si l’analyse a réussi, un rapport VirusTotal. Une analyse propre signifie qu’aucun moteur n’a signalé le fichier. Ce n’est pas une garantie. Pour vérifier votre copie, comparez ceci au SHA-256 des notes :
+p_conf2: Un conflit n’empêche pas de démarrer le jeu. <b>C’est le jeu qui décide de l’ordre :</b> le mod le plus bas dans sa liste MODS l’emporte. Pour qu’un mod l’emporte, descendez-le dans cette liste avec <b>DN</b>, puis redémarrez le jeu. Pour régler la question, décochez l’un des deux.
+s_prof1: Créez un nouveau profil avant d’essayer quelque chose de bizarre. Vous pourrez ainsi revenir à celui qui fonctionnait.
+s_prof2: Le Major n’utilise pas les profils. Il dit qu’il s’en souvient. Alors je lui en ai fait un, et je ne lui en ai pas parlé.
+s_chg: Si vous voyez {badge_changed} et que vous n’avez rien changé... s-s’il vous plaît, ne fermez pas sans lire!
+pt2: Le texte que le clavardage IA du jeu lit sur ce pilote.
+p_files1: Les traductions, la musique et les décalques sont ici. Déposez le fichier sur la fenêtre et le gestionnaire le range. Cet onglet nécessite le jeu 0.7.6 ou plus récent.
+c_files: Traductions ou décalques à gauche, musique à droite.
+f2: Une chanson, activée tout de suite. Jusqu’à 100 Mo, et un <code>.ogg</code> doit être en Vorbis.
+f2g: Appuyez sur <kbd>,</kbd> jusqu’à voir MY MUSIC. <kbd>.</kbd> passe à la chanson suivante.
+f3: Un décalque, activé tout de suite.
+p_files2: Faites un clic droit sur une chanson et utilisez {play_in} pour la réserver à l’écran titre, à la base ou aux sorties (jeu 0.7.10 ou plus récent). Pour mettre un fichier à jour, déposez-en un du même nom. Pour cocher, décocher ou supprimer, fermez d’abord le jeu.
+s_file1: Vous pouvez choisir une chanson pour la base, et une autre pour les sorties.
+s_file2: Choisissez quelque chose de calme pour la base, s’il vous plaît. Il y a des gens qui essaient de se reposer. ...Le Major fredonne quand il croit que personne n’écoute, alors je sais laquelle il aime.
+p_multi2: La liste n’est que du texte : récupérez les mods manquants entre vous ou auprès de leurs auteurs. Le gestionnaire ne change aucune coche à votre place, et le jeu a le dernier mot quand vous rejoignez une partie. Les mods mis à la main dans le dossier <code>mods</code> du jeu ne sont pas comparés. Les textures, les tenues, les arbres de recherche et les sons remplacés n’ont pas à être identiques.
+s_edit: S-sept fois! Je pensais que c’était brisé, alors j’ai continué à cliquer, et là il m’a posé une question!
+s_ten1: Dix. C’est écrit dix. Qui a approuvé ça?!
+s_ten2: ...C’est le Major? Alors c’est une très bonne arme.
+t9a: Une chanson ne joue pas
+p_log: Toujours bloqué? <code>ndiv_mod_manager.log</code>, à côté de l’exe, dit ce que le gestionnaire a fait. Signalez-le sur <a {issues}>GitHub</a>, et vérifiez que le journal ne contient rien de privé avant de le partager.
+s_end1: Voilà qui conclut le breffage. Vous avez bien travaillé. La plupart des gens arrêtent de lire aux images.
+x1: Euh, en fait! Vos mods ne sont pas dans le dossier <code>mods</code> du jeu. Le gestionnaire n’y met que des liens ou des copies.
+x3: Ce ne sont pas mes lunettes. Le Major a dit que j’avais l’air d’une experte. J’ai décidé de les garder.
+g_music: Dans le jeu : <b>MY MUSIC</b> et le titre de la chanson.

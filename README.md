@@ -8,6 +8,9 @@ The mod itself stays where it is.
 
 ## Get started
 
+New here? The [illustrated user guide](https://moistbobo.github.io/ndiv-mod-manager/) shows every part with
+pictures, in the same languages as the manager.
+
 1. Download the game from [itch.io](https://ndiv.itch.io/neverdieinvain). It's free, for Windows.
 2. Download `ndiv_mod_manager.exe` from the
    [Releases page](https://github.com/Moistbobo/ndiv-mod-manager/releases/latest).
