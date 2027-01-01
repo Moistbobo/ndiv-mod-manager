@@ -351,6 +351,8 @@ impl Locked<'_> {
         // Before the links go, so that no line names a missing script.
         script_mod::live::collect(&self.paths.script_mods)?;
         for game in &games {
+            let library = self.config.pilots_dir(&self.paths);
+            Pilots::new(library, game, &self.paths.pilot_journal).take_back()?;
             if let Err(e) = self.live(game).clear_override() {
                 report.left.push((game.join(OVERRIDE_FILE), why(e)));
             }

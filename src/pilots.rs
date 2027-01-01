@@ -1,7 +1,8 @@
 //! Custom pilots: a list of the user's models, each switched on or off in the game.
 //!
 //! The game keeps one folder per pilot in `custom_pilots/`. A pilot switched on here is a junction
-//! from there to its folder in the library, made and removed by `Deployment` like a folder mod.
+//! from there to its folder in the library, made and removed by `Deployment` like a folder mod. On a
+//! drive without junctions it is a copy, and `take_back` brings home what was written in it.
 //! What is in the game is read from disk every time, so there is no list of ticked pilots to go
 //! stale, and a switch takes effect at once.
 //!
@@ -25,12 +26,13 @@ use crate::error::{Error, Result};
 use crate::game;
 use crate::link::{self, LinkKind};
 use crate::pilot_style::{self, Edits};
+use crate::store;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum PilotState {
     /// Only in the library.
     Off,
-    /// The game has our junction to the library folder.
+    /// The game has our junction to the library folder, or our copy of it.
     Linked,
     /// The game has its own folder: added from the game's menu.
     InGame,
@@ -152,6 +154,8 @@ pub struct Pilots {
     /// The game's `custom_pilots/`.
     in_game: PathBuf,
     journal: PathBuf,
+    /// How a pilot gets into the game: a junction, or a copy on a drive without them.
+    kind: LinkKind,
 }
 
 fn refuse(message: impl Into<String>) -> Error {
@@ -197,6 +201,28 @@ fn format_of(dir: &Path) -> String {
         .unwrap_or_default()
 }
 
+fn same_file(a: &Path, b: &Path) -> Result<bool> {
+    Ok(link::identity(LinkKind::Copy, a)? == link::identity(LinkKind::Copy, b)?)
+}
+
+/// Puts `from` at `file` in `folder`, through a temporary file, unless it is there already.
+fn bring_back(from: &Path, folder: &Path, file: &str) -> Result<()> {
+    let target = link::confined_rel(folder, file)?;
+    if target.is_file() && same_file(from, &target)? {
+        return Ok(());
+    }
+    let parent = match file.rsplit_once('/') {
+        Some((parent, _)) => link::ensure_dir(folder, parent)?,
+        None => folder.to_path_buf(),
+    };
+    let mut source = fs::File::open(from).map_err(Error::io(from))?;
+    let mut temp = tempfile::NamedTempFile::new_in(&parent).map_err(Error::io(&parent))?;
+    std::io::copy(&mut source, &mut temp).map_err(Error::io(from))?;
+    temp.persist(&target)
+        .map_err(|e| Error::io(&target)(e.error))?;
+    Ok(())
+}
+
 /// Whether an entry of a pilots library is a pilot, as `Pilots::list` reads one.
 pub(crate) fn is_library_pilot(path: &Path) -> bool {
     !link::is_reparse_or_symlink(path)
@@ -225,10 +251,20 @@ fn is_junction(path: &Path) -> bool {
 
 impl Pilots {
     pub fn new(library: impl Into<PathBuf>, game_dir: &Path, journal: impl Into<PathBuf>) -> Self {
+        let in_game = game::pilots_dir(game_dir);
+        // A junction can lead to another drive, so only the game's drive matters. A folder that
+        // isn't there yet can't be asked, and the one above it is on the same drive.
+        let there = in_game.ancestors().find(|dir| dir.is_dir());
+        let kind = if there.is_none_or(|dir| link::holds_links(true, dir)) {
+            LinkKind::Junction
+        } else {
+            LinkKind::Copy
+        };
         Self {
             library: library.into(),
-            in_game: game::pilots_dir(game_dir),
+            in_game,
             journal: journal.into(),
+            kind,
         }
     }
 
@@ -244,6 +280,40 @@ impl Pilots {
 
     pub fn deployment(&self) -> Deployment {
         Deployment::new(&self.in_game, &self.journal)
+    }
+
+    /// Copies what the game wrote in a copied pilot, such as its record, into the library. A folder
+    /// with another model in it is not our pilot, and is left alone. The game must not be running.
+    pub fn take_back(&self) -> Result<()> {
+        let dep = self.deployment();
+        for (name, entry) in dep.load_journal()?.entries {
+            let (Ok(copy), Some(recorded)) = (link::child(&self.in_game, &name), &entry.identity)
+            else {
+                continue;
+            };
+            let ours = entry.kind == LinkKind::Copy
+                && link::is_under(&self.library, &entry.src)
+                && entry.src.is_dir()
+                && copy.is_dir()
+                && !link::is_reparse_or_symlink(&copy);
+            if !ours || link::verify(entry.kind, recorded, &copy) {
+                continue;
+            }
+            let (Some(theirs), Some(kept)) = (model_in(&copy), model_in(&entry.src)) else {
+                continue;
+            };
+            if !same_file(&theirs, &kept)? {
+                continue;
+            }
+            let mut files = Vec::new();
+            store::walk(&copy, "", &mut files)?;
+            for file in files {
+                bring_back(&copy.join(&file), &entry.src, &file)?;
+            }
+            dep.adopt(&name)?;
+            log::info!("pilots: kept what the game wrote in {name}");
+        }
+        Ok(())
     }
 
     fn loose_models(&self, name: &str) -> Result<Vec<PathBuf>> {
@@ -288,6 +358,19 @@ impl Pilots {
                 }
                 continue;
             }
+            if let Some(entry) = journal.entries.get(&name)
+                && entry.kind == LinkKind::Copy
+                && link::is_under(&self.library, &entry.src)
+                && path.is_dir()
+            {
+                add(
+                    name,
+                    format_of(&path),
+                    PilotState::Linked,
+                    entry.src.clone(),
+                );
+                continue;
+            }
             if path.is_dir() && model_in(&path).is_some() {
                 add(name, format_of(&path), PilotState::InGame, path);
             }
@@ -326,6 +409,7 @@ impl Pilots {
     /// Switches a pilot on or off in the game. The game must not be running.
     pub fn set(&self, name: &str, on: bool) -> Result<()> {
         let _ = link::child(&self.library, name)?;
+        self.take_back()?;
         if on {
             self.wrap(name)?;
             return self.link(name, true);
@@ -424,7 +508,18 @@ impl Pilots {
             if entry.to_lowercase() != wanted {
                 continue;
             }
-            if is_junction(&path) {
+            let copied = journal
+                .entries
+                .get(&entry)
+                .is_some_and(|e| e.kind == LinkKind::Copy && link::is_under(&self.library, &e.src));
+            if copied {
+                // The copy goes when it is unlinked. The folder it was made from is the pilot's.
+                if let Some(ours) = journal.entries.get(&entry)
+                    && ours.src.exists()
+                {
+                    add(ours.src.clone());
+                }
+            } else if is_junction(&path) {
                 let Some(ours) = journal.entries.get(&entry) else {
                     return Err(refuse(text::foreign_link(&entry)));
                 };
@@ -461,6 +556,7 @@ impl Pilots {
     /// running.
     pub fn delete(&self, name: &str) -> Result<()> {
         let _ = link::child(&self.library, name)?;
+        self.take_back()?;
         let files = self.files(name)?;
         let dep = self.deployment();
         let linked: BTreeSet<String> = dep
@@ -480,6 +576,7 @@ impl Pilots {
     /// first, as when it is switched on.
     pub fn save(&self, name: &str, edits: &Edits) -> Result<()> {
         let _ = link::child(&self.library, name)?;
+        self.take_back()?;
         let pilot = self
             .list()?
             .into_iter()
@@ -501,7 +598,17 @@ impl Pilots {
         ensure_record(&path, &pilot.name)?;
         let mut record = read_record(&path)?;
         pilot_style::apply(&mut record, edits);
-        write_record(&path, &record)
+        write_record(&path, &record)?;
+        // A junction shows the new record already. A copy has to be made again.
+        let journal = self.deployment().load_journal()?;
+        let copied = journal
+            .entries
+            .iter()
+            .find(|(n, e)| n.to_lowercase() == name.to_lowercase() && e.kind == LinkKind::Copy);
+        match copied {
+            Some((n, _)) => self.link(n, true),
+            None => Ok(()),
+        }
     }
 
     /// The junctions the journal records, but for `except`, and the ids of the entries whose
@@ -520,12 +627,13 @@ impl Pilots {
                 .iter()
                 .filter(|(n, _)| Some(n.as_str()) != except)
         };
+        let kind = self.kind;
         let desired = others()
             .filter(|(_, e)| e.src.is_dir() && trusted(e))
             .map(|(n, e)| DesiredLink {
                 name: n.clone(),
                 src: e.src.clone(),
-                kind: LinkKind::Junction,
+                kind,
             })
             .collect();
         let missing = others()
@@ -544,6 +652,8 @@ impl Pilots {
         if journal.entries.is_empty() {
             return Ok(SyncReport::default());
         }
+        self.take_back()?;
+        let journal = dep.load_journal()?;
         let (desired, missing) = self.recorded(&journal, None);
         dep.sync_keeping_unreachable(&desired, &missing)
     }
@@ -558,7 +668,7 @@ impl Pilots {
             desired.push(DesiredLink {
                 name: name.into(),
                 src: link::child(&self.library, name)?,
-                kind: LinkKind::Junction,
+                kind: self.kind,
             });
         }
         let report = dep.sync_keeping_unreachable(&desired, &missing)?;
@@ -597,5 +707,87 @@ impl Pilots {
             link::delete_path(&src)?;
         }
         Ok(())
+    }
+}
+
+#[cfg(all(test, windows))]
+mod tests {
+    use super::*;
+
+    const RECORD: &str = "ace/pilot.json";
+
+    /// Pilots that are switched on by a copy, as on a drive without junctions.
+    fn copying(root: &Path) -> Pilots {
+        fs::create_dir_all(root.join("library/ace")).unwrap();
+        fs::write(root.join("library/ace/ace.glb"), "model").unwrap();
+        let mut pilots = Pilots::new(
+            root.join("library"),
+            &root.join("game"),
+            root.join("journal.json"),
+        );
+        pilots.kind = LinkKind::Copy;
+        pilots
+    }
+
+    fn read(path: PathBuf) -> String {
+        fs::read_to_string(path).unwrap()
+    }
+
+    fn state(pilots: &Pilots) -> PilotState {
+        pilots.list().unwrap()[0].state
+    }
+
+    #[test]
+    fn a_copied_pilot_keeps_what_the_game_wrote_when_switched_off() {
+        let tmp = tempfile::tempdir().unwrap();
+        let pilots = copying(tmp.path());
+        pilots.set("ace", true).unwrap();
+        assert_eq!(state(&pilots), PilotState::Linked);
+        assert!(!link::is_reparse_or_symlink(&pilots.in_game.join("ace")));
+
+        fs::write(pilots.in_game.join(RECORD), "{\"name\":\"GAME\"}").unwrap();
+        fs::write(pilots.in_game.join("ace/portrait.png"), "face").unwrap();
+        assert_eq!(state(&pilots), PilotState::Linked);
+        pilots.set("ace", false).unwrap();
+
+        assert_eq!(state(&pilots), PilotState::Off);
+        assert!(!pilots.in_game.join("ace").exists());
+        assert_eq!(read(pilots.library.join(RECORD)), "{\"name\":\"GAME\"}");
+        assert_eq!(read(pilots.library.join("ace/portrait.png")), "face");
+    }
+
+    #[test]
+    fn a_change_in_the_library_reaches_a_copied_pilot() {
+        let tmp = tempfile::tempdir().unwrap();
+        let pilots = copying(tmp.path());
+        pilots.set("ace", true).unwrap();
+        fs::write(pilots.library.join("ace/ace.glb"), "newer model").unwrap();
+        pilots.set("ace", true).unwrap();
+        assert_eq!(read(pilots.in_game.join("ace/ace.glb")), "newer model");
+    }
+
+    #[test]
+    fn deleting_a_copied_pilot_removes_both_folders() {
+        let tmp = tempfile::tempdir().unwrap();
+        let pilots = copying(tmp.path());
+        pilots.set("ace", true).unwrap();
+        fs::write(pilots.in_game.join(RECORD), "{}").unwrap();
+        pilots.delete("ace").unwrap();
+        assert!(!pilots.in_game.join("ace").exists() && !pilots.library.join("ace").exists());
+        assert!(pilots.list().unwrap().is_empty());
+    }
+
+    #[test]
+    fn another_model_in_the_copy_is_not_taken_into_the_library() {
+        let tmp = tempfile::tempdir().unwrap();
+        let pilots = copying(tmp.path());
+        pilots.set("ace", true).unwrap();
+        let kept = read(pilots.library.join(RECORD));
+        fs::write(pilots.in_game.join("ace/ace.glb"), "someone else").unwrap();
+        fs::write(pilots.in_game.join(RECORD), "{}").unwrap();
+        assert!(pilots.set("ace", false).is_ok());
+        assert_eq!(read(pilots.library.join("ace/ace.glb")), "model");
+        assert_eq!(read(pilots.library.join(RECORD)), kept);
+        assert!(pilots.in_game.join("ace/ace.glb").exists());
     }
 }

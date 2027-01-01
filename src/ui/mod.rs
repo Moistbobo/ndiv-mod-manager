@@ -256,6 +256,7 @@ pub enum Action {
     /// The answers to the dialog that enables the Mod Editor.
     EnableModEditor,
     CancelModEditor,
+    CloseCompatNotice,
     /// Whether `ndivmm-cli` may be used here.
     SetAgentAccess(bool),
     /// Whether crash reports and usage statistics are shared.
@@ -282,6 +283,10 @@ pub fn draw(app: &mut App, root: &mut egui::Ui) -> Vec<Action> {
         settings(app, root, &mut actions);
     }
     // After the settings, so it opens over them.
+    let config = &app.session.config;
+    if app.compatibility_mode && config.compat_notice_for != config.game_dir {
+        compat_notice(root, &mut actions);
+    }
     if app.version_presses == UNLOCK_PRESSES {
         mod_editor_warning(root, &mut actions);
     }
@@ -713,6 +718,34 @@ fn unsaved_warning(
     }
 }
 
+/// Says once for each game folder that its drive has no links.
+fn compat_notice(root: &egui::Ui, actions: &mut Vec<Action>) {
+    let pal = Palette::of(root);
+    let frame = egui::Frame::new()
+        .fill(pal.panel)
+        .stroke(Stroke::new(1.0, pal.line))
+        .corner_radius(6)
+        .inner_margin(egui::Margin::same(18));
+    let response = egui::Modal::new(egui::Id::unique("compat_notice"))
+        .frame(frame)
+        .show(root.ctx(), |ui| {
+            ui.set_width(420.0);
+            ui.spacing_mut().item_spacing.y = 6.0;
+            ui.label(RichText::new(text::compat_mode()).size(17.0).strong());
+            ui.label(text::compat_mode_note());
+            ui.add_space(6.0);
+            ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                let close = egui::Button::new(text::close()).min_size(vec2(0.0, 28.0));
+                if ui.add(close).clicked() {
+                    actions.push(Action::CloseCompatNotice);
+                }
+            });
+        });
+    if response.should_close() {
+        actions.push(Action::CloseCompatNotice);
+    }
+}
+
 /// Asks before showing the Mod Editor; Escape or a click outside cancels.
 fn mod_editor_warning(root: &egui::Ui, actions: &mut Vec<Action>) {
     let pal = Palette::of(root);
@@ -890,6 +923,10 @@ fn settings(app: &App, root: &egui::Ui, actions: &mut Vec<Action>) {
                             ui.label(RichText::new(text::game_version_is(version)).color(pal.dim));
                         }
                     });
+                    if app.compatibility_mode {
+                        ui.label(RichText::new(text::compat_mode()).color(pal.warn).strong());
+                        ui.label(RichText::new(text::compat_mode_note()).color(pal.dim));
+                    }
                     ui.add_space(10.0);
 
                     caps_label(ui, text::mods_folder());

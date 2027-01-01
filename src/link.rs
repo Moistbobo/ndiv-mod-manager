@@ -80,6 +80,11 @@ pub fn holds_links(_: bool, _: &Path) -> bool {
     true
 }
 
+/// Whether `dir` is on a drive where mods and pilots are copied for want of links.
+pub fn lacks_links(dir: &Path) -> bool {
+    !holds_links(true, dir) || !holds_links(false, dir)
+}
+
 #[cfg(windows)]
 fn volume_flags(dir: &Path) -> std::io::Result<u32> {
     use std::os::windows::fs::OpenOptionsExt;

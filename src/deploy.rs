@@ -372,6 +372,17 @@ impl Deployment {
         Ok(journal)
     }
 
+    /// Records what is under `name` now as what was deployed there.
+    pub(crate) fn adopt(&self, name: &str) -> Result<()> {
+        let mut journal = self.load_journal()?;
+        let dst = link::child(&self.mods_dir, name)?;
+        if let Some(e) = journal.entries.get_mut(name) {
+            e.identity = Some(link::identity(e.kind, &dst)?);
+            self.save(&journal)?;
+        }
+        Ok(())
+    }
+
     fn save(&self, journal: &Journal) -> Result<()> {
         config::save(&self.journal_path, journal)
     }

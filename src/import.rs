@@ -531,11 +531,15 @@ fn check_space(
     for entry in entries {
         let root = to.root(entry.section);
         add(root, entry.size);
-        // Pilots are switched on by a junction, which takes no space.
-        let copied = matches!(entry.section, Section::Mods | Section::UserFiles);
-        if copied
-            && let Some(game) = &to.game_dir
-            && LinkKind::into_dir(false, existing(root), existing(game)) == LinkKind::Copy
+        if let Some(game) = &to.game_dir
+            && match entry.section {
+                Section::Mods | Section::UserFiles => {
+                    LinkKind::into_dir(false, existing(root), existing(game)) == LinkKind::Copy
+                }
+                // Pilots are switched on by a junction, which takes no space.
+                Section::Pilots => !link::holds_links(true, existing(game)),
+                _ => false,
+            }
         {
             add(game, entry.size);
         }
