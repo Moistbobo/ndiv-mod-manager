@@ -67,6 +67,13 @@ pub enum Command {
     },
     /// Put an item back to what it was before the manager's edits
     Restore { id: String, item: String },
+    /// Make an edited item's present values the ones that `restore` goes back to
+    OverwriteDefaults {
+        id: String,
+        item: String,
+        #[arg(long)]
+        yes: bool,
+    },
     /// Add an empty patch of a game file to a mod
     Patch {
         id: String,
@@ -131,6 +138,17 @@ fn read(m: &StoreMod, item: &ItemRef) -> Result<(Vec<u8>, Document), Failure> {
     let bytes = equipment::read(m, &item.rel)?;
     let doc = Document::parse(&bytes).map_err(|e| Failure::new(format!("{}: {e}", item.rel)))?;
     Ok((bytes, doc))
+}
+
+/// An edited item's file, and what it was before the manager's edits.
+fn edited(session: &Session, m: &StoreMod, item: &ItemRef) -> Result<(Vec<u8>, Vec<u8>), Failure> {
+    let current = equipment::read(m, &item.rel)?;
+    match session.backups().state(item, &current) {
+        Backup::Edited { original } => Ok((current, original)),
+        _ => Err(Failure::new(
+            "there is no earlier version: the manager has not edited this file, or the mod has been rebuilt since",
+        )),
+    }
 }
 
 fn show(session: &Session, m: &StoreMod, item: &ItemRef) -> Output {
@@ -381,15 +399,23 @@ pub fn run(session: &mut Session, command: Command, warnings: &mut Vec<String>) 
             let locked = prepare(session, warnings)?;
             let m = the_mod(&locked, &id, warnings)?;
             let item = the_item(&m, &item)?;
-            let current = equipment::read(&m, &item.rel)?;
-            let Backup::Edited { original } = locked.backups().state(&item, &current) else {
-                return Err(Failure::new(
-                    "there is no earlier version: the manager has not edited this file, or the mod has been rebuilt since",
-                ));
-            };
+            let (current, original) = edited(&locked, &m, &item)?;
             let sounds = Default::default();
             let file = Some((current.as_slice(), original.as_slice(), &sounds));
             locked.write_item(&m, &item, file, None)?;
+            show(&locked, &m, &item)
+        }
+        Command::OverwriteDefaults { id, item, yes } => {
+            let locked = prepare(session, warnings)?;
+            let m = the_mod(&locked, &id, warnings)?;
+            let item = the_item(&m, &item)?;
+            edited(&locked, &m, &item)?;
+            if !yes {
+                return Err(Failure::new(
+                    "this forgets what the item was before the manager's edits; pass --yes",
+                ));
+            }
+            locked.backups().make_default(&item)?;
             show(&locked, &m, &item)
         }
         Command::Patch { id, target } => {

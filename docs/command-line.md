@@ -51,6 +51,7 @@ command.
 | `pilots list`, `add`, `on`, `off`, `delete`, `background`, `style` | Custom pilots. `style` shows or sets how one flies and fights |
 | `files list`, `add`, `on`, `off`, `move`, `delete` | Translations and music, by the `id` in `files list` |
 | `items list`, `show`, `set`, `restore` | A mod's guns and shields, their values and balance scores. `items set --help` lists the keys |
+| `items overwrite-defaults <mod> <item> --yes` | Make an edited item's present values the ones that `items restore` goes back to |
 | `items patch`, `tree` | Add an empty patch of a game file, or a research tree, to a mod |
 | `conflicts` | What ticked mods both replace, and which one wins |
 | `check <mod>` | Missing needs, unreadable files, values outside the game's ranges, missing models and sounds, and research tree mistakes. Names what it cannot check |
@@ -76,5 +77,6 @@ ndivmm-cli items set other_mod rifle projectile.model=missile.glb --nose up
 ```
 
 `delete` removes files for good, so it needs `--yes`. Without it, it lists what it would delete.
+`items overwrite-defaults` also needs it, as the values from before your edits are then gone.
 As in the window, pilots, user files and mod files cannot be changed while the game is running.
 Switching scripts on or off is left to the window, and so is adding a mod with code.

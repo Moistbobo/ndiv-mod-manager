@@ -244,6 +244,32 @@ fn an_item_is_changed_within_the_games_ranges_and_restored() {
 }
 
 #[test]
+fn overwritten_defaults_are_what_restore_goes_back_to() {
+    let tmp = setup(&[("core", "[]")]);
+    let dir = tmp.path();
+    kit(dir);
+    write(
+        &dir.join(GUN),
+        b"{\"name\":\"Rifle\",\"stats\":{\"dmg\":2}}",
+    );
+    let overwrite = ["items", "overwrite-defaults", "core", "rifle", "--yes"];
+    let unedited = refused(dir, &overwrite);
+    assert!(unedited["error"].as_str().unwrap().contains("not edited"));
+
+    ok(dir, &["items", "set", "core", "rifle", "dmg=3"]);
+    let asked = refused(dir, &overwrite[..4]);
+    assert!(asked["error"].as_str().unwrap().contains("--yes"));
+    assert_eq!(ok(dir, &["items", "show", "core", "rifle"])["edited"], true);
+
+    let kept = std::fs::read(dir.join(GUN)).unwrap();
+    assert_eq!(ok(dir, &overwrite)["edited"], false);
+    assert_eq!(std::fs::read(dir.join(GUN)).unwrap(), kept);
+    ok(dir, &["items", "set", "core", "rifle", "dmg=5"]);
+    ok(dir, &["items", "restore", "core", "rifle"]);
+    assert_eq!(std::fs::read(dir.join(GUN)).unwrap(), kept);
+}
+
+#[test]
 fn check_names_what_is_wrong_in_a_mod() {
     let tmp = setup(&[("core", r#"["gone"]"#)]);
     let dir = tmp.path();
