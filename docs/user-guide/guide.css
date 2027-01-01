@@ -1,7 +1,7 @@
 :root{--bg:#f1ece0;--ink:#23211c;--dim:#655f53;--foe:#a32f22;--me:#1f5f8b;--hi:#e8a800;--shi:#2f5e38;--d:"Barlow Condensed",sans-serif;--b:"Barlow",sans-serif;color-scheme:light}
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#171814;--ink:#e9e4d6;--dim:#a39d8d;--foe:#ef7a63;--me:#73b7e6;--hi:#f2bd2c;--shi:#93cf9c;color-scheme:dark}}
 :root[data-theme="dark"]{--bg:#171814;--ink:#e9e4d6;--dim:#a39d8d;--foe:#ef7a63;--me:#73b7e6;--hi:#f2bd2c;--shi:#93cf9c;color-scheme:dark}
-*{box-sizing:border-box;min-width:0}html{scroll-behavior:smooth;scroll-padding-top:20px}
+*{box-sizing:border-box;min-width:0}html{scroll-behavior:smooth;scroll-padding-top:68px}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 var(--b);overflow-x:clip}
 main{max-width:1000px;margin:auto;padding:28px 18px 90px}a{color:var(--me)}
 h1,h2,h3{font-family:var(--d);text-wrap:balance;margin:0}h1{font-size:52px;line-height:1}h2{font-size:34px;margin:64px 0 14px;padding-top:14px;border-top:3px solid var(--shi)}h3{font-size:23px;margin:30px 0 4px}
@@ -34,7 +34,7 @@ table{border-collapse:collapse;width:100%;margin:12px 0}td,th{text-align:left;ve
 .p{width:106px;height:95px}.say:not(.right) .p{width:77px}.say>div{padding:9px 12px}.pin{width:17px;height:17px;font-size:12px}
 thead{display:none}tr{display:block;padding:9px 0;border-bottom:1px solid color-mix(in srgb,var(--dim) 35%,transparent)}td{display:block;width:auto;border:0;padding:2px 0}td:not(:first-child)::before{content:attr(data-l) ": ";color:var(--dim)}}
 @media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
-@media print{#jump{display:none}body{padding:0}}
+@media print{#jump,.picks{display:none}body{padding:0}}
 
 /* languages */
 :root:lang(zh-Hans){--d:"Barlow Condensed","Microsoft YaHei","PingFang SC","Noto Sans CJK SC",sans-serif;--b:Barlow,"Microsoft YaHei","PingFang SC","Noto Sans CJK SC",sans-serif}
@@ -47,7 +47,7 @@ h1:is(:lang(ru),:lang(uk),:lang(el)){line-height:1.15}
 :is(:lang(ja),:lang(zh)){line-break:strict}:lang(ko){word-break:keep-all}
 
 /* the two choices at the top */
-.picks{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px 14px;margin-bottom:10px;font:600 15px var(--b);color:var(--dim)}.picks select{font:600 15px var(--b);color:var(--ink);background:var(--bg);border:1px solid color-mix(in srgb,var(--dim) 55%,transparent);border-radius:8px;padding:6px 8px;cursor:pointer}
+.picks{position:sticky;top:0;z-index:6;display:flex;justify-content:center;align-items:center;gap:6px 18px;padding:9px;background:var(--bg);border-bottom:1px solid color-mix(in srgb,var(--dim) 45%,transparent);font:600 15px var(--b);color:var(--dim)}.picks select{font:600 15px var(--b);color:var(--ink);background:var(--bg);border:1px solid color-mix(in srgb,var(--dim) 55%,transparent);border-radius:8px;padding:6px 8px;cursor:pointer}
 
 /* the character themes, the same as on the mission guides site */
 :root:root[data-palette="melitta"]{--bg:#2a0f26;--ink:#ffeafa;--dim:#c99bbf;--foe:#ff8d78;--me:#9cc4ff;--bus:#ff3fbf;--ok:#8fe0b0;--mel:#ff7ad9;--shi:#9fe0c0;color-scheme:dark}
@@ -60,3 +60,5 @@ h1:is(:lang(ru),:lang(uk),:lang(el)){line-height:1.15}
 
 /* Shiori */
 .p.point{background-image:url(img/point.webp)}.p.point-serious{background-image:url(img/point-serious.webp)}.p.point-happy{background-image:url(img/point-happy.webp)}.p.point-flustered{background-image:url(img/point-flustered.webp)}.p.show{background-image:url(img/show.webp)}.p.show-serious{background-image:url(img/show-serious.webp)}.p.show-happy{background-image:url(img/show-happy.webp)}.p.show-flustered{background-image:url(img/show-flustered.webp)}
+@media (min-width:1001px){.picks{margin-right:-264px;padding-right:272px}}
+.picks label{display:flex;align-items:center;gap:6px;white-space:nowrap}.picks select{text-overflow:ellipsis}

@@ -155,8 +155,8 @@ def page(code):
 <meta name="viewport" content="width=device-width, initial-scale=1"><meta name="description" content="{plain("desc")}">{alternates}
 <script src="{root}start.js" data-codes="{" ".join(CODES)}"></script>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;600;700&display=swap">
-<link rel="stylesheet" href="{root}guide.css"></head><body><main>
-<div class="picks"><label>{t("theme")} <select id="palette">{themes}</select></label><select id="lang" aria-label="{plain("language")}">{langs}</select></div>
+<link rel="stylesheet" href="{root}guide.css"></head><body><div class="picks"><label>{t("theme")} <select id="palette">{themes}</select></label><select id="lang" aria-label="{plain("language")}">{langs}</select></div>
+<main>
 <header><div><h1>{t("title")}</h1>{p("lede")}{p("versions", "dim")}</div><img src="{root}img/hero.webp" width="500" height="625" alt="{plain("alt_hero")}"></header>
 {say("point", "s_hi1", "s_hi2")}
 {"".join(f'<section><h2 id="{i}">{t(k)}</h2>{b}</section>' for i, k, b in sections)}
