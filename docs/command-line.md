@@ -45,6 +45,7 @@ command.
 | `status` | Folders, game version, whether the game is running, what is ticked and linked, whether each of your own scripts in `override.cfg` is on, changed or missing, and the library's mods with code: whether each is on, changed or not accepted yet, the parts of the game it replaces, and where they clash |
 | `mods list`, `add`, `enable`, `disable`, `delete` | `enable` only ticks, and also ticks what a mod needs. `add` keeps another version beside the first and uses it, and takes a folder of mods; `delete` deletes every version, or one with `--version` |
 | `mods new`, `use`, `needs`, `replace` | Make an empty mod, put a version in use, set the mods a mod needs, and put a picture or sound in place of one of the game's |
+| `script-mods off`, `move`, `use`, `delete` | Mods with code, by the `id` that `status` lists: turn one off, move it `up` or `down` in the priority order, put an installed version in use, or delete it or one `--version`. `use` refuses a version that you have not accepted as it is |
 | `profiles list`, `select`, `create`, `rename`, `delete` | Profiles |
 | `sync`, `launch` | Link the ticked mods, and the mods with code that are on, into the game; `launch` then starts it |
 | `pilots list`, `add`, `on`, `off`, `delete`, `background`, `style` | Custom pilots. `style` shows or sets how one flies and fights |
@@ -77,4 +78,5 @@ ndivmm-cli items set other_mod rifle sound.fire=boom.ogg
 
 `delete` removes files for good, so it needs `--yes`. Without it, it lists what it would delete.
 As in the window, pilots, user files and mod files cannot be changed while the game is running.
-Switching scripts on or off is left to the window, and so is adding a mod with code.
+Adding, accepting and turning on a mod with code is left to the window, and so is switching your own
+scripts in `override.cfg` on or off.
