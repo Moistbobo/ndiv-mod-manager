@@ -49,10 +49,10 @@ command.
 | `sync`, `launch` | Link the ticked mods, and the mods with code that are on, into the game; `launch` then starts it |
 | `pilots list`, `add`, `on`, `off`, `delete`, `background`, `style` | Custom pilots. `style` shows or sets how one flies and fights |
 | `files list`, `add`, `on`, `off`, `move`, `delete` | Translations and music, by the `id` in `files list` |
-| `items list`, `show`, `set`, `restore` | A mod's guns and shields, their values and balance scores. `items set --help` lists the keys |
+| `items list`, `show`, `set`, `restore` | The files of a mod that the Mod Editor has a form for: guns, shields, racks, machines, custom TSFs, aim profiles, BETA classes, pilot classes, servo strain and research trees. `items set --help` lists the keys |
 | `items patch`, `tree` | Add an empty patch of a game file, or a research tree, to a mod |
 | `conflicts` | What ticked mods both replace, and which one wins |
-| `check <mod>` | Missing needs, unreadable files, values outside the game's ranges, missing models and sounds, and research tree mistakes. Names what it cannot check |
+| `check <mod>` | Missing needs, unreadable files, values outside what the editor allows, missing models and sounds, and research tree mistakes. Names what it cannot check |
 | `sheet pilot <name> --out a.jpg`, `sheet item <mod> <item> --out b.jpg` | A contact sheet |
 
 A change to a mod's stats and a look at the result:
@@ -64,6 +64,19 @@ ndivmm-cli check my_mod
 ndivmm-cli sheet item my_mod rifle --out rifle.jpg
 ndivmm-cli items restore my_mod rifle       # back to how it was
 ```
+
+The other kinds of file work the same way. `items list` names them, `items show` lists every key
+under `fields` with its range, and a name can be given as `KIND:NAME`:
+
+```powershell
+ndivmm-cli items set my_mod machine:f4 armour.torso=40 pauldron_mounts.left=true
+ndivmm-cli items set my_mod research:my_mod nodes.my_mod_node1.unlocks=gun:rifle
+```
+
+As in the window, guns and shields are edited as whole files only. Machines, aim profiles, BETA
+classes, pilot classes and servo strain can also be patches. A patch of a machine, the aim profiles
+or the BETA classes needs the modding kit's copy of the file. BETA classes, pilot classes and servo
+strain are edited as patches only.
 
 A new mod with a patch of a game gun, and a missile launcher in an existing one:
 

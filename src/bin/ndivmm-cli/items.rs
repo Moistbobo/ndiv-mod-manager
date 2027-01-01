@@ -26,7 +26,7 @@ pub enum Command {
     /// One item's file, the values the game will use, and the ranges the game allows
     Show {
         id: String,
-        /// The item's file name without .json, or gun:NAME or shield:NAME
+        /// The item's file name without .json (a custom TSF's folder), or KIND:NAME such as gun:rifle
         item: String,
     },
     /// Change values in an item's file, as KEY=VALUE. An empty VALUE leaves it to the game.
