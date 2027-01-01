@@ -8,6 +8,9 @@ The mod itself stays where it is.
 
 ## Get started
 
+New here? The [illustrated user guide](https://moistbobo.github.io/ndiv-mod-manager/) shows every part with
+pictures, in the same languages as the manager.
+
 1. Download the game from [itch.io](https://ndiv.itch.io/neverdieinvain). It's free, for Windows.
 2. Download `ndiv_mod_manager.exe` from the
    [Releases page](https://github.com/Moistbobo/ndiv-mod-manager/releases/latest).
@@ -80,6 +83,8 @@ reports send, if you agree to them.
 
 | Manager | Never Die in Vain |
 |---|---|
+| 0.6.2 | 0.8.1 and older. Draws the window with DirectX 12 where the PC supports it, to avoid a startup crash in a Vulkan graphics driver. |
+| 0.6.1 | 0.8.1 and older. Adds rotate and scale to **Adjust in 3D** and the four missing classes to the aim profile editor. Leaves maps made with **MAP IMPORT** out of the Multiplayer tab. |
 | 0.6.0 | 0.7.10 and older. Adds a Multiplayer tab that compares mod lists, keeping several versions of a mod, handling a big mod package as one, and more in the Mod Editor: racks, machines, custom TSFs, pilot classes, research trees, patches of game files, replaced textures and sounds, and custom projectile and rack models. Also sets a custom pilot's flying style and turns `override.cfg` scripts on and off. |
 | 0.5.0 | 0.7.10 and older. Adds conflict detection, required mods, music for the title screen, base or sorties, restoring pilots and user files when the game folder changes, estimated VRAM and draw calls on contact sheets, and nine more interface languages. The Mod Editor is now hidden until you enable it. |
 | 0.4.1 | 0.7.10 and older. Adds alternate fire editing with a 3D point tool and firing-direction arrow, contact sheets, a Korean interface, and a caution for mods that use `override.cfg`. |

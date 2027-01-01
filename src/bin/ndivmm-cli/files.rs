@@ -10,9 +10,10 @@ use crate::{Failure, Output, pilots, prepare};
 
 #[derive(Subcommand)]
 pub enum Command {
-    /// Every translation and song. `id` is what the other commands take
+    /// Every translation, song and decal. `id` is what the other commands take
     List,
-    /// Copy a .po translation or a song in, replacing one of that name. A new song is switched on
+    /// Copy a .po translation, a song or a .png or .jpg decal in, replacing one of that name. A new
+    /// song or decal is switched on
     Add { path: PathBuf },
     /// Put files into the game
     On {

@@ -3,7 +3,7 @@
 
 use serde_json::Value;
 
-use crate::equipment::{Document, insert_path, lookup, number, remove_path};
+use crate::equipment::{Document, Kind, insert_path, lookup, number, remove_path};
 use crate::limits::Limits;
 use crate::text;
 
@@ -191,6 +191,16 @@ pub const RACK_FIELDS: &[FieldSpec] = fields! {
 
 /// The word a file names each tab of the hangar's equipment picker by, in the tabs' order.
 pub const HANGAR_TABS: [&str; 5] = ["one_handed", "two_handed", "blade", "shield", "other"];
+
+/// The tab the game picks for a file that names none.
+pub fn default_picker(kind: Kind, two_hand: bool) -> &'static str {
+    match kind {
+        Kind::Gun if two_hand => "two_handed",
+        Kind::Gun => "one_handed",
+        Kind::Shield => "shield",
+        _ => "other",
+    }
+}
 
 /// What a gun's, shield's or rack's file says of its place in the hangar, in keys of its own.
 pub const HANGAR_FIELDS: &[FieldSpec] = fields! {

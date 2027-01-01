@@ -96,6 +96,10 @@ fn list(session: &Session) -> Output {
                 "state": state(p.state),
                 "path": p.path,
                 "model": p.model(),
+                "folder": session
+                    .pilot_folders
+                    .as_ref()
+                    .and_then(|f| f.of(&p.name.to_lowercase())),
             })
         })
         .collect();

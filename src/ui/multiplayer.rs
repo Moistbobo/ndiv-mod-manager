@@ -1,14 +1,13 @@
 //! The Multiplayer page: what other players must also have, and how a pasted list differs.
 
-use std::collections::{BTreeSet, HashMap};
+use std::collections::HashMap;
 use std::path::PathBuf;
 use std::sync::mpsc::{Receiver, TryRecvError, channel};
 
 use eframe::egui::{self, RichText, vec2};
-use ndiv_mod_manager::conflict::ConflictKind;
 use ndiv_mod_manager::game;
 use ndiv_mod_manager::multiplayer::{
-    self, Difference, Entry, Fingerprint, Installed, List, Prints, Row,
+    self, Difference, Fingerprint, List, Mod, Prints, Row, Setup, Snapshot,
 };
 use ndiv_mod_manager::options;
 use ndiv_mod_manager::reference::Reference;
@@ -112,133 +111,21 @@ impl Reading {
     }
 }
 
-struct Mod {
-    installed: Installed,
-    enabled: bool,
-    print: Fingerprint,
-}
-
-struct Snapshot {
-    /// Every installed mod, in the order the game loads them.
-    mods: Vec<Mod>,
-    /// Pairs of mods that change the same counting file, so their order matters.
-    clashing: BTreeSet<(String, String)>,
-    /// What is wrong whatever list is compared.
-    warnings: Vec<String>,
-    /// What is wrong with your own mods, shown only while no list is compared.
-    own_warnings: Vec<String>,
-}
-
-impl Snapshot {
-    /// The mods this player has to share with the others.
-    fn list(&self, game_version: &str) -> List {
-        List {
-            game_version: game_version.to_owned(),
-            mods: self.counting().map(|m| m.installed.entry.clone()).collect(),
-        }
-    }
-
-    fn counting(&self) -> impl Iterator<Item = &Mod> {
-        self.mods
-            .iter()
-            .filter(|m| m.installed.loads && m.print.counts())
-    }
-
-    fn name<'a>(&'a self, id: &'a str) -> &'a str {
-        self.mods
-            .iter()
-            .find(|m| m.installed.entry.id == id)
-            .map_or(id, |m| &m.installed.entry.name)
-    }
-}
-
-fn snapshot(
-    app: &App,
-    reference: &Reference,
-    ticked: &[String],
-    prints: &HashMap<PathBuf, Fingerprint>,
-) -> Snapshot {
-    let game_version = app.game_version.as_deref();
-    let mut warnings = Vec::new();
-    let mut own_warnings = Vec::new();
-    let mut ordered: Vec<&StoreMod> = app.mods.iter().collect();
-    ordered.sort_by_cached_key(|m| {
-        let at = app.load_order.iter().position(|id| *id == m.manifest.id);
-        (at.unwrap_or(usize::MAX), m.manifest.name.to_lowercase())
-    });
-    let mut mods = Vec::new();
-    for m in ordered {
-        let manifest = &m.manifest;
-        let enabled = app.session.enabled().contains(&manifest.id);
-        let Some(print) = prints.get(&m.path).cloned() else {
-            warnings.push(text::mp_unreadable(&manifest.name));
-            continue;
-        };
-        let right_game =
-            game_version.is_none_or(|v| multiplayer::made_for(&manifest.game_version, v));
-        if enabled && !right_game {
-            let made = manifest.game_version.trim();
-            warnings.push(text::mp_wrong_game(&manifest.name, made));
-        }
-        if let Some(needs) = app.unmet.get(&manifest.id) {
-            warnings.push(text::mp_missing_need(&manifest.name, &app.mod_names(needs)));
-        }
-        if app.duplicates.contains(&manifest.id) {
-            warnings.push(text::mp_duplicate(&manifest.id));
-        }
-        let loads = enabled && right_game && !app.unmet.contains_key(&manifest.id);
-        if loads && print.counts() && !ticked.contains(&manifest.id) {
-            own_warnings.push(text::mp_not_ticked(&manifest.name));
-        }
-        let entry = Entry {
-            id: manifest.id.clone(),
-            code: print.code.clone(),
-            version: manifest.version.clone(),
-            name: manifest.name.clone(),
-        };
-        mods.push(Mod {
-            installed: Installed { entry, loads },
-            enabled,
-            print,
-        });
-    }
-    for name in app
-        .session
-        .mods_added_by_hand(&app.deployed)
-        .into_iter()
-        .map(|m| m.name)
-    {
-        own_warnings.push(text::mp_added_by_hand(&name));
-    }
-    let counted = |id: &String, path: &str| {
-        // A conflict names a sound by the path it replaces, without a Godot export's `.import`.
-        let is_it = |file: &String| file.strip_suffix(".import").unwrap_or(file) == path;
-        mods.iter()
-            .any(|m| m.installed.entry.id == *id && m.print.files.iter().any(is_it))
-    };
-    let clashing = app
-        .conflicts
-        .iter()
-        .filter(|c| c.kind != ConflictKind::ImportCache)
-        .flat_map(|c| {
-            let patched = c.kind == ConflictKind::Patch && !reference.is_local_only(&c.path);
-            c.pairs
-                .iter()
-                .filter(move |(a, _)| patched || counted(a, &c.path))
-        })
-        .cloned()
-        .collect();
-    Snapshot {
-        mods,
-        clashing,
-        warnings,
-        own_warnings,
-    }
-}
-
 fn ready(app: &App, reference: &Reference, prints: &HashMap<PathBuf, Fingerprint>) -> Read {
     let ticked = game::mods_list_ticked(&game::settings_text());
-    Read::Ready(snapshot(app, reference, &ticked, prints))
+    let setup = Setup {
+        mods: &app.mods,
+        load_order: &app.load_order,
+        enabled: app.session.enabled(),
+        ticked: &ticked,
+        unmet: &app.unmet,
+        duplicates: &app.duplicates,
+        by_hand: &app.session.mods_added_by_hand(&app.deployed),
+        conflicts: &app.conflicts,
+        game_version: app.game_version.as_deref(),
+        reference,
+    };
+    Read::Ready(multiplayer::snapshot(&setup, prints))
 }
 
 /// Reads the changed mods on a thread of its own.
@@ -344,12 +231,9 @@ pub fn page(app: &mut App, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
                     ui.spacing_mut().item_spacing.y = 8.0;
                     let mine = snapshot.list(&game_version);
                     let theirs = comparing.then(|| List::parse(pasted)).flatten();
-                    let rows = theirs.as_ref().map(|theirs| {
-                        let installed: Vec<Installed> =
-                            snapshot.mods.iter().map(|m| m.installed.clone()).collect();
-                        multiplayer::compare(&installed, theirs)
-                    });
-                    heading(ui, mine.mods.len(), any_on, rows.as_deref());
+                    let compared = theirs.as_ref().map(|t| snapshot.compare(t, &game_version));
+                    let rows = compared.as_ref().map(|c| c.rows.as_slice());
+                    heading(ui, mine.mods.len(), any_on, rows);
                     buttons(ui, &mine, comparing, pasted, actions);
                     let pal = Palette::of(ui);
                     if *comparing {
@@ -363,24 +247,8 @@ pub fn page(app: &mut App, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
                             warning(ui, text::mp_not_a_list());
                         }
                     }
-                    if let Some(theirs) = &theirs {
-                        if theirs.game_version != game_version {
-                            warning(
-                                ui,
-                                &text::mp_other_game(&theirs.game_version, &game_version),
-                            );
-                        }
-                        let order = multiplayer::order_differs(
-                            &mine.mods,
-                            &theirs.mods,
-                            &snapshot.clashing,
-                        );
-                        for (above, below) in &order {
-                            warning(
-                                ui,
-                                &text::mp_order(snapshot.name(above), snapshot.name(below)),
-                            );
-                        }
+                    for line in compared.iter().flat_map(|c| &c.warnings) {
+                        warning(ui, line);
                     }
                     if running {
                         warning(ui, text::mp_running());
@@ -388,7 +256,7 @@ pub fn page(app: &mut App, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
                     for line in &snapshot.warnings {
                         warning(ui, line);
                     }
-                    match &rows {
+                    match rows {
                         Some(rows) => recommended(ui, snapshot, rows, actions),
                         None => {
                             for line in &snapshot.own_warnings {
@@ -574,34 +442,17 @@ fn differences(ui: &mut egui::Ui, snapshot: &Snapshot, rows: &[Row]) {
                 let theirs = row.theirs.as_deref().unwrap_or(text::mp_not_listed());
                 ui.label(RichText::new(theirs).color(pal.dim));
                 ui.label(RichText::new(badge).color(color).strong());
-                ui.label(to_do(snapshot, row));
+                ui.label(snapshot.to_do(row));
                 ui.end_row();
             }
         });
-}
-
-/// Empty when the mod already matches.
-fn to_do(snapshot: &Snapshot, row: &Row) -> String {
-    let off = snapshot
-        .mods
-        .iter()
-        .any(|m| m.installed.entry.id == row.id && !m.enabled);
-    match row.difference {
-        Difference::Same => String::new(),
-        Difference::OtherVersion if row.yours == row.theirs => text::mp_get_their_copy().into(),
-        Difference::OtherVersion => text::mp_get_version(row.theirs.as_deref().unwrap_or_default()),
-        Difference::Needed => text::mp_get_file().into(),
-        Difference::TurnOn if off => text::mp_tick_it().into(),
-        Difference::TurnOn => text::mp_see_warnings().into(),
-        Difference::OnlyYours => text::mp_send_or_untick().into(),
-    }
 }
 
 /// The recommended actions as text to paste into a chat or a note.
 fn actions_text(snapshot: &Snapshot, rows: &[Row]) -> String {
     let mut out = format!("{}\n", text::mp_actions());
     for row in rows.iter().filter(|r| r.difference != Difference::Same) {
-        out += &format!("- {}: {}\n", row.name, to_do(snapshot, row));
+        out += &format!("- {}: {}\n", row.name, snapshot.to_do(row));
     }
     out + text::mp_no_guarantee() + "\n"
 }
@@ -791,8 +642,7 @@ mod tests {
         }
         assert_eq!(*app.session.enabled(), ticks);
         let snapshot = snapshot_of(&app);
-        let installed: Vec<Installed> = snapshot.mods.iter().map(|m| m.installed.clone()).collect();
-        let copied = actions_text(snapshot, &multiplayer::compare(&installed, &theirs));
+        let copied = actions_text(snapshot, &snapshot.compare(&theirs, "0.7.12").rows);
         let want = [
             text::mp_actions().to_owned(),
             format!("- Shield rework: {}", text::mp_get_file()),
@@ -877,6 +727,30 @@ mod tests {
         assert!(first.contains(text::mp_reading()), "{first}");
         assert!(!first.contains(text::mp_copy()), "{first}");
         assert!(drawn(&mut app).contains(&text::mp_must_match(1)));
+    }
+
+    #[test]
+    fn a_mod_holding_only_an_imported_map_is_not_listed() {
+        let tmp = tempfile::tempdir().unwrap();
+        let mut app = app(tmp.path(), "0.8.1");
+        let island = tmp.path().join("store/island");
+        write(
+            &island.join("mod.json"),
+            r#"{"id":"island","name":"island","version":"1"}"#,
+        );
+        for file in [
+            "data/zones/map_island.json",
+            "data/missions/open_map_island.json",
+            "data/sorties/zones/map_island.json",
+        ] {
+            write(&island.join(file), "{}");
+        }
+        app.refresh();
+        app.set_mods(vec!["island".into()], true);
+        app.tab = Tab::Multiplayer;
+        let page = drawn(&mut app);
+        assert!(page.contains(&text::mp_must_match(1)), "{page}");
+        assert!(!page.contains("island"), "{page}");
     }
 
     #[test]

@@ -15,6 +15,7 @@ pub mod folders;
 pub mod game;
 pub mod gltf_pack;
 pub mod godot;
+pub mod gpu;
 pub mod guarded;
 pub mod import;
 pub mod item_name;

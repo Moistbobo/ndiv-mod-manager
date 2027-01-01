@@ -2,6 +2,7 @@
 //! which is always `<id>.zip` or `<id>`.
 
 use crate::text;
+use std::borrow::Cow;
 use std::cmp::Reverse;
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::fs;
@@ -308,6 +309,33 @@ pub fn installed<'a>(
     }
     let only = mods.iter().find(|m| m.manifest.id == id);
     only.map_or(&[], std::slice::from_ref)
+}
+
+/// The name of a mod in the mods folder or the game's, or the id of one in neither. A name that
+/// two mods have is followed by the id.
+pub fn mod_name<'a>(mods: &'a [StoreMod], by_hand: &'a [ModManifest], id: &'a str) -> Cow<'a, str> {
+    let known = mods.iter().map(|m| &m.manifest).chain(by_hand);
+    let Some(found) = known.clone().find(|m| m.id == id) else {
+        return id.into();
+    };
+    let mut known = known;
+    if known.any(|m| m.id != id && m.name == found.name) {
+        format!("{} ({id})", found.name).into()
+    } else {
+        found.name.as_str().into()
+    }
+}
+
+pub fn mod_names(
+    mods: &[StoreMod],
+    by_hand: &[ModManifest],
+    ids: impl IntoIterator<Item = impl AsRef<str>>,
+) -> String {
+    let names: Vec<String> = ids
+        .into_iter()
+        .map(|id| mod_name(mods, by_hand, id.as_ref()).into_owned())
+        .collect();
+    names.join(", ")
 }
 
 pub struct Store {

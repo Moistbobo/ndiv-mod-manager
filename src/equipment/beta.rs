@@ -158,6 +158,12 @@ pub fn beta_ranges(reference: &Reference) -> BetaRanges {
 }
 
 impl Document {
+    /// Whether a class has the setting at `path`: the page shows it only when the game's file
+    /// gives it a number.
+    pub fn beta_has(&self, path: &[&str]) -> bool {
+        self.game_value(path).is_some_and(|v| v.is_number())
+    }
+
     /// The number the game uses at `path`: the patch's, or the game's where the patch has none or
     /// something that is not a number, which the game leaves out.
     pub fn beta_value(&self, path: &[&str]) -> Option<f64> {

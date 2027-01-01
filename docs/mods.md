@@ -24,8 +24,8 @@ change the **Mods folder**. Otherwise mods are kept in `store\` beside the exe.
   patch files (game version 0.7.10) set the same key to different values. Click the yellow warning to
   see each mod's value, and which one is used or overwritten. Point at a mod marked **CONFLICT** to
   highlight the mods it conflicts with. The game sets the load order: when two mods
-  replace the same file, the one lower in the MODS list wins, and a mod you turn off and on again
-  moves to the bottom. The manager only reads that order from the game's settings. A mod never conflicts with one it needs, because the game
+  replace the same file, the one lower in the MODS list wins, and the list's UP and DN buttons
+  move a mod. The manager only reads that order from the game's settings. A mod never conflicts with one it needs, because the game
   always loads that one first. The files of a mod's own switches (game version 0.8.0) count only
   while the switch is on, as the game saved it, or by its `default` before you change it.
 - **Mods that need other mods.** From game version 0.7.10 a mod can list the mods it needs

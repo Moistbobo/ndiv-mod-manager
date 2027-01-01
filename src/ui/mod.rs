@@ -49,7 +49,7 @@ use ndiv_mod_manager::game::MusicPlace;
 use ndiv_mod_manager::manifest::ModManifest;
 use ndiv_mod_manager::pilots::PilotState;
 use ndiv_mod_manager::removal::Level;
-use ndiv_mod_manager::store::StoreMod;
+use ndiv_mod_manager::store::{StoreMod, mod_name, mod_names};
 use ndiv_mod_manager::text;
 
 use crate::{App, Breaks, FolderDialog, FolderKind, ProfileDialog, Tab, UNLOCK_PRESSES};
@@ -2229,33 +2229,6 @@ fn mod_list(app: &mut App, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
                 });
             }
         });
-}
-
-/// The name of a mod in the mods folder or the game's, or the id of one in neither. A name that
-/// two mods have is followed by the id. Takes the two lists, for where `App` is partly borrowed.
-fn mod_name<'a>(mods: &'a [StoreMod], by_hand: &'a [ModManifest], id: &'a str) -> Cow<'a, str> {
-    let known = mods.iter().map(|m| &m.manifest).chain(by_hand);
-    let Some(found) = known.clone().find(|m| m.id == id) else {
-        return id.into();
-    };
-    let mut known = known;
-    if known.any(|m| m.id != id && m.name == found.name) {
-        format!("{} ({id})", found.name).into()
-    } else {
-        found.name.as_str().into()
-    }
-}
-
-fn mod_names(
-    mods: &[StoreMod],
-    by_hand: &[ModManifest],
-    ids: impl IntoIterator<Item = impl AsRef<str>>,
-) -> String {
-    let names: Vec<String> = ids
-        .into_iter()
-        .map(|id| mod_name(mods, by_hand, id.as_ref()).into_owned())
-        .collect();
-    names.join(", ")
 }
 
 /// A mod's name in a side pane row, cut short of the row's right end.

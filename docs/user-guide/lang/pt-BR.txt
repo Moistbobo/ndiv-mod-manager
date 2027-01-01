@@ -1,0 +1,242 @@
+title: Guia do usuário do NDIV Mod Manager
+desc: Como usar o NDIV Mod Manager, o gerenciador de mods de Never Die in Vain. A 1º Ten. Shiori Nakazawa mostra cada parte, com imagens.
+lede: Solte um mod na janela, marque-o e clique em {launch}. Todo o resto está aqui para quando você precisar.
+version: Versão
+latest: mais recente
+rank: 1º Ten. Nakazawa
+alt_hero: A Tenente Shiori Nakazawa em uniforme de gala, segurando um apontador
+theme: Tema
+language: Idioma
+sections: Seções
+theme_default: Padrão
+theme_melitta: Melitta Magenta
+theme_shiori: Shiori Sálvia
+theme_runnen: Runnen Verde Ranger
+theme_brick: Brick Cáqui
+theme_tyler: Tyler Tangerina
+theme_triple_t: Triple T Madeira
+s_hi1: H-hum. Bom dia. Sou a Tenente Shiori Nakazawa, e vou mostrar o gerenciador de mods a vocês.
+s_hi2: Eu sei que não é uma missão. Mas tem gente que perde a noite inteira por causa de uma caixa marcada errado, então preparei tudo como se fosse. Trouxe até o apontador.
+h_quick: Início rápido
+q1: Baixe o jogo no <a {itch}>itch.io</a>. É grátis, para Windows.
+q2: Baixe o <code>ndiv_mod_manager.exe</code> na <a {releases}>página de versões</a>.
+q3: Coloque o exe em uma pasta só dele. Se essa pasta estiver dentro da pasta do jogo, o gerenciador encontra o jogo sozinho.
+q4: Abra o gerenciador. Se aparecer {game_folder_not_found}, clique em {choose} e selecione a pasta que contém o <code>NDIV.exe</code>.
+q5: Solte na janela o <code>.zip</code> ou a pasta de um mod.
+q6: Marque o mod e clique em {launch}.
+c_nogame: Ainda sem o jogo: o aviso e o botão ficam no canto superior esquerdo.
+p_first: <b>Na primeira vez que usar um mod</b>, marque-o também no menu MODS do próprio jogo e reinicie o jogo. Depois disso, basta marcá-lo no gerenciador.
+s_first1: Por favor, leiam essa última parte de novo. Mod novo: marcar no jogo também, reiniciar uma vez.
+s_first2: Quando alguém me diz “não funciona”, é ali que eu olho primeiro. Não estou chateada. Eu só... vou contando.
+h_warn: O Windows avisa sobre o exe
+p_warn: O exe não tem assinatura digital, então o SmartScreen pode dizer que o fornecedor é desconhecido. Cada versão é compilada pelo GitHub Actions, e suas notas trazem um SHA-256 e, quando a verificação deu certo, um relatório do VirusTotal. Um resultado limpo significa que nenhum antivírus acusou o arquivo. Não é uma garantia. Para conferir sua cópia, compare isto com o SHA-256 das notas:
+h_crash: Ele pede para enviar relatórios de falhas
+p_crash: Nada é enviado antes de você clicar em {telemetry_share}, e nada depois de {telemetry_decline}. Os nomes dos seus mods, pilotos, perfis e arquivos, os caminhos das pastas e o que você digita nunca são enviados. Você pode mudar a resposta nas configurações.
+c_crash: A pergunta na primeira abertura. As duas respostas são aceitáveis.
+h_window: A janela
+c_window: A aba de mods, com o editor de mods ativado.
+w1: <b>Abas.</b> {tab_mods}, {tab_pilots}, {tab_user_files} e {tab_multiplayer}. {tab_editor} aparece depois que você o ativa.
+w2: <b>Engrenagem e {refresh}.</b> As configurações, e ler suas pastas de novo. {refresh} não muda nada no jogo.
+w3: {launch}. Coloca os mods marcados no jogo e o abre.
+w4: {profile}. Um conjunto de marcações com nome.
+w5: {show_all}, {show_enabled}, {show_disabled}. Quais linhas aparecem. O filtro fica logo acima.
+w6: <b>Pastas.</b> O triângulo recolhe a pasta. A caixa dela liga ou desliga tudo o que está dentro.
+w7: <b>Seus mods.</b> Marcado significa ligado.
+w8: {script_mods}. Os que executam scripts. Eles têm regras próprias.
+w9: <b>No jogo.</b> O que está agora na pasta mods do jogo, e o que entra na próxima abertura.
+w10: {conflicts_header}. Onde dois mods marcados mudam a mesma coisa.
+w11: <b>Status.</b> Quantos mods estão no jogo, e se ele está aberto.
+s_win1: Esta é a posição completa. Hum... não precisam decorar.
+s_win2: Se forem lembrar de só duas coisas, lembrem da caixa de marcar e do botão verde.
+p_win: O gerenciador vincula um mod ao jogo e depois retira o vínculo. O mod em si fica onde está, e os arquivos do próprio jogo não são alterados.
+h_mods: Mods
+h_add: Adicionar, marcar, iniciar
+p_add1: Solte um <code>.zip</code> ou a pasta de um mod na janela, marque-o e clique em {launch}. Para tirar um mod, desmarque-o e inicie de novo. Os mods ficam em <code>store\</code>, ao lado do exe, a menos que você escolha outra {mods_folder} nas configurações.
+p_add2: Você também pode soltar um pacote inteiro já extraído, ou um zip que só tenha mods. O gerenciador lista os mods que encontrou e pergunta antes de adicioná-los.
+h_several: Selecionar vários
+p_several: Shift+clique pega um intervalo e Ctrl+clique adiciona ou remove um. {enable} e {disable} agem sobre a seleção. Clique com o botão direito em uma linha para editar, abrir o local, mover para uma pasta ou excluir.
+h_needs: Mods que precisam de outros mods
+p_needs: Marcar um mod também marca os mods de que ele precisa, e desmarcá-lo também desmarca os que precisam dele. {badge_needs} indica um que o jogo vai ignorar. Passe o mouse por cima para ver o motivo. Funciona a partir da versão 0.7.10 do jogo.
+c_needs: Bravo Addon foi marcado. Alpha Base veio junto, e uma mensagem avisa.
+s_needs1: Alguns mods não podem sair sozinhos. O gerenciador manda o outro junto.
+s_needs2: Acho uma boa regra. Ninguém deveria sair sozinho.
+h_conf: Conflitos
+p_conf1: A barra amarela aparece quando dois mods marcados substituem o mesmo arquivo, ou definem o mesmo valor de formas diferentes. Clique em {conflicts_details} para ver o valor de cada mod e qual é usado.
+c_conf: Dois mods mudam o dano do mesmo fuzil.
+p_conf2: Um conflito não impede o jogo de abrir. <b>Quem decide a ordem é o jogo:</b> vence o mod que estiver mais abaixo na lista MODS. Para um mod vencer, desça-o nessa lista com <b>DN</b> e reinicie o jogo. Para resolver de vez, desmarque um deles.
+s_conf1: Dois querem a mesma coisa, e só um pode ter. Vence o último que ficar de pé.
+s_conf2: ...Não vejo o que há de confuso nisso.
+h_ver: Várias versões de um mod
+p_ver1: Solte outra versão na janela e as duas são mantidas. Clique no número da coluna {col_version} para escolher qual será usada na próxima abertura, ou em <b>✕</b> para excluir só aquela. Todos os perfis usam a mesma versão.
+c_ver: Três versões de uma arma. A marca mostra a que está em uso.
+p_ver2: Excluir um mod pela linha dele exclui todas as versões.
+h_fold: Pastas e coleções
+p_fold1: {new_folder} cria uma pasta vazia. Arraste mods para ela, ou clique com o botão direito e use {move_to_folder}. {auto_categorize} separa os mods soltos em armas, escudos, máquinas e assim por diante, e pergunta antes. Pastas servem só para organizar: não mudam a ordem de carregamento, e excluir uma mantém os mods dela.
+p_fold2: Um pacote grande aparece como uma linha, com os membros recolhidos embaixo. Isso é uma coleção. A caixa dela liga ou desliga todos, e mostra um traço quando só alguns estão ligados.
+s_fold1: Eu etiquetei todas as minhas. Armas, escudos, máquinas... e uma que é particular.
+s_fold2: É uma pasta perfeitamente normal.
+h_prof: Perfis
+p_prof1: Um perfil é um conjunto de mods marcados, com nome. Tenha um para jogar sozinho e um para o seu grupo. Escolha-o na caixa {profile} e clique em {launch}.
+th_button: Botão
+th_does: O que faz
+pr1: Copia as marcações atuais para um perfil novo.
+pr2: Muda o nome do atual.
+pr3: Exclui o atual. Seus mods ficam.
+p_prof2: Os mods com código também são lembrados por perfil. Pilotos, arquivos do usuário e ordem de carregamento, não.
+s_prof1: Criem um perfil novo antes de testar algo estranho. Assim dá para voltar ao que funcionava.
+s_prof2: O Major não usa perfis. Diz que se lembra. Então fiz um para ele, e não comentei nada.
+h_code: Mods com código
+p_code1: Alguns mods executam scripts, que o jogo carrega por um arquivo chamado <code>override.cfg</code>. Eles aparecem no painel lateral, não na lista principal.
+p_code2: <b>Esses mods executam código no seu PC com o acesso da sua conta do Windows.</b> O gerenciador não consegue saber se um deles é seguro. Só adicione mods de pessoas em quem você confia.
+s_code1: Aqui eu vou ser rigorosa. Desculpem.
+s_code2: Um mod comum muda um número. Um destes pode ler seus arquivos, alterá-los e usar a rede. Se não souberem quem fez, não liguem.
+k1: Solte o zip ou a pasta inteira na janela.
+k2: Leia a caixa de diálogo. Ela lista o que o mod executa e adiciona, o que os arquivos acessam e com quais mods ele pode colidir.
+k3: Marque {i_understand} e clique em {code_add}. O mod chega desligado.
+k4: Ligue-o em {script_mods}. Passa a valer na próxima abertura.
+c_code: Você é perguntado de novo antes de ligar um script que instalou à mão.
+p_code3: A lista da caixa é um alerta, não um antivírus. Um mod sem nada listado não está provado como seguro.
+h_badges: O que as etiquetas significam
+th_badge: Etiqueta
+th_means: Significado
+th_do: O que fazer
+b1a: O código é diferente do que você aceitou.
+b1b: Clique e leia a lista de novo. Se você não atualizou o mod, descubra o motivo.
+b2a: Dois mods ligados trazem arquivos ou configurações diferentes com o mesmo nome.
+b2b: Clique para ver a lista. Vence o que estiver mais abaixo no painel. Arraste uma linha para movê-la.
+b3a: O jogo 0.8.0 já inclui este (o mod do Xinba).
+b3b: Desligue a cópia antiga. Um aviso diz qual é.
+b4a: Ele assume o lugar de uma parte do próprio jogo.
+b4b: Se o jogo se comportar mal, suspeite dele primeiro.
+b5a: Um script que você instalou à mão está desligado.
+b5b: Marque para trazê-lo de volta.
+s_chg: Se virem {badge_changed} e não tiverem mudado nada... p-por favor, não fechem sem ler!
+h_pil: Pilotos personalizados
+i1: Feche o jogo.
+i2: Solte um modelo <code>.glb</code> na janela e marque-o. Ele entra no jogo na hora.
+i3: No jogo, abra <b>MODS &gt; CUSTOM PILOTS</b> e escolha qual personagem ele substitui.
+c_pil: Três pilotos ligados.
+p_pil: Clique em um piloto para abrir o painel lateral:
+th_part: Parte
+th_is: O que é
+pt1: Uma prévia em 3D. Arraste para girar, role para aproximar, arraste com o botão direito para mover e clique duas vezes para redefinir.
+pt2: O texto que o chat de IA do jogo lê sobre este piloto.
+pt3: Nome, altura, a que distância dos BETA luta e com que facilidade saca a espada. {advanced} tem os valores mais finos. Precisa do jogo 0.7.10.
+pt4: Grava o histórico e o estilo. O jogo precisa estar fechado.
+s_pil1: Vocês podem escrever aqui a história toda. Como a pessoa é, em quem confia...
+s_pil2: A minha tinha duas linhas. Perguntei se podia acrescentar um pouquinho. Ela está com, hum. Onze páginas agora.
+p_sheet: <b>Folha de contato:</b> clique com o botão direito em um piloto e escolha {generate_contact_sheet} para ter uma imagem do modelo em nove ângulos, com triângulos, chamadas de desenho e VRAM estimada. Nada é gravado até você clicar em {sheet_save_jpg}
+p_newmodel: <b>Modelo novo para o mesmo piloto:</b> coloque o novo <code>name.glb</code> ao lado da pasta <code>name\</code> do piloto, depois desmarque e marque de novo.
+h_files: Arquivos do usuário
+p_files1: Traduções, músicas e decalques ficam aqui. Solte o arquivo na janela e o gerenciador separa. Esta aba precisa do jogo 0.7.6 ou mais recente.
+c_files: Traduções ou decalques à esquerda, músicas à direita.
+th_drop: Você solta
+th_becomes: Vira
+th_then: Depois, no jogo
+f1: Uma tradução. Marque-a.
+f2: Uma música, ligada na hora. Até 100 MB, e um <code>.ogg</code> precisa ser Vorbis.
+f2g: Pressione <kbd>,</kbd> até aparecer MY MUSIC. <kbd>.</kbd> toca a próxima música.
+f3: Um decalque, ligado na hora.
+f3g: A aba DECALS do hangar
+p_files2: Clique com o botão direito em uma música e use {play_in} para limitá-la à tela de título, à base ou às missões (jogo 0.7.10 ou mais recente). Para atualizar um arquivo, solte outro com o mesmo nome. Para marcar, desmarcar ou excluir, feche o jogo antes.
+s_file1: Dá para escolher uma música para a base e outra para as missões.
+s_file2: Por favor, escolham algo calmo para a base. Tem gente tentando descansar. ...O Major cantarola quando acha que ninguém está ouvindo, então eu sei de qual ele gosta.
+h_multi: Multijogador
+p_multi1: Os jogadores só conseguem entrar no jogo uns dos outros se os mods mudarem os dados do jogo da mesma forma. Esta aba lista os seus que contam e compara com os de um amigo. Precisa do jogo 0.7.10 e do kit de modding.
+c_multi: Cinco mods que todo o grupo precisa ter em comum.
+m1: O host clica em {mp_copy} e envia o texto ao grupo.
+m2: Os outros clicam em {mp_compare} e colam.
+m3: Cada mod mostra {mp_same} ou {mp_mismatch}, com o que fazer. Corrija e depois inicie.
+p_multi2: A lista é só texto, então peguem os mods que faltam uns com os outros ou com os autores. O gerenciador não muda nenhuma marcação por você, e o jogo tem a palavra final na hora de entrar. Mods que você colocou à mão na pasta <code>mods</code> do jogo não são comparados. Texturas, roupas, árvores de pesquisa e sons substituídos não precisam coincidir.
+s_multi1: Comparem as listas antes da missão, não durante. Todos, por favor. Mesmo que tenham certeza.
+s_multi2: Já esperei em um ponto de encontro por alguém que não conseguiu entrar. Prefiro não fazer isso de novo.
+h_edit: Editor de mods
+p_edit: Esta aba muda os números de um mod: armas, escudos, suportes, máquinas, classes BETA e mais. Ela fica escondida até você pedir.
+e1: Abra as configurações com o botão de engrenagem.
+e2: Clique sete vezes no texto da versão, lá embaixo, e confirme.
+e3: Abra a aba {tab_editor} e escolha um item à esquerda.
+e4: Mude os valores e clique em {save} com o jogo fechado.
+s_edit: S-sete vezes! Achei que estava quebrado, então continuei clicando, e aí ele me fez uma pergunta!
+c_edit: A página de uma arma. Os quatro quadros do topo mudam enquanto você edita.
+p_bal: {balance_score} vai de 0.0 a 10.0. A arma ou o escudo do próprio jogo do mesmo tipo vale 5, e vermelho significa forte demais. É uma estimativa do gerenciador, não um número que o jogo usa.
+p_prev: {preview_model} mostra a arma em 3D.
+c_prev: Uma pontuação de 10.0, em vermelho.
+s_ten1: Dez. Está escrito dez. Quem aprovou isto?!
+s_ten2: ...Foi o Major? Então é uma arma muito boa.
+h_patch: Mudar uma arma do próprio jogo
+p_patch: Um patch guarda só os valores que você muda, então nada do jogo é sobrescrito. Precisa do kit de modding na pasta do jogo e do jogo 0.7.10.
+a1: Clique em {new_mod_more} embaixo da lista e digite um nome.
+a2: Clique em {add_more} nesse mod e escolha uma arma, um escudo ou uma máquina.
+a3: Mude os valores e clique em {save}.
+a4: Marque o seu mod na aba {tab_mods}.
+c_add: O menu que adiciona algo a um mod.
+h_undo: Desfazer
+th_use: Use
+th_to: Para
+u1: Desfazer ou refazer uma mudança ainda não salva.
+u2: Descartar tudo desde a última vez que salvou.
+u3: Voltar um valor ao do jogo.
+u4: Desfazer tudo desde a <i>primeira</i> vez que salvou. Não pode ser desfeito.
+u5: Tornar os seus valores o novo original. Também não pode ser desfeito.
+p_upd: Recompilar ou atualizar um mod substitui as suas edições. No multijogador, todos precisam dos mesmos arquivos. E, por favor, não peça suporte ao autor de um mod por uma versão que você alterou.
+p_ref: Árvores de pesquisa, TSFs personalizados, controles 3D, modelos próprios de projétil e a substituição de texturas ou sons estão na <a {editordoc}>referência do editor de mods</a> (em inglês).
+h_data: Configurações, backup e remoção
+p_data: O botão de engrenagem guarda o idioma, o tema, suas quatro pastas e seus dados. O gerenciador fala 14 idiomas e segue o Windows se você não escolher um.
+c_data: A linha dos seus dados, nas configurações.
+h_back: Fazer backup, ou mudar de PC
+p_back: {export_all} grava um zip com seus mods, pilotos, arquivos do usuário, perfis e configurações. {import_data} adiciona o que esse arquivo contém, e nunca exclui nem substitui o que você já tem. Os jogos salvos não estão nele, então copie-os você mesmo. Mods com código chegam desligados e perguntam de novo.
+s_back1: Por favor, façam um backup hoje. Não depois que algo der errado. Hoje.
+s_back2: Eu tenho três. Um está no meu armário. Não estou preocupada, estou preparada. É diferente.
+h_del: Excluir um mod
+p_del: <b>Excluir é permanente.</b> Nada vai para a Lixeira. A caixa de diálogo lista todos os arquivos que vão sumir, então leia antes. Se você só quer tirar um mod do jogo, desmarque-o.
+s_del: Desmarcar é até logo. Excluir é adeus. Tenham certeza de qual dos dois querem dizer.
+h_rem: Remover o gerenciador
+p_rem: Feche o jogo e escolha {delete_all_button} nas configurações:
+th_level: Nível
+th_goes: O que sai
+th_stays: O que fica
+r1a: Todos os vínculos e cópias que o gerenciador fez no jogo.
+r1b: Sua biblioteca, perfis e configurações.
+r2a: Também as pastas, as configurações e o log do gerenciador. Antes, você digita <code>DELETE</code>.
+r2b: Os jogos salvos, os arquivos que você mesmo colocou no jogo, as pastas que você mesmo escolheu e o exe.
+h_trou: Quando algo dá errado
+s_trou: Primeiro, respirem. Depois procurem o problema na tabela. Quase sempre é um destes.
+th_see: O que você vê
+t1a: O mod está marcado, mas não aparece no jogo
+t1b: Marque-o também no menu MODS do jogo e reinicie o jogo. É preciso uma vez para cada mod novo.
+t2b: Clique em {choose} e selecione a pasta que contém o <code>NDIV.exe</code>.
+t3b: Feche o jogo. O que você marcou nesse meio-tempo espera por isso.
+t4a: Um piloto ou arquivo do usuário não pode ser marcado
+t4b: Feche o jogo antes.
+t5b: Passe o mouse por cima. Adicione ou marque o mod indicado.
+t6b: Clique na barra amarela. Veja <a {conf}>Conflitos</a>.
+t7a: Um arquivo não foi adicionado
+t7b: A mensagem vermelha diz o motivo. Um zip danificado precisa ser baixado de novo.
+t8a: O jogo se comporta mal depois de adicionar mods
+t8b: Crie um perfil sem nada marcado e inicie. Se funcionar, marque seus mods de novo, poucos por vez. Desligue primeiro os mods com código.
+t9a: Uma música não toca
+t9b: No jogo, pressione <kbd>,</kbd> até aparecer MY MUSIC. Arquivos <code>.mp3</code>, <code>.wav</code> e <code>.ogg</code> funcionam, mas alguns <code>.ogg</code> contêm som Opus, que o jogo não consegue tocar. Converta esses para MP3.
+t10a: Você não consegue entrar no jogo de um amigo
+t10b: Comparem as listas, como mostrado em <a {multi}>Multijogador</a>.
+t11a: O gerenciador trava com vídeo integrado
+t11b: Atualize para a 0.6.2 ou mais recente.
+p_log: Ainda com problema? O <code>ndiv_mod_manager.log</code>, ao lado do exe, diz o que o gerenciador fez. Relate no <a {issues}>GitHub</a>, e veja se não há nada particular no log antes de compartilhá-lo.
+h_keys: Teclas
+th_key: Tecla
+y1: Vai para o filtro.
+y2: Seleciona todas as linhas visíveis.
+y3: Exclui a seleção, depois de perguntar.
+y4k: <kbd>Shift</kbd> ou <kbd>Ctrl</kbd> e clique
+y4: Seleciona um intervalo, ou mais um.
+y5: Desfazer e refazer, só no editor de mods.
+s_end1: Isso encerra o briefing. Vocês foram bem. A maioria para de ler nas imagens.
+s_end2: Marcar, iniciar e... por favor, voltem.
+alt_bonus: Shiori de óculos, com um dedo levantado
+x1: Hum, na verdade! Os mods de vocês não estão na pasta <code>mods</code> do jogo. O gerenciador só coloca vínculos ou cópias lá.
+x2: Então dá para desmarcar tudo, e cada mod continua seguro na própria pasta. Eu acho isso... muito empolgante.
+x3: Estes óculos não são meus. O Major disse que eu parecia uma especialista. Decidi ficar com eles.
+g_mods: No jogo: <b>MODS</b>. Um mod marcado mostra [X]. Depois de marcar um, <b>APPLY: RESTART NOW</b> reinicia o jogo para você.
+g_pilots: No jogo: <b>MODS &gt; CUSTOM PILOTS</b>. Dois pilotos da história já foram substituídos.
+g_language: No jogo: <b>SETTINGS &gt; GAMEPLAY</b>. <b>LANGUAGE</b> é a primeira linha.
+g_music: No jogo: <b>MY MUSIC</b> e o nome da música.
+g_decals: No jogo: a aba <b>DECALS</b> do hangar. Suas imagens ficam em <b>YOUR IMAGES</b>.

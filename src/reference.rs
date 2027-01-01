@@ -13,6 +13,13 @@ use crate::bounded;
 
 pub const MAX_REFERENCE_BYTES: u64 = 16 * 1024 * 1024;
 const FORMAT: u64 = 1;
+/// The starts of the files that game 0.8.1's MAP IMPORT saves. The game leaves them out of its join
+/// check (`LOCAL_ONLY` in its `scripts/mods.gd`), and the kit does not mark them.
+const IMPORTED_MAP_FILES: [&str; 3] = [
+    "data/zones/map_",
+    "data/missions/open_map_",
+    "data/sorties/zones/map_",
+];
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct Reference {
@@ -116,18 +123,23 @@ impl Reference {
         })
     }
 
-    /// Whether the kit leaves the game file `path` out of the multiplayer join key.
+    /// Whether the game file `path` is left out of the multiplayer join key, by the kit or as part
+    /// of an imported map.
     pub fn is_local_only(&self, path: &str) -> bool {
-        self.local_only.iter().any(|pattern| {
-            let (mut parts, mut wanted) = (path.split('/'), pattern.split('/'));
-            loop {
-                match (parts.next(), wanted.next()) {
-                    (None, None) => break true,
-                    (Some(part), Some(wanted)) if part_matches(part, wanted) => {}
-                    _ => break false,
+        let imported_map = IMPORTED_MAP_FILES
+            .iter()
+            .any(|start| path.starts_with(start));
+        imported_map
+            || self.local_only.iter().any(|pattern| {
+                let (mut parts, mut wanted) = (path.split('/'), pattern.split('/'));
+                loop {
+                    match (parts.next(), wanted.next()) {
+                        (None, None) => break true,
+                        (Some(part), Some(wanted)) if part_matches(part, wanted) => {}
+                        _ => break false,
+                    }
                 }
-            }
-        })
+            })
     }
 
     pub fn key(&self, file: &str, key: &str) -> Option<&KeyRef> {

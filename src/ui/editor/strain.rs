@@ -3,7 +3,7 @@
 
 use eframe::egui::{self, RichText, vec2};
 use ndiv_mod_manager::equipment::{
-    BarSpec, Document, KitMove, KitNumber, STRAIN_BAR, STRAIN_JOINTS, StrainKit, strain_number,
+    BarSpec, Document, KitMove, KitNumber, STRAIN_JOINTS, StrainKit, strain_number,
 };
 use ndiv_mod_manager::text;
 use serde_json::Value;
@@ -17,10 +17,8 @@ const END_W: f32 = 210.0;
 
 pub(super) fn cards(ui: &mut egui::Ui, doc: &mut Document, kit: &StrainKit) {
     card(ui, text::strain_bar_card(), |ui| {
-        for (spec, said) in STRAIN_BAR.iter().zip(kit.bar) {
-            if !spec.listed_only || said != KitNumber::default() {
-                ui.push_id(spec.key, |ui| bar_row(ui, doc, spec, said));
-            }
+        for (spec, said) in kit.bar_rows() {
+            ui.push_id(spec.key, |ui| bar_row(ui, doc, spec, said));
         }
     });
     card(ui, text::strain_moves_card(), |ui| {
@@ -241,7 +239,7 @@ mod tests {
     use super::*;
     use crate::{App, Tab};
     use ndiv_mod_manager::config::AppPaths;
-    use ndiv_mod_manager::equipment::{self, SERVO_STRAIN_FILE};
+    use ndiv_mod_manager::equipment::{self, SERVO_STRAIN_FILE, STRAIN_BAR};
     use ndiv_mod_manager::game;
     use serde_json::json;
     use std::path::PathBuf;
