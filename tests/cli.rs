@@ -5,6 +5,7 @@ mod common;
 use std::path::Path;
 
 use common::*;
+use ndiv_mod_manager::render;
 use serde_json::{Value, json};
 
 #[test]
@@ -334,6 +335,74 @@ fn a_contact_sheet_of_a_pilot_is_written_as_a_jpg() {
     assert!(std::fs::read(path).unwrap().starts_with(&[0xff, 0xd8]));
     let again = refused(dir, &["sheet", "pilot", "Aiko", "--out", &out]);
     assert!(again["error"].as_str().unwrap().contains("--force"));
+}
+
+#[test]
+fn a_contact_sheet_finds_every_item_that_has_a_model() {
+    let tmp = setup(&[("core", "[]")]);
+    let dir = tmp.path();
+    let glb = render::test_models::triangle_glb();
+    let core = dir.join("app/store/core");
+    for (rel, bytes) in [
+        ("assets/pod.glb", &glb[..]),
+        ("tsf/mine/mine.glb", &glb),
+        ("tsf/mine/tsf.json", b"{}"),
+        (
+            "data/equipment/racks/pod.json",
+            br#"{"name":"Pod","model":"res://assets/pod.glb"}"#,
+        ),
+        (
+            "data/equipment/racks/scene.json",
+            br#"{"model":"res://assets/pod.tscn"}"#,
+        ),
+        (
+            "patches/core/data/equipment/guns/type87.json",
+            br#"{"stats":{}}"#,
+        ),
+    ] {
+        write(&core.join(rel), bytes);
+    }
+    let kit = dir.join("mods/MODDING_KIT/game_files");
+    write(&kit.join("assets/type87.glb"), &glb);
+    write(
+        &kit.join("data/equipment/guns/type87.json"),
+        br#"{"name":"Type 87","model":"res://assets/type87.glb"}"#,
+    );
+    let sheet = |item: &str| {
+        let out = dir.join(format!("{}.jpg", item.replace(['/', ':'], "_")));
+        let out_arg = out.display().to_string();
+        let args = ["sheet", "item", "core", item, "--out", &out_arg];
+        (cli(dir, &args), out)
+    };
+
+    let ((found, unknown), _) = sheet("nope");
+    assert!(!found);
+    assert_eq!(
+        unknown["items"],
+        json!([
+            "patches/core/data/equipment/guns/type87.json",
+            "rack:pod",
+            "rack:scene",
+            "machine:mine"
+        ])
+    );
+    let ((drawn, no_model), _) = sheet("rack:scene");
+    assert!(!drawn);
+    assert!(no_model["error"].as_str().unwrap().contains(".glb"));
+
+    let has_gpu = render::headless_gpu().is_some();
+    for item in ["pod", "machine:mine", "type87"] {
+        let ((drawn, printed), out) = sheet(item);
+        if !has_gpu {
+            // The model was found, or it would say so instead.
+            let error = printed["error"].as_str().unwrap();
+            assert!(error.contains("no graphics adapter"), "{item}: {error}");
+            continue;
+        }
+        assert!(drawn, "{item}: {printed}");
+        let size = image::image_dimensions(out).unwrap();
+        assert_eq!(size, (render::SHEET_W, render::SHEET_H), "{item}");
+    }
 }
 
 #[test]

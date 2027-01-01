@@ -55,7 +55,7 @@ command.
 | `items patch`, `tree` | Add an empty patch of a game file, or a research tree, to a mod |
 | `conflicts` | What ticked mods both replace, and which one wins |
 | `check <mod>` | Missing needs, unreadable files, values outside the game's ranges, missing models and sounds, and research tree mistakes. Names what it cannot check |
-| `sheet pilot <name> --out a.jpg`, `sheet item <mod> <item> --out b.jpg` | A contact sheet |
+| `sheet pilot <name> --out a.jpg`, `sheet item <mod> <item> --out b.jpg` | A contact sheet of a pilot, or of a gun, shield, pauldron rack, custom machine or patched gun or shield |
 
 A change to a mod's stats and a look at the result:
 

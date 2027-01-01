@@ -92,6 +92,8 @@ fn kind(kind: Kind) -> &'static str {
     match kind {
         Kind::Gun => "gun",
         Kind::Shield => "shield",
+        Kind::Rack => "rack",
+        Kind::Machine => "machine",
         _ => "other",
     }
 }
@@ -113,12 +115,29 @@ pub fn the_mod(
 }
 
 pub fn the_item(m: &StoreMod, name: &str) -> Result<ItemRef, Failure> {
-    let items = guns_and_shields(m)?;
+    pick(&guns_and_shields(m)?, name)
+}
+
+/// As `the_item`, but of everything in the Mod Editor that may have a model.
+pub fn the_item_with_model(m: &StoreMod, name: &str) -> Result<ItemRef, Failure> {
+    let mut items = equipment::items(m)?;
+    items.retain(ItemRef::may_have_model);
+    pick(&items, name)
+}
+
+fn pick(items: &[ItemRef], name: &str) -> Result<ItemRef, Failure> {
+    // A mod can have a whole item and a patch of the same id, so a patch goes by its path.
+    let named = |i: &ItemRef| {
+        if i.is_patch() {
+            i.rel.clone()
+        } else {
+            format!("{}:{}", kind(i.kind), i.id())
+        }
+    };
     let matching: Vec<&ItemRef> = items
         .iter()
-        .filter(|i| i.id() == name || format!("{}:{}", kind(i.kind), i.id()) == name)
+        .filter(|i| i.id() == name || named(i) == name)
         .collect();
-    let named = |i: &ItemRef| format!("{}:{}", kind(i.kind), i.id());
     match matching.as_slice() {
         [one] => Ok((*one).clone()),
         [] => Err(Failure::with(
