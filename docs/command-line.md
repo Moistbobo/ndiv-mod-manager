@@ -45,6 +45,7 @@ command.
 | `status` | Folders, game version, whether the game is running, what is ticked and linked, the mods in the game's `mods` folder that the manager did not put there (`added_in_game`), whether each of your own scripts in `override.cfg` is on, changed or missing, and the library's mods with code: whether each is on, changed or not accepted yet, the parts of the game it replaces, and where they clash |
 | `mods list`, `add`, `enable`, `disable`, `delete` | `enable` only ticks, and also ticks what a mod needs. `add` keeps another version beside the first and uses it, and takes a folder of mods; `delete` deletes every version, or one with `--version` |
 | `mods new`, `use`, `needs`, `replace` | Make an empty mod, put a version in use, set the mods a mod needs, and put a picture or sound in place of one of the game's |
+| `mods replaceable [<mod>] [--filter <text>]` | The game's pictures and sounds that a mod can replace, and which of them this mod replaces. The list is long |
 | `profiles list`, `select`, `create`, `rename`, `delete` | Profiles |
 | `sync`, `launch` | Link the ticked mods, and the mods with code that are on, into the game; `launch` then starts it |
 | `pilots list`, `add`, `on`, `off`, `delete`, `background`, `style` | Custom pilots. `style` shows or sets how one flies and fights |

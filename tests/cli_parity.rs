@@ -378,6 +378,44 @@ fn a_picture_is_replaced_as_the_window_does_it() {
 }
 
 #[test]
+fn the_paths_a_mod_can_replace_are_listed_and_filtered() {
+    let tmp = setup(&[("core", "[]")]);
+    let dir = tmp.path();
+    let no_list = refused(dir, &["mods", "replaceable"]);
+    assert!(
+        no_list["error"]
+            .as_str()
+            .unwrap()
+            .contains("--mods-list-files")
+    );
+    write(
+        &dir.join("mods/game_files.txt"),
+        b"res://assets/sign.png\nres://assets/wall.png\nres://audio/Sign.wav\nres://data/sign.json\n",
+    );
+    for own in ["assets/wall.png", "audio/Sign.wav", "assets/own.png"] {
+        write(&dir.join(CORE).join(own), b"x");
+    }
+    let all = ok(dir, &["mods", "replaceable"]);
+    assert_eq!(
+        all,
+        json!({ "replaceable": ["assets/sign.png", "assets/wall.png", "audio/Sign.wav"] })
+    );
+    let of_core = ok(dir, &["mods", "replaceable", "core"]);
+    assert_eq!(of_core["replaceable"], all["replaceable"]);
+    assert_eq!(
+        of_core["replaced"],
+        json!(["assets/wall.png", "audio/Sign.wav"])
+    );
+    let signs = ok(dir, &["mods", "replaceable", "core", "--filter", "SIGN"]);
+    assert_eq!(
+        signs["replaceable"],
+        json!(["assets/sign.png", "audio/Sign.wav"])
+    );
+    assert_eq!(signs["replaced"], json!(["audio/Sign.wav"]));
+    refused(dir, &["mods", "replaceable", "nope"]);
+}
+
+#[test]
 fn a_folder_of_mods_adds_each_one_and_no_scripts() {
     let tmp = setup(&[("core", "[]")]);
     let dir = tmp.path();

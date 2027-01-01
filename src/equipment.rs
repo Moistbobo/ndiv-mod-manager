@@ -954,6 +954,14 @@ pub fn read_media(m: &StoreMod, rel: &str) -> Result<Vec<u8>> {
     })
 }
 
+/// The mod's files that replace one of `media`, the paths the game lets a mod replace.
+pub fn replaced_files(m: &StoreMod, media: &BTreeSet<String>) -> Result<Vec<String>> {
+    let mut found = m.list_files()?;
+    found.retain(|file| media.contains(file));
+    found.sort();
+    Ok(found)
+}
+
 /// Puts a plain file into the mod at the game path `rel` it replaces. The first file it
 /// overwrites there is kept in the backups.
 pub fn replace_file(m: &StoreMod, rel: &str, bytes: Vec<u8>, backups: &Backups) -> Result<()> {
