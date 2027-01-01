@@ -32,6 +32,7 @@ h_warn: Windows 对 exe 发出警告
 p_warn: exe 没有代码签名，所以 SmartScreen 可能提示发布者未知。每个版本都由 GitHub Actions 构建，发布说明中附有 SHA-256，扫描成功时还有 VirusTotal 报告。扫描干净只表示没有引擎报毒，并不是保证。要检查你的文件，请将以下结果与发布说明中的 SHA-256 对比：
 h_crash: 询问是否发送崩溃报告
 p_crash: 在你按下 {telemetry_share} 之前不会发送任何内容，按下 {telemetry_decline} 之后也不会。模组、驾驶员、配置档和文件的名称、文件夹路径以及你输入的内容绝不会发送。你可以随时在设置中更改。
+p_crash_data: 如需获取已发送数据的副本，或要求删除这些数据，请发邮件至 <a {mail}>moistbobosub@gmail.com</a>，并附上你的{telemetry_id}。发送开启时，它显示在设置的 {telemetry_setting} 下方。关闭发送之前请先按 {telemetry_id_copy}：关闭会删除此 ID，没有它就无法区分你的数据和别人的数据。详见<a {policy}>{telemetry_policy}</a>。
 c_crash: 首次启动时的询问。选哪个都可以。
 h_window: 窗口
 c_window: “模组”标签页，已启用模组编辑器。

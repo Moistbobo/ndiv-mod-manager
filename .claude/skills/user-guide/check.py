@@ -88,7 +88,7 @@ def dead_links(site):
             if link.startswith("#"):
                 good = link[1:] in ids
             else:
-                good = "://" in link or os.path.exists(os.path.join(os.path.dirname(file), link))
+                good = link.startswith("mailto:") or "://" in link or os.path.exists(os.path.join(os.path.dirname(file), link))
             if not good:
                 yield f"{os.path.relpath(file, site)}: {link} leads nowhere"
 

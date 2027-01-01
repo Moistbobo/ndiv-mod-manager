@@ -33,6 +33,7 @@ h_warn: Windows warnt vor der exe
 p_warn: Die exe ist nicht signiert, daher kann SmartScreen einen unbekannten Herausgeber melden. Jedes Release wird von GitHub Actions gebaut. In den Hinweisen dazu stehen ein SHA-256 und, wenn der Scan geklappt hat, ein VirusTotal-Bericht. Ein sauberer Scan heißt, dass kein Scanner angeschlagen hat. Eine Garantie ist das nicht. Um deine Kopie zu prüfen, vergleiche dies mit dem SHA-256 in den Hinweisen:
 h_crash: Er fragt nach Absturzberichten
 p_crash: Nichts wird gesendet, bevor du auf {telemetry_share} klickst, und nichts nach {telemetry_decline}. Die Namen deiner Mods, Piloten, Profile und Dateien, deine Ordnerpfade und alles, was du eintippst, werden nie gesendet. Du kannst deine Antwort in den Einstellungen ändern.
+p_crash_data: Um eine Kopie der gesendeten Daten zu bekommen oder sie löschen zu lassen, schreib an <a {mail}>moistbobosub@gmail.com</a> und gib deine {telemetry_id} an. Solange das Senden an ist, zeigen die Einstellungen sie unter {telemetry_setting}. Klicke auf {telemetry_id_copy}, bevor du das Senden ausschaltest: Dabei wird die ID gelöscht, und ohne sie lassen sich deine Daten nicht von denen anderer unterscheiden. Mehr dazu: <a {policy}>{telemetry_policy}</a>.
 c_crash: Die Frage beim ersten Start. Beide Antworten sind in Ordnung.
 h_window: Das Fenster
 c_window: Der Mods-Tab mit eingeschaltetem Mod-Editor.

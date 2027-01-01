@@ -32,6 +32,7 @@ h_warn: Windows が exe を警告する
 p_warn: exe はコード署名されていないため、SmartScreen が発行元不明と表示することがあります。各リリースは GitHub Actions でビルドされ、リリースノートに SHA-256 と、スキャンが成功した場合は VirusTotal のレポートが載ります。検出なしとは、どのエンジンも反応しなかったという意味で、保証ではありません。手元のファイルを確かめるには、次の結果をリリースノートの SHA-256 と比べてください。
 h_crash: クラッシュレポートの送信を聞かれる
 p_crash: {telemetry_share} を押すまで何も送信されません。{telemetry_decline} を押した後も同じです。MOD、パイロット、プロファイル、ファイルの名前、フォルダーのパス、入力した内容は決して送信されません。回答は設定で変更できます。
+p_crash_data: 送信されたデータのコピーの請求や削除の依頼は、{telemetry_id}を添えて <a {mail}>moistbobosub@gmail.com</a> にご連絡ください。送信がオンの間は、設定の {telemetry_setting} の下に表示されます。送信をオフにする前に {telemetry_id_copy} を押してください。オフにすると ID は削除され、ID がないとあなたのデータを他の人のものと区別できません。詳しくは <a {policy}>{telemetry_policy}</a> をご覧ください。
 c_crash: 初回起動時の質問。どちらを選んでも構いません。
 h_window: ウィンドウ
 c_window: MODタブ。MODエディターを有効にした状態です。

@@ -13,7 +13,8 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(os.path.dirname(HERE))
 GITHUB = "https://github.com/Moistbobo/ndiv-mod-manager"
 LINKS = {"itch": "https://ndiv.itch.io/neverdieinvain", "releases": GITHUB + "/releases/latest", "issues": GITHUB + "/issues",
-         "editordoc": GITHUB + "/blob/master/docs/mod-editor.md", "conf": "#conflicts", "multi": "#multi"}
+         "editordoc": GITHUB + "/blob/master/docs/mod-editor.md", "conf": "#conflicts", "multi": "#multi",
+         "mail": "mailto:moistbobosub@gmail.com", "policy": GITHUB + "/blob/master/docs/data-collection-policy.md"}
 # The names the manager's own language list shows.
 NAMES = {"en": "English", "zh-Hans": "简体中文", "zh-Hant": "繁體中文", "ja": "日本語", "ko": "한국어", "es": "Español", "ru": "Русский",
          "pt-BR": "Português (Brasil)", "el": "Ελληνικά", "de": "Deutsch", "fr": "Français", "fr-CA": "Français (Canada)",
@@ -113,7 +114,7 @@ def page(code):
          + shot("game-mods", (1420, 655), "g_mods")
          + say("point-serious", "s_first1", "s_first2")
          + h("h_warn") + p("p_warn") + "<pre><code>(Get-FileHash ndiv_mod_manager.exe).Hash</code></pre>"
-         + h("h_crash") + p("p_crash") + shot("crash-reports", (525, 270), "c_crash", "small")),
+         + h("h_crash") + p("p_crash") + shot("crash-reports", (525, 270), "c_crash", "small") + p("p_crash_data")),
         ("window", "h_window", shot("window", (1600, 1000), "c_window", pins=tour) + steps(*(f"w{n}" for n in range(1, 12)), cls="legend")
          + say("show", "s_win1", "s_win2") + p("p_win")),
         ("mods", "h_mods", h("h_add") + p("p_add1") + p("p_add2") + h("h_several") + p("p_several")
