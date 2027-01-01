@@ -636,13 +636,13 @@ fn busy_dialog(busy: &crate::busy::Busy, root: &egui::Ui) {
                 ui.spinner();
                 ui.label(match busy.kind {
                     crate::busy::Kind::Pilots { on: true, total } => {
-                        text::turning_pilots_on(busy.progress(), total)
+                        text::copying_pilots(busy.progress(), total)
                     }
                     crate::busy::Kind::Pilots { on: false, total } => {
-                        text::turning_pilots_off(busy.progress(), total)
+                        text::removing_pilots(busy.progress(), total)
                     }
                     crate::busy::Kind::Launch | crate::busy::Kind::Sync => {
-                        text::linking_mods().to_owned()
+                        text::copying_mods().to_owned()
                     }
                 });
             });

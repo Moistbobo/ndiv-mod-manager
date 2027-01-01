@@ -252,14 +252,14 @@ fn the_window_answers_and_says_what_it_is_doing_during_bulk_work() {
             gui.click(text::enable());
             // Frames keep coming while the work is held, and the count goes up.
             for _ in 0..2000 {
-                if gui.sees(&text::turning_pilots_on(200, 200)) {
+                if gui.sees(&text::copying_pilots(200, 200)) {
                     break;
                 }
                 std::thread::sleep(std::time::Duration::from_millis(100));
                 gui.settle();
             }
             assert!(
-                gui.sees(&text::turning_pilots_on(200, 200)),
+                gui.sees(&text::copying_pilots(200, 200)),
                 "{}",
                 gui.screen()
             );
@@ -278,7 +278,7 @@ fn the_window_answers_and_says_what_it_is_doing_during_bulk_work() {
             gui.click_last(text::enable());
             HOLD_BUSY.store(true, Ordering::Relaxed);
             gui.click(text::launch());
-            assert!(gui.sees(text::linking_mods()), "{}", gui.screen());
+            assert!(gui.sees(text::copying_mods()), "{}", gui.screen());
             gui.shot("busy_launch");
             HOLD_BUSY.store(false, Ordering::Relaxed);
             gui.click_starting("Mods");
