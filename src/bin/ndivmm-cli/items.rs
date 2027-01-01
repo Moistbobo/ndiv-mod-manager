@@ -32,7 +32,9 @@ pub enum Command {
     ///
     /// Keys: name, about; a gun's stats (see `show`), calibre, two_hand, modes (AUTO,SEMI,BURST),
     /// scope (2,4), point.two_palm, point.two_support, point.two_butt, point.muzzle2 (x,y,z),
-    /// sound.NAME; a shield's style (plates or edged), plates, block_lift.
+    /// sound.fire and sound.reload (a game sound's name, a .ogg, .wav or .mp3 file, or a res://
+    /// path to a sound the mod already has); a shield's style (plates or edged), plates,
+    /// block_lift.
     ///
     /// A gun's projectile: projectile.kind (round, explosive, beam, missile), then by kind
     /// projectile.speed, .gravity, .pierce, .radius, .damage, .falloff (0 to 1), .range, .width,
@@ -281,11 +283,6 @@ fn change(doc: &mut Document, change: &str, settings: &mut Settings) -> Result<(
                     Some(_) => return Err(Failure::new("a point is x,y,z")),
                 };
                 doc.set_point(point, at);
-            } else if let Some(sound) = key.strip_prefix("sound.") {
-                if !SOUND_KEYS.contains(&sound) && !force {
-                    return Err(Failure::new(format!("a sound is one of {SOUND_KEYS:?}")));
-                }
-                doc.set_sound(sound, value);
             } else if let Some(spec) = STATS.iter().find(|s| s.key == key).filter(|_| gun) {
                 let value = set.map(number).transpose()?;
                 if let (Some(value), Some(l)) = (value, limits) {
@@ -345,8 +342,10 @@ pub fn run(session: &mut Session, command: Command, warnings: &mut Vec<String>) 
             let (opened, mut doc) = read(&m, &item)?;
             let limits = limits(&locked);
             if limits.is_none() {
-                warnings
-                    .push("the modding kit could not be read, so ranges are not checked".into());
+                warnings.push(
+                    "the modding kit could not be read, so ranges and sound names are not checked"
+                        .into(),
+                );
             }
             if nose.is_some()
                 && !changes
@@ -360,6 +359,7 @@ pub fn run(session: &mut Session, command: Command, warnings: &mut Vec<String>) 
                 m: &m,
                 kind: item.kind,
                 limits: limits.as_ref(),
+                game_dir: locked.config.game_dir.as_deref(),
                 research: mods.iter().flat_map(equipment::research_unlocks).collect(),
                 nose: nose.map(Into::into),
                 force,

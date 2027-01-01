@@ -5,6 +5,8 @@ mod sheet;
 
 use eframe::wgpu;
 
+use crate::gpu;
+
 pub use sheet::{
     Fingerprint, GenerateError, Progress, SHEET_H, SHEET_VIEWS, SHEET_W, SheetKey, SheetOutput,
     SheetRequest, TILE, commas, generate,
@@ -12,7 +14,11 @@ pub use sheet::{
 
 /// A device with no window. `None` when the machine has no usable adapter.
 pub fn headless_gpu() -> Option<(wgpu::Device, wgpu::Queue)> {
-    let instance = wgpu::Instance::new(wgpu::InstanceDescriptor::new_without_display_handle());
+    let mut descriptor = wgpu::InstanceDescriptor::new_without_display_handle_from_env();
+    if let Some(backends) = gpu::preferred_backends() {
+        descriptor.backends = backends;
+    }
+    let instance = wgpu::Instance::new(descriptor);
     let adapter = pollster::block_on(instance.request_adapter(&wgpu::RequestAdapterOptions {
         power_preference: wgpu::PowerPreference::LowPower,
         ..Default::default()

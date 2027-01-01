@@ -382,6 +382,23 @@ fn a_contact_sheet_of_a_pilot_is_written_as_a_jpg() {
 }
 
 #[test]
+fn a_contact_sheet_is_drawn_only_with_the_graphics_api_asked_for() {
+    let tmp = setup(&[]);
+    let dir = tmp.path();
+    let glb = ndiv_mod_manager::render::test_models::triangle_glb();
+    write(&dir.join("app/custom_pilots/Aiko.glb"), &glb);
+    let out = dir.join("aiko.jpg").display().to_string();
+    // Metal is not there on Windows, so any sheet would be drawn with an API not asked for.
+    let output = command(dir, &["sheet", "pilot", "Aiko", "--out", &out])
+        .env("WGPU_BACKEND", "metal")
+        .output()
+        .unwrap();
+    assert!(!output.status.success());
+    let error = String::from_utf8_lossy(&output.stderr);
+    assert!(error.contains("no graphics adapter"), "{error}");
+}
+
+#[test]
 fn nothing_is_touched_until_the_player_allows_the_folder() {
     let tmp = unallowed(&[("core", "[]")]);
     let dir = tmp.path();
