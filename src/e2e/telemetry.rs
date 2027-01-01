@@ -243,3 +243,68 @@ fn the_question_fits_the_smallest_window_in_every_language() {
         },
     );
 }
+
+/// Starts with no game folder and agrees to share. Gives what is sent from then on.
+fn share_without_a_game(gui: &mut Gui) -> Arc<TestTransport> {
+    std::fs::rename(gui.dir.join("game"), gui.dir.join("elsewhere")).unwrap();
+    gui.restart();
+    let transport = connect(gui);
+    gui.click(text::telemetry_share());
+    transport
+}
+
+/// Brings the game back, where Refresh finds it.
+fn find_the_game(gui: &mut Gui) {
+    std::fs::rename(gui.dir.join("elsewhere"), gui.dir.join("game")).unwrap();
+    gui.click(text::refresh());
+}
+
+/// The `app.setup` counts in `sent`.
+fn setups(sent: &str) -> usize {
+    sent.matches("\"app.setup\"").count()
+}
+
+#[test]
+fn setup_waits_for_the_game_folder() {
+    journey(module_path!(), "setup_waits_for_the_game_folder", |gui| {
+        let transport = share_without_a_game(gui);
+        find_the_game(gui);
+        gui.click(text::refresh());
+        eframe::App::on_exit(&mut gui.app);
+        gui.app.telemetry.stop();
+        let sent = sent(&transport);
+        assert_eq!(setups(&sent), 1, "{sent}");
+        assert!(sent.contains("\"0.7.12\""), "{sent}");
+        assert!(!sent.contains("\"no_folder\""), "{sent}");
+    });
+}
+
+#[test]
+fn a_session_with_no_game_folder_is_counted_at_the_end() {
+    journey(
+        module_path!(),
+        "a_session_with_no_game_folder_is_counted_at_the_end",
+        |gui| {
+            let transport = share_without_a_game(gui);
+            eframe::App::on_exit(&mut gui.app);
+            gui.app.telemetry.stop();
+            let sent = sent(&transport);
+            assert_eq!(setups(&sent), 1, "{sent}");
+            assert!(sent.contains("\"no_folder\""), "{sent}");
+        },
+    );
+}
+
+#[test]
+fn a_game_without_a_version_is_unknown() {
+    journey(module_path!(), "a_game_without_a_version_is_unknown", |gui| {
+        write(&gui.dir.join("game/CHANGELOG.txt"), "no version here");
+        gui.restart();
+        let transport = connect(gui);
+        gui.click(text::telemetry_share());
+        gui.app.telemetry.stop();
+        let sent = sent(&transport);
+        assert_eq!(setups(&sent), 1, "{sent}");
+        assert!(sent.contains("\"unknown\""), "{sent}");
+    });
+}
