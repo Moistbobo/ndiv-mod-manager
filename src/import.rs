@@ -7,7 +7,7 @@
 
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::fs::{self, File, TryLockError};
-use std::io::{Read, Write};
+use std::io::{Read, Seek, Write};
 use std::path::{Path, PathBuf};
 
 use serde_json::Value;
@@ -223,7 +223,18 @@ pub fn inspect(path: &Path) -> Result<Archive> {
     })
 }
 
-fn header_value(zip: &mut zip::ZipArchive<File>, path: &Path, name: &str) -> Result<Value> {
+/// Whether a dropped zip is an export, or has a `manifest.json` too damaged to tell.
+pub(crate) fn may_be_export<R: Read + Seek>(zip: &mut zip::ZipArchive<R>, path: &Path) -> bool {
+    zip.index_for_name("manifest.json").is_some()
+        && header_value(zip, path, "manifest.json")
+            .map_or(true, |manifest| manifest["format"] == export::FORMAT)
+}
+
+fn header_value<R: Read + Seek>(
+    zip: &mut zip::ZipArchive<R>,
+    path: &Path,
+    name: &str,
+) -> Result<Value> {
     let mut entry = zip.by_name(name).map_err(|e| damaged(path, e))?;
     let bytes = archive::read_entry(&mut entry, config::MAX_CONFIG_BYTES)
         .map_err(|e| damaged(path, e.into_error(path, name)))?;
