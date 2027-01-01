@@ -51,6 +51,8 @@ command.
 | `files list`, `add`, `on`, `off`, `move`, `delete` | Translations and music, by the `id` in `files list` |
 | `items list`, `show`, `set`, `restore` | A mod's guns and shields, their values and balance scores. `items set --help` lists the keys |
 | `items patch`, `tree` | Add an empty patch of a game file, or a research tree, to a mod |
+| `export --out backup.zip` | Write what **Export all data…** writes, and list what it left out. `--force` writes over a file already there |
+| `import backup.zip` | List what an export holds. With `--yes`, add it as **Import data…** does, and list what was skipped. `--new-profile <name>` puts its ticked mods in a new profile |
 | `conflicts` | What ticked mods both replace, and which one wins |
 | `check <mod>` | Missing needs, unreadable files, values outside the game's ranges, missing models and sounds, and research tree mistakes. Names what it cannot check |
 | `sheet pilot <name> --out a.jpg`, `sheet item <mod> <item> --out b.jpg` | A contact sheet |
@@ -74,6 +76,19 @@ ndivmm-cli items set other_mod rifle projectile.kind=missile lock.max_locks=4 py
 ndivmm-cli items set other_mod rifle projectile.model=missile.glb --nose up
 ```
 
+A backup of everything, and back again:
+
+```powershell
+ndivmm-cli export --out backup.zip
+ndivmm-cli import backup.zip                                   # shows what it holds
+ndivmm-cli import backup.zip --yes
+ndivmm-cli import backup.zip --yes --new-profile "From backup"
+```
+
+[Back up your data](your-data.md#back-up-your-data) says what an export holds and what an import
+changes. A mod with code arrives off, and only the window can accept it.
+
 `delete` removes files for good, so it needs `--yes`. Without it, it lists what it would delete.
 As in the window, pilots, user files and mod files cannot be changed while the game is running.
-Switching scripts on or off is left to the window, and so is adding a mod with code.
+Switching scripts on or off is left to the window, and so is adding a mod with code from its own zip
+or folder.

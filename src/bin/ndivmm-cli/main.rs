@@ -14,6 +14,7 @@ use ndiv_mod_manager::text::{self, Lang};
 use ndiv_mod_manager::{game, logger, override_cfg};
 use serde_json::{Value, json};
 
+mod backup;
 mod check;
 mod files;
 mod items;
@@ -68,6 +69,23 @@ enum Command {
     /// Save a contact sheet of a pilot's or an item's model
     #[command(subcommand)]
     Sheet(sheet::Command),
+    /// Write everything the manager holds for the player to one zip, as Export all data does
+    Export {
+        #[arg(long)]
+        out: PathBuf,
+        /// Write over a file already there
+        #[arg(long)]
+        force: bool,
+    },
+    /// Add what an export holds, as Import data does. Without --yes, only lists it
+    Import {
+        path: PathBuf,
+        #[arg(long)]
+        yes: bool,
+        /// Put the export's ticked mods in a new profile of this name
+        #[arg(long)]
+        new_profile: Option<String>,
+    },
     /// Link the ticked mods into the game and unlink the rest
     Sync,
     /// Sync, then start the game
@@ -273,6 +291,12 @@ fn run(cli: Cli, warnings: &mut Vec<String>) -> Output {
         Command::Conflicts => items::conflicts(&session, warnings),
         Command::Check { id } => check::run(&session, &id, warnings),
         Command::Sheet(command) => sheet::run(&session, command, warnings),
+        Command::Export { out, force } => backup::export(&mut session, &out, force, warnings),
+        Command::Import {
+            path,
+            yes,
+            new_profile,
+        } => backup::import(&mut session, &path, yes, new_profile, warnings),
         Command::Sync => mods::sync(&mut session, warnings),
         Command::Launch => mods::launch(&mut session, warnings),
     }
