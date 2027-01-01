@@ -27,8 +27,8 @@ pub enum Command {
     /// The model of a gun, shield, pauldron rack or custom machine
     Item {
         id: String,
-        /// The item's file name without .json, or gun:, shield:, rack: or machine: and its name. A
-        /// custom machine goes by its folder, and a patch also by its path in the mod
+        /// The item's file name without .json, or gun:, shield:, rack: or tsf: and its name. A
+        /// custom TSF goes by its folder, and a patch also by its path in the mod
         item: String,
         #[arg(long)]
         out: PathBuf,

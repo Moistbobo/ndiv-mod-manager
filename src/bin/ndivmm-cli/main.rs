@@ -18,6 +18,7 @@ mod backup;
 mod check;
 mod files;
 mod folders;
+mod forms;
 mod items;
 mod mods;
 mod multiplayer;
@@ -68,7 +69,8 @@ enum Command {
     /// Sort the mod and pilot lists into folders, which change nothing about what loads
     #[command(subcommand)]
     Folders(folders::Command),
-    /// Look at and change the guns and shields in a mod, and its patches of the game's
+    /// Look at and change the files of a mod that the Mod Editor has a form for, and its patches
+    /// of the game's
     #[command(subcommand)]
     Items(items::Command),
     /// Where ticked mods replace the same file or set the same key, and which one wins

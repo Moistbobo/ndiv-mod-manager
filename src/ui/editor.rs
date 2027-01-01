@@ -26,7 +26,7 @@ use ndiv_mod_manager::body::{BodyFiles, F4_FILE};
 use ndiv_mod_manager::equipment::{
     self, BETA_FILE, Backup, Backups, BetaRanges, CALIBRE_CHARS, Document, FCS_FILE, Group,
     HOLD_POINTS, ItemRef, Kind, Lockable, Locks, MODES, PILOT_RANKS_FILE, POINT_DECIMALS,
-    PendingFiles, SERVO_STRAIN_FILE, STATS, STYLES, StatSpec, StrainKit, Tree,
+    PendingFiles, SERVO_STRAIN_FILE, STATS, STYLES, StatSpec, StrainKit, Tree, has_form,
 };
 use ndiv_mod_manager::game;
 use ndiv_mod_manager::item_name;
@@ -101,22 +101,6 @@ enum Gesture {
     Pointer,
     Text(egui::Id),
     Other,
-}
-
-/// Whether the item's page has a form. A patch has one only when it was read on the game's file,
-/// as without that the form would show defaults where the patched item has its own values. The
-/// pilot classes are the exception: their page shows no value it does not know.
-fn has_form(item: &ItemRef, doc: &Document) -> bool {
-    match item.kind {
-        Kind::Research | Kind::Gun | Kind::Shield | Kind::Rack | Kind::Machine | Kind::Fcs => {
-            item.is_patch() == doc.is_patch()
-        }
-        Kind::Pilots => item.is_patch() && doc.edits_classes(),
-        Kind::Strain => item.is_patch() && doc.edits_strain(),
-        // What a key left out of a whole file means is not documented.
-        Kind::Beta => item.is_patch() && doc.is_patch(),
-        Kind::Other => false,
-    }
 }
 
 /// How many edits one item's undo stack keeps.
@@ -748,15 +732,12 @@ impl EditorPane {
 
     /// Gives a custom TSF's draft the stat blocks it takes where it has none.
     fn inherit(&mut self, item: &ItemRef, m: &StoreMod) {
-        let Some(folder) = item.custom_tsf() else {
-            return;
-        };
         let Some(Ok(open)) = self.open.get_mut(item) else {
             return;
         };
-        let base = equipment::custom_base(&open.doc);
-        let blocks = equipment::inherited_stats(m, folder, base, &self.game_files);
-        let blocks = Rc::new(blocks);
+        let Some(blocks) = equipment::inherited_blocks(m, item, &open.doc, &self.game_files) else {
+            return;
+        };
         open.disk.inherit(Some(blocks.clone()));
         open.doc.inherit(Some(blocks));
     }

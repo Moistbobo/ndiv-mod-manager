@@ -3,9 +3,7 @@
 use std::ops::RangeInclusive;
 
 use eframe::egui::{self, RichText, vec2};
-use ndiv_mod_manager::equipment::{
-    Document, MOUNT_OFFSET_RANGE, MOUNT_ROT_RANGE, PAULDRON_MOUNTS, Side,
-};
+use ndiv_mod_manager::equipment::{Document, PAULDRON_MOUNTS, Side};
 use ndiv_mod_manager::limits::Limits;
 use ndiv_mod_manager::text;
 
@@ -14,15 +12,11 @@ use crate::ui::Action;
 use crate::ui::theme::Palette;
 
 pub(in crate::ui) fn offset_range(limits: Option<&Limits>) -> RangeInclusive<f64> {
-    limits
-        .and_then(|l| l.mount_offset.clone())
-        .unwrap_or(MOUNT_OFFSET_RANGE)
+    Limits::mount_offset_range(limits)
 }
 
 pub(in crate::ui) fn rot_range(limits: Option<&Limits>) -> RangeInclusive<f64> {
-    limits
-        .and_then(|l| l.mount_rot.clone())
-        .unwrap_or(MOUNT_ROT_RANGE)
+    Limits::mount_rot_range(limits)
 }
 
 /// `can_adjust` is `None` for a machine without a body model, and else whether the kit has it.

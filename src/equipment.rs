@@ -7,6 +7,7 @@ mod arms;
 mod beta;
 mod custom;
 mod fcs;
+mod form;
 mod machine;
 mod mounts;
 mod pilot_ranks;
@@ -30,15 +31,17 @@ pub use fcs::{
     AIMING, CHOOSING, CLASSES, ClassSpec, ClassValue, FCS_FILE, FcsSpec, IdProblem,
     PROFILE_ID_CHARS, STANDARD_PROFILE, fcs_profiles,
 };
+pub use form::{has_form, inherited_blocks, may_have_form};
 pub use machine::{ARMOUR, ARMOUR_PAIRS, DRAG, MOVEMENT, MachineSpec, SidePair, machine_specs};
 pub use mounts::{
     MOUNT_OFFSET_RANGE, MOUNT_ROT_RANGE, PAULDRON_MOUNTS, RackMount, Side, gives_rack_mounts,
 };
 pub use pilot_ranks::{PILOT_CLASSES, PILOT_RANKS_FILE, known_value};
 pub use research::{
-    DEFAULT_CAP, LockTarget, Lockable, Locks, Problem, RESEARCH_DESC_CHARS, RESEARCH_MAX,
-    RESEARCH_NAME_CHARS, Research, SHORT_NAME_CHARS, Tree, add_tree, id_list, lockables,
-    research_unlocks, trees,
+    DEFAULT_CAP, EARN_KILLS, EARN_OUTCOMES, GRADES, LockTarget, Lockable, Locks, MISSION_IDS,
+    PAY_DECIMALS, Problem, RESEARCH_DESC_CHARS, RESEARCH_MAX, RESEARCH_NAME_CHARS, Research,
+    SHORT_NAME_CHARS, Tree, add_tree, id_list, lockables, locked_by, research_number,
+    research_unlocks, set_lock, trees,
 };
 pub use strain::{
     BarSpec, KitMove, KitNumber, SERVO_STRAIN_FILE, STRAIN_BAR, STRAIN_JOINTS, StrainKit,

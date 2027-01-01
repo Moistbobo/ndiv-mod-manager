@@ -487,14 +487,14 @@ fn a_contact_sheet_finds_every_item_that_has_a_model() {
     assert!(!found);
     assert_eq!(
         unknown["items"],
-        json!(["gun:type87", "rack:pod", "rack:scene", "machine:mine"])
+        json!(["gun:type87", "rack:pod", "rack:scene", "tsf:mine"])
     );
     let ((drawn, no_model), _) = sheet("rack:scene");
     assert!(!drawn);
     assert!(no_model["error"].as_str().unwrap().contains(".glb"));
 
     let has_gpu = render::headless_gpu().is_some();
-    for item in ["pod", "machine:mine", "type87"] {
+    for item in ["pod", "tsf:mine", "type87"] {
         let ((drawn, printed), out) = sheet(item);
         if !has_gpu {
             // The model was found, or it would say so instead.

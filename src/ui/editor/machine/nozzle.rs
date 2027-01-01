@@ -24,10 +24,7 @@ pub(in crate::ui) fn nozzle_range(
     limits: Option<&Limits>,
     spec: &NozzleSpec,
 ) -> RangeInclusive<f64> {
-    limits
-        .and_then(|l| l.nozzle(spec.key))
-        .cloned()
-        .unwrap_or(spec.range.0..=spec.range.1)
+    Limits::nozzle_range(limits, spec)
 }
 
 pub(super) fn cards(
@@ -191,15 +188,7 @@ fn cockpit(ui: &mut egui::Ui, doc: &mut Document, limits: Option<&Limits>) {
             .on_hover_text(text::system_voice_help());
         let shown = voice_label(doc.cockpit_voice()).to_owned();
         ui.menu_button(shown, |ui| {
-            let voices = limits.map_or_else(
-                || {
-                    ndiv_mod_manager::equipment::COCKPIT_VOICES
-                        .map(str::to_owned)
-                        .to_vec()
-                },
-                |l| l.cockpit_voices.clone(),
-            );
-            for voice in voices {
+            for voice in Limits::cockpit_voices(limits) {
                 if ui.button(voice_label(&voice)).clicked() {
                     doc.set_cockpit_voice(&voice);
                     ui.close();

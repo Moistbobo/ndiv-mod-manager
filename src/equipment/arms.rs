@@ -22,7 +22,8 @@ pub enum Part {
 impl Part {
     pub const ALL: [Part; 2] = [Part::Torso, Part::Hips];
 
-    fn word(self) -> &'static str {
+    /// The word a file names the part by.
+    pub fn word(self) -> &'static str {
         match self {
             Part::Torso => "torso",
             Part::Hips => "hips",

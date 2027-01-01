@@ -53,7 +53,7 @@ command.
 | `folders sort` | Sort the mods that are in no folder, as auto categorize does in the window. Without `--yes`, it only lists what would move |
 | `pilots list`, `add`, `on`, `off`, `delete`, `background`, `style` | Custom pilots. `style` shows or sets how one flies and fights |
 | `files list`, `add`, `on`, `off`, `move`, `delete` | Translations and music, by the `id` in `files list` |
-| `items list`, `show`, `set`, `restore` | A mod's guns and shields, and its patches of the game's: their values and balance scores. `items set --help` lists the keys. `list` also names, in `not_editable`, the mod's files that these commands cannot edit |
+| `items list`, `show`, `set`, `restore` | The files of a mod that the Mod Editor has a form for: guns and shields with their patches of the game's, racks, machines and their patches, custom TSFs, aim profiles, BETA classes, pilot classes, servo strain and research trees. `items set --help` lists the keys. `list` also names, in `not_editable`, the mod's files that these commands cannot edit |
 | `items overwrite-defaults <mod> <item> --yes` | Make an edited item's present values the ones that `items restore` goes back to |
 | `items patch`, `tree`, `remove` | Add an empty patch of a game file, or a research tree, to a mod, or delete one from it |
 | `export --out backup.zip` | Write what **Export all data…** writes, and list what it left out. `--force` writes over a file already there |
@@ -61,7 +61,7 @@ command.
 | `conflicts` | What ticked mods both replace, and which one wins |
 | `multiplayer list` | The text that **Copy my list** copies, each mod in it with its code and files, and the tab's warnings |
 | `multiplayer compare --file theirs.txt` | Each mod in another player's list and yours, whether it matches, and what to do about it. Changes nothing |
-| `check <mod>` | Missing needs, unreadable files, values outside the game's ranges, missing models and sounds, and research tree mistakes. Names what it cannot check |
+| `check <mod>` | Missing needs, unreadable files, values outside what the editor allows, missing models and sounds, and research tree mistakes. Names what it cannot check |
 | `sheet pilot <name> --out a.jpg`, `sheet item <mod> <item> --out b.jpg` | A contact sheet of a pilot, or of a gun, shield, pauldron rack, custom machine or patched gun or shield |
 
 A change to a mod's stats and a look at the result:
@@ -73,6 +73,19 @@ ndivmm-cli check my_mod
 ndivmm-cli sheet item my_mod rifle --out rifle.jpg
 ndivmm-cli items restore my_mod rifle       # back to how it was
 ```
+
+The other kinds of file work the same way. `items list` names them, `items show` lists every key
+under `fields` with its range, and a name can be given as `KIND:NAME`:
+
+```powershell
+ndivmm-cli items set my_mod machine:f4 armour.torso=40 pauldron_mounts.left=true
+ndivmm-cli items set my_mod research:my_mod nodes.my_mod_node1.unlocks=gun:rifle
+```
+
+As in the window, racks and research trees are edited as whole files only, and BETA classes, pilot
+classes and servo strain as patches only. Guns, shields, machines and aim profiles can be either. A
+patch of a gun, a shield, a machine, the aim profiles or the BETA classes can be edited only when the
+modding kit has a copy of the file it changes.
 
 A new mod with a patch of a game gun, and a missile launcher in an existing one:
 
@@ -87,9 +100,8 @@ ndivmm-cli items set other_mod rifle projectile.model=missile.glb --nose up
 ndivmm-cli items set other_mod rifle sound.fire=boom.ogg
 ```
 
-An item is named by its file, without `.json`. When a mod has both a gun and a patch of a gun with
-the same name, give the file's path in the mod, as `items list` shows it. A patch can be edited only
-when the modding kit has a copy of the file it changes.
+An item is named by its file, without `.json`. When a mod has both a file and a patch with the same
+name, such as a gun and a patch of it, give the file's path in the mod, as `items list` shows it.
 
 `delete` and `items remove` remove files for good, so they need `--yes`. Without it, they list what
 they would delete.

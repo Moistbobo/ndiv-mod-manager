@@ -11,7 +11,6 @@ use std::rc::Rc;
 
 use common::*;
 use ndiv_mod_manager::collection;
-use ndiv_mod_manager::config::AppPaths;
 use ndiv_mod_manager::equipment::{self, Document, ModelSlot, PendingFiles, number};
 use ndiv_mod_manager::folders;
 use ndiv_mod_manager::limits::Limits;
@@ -20,15 +19,11 @@ use ndiv_mod_manager::projectile::{
     FIELDS, FieldSpec, HANGAR_FIELDS, LOCK_FIELDS, PRIORITY, ProjectileKind,
 };
 use ndiv_mod_manager::replacement;
-use ndiv_mod_manager::session::{Locked, Session};
+use ndiv_mod_manager::session::Locked;
 use ndiv_mod_manager::store::StoreMod;
 use ndiv_mod_manager::text;
 use ndiv_mod_manager::tscn::{self, Layout, Nose, Picked};
 use serde_json::{Value, json};
-
-fn put(dir: &Path, rel: &str, value: &Value) {
-    write(&dir.join(rel), value.to_string().as_bytes());
-}
 
 fn says(value: &Value, key: &str) -> String {
     value[key]
@@ -69,7 +64,8 @@ fn check_looks_at_every_file_and_names_what_it_cannot_check() {
         &json!({ "nodes": [{ "id": "a", "cost": { "nope": 1 }, "requires": ["gone"] }] }),
     );
     put(dir, &file("tsf/mine/tsf.json"), &json!({ "base": "f99" }));
-    put(dir, &file("data/pylon_fcs.json"), &json!({}));
+    // A whole BETA file has no form, so it is still only read.
+    put(dir, &file("data/beta_kinds.json"), &json!({}));
     write(&dir.join(file("data/extra.json")), b"{ broken");
     write(&dir.join(file("hello.gd")), b"extends Node");
 
@@ -89,7 +85,7 @@ fn check_looks_at_every_file_and_names_what_it_cannot_check() {
     }
     assert!(!problems.contains("no name"), "{problems}");
     let warnings = says(&checked, "warnings");
-    assert!(warnings.contains("data/pylon_fcs.json"), "{warnings}");
+    assert!(warnings.contains("data/beta_kinds.json"), "{warnings}");
     assert!(warnings.contains("1 .gd"), "{warnings}");
 }
 
@@ -193,80 +189,6 @@ fn status_tells_each_script_apart_and_records_nothing() {
         std::fs::read(&config).unwrap(),
         saved.to_string().as_bytes()
     );
-}
-
-fn files_under(at: &Path, base: &Path, found: &mut BTreeMap<String, Vec<u8>>) {
-    for entry in std::fs::read_dir(at).into_iter().flatten().flatten() {
-        let path = entry.path();
-        if path.is_dir() {
-            files_under(&path, base, found);
-        } else {
-            let rel = path.strip_prefix(base).unwrap().display().to_string();
-            found.insert(rel, std::fs::read(path).unwrap());
-        }
-    }
-}
-
-/// Every file of the mods, their backups, the pilots and the folders, by its path under the app folder.
-fn files(dir: &Path) -> BTreeMap<String, Vec<u8>> {
-    let app = dir.join("app");
-    let mut found = BTreeMap::new();
-    for folder in ["store", "edit_backups", "custom_pilots"] {
-        files_under(&app.join(folder), &app, &mut found);
-    }
-    for file in ["folders.json", "pilot_folders.json"] {
-        if let Ok(bytes) = std::fs::read(app.join(file)) {
-            found.insert(file.into(), bytes);
-        }
-    }
-    found
-}
-
-/// The window's side of a comparison: the library, on a sandbox of its own.
-fn window(dir: &Path, change: impl FnOnce(&mut Locked, &[StoreMod])) {
-    let app = dir.join("app");
-    let (mut session, errors) = Session::open(AppPaths::in_dir(&app), &app);
-    assert_eq!(errors, Vec::<String>::new());
-    let mut locked = session.lock().unwrap();
-    let mods = locked.scan().unwrap().mods;
-    change(&mut locked, &mods);
-}
-
-/// Two sandboxes alike, one changed by the command line and one as the window does it, which
-/// must end up with the same files.
-fn alike(
-    prepare: impl Fn(&Path),
-    args: &[&str],
-    change: impl FnOnce(&Path, &mut Locked, &[StoreMod]),
-) -> (Sandbox, Value) {
-    let [cli_side, window_side] = [0, 1].map(|_| {
-        let tmp = setup(&[("core", "[]"), ("extra", "[]")]);
-        kit(tmp.path());
-        prepare(tmp.path());
-        tmp
-    });
-    let printed = ok(cli_side.path(), args);
-    window(window_side.path(), |locked, mods| {
-        change(window_side.path(), locked, mods);
-    });
-    let (made, wanted) = (files(cli_side.path()), files(window_side.path()));
-    assert_eq!(
-        made.keys().collect::<Vec<_>>(),
-        wanted.keys().collect::<Vec<_>>()
-    );
-    for (rel, bytes) in &made {
-        assert_eq!(
-            String::from_utf8_lossy(bytes),
-            String::from_utf8_lossy(&wanted[rel]),
-            "{rel}"
-        );
-        assert_eq!(bytes, &wanted[rel], "{rel}");
-    }
-    (cli_side, printed)
-}
-
-fn core(mods: &[StoreMod]) -> &StoreMod {
-    mods.iter().find(|m| m.manifest.id == "core").unwrap()
 }
 
 const GAME_GUN: &str = "data/equipment/guns/type87.json";
@@ -821,37 +743,6 @@ fn without_the_kit_a_sound_name_is_written_with_a_warning() {
 }
 
 /// A `.glb` of one triangle.
-fn triangle() -> Vec<u8> {
-    let corners: [f32; 9] = [0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0, 0.0];
-    let binary: Vec<u8> = corners.iter().flat_map(|c| c.to_le_bytes()).collect();
-    let mut json = json!({
-        "asset": { "version": "2.0" },
-        "buffers": [{ "byteLength": binary.len() }],
-        "bufferViews": [{ "buffer": 0, "byteLength": binary.len() }],
-        "accessors": [{ "bufferView": 0, "componentType": 5126, "count": 3, "type": "VEC3",
-            "min": [0, 0, 0], "max": [1, 1, 0] }],
-        "meshes": [{ "primitives": [{ "attributes": { "POSITION": 0 } }] }],
-        "nodes": [{ "mesh": 0 }],
-        "scenes": [{ "nodes": [0] }],
-        "scene": 0,
-    })
-    .to_string()
-    .into_bytes();
-    json.resize(json.len().next_multiple_of(4), b' ');
-    let length = 12 + 8 + json.len() + 8 + binary.len();
-    let word = |n: usize| (n as u32).to_le_bytes();
-    let mut glb = b"glTF".to_vec();
-    glb.extend(word(2));
-    glb.extend(word(length));
-    glb.extend(word(json.len()));
-    glb.extend(b"JSON");
-    glb.extend(json);
-    glb.extend(word(binary.len()));
-    glb.extend(b"BIN\0");
-    glb.extend(binary);
-    glb
-}
-
 fn aiko(dir: &Path) {
     write(&dir.join("app/custom_pilots/Aiko/Aiko.glb"), b"glb");
     put(
@@ -1207,44 +1098,47 @@ fn the_list_names_the_files_that_cannot_be_edited() {
         "app/store/racks/mod.json",
         &json!({ "id": "racks", "name": "racks", "version": "1" }),
     );
+    put(dir, "app/store/racks/data/beta_kinds.json", &json!({}));
     let listed = ok(dir, &["items", "list", "racks"]);
-    assert_eq!(listed["items"], json!([]));
+    assert_eq!(
+        listed["items"],
+        json!([{ "item": "pod", "kind": "rack", "name": "Pod", "path": RACK, "patch": false }])
+    );
     assert_eq!(
         listed["not_editable"],
-        json!([{ "path": RACK, "kind": "rack", "patch": false, "removable": false }])
+        json!([{ "path": "data/beta_kinds.json", "kind": "beta", "patch": false,
+            "removable": false }])
     );
-    let error = refused(dir, &["items", "remove", "racks", "pod", "--yes"]);
-    assert!(error["error"].as_str().unwrap().contains(RACK), "{error}");
-    assert!(dir.join("app/store/racks").join(RACK).is_file());
+    for (name, rel) in [("pod", RACK), ("beta:beta_kinds", "data/beta_kinds.json")] {
+        let error = refused(dir, &["items", "remove", "racks", name, "--yes"]);
+        assert!(error["error"].as_str().unwrap().contains(rel), "{error}");
+        assert!(dir.join("app/store/racks").join(rel).is_file());
+    }
 
     put(dir, &format!("{CORE}/{RIFLE}"), &json!({ "name": "Rifle" }));
     ok(dir, &["items", "tree", "core"]);
     ok(dir, &["items", "patch", "core", "data/servo_strain.json"]);
     let listed = ok(dir, &["items", "list", "core"]);
-    let items: Vec<[&Value; 3]> = listed["items"]
+    let items: Vec<(&str, &str, bool)> = listed["items"]
         .as_array()
         .unwrap()
         .iter()
-        .map(|i| [&i["path"], &i["name"], &i["patch"]])
+        .map(|i| {
+            let text = |key: &str| i[key].as_str().unwrap();
+            (text("path"), text("kind"), i["patch"].as_bool().unwrap())
+        })
         .collect();
-    assert_eq!(
-        json!(items),
-        json!([
-            [RIFLE, "Rifle", false],
-            [GUN_PATCH, "Type 87", true],
-            [SHIELD_PATCH, "Type 92", true],
-        ])
-    );
-    let others: Vec<[&Value; 3]> = listed["not_editable"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .map(|i| [&i["kind"], &i["patch"], &i["removable"]])
-        .collect();
-    assert_eq!(
-        json!(others),
-        json!([["research", false, true], ["servo_strain", true, true]])
-    );
+    for wanted in [
+        (RIFLE, "gun", false),
+        (GUN_PATCH, "gun", true),
+        (SHIELD_PATCH, "shield", true),
+        (TREE, "research", false),
+        ("patches/core/data/servo_strain.json", "strain", true),
+    ] {
+        assert!(items.contains(&wanted), "{wanted:?}: {items:?}");
+    }
+    assert_eq!(items.len(), 5, "{items:?}");
+    assert_eq!(listed["not_editable"], json!([]));
 }
 
 #[test]

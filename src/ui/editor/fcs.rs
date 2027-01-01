@@ -1,7 +1,5 @@
 //! The FCS PROFILES page: how well pylon guns aim by themselves, one profile at a time.
 
-use std::ops::RangeInclusive;
-
 use eframe::egui::{self, RichText, vec2};
 use ndiv_mod_manager::equipment::{
     AIMING, CHOOSING, CLASSES, ClassSpec, ClassValue, Document, FcsSpec, IdProblem, ItemRef,
@@ -122,11 +120,6 @@ fn choosing(ui: &mut egui::Ui, doc: &mut Document, id: &str, limits: Option<&Lim
     });
 }
 
-fn range_of(limits: Option<&Limits>, key: &str, kit: (f64, f64)) -> RangeInclusive<f64> {
-    let stated = limits.and_then(|l| l.fcs(key).cloned());
-    stated.unwrap_or(kit.0..=kit.1)
-}
-
 fn number(
     ui: &mut egui::Ui,
     doc: &mut Document,
@@ -138,7 +131,7 @@ fn number(
     let row = SliderRow {
         label: (spec.label)(),
         help: (spec.help)(),
-        range: range_of(limits, spec.key, spec.range),
+        range: Limits::fcs_range(limits, spec.key, spec.range),
         decimals: usize::from(spec.decimals),
         suffix: spec.unit,
     };
@@ -194,7 +187,7 @@ fn class_row(
                 ui.set_min_width(CLASS_COLUMN_W);
                 let mut typed = shown.unwrap_or(0.0);
                 let mut drag = egui::DragValue::new(&mut typed)
-                    .range(range_of(limits, value.key(), value.kit_range()))
+                    .range(Limits::fcs_range(limits, value.key(), value.kit_range()))
                     .clamp_existing_to_range(false)
                     .max_decimals(0)
                     .speed(1.0)

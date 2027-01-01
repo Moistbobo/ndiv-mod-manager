@@ -18,21 +18,23 @@ use ndiv_mod_manager::session::{Locked, Session};
 use ndiv_mod_manager::store::StoreMod;
 use serde_json::{Map, Value, json};
 
+use crate::forms;
 use crate::mods::{find, scan};
 use crate::settings::{NoseArg, Settings};
 use crate::{Failure, MAX_NAME_CHARS, Output, cut, prepare};
 
 #[derive(Subcommand)]
 pub enum Command {
-    /// A mod's guns and shields, and its patches of the game's, with their balance scores.
+    /// The files of a mod that can be edited here, guns and shields with their balance scores.
     /// `not_editable` names the mod's other files, which these commands cannot edit. `remove`
-    /// takes the `removable` ones, and every patch
+    /// takes the `removable` ones, every patch and every research tree
     List { id: String },
-    /// One item's file, the values the game will use, and the ranges the game allows. For a patch,
-    /// `changes` has each value it sets with the game's own beside it
+    /// One item's file, the values the game will use, and the ranges the game allows. For a patch
+    /// of a gun or shield, `changes` has each value it sets with the game's own beside it
     Show {
         id: String,
-        /// The item's file name without .json, or gun:NAME or shield:NAME, or its path in the mod
+        /// The item's file name without .json (a custom TSF's folder), or KIND:NAME such as
+        /// gun:rifle, or its path in the mod
         item: String,
     },
     /// Change values in an item's file, as KEY=VALUE. An empty VALUE leaves it to the game, and
@@ -59,6 +61,40 @@ pub enum Command {
     ///
     /// A gun's or shield's place in the hangar: drag, issued (true or false), picker (one_handed,
     /// two_handed, blade, shield, other), requires_tech (a research id).
+    ///
+    /// The other kinds of file have their own keys, which `show` lists as "fields", with the
+    /// range of each. A name can be given as KIND:NAME, such as rack:pod.
+    ///
+    /// A rack: name, about, missiles, salvo, salvo_gap, muzzle (x,y,z), model (a .glb, .gltf or
+    /// .tscn file), and a gun's projectile, lock and hangar keys.
+    ///
+    /// A machine: armour.PART, move.NAME, flight.drag_fwd, flight.drag_side. pauldron_mounts.left
+    /// and .right (true or false), with .offset and .rot (x,y,z). aux_pylons.left and .right (true
+    /// or false), with .part (torso, hips), .offset, .rot, .reach, .stow_deg, .yaw and .pitch
+    /// (low,high), .fcs. pylon_fcs (an aim profile, or left,right). An empty pauldron_mounts,
+    /// aux_pylons or pylon_fcs takes the whole key out. A patch refuses an empty value for one
+    /// side's key.
+    ///
+    /// A custom TSF (tsf:NAME): a machine's keys, nozzle.mirror (right, left, false),
+    /// nozzle.r.NAME and nozzle.l.NAME, cockpit (hide), cockpit_offset (x,y,z), cockpit_voice,
+    /// requires_tech. While one exhaust mirrors the other, either name changes the one in the file.
+    ///
+    /// Aim profiles (fcs:pylon_fcs): profiles.ID (true adds one, false removes it), then
+    /// profiles.ID.NAME, profiles.ID.score.CLASS and profiles.ID.range.CLASS. ID can be standard.
+    ///
+    /// A patch of the BETA classes (beta:beta_kinds): kinds.CLASS.NAME, in the file's units.
+    ///
+    /// A patch of the pilot classes (pilots:pilot_ranks): CLASS.skill.NAME and CLASS.melee.NAME,
+    /// such as VETERAN.melee.parry=0.5; a span is min,max.
+    ///
+    /// A patch of the servo strain (strain:servo_strain): the bar's NAME, moves.ID.strain and
+    /// moves.ID.joints (arms, legs, both, none).
+    ///
+    /// A research tree (research:NAME): name, desc, add (points or node, which picks the id),
+    /// currencies.ID (false removes), currencies.ID.NAME, earn.ID.NAME, nodes.ID (false removes),
+    /// nodes.ID.name, .desc, .cost.POINTS, .requires (node ids) and .unlocks (such as
+    /// gun:rifle,machine:f15; `show` lists them as "lockables"). An unlock is written to the
+    /// item's requires_tech in the same save. `restore` puts back only the tree.
     #[command(verbatim_doc_comment)]
     Set {
         id: String,
@@ -112,27 +148,22 @@ pub fn limits(session: &Session) -> Option<Limits> {
     Limits::for_game(session.config.game_dir.as_deref()?)
 }
 
-fn kind(kind: Kind) -> &'static str {
-    match kind {
+/// The kind as `items` names it, in `list` and in KIND:NAME.
+fn word(item: &ItemRef) -> &'static str {
+    match item.kind {
         Kind::Gun => "gun",
         Kind::Shield => "shield",
-        Kind::Research => "research",
-        Kind::Rack => "rack",
-        Kind::Machine => "machine",
-        Kind::Fcs => "aim_profiles",
-        Kind::Beta => "beta_classes",
-        Kind::Pilots => "pilot_classes",
-        Kind::Strain => "servo_strain",
-        Kind::Other => "other",
+        _ => forms::word(item),
     }
 }
 
-/// The mod's guns and shields, whole or patched, and then its other items.
+/// The items this command can edit, guns and shields whole or patched and what `forms` handles,
+/// and then the mod's others.
 fn split_items(m: &StoreMod) -> Result<(Vec<ItemRef>, Vec<ItemRef>), Failure> {
     let items = equipment::items(m)?;
     Ok(items
         .into_iter()
-        .partition(|i| matches!(i.kind, Kind::Gun | Kind::Shield)))
+        .partition(|i| matches!(i.kind, Kind::Gun | Kind::Shield) || forms::handles(i)))
 }
 
 pub fn the_mod(
@@ -157,18 +188,18 @@ pub fn the_item_with_model(m: &StoreMod, name: &str) -> Result<ItemRef, Failure>
 
 /// The one of `items` that `name` stands for: its file name, its kind and file name, or its path.
 fn one_of(items: &[ItemRef], name: &str) -> Result<ItemRef, Failure> {
-    let with_kind = |i: &ItemRef| format!("{}:{}", kind(i.kind), i.id());
+    let with_kind = |i: &ItemRef| format!("{}:{}", word(i), i.id());
     let matching: Vec<&ItemRef> = items
         .iter()
         .filter(|i| i.id() == name || i.rel == name || with_kind(i) == name)
         .collect();
     // A name that stands for this item alone: a mod can hold a gun and a patch of its namesake.
     let named = |i: &ItemRef| {
-        let same = |other: &&ItemRef| other.kind == i.kind && other.id() == i.id();
-        if items.iter().filter(same).count() > 1 {
+        let name = with_kind(i);
+        if items.iter().filter(|o| with_kind(o) == name).count() > 1 {
             i.rel.clone()
         } else {
-            with_kind(i)
+            name
         }
     };
     match matching.as_slice() {
@@ -276,6 +307,9 @@ fn show(
     item: &ItemRef,
     warnings: &mut Vec<String>,
 ) -> Output {
+    if forms::handles(item) {
+        return forms::show(session, m, item);
+    }
     let (bytes, doc) = read(games, m, item)?;
     let unknown = not_laid(games, item, &doc);
     let known = unknown.is_none();
@@ -300,7 +334,7 @@ fn show(
     Ok(json!({
         "mod": m.manifest.id,
         "item": item.id(),
-        "kind": kind(item.kind),
+        "kind": word(item),
         "path": item.rel,
         "patch": item.is_patch(),
         "score": known.then(|| score::score(&doc, item.kind, limits.as_ref())),
@@ -481,7 +515,7 @@ fn change(doc: &mut Document, change: &str, settings: &mut Settings) -> Result<(
             } else {
                 return Err(Failure::new(format!(
                     "a {} has no setting {key:?}; see `items set --help`",
-                    kind(item_kind)
+                    if gun { "gun" } else { "shield" }
                 )));
             }
         }
@@ -499,9 +533,12 @@ pub fn run(session: &mut Session, command: Command, warnings: &mut Vec<String>) 
             let items: Vec<Value> = items
                 .iter()
                 .map(|item| {
+                    if forms::handles(item) {
+                        return forms::summary(&m, item);
+                    }
                     let mut listed = json!({
                         "item": item.id(),
-                        "kind": kind(item.kind),
+                        "kind": word(item),
                         "path": item.rel,
                         "patch": item.is_patch(),
                     });
@@ -520,7 +557,7 @@ pub fn run(session: &mut Session, command: Command, warnings: &mut Vec<String>) 
                 .map(|item| {
                     json!({
                         "path": item.rel,
-                        "kind": kind(item.kind),
+                        "kind": word(item),
                         "patch": item.is_patch(),
                         "removable": equipment::removable(item),
                     })
@@ -544,6 +581,15 @@ pub fn run(session: &mut Session, command: Command, warnings: &mut Vec<String>) 
             let locked = prepare(session, warnings)?;
             let m = the_mod(&locked, &id, warnings)?;
             let item = the_item(&m, &item)?;
+            if forms::handles(&item) {
+                let asked = forms::Changes {
+                    changes: &changes,
+                    author,
+                    force,
+                    nose: nose.map(Into::into),
+                };
+                return forms::set(&locked, &m, &item, asked, warnings);
+            }
             let games = game_files(&locked);
             let (opened, mut doc) = open(&games, &m, &item)?;
             let limits = limits(&locked);

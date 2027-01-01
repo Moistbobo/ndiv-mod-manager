@@ -9,13 +9,13 @@ use ndiv_mod_manager::equipment::{
 };
 use ndiv_mod_manager::game;
 use ndiv_mod_manager::limits::Limits;
-use ndiv_mod_manager::projectile::RACK_FIELDS;
 use ndiv_mod_manager::requires;
 use ndiv_mod_manager::session::Session;
 use ndiv_mod_manager::store::StoreMod;
 use serde_json::{Map, Value, json};
 
 use crate::Output;
+use crate::forms;
 use crate::items::{self, SOUND_KEYS};
 use crate::mods::{find, scan};
 
@@ -25,6 +25,7 @@ const MAX_CHECKED_FILES: usize = 32;
 
 struct Check<'a> {
     m: &'a StoreMod,
+    forms: forms::Ctx<'a>,
     mods: &'a [StoreMod],
     game_dir: Option<&'a Path>,
     limits: Option<Limits>,
@@ -49,6 +50,7 @@ pub fn run(session: &Session, id: &str, warnings: &mut Vec<String>) -> Output {
     let trees: Vec<_> = mods.iter().flat_map(equipment::trees).collect();
     let mut check = Check {
         m,
+        forms: forms::Ctx::new(session, m, &mods),
         mods: &mods,
         game_dir,
         limits,
@@ -102,6 +104,9 @@ impl Check<'_> {
             Ok(doc) => doc,
             Err(e) => return self.problems.push(format!("{rel}: {e}")),
         };
+        let values = forms::problems(&self.forms, item, &bytes);
+        let formed = values.is_some();
+        self.problems.extend(values.into_iter().flatten());
         match (item.kind, item.is_patch()) {
             (Kind::Gun | Kind::Shield, false) => self.gun_or_shield(item, &doc, warnings),
             (Kind::Gun | Kind::Shield, true) => {
@@ -119,6 +124,7 @@ impl Check<'_> {
                 Some(folder) => self.custom_tsf(rel, folder, &doc),
                 None => self.only_json("machine", rel),
             },
+            _ if formed => {}
             (_, true) => self.only_json("patch", rel),
             (Kind::Fcs, false) => self.only_json("aim profiles", rel),
             (Kind::Beta, false) => self.only_json("BETA classes", rel),
@@ -194,20 +200,6 @@ impl Check<'_> {
             warnings,
         );
         self.projectile(rel, doc, warnings);
-        for spec in RACK_FIELDS {
-            let range = self.limits.as_ref().and_then(|l| l.projectile(spec.key));
-            if let Some(range) = range.and_then(|l| l.range.as_ref())
-                && let Some(value) = doc.field_number(spec)
-                && !range.contains(&value)
-            {
-                self.problems.push(format!(
-                    "{rel}: {} is {value}, outside {} to {}",
-                    spec.key,
-                    range.start(),
-                    range.end()
-                ));
-            }
-        }
     }
 
     fn projectile(&mut self, rel: &str, doc: &Document, warnings: &mut Vec<String>) {
