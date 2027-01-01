@@ -62,6 +62,10 @@ pub enum Command {
     /// or false), with .part (torso, hips), .offset, .rot, .reach, .stow_deg, .yaw and .pitch
     /// (low,high), .fcs. pylon_fcs (an aim profile, or left,right). An empty pauldron_mounts,
     /// aux_pylons or pylon_fcs takes the whole key out.
+    ///
+    /// A custom TSF (tsf:NAME): a machine's keys, nozzle.mirror (right, left, false),
+    /// nozzle.r.NAME and nozzle.l.NAME, cockpit (hide), cockpit_offset (x,y,z), cockpit_voice,
+    /// requires_tech. While one exhaust mirrors the other, either name changes the one in the file.
     #[command(verbatim_doc_comment)]
     Set {
         id: String,

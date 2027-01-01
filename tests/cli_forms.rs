@@ -6,7 +6,9 @@ mod common;
 use std::path::Path;
 
 use common::*;
-use ndiv_mod_manager::equipment::{self, Document, ItemRef, MachineFcs, Part, Side, machine_specs};
+use ndiv_mod_manager::equipment::{
+    self, Document, ItemRef, MachineFcs, NOZZLE, Part, Side, machine_specs,
+};
 use ndiv_mod_manager::limits::Limits;
 use ndiv_mod_manager::projectile::{
     FIELDS, FieldSpec, HANGAR_FIELDS, LOCK_FIELDS, ProjectileKind, RACK_FIELDS,
@@ -287,6 +289,101 @@ fn a_machine_out_of_range_is_refused_and_checked() {
         "f4.json: armour.torso is 101, outside 0 to 100",
         "aux_pylons.left.yaw is [-181,0], outside -180 to 180",
         "pylon_fcs is \\\"nobody\\\"",
+    ] {
+        assert!(found.contains(wanted), "{wanted}: {found}");
+    }
+}
+
+const TSF: &str = "tsf/mine/tsf.json";
+
+fn custom_tsf(dir: &Path) {
+    reference(dir);
+    put(
+        dir,
+        "mods/MODDING_KIT/game_files/data/tsf_stats/f4.json",
+        &json!({ "armour": { "torso": 20, "head": 10 }, "move": { "turn": 1.5 } }),
+    );
+    put(
+        dir,
+        &format!("{CORE}/{TSF}"),
+        &json!({ "name": "Mine", "base": "f4", "rig": { "nozzle_dir": [0, 0, 1] } }),
+    );
+    write(&dir.join(format!("{CORE}/tsf/mine/mine.glb")), b"x");
+    put(
+        dir,
+        &format!("{CORE}/data/research/core.json"),
+        &json!({ "nodes": [{ "id": "core_node" }] }),
+    );
+}
+
+#[test]
+fn a_custom_tsf_is_saved_as_the_window_saves_it() {
+    let args = [
+        "items",
+        "set",
+        "core",
+        "tsf:mine",
+        "armour.head=12",
+        "nozzle.r.x=0.5",
+        "nozzle.r.pitch=10",
+        "nozzle.mirror=false",
+        "nozzle.l.size=1.5",
+        "cockpit=hide",
+        "cockpit_offset=0,0.5,0",
+        "cockpit_voice=german",
+        "requires_tech=core_node",
+    ];
+    let (tmp, printed) = alike(custom_tsf, &args, |_, locked, mods| {
+        save(locked, mods, TSF, |doc, limits| {
+            let machine = |key| machine_specs().find(|s| s.key == key).unwrap();
+            let nozzle = |key| NOZZLE.iter().find(|s| s.key == key).unwrap();
+            let head = std::slice::from_ref(machine("armour.head"));
+            doc.set_machine(head, 12.0, Some(limits));
+            doc.set_nozzle(Side::Right, nozzle("x"), 0.5);
+            doc.set_nozzle(Side::Right, nozzle("pitch"), 10.0);
+            doc.set_nozzle_mirrored(Side::Right, false);
+            doc.set_nozzle(Side::Left, nozzle("size"), 1.5);
+            doc.set_cockpit_hidden(true);
+            doc.set_cockpit_offset([0.0, 0.5, 0.0]);
+            doc.set_cockpit_voice("german");
+            doc.set_text("requires_tech", "core_node");
+        });
+    });
+    assert_eq!(printed["kind"], "tsf");
+    assert_eq!(printed["fields"]["move.turn"]["game"], 1.5);
+    // The block it inherited goes in with the first number written to it.
+    assert_eq!(
+        printed["file"]["armour"],
+        json!({ "torso": 20, "head": 12 })
+    );
+    assert_eq!(problems(tmp.path()), "[]");
+}
+
+#[test]
+fn a_custom_tsf_out_of_range_is_refused_and_checked() {
+    let tmp = setup(&[("core", "[]")]);
+    let dir = tmp.path();
+    kit(dir);
+    custom_tsf(dir);
+    let set = ["items", "set", "core", "mine"];
+    out_of_range(
+        dir,
+        &[&set[..], &["nozzle.r.size=3"]].concat(),
+        "0.4 to 2.5",
+    );
+    out_of_range(
+        dir,
+        &[&set[..], &["cockpit_offset=0,11,0"]].concat(),
+        "-10 to 10",
+    );
+    refused(dir, &[&set[..], &["cockpit_voice=martian"]].concat());
+    refused(dir, &[&set[..], &["requires_tech=nowhere"]].concat());
+    let bad = ["nozzle.r.size=3", "requires_tech=nowhere", "--force"];
+    ok(dir, &[&set[..], &bad].concat());
+    let found = problems(dir);
+    for wanted in [
+        "tsf.json: nozzle.r.size is 3, outside 0.4 to 2.5",
+        "requires_tech is \\\"nowhere\\\"",
     ] {
         assert!(found.contains(wanted), "{wanted}: {found}");
     }

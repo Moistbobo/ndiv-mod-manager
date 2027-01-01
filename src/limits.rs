@@ -316,6 +316,14 @@ impl Limits {
         self.arm.get(key.key())
     }
 
+    /// The voices a cockpit can speak with.
+    pub fn cockpit_voices(limits: Option<&Self>) -> Vec<String> {
+        limits.map_or_else(
+            || COCKPIT_VOICES.map(str::to_owned).to_vec(),
+            |l| l.cockpit_voices.clone(),
+        )
+    }
+
     /// The range of a number of an aim profile, or of `score` or `range`, if the kit's reference
     /// has it.
     pub fn fcs(&self, key: &str) -> Option<&RangeInclusive<f64>> {

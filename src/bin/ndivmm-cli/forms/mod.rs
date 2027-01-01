@@ -4,6 +4,7 @@
 
 mod machine;
 mod rack;
+mod tsf;
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::rc::Rc;
@@ -277,6 +278,7 @@ fn form(item: &ItemRef) -> Option<Form> {
     match item.kind {
         Kind::Rack => form("rack", rack::fields),
         Kind::Machine if item.custom_tsf().is_none() => form("machine", machine::fields),
+        Kind::Machine => form("tsf", tsf::fields),
         _ => None,
     }
 }
