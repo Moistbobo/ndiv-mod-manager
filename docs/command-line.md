@@ -2,8 +2,9 @@
 
 For players who use scripts or coding agents. Back to the [README](../README.md).
 
-`ndivmm-cli` does what the window does, for scripts and coding agents. It is not in the release yet;
-build it with `cargo build --release`, which puts `ndivmm-cli.exe` in `target\release`.
+`ndivmm-cli` does much of what the window does, for scripts and coding agents. See
+[what it can't do](#what-it-cant-do). It is not in the release yet; build it with
+`cargo build --release`, which puts `ndivmm-cli.exe` in `target\release`.
 
 **Turn it on first.** `ndivmm-cli` does nothing until you allow it in the window:
 
@@ -48,7 +49,7 @@ command.
 | `profiles list`, `select`, `create`, `rename`, `delete` | Profiles |
 | `sync`, `launch` | Link the ticked mods, and the mods with code that are on, into the game; `launch` then starts it |
 | `pilots list`, `add`, `on`, `off`, `delete`, `background`, `style` | Custom pilots. `style` shows or sets how one flies and fights |
-| `files list`, `add`, `on`, `off`, `move`, `delete` | Translations and music, by the `id` in `files list` |
+| `files list`, `add`, `on`, `off`, `move`, `delete` | Translations, music and decals, by the `id` in `files list`. `move` is for songs |
 | `items list`, `show`, `set`, `restore` | A mod's guns and shields, their values and balance scores. `items set --help` lists the keys |
 | `items patch`, `tree` | Add an empty patch of a game file, or a research tree, to a mod |
 | `conflicts` | What ticked mods both replace, and which one wins |
@@ -76,4 +77,26 @@ ndivmm-cli items set other_mod rifle projectile.model=missile.glb --nose up
 
 `delete` removes files for good, so it needs `--yes`. Without it, it lists what it would delete.
 As in the window, pilots, user files and mod files cannot be changed while the game is running.
-Switching scripts on or off is left to the window, and so is adding a mod with code.
+
+## What it can't do
+
+Left to the player, in the window, on purpose:
+
+- Allow `ndivmm-cli`.
+- Change the game, mods, pilots or User Dropbox folder.
+- Switch the scripts in `override.cfg` on or off.
+- Add a mod with code, accept it or turn it on.
+
+Not in `ndivmm-cli`, so also done in the window:
+
+- Turn off, delete, reorder or switch the version of a mod with code.
+- Show, edit, restore or remove a patch, or remove a research tree. `items list` leaves patches out.
+- Show or edit anything else in the Mod Editor that is not a gun or shield, such as racks, machines
+  and research trees, or draw its contact sheet. `items list` leaves these out too.
+- Give a gun a sound file of your own.
+- Make an item's present values its defaults, or set a mod's author without changing an item.
+- List the game paths that a mod can replace, or the mods you put in the game's `mods` folder.
+- Make multiplayer lists and compare them.
+- Sort mods and pilots into folders.
+- Export, import or delete all data.
+- Change the language, the theme or the sharing of crash reports.

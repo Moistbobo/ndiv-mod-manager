@@ -55,7 +55,7 @@ enum Command {
     /// List, add, switch and delete custom pilots, and edit their backgrounds and styles
     #[command(subcommand)]
     Pilots(pilots::Command),
-    /// Translations and music in the game's user-dropbox folder
+    /// Translations, music and decals
     #[command(subcommand)]
     Files(files::Command),
     /// Look at and change the guns and shields in a mod
