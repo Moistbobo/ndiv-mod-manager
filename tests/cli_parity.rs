@@ -4,6 +4,7 @@
 mod common;
 
 use std::collections::BTreeMap;
+use std::io::Write;
 use std::path::Path;
 use std::process::{Command, Stdio};
 use std::rc::Rc;
@@ -19,6 +20,7 @@ use ndiv_mod_manager::projectile::{
 use ndiv_mod_manager::replacement;
 use ndiv_mod_manager::session::{Locked, Session};
 use ndiv_mod_manager::store::StoreMod;
+use ndiv_mod_manager::text;
 use ndiv_mod_manager::tscn::{self, Layout, Nose, Picked};
 use serde_json::{Value, json};
 
@@ -191,23 +193,24 @@ fn status_tells_each_script_apart_and_records_nothing() {
     );
 }
 
-/// Every file of the mods, their backups and the pilots, by its path under the app folder.
-fn files(dir: &Path) -> BTreeMap<String, Vec<u8>> {
-    fn walk(at: &Path, app: &Path, found: &mut BTreeMap<String, Vec<u8>>) {
-        for entry in std::fs::read_dir(at).into_iter().flatten().flatten() {
-            let path = entry.path();
-            if path.is_dir() {
-                walk(&path, app, found);
-            } else {
-                let rel = path.strip_prefix(app).unwrap().display().to_string();
-                found.insert(rel, std::fs::read(path).unwrap());
-            }
+fn files_under(at: &Path, base: &Path, found: &mut BTreeMap<String, Vec<u8>>) {
+    for entry in std::fs::read_dir(at).into_iter().flatten().flatten() {
+        let path = entry.path();
+        if path.is_dir() {
+            files_under(&path, base, found);
+        } else {
+            let rel = path.strip_prefix(base).unwrap().display().to_string();
+            found.insert(rel, std::fs::read(path).unwrap());
         }
     }
+}
+
+/// Every file of the mods, their backups and the pilots, by its path under the app folder.
+fn files(dir: &Path) -> BTreeMap<String, Vec<u8>> {
     let app = dir.join("app");
     let mut found = BTreeMap::new();
     for folder in ["store", "edit_backups", "custom_pilots"] {
-        walk(&app.join(folder), &app, &mut found);
+        files_under(&app.join(folder), &app, &mut found);
     }
     found
 }
@@ -904,4 +907,279 @@ fn a_zip_with_code_is_left_for_the_window() {
     let (added, said) = add("both.zip", &[script, settings, manifest]);
     assert!(added, "{said}");
     assert_eq!(listed(dir)["id"], "core");
+}
+
+/// A game with a kit and these mods, each with one file.
+fn multiplayer(version: &str, mods: &[(&str, Value, &str)]) -> Sandbox {
+    let tmp = setup(&[]);
+    let dir = tmp.path();
+    write(&dir.join("CHANGELOG.txt"), version.as_bytes());
+    put(
+        dir,
+        "mods/MODDING_KIT/mod_reference.json",
+        &json!({ "format": 1, "files": [] }),
+    );
+    for (id, more, file) in mods {
+        let mut manifest = json!({ "id": id, "name": format!("The {id}"), "version": "1" });
+        for (key, value) in more.as_object().unwrap() {
+            manifest[key] = value.clone();
+        }
+        put(dir, &format!("app/store/{id}/mod.json"), &manifest);
+        put(dir, &format!("app/store/{id}/{file}"), &json!({}));
+    }
+    tmp
+}
+
+fn game_settings(dir: &Path, text: &str) {
+    let path = dir.join("appdata/Godot/app_userdata/NDIV/settings.cfg");
+    write(&path, text.as_bytes());
+}
+
+/// Runs `compare` on `text` saved as a file.
+fn compared(dir: &Path, text: &[u8]) -> (bool, Value) {
+    let file = dir.join("theirs.txt");
+    write(&file, text);
+    let file = file.display().to_string();
+    cli(dir, &["multiplayer", "compare", "--file", &file])
+}
+
+#[test]
+fn the_multiplayer_list_holds_the_ticked_mods_that_change_the_games_data() {
+    let tmp = multiplayer(
+        "0.8.1",
+        &[
+            (
+                "guns",
+                json!({ "settings": [{ "id": "hard" }] }),
+                "data/a.json",
+            ),
+            ("old", json!({ "game_version": "0.6" }), "data/b.json"),
+            ("looks", json!({}), "assets/a.png"),
+            ("island", json!({}), "data/zones/map_island.json"),
+            ("off", json!({}), "data/c.json"),
+        ],
+    );
+    let dir = tmp.path();
+    put(dir, "app/store/guns/options/hard/data/d.json", &json!({}));
+    put(
+        dir,
+        "mods/byhand/mod.json",
+        &json!({ "id": "byhand", "name": "Old tank pack", "version": "1" }),
+    );
+    ok(dir, &["mods", "enable", "guns", "old", "looks", "island"]);
+
+    let listed = ok(dir, &["multiplayer", "list"]);
+    assert_eq!(
+        listed["text"],
+        "NDIV multiplayer list\ngame 0.8.1 | 1 mods\nguns | 52ca0104adce | 1 | The guns\n"
+    );
+    let guns = &listed["mods"][0];
+    assert_eq!(listed["mods"].as_array().unwrap().len(), 1);
+    assert_eq!(guns["files"], json!(["data/a.json"]));
+    assert_eq!(
+        listed["warnings"],
+        json!([
+            text::mp_wrong_game("The old", "0.6"),
+            text::mp_not_ticked("The guns"),
+            text::mp_added_by_hand("Old tank pack"),
+        ])
+    );
+
+    game_settings(
+        dir,
+        "[mods]\n\nenabled=[\"guns\"]\n\n[mod_settings]\n\nguns/hard=true\n",
+    );
+    let switched = ok(dir, &["multiplayer", "list"]);
+    assert_eq!(
+        switched["mods"][0]["files"],
+        json!(["data/a.json", "data/d.json"])
+    );
+    assert_ne!(switched["mods"][0]["code"], guns["code"]);
+    let warnings = says(&switched, "warnings");
+    assert!(!warnings.contains("MODS menu"), "{warnings}");
+}
+
+#[test]
+fn a_pasted_multiplayer_list_is_compared_as_in_the_window() {
+    let mod_of = |id, file| (id, json!({}), file);
+    let tmp = multiplayer(
+        "0.8.1",
+        &[
+            mod_of("first", "data/shared.json"),
+            mod_of("second", "data/shared.json"),
+            mod_of("changed", "data/a.json"),
+            mod_of("newer", "data/a.json"),
+            mod_of("off", "data/a.json"),
+            ("old", json!({ "game_version": "0.6" }), "data/a.json"),
+            mod_of("extra", "data/a.json"),
+        ],
+    );
+    let dir = tmp.path();
+    game_settings(dir, "[mods]\n\norder=[\"first\", \"second\"]\n");
+    let ticked = ["first", "second", "changed", "newer", "old", "extra"];
+    ok(dir, &[&["mods", "enable"][..], &ticked].concat());
+    let listed = ok(dir, &["multiplayer", "list"]);
+    let code = |id: &str| {
+        let mods = listed["mods"].as_array().unwrap();
+        let found = mods.iter().find(|m| m["id"] == id).unwrap();
+        found["code"].as_str().unwrap().to_owned()
+    };
+    let (shared, a) = (code("first"), code("changed"));
+    let other = "0123456789ab";
+    let pasted = format!(
+        "here you go\n```\nNDIV multiplayer list\ngame 0.8.0 | 7 mods\n\
+         second | {shared} | 1 | Second\n\
+         first | {shared} | 1 | First\n\
+         changed | {other} | 1 | Changed\n\
+         newer | {other} | 2 | Newer\n\
+         off | {a} | 1 | Off\n\
+         old | {a} | 1 | Old\n\
+         gone | {other} | 3 | Go\u{202e}ne\n```\n"
+    );
+    let (done, result) = compared(dir, pasted.as_bytes());
+    assert!(done, "{result}");
+    let row = |id: &str, name: &str, yours: Value, theirs: Value, difference: &str, to_do: &str| {
+        json!({
+            "id": id, "name": name, "yours": yours, "theirs": theirs,
+            "difference": difference, "to_do": to_do,
+        })
+    };
+    let one = || json!("1");
+    let get_2 = text::mp_get_version("2");
+    assert_eq!(
+        result["rows"],
+        json!([
+            row("second", "Second", one(), one(), "same", ""),
+            row("first", "First", one(), one(), "same", ""),
+            row(
+                "changed",
+                "Changed",
+                one(),
+                one(),
+                "other_version",
+                text::mp_get_their_copy()
+            ),
+            row("newer", "Newer", one(), json!("2"), "other_version", &get_2),
+            row("off", "Off", one(), one(), "turn_on", text::mp_tick_it()),
+            row(
+                "old",
+                "Old",
+                one(),
+                one(),
+                "turn_on",
+                text::mp_see_warnings()
+            ),
+            row(
+                "gone",
+                "Gone",
+                Value::Null,
+                json!("3"),
+                "needed",
+                text::mp_get_file()
+            ),
+            row(
+                "extra",
+                "The extra",
+                one(),
+                Value::Null,
+                "only_yours",
+                text::mp_send_or_untick()
+            ),
+        ])
+    );
+    assert_eq!(result["differences"], 6);
+    assert_eq!(
+        result["game_version"],
+        json!({ "yours": "0.8.1", "theirs": "0.8.0" })
+    );
+    assert_eq!(
+        result["warnings"],
+        json!([
+            text::mp_other_game("0.8.0", "0.8.1"),
+            text::mp_order("The second", "The first"),
+            text::mp_wrong_game("The old", "0.6"),
+            text::mp_no_guarantee(),
+        ])
+    );
+
+    // As `Get-Clipboard > theirs.txt` saves it in Windows PowerShell.
+    let utf16 = pasted.encode_utf16().flat_map(u16::to_le_bytes);
+    let utf16: Vec<u8> = [0xff, 0xfe].into_iter().chain(utf16).collect();
+    assert_eq!(compared(dir, &utf16), (true, result));
+}
+
+#[test]
+fn text_that_is_not_a_multiplayer_list_is_refused() {
+    let tmp = multiplayer("0.8.1", &[]);
+    let dir = tmp.path();
+    let listed = ok(dir, &["multiplayer", "list"]);
+    let long = listed["text"].as_str().unwrap().to_owned() + &" ".repeat(300 * 1024);
+    for text in [
+        "hello",
+        "NDIV multiplayer list\ngame 0.8.1 | 1 mods\n",
+        &long,
+    ] {
+        let (done, error) = compared(dir, text.as_bytes());
+        assert!(!done, "{error}");
+        assert_eq!(error, json!({ "error": text::mp_not_a_list() }));
+    }
+}
+
+#[test]
+fn multiplayer_lists_need_the_kit_and_a_new_enough_game() {
+    let tmp = multiplayer("0.7.9", &[]);
+    let dir = tmp.path();
+    let why = |dir| {
+        let error = refused(dir, &["multiplayer", "list"]);
+        error["error"].as_str().unwrap().to_owned()
+    };
+    assert!(why(dir).contains("0.7.10 or newer, and this is 0.7.9"));
+    write(&dir.join("CHANGELOG.txt"), b"0.7.10");
+    ok(dir, &["multiplayer", "list"]);
+    std::fs::remove_file(dir.join("mods/MODDING_KIT/mod_reference.json")).unwrap();
+    assert!(why(dir).contains("modding kit"));
+}
+
+#[test]
+fn multiplayer_commands_change_nothing() {
+    let tmp = multiplayer("0.8.1", &[("off", json!({}), "data/b.json")]);
+    let dir = tmp.path();
+    let guns = std::fs::File::create(dir.join("app/store/guns.zip")).unwrap();
+    let mut guns = zip::ZipWriter::new(guns);
+    let manifest = r#"{"id":"guns","name":"guns","version":"1"}"#;
+    for (name, text) in [("mod.json", manifest), ("data/a.json", "{}")] {
+        guns.start_file(name, zip::write::SimpleFileOptions::default())
+            .unwrap();
+        guns.write_all(text.as_bytes()).unwrap();
+    }
+    guns.finish().unwrap();
+    game_settings(dir, "[mods]\n\nenabled=[\"guns\"]\n");
+    ok(dir, &["mods", "enable", "guns"]);
+    ok(dir, &["sync"]);
+    // Ticked and not linked, and the other way round, so that a sync would show.
+    ok(dir, &["mods", "enable", "off"]);
+    ok(dir, &["mods", "disable", "guns"]);
+    let _running = Running::start(dir);
+    let theirs = ok(dir, &["multiplayer", "list"])["text"].clone();
+    let all = || {
+        let mut found = BTreeMap::new();
+        files_under(dir, dir, &mut found);
+        found.retain(|path, _| !path.ends_with(".log") && path != "theirs.txt");
+        found
+    };
+    let before = all();
+    assert!(before.contains_key(r"mods\guns.zip"));
+    let listed = ok(dir, &["multiplayer", "list"]);
+    assert_eq!(
+        says(&listed, "warnings").lines().next(),
+        Some(text::mp_running())
+    );
+    let empty = "NDIV multiplayer list\ngame 0.8.1 | 0 mods\n";
+    let (_, result) = compared(dir, empty.as_bytes());
+    assert_eq!(result["differences"], 1, "{result}");
+    assert_eq!(
+        compared(dir, theirs.as_str().unwrap().as_bytes()).1["differences"],
+        0
+    );
+    assert_eq!(all(), before);
 }

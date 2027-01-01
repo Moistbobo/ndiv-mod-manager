@@ -33,7 +33,7 @@ past its limit.
 | Export archive | file dialog, drop, CLI | `import::inspect`, `import::stage` | `export::MAX_ENTRIES` (checked on the footer, as for a mod zip), `config::MAX_CONFIG_BYTES` per header, free disk space | refused, nothing changed | `a_bad_archive_changes_nothing`, `a_header_over_the_limit_is_refused`, `a_zip64_footer_past_the_limit_is_refused_from_the_footer_alone`, `too_little_space_is_refused_before_anything_is_written`, `a_mod_with_code_that_a_dropped_package_could_not_be_is_refused` | `export_archive` |
 | Edit backups brought by an import | export archive | `Backups::state`, `Backups::save` | `equipment::MAX_ITEM_BYTES` | ignored | `a_backup_too_large_to_be_an_item_file_is_ignored` | none: compared, not parsed |
 | Pilot background from `--file` | CLI | `ndivmm-cli` `pilots::text_file` | `MAX_RECORD_BYTES`; `.txt` or `.md` only | refused | `a_background_is_read_from_a_text_file_of_a_size_that_can_be_kept` | none: text kept as it is |
-| Pasted multiplayer mod list | paste | `multiplayer::List::parse` | 256 KiB and 500 mods | not a list | `other_text_or_a_cut_off_list_is_not_a_list` | `mod_list` |
+| Multiplayer mod list, pasted or from `--file` | paste, CLI | `multiplayer::List::parse`, `List::read` | 256 KiB and 500 mods | not a list | `other_text_or_a_cut_off_list_is_not_a_list`, `text_that_is_not_a_multiplayer_list_is_refused` | `mod_list` |
 | `override.cfg` | game folder, often installed by a mod package | `override_cfg::read`, `entries` | `MAX_OVERRIDE_BYTES` | error or locked rows | `an_oversized_override_file_is_not_read`, `any_other_shape_of_line_locks_every_row_and_reads_none_as_off` | `override_cfg` |
 
 ## Game and kit files
