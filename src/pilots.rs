@@ -366,9 +366,10 @@ impl Pilots {
                 && link::is_under(&self.library, &entry.src)
                 && path.is_dir()
             {
+                // The library's, as through a junction.
                 add(
                     name,
-                    format_of(&path),
+                    format_of(&entry.src),
                     PilotState::Linked,
                     entry.src.clone(),
                 );
