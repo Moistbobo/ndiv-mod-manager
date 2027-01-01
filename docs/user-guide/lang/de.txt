@@ -64,7 +64,7 @@ s_needs2: Ich finde, das ist eine gute Regel. Niemand sollte allein ausrücken.
 h_conf: Konflikte
 p_conf1: Der gelbe Balken erscheint, wenn zwei angehakte Mods dieselbe Datei ersetzen oder denselben Wert verschieden setzen. Klick auf {conflicts_details}, um den Wert jeder Mod zu sehen und welcher benutzt wird.
 c_conf: Zwei Mods ändern den Schaden desselben Gewehrs.
-p_conf2: Ein Konflikt verhindert den Start nicht. <b>Die Reihenfolge bestimmt das Spiel:</b> Es gewinnt die Mod, die in seiner MODS-Liste weiter unten steht. Um eine Mod ganz nach unten zu bringen, schalte sie in dieser Liste aus und wieder an. Um es endgültig zu klären, entferne einen der Haken.
+p_conf2: Ein Konflikt verhindert den Start nicht. <b>Die Reihenfolge bestimmt das Spiel:</b> Es gewinnt die Mod, die in seiner MODS-Liste weiter unten steht. Damit eine Mod gewinnt, schiebe sie in dieser Liste mit <b>DN</b> nach unten und starte das Spiel neu. Um es endgültig zu klären, entferne einen der Haken.
 s_conf1: Zwei wollen dasselbe, und nur eine kann es haben. Wer zuletzt noch steht, gewinnt.
 s_conf2: ...Ich verstehe nicht, was daran verwirrend ist.
 h_ver: Mehrere Versionen einer Mod

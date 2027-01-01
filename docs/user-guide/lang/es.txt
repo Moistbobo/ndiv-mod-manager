@@ -63,7 +63,7 @@ s_needs2: Me parece una buena norma. Nadie debería salir solo.
 h_conf: Conflictos
 p_conf1: La barra amarilla aparece cuando dos mods marcados reemplazan el mismo archivo o dan valores distintos al mismo ajuste. Pulsa {conflicts_details} para ver el valor de cada mod y cuál se usa.
 c_conf: Dos mods cambian el daño del mismo fusil.
-p_conf2: Un conflicto no impide iniciar. <b>El orden lo decide el juego:</b> gana el mod que esté más abajo en su lista MODS. Para mandar un mod al final, apágalo y enciéndelo de nuevo en esa lista. Para resolverlo del todo, desmarca uno.
+p_conf2: Un conflicto no impide iniciar. <b>El orden lo decide el juego:</b> gana el mod que esté más abajo en su lista MODS. Para que gane un mod, bájalo en esa lista con <b>DN</b> y reinicia el juego. Para resolverlo del todo, desmarca uno.
 s_conf1: Dos quieren lo mismo y solo uno puede tenerlo. Gana el último que quede en pie.
 s_conf2: ...No veo qué tiene de confuso.
 h_ver: Varias versiones de un mod

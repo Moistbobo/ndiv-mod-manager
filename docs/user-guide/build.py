@@ -68,7 +68,9 @@ def page(code):
 
     def t(key):
         used.add(key)
-        return re.sub(r"\{(\w+)\}", lambda m: f'href="{LINKS[m[1]]}"' if m[1] in LINKS else f"<b>{label(m[1], code)}</b>", WORDS[code][key])
+        text = re.sub(r"\{(\w+)\}", lambda m: f'href="{LINKS[m[1]]}"' if m[1] in LINKS else f"<b>{label(m[1], code)}</b>", WORDS[code][key])
+        # French puts a space before these marks. It must not wrap, or the mark starts a line alone.
+        return re.sub(r" (?=[:;!?])", "\u00a0", text) if code.startswith("fr") else text
 
     def plain(key):
         return html.escape(html.unescape(re.sub(r"<[^>]+>", "", t(key))))

@@ -64,7 +64,7 @@ s_needs2: Uważam, że to dobra zasada. Nikt nie powinien lecieć sam.
 h_conf: Konflikty
 p_conf1: Żółty pasek pojawia się, gdy dwa zaznaczone mody zastępują ten sam plik albo inaczej ustawiają tę samą wartość. Kliknij {conflicts_details}, aby zobaczyć wartość z każdego moda i tę, która jest używana.
 c_conf: Dwa mody zmieniają obrażenia tego samego karabinu.
-p_conf2: Konflikt nie blokuje uruchomienia. <b>O kolejności decyduje gra:</b> wygrywa mod, który jest niżej na jej liście MODS. Aby przenieść mod na sam dół, wyłącz go i włącz ponownie na tej liście. Aby rozwiązać sprawę na dobre, odznacz jeden z nich.
+p_conf2: Konflikt nie blokuje uruchomienia. <b>O kolejności decyduje gra:</b> wygrywa mod, który jest niżej na jej liście MODS. Aby mod wygrał, przesuń go niżej na tej liście przyciskiem <b>DN</b>, a potem uruchom grę ponownie. Aby rozwiązać sprawę na dobre, odznacz jeden z nich.
 s_conf1: Dwoje chce tego samego, a dostać może tylko jedno. Wygrywa ten, kto zostanie ostatni.
 s_conf2: ...Nie wiem, co w tym niejasnego.
 h_ver: Kilka wersji jednego moda

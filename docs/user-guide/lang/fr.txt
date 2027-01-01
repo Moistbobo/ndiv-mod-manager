@@ -63,7 +63,7 @@ s_needs2: Je trouve que c’est une bonne règle. Personne ne devrait partir seu
 h_conf: Conflits
 p_conf1: La barre jaune apparaît quand deux mods cochés remplacent le même fichier, ou règlent la même valeur différemment. Cliquez sur {conflicts_details} pour voir la valeur de chaque mod et celle qui est utilisée.
 c_conf: Deux mods modifient les dégâts du même fusil.
-p_conf2: Un conflit n’empêche pas de lancer le jeu. <b>C’est le jeu qui décide de l’ordre :</b> le mod le plus bas dans sa liste MODS l’emporte. Pour envoyer un mod tout en bas, désactivez-le puis réactivez-le dans cette liste. Pour régler la question, décochez l’un des deux.
+p_conf2: Un conflit n’empêche pas de lancer le jeu. <b>C’est le jeu qui décide de l’ordre :</b> le mod le plus bas dans sa liste MODS l’emporte. Pour qu’un mod l’emporte, descendez-le dans cette liste avec <b>DN</b>, puis redémarrez le jeu. Pour régler la question, décochez l’un des deux.
 s_conf1: Deux d’entre eux veulent la même chose, et un seul peut l’avoir. Le dernier debout gagne.
 s_conf2: ...Je ne vois pas ce qu’il y a de compliqué.
 h_ver: Plusieurs versions d’un mod

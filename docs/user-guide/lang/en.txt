@@ -63,7 +63,7 @@ s_needs2: I think that is a good rule. Nobody should go out alone.
 h_conf: Conflicts
 p_conf1: The yellow bar appears when two ticked mods replace the same file, or set the same value differently. Click {conflicts_details} to see each mod’s value and which one is used.
 c_conf: Two mods both change the damage of the same rifle.
-p_conf2: A conflict does not stop the launch. <b>The game decides the order:</b> the mod lower in its MODS list wins. To move a mod to the bottom, turn it off and on again in that list. To settle it completely, untick one.
+p_conf2: A conflict does not stop the launch. <b>The game decides the order:</b> the mod lower in its MODS list wins. To make a mod win, move it down that list with <b>DN</b>, then restart the game. To settle it completely, untick one.
 s_conf1: Two of them want the same thing, and only one can have it. The last one standing wins.
 s_conf2: ...I don’t see what is confusing about that.
 h_ver: Several versions of one mod

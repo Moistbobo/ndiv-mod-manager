@@ -63,7 +63,7 @@ s_needs2: Acho uma boa regra. Ninguém deveria sair sozinho.
 h_conf: Conflitos
 p_conf1: A barra amarela aparece quando dois mods marcados substituem o mesmo arquivo, ou definem o mesmo valor de formas diferentes. Clique em {conflicts_details} para ver o valor de cada mod e qual é usado.
 c_conf: Dois mods mudam o dano do mesmo fuzil.
-p_conf2: Um conflito não impede o jogo de abrir. <b>Quem decide a ordem é o jogo:</b> vence o mod que estiver mais abaixo na lista MODS. Para levar um mod ao fim da lista, desligue-o e ligue-o de novo ali. Para resolver de vez, desmarque um deles.
+p_conf2: Um conflito não impede o jogo de abrir. <b>Quem decide a ordem é o jogo:</b> vence o mod que estiver mais abaixo na lista MODS. Para um mod vencer, desça-o nessa lista com <b>DN</b> e reinicie o jogo. Para resolver de vez, desmarque um deles.
 s_conf1: Dois querem a mesma coisa, e só um pode ter. Vence o último que ficar de pé.
 s_conf2: ...Não vejo o que há de confuso nisso.
 h_ver: Várias versões de um mod
