@@ -20,7 +20,7 @@ use crate::equipment::{Backups, ItemRef, PendingFiles};
 use crate::error::{Error, Result};
 use crate::folders::Folders;
 use crate::game::{self, MusicPlace};
-use crate::link::LinkKind;
+use crate::link::{self, LinkKind};
 use crate::manifest::ManifestEdit;
 use crate::manifest::ModManifest;
 use crate::override_cfg;
@@ -606,10 +606,26 @@ impl Session {
         Ok(ScriptMods { mods, problems })
     }
 
+    /// Script mods need junctions in the game and hard links in the library, so neither drive may
+    /// be one without them, such as an exFAT drive.
+    pub fn script_mods_supported(&self) -> bool {
+        // A folder that isn't there yet can't be asked, and the one above it is on the same drive.
+        let links = |dir: &Path| {
+            let there = dir.ancestors().find(|d| d.is_dir());
+            there.is_none_or(|d| link::holds_links(false, d))
+        };
+        self.config.game_dir.as_deref().is_none_or(links) && links(&self.paths.script_mods)
+    }
+
     /// The script mods that are on in the active profile, where the last wins a clash, and the ids
-    /// of those that are not in the library.
+    /// of those that are not in the library. None is on where script mods are not supported.
     pub fn active_scripts<'a>(&'a self, mods: &'a [ScriptMod]) -> (Vec<Active<'a>>, Vec<&'a str>) {
         let on = self.profiles.as_ref().map_or(&[][..], Profiles::scripts);
+        let on = if self.script_mods_supported() {
+            on
+        } else {
+            &[]
+        };
         let mut active = Vec::new();
         let mut gone = Vec::new();
         for id in on {
@@ -699,12 +715,18 @@ impl Locked<'_> {
             .into_iter()
             .map(|id| Trouble::Gone { id: id.to_owned() });
         report.troubles.splice(..0, gone);
+        if !on.scripts().is_empty() && !self.script_mods_supported() {
+            report.troubles.insert(0, Trouble::Unsupported);
+        }
         Ok(report)
     }
 
     /// Turns a script mod on or off in the active profile. Turning it on also ticks the ordinary
     /// mods that came with it; turning it off leaves them. The game gets it at the next sync.
     pub fn set_script_mod(&mut self, id: &str, on: bool) -> Result<Ticked> {
+        if on && !self.script_mods_supported() {
+            return Err(Error::ScriptModsUnsupported);
+        }
         let found = self.script_mods()?;
         let known = found.mods.iter().find(|m| m.id == id);
         let bundled: Vec<String> = known
@@ -748,6 +770,9 @@ impl Locked<'_> {
         of: Option<&str>,
         today: &str,
     ) -> std::result::Result<AddedScriptMod, script_mod::Problem> {
+        if !self.script_mods_supported() {
+            return Err(Error::ScriptModsUnsupported.into());
+        }
         let found = self.script_mods()?;
         let updated = of.and_then(|of| found.mods.iter().find(|m| m.id == of));
         let before = updated.map(|m| m.in_use(&self.config.script_versions));

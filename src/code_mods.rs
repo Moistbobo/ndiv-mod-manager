@@ -119,6 +119,11 @@ impl App {
     /// be added as an ordinary mod or package.
     pub(crate) fn take_code_package(&mut self, path: &Path) -> bool {
         match script_mod::claim(path) {
+            Some(Ok(package))
+                if package.contents().is_some() && !self.session.script_mods_supported() =>
+            {
+                self.fail(text::code_mods_need_ntfs());
+            }
             Some(Ok(package)) => {
                 self.code.queue.push_back(package);
                 self.next_code_package();
