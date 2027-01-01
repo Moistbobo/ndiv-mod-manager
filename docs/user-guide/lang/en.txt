@@ -240,3 +240,9 @@ g_pilots: In the game: <b>MODS &gt; CUSTOM PILOTS</b>. Two story pilots have bee
 g_language: In the game: <b>SETTINGS &gt; GAMEPLAY</b>. <b>LANGUAGE</b> is the first row.
 g_music: In the game: <b>MY MUSIC</b> and the name of the song.
 g_decals: In the game: the hangar’s <b>DECALS</b> tab. Your own pictures are under <b>YOUR IMAGES</b>.
+st_easy: Easy!
+st_five: Learn in 5 minutes!
+st_noexp: No experience needed!
+st_dummies: For dummies!
+sn_time: it took me twenty...
+sn_mine: I did not put these here. — S.N.

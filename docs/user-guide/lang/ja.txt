@@ -240,3 +240,9 @@ g_pilots: ゲーム画面：<b>MODS &gt; CUSTOM PILOTS</b>。ストーリーの�
 g_language: ゲーム画面：<b>SETTINGS &gt; GAMEPLAY</b>。<b>LANGUAGE</b> は一番上の行です。
 g_music: ゲーム画面：<b>MY MUSIC</b> と曲名。
 g_decals: ゲーム画面：格納庫の <b>DECALS</b> タブ。自分の画像は <b>YOUR IMAGES</b> の下に出ます。
+st_easy: かんたん！
+st_five: たった5分でわかる！
+st_noexp: 経験不要！
+st_dummies: 初心者でも安心！
+sn_time: 私は20分かかりました……
+sn_mine: 貼ったのは私ではありません。— 栞

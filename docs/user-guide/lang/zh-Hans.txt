@@ -240,3 +240,9 @@ g_pilots: 游戏中：<b>MODS &gt; CUSTOM PILOTS</b>。两名剧情驾驶员已�
 g_language: 游戏中：<b>SETTINGS &gt; GAMEPLAY</b>。<b>LANGUAGE</b> 在第一行。
 g_music: 游戏中：<b>MY MUSIC</b> 和歌曲名称。
 g_decals: 游戏中：机库的 <b>DECALS</b> 标签页。你自己的图片在 <b>YOUR IMAGES</b> 下面。
+st_easy: 超简单！
+st_five: 5分钟学会！
+st_noexp: 零基础也行！
+st_dummies: 小白专用！
+sn_time: 我花了二十分钟……
+sn_mine: 这些不是我贴的。——栞

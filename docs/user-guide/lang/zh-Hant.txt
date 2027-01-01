@@ -240,3 +240,9 @@ g_pilots: 遊戲中：<b>MODS &gt; CUSTOM PILOTS</b>。兩名劇情駕駛員已�
 g_language: 遊戲中：<b>SETTINGS &gt; GAMEPLAY</b>。<b>LANGUAGE</b> 在第一列。
 g_music: 遊戲中：<b>MY MUSIC</b> 和歌曲名稱。
 g_decals: 遊戲中：機庫的 <b>DECALS</b> 分頁。你自己的圖片在 <b>YOUR IMAGES</b> 下面。
+st_easy: 超簡單！
+st_five: 5分鐘學會！
+st_noexp: 零基礎也行！
+st_dummies: 新手專用！
+sn_time: 我花了二十分鐘……
+sn_mine: 這些不是我貼的。——栞

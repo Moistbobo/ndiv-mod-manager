@@ -240,3 +240,9 @@ g_pilots: В игре: <b>MODS &gt; CUSTOM PILOTS</b>. Два сюжетных �
 g_language: В игре: <b>SETTINGS &gt; GAMEPLAY</b>. <b>LANGUAGE</b> — первая строка.
 g_music: В игре: <b>MY MUSIC</b> и название песни.
 g_decals: В игре: вкладка <b>DECALS</b> в ангаре. Ваши картинки находятся под <b>YOUR IMAGES</b>.
+st_easy: Легко!
+st_five: Освоите за 5 минут!
+st_noexp: Опыт не нужен!
+st_dummies: Для чайников!
+sn_time: у меня ушло двадцать...
+sn_mine: Это не я наклеила. — С. Н.

@@ -240,3 +240,9 @@ g_pilots: W grze: <b>MODS &gt; CUSTOM PILOTS</b>. Dwoje pilotów z fabuły zosta
 g_language: W grze: <b>SETTINGS &gt; GAMEPLAY</b>. <b>LANGUAGE</b> to pierwszy wiersz.
 g_music: W grze: <b>MY MUSIC</b> i tytuł utworu.
 g_decals: W grze: karta <b>DECALS</b> w hangarze. Twoje obrazy są pod <b>YOUR IMAGES</b>.
+st_easy: Łatwe!
+st_five: Nauka w 5 minut!
+st_noexp: Bez doświadczenia!
+st_dummies: Dla opornych!
+sn_time: mnie zajęło to dwadzieścia...
+sn_mine: To nie ja je przykleiłam. — S. N.

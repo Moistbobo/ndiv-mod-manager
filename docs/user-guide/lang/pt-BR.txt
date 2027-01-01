@@ -240,3 +240,9 @@ g_pilots: No jogo: <b>MODS &gt; CUSTOM PILOTS</b>. Dois pilotos da história já
 g_language: No jogo: <b>SETTINGS &gt; GAMEPLAY</b>. <b>LANGUAGE</b> é a primeira linha.
 g_music: No jogo: <b>MY MUSIC</b> e o nome da música.
 g_decals: No jogo: a aba <b>DECALS</b> do hangar. Suas imagens ficam em <b>YOUR IMAGES</b>.
+st_easy: Fácil!
+st_five: Aprenda em 5 minutos!
+st_noexp: Sem experiência!
+st_dummies: Para leigos!
+sn_time: eu levei vinte...
+sn_mine: Não fui eu que colei isso. — S. N.
