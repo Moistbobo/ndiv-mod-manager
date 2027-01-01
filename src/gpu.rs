@@ -1,11 +1,11 @@
-//! Which graphics API the window is drawn with.
+//! Which graphics API the window and the contact sheets of `ndivmm-cli` are drawn with.
 
 use eframe::wgpu::{self, Backends, DeviceType};
 
 /// DirectX 12 alone on a Windows PC whose graphics hardware has it, otherwise `None` to leave the
 /// default. Some Vulkan drivers crash the program as it starts (Intel's `igvk64.dll`), which cannot
-/// be caught, so Vulkan must not be loaded at all. `WGPU_BACKEND` is left to the default, which
-/// reads it.
+/// be caught, so Vulkan must not be loaded at all. Also `None` when `WGPU_BACKEND` is set, so the
+/// caller's instance descriptor must read it.
 pub fn preferred_backends() -> Option<Backends> {
     if !cfg!(windows) || Backends::from_env().is_some() {
         return None;

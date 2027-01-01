@@ -1,4 +1,8 @@
-//! A mod's guns and shields: what is in them, what they score, and changing them.
+//! A mod's guns and shields, and its patches of the game's: what is in them, what they score, and
+//! changing them.
+
+use std::collections::BTreeMap;
+use std::rc::Rc;
 
 use clap::Subcommand;
 use ndiv_mod_manager::conflict::{self, ConflictKind, Outcome};
@@ -20,19 +24,25 @@ use crate::{Failure, MAX_NAME_CHARS, Output, cut, prepare};
 
 #[derive(Subcommand)]
 pub enum Command {
-    /// A mod's guns and shields, with their balance scores
+    /// A mod's guns and shields, and its patches of the game's, with their balance scores.
+    /// `not_editable` names the mod's other files, which these commands cannot edit. `remove`
+    /// takes the `removable` ones, and every patch
     List { id: String },
-    /// One item's file, the values the game will use, and the ranges the game allows
+    /// One item's file, the values the game will use, and the ranges the game allows. For a patch,
+    /// `changes` has each value it sets with the game's own beside it
     Show {
         id: String,
-        /// The item's file name without .json, or gun:NAME or shield:NAME
+        /// The item's file name without .json, or gun:NAME or shield:NAME, or its path in the mod
         item: String,
     },
-    /// Change values in an item's file, as KEY=VALUE. An empty VALUE leaves it to the game.
+    /// Change values in an item's file, as KEY=VALUE. An empty VALUE leaves it to the game, and
+    /// takes the change out of a patch.
     ///
     /// Keys: name, about; a gun's stats (see `show`), calibre, two_hand, modes (AUTO,SEMI,BURST),
     /// scope (2,4), point.two_palm, point.two_support, point.two_butt, point.muzzle2 (x,y,z),
-    /// sound.NAME; a shield's style (plates or edged), plates, block_lift.
+    /// sound.fire and sound.reload (a game sound's name, a .ogg, .wav or .mp3 file, or a res://
+    /// path to a sound the mod already has); a shield's style (plates or edged), plates,
+    /// block_lift.
     ///
     /// A gun's projectile: projectile.kind (round, explosive, beam, missile), then by kind
     /// projectile.speed, .gravity, .pierce, .radius, .damage, .falloff (0 to 1), .range, .width,
@@ -52,6 +62,7 @@ pub enum Command {
     #[command(verbatim_doc_comment)]
     Set {
         id: String,
+        /// The item, as `show` takes it
         item: String,
         #[arg(required = true)]
         changes: Vec<String>,
@@ -66,7 +77,27 @@ pub enum Command {
         nose: Option<NoseArg>,
     },
     /// Put an item back to what it was before the manager's edits
-    Restore { id: String, item: String },
+    Restore {
+        id: String,
+        /// The item, as `show` takes it
+        item: String,
+    },
+    /// Delete a patch or a research tree from a mod
+    Remove {
+        id: String,
+        /// The file's name without .json, or KIND:NAME with the kind from `list`, or its path in
+        /// the mod
+        item: String,
+        #[arg(long)]
+        yes: bool,
+    },
+    /// Make an edited item's present values the ones that `restore` goes back to
+    OverwriteDefaults {
+        id: String,
+        item: String,
+        #[arg(long)]
+        yes: bool,
+    },
     /// Add an empty patch of a game file to a mod
     Patch {
         id: String,
@@ -85,15 +116,23 @@ fn kind(kind: Kind) -> &'static str {
     match kind {
         Kind::Gun => "gun",
         Kind::Shield => "shield",
-        _ => "other",
+        Kind::Research => "research",
+        Kind::Rack => "rack",
+        Kind::Machine => "machine",
+        Kind::Fcs => "aim_profiles",
+        Kind::Beta => "beta_classes",
+        Kind::Pilots => "pilot_classes",
+        Kind::Strain => "servo_strain",
+        Kind::Other => "other",
     }
 }
 
-/// The items this command works on: whole guns and shields, not patches or the editor's others.
-fn guns_and_shields(m: &StoreMod) -> Result<Vec<ItemRef>, Failure> {
-    let mut items = equipment::items(m)?;
-    items.retain(|i| matches!(i.kind, Kind::Gun | Kind::Shield) && !i.is_patch());
-    Ok(items)
+/// The mod's guns and shields, whole or patched, and then its other items.
+fn split_items(m: &StoreMod) -> Result<(Vec<ItemRef>, Vec<ItemRef>), Failure> {
+    let items = equipment::items(m)?;
+    Ok(items
+        .into_iter()
+        .partition(|i| matches!(i.kind, Kind::Gun | Kind::Shield)))
 }
 
 pub fn the_mod(
@@ -106,12 +145,32 @@ pub fn the_mod(
 }
 
 pub fn the_item(m: &StoreMod, name: &str) -> Result<ItemRef, Failure> {
-    let items = guns_and_shields(m)?;
+    one_of(&split_items(m)?.0, name)
+}
+
+/// As `the_item`, but of everything in the Mod Editor that may have a model.
+pub fn the_item_with_model(m: &StoreMod, name: &str) -> Result<ItemRef, Failure> {
+    let mut items = equipment::items(m)?;
+    items.retain(ItemRef::may_have_model);
+    one_of(&items, name)
+}
+
+/// The one of `items` that `name` stands for: its file name, its kind and file name, or its path.
+fn one_of(items: &[ItemRef], name: &str) -> Result<ItemRef, Failure> {
+    let with_kind = |i: &ItemRef| format!("{}:{}", kind(i.kind), i.id());
     let matching: Vec<&ItemRef> = items
         .iter()
-        .filter(|i| i.id() == name || format!("{}:{}", kind(i.kind), i.id()) == name)
+        .filter(|i| i.id() == name || i.rel == name || with_kind(i) == name)
         .collect();
-    let named = |i: &ItemRef| format!("{}:{}", kind(i.kind), i.id());
+    // A name that stands for this item alone: a mod can hold a gun and a patch of its namesake.
+    let named = |i: &ItemRef| {
+        let same = |other: &&ItemRef| other.kind == i.kind && other.id() == i.id();
+        if items.iter().filter(same).count() > 1 {
+            i.rel.clone()
+        } else {
+            with_kind(i)
+        }
+    };
     match matching.as_slice() {
         [one] => Ok((*one).clone()),
         [] => Err(Failure::with(
@@ -127,14 +186,100 @@ pub fn the_item(m: &StoreMod, name: &str) -> Result<ItemRef, Failure> {
     }
 }
 
-fn read(m: &StoreMod, item: &ItemRef) -> Result<(Vec<u8>, Document), Failure> {
+/// The modding kit's copies of the game's files, which a patch is read on.
+type GameFiles = BTreeMap<String, Rc<Map<String, Value>>>;
+
+pub fn game_files(session: &Session) -> GameFiles {
+    let game_dir = session.config.game_dir.as_deref();
+    game_dir.map(equipment::game_files).unwrap_or_default()
+}
+
+fn read(games: &GameFiles, m: &StoreMod, item: &ItemRef) -> Result<(Vec<u8>, Document), Failure> {
     let bytes = equipment::read(m, &item.rel)?;
-    let doc = Document::parse(&bytes).map_err(|e| Failure::new(format!("{}: {e}", item.rel)))?;
+    let game = games.get(item.target()).filter(|_| item.is_patch());
+    let doc = match game {
+        Some(game) => Document::patched(game.clone(), &bytes),
+        None => Document::parse(&bytes),
+    };
+    let doc = doc.map_err(|e| Failure::new(format!("{}: {e}", item.rel)))?;
     Ok((bytes, doc))
 }
 
-fn show(session: &Session, m: &StoreMod, item: &ItemRef) -> Output {
-    let (bytes, doc) = read(m, item)?;
+/// An edited item's file, and what it was before the manager's edits.
+fn edited(session: &Session, m: &StoreMod, item: &ItemRef) -> Result<(Vec<u8>, Vec<u8>), Failure> {
+    let current = equipment::read(m, &item.rel)?;
+    match session.backups().state(item, &current) {
+        Backup::Edited { original } => Ok((current, original)),
+        _ => Err(Failure::new(
+            "there is no earlier version: the manager has not edited this file, or the mod has been rebuilt since",
+        )),
+    }
+}
+
+/// Why a patch could not be read on the game's file; `None` when it was. Without that file the
+/// values it leaves alone are not known.
+fn not_laid(games: &GameFiles, item: &ItemRef, doc: &Document) -> Option<String> {
+    if item.is_patch() == doc.is_patch() {
+        return None;
+    }
+    let why = if games.contains_key(item.target()) {
+        "this patch merges records by id".to_owned()
+    } else {
+        format!("the modding kit has no copy of {}", item.target())
+    };
+    Some(format!(
+        "{why}, so the patch can only be shown, restored or removed"
+    ))
+}
+
+/// As `read`, but refuses a patch that could not be read on the game's file.
+pub fn open(
+    games: &GameFiles,
+    m: &StoreMod,
+    item: &ItemRef,
+) -> Result<(Vec<u8>, Document), Failure> {
+    let (bytes, doc) = read(games, m, item)?;
+    match not_laid(games, item, &doc) {
+        Some(why) => Err(Failure::new(why)),
+        None => Ok((bytes, doc)),
+    }
+}
+
+/// Every value in `patch`, by its path in the file, with the game's own beside it when `doc` was
+/// read on the game's file. A `null` value is one the patch takes out, and a `null` of the game's
+/// is one its file leaves out.
+fn changes(doc: &Document, patch: &Value) -> Vec<Value> {
+    fn walk<'a>(doc: &Document, value: &'a Value, path: &mut Vec<&'a str>, found: &mut Vec<Value>) {
+        if let Value::Object(map) = value {
+            for (key, value) in map {
+                path.push(key);
+                walk(doc, value, path, found);
+                path.pop();
+            }
+            return;
+        }
+        let mut change = json!({ "key": path.join("."), "value": value });
+        if doc.is_patch() {
+            change["game"] = json!(doc.game_value(path));
+        }
+        found.push(change);
+    }
+    let mut found = Vec::new();
+    walk(doc, patch, &mut Vec::new(), &mut found);
+    found
+}
+
+fn show(
+    session: &Session,
+    games: &GameFiles,
+    m: &StoreMod,
+    item: &ItemRef,
+    warnings: &mut Vec<String>,
+) -> Output {
+    let (bytes, doc) = read(games, m, item)?;
+    let unknown = not_laid(games, item, &doc);
+    let known = unknown.is_none();
+    warnings.extend(unknown);
     let limits = limits(session);
     let mut stats = Map::new();
     if item.kind == Kind::Gun {
@@ -143,8 +288,8 @@ fn show(session: &Session, m: &StoreMod, item: &ItemRef) -> Output {
             stats.insert(
                 spec.key.into(),
                 json!({
-                    "in_file": doc.stat(spec.key),
-                    "in_game": doc.effective(spec.key, limits.as_ref()),
+                    "in_file": doc.stat(spec.key).filter(|_| doc.is_set(&["stats", spec.key])),
+                    "in_game": known.then(|| doc.effective(spec.key, limits.as_ref())),
                     "min": range.map(|r| r.min),
                     "max": range.map(|r| r.max),
                 }),
@@ -157,13 +302,15 @@ fn show(session: &Session, m: &StoreMod, item: &ItemRef) -> Output {
         "item": item.id(),
         "kind": kind(item.kind),
         "path": item.rel,
-        "score": score::score(&doc, item.kind, limits.as_ref()),
+        "patch": item.is_patch(),
+        "score": known.then(|| score::score(&doc, item.kind, limits.as_ref())),
         "edited": matches!(session.backups().state(item, &bytes), Backup::Edited { .. }),
         "stats": (item.kind == Kind::Gun).then_some(stats),
         "plates_range": limits
             .as_ref()
             .filter(|_| item.kind == Kind::Shield)
             .map(|l| [*l.plates.start(), *l.plates.end()]),
+        "changes": item.is_patch().then(|| changes(&doc, &file)),
         "file": file,
     }))
 }
@@ -198,6 +345,27 @@ pub fn within(key: &str, value: f64, min: f64, max: f64, force: bool) -> Result<
     }
 }
 
+/// Where a key that `change` itself handles is in the file; `None` for one it refuses.
+fn path_of(key: &str, gun: bool, force: bool) -> Option<Vec<&str>> {
+    match key {
+        "name" | "about" => Some(vec![key]),
+        "calibre" | "modes" | "scope" if gun => Some(vec![key]),
+        "two_hand" if gun => Some(vec!["points", key]),
+        "style" | "plates" | "block_lift" if !gun => Some(vec![key]),
+        _ => match key.split_once('.') {
+            Some(("point", point)) => (gun && is_point(point)).then(|| vec!["points", point]),
+            Some(("sound", sound)) => {
+                (force || SOUND_KEYS.contains(&sound)).then(|| vec!["sounds", sound])
+            }
+            _ => (gun && STATS.iter().any(|s| s.key == key)).then(|| vec!["stats", key]),
+        },
+    }
+}
+
+fn is_point(key: &str) -> bool {
+    key == MUZZLE2 || HOLD_POINTS.iter().any(|spec| spec.key == key)
+}
+
 /// Makes one `KEY=VALUE` change to `doc`.
 fn change(doc: &mut Document, change: &str, settings: &mut Settings) -> Result<(), Failure> {
     let (key, value) = change
@@ -210,6 +378,13 @@ fn change(doc: &mut Document, change: &str, settings: &mut Settings) -> Result<(
     let (item_kind, limits, force) = (settings.kind, settings.limits, settings.force);
     let set = (!value.is_empty()).then_some(value);
     let gun = item_kind == Kind::Gun;
+    if set.is_none()
+        && doc.is_patch()
+        && let Some(path) = path_of(key, gun, force)
+    {
+        doc.reset(&path);
+        return Ok(());
+    }
     match key {
         "name" | "about" => doc.set_text(key, value),
         "calibre" if gun => {
@@ -226,7 +401,7 @@ fn change(doc: &mut Document, change: &str, settings: &mut Settings) -> Result<(
                 .map_err(|_| Failure::new("two_hand is true or false"))?,
         ),
         "modes" if gun => {
-            let modes: Option<Vec<String>> =
+            let mut modes: Option<Vec<String>> =
                 set.map(|v| v.split(',').map(|m| m.trim().to_uppercase()).collect());
             if let Some(bad) = modes
                 .iter()
@@ -235,7 +410,16 @@ fn change(doc: &mut Document, change: &str, settings: &mut Settings) -> Result<(
             {
                 return Err(Failure::new(format!("{bad:?} is not one of {MODES:?}")));
             }
+            // The window writes them in the kit's order.
+            if let Some(modes) = modes.as_mut().filter(|_| doc.is_patch()) {
+                let known =
+                    limits.map_or_else(|| MODES.map(str::to_owned).to_vec(), |l| l.modes.clone());
+                modes.sort_by_key(|mode| known.iter().position(|m| m == mode));
+            }
             doc.set_modes(modes);
+            doc.drop_default(&["modes"], |two_hand| {
+                Document::default_modes_for(two_hand, limits)
+            });
         }
         "scope" if gun => {
             let levels = set.map(numbers).transpose()?;
@@ -267,12 +451,14 @@ fn change(doc: &mut Document, change: &str, settings: &mut Settings) -> Result<(
                 within("plates", plates as f64, min as f64, max as f64, force)?;
             }
             doc.set_integer("plates", plates);
+            if let Some(l) = limits {
+                doc.drop_default(&["plates"], |_| l.plates_default);
+            }
         }
         "block_lift" if !gun => doc.set_float("block_lift", number(value)?),
         _ => {
             if let Some(point) = key.strip_prefix("point.").filter(|_| gun) {
-                let known = point == MUZZLE2 || HOLD_POINTS.iter().any(|spec| spec.key == point);
-                if !known {
+                if !is_point(point) {
                     return Err(Failure::new(format!("no such point: {point}")));
                 }
                 let at = match set.map(numbers).transpose()?.as_deref() {
@@ -281,11 +467,6 @@ fn change(doc: &mut Document, change: &str, settings: &mut Settings) -> Result<(
                     Some(_) => return Err(Failure::new("a point is x,y,z")),
                 };
                 doc.set_point(point, at);
-            } else if let Some(sound) = key.strip_prefix("sound.") {
-                if !SOUND_KEYS.contains(&sound) && !force {
-                    return Err(Failure::new(format!("a sound is one of {SOUND_KEYS:?}")));
-                }
-                doc.set_sound(sound, value);
             } else if let Some(spec) = STATS.iter().find(|s| s.key == key).filter(|_| gun) {
                 let value = set.map(number).transpose()?;
                 if let (Some(value), Some(l)) = (value, limits) {
@@ -293,6 +474,10 @@ fn change(doc: &mut Document, change: &str, settings: &mut Settings) -> Result<(
                     within(key, value, range.min, range.max, force)?;
                 }
                 doc.set_stat(spec, value);
+                if let Some(l) = limits {
+                    let limit = l.stat(spec.key);
+                    doc.drop_default(&["stats", spec.key], |two_hand| limit.default_for(two_hand));
+                }
             } else {
                 return Err(Failure::new(format!(
                     "a {} has no setting {key:?}; see `items set --help`",
@@ -309,27 +494,44 @@ pub fn run(session: &mut Session, command: Command, warnings: &mut Vec<String>) 
         Command::List { id } => {
             let m = the_mod(session, &id, warnings)?;
             let limits = limits(session);
-            let items: Vec<Value> = guns_and_shields(&m)?
+            let games = game_files(session);
+            let (items, others) = split_items(&m)?;
+            let items: Vec<Value> = items
                 .iter()
-                .map(|item| match read(&m, item) {
-                    Ok((_, doc)) => json!({
+                .map(|item| {
+                    let mut listed = json!({
                         "item": item.id(),
                         "kind": kind(item.kind),
-                        "name": cut(doc.text("name"), MAX_NAME_CHARS),
-                        "score": score::score(&doc, item.kind, limits.as_ref()),
-                    }),
-                    Err(Failure(error)) => json!({
-                        "item": item.id(),
-                        "kind": kind(item.kind),
-                        "error": error["error"],
-                    }),
+                        "path": item.rel,
+                        "patch": item.is_patch(),
+                    });
+                    match open(&games, &m, item) {
+                        Ok((_, doc)) => {
+                            listed["name"] = json!(cut(doc.text("name"), MAX_NAME_CHARS));
+                            listed["score"] = json!(score::score(&doc, item.kind, limits.as_ref()));
+                        }
+                        Err(Failure(error)) => listed["error"] = error["error"].clone(),
+                    }
+                    listed
                 })
                 .collect();
-            Ok(json!({ "mod": id, "items": items }))
+            let others: Vec<Value> = others
+                .iter()
+                .map(|item| {
+                    json!({
+                        "path": item.rel,
+                        "kind": kind(item.kind),
+                        "patch": item.is_patch(),
+                        "removable": equipment::removable(item),
+                    })
+                })
+                .collect();
+            Ok(json!({ "mod": id, "items": items, "not_editable": others }))
         }
         Command::Show { id, item } => {
             let m = the_mod(session, &id, warnings)?;
-            show(session, &m, &the_item(&m, &item)?)
+            let item = the_item(&m, &item)?;
+            show(session, &game_files(session), &m, &item, warnings)
         }
         Command::Set {
             id,
@@ -342,11 +544,14 @@ pub fn run(session: &mut Session, command: Command, warnings: &mut Vec<String>) 
             let locked = prepare(session, warnings)?;
             let m = the_mod(&locked, &id, warnings)?;
             let item = the_item(&m, &item)?;
-            let (opened, mut doc) = read(&m, &item)?;
+            let games = game_files(&locked);
+            let (opened, mut doc) = open(&games, &m, &item)?;
             let limits = limits(&locked);
             if limits.is_none() {
-                warnings
-                    .push("the modding kit could not be read, so ranges are not checked".into());
+                warnings.push(
+                    "the modding kit could not be read, so ranges and sound names are not checked"
+                        .into(),
+                );
             }
             if nose.is_some()
                 && !changes
@@ -360,6 +565,7 @@ pub fn run(session: &mut Session, command: Command, warnings: &mut Vec<String>) 
                 m: &m,
                 kind: item.kind,
                 limits: limits.as_ref(),
+                game_dir: locked.config.game_dir.as_deref(),
                 research: mods.iter().flat_map(equipment::research_unlocks).collect(),
                 nose: nose.map(Into::into),
                 force,
@@ -375,22 +581,50 @@ pub fn run(session: &mut Session, command: Command, warnings: &mut Vec<String>) 
                 requires: None,
             });
             locked.write_item(&m, &item, file, edit.as_ref())?;
-            show(&locked, &m, &item)
+            show(&locked, &games, &m, &item, warnings)
         }
         Command::Restore { id, item } => {
             let locked = prepare(session, warnings)?;
             let m = the_mod(&locked, &id, warnings)?;
             let item = the_item(&m, &item)?;
-            let current = equipment::read(&m, &item.rel)?;
-            let Backup::Edited { original } = locked.backups().state(&item, &current) else {
-                return Err(Failure::new(
-                    "there is no earlier version: the manager has not edited this file, or the mod has been rebuilt since",
-                ));
-            };
+            let (current, original) = edited(&locked, &m, &item)?;
             let sounds = Default::default();
             let file = Some((current.as_slice(), original.as_slice(), &sounds));
             locked.write_item(&m, &item, file, None)?;
-            show(&locked, &m, &item)
+            show(&locked, &game_files(&locked), &m, &item, warnings)
+        }
+        Command::Remove { id, item, yes } => {
+            let locked = prepare(session, warnings)?;
+            let m = the_mod(&locked, &id, warnings)?;
+            let item = one_of(&equipment::items(&m)?, &item)?;
+            if !equipment::removable(&item) {
+                return Err(Failure::new(format!(
+                    "{} is the mod's own; only a patch or a research tree can be removed",
+                    item.rel
+                )));
+            }
+            if !yes {
+                return Err(Failure::with(
+                    "this deletes the file for good; pass --yes",
+                    "would_delete",
+                    json!([item.rel]),
+                ));
+            }
+            locked.remove_item(&m, &item)?;
+            Ok(json!({ "mod": id, "removed": item.rel }))
+        }
+        Command::OverwriteDefaults { id, item, yes } => {
+            let locked = prepare(session, warnings)?;
+            let m = the_mod(&locked, &id, warnings)?;
+            let item = the_item(&m, &item)?;
+            edited(&locked, &m, &item)?;
+            if !yes {
+                return Err(Failure::new(
+                    "this forgets what the item was before the manager's edits; pass --yes",
+                ));
+            }
+            locked.backups().make_default(&item)?;
+            show(&locked, &game_files(&locked), &m, &item, warnings)
         }
         Command::Patch { id, target } => {
             let locked = prepare(session, warnings)?;
@@ -405,9 +639,7 @@ pub fn run(session: &mut Session, command: Command, warnings: &mut Vec<String>) 
 
 fn add_patch(locked: &Locked, id: &str, target: &str, warnings: &mut Vec<String>) -> Output {
     let m = the_mod(locked, id, warnings)?;
-    let game_dir = locked.config.game_dir.as_deref();
-    let game_files = game_dir.map(equipment::game_files).unwrap_or_default();
-    let offered = equipment::patch_targets(&game_files);
+    let offered = equipment::patch_targets(&game_files(locked));
     if !offered.contains(target) {
         return Err(Failure::with(
             format!("the game has no file to patch at {target}"),

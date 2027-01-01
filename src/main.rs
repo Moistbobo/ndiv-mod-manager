@@ -480,7 +480,6 @@ impl App {
         app.refresh();
         app.recover();
         app.restore_links();
-        app.describe_setup();
         app
     }
 
@@ -514,12 +513,17 @@ impl App {
             return self.fail(e);
         }
         self.telemetry.apply(self.session.config.telemetry.as_ref());
-        self.describe_setup();
     }
 
-    fn describe_setup(&mut self) {
+    /// Counts the install once the game folder is known, or on `closing` without one.
+    fn describe_setup(&mut self, closing: bool) {
+        let game_version = match &self.session.config.game_dir {
+            Some(_) => self.game_version.as_deref().unwrap_or("unknown"),
+            None if closing => "no_folder",
+            None => return,
+        };
         self.telemetry.setup(&telemetry::Setup {
-            game_version: self.game_version.as_deref(),
+            game_version,
             language: text::lang().code(),
             mod_editor: self.session.config.mod_editor,
             mods: self.mods.len(),
@@ -3175,6 +3179,11 @@ impl App {
         let Some(dir) = pick_folder(text::choose_game_dialog(), current) else {
             return;
         };
+        self.use_game_dir(dir);
+    }
+
+    /// Takes the folder the player picked as the game folder.
+    fn use_game_dir(&mut self, dir: PathBuf) {
         if game::is_game_dir(&dir) {
             self.pending_script = None;
             self.change_config(|config| config.game_dir = Some(dir));
@@ -3285,6 +3294,10 @@ fn jpg_path(mut path: PathBuf) -> PathBuf {
 }
 
 impl eframe::App for App {
+    fn on_exit(&mut self) {
+        self.describe_setup(true);
+    }
+
     /// Comes before each `ui`, and alone while the window is minimized or covered, when eframe
     /// calls nothing else. What must not wait for the window to be seen is done here.
     fn logic(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
@@ -3292,6 +3305,8 @@ impl eframe::App for App {
         if self.delete_all.as_ref().is_some_and(|d| d.erased()) {
             return;
         }
+        // Here, so that every way of choosing or finding the game folder is seen.
+        self.describe_setup(false);
         if ctx.input(|i| i.viewport().close_requested()) {
             self.on_close_requested(ctx);
         }
