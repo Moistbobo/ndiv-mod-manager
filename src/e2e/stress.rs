@@ -78,6 +78,7 @@ fn nothing_covers_anything_at_the_smallest_size_in_any_language() {
             assert!(found.is_empty(), "{}", found.join("\n"));
             // A longer line takes the place of the game's version when there is no game.
             gui.app.session.config.game_dir = None;
+            gui.app.session.config.compat_notice_for = None;
             gui.app.tab = Tab::Mods;
             for lang in Lang::ALL {
                 gui.set_lang(lang);

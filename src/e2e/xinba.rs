@@ -6,7 +6,7 @@ use std::time::{Duration, Instant};
 use ndiv_mod_manager::text;
 
 use super::gui::{Gui, write};
-use super::journey;
+use super::{journey, ntfs_journey};
 
 pub(super) const NAME: &str = "Research";
 pub(super) const PACK: &str = "Xinba Tree";
@@ -104,7 +104,7 @@ fn assert_shows(gui: &Gui, badge: bool, untick: bool, by_hand: bool, packs: bool
 
 #[test]
 fn the_library_copy_is_marked_until_it_and_its_packs_are_off() {
-    journey(
+    ntfs_journey(
         module_path!(),
         "the_library_copy_is_marked_until_it_and_its_packs_are_off",
         |gui| {
@@ -150,7 +150,7 @@ fn drop_4_2_0(gui: &mut Gui) {
 
 #[test]
 fn tech_tree_4_2_0_alone_is_not_marked_built_in() {
-    journey(
+    ntfs_journey(
         module_path!(),
         "tech_tree_4_2_0_alone_is_not_marked_built_in",
         |gui| {
@@ -169,7 +169,7 @@ fn tech_tree_4_2_0_alone_is_not_marked_built_in() {
 
 #[test]
 fn tech_tree_4_2_0_updates_4_1_8_without_the_built_in_mark() {
-    journey(
+    ntfs_journey(
         module_path!(),
         "tech_tree_4_2_0_updates_4_1_8_without_the_built_in_mark",
         |gui| {
@@ -226,7 +226,7 @@ fn a_copy_put_in_by_hand_is_marked() {
 
 #[test]
 fn an_older_game_warns_about_nothing() {
-    journey(module_path!(), "an_older_game_warns_about_nothing", |gui| {
+    ntfs_journey(module_path!(), "an_older_game_warns_about_nothing", |gui| {
         game_is(gui, "0.7.13");
         add_research(gui);
         assert_shows(gui, false, false, false, false);
@@ -238,7 +238,7 @@ fn an_older_game_warns_about_nothing() {
 
 #[test]
 fn another_module_on_his_loader_is_not_marked() {
-    journey(
+    ntfs_journey(
         module_path!(),
         "another_module_on_his_loader_is_not_marked",
         |gui| {

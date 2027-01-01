@@ -27,6 +27,13 @@ jobs:
         with:
           toolchain: stable
 
+      # The journeys run a second time on a drive without hard links or junctions.
+      - name: Make an exFAT drive
+        shell: pwsh
+        run: |
+          ./tools/exfat-drive.ps1
+          "NDIV_E2E_NON_NTFS=X:\tmp" >> $env:GITHUB_ENV
+
       - name: Journeys
         run: "cargo test --locked --bin ndiv_mod_manager e2e::"
 
@@ -35,6 +42,7 @@ jobs:
         if: ${{ !cancelled() }}
         env:
           NDIV_SHOTS: ${{ github.workspace }}\shots
+          NDIV_E2E_NON_NTFS: '' # A second run would write over the first one's pictures.
         run: cargo test --locked --bin ndiv_mod_manager -- --include-ignored e2e::tour reading_pictures
 
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2

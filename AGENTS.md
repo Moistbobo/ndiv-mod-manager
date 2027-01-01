@@ -7,6 +7,8 @@
   [.claude/skills/user-guide/SKILL.md](.claude/skills/user-guide/SKILL.md) and follow it.
 - **Changing the manager itself:** see [docs/developing.md](docs/developing.md). Run `.\check.ps1` before
   you report that a change works.
+- **Writing or running end-to-end tests:** they run on NTFS and on a drive without links. Follow
+  "Drives without links" in [docs/developing.md](docs/developing.md).
 
 ## Cloud sessions (Linux)
 

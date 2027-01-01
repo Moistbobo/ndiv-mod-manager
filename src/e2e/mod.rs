@@ -29,4 +29,4 @@ mod telemetry;
 mod tour;
 mod xinba;
 
-use gui::journey;
+use gui::{journey, ntfs_journey};
