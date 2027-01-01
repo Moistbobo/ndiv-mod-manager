@@ -905,3 +905,41 @@ fn a_zip_with_code_is_left_for_the_window() {
     assert!(added, "{said}");
     assert_eq!(listed(dir)["id"], "core");
 }
+
+#[test]
+fn a_folder_with_code_is_left_for_the_window() {
+    let tmp = setup(&[]);
+    let dir = tmp.path();
+    let script = ("one/a.gd", "extends Node");
+    let settings = ("override.cfg", "[autoload]\none=\"*res://one/a.gd\"\n");
+    let manifest = (
+        "mods/two/mod.json",
+        r#"{"id":"two","name":"Two","version":"1"}"#,
+    );
+    let add = |name: &str, files: &[(&str, &str)]| {
+        let folder = dir.join(name);
+        for (file, text) in files {
+            write(&folder.join(file), text.as_bytes());
+        }
+        cli(dir, &["mods", "add", &folder.display().to_string()])
+    };
+    let unusable = ("override.cfg", "[autoload]\none=load(1)\n");
+
+    for (name, files, wanted) in [
+        ("code", &[script, settings][..], "mod with code"),
+        ("both", &[script, settings, manifest][..], "mod with code"),
+        ("unusable", &[script, unusable, manifest][..], "line 2"),
+    ] {
+        let (added, said) = add(name, files);
+        let error = said["error"].as_str().unwrap();
+        assert!(!added && error.contains(wanted), "{name}: {said}");
+    }
+    assert_eq!(ok(dir, &["mods", "list"])["mods"], json!([]));
+    assert_eq!(ok(dir, &["status"])["script_mods"], json!([]));
+
+    // Settings that set nothing are no reason to leave a folder's mods out.
+    let nothing = ("override.cfg", "[autoload]\n");
+    let (added, said) = add("nothing", &[script, nothing, manifest]);
+    assert!(added, "{said}");
+    assert_eq!(said["added_mods"][0]["id"], "two");
+}
