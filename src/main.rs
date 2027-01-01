@@ -8,6 +8,7 @@ use std::sync::mpsc::{Receiver, Sender, TryRecvError, channel};
 use std::time::{Duration, Instant};
 
 use eframe::egui;
+use eframe::egui_wgpu::WgpuSetup;
 use ndiv_mod_manager::added;
 use ndiv_mod_manager::agent::Access;
 use ndiv_mod_manager::collection;
@@ -21,6 +22,7 @@ use ndiv_mod_manager::error::short_name;
 use ndiv_mod_manager::export::{self, Source as ExportSource};
 use ndiv_mod_manager::folders::{self, Folders};
 use ndiv_mod_manager::game::{MusicPlace, Switches};
+use ndiv_mod_manager::gpu;
 use ndiv_mod_manager::import::{self, Destination};
 use ndiv_mod_manager::limits::Limits;
 use ndiv_mod_manager::link::LinkKind;
@@ -211,7 +213,7 @@ fn main() -> eframe::Result {
     log::info!("started in {}", exe_dir.display());
 
     let mut app = App::new(paths, &exe_dir);
-    let options = eframe::NativeOptions {
+    let mut options = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()
             .with_title(TITLE)
             .with_inner_size([1280.0, 800.0])
@@ -223,6 +225,12 @@ fn main() -> eframe::Result {
             }),
         ..Default::default()
     };
+    if let Some(backends) = gpu::preferred_backends()
+        && let WgpuSetup::CreateNew(setup) = &mut options.wgpu_options.wgpu_setup
+    {
+        log::info!("drawing with {backends:?} only");
+        setup.instance_descriptor.backends = backends;
+    }
     eframe::run_native(
         "NDIV Mod Manager",
         options,
