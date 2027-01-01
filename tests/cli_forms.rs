@@ -4,11 +4,12 @@
 mod common;
 
 use std::path::Path;
+use std::rc::Rc;
 
 use common::*;
 use ndiv_mod_manager::equipment::{
-    self, Document, ItemRef, Lockable, Locks, MachineFcs, NOZZLE, Part, Side, machine_specs,
-    set_lock,
+    self, Document, ItemRef, Lockable, Locks, MachineFcs, ModelSlot, NOZZLE, Part, PendingFiles,
+    Side, machine_specs, set_lock,
 };
 use ndiv_mod_manager::limits::Limits;
 use ndiv_mod_manager::projectile::{
@@ -16,6 +17,7 @@ use ndiv_mod_manager::projectile::{
 };
 use ndiv_mod_manager::session::Locked;
 use ndiv_mod_manager::store::StoreMod;
+use ndiv_mod_manager::tscn::{self, Layout, Nose, Picked};
 use serde_json::json;
 
 const CORE: &str = "app/store/core";
@@ -782,4 +784,44 @@ fn a_large_tree_is_still_checked_and_edited() {
     let node = &json_at(dir, TREE)["nodes"][7];
     assert_eq!(node["cost"], json!({ "core_points1": 3 }));
     assert_eq!(node["name"], "Seven");
+}
+
+#[test]
+fn a_racks_model_is_converted_as_the_window_converts_it() {
+    let picked = tempfile::tempdir().unwrap();
+    let source = picked.path().join("box.glb");
+    write(&source, &triangle());
+    let arg = format!("model={}", source.display());
+    let args = ["items", "set", "core", "pod", &arg, "--nose", "up"];
+    let (tmp, _) = alike(pod, &args, |_, locked, mods| {
+        let (m, item, opened, mut doc) = item(locked, mods, POD);
+        let Picked::Model(model) = tscn::load(&source).unwrap() else {
+            panic!("a .glb is converted");
+        };
+        let scene = tscn::write(&model, Nose::Up, Layout::Rack)
+            .unwrap()
+            .into_bytes();
+        let mut added = PendingFiles::new();
+        let rel = equipment::model_path(&m, &added, "box.glb", &scene).unwrap();
+        doc.set_model(ModelSlot::Rack, &format!("res://{rel}"));
+        added.insert(rel, Rc::new(scene));
+        let new = doc.to_bytes();
+        let file = Some((opened.as_slice(), new.as_slice(), &added));
+        locked.write_item(&m, &item, file, None).unwrap();
+    });
+    let scene = format!("{CORE}/assets/mods/core/editor_models/box.tscn");
+    assert!(tmp.path().join(scene).is_file());
+}
+
+#[test]
+fn a_patch_without_the_kits_file_is_refused_and_named_by_check() {
+    let tmp = setup(&[("core", "[]")]);
+    let dir = tmp.path();
+    kit(dir);
+    put(dir, &format!("{CORE}/{BETA}"), &json!({}));
+    let error = refused(dir, &["items", "show", "core", "beta_kinds"]);
+    let said = error["error"].as_str().unwrap();
+    assert!(said.contains("no form"), "{said}");
+    let checked = ok(dir, &["check", "core"]);
+    assert!(checked["warnings"].to_string().contains(BETA), "{checked}");
 }

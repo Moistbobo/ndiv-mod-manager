@@ -567,37 +567,6 @@ fn an_emptied_projectile_model_takes_its_size_with_it() {
 }
 
 /// A `.glb` of one triangle.
-fn triangle() -> Vec<u8> {
-    let corners: [f32; 9] = [0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0, 0.0];
-    let binary: Vec<u8> = corners.iter().flat_map(|c| c.to_le_bytes()).collect();
-    let mut json = json!({
-        "asset": { "version": "2.0" },
-        "buffers": [{ "byteLength": binary.len() }],
-        "bufferViews": [{ "buffer": 0, "byteLength": binary.len() }],
-        "accessors": [{ "bufferView": 0, "componentType": 5126, "count": 3, "type": "VEC3",
-            "min": [0, 0, 0], "max": [1, 1, 0] }],
-        "meshes": [{ "primitives": [{ "attributes": { "POSITION": 0 } }] }],
-        "nodes": [{ "mesh": 0 }],
-        "scenes": [{ "nodes": [0] }],
-        "scene": 0,
-    })
-    .to_string()
-    .into_bytes();
-    json.resize(json.len().next_multiple_of(4), b' ');
-    let length = 12 + 8 + json.len() + 8 + binary.len();
-    let word = |n: usize| (n as u32).to_le_bytes();
-    let mut glb = b"glTF".to_vec();
-    glb.extend(word(2));
-    glb.extend(word(length));
-    glb.extend(word(json.len()));
-    glb.extend(b"JSON");
-    glb.extend(json);
-    glb.extend(word(binary.len()));
-    glb.extend(b"BIN\0");
-    glb.extend(binary);
-    glb
-}
-
 fn aiko(dir: &Path) {
     write(&dir.join("app/custom_pilots/Aiko/Aiko.glb"), b"glb");
     put(

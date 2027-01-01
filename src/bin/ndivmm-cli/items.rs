@@ -26,7 +26,7 @@ pub enum Command {
     /// One item's file, the values the game will use, and the ranges the game allows
     Show {
         id: String,
-        /// The item's file name without .json (a custom TSF's folder), or KIND:NAME such as gun:rifle
+        /// The item's file name without .json (a custom TSF's folder), or KIND:NAME such as gun:rifle, or its path in the mod
         item: String,
     },
     /// Change values in an item's file, as KEY=VALUE. An empty VALUE leaves it to the game.
@@ -167,7 +167,15 @@ pub fn the_item(m: &StoreMod, name: &str) -> Result<ItemRef, Failure> {
         many => Err(Failure::with(
             format!("more than one item is called {name}"),
             "items",
-            json!(many.iter().map(|i| named(i)).collect::<Vec<_>>()),
+            // A whole file and a patch of the same name are told apart by their paths.
+            json!(
+                many.iter()
+                    .map(|i| {
+                        let shared = many.iter().filter(|o| named(o) == named(i)).count() > 1;
+                        if shared { i.rel.clone() } else { named(i) }
+                    })
+                    .collect::<Vec<_>>()
+            ),
         )),
     }
 }
