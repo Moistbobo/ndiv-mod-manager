@@ -46,8 +46,11 @@ command.
 | `mods list`, `add`, `enable`, `disable`, `delete` | `enable` only ticks, and also ticks what a mod needs. `add` keeps another version beside the first and uses it, and takes a folder of mods; `delete` deletes every version, or one with `--version` |
 | `mods new`, `use`, `needs`, `author`, `replace` | Make an empty mod, put a version in use, set the mods a mod needs, set its author, and put a picture or sound in place of one of the game's |
 | `mods replaceable [<mod>] [--filter <text>]` | The game's pictures and sounds that a mod can replace, and which of them this mod replaces. The list is long |
+| `script-mods off`, `move`, `use`, `delete` | Mods with code, by the `id` that `status` lists: turn one off, move it `up` or `down` in the priority order, put an installed version in use, or delete it or one `--version`. `use` refuses a version that you have not accepted as it is |
 | `profiles list`, `select`, `create`, `rename`, `delete` | Profiles |
 | `sync`, `launch` | Link the ticked mods, and the mods with code that are on, into the game; `launch` then starts it |
+| `folders list`, `create`, `rename`, `delete`, `move` | The folders of the mod list or the pilot list: `folders move mods my_mod --to Guns`, or `--out` to take it out of its folder. Folders change nothing about what loads. A collection moves with its members. `mods list` and `pilots list` name each one's `folder` |
+| `folders sort` | Sort the mods that are in no folder, as auto categorize does in the window. Without `--yes`, it only lists what would move |
 | `pilots list`, `add`, `on`, `off`, `delete`, `background`, `style` | Custom pilots. `style` shows or sets how one flies and fights |
 | `files list`, `add`, `on`, `off`, `move`, `delete` | Translations and music, by the `id` in `files list` |
 | `items list`, `show`, `set`, `restore` | A mod's guns and shields, their values and balance scores. `items set --help` lists the keys |
@@ -74,9 +77,12 @@ ndivmm-cli mods new "My Mod"
 ndivmm-cli items patch my_mod data/equipment/guns/type87.json
 ndivmm-cli items set other_mod rifle projectile.kind=missile lock.max_locks=4 pylon=true
 ndivmm-cli items set other_mod rifle projectile.model=missile.glb --nose up
+ndivmm-cli items set other_mod rifle sound.fire=boom.ogg
 ```
 
 `delete` removes files for good, so it needs `--yes`. Without it, it lists what it would delete.
 `items overwrite-defaults` also needs it, as the values from before your edits are then gone.
+`folders delete` also needs `--yes`, but leaves the mods or pilots installed.
 As in the window, pilots, user files and mod files cannot be changed while the game is running.
-Switching scripts on or off is left to the window, and so is adding a mod with code.
+Adding, accepting and turning on a mod with code is left to the window, and so is switching your own
+scripts in `override.cfg` on or off.

@@ -8,16 +8,16 @@ use ndiv_mod_manager::store::{self, Scan, StoreMod};
 use ndiv_mod_manager::{equipment, game, replacement, script_mod, text};
 use serde_json::{Value, json};
 
-use crate::{Failure, MAX_NAME_CHARS, Output, cut, prepare};
+use crate::{Failure, MAX_NAME_CHARS, Output, cut, folders, prepare};
 
 #[derive(Subcommand)]
 pub enum Mods {
     /// Every mod in the mods folder. `version` and `path` are of the version in use, and `versions`
-    /// names all of them when there are several
+    /// names all of them when there are several. `folder` is where the window lists the mod
     List,
     /// Copy a mod zip or folder into the mods folder. Another version of a mod already there is
     /// kept beside it and becomes the one in use. A folder that holds mods adds each one that is
-    /// not there yet, and no scripts
+    /// not there yet, and no scripts. A mod with code is refused: only the window adds one
     Add { path: PathBuf },
     /// Make an empty mod
     New { name: String },
@@ -161,16 +161,6 @@ fn add_package(locked: &mut Locked, found: Package, warnings: &mut Vec<String>) 
     Ok(json!({ "added_mods": added, "already_installed": installed, "errors": errors }))
 }
 
-/// Whether the window would take this zip as a mod with code, and ask the player about it.
-fn is_code_zip(path: &Path) -> bool {
-    let zip = path
-        .extension()
-        .is_some_and(|e| e.eq_ignore_ascii_case(game::ZIP_EXTENSION));
-    zip && path.is_file()
-        && store::read_manifest(path).is_err()
-        && script_mod::inspect(path).is_ok_and(|package| package.contents().is_some())
-}
-
 fn needs(
     session: &mut Session,
     id: &str,
@@ -260,6 +250,7 @@ fn list(session: &Session, warnings: &mut Vec<String>) -> Output {
     let Scan { mods, versions, .. } = scan_versions(session, warnings)?;
     let deployed = session.deployed()?;
     let unmet = session.unmet(&mods, &deployed);
+    let collections = folders::collections(&mods);
     let listed: Vec<Value> = mods
         .iter()
         .map(|m| {
@@ -281,6 +272,10 @@ fn list(session: &Session, warnings: &mut Vec<String>) -> Output {
                 "enabled": session.enabled().contains(&manifest.id),
                 "linked": deployed.iter().any(|(n, _)| *n == name),
                 "missing_needs": unmet.get(&manifest.id),
+                "folder": session
+                    .folders
+                    .as_ref()
+                    .and_then(|f| folders::shown_in(f, &collections, &manifest.id)),
             })
         })
         .collect();
@@ -330,17 +325,22 @@ pub fn run(session: &mut Session, command: Mods, warnings: &mut Vec<String>) -> 
         Mods::Replaceable { id, filter } => replaceable(session, id, &filter, warnings),
         Mods::Add { path } => {
             let mut locked = prepare(session, warnings)?;
+            // First, or a folder's ordinary mods would go in without its scripts.
+            match script_mod::claim(&path) {
+                Some(Ok(package)) if package.contents().is_some() => {
+                    return Err(Failure::new(format!(
+                        "{} is a mod with code, which only the player can add, in the manager's window",
+                        path.display()
+                    )));
+                }
+                Some(Err(refusal)) => return Err(Failure::new(refusal.message(&path))),
+                _ => {}
+            }
             if path.is_dir()
                 && !path.join(game::MANIFEST_FILE).is_file()
                 && let Some(found) = package::read(&locked.store, &path)?
             {
                 return add_package(&mut locked, found, warnings);
-            }
-            if is_code_zip(&path) {
-                return Err(Failure::new(format!(
-                    "{} is a mod with code, which only the player can add, in the manager's window",
-                    path.display()
-                )));
             }
             let AddedMod { added, saved } = locked.add_mod(&path)?;
             let errors: Vec<String> = saved.err().iter().map(ToString::to_string).collect();
