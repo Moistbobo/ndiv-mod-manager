@@ -202,6 +202,14 @@ fn script_mods(session: &Session, warnings: &mut Vec<String>) -> Result<(Value, 
 fn status(session: &Session, warnings: &mut Vec<String>) -> Output {
     let game_dir = session.config.game_dir.as_deref();
     let (script_mods, script_clashes) = script_mods(session, warnings)?;
+    let linked = session.deployed()?;
+    let by_hand = session.mods_added_by_hand(&linked).into_iter().map(|m| {
+        json!({
+            "id": m.id,
+            "name": cut(&m.name, MAX_NAME_CHARS),
+            "version": cut(&m.version, MAX_NAME_CHARS),
+        })
+    });
     Ok(json!({
         "game_dir": game_dir,
         "game_version": game_dir.and_then(game::installed_version),
@@ -211,7 +219,8 @@ fn status(session: &Session, warnings: &mut Vec<String>) -> Output {
         "user_files_dir": session.config.user_dropbox_dir(&session.paths),
         "profile": session.profiles.as_ref().map(|p| p.active()),
         "ticked": session.enabled(),
-        "linked": session.deployed()?.into_iter().map(|(name, _)| name).collect::<Vec<_>>(),
+        "added_in_game": by_hand.collect::<Vec<_>>(),
+        "linked": linked.into_iter().map(|(name, _)| name).collect::<Vec<_>>(),
         "scripts": scripts(session, warnings),
         "script_mods": script_mods,
         "script_clashes": script_clashes,

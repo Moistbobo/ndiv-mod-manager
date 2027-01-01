@@ -24,6 +24,26 @@ fn enabling_ticks_what_is_needed_and_sync_links_it() {
 }
 
 #[test]
+fn a_mod_put_in_the_game_by_hand_is_listed_apart_from_the_linked_ones() {
+    let tmp = setup(&[("core", "[]")]);
+    let dir = tmp.path();
+    ok(dir, &["mods", "enable", "core"]);
+    ok(dir, &["sync"]);
+    let manifest = json!({ "id": "hand", "name": "n".repeat(1000), "version": "2" });
+    write(
+        &dir.join("mods/hand/mod.json"),
+        manifest.to_string().as_bytes(),
+    );
+    let status = ok(dir, &["status"]);
+    assert_eq!(status["linked"], json!(["core"]));
+    let by_hand = status["added_in_game"].as_array().unwrap();
+    assert_eq!(by_hand.len(), 1);
+    assert_eq!(by_hand[0]["id"], "hand");
+    assert_eq!(by_hand[0]["version"], "2");
+    assert!(by_hand[0]["name"].as_str().unwrap().chars().count() <= 201);
+}
+
+#[test]
 fn an_unknown_mod_is_refused_with_the_ones_there_are() {
     let tmp = setup(&[("core", "[]")]);
     let error = refused(tmp.path(), &["mods", "enable", "nope"]);
