@@ -69,6 +69,8 @@ pub enum Command {
     ///
     /// Aim profiles (fcs:pylon_fcs): profiles.ID (true adds one, false removes it), then
     /// profiles.ID.NAME, profiles.ID.score.CLASS and profiles.ID.range.CLASS. ID can be standard.
+    ///
+    /// A patch of the BETA classes (beta:beta_kinds): kinds.CLASS.NAME, in the file's units.
     #[command(verbatim_doc_comment)]
     Set {
         id: String,

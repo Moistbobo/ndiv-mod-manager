@@ -58,8 +58,7 @@ impl Class<'_> {
     }
 
     fn has(self, doc: &Document, tail: &[&str]) -> bool {
-        let path = self.path(tail);
-        doc.game_value(&path).is_some_and(|v| v.is_number())
+        doc.beta_has(&self.path(tail))
     }
 
     fn specs(self, doc: &Document, card: BetaCard) -> Vec<&'static BetaSpec> {

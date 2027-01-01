@@ -2,6 +2,7 @@
 //! that lists its fields: the key, what is allowed, and the `Document` call the window makes for
 //! it. Showing, setting and checking all go by that one list.
 
+mod beta;
 mod fcs;
 mod machine;
 mod rack;
@@ -10,9 +11,13 @@ mod tsf;
 use std::collections::{BTreeMap, BTreeSet};
 use std::rc::Rc;
 
-use ndiv_mod_manager::equipment::{self, Backup, Document, ItemRef, Kind, Locks, PendingFiles};
+use ndiv_mod_manager::equipment::{
+    self, Backup, BetaRanges, Document, ItemRef, Kind, Locks, PendingFiles,
+};
+use ndiv_mod_manager::game;
 use ndiv_mod_manager::limits::Limits;
 use ndiv_mod_manager::manifest::ManifestEdit;
+use ndiv_mod_manager::reference::Reference;
 use ndiv_mod_manager::session::{Locked, Session};
 use ndiv_mod_manager::store::StoreMod;
 use ndiv_mod_manager::tscn::Nose;
@@ -30,6 +35,7 @@ pub struct Ctx<'a> {
     pub research: BTreeSet<String>,
     /// Every mod's aim profiles.
     pub profiles: BTreeSet<String>,
+    pub beta_ranges: BetaRanges,
     pub force: bool,
     pub nose: Option<Nose>,
 }
@@ -43,6 +49,10 @@ impl<'a> Ctx<'a> {
             game_files: game_dir.map(equipment::game_files).unwrap_or_default(),
             research: mods.iter().flat_map(equipment::research_unlocks).collect(),
             profiles: mods.iter().flat_map(equipment::fcs_profiles).collect(),
+            beta_ranges: game_dir
+                .and_then(|dir| Reference::load(&game::modding_kit_reference(dir)))
+                .map(|reference| equipment::beta_ranges(&reference))
+                .unwrap_or_default(),
             force: false,
             nose: None,
         }
@@ -281,6 +291,7 @@ fn form(item: &ItemRef) -> Option<Form> {
         Kind::Machine if item.custom_tsf().is_none() => form("machine", machine::fields),
         Kind::Machine => form("tsf", tsf::fields),
         Kind::Fcs => form("fcs", fcs::fields),
+        Kind::Beta => form("beta", beta::fields),
         _ => None,
     }
 }

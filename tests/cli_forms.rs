@@ -453,3 +453,58 @@ fn aim_profiles_are_saved_as_the_window_saves_them() {
     let removed = ok(dir, &[&set[..], &["profiles.mk2=false"]].concat());
     assert_eq!(removed["fields"]["profiles.mk2"], serde_json::Value::Null);
 }
+
+const BETA: &str = "patches/core/data/beta_kinds.json";
+
+fn beta_classes(dir: &Path) {
+    write(
+        &dir.join("mods/MODDING_KIT/mod_reference.json"),
+        br#"{"format":1,"files":[{"path":"data/beta_kinds.json","title":"BETA","keys":[
+            {"key":"kinds.tank.hp","min":1,"max":100},
+            {"key":"kinds.tank.armour.front.rifle","min":0,"max":4}
+        ]}]}"#,
+    );
+    put(
+        dir,
+        "mods/MODDING_KIT/game_files/data/beta_kinds.json",
+        &json!({ "kinds": { "tank": { "hp": 7, "armour": { "front": { "rifle": 1 } } } } }),
+    );
+    put(dir, &format!("{CORE}/{BETA}"), &json!({}));
+}
+
+#[test]
+fn beta_classes_are_saved_as_the_window_saves_them() {
+    let args = [
+        "items",
+        "set",
+        "core",
+        "beta:beta_kinds",
+        "kinds.tank.hp=12",
+        "kinds.tank.armour.front.rifle=0.5",
+    ];
+    let (tmp, printed) = alike(beta_classes, &args, |_, locked, mods| {
+        save(locked, mods, BETA, |doc, _| {
+            doc.set_beta(&["kinds", "tank", "hp"], 12.0);
+            doc.set_beta(&["kinds", "tank", "armour", "front", "rifle"], 0.5);
+        });
+    });
+    assert_eq!(printed["fields"]["kinds.tank.hp"]["game"], 7);
+    let dir = tmp.path();
+    assert_eq!(problems(dir), "[]");
+    let set = ["items", "set", "core", "beta_kinds"];
+    out_of_range(
+        dir,
+        &[&set[..], &["kinds.tank.hp=101"]].concat(),
+        "1 to 100",
+    );
+    refused(dir, &[&set[..], &["kinds.tank.speed=1"]].concat());
+    ok(dir, &[&set[..], &["kinds.tank.hp=101", "--force"]].concat());
+    let found = problems(dir);
+    let wanted = "beta_kinds.json: kinds.tank.hp is 101, outside 1 to 100";
+    assert!(found.contains(wanted), "{found}");
+    let reset = ok(dir, &[&set[..], &["kinds.tank.hp="]].concat());
+    assert_eq!(
+        reset["file"]["kinds"]["tank"]["hp"],
+        serde_json::Value::Null
+    );
+}
