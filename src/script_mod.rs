@@ -89,6 +89,20 @@ pub enum Refusal {
     UnsafeName(String),
 }
 
+impl Refusal {
+    /// Why the package was not added, naming what was dropped.
+    pub fn message(&self, path: &Path) -> String {
+        let name = short_name(path);
+        match self {
+            Self::NoScript => text::refused_no_script(&name),
+            Self::NoSettings => text::refused_no_settings(&name),
+            Self::Settings(block::Refusal::NotPlain { line }) => text::refused_line(&name, *line),
+            Self::Settings(block::Refusal::SecondFile) => text::refused_second_file(&name),
+            Self::UnsafeName(file) => text::refused_unsafe(&name, file),
+        }
+    }
+}
+
 #[derive(Debug)]
 pub enum Problem {
     Refused(Refusal),
@@ -270,6 +284,29 @@ pub fn inspect(path: &Path) -> Result<Package> {
     };
     package.read()?;
     Ok(package)
+}
+
+/// Whether the window takes this dropped path as a mod with code: a package, which it asks about
+/// or unpacks, or the reason it refuses it. `None` leaves the path to be added as an ordinary mod
+/// or folder of mods.
+pub fn claim(path: &Path) -> Option<std::result::Result<Package, Refusal>> {
+    let zip = path
+        .extension()
+        .is_some_and(|e| e.eq_ignore_ascii_case(game::ZIP_EXTENSION));
+    if !(zip || path.is_dir()) || store::read_manifest(path).is_ok() {
+        return None;
+    }
+    match inspect(path) {
+        // A folder of ordinary mods goes the usual way.
+        Ok(package) if package.contents().is_none() && !zip => None,
+        Ok(package) => Some(Ok(package)),
+        // What the usual way says about these is as good, or it can still use them.
+        Err(Problem::Refused(Refusal::NoScript | Refusal::UnsafeName(_)))
+        | Err(Problem::Failed(_)) => None,
+        // An `override.cfg` that sets nothing is no reason to leave a folder's mods out.
+        Err(Problem::Refused(Refusal::NoSettings)) if !zip => None,
+        Err(Problem::Refused(refusal)) => Some(Err(refusal)),
+    }
 }
 
 fn zip_items(zip: &mut archive::FileZip, path: &Path) -> Result<Vec<Item>> {
