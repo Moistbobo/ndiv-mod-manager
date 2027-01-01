@@ -15,7 +15,7 @@ const load = url => new Promise(r => { f.onload = () => r(); f.src = url; });
 (async () => {
   for (const url of PAGES) {
     await load(url); await wait(150);
-    const d = f.contentDocument, root = d.documentElement, bar = d.querySelector(".picks"), say = what => wrong.push(`${url}: ${what}`);
+    const d = f.contentDocument, w0 = f.contentWindow, root = d.documentElement, bar = d.querySelector(".picks"), say = what => wrong.push(`${url}: ${what}`);
     const pictures = [...d.images]; pictures.forEach(i => i.loading = "eager");
     await Promise.all(pictures.map(i => i.complete || new Promise(r => { i.onload = i.onerror = r; })));
     for (const src of new Set(pictures.filter(i => !i.naturalWidth).map(i => i.src))) {
@@ -25,8 +25,17 @@ const load = url => new Promise(r => { f.onload = () => r(); f.src = url; });
       if (!again.naturalWidth) say(`${src.split("/").pop()} does not load`);
     }
     root.style.scrollBehavior = "auto";
-    for (const width of [1200, 360]) {
+    for (const width of [1200, 760, 360]) {
       f.style.width = width + "px"; await wait(50);
+      w0.scrollTo(0, 0);
+      const hero = d.querySelector(".hero img").getBoundingClientRect(), edge = d.querySelector("header").getBoundingClientRect();
+      const head = { left: hero.left + hero.width * 0.33, right: hero.left + hero.width * 0.69, top: hero.top + hero.height * 0.03, bottom: hero.top + hero.height * 0.36 };
+      for (const label of d.querySelectorAll(".hero :is(.st, .sn)")) {
+        const r = label.getBoundingClientRect();
+        if (!r.width) continue;
+        if (r.left < head.right && r.right > head.left && r.top < head.bottom && r.bottom > head.top) say(`"${label.textContent}" covers Shiori's face at ${width} px`);
+        if (r.top < edge.top - 4 || r.bottom > edge.bottom + 4) say(`"${label.textContent}" hangs out of the top of the page at ${width} px`);
+      }
       if (root.scrollWidth > root.clientWidth) say(`wider than the screen at ${width} px`);
       if (bar.scrollWidth > bar.clientWidth) say(`the menus do not fit at ${width} px`);
       d.querySelectorAll("h2[id]")[2].scrollIntoView(); await wait(30);
@@ -85,6 +94,7 @@ def dead_links(site):
 
 
 def main():
+    sys.stdout.reconfigure(encoding="utf-8", errors="replace")  # a problem can quote words in any language
     args = argparse.ArgumentParser()
     args.add_argument("--section", default="")
     args.add_argument("--lang", default="en")

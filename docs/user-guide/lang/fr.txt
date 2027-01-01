@@ -27,7 +27,7 @@ q6: Cochez le mod et cliquez sur {launch}.
 c_nogame: Pas encore de jeu : l’avertissement et son bouton sont en haut à gauche.
 p_first: <b>La première fois que vous utilisez un mod</b>, cochez-le aussi dans le menu MODS du jeu, puis redémarrez le jeu. Ensuite, la case du gestionnaire suffit.
 s_first1: Relisez cette dernière partie, s’il vous plaît. Nouveau mod : le cocher aussi dans le jeu, redémarrer une fois.
-s_first2: Quand on me dit « ça ne marche pas », c’est là que je regarde en premier. Je ne suis pas fâchée. Je... tiens juste le compte.
+s_first2: Quand on me dit « ça ne marche pas », c’est là que je regarde en premier. Je ne suis pas fâchée. Je... compte, c’est tout.
 h_warn: Windows vous met en garde contre l’exe
 p_warn: L’exe n’est pas signé, donc SmartScreen peut indiquer que l’éditeur est inconnu. Chaque version est compilée par GitHub Actions, et ses notes donnent un SHA-256 et, si l’analyse a abouti, un rapport VirusTotal. Une analyse propre signifie qu’aucun moteur n’a signalé le fichier. Ce n’est pas une garantie. Pour vérifier votre copie, comparez ceci au SHA-256 des notes :
 h_crash: Il demande à envoyer des rapports de plantage
@@ -149,7 +149,7 @@ m2: Les autres cliquent sur {mp_compare} et le collent.
 m3: Chaque mod affiche {mp_same} ou {mp_mismatch}, avec ce qu’il faut faire. Corrigez, puis lancez.
 p_multi2: La liste n’est que du texte : récupérez les mods manquants entre vous ou auprès de leurs auteurs. Le gestionnaire ne change aucune coche à votre place, et le jeu a le dernier mot quand vous rejoignez. Les mods mis à la main dans le dossier <code>mods</code> du jeu ne sont pas comparés. Les textures, les tenues, les arbres de recherche et les sons remplacés n’ont pas à être identiques.
 s_multi1: Comparez vos listes avant la sortie, pas pendant. Tout le monde, s’il vous plaît. Même si vous êtes certains.
-s_multi2: J’ai attendu à un point de rendez-vous quelqu’un qui n’a pas pu rejoindre. Je préférerais ne pas recommencer.
+s_multi2: J’ai attendu à un point de rendez-vous quelqu’un qui n’a pas pu nous rejoindre. Je préférerais ne pas recommencer.
 h_edit: Éditeur de mods
 p_edit: Cet onglet change les nombres d’un mod : armes, boucliers, râteliers, machines, classes de BETA et plus encore. Il est caché tant que vous ne le demandez pas.
 e1: Ouvrez les paramètres avec le bouton en forme d’engrenage.
@@ -189,7 +189,7 @@ s_back1: Faites une sauvegarde aujourd’hui, s’il vous plaît. Pas quand quel
 s_back2: J’en garde trois. Une est dans mon casier. Je ne suis pas inquiète, je suis prête. Il y a une différence.
 h_del: Supprimer un mod
 p_del: <b>La suppression est définitive.</b> Rien ne va dans la Corbeille. La boîte de dialogue liste tous les fichiers qui vont disparaître, alors lisez-la d’abord. Si vous voulez seulement sortir un mod du jeu, décochez-le.
-s_del: Décocher, c’est un au revoir. Supprimer, c’est un adieu. Soyez sûrs de celui que vous voulez dire.
+s_del: Décocher, c’est un au revoir. Supprimer, c’est un adieu. Sachez bien lequel vous voulez.
 h_rem: Retirer le gestionnaire
 p_rem: Fermez le jeu, puis choisissez {delete_all_button} dans les paramètres :
 th_level: Niveau
@@ -240,3 +240,9 @@ g_pilots: Dans le jeu : <b>MODS &gt; CUSTOM PILOTS</b>. Deux pilotes de l’hist
 g_language: Dans le jeu : <b>SETTINGS &gt; GAMEPLAY</b>. <b>LANGUAGE</b> est la première ligne.
 g_music: Dans le jeu : <b>MY MUSIC</b> et le nom du morceau.
 g_decals: Dans le jeu : l’onglet <b>DECALS</b> du hangar. Vos propres images sont sous <b>YOUR IMAGES</b>.
+st_easy: Facile !
+st_five: Appris en 5 minutes !
+st_noexp: Sans expérience !
+st_dummies: Pour les nuls !
+sn_time: il m’en a fallu vingt...
+sn_mine: Ce n’est pas moi qui les ai collées. — S. N.

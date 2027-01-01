@@ -240,3 +240,9 @@ g_pilots: 게임 화면: <b>MODS &gt; CUSTOM PILOTS</b>. 스토리 파일럿 두
 g_language: 게임 화면: <b>SETTINGS &gt; GAMEPLAY</b>. <b>LANGUAGE</b>가 첫 줄에 있습니다.
 g_music: 게임 화면: <b>MY MUSIC</b>과 노래 이름.
 g_decals: 게임 화면: 격납고의 <b>DECALS</b> 탭. 직접 넣은 그림은 <b>YOUR IMAGES</b> 아래에 있습니다.
+st_easy: 쉬워요!
+st_five: 5분이면 끝!
+st_noexp: 경험 없어도 OK!
+st_dummies: 왕초보용!
+sn_time: 저는 20분 걸렸어요...
+sn_mine: 제가 붙인 게 아닙니다. — S. N.
