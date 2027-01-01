@@ -40,6 +40,29 @@ const load = url => new Promise(r => { f.onload = () => r(); f.src = url; });
         seen.add(f.contentWindow.getComputedStyle(d.body).backgroundColor);
       }
       if (seen.size !== themes.options.length) say("two themes have the same background, or one is missing from guide.css");
+      // Another language comes into the open page: nothing loads again, and the reader stays where they were.
+      const w = f.contentWindow, pick = d.getElementById("lang"), piece = d.querySelectorAll("main h3")[9];
+      const fetched = async url => new DOMParser().parseFromString(await (await fetch(url)).text(), "text/html");
+      // The words and not the markup, because the page marks the section that the reader is in.
+      const same = (part, page) => d.querySelector(part).textContent === page.querySelector(part).textContent;
+      const to = async code => {
+        pick.value = code; pick.dispatchEvent(new Event("change"));
+        for (let i = 0; i < 100 && root.lang !== code; i++) await wait(20);
+        await wait(50);
+      };
+      f.style.width = "1200px"; w.kept = true; piece.scrollIntoView(); await wait(50);
+      const top = piece.getBoundingClientRect().top;
+      await to("ja");
+      if (!w.kept) say("changing the language loaded the page again");
+      else {
+        const ja = await fetched("ja/index.html");
+        if (d.querySelector("main").innerHTML !== ja.querySelector("main").innerHTML || !same(".picks", ja) || !same("#jump", ja) || d.title !== ja.title) say("changing the language left words of the old one");
+        if (!w.location.pathname.endsWith("/ja/index.html")) say("changing the language did not change the address");
+        if (Math.abs(piece.getBoundingClientRect().top - top) > 2) say("changing the language moved the reader");
+        if ([...d.images].some(i => i.complete && !i.naturalWidth)) say("changing the language broke a picture");
+        await to("en");
+        if (!same("main", await fetched("index.html")) || pick.value !== "en") say("changing the language back did not bring English back");
+      }
       localStorage.clear();
     }
   }
