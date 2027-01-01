@@ -3,7 +3,10 @@
 
 use std::collections::BTreeMap;
 
-use eframe::egui::{self, Align, Align2, FontId, Layout, RichText, Sense, vec2};
+use eframe::egui::{
+    self, Align, Align2, Atom, FontId, Layout, Popup, RectAlign, RichText, Sense, Shape, Stroke,
+    TextWrapMode, text::LayoutJob, text::TextFormat, vec2,
+};
 use ndiv_mod_manager::dropbox::{FileKind, FileState, UserFile};
 use ndiv_mod_manager::game::{self, MusicPlace};
 use ndiv_mod_manager::text;
@@ -16,6 +19,22 @@ use super::{
     tick_box,
 };
 use crate::{App, Tab};
+
+/// A page to open in the browser: its label, the line under it, and its address.
+type Link = (fn() -> &'static str, fn() -> &'static str, &'static str);
+
+const TRANSLATION_LINKS: [Link; 2] = [
+    (
+        text::download_translations,
+        text::download_translations_note,
+        "https://github.com/Moistbobo/ndiv-localisation-automation/releases",
+    ),
+    (
+        text::request_language,
+        text::request_language_note,
+        "https://github.com/Moistbobo/ndiv-localisation-automation/issues/new?template=request-language.yml",
+    ),
+];
 
 /// Where each column sits in a row, shared by the header and the rows.
 struct Columns {
@@ -217,7 +236,11 @@ fn panel(ui: &mut egui::Ui, actions: &mut Vec<Action>, running: bool, p: &mut Pa
                     ui.label(RichText::new(count).monospace().color(pal.dim));
                 });
             });
-            shown_switch(ui, p.shown, |_| {});
+            shown_switch(ui, p.shown, |ui| {
+                if p.kind == FileKind::Translation {
+                    translation_links(ui);
+                }
+            });
         });
 
     let filter = p.filter.trim().to_lowercase();
@@ -413,6 +436,45 @@ fn panel(ui: &mut egui::Ui, actions: &mut Vec<Action>, running: bool, p: &mut Pa
                     };
                     help_lines(ui, lines);
                 });
+        });
+}
+
+fn translation_links(ui: &mut egui::Ui) {
+    let pal = Palette::of(ui);
+    // Painted, as the fonts have no letter for it.
+    let arrow = Atom::paint(vec2(7.0, 4.0), |ui, args| {
+        let at = args.rect;
+        let corners = vec![at.left_top(), at.right_top(), at.center_bottom()];
+        ui.painter()
+            .add(Shape::convex_polygon(corners, pal.info, Stroke::NONE));
+    });
+    let label = RichText::new(text::get_translations()).color(pal.info);
+    let button = ui.add(egui::Button::new((label, arrow)).frame_when_inactive(false));
+    Popup::menu(&button)
+        .align(RectAlign::BOTTOM_END)
+        .show(|ui| {
+            ui.set_min_width(240.0);
+            let font = egui::TextStyle::Button.resolve(ui.style());
+            for (i, (label, note, url)) in TRANSLATION_LINKS.into_iter().enumerate() {
+                if i > 0 {
+                    let (_, gap) = ui.allocate_space(vec2(0.0, 5.0));
+                    let line = gap.shrink2(vec2(gap.width() * 0.075, 0.0));
+                    ui.painter()
+                        .hline(line.x_range(), line.center().y, Stroke::new(1.0, pal.line));
+                }
+                // The label takes the button's color.
+                let plain = TextFormat::simple(font.clone(), egui::Color32::PLACEHOLDER);
+                let mut words = LayoutJob::default();
+                words.append(label(), 0.0, plain.clone());
+                words.append("\n", 0.0, plain);
+                let small = TextFormat::simple(FontId::proportional(11.0), pal.dim);
+                words.append(note(), 0.0, small);
+                let item = egui::Button::new(words).wrap_mode(TextWrapMode::Extend);
+                if ui.add(item).on_hover_text(url).clicked() {
+                    ui.ctx().open_url(egui::OpenUrl::new_tab(url));
+                    ui.close();
+                }
+            }
         });
 }
 

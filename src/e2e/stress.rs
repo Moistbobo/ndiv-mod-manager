@@ -98,6 +98,52 @@ fn nothing_covers_anything_at_the_smallest_size_in_any_language() {
 }
 
 #[test]
+fn the_translations_menu_fits_at_the_smallest_size_in_every_language() {
+    journey(
+        module_path!(),
+        "the_translations_menu_fits_at_the_smallest_size_in_every_language",
+        |gui| {
+            gui.size = SMALLEST;
+            gui.app.tab = Tab::UserFiles;
+            // Text cut off by the edge of the window would touch it.
+            let window = egui::Rect::from_min_size(egui::Pos2::ZERO, SMALLEST).shrink(2.0);
+            for lang in Lang::ALL {
+                gui.set_lang(lang);
+                let menu = text::get_translations();
+                gui.click(menu);
+                gui.shot(&format!("translations_menu_{lang:?}"));
+                let at = gui.at(menu);
+                for filter in [
+                    text::show_all(),
+                    text::show_enabled(),
+                    text::show_disabled(),
+                ] {
+                    let filter = gui.at(filter);
+                    assert!(filter.right() < at.left(), "{lang:?}\n{}", gui.screen());
+                    let apart = (filter.center().y - at.center().y).abs();
+                    assert!(apart < 4.0, "{lang:?}\n{}", gui.screen());
+                }
+                assert!(at.right() < SMALLEST.x / 2.0, "{lang:?}\n{}", gui.screen());
+                let item = |label, note| format!("{label}\n{note}");
+                for shown in [
+                    menu.to_owned(),
+                    item(
+                        text::download_translations(),
+                        text::download_translations_note(),
+                    ),
+                    item(text::request_language(), text::request_language_note()),
+                ] {
+                    assert!(!gui.cut(&shown), "{lang:?} {shown}\n{}", gui.screen());
+                    let at = gui.at(&shown);
+                    assert!(window.contains_rect(at), "{lang:?} {shown} {at:?}");
+                }
+                press(gui, Key::Escape, Modifiers::NONE);
+            }
+        },
+    );
+}
+
+#[test]
 fn what_does_not_fit_ends_in_an_ellipsis_and_shows_in_full_on_hover() {
     journey(
         module_path!(),

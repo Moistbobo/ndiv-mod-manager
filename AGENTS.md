@@ -3,6 +3,8 @@
 - **Packaging or fixing a mod that runs scripts through `override.cfg`:** read
   [docs/packaging-code-mods.md](docs/packaging-code-mods.md) and follow it.
 - **Packaging any other mod:** see [docs/mod-format.md](docs/mod-format.md).
+- **Updating the illustrated user guide:** read
+  [.claude/skills/user-guide/SKILL.md](.claude/skills/user-guide/SKILL.md) and follow it.
 - **Changing the manager itself:** see [docs/developing.md](docs/developing.md). Run `.\check.ps1` before
   you report that a change works.
 

@@ -8,6 +8,7 @@ use std::sync::mpsc::{Receiver, Sender, TryRecvError, channel};
 use std::time::{Duration, Instant};
 
 use eframe::egui;
+use eframe::egui_wgpu::WgpuSetup;
 use ndiv_mod_manager::added;
 use ndiv_mod_manager::agent::Access;
 use ndiv_mod_manager::collection;
@@ -21,11 +22,13 @@ use ndiv_mod_manager::error::short_name;
 use ndiv_mod_manager::export::{self, Source as ExportSource};
 use ndiv_mod_manager::folders::{self, Folders};
 use ndiv_mod_manager::game::{MusicPlace, Switches};
+use ndiv_mod_manager::gpu;
 use ndiv_mod_manager::import::{self, Destination};
 use ndiv_mod_manager::limits::Limits;
 use ndiv_mod_manager::link::LinkKind;
 use ndiv_mod_manager::manifest::ModManifest;
 use ndiv_mod_manager::model::Source;
+use ndiv_mod_manager::multiplayer;
 use ndiv_mod_manager::override_cfg::{self, Entry, OffLines, block};
 use ndiv_mod_manager::package::{self, Package};
 use ndiv_mod_manager::pilots::Pilot;
@@ -211,7 +214,7 @@ fn main() -> eframe::Result {
     log::info!("started in {}", exe_dir.display());
 
     let mut app = App::new(paths, &exe_dir);
-    let options = eframe::NativeOptions {
+    let mut options = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()
             .with_title(TITLE)
             .with_inner_size([1280.0, 800.0])
@@ -223,6 +226,12 @@ fn main() -> eframe::Result {
             }),
         ..Default::default()
     };
+    if let Some(backends) = gpu::preferred_backends()
+        && let WgpuSetup::CreateNew(setup) = &mut options.wgpu_options.wgpu_setup
+    {
+        log::info!("drawing with {backends:?} only");
+        setup.instance_descriptor.backends = backends;
+    }
     eframe::run_native(
         "NDIV Mod Manager",
         options,
@@ -471,7 +480,6 @@ impl App {
         app.refresh();
         app.recover();
         app.restore_links();
-        app.describe_setup();
         app
     }
 
@@ -505,12 +513,17 @@ impl App {
             return self.fail(e);
         }
         self.telemetry.apply(self.session.config.telemetry.as_ref());
-        self.describe_setup();
     }
 
-    fn describe_setup(&mut self) {
+    /// Counts the install once the game folder is known, or on `closing` without one.
+    fn describe_setup(&mut self, closing: bool) {
+        let game_version = match &self.session.config.game_dir {
+            Some(_) => self.game_version.as_deref().unwrap_or("unknown"),
+            None if closing => "no_folder",
+            None => return,
+        };
         self.telemetry.setup(&telemetry::Setup {
-            game_version: self.game_version.as_deref(),
+            game_version,
             language: text::lang().code(),
             mod_editor: self.session.config.mod_editor,
             mods: self.mods.len(),
@@ -2506,12 +2519,9 @@ impl App {
             .game_dir
             .as_deref()
             .and_then(Limits::for_game);
-        let old = self
-            .game_version
-            .as_deref()
-            .is_some_and(|v| game::is_older(v, game::MULTIPLAYER_TAB_SINCE));
-        let kit = self.session.config.game_dir.as_deref().filter(|_| !old);
-        self.mp_reference = kit.and_then(|dir| Reference::load(&game::modding_kit_reference(dir)));
+        let game_dir = self.session.config.game_dir.as_deref();
+        self.mp_reference =
+            game_dir.and_then(|dir| multiplayer::reference(dir, self.game_version.as_deref()).ok());
         if self.mp_reference.is_none() && self.tab == Tab::Multiplayer {
             self.tab = Tab::Mods;
         }
@@ -2564,6 +2574,18 @@ impl App {
         }
         if self.take_code_package(path) {
             return;
+        }
+        if let Some(unpacked) = dropbox::unpack_translations(path).transpose() {
+            self.tab = Tab::UserFiles;
+            self.decals_in_front = false;
+            return match unpacked {
+                Ok(translations) => {
+                    for file in translations.files() {
+                        self.add_user_file(file);
+                    }
+                }
+                Err(e) => self.fail_add(path, e),
+            };
         }
         if path.is_dir() && !path.join(game::MANIFEST_FILE).is_file() {
             match package::read(&self.session.store, path) {
@@ -3169,6 +3191,11 @@ impl App {
         let Some(dir) = pick_folder(text::choose_game_dialog(), current) else {
             return;
         };
+        self.use_game_dir(dir);
+    }
+
+    /// Takes the folder the player picked as the game folder.
+    fn use_game_dir(&mut self, dir: PathBuf) {
         if game::is_game_dir(&dir) {
             self.pending_script = None;
             self.change_config(|config| config.game_dir = Some(dir));
@@ -3279,6 +3306,10 @@ fn jpg_path(mut path: PathBuf) -> PathBuf {
 }
 
 impl eframe::App for App {
+    fn on_exit(&mut self) {
+        self.describe_setup(true);
+    }
+
     /// Comes before each `ui`, and alone while the window is minimized or covered, when eframe
     /// calls nothing else. What must not wait for the window to be seen is done here.
     fn logic(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
@@ -3286,6 +3317,8 @@ impl eframe::App for App {
         if self.delete_all.as_ref().is_some_and(|d| d.erased()) {
             return;
         }
+        // Here, so that every way of choosing or finding the game folder is seen.
+        self.describe_setup(false);
         if ctx.input(|i| i.viewport().close_requested()) {
             self.on_close_requested(ctx);
         }

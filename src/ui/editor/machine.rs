@@ -164,9 +164,7 @@ fn row(
     let spec = &specs[0];
     let path = spec.path();
     let limit = limits.and_then(|l| l.machine(spec.key));
-    let range = limit
-        .and_then(|l| l.range.clone())
-        .filter(|r| *r.start() > f64::MIN && *r.end() < f64::MAX);
+    let range = Limits::machine_range(limits, spec.key);
     let standard = limit.and_then(|l| l.default.as_ref()?.as_f64());
     let decimals = usize::from(spec.decimals);
     let shown = doc

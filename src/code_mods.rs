@@ -7,11 +7,10 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use eframe::egui;
 use ndiv_mod_manager::error::{Error, short_name};
-use ndiv_mod_manager::override_cfg::block;
 use ndiv_mod_manager::script_mod::findings::Finding;
 use ndiv_mod_manager::script_mod::live::{self, Clash};
-use ndiv_mod_manager::script_mod::{self, Contents, Package, Problem, Refusal, Staged, Strength};
-use ndiv_mod_manager::{added, game, import, package, store, text};
+use ndiv_mod_manager::script_mod::{self, Contents, Package, Problem, Staged, Strength};
+use ndiv_mod_manager::{added, import, package, text};
 
 use crate::{App, Tab, ui};
 
@@ -115,46 +114,19 @@ fn today() -> String {
     added::date(now.map_or(0, |since| since.as_secs()))
 }
 
-/// Why a package was not added, naming what was dropped.
-fn refused(path: &Path, refusal: &Refusal) -> String {
-    let name = short_name(path);
-    match refusal {
-        Refusal::NoScript => text::refused_no_script(&name),
-        Refusal::NoSettings => text::refused_no_settings(&name),
-        Refusal::Settings(block::Refusal::NotPlain { line }) => text::refused_line(&name, *line),
-        Refusal::Settings(block::Refusal::SecondFile) => text::refused_second_file(&name),
-        Refusal::UnsafeName(file) => text::refused_unsafe(&name, file),
-    }
-}
-
 impl App {
     /// Takes a dropped zip or folder that is for this side of the manager. `false` leaves it to
     /// be added as an ordinary mod or package.
     pub(crate) fn take_code_package(&mut self, path: &Path) -> bool {
-        let zip = path
-            .extension()
-            .is_some_and(|e| e.eq_ignore_ascii_case(game::ZIP_EXTENSION));
-        if !(zip || path.is_dir()) || store::read_manifest(path).is_ok() {
-            return false;
-        }
-        match script_mod::inspect(path) {
-            // A folder of ordinary mods goes the usual way.
-            Ok(package) if package.contents().is_none() && !zip => false,
-            Ok(package) => {
+        match script_mod::claim(path) {
+            Some(Ok(package)) => {
                 self.code.queue.push_back(package);
                 self.next_code_package();
-                true
             }
-            // What the usual way says about these is as good, or it can still use them.
-            Err(Problem::Refused(Refusal::NoScript | Refusal::UnsafeName(_)))
-            | Err(Problem::Failed(_)) => false,
-            // An `override.cfg` that sets nothing is no reason to leave a folder's mods out.
-            Err(Problem::Refused(Refusal::NoSettings)) if !zip => false,
-            Err(Problem::Refused(refusal)) => {
-                self.fail(refused(path, &refusal));
-                true
-            }
+            Some(Err(refusal)) => self.fail(refusal.message(path)),
+            None => return false,
         }
+        true
     }
 
     /// Asks about the next package once nothing else is being asked or unpacked.
@@ -301,7 +273,7 @@ impl App {
 
     fn code_problem(&mut self, path: &Path, problem: Problem) {
         match problem {
-            Problem::Refused(refusal) => self.fail(refused(path, &refusal)),
+            Problem::Refused(refusal) => self.fail(refusal.message(path)),
             Problem::Failed(e) => self.fail_add(path, e),
         }
     }
