@@ -256,6 +256,7 @@ pub enum Action {
     /// The answers to the dialog that enables the Mod Editor.
     EnableModEditor,
     CancelModEditor,
+    CompatDetails,
     CloseCompatNotice,
     /// Whether `ndivmm-cli` may be used here.
     SetAgentAccess(bool),
@@ -284,8 +285,9 @@ pub fn draw(app: &mut App, root: &mut egui::Ui) -> Vec<Action> {
     }
     // After the settings, so it opens over them.
     let config = &app.session.config;
-    if app.compatibility_mode && config.compat_notice_for != config.game_dir {
-        compat_notice(root, &mut actions);
+    let unread = app.compatibility_mode && config.compat_notice_for != config.game_dir;
+    if unread || app.compat_details {
+        compat_notice(app, root, &mut actions);
     }
     if app.version_presses == UNLOCK_PRESSES {
         mod_editor_warning(root, &mut actions);
@@ -515,6 +517,26 @@ fn top_bar(app: &App, root: &mut egui::Ui, actions: &mut Vec<Action>) {
             });
         });
 
+    if app.compatibility_mode || app.code_mods_off {
+        let strip = egui::Frame::new()
+            .fill(pal.info.gamma_multiply(0.16))
+            .inner_margin(egui::Margin::symmetric(12, 6))
+            .stroke(Stroke::new(1.0, pal.info.gamma_multiply(0.6)));
+        egui::Panel::top("compat")
+            .resizable(false)
+            .frame(strip)
+            .show(root, |ui| {
+                ui.horizontal(|ui| {
+                    ui.label(RichText::new(text::compat_mode()).color(pal.info).strong());
+                    ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                        if ui.button(text::details()).clicked() {
+                            actions.push(Action::CompatDetails);
+                        }
+                    });
+                });
+            });
+    }
+
     if !app.settings_open && app.problems_here().next().is_some() {
         let strip = egui::Frame::new()
             .fill(pal.danger.gamma_multiply(0.16))
@@ -723,8 +745,18 @@ fn unsaved_warning(
     }
 }
 
-/// Says once for each game folder that its drive has no links.
-fn compat_notice(root: &egui::Ui, actions: &mut Vec<Action>) {
+/// What compatibility mode changes. It shows itself once for each game folder on a drive without
+/// links.
+fn compat_note(app: &App) -> &'static str {
+    // With the game on NTFS, only the manager's drive is short of links.
+    if app.compatibility_mode {
+        text::compat_mode_note()
+    } else {
+        text::code_mods_need_ntfs()
+    }
+}
+
+fn compat_notice(app: &App, root: &egui::Ui, actions: &mut Vec<Action>) {
     let pal = Palette::of(root);
     let frame = egui::Frame::new()
         .fill(pal.panel)
@@ -737,7 +769,7 @@ fn compat_notice(root: &egui::Ui, actions: &mut Vec<Action>) {
             ui.set_width(420.0);
             ui.spacing_mut().item_spacing.y = 6.0;
             ui.label(RichText::new(text::compat_mode()).size(17.0).strong());
-            ui.label(text::compat_mode_note());
+            ui.label(compat_note(app));
             ui.add_space(6.0);
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                 let close = egui::Button::new(text::close()).min_size(vec2(0.0, 28.0));
@@ -928,9 +960,9 @@ fn settings(app: &App, root: &egui::Ui, actions: &mut Vec<Action>) {
                             ui.label(RichText::new(text::game_version_is(version)).color(pal.dim));
                         }
                     });
-                    if app.compatibility_mode {
-                        ui.label(RichText::new(text::compat_mode()).color(pal.warn).strong());
-                        ui.label(RichText::new(text::compat_mode_note()).color(pal.dim));
+                    if app.compatibility_mode || app.code_mods_off {
+                        ui.label(RichText::new(text::compat_mode()).color(pal.info).strong());
+                        ui.label(RichText::new(compat_note(app)).color(pal.dim));
                     }
                     ui.add_space(10.0);
 

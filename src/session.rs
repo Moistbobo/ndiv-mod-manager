@@ -716,9 +716,6 @@ impl Locked<'_> {
             .into_iter()
             .map(|id| Trouble::Gone { id: id.to_owned() });
         report.troubles.splice(..0, gone);
-        if !on.scripts().is_empty() && !self.script_mods_supported() {
-            report.troubles.insert(0, Trouble::Unsupported);
-        }
         Ok(report)
     }
 

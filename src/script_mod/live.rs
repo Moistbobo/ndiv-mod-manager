@@ -123,8 +123,6 @@ pub enum Trouble {
     Override(Refusal),
     /// A folder or file that could not be put in the game, or taken out of it.
     Link { name: String, why: String },
-    /// Script mods are on, and a drive can't hold them.
-    Unsupported,
 }
 
 impl fmt::Display for Trouble {
@@ -135,7 +133,6 @@ impl fmt::Display for Trouble {
             Self::Override(Refusal::NotPlain { line }) => text::script_mods_bad_line(*line),
             Self::Override(_) => text::script_mods_second_file().into(),
             Self::Link { name, why } => format!("{name}: {why}"),
-            Self::Unsupported => text::code_mods_need_ntfs().into(),
         };
         f.write_str(&said)
     }

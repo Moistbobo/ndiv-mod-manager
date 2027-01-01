@@ -346,6 +346,10 @@ struct App {
     game_version: Option<String>,
     /// The game is on a drive without links, so what goes into it is copied.
     compatibility_mode: bool,
+    /// The game's drive or the manager's can't hold mods with code.
+    code_mods_off: bool,
+    /// The explanation of compatibility mode has been asked for.
+    compat_details: bool,
     /// The kit's list of files, when the game is new enough for the Multiplayer tab.
     mp_reference: Option<Reference>,
     multiplayer: ui::MultiplayerPane,
@@ -459,6 +463,8 @@ impl App {
             busy: None,
             game_version: None,
             compatibility_mode: false,
+            code_mods_off: false,
+            compat_details: false,
             mp_reference: None,
             multiplayer: ui::MultiplayerPane::default(),
             duplicates: BTreeSet::new(),
@@ -2518,6 +2524,7 @@ impl App {
     fn read_game_version(&mut self) {
         let game_dir = self.session.config.game_dir.as_deref();
         self.compatibility_mode = game_dir.is_some_and(ndiv_mod_manager::link::lacks_links);
+        self.code_mods_off = !self.session.script_mods_supported();
         self.game_version = self
             .session
             .config
@@ -3196,7 +3203,9 @@ impl App {
                 self.change_config(|config| config.mod_editor = true);
             }
             Action::CancelModEditor => self.version_presses = 0,
+            Action::CompatDetails => self.compat_details = true,
             Action::CloseCompatNotice => {
+                self.compat_details = false;
                 let read = self.session.config.game_dir.clone();
                 self.change_config(|config| config.compat_notice_for = read);
             }
