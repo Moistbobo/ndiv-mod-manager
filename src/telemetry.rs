@@ -24,7 +24,8 @@ use crate::{FolderDialog, FolderKind, ProfileDialog, Tab};
 
 /// What there is to say about an install once per start.
 pub struct Setup<'a> {
-    pub game_version: Option<&'a str>,
+    /// The version, `unknown` or `no_folder`.
+    pub game_version: &'a str,
     pub language: &'static str,
     pub mod_editor: bool,
     pub mods: usize,
@@ -138,10 +139,7 @@ impl Telemetry {
         }
         metrics::counter("app.setup", 1)
             .attribute("user.id", running.id.clone())
-            .attribute(
-                "game_version",
-                setup.game_version.unwrap_or("unknown").to_owned(),
-            )
+            .attribute("game_version", setup.game_version.to_owned())
             .attribute("language", setup.language)
             .attribute("mod_editor", setup.mod_editor)
             .capture();

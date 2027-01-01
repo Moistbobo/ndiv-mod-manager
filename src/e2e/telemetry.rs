@@ -253,10 +253,10 @@ fn share_without_a_game(gui: &mut Gui) -> Arc<TestTransport> {
     transport
 }
 
-/// Brings the game back, where Refresh finds it.
-fn find_the_game(gui: &mut Gui) {
-    std::fs::rename(gui.dir.join("elsewhere"), gui.dir.join("game")).unwrap();
-    gui.click(text::refresh());
+/// Picks the game folder, as the folder dialog would.
+fn pick_the_game(gui: &mut Gui) {
+    gui.app.use_game_dir(gui.dir.join("elsewhere"));
+    gui.settle();
 }
 
 /// The `app.setup` counts in `sent`.
@@ -268,8 +268,9 @@ fn setups(sent: &str) -> usize {
 fn setup_waits_for_the_game_folder() {
     journey(module_path!(), "setup_waits_for_the_game_folder", |gui| {
         let transport = share_without_a_game(gui);
-        find_the_game(gui);
-        gui.click(text::refresh());
+        pick_the_game(gui);
+        // A second choice must not be counted again.
+        pick_the_game(gui);
         eframe::App::on_exit(&mut gui.app);
         gui.app.telemetry.stop();
         let sent = sent(&transport);
@@ -297,14 +298,18 @@ fn a_session_with_no_game_folder_is_counted_at_the_end() {
 
 #[test]
 fn a_game_without_a_version_is_unknown() {
-    journey(module_path!(), "a_game_without_a_version_is_unknown", |gui| {
-        write(&gui.dir.join("game/CHANGELOG.txt"), "no version here");
-        gui.restart();
-        let transport = connect(gui);
-        gui.click(text::telemetry_share());
-        gui.app.telemetry.stop();
-        let sent = sent(&transport);
-        assert_eq!(setups(&sent), 1, "{sent}");
-        assert!(sent.contains("\"unknown\""), "{sent}");
-    });
+    journey(
+        module_path!(),
+        "a_game_without_a_version_is_unknown",
+        |gui| {
+            write(&gui.dir.join("game/CHANGELOG.txt"), "no version here");
+            gui.restart();
+            let transport = connect(gui);
+            gui.click(text::telemetry_share());
+            gui.app.telemetry.stop();
+            let sent = sent(&transport);
+            assert_eq!(setups(&sent), 1, "{sent}");
+            assert!(sent.contains("\"unknown\""), "{sent}");
+        },
+    );
 }
