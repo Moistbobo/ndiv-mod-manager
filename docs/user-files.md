@@ -6,7 +6,8 @@ The **User files** tab has two panels: **Translations** or **Decals** on the lef
 work the same way and need game version 0.7.6 or newer.
 
 - **Translations:** drop a `.po` file onto the window, then tick it. In the game, pick the language
-  under SETTINGS > GAMEPLAY > LANGUAGE.
+  under SETTINGS > GAMEPLAY > LANGUAGE. **Get translations** opens the pages where you can download
+  translations or request a language.
 - **Music:** drop an `.mp3`, `.ogg` (Vorbis only) or `.wav` file, up to 100 MB. A new song is copied
   in and switched on straight away. In the game, press `,` until it says MY MUSIC; `.` plays the next
   song.
