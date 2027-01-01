@@ -3239,6 +3239,7 @@ impl App {
             self.refresh_pilots();
             self.refresh_user_files();
             self.refresh_scripts();
+            self.refresh_code_mods();
         } else {
             self.fail(text::exe_not_there(game::EXE_NAME));
         }
