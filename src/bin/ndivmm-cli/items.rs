@@ -56,6 +56,12 @@ pub enum Command {
     ///
     /// A rack: name, about, missiles, salvo, salvo_gap, muzzle (x,y,z), model (a .glb, .gltf or
     /// .tscn file), and a gun's projectile, lock and hangar keys.
+    ///
+    /// A machine: armour.PART, move.NAME, flight.drag_fwd, flight.drag_side. pauldron_mounts.left
+    /// and .right (true or false), with .offset and .rot (x,y,z). aux_pylons.left and .right (true
+    /// or false), with .part (torso, hips), .offset, .rot, .reach, .stow_deg, .yaw and .pitch
+    /// (low,high), .fcs. pylon_fcs (an aim profile, or left,right). An empty pauldron_mounts,
+    /// aux_pylons or pylon_fcs takes the whole key out.
     #[command(verbatim_doc_comment)]
     Set {
         id: String,

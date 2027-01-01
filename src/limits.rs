@@ -390,6 +390,13 @@ impl Limits {
         stated.unwrap_or(kit.0..=kit.1)
     }
 
+    /// The range of a machine's number; `None` without one with both ends.
+    pub fn machine_range(limits: Option<&Self>, key: &str) -> Option<RangeInclusive<f64>> {
+        limits
+            .and_then(|l| l.machine(key)?.range.clone())
+            .filter(|r| *r.start() > f64::MIN && *r.end() < f64::MAX)
+    }
+
     /// `None` without a `mod_reference.json` that has the key, such as `armour.torso`.
     pub fn machine(&self, key: &str) -> Option<&ProjectileLimit> {
         self.machine.get(key)

@@ -2,6 +2,7 @@
 //! that lists its fields: the key, what is allowed, and the `Document` call the window makes for
 //! it. Showing, setting and checking all go by that one list.
 
+mod machine;
 mod rack;
 
 use std::collections::{BTreeMap, BTreeSet};
@@ -25,6 +26,8 @@ pub struct Ctx<'a> {
     pub game_files: BTreeMap<String, Rc<Map<String, Value>>>,
     /// Every id that `requires_tech` can name.
     pub research: BTreeSet<String>,
+    /// Every mod's aim profiles.
+    pub profiles: BTreeSet<String>,
     pub force: bool,
     pub nose: Option<Nose>,
 }
@@ -37,6 +40,7 @@ impl<'a> Ctx<'a> {
             limits: items::limits(session),
             game_files: game_dir.map(equipment::game_files).unwrap_or_default(),
             research: mods.iter().flat_map(equipment::research_unlocks).collect(),
+            profiles: mods.iter().flat_map(equipment::fcs_profiles).collect(),
             force: false,
             nose: None,
         }
@@ -64,6 +68,8 @@ pub enum Rule {
     },
     Flag,
     Word(Vec<String>),
+    /// One word for both sides, or `left,right`.
+    Pair(Vec<String>),
     /// At most so many characters.
     Text(usize),
     /// Checked elsewhere.
@@ -74,9 +80,9 @@ pub enum Rule {
 pub enum Val {
     Number(f64),
     Numbers(Vec<f64>),
-    #[allow(dead_code)]
     Flag(bool),
     Word(String),
+    Words(Vec<String>),
 }
 
 fn range_words(min: f64, max: f64) -> String {
@@ -124,6 +130,16 @@ impl Rule {
                 }
                 Val::Word(text.to_owned())
             }
+            Rule::Pair(choices) => {
+                let sides: Vec<String> = text.split(',').map(|s| s.trim().to_owned()).collect();
+                let known = sides.iter().all(|side| choices.contains(side));
+                if sides.len() > 2 || (!force && !known) {
+                    return Err(Failure::new(format!(
+                        "{key} is one of {choices:?}, or two as left,right"
+                    )));
+                }
+                Val::Words(sides)
+            }
             Rule::Text(chars) => {
                 if !force && text.chars().count() > *chars {
                     return Err(Failure::new(format!("{key} is at most {chars} characters")));
@@ -162,6 +178,14 @@ impl Rule {
                     .as_str()
                     .is_some_and(|v| choices.iter().any(|c| c == v));
                 (!known).then(|| format!("is {value}, not one of {choices:?}"))
+            }
+            Rule::Pair(choices) => {
+                let known = |v: &Value| v.as_str().is_some_and(|v| choices.iter().any(|c| c == v));
+                let fits = match value.as_array() {
+                    Some(sides) => sides.len() == 2 && sides.iter().all(known),
+                    None => known(value),
+                };
+                (!fits).then(|| format!("is {value}, not of {choices:?}"))
             }
             Rule::Text(chars) => value
                 .as_str()
@@ -252,6 +276,7 @@ fn form(item: &ItemRef) -> Option<Form> {
     let form = |word, fields| Some(Form { word, fields });
     match item.kind {
         Kind::Rack => form("rack", rack::fields),
+        Kind::Machine if item.custom_tsf().is_none() => form("machine", machine::fields),
         _ => None,
     }
 }
@@ -335,7 +360,7 @@ pub fn show(session: &Session, m: &StoreMod, item: &ItemRef) -> Output {
                     shown["min"] = json!((*min > f64::MIN).then_some(min));
                     shown["max"] = json!((*max < f64::MAX).then_some(max));
                 }
-                Rule::Word(choices) => shown["choices"] = json!(choices),
+                Rule::Word(choices) | Rule::Pair(choices) => shown["choices"] = json!(choices),
                 Rule::Text(chars) => {
                     shown["max_chars"] = json!((*chars < usize::MAX).then_some(chars))
                 }

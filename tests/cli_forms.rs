@@ -6,7 +6,7 @@ mod common;
 use std::path::Path;
 
 use common::*;
-use ndiv_mod_manager::equipment::{self, Document, ItemRef};
+use ndiv_mod_manager::equipment::{self, Document, ItemRef, MachineFcs, Part, Side, machine_specs};
 use ndiv_mod_manager::limits::Limits;
 use ndiv_mod_manager::projectile::{
     FIELDS, FieldSpec, HANGAR_FIELDS, LOCK_FIELDS, ProjectileKind, RACK_FIELDS,
@@ -26,6 +26,10 @@ const REFERENCE: &str = r#"{"format":1,"files":[
     ]},
     {"path":"data/equipment/racks/<id>.json","title":"Rack","keys":[
         {"key":"missiles","min":1,"max":24}
+    ]},
+    {"path":"data/tsf_stats/<id>.json","title":"Machine","keys":[
+        {"key":"armour.torso","min":0,"max":100},
+        {"key":"move.walk_speed","min":0.5,"max":2}
     ]}
 ]}"#;
 
@@ -177,6 +181,113 @@ fn a_rack_out_of_range_is_refused_and_checked() {
     ok(dir, &[&forced[..], &["--force"]].concat());
     let found = problems(dir);
     for wanted in ["missiles is 25", "muzzle is [0.0,0.0,51.0], outside"] {
+        assert!(found.contains(wanted), "{wanted}: {found}");
+    }
+}
+
+const F4_PATCH: &str = "patches/core/data/tsf_stats/f4.json";
+
+/// A whole file of one machine and a patch of another.
+fn machines(dir: &Path) {
+    reference(dir);
+    put(
+        dir,
+        "mods/MODDING_KIT/game_files/data/tsf_stats/f4.json",
+        &json!({ "armour": { "torso": 20, "head": 10 } }),
+    );
+    put(
+        dir,
+        &format!("{CORE}/data/tsf_stats/mine.json"),
+        &json!({ "armour": { "torso": 30 } }),
+    );
+    put(dir, &format!("{CORE}/{F4_PATCH}"), &json!({}));
+}
+
+#[test]
+fn a_machine_and_its_patch_are_saved_as_the_window_saves_them() {
+    let changes = [
+        "armour.torso=40",
+        "move.walk_speed=1.25",
+        "pauldron_mounts.left=true",
+        "pauldron_mounts.left.offset=-0.9,1.3,0.4",
+        "pauldron_mounts.left.rot=0,10,0",
+        "aux_pylons.right=true",
+        "aux_pylons.right.part=hips",
+        "aux_pylons.right.offset=1,2,3",
+        "aux_pylons.right.yaw=-90,90",
+        "aux_pylons.right.reach=3",
+        "pylon_fcs=standard,standard",
+    ];
+    for (name, rel) in [("mine", "data/tsf_stats/mine.json"), ("f4", F4_PATCH)] {
+        let args = [&["items", "set", "core", name][..], &changes].concat();
+        let (tmp, printed) = alike(machines, &args, |_, locked, mods| {
+            save(locked, mods, rel, |doc, limits| {
+                let spec = |key| machine_specs().find(|s| s.key == key).unwrap();
+                for (key, value) in [("armour.torso", 40.0), ("move.walk_speed", 1.25)] {
+                    doc.set_machine(std::slice::from_ref(spec(key)), value, Some(limits));
+                }
+                doc.set_rack_mount_on(Side::Left, true);
+                doc.set_rack_offset(Side::Left, [-0.9, 1.3, 0.4]);
+                doc.set_rack_rot(Side::Left, [0.0, 10.0, 0.0]);
+                doc.set_arm_on(Side::Right, true);
+                doc.set_arm_part(Side::Right, Part::Hips);
+                doc.set_arm_offset(Side::Right, [1.0, 2.0, 3.0]);
+                doc.set_arm_yaw(Side::Right, [-90.0, 90.0]);
+                doc.set_arm_reach(Side::Right, 3.0);
+                let standard = "standard".to_owned();
+                doc.set_machine_fcs(MachineFcs::Split([standard.clone(), standard]));
+            });
+        });
+        assert_eq!(printed["kind"], "machine");
+        assert_eq!(printed["fields"]["armour.torso"]["in_file"], 40);
+        assert_eq!(problems(tmp.path()), "[]");
+    }
+}
+
+#[test]
+fn a_machine_out_of_range_is_refused_and_checked() {
+    let tmp = setup(&[("core", "[]")]);
+    let dir = tmp.path();
+    kit(dir);
+    machines(dir);
+    let set = ["items", "set", "core", "f4"];
+    out_of_range(dir, &[&set[..], &["armour.torso=101"]].concat(), "0 to 100");
+    out_of_range(
+        dir,
+        &[
+            &set[..],
+            &[
+                "pauldron_mounts.left=true",
+                "pauldron_mounts.left.offset=11,0,0",
+            ],
+        ]
+        .concat(),
+        "-10 to 10",
+    );
+    out_of_range(
+        dir,
+        &[
+            &set[..],
+            &["aux_pylons.left=true", "aux_pylons.left.reach=9"],
+        ]
+        .concat(),
+        "0.5 to 8",
+    );
+    refused(dir, &[&set[..], &["aux_pylons.left.reach=3"]].concat());
+    let bad = [
+        "armour.torso=101",
+        "aux_pylons.left=true",
+        "aux_pylons.left.yaw=-181,0",
+        "pylon_fcs=nobody",
+        "--force",
+    ];
+    ok(dir, &[&set[..], &bad].concat());
+    let found = problems(dir);
+    for wanted in [
+        "f4.json: armour.torso is 101, outside 0 to 100",
+        "aux_pylons.left.yaw is [-181,0], outside -180 to 180",
+        "pylon_fcs is \\\"nobody\\\"",
+    ] {
         assert!(found.contains(wanted), "{wanted}: {found}");
     }
 }
