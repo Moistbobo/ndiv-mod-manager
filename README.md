@@ -67,7 +67,7 @@ pick one.
 | [User files](docs/user-files.md) | Translations, music and decals |
 | [Multiplayer](docs/multiplayer.md) | Comparing your mods with other players' |
 | [Mod Editor](docs/mod-editor.md) | Changing a mod's values, textures, sounds and models |
-| [Your data and limits](docs/your-data.md) | Back up, crash reports, removing the manager, deleting, limits, files |
+| [Data collection policy](docs/data-collection-policy.md) | Crash reports, back up, removing the manager, deleting, limits, files |
 | [Command line](docs/command-line.md) | `ndivmm-cli` |
 | [Mod format](docs/mod-format.md) | What goes in a mod |
 | [Packaging mods with code](docs/packaging-code-mods.md) | Mods that run scripts through `override.cfg` |
@@ -76,8 +76,17 @@ pick one.
 ## Back up, remove or delete
 
 **Export all data…** in the settings saves everything to one zip. **Delete all data…** removes the
-manager from the game. See [Your data and limits](docs/your-data.md), which also says what crash
-reports send, if you agree to them.
+manager from the game. See [Back up your data](docs/data-collection-policy.md#back-up-your-data) and
+[Remove the manager](docs/data-collection-policy.md#remove-the-manager).
+
+## Crash reports and usage statistics
+
+On its first start, a release asks whether it may send crash reports and usage statistics to the
+developer. Nothing is sent unless you press **Share**, and you can turn it off in the settings at
+any time. No names of mods, pilots or files, no folder paths and nothing you type are sent.
+
+The [Data collection policy](docs/data-collection-policy.md) lists everything that is sent, says why,
+and says how to get a copy of your data or have it deleted.
 
 ## Versions
 
