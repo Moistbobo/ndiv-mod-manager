@@ -97,6 +97,8 @@ pub struct Gui {
     pub pointer: Pos2,
     /// What was last put on the clipboard.
     pub copied: String,
+    /// The addresses opened in the browser, oldest first.
+    pub opened: Vec<String>,
     /// Whether the window has asked to be closed.
     pub closed: bool,
     /// Whether the last request to close was turned down.
@@ -132,6 +134,7 @@ impl Gui {
             elided: Vec::new(),
             pointer: Pos2::ZERO,
             copied: String::new(),
+            opened: Vec::new(),
             closed: false,
             kept_open: false,
             restored: false,
@@ -207,8 +210,10 @@ impl Gui {
             self.obey(command);
         }
         for command in &output.platform_output.commands {
-            if let egui::OutputCommand::CopyText(text) = command {
-                self.copied.clone_from(text);
+            match command {
+                egui::OutputCommand::CopyText(text) => self.copied.clone_from(text),
+                egui::OutputCommand::OpenUrl(link) => self.opened.push(link.url.clone()),
+                _ => {}
             }
         }
         self.seen.clear();

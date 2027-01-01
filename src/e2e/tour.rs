@@ -547,6 +547,9 @@ fn deleting_and_details() {
         gui.shot("83_delete_a_pilot");
         gui.click_topmost(text::cancel());
         gui.click_starting("User files");
+        gui.click(text::get_translations());
+        gui.shot("84_get_translations");
+        gui.send(escape());
         gui.right_click("fr.po");
         gui.click_topmost(text::delete_more());
         gui.shot("84_delete_a_translation");
