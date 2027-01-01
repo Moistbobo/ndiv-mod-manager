@@ -19,6 +19,7 @@ mod files;
 mod items;
 mod mods;
 mod pilots;
+mod script_mods;
 mod settings;
 mod sheet;
 
@@ -55,6 +56,9 @@ enum Command {
     /// List, add, switch and delete custom pilots, and edit their backgrounds and styles
     #[command(subcommand)]
     Pilots(pilots::Command),
+    /// Turn off, delete, order and switch versions of mods with code, which `status` lists
+    #[command(subcommand)]
+    ScriptMods(script_mods::Command),
     /// Translations and music in the game's user-dropbox folder
     #[command(subcommand)]
     Files(files::Command),
@@ -87,8 +91,12 @@ impl Failure {
 
     pub fn with(message: impl std::fmt::Display, key: &str, detail: Value) -> Self {
         let mut failure = Self::new(message);
-        failure.0[key] = detail;
+        failure.add(key, detail);
         failure
+    }
+
+    pub fn add(&mut self, key: &str, detail: Value) {
+        self.0[key] = detail;
     }
 }
 
@@ -268,6 +276,7 @@ fn run(cli: Cli, warnings: &mut Vec<String>) -> Output {
         Command::Mods(command) => mods::run(&mut session, command, warnings),
         Command::Profiles(command) => mods::profiles(&mut session, command, warnings),
         Command::Pilots(command) => pilots::run(&mut session, command, warnings),
+        Command::ScriptMods(command) => script_mods::run(&mut session, command, warnings),
         Command::Files(command) => files::run(&mut session, command, warnings),
         Command::Items(command) => items::run(&mut session, command, warnings),
         Command::Conflicts => items::conflicts(&session, warnings),

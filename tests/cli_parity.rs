@@ -438,6 +438,7 @@ fn nothing_the_window_refuses_while_the_game_runs_is_done() {
     replaceable(dir);
     add_version(dir, "1.0");
     add_version(dir, "2.0");
+    script_mod(dir, "one", 1);
     put(
         dir,
         "app/store/extra/data/equipment/guns/rifle.json",
@@ -454,11 +455,18 @@ fn nothing_the_window_refuses_while_the_game_runs_is_done() {
         &["items", "patch", "core", GAME_GUN],
         &["items", "tree", "core"],
         &["items", "set", "extra", "rifle", "name=Other"],
+        &["script-mods", "delete", "one", "--yes"],
     ];
     for args in refusals {
         let error = refused(dir, args);
+        // Deleting a mod with code has its own words, as in the window.
+        let why = if args[0] == "script-mods" {
+            "Close the game"
+        } else {
+            "lose"
+        };
         assert!(
-            error["error"].as_str().unwrap().contains("lose"),
+            error["error"].as_str().unwrap().contains(why),
             "{args:?}: {error}"
         );
     }
@@ -726,10 +734,14 @@ fn a_pilots_style_is_saved_as_the_window_saves_it() {
 
 /// Writes a script mod into the library and the profile, as the window leaves it.
 fn script_mod(dir: &Path, id: &str, speed: u32) {
-    let version = dir.join(format!("app/script_mods/{id}/1.0"));
+    script_version(dir, id, "1.0", speed);
+}
+
+fn script_version(dir: &Path, id: &str, release: &str, speed: u32) {
+    let version = dir.join(format!("app/script_mods/{id}/{release}"));
     write(&version.join(format!("files/{id}/a.gd")), b"extends Node");
     let record = json!({
-        "version": 1, "name": id, "release": "1.0", "source": "a.zip",
+        "version": 1, "name": id, "release": release, "source": "a.zip",
         "settings": [
             { "path": format!("autoload/{id}"), "value": format!("\"res://{id}/a.gd\"") },
             { "path": "game/speed", "value": speed.to_string() },
@@ -866,6 +878,152 @@ fn sync_warns_about_a_changed_script_mod_and_still_puts_it_in() {
     }
     let script = std::fs::read_to_string(dir.join("one/a.gd")).unwrap();
     assert_eq!(script, "extends Node2D");
+}
+
+/// Accepts these as they are and turns them on, as the player does in the window.
+fn turned_on(dir: &Path, ids: &[&str]) {
+    window(dir, |locked, _| {
+        for id in ids {
+            locked.accept_script_mod(id).unwrap();
+            locked.set_script_mod(id, true).unwrap().saved.unwrap();
+        }
+    });
+}
+
+#[test]
+fn a_script_mod_is_moved_and_turned_off_but_never_on() {
+    let tmp = setup(&[("core", "[]")]);
+    let dir = tmp.path();
+    script_mod(dir, "one", 1);
+    script_mod(dir, "two", 2);
+    script_mod(dir, "off", 3);
+    ok(dir, &["mods", "enable", "core"]);
+    turned_on(dir, &["one", "two"]);
+    assert_eq!(ok(dir, &["status"])["script_clashes"][0]["wins"], "two");
+
+    let moved = ok(dir, &["script-mods", "move", "two", "up"]);
+    assert_eq!(moved["order"], json!(["two", "one"]));
+    assert_eq!(ok(dir, &["status"])["script_clashes"][0]["wins"], "one");
+    let moved = ok(dir, &["script-mods", "move", "two", "down"]);
+    assert_eq!(moved["order"], json!(["one", "two"]));
+    let error = refused(dir, &["script-mods", "move", "off", "up"]);
+    assert!(
+        error["error"].as_str().unwrap().contains("not on"),
+        "{error}"
+    );
+
+    ok(dir, &["script-mods", "off", "two"]);
+    let status = ok(dir, &["status"]);
+    let on = [0, 1, 2].map(|at| status["script_mods"][at]["on"].clone());
+    // Listed by id: off, one, two.
+    assert_eq!(on, [json!(false), json!(true), json!(false)]);
+    assert_eq!(status["ticked"], json!(["core"]));
+    let error = refused(dir, &["script-mods", "off", "nope"]);
+    assert_eq!(error["script_mods"], json!(["off", "one", "two"]));
+    refused(dir, &["script-mods", "on", "two"]);
+}
+
+#[test]
+fn a_version_the_player_has_not_accepted_is_not_put_in_use() {
+    let tmp = setup(&[]);
+    let dir = tmp.path();
+    for release in ["1.0", "2.0", "3.0"] {
+        script_version(dir, "one", release, 1);
+        window(dir, |locked, _| {
+            assert!(locked.use_script_version("one", release).unwrap());
+            locked.accept_script_mod("one").unwrap();
+        });
+    }
+    let in_use = || ok(dir, &["status"])["script_mods"][0]["version"].clone();
+    ok(dir, &["script-mods", "use", "one", "1.0"]);
+    assert_eq!(in_use(), "1.0");
+    write(
+        &dir.join("app/script_mods/one/2.0/files/one/a.gd"),
+        b"extends Node2D",
+    );
+    let error = refused(dir, &["script-mods", "use", "one", "2.0"]);
+    assert!(
+        error["error"].as_str().unwrap().contains("window"),
+        "{error}"
+    );
+    let error = refused(dir, &["script-mods", "use", "one", "9"]);
+    assert_eq!(error["versions"], json!(["3.0", "2.0", "1.0"]));
+    assert_eq!(in_use(), "1.0");
+
+    // Deleting the version in use would put 3.0 in its place.
+    window(dir, |locked, _| {
+        assert!(locked.use_script_version("one", "1.0").unwrap());
+    });
+    let path = dir.join("app/script_mods/one/3.0/package.json");
+    let mut record: Value = serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
+    record["unaccepted"] = json!(true);
+    write(&path, record.to_string().as_bytes());
+    let delete = ["script-mods", "delete", "one", "--version", "1.0", "--yes"];
+    let error = refused(dir, &delete);
+    assert!(
+        error["error"].as_str().unwrap().contains("window"),
+        "{error}"
+    );
+    assert_eq!(in_use(), "1.0");
+    assert!(dir.join("app/script_mods/one/1.0").is_dir());
+}
+
+#[test]
+fn deleting_a_script_mod_needs_yes_and_counts_what_was_added() {
+    let tmp = setup(&[("core", "[]")]);
+    let dir = tmp.path();
+    script_version(dir, "one", "1.0", 1);
+    script_version(dir, "one", "2.0", 1);
+    let saved = |release: &str| dir.join(format!("app/script_mods/one/{release}/files/one/save"));
+    write(&saved("2.0"), b"mine");
+    ok(dir, &["mods", "enable", "core"]);
+    turned_on(dir, &["one"]);
+
+    let error = refused(dir, &["script-mods", "delete", "one"]);
+    assert_eq!(error["added_files"], json!({ "count": 1, "bytes": 4 }));
+    assert_eq!(error["would_delete"]["versions"], json!(["2.0", "1.0"]));
+    assert!(saved("2.0").is_file());
+
+    // The file that the mod saved moves to the version that stays.
+    window(dir, |locked, _| {
+        assert!(locked.use_script_version("one", "1.0").unwrap());
+        locked.accept_script_mod("one").unwrap();
+        assert!(locked.use_script_version("one", "2.0").unwrap());
+    });
+    let one_version = ["script-mods", "delete", "one", "--version", "2.0"];
+    let error = refused(dir, &one_version);
+    assert_eq!(error["added_files"]["count"], 0);
+    let deleted = ok(dir, &[&one_version[..], &["--yes"]].concat());
+    assert_eq!(deleted["deleted_versions"], json!(["2.0"]));
+    assert_eq!(std::fs::read(saved("1.0")).unwrap(), b"mine");
+    let error = refused(dir, &["script-mods", "delete", "one", "--version", "1.0"]);
+    assert!(
+        error["error"].as_str().unwrap().contains("only version"),
+        "{error}"
+    );
+
+    let deleted = ok(dir, &["script-mods", "delete", "one", "--yes"]);
+    assert_eq!(deleted["deleted_versions"], json!(["1.0"]));
+    let status = ok(dir, &["status"]);
+    assert_eq!(status["script_mods"], json!([]));
+    assert_eq!(status["ticked"], json!(["core"]));
+}
+
+#[cfg(windows)]
+#[test]
+fn a_script_mod_turned_off_leaves_the_game_at_the_next_sync() {
+    let tmp = setup(&[("core", "[]")]);
+    let dir = tmp.path();
+    script_mod(dir, "one", 1);
+    ok(dir, &["mods", "enable", "core"]);
+    turned_on(dir, &["one"]);
+    ok(dir, &["sync"]);
+    assert!(dir.join("one/a.gd").is_file());
+    ok(dir, &["script-mods", "off", "one"]);
+    let synced = ok(dir, &["sync"]);
+    assert_eq!(synced["script_mods"], json!([]));
+    assert_eq!(synced["linked"], json!(["core"]));
+    assert!(!dir.join("one").exists());
 }
 
 #[test]
