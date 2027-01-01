@@ -2,7 +2,7 @@ use std::cell::RefCell;
 use std::collections::BTreeMap;
 use std::rc::Rc;
 
-use ndiv_mod_manager::equipment::{Kind, LockTarget};
+use ndiv_mod_manager::equipment::{self, Kind, LockTarget};
 use ndiv_mod_manager::store::Store;
 
 use super::super::test_page::Page;

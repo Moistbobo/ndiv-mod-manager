@@ -38,9 +38,10 @@ pub use mounts::{
 };
 pub use pilot_ranks::{PILOT_CLASSES, PILOT_RANKS_FILE, known_value};
 pub use research::{
-    DEFAULT_CAP, LockTarget, Lockable, Locks, Problem, RESEARCH_DESC_CHARS, RESEARCH_MAX,
-    RESEARCH_NAME_CHARS, Research, SHORT_NAME_CHARS, Tree, add_tree, id_list, lockables,
-    research_unlocks, trees,
+    DEFAULT_CAP, EARN_KILLS, EARN_OUTCOMES, GRADES, LockTarget, Lockable, Locks, MISSION_IDS,
+    PAY_DECIMALS, Problem, RESEARCH_DESC_CHARS, RESEARCH_MAX, RESEARCH_NAME_CHARS, Research,
+    SHORT_NAME_CHARS, Tree, add_tree, id_list, lockables, locked_by, research_number,
+    research_unlocks, set_lock, trees,
 };
 pub use strain::{
     BarSpec, KitMove, KitNumber, SERVO_STRAIN_FILE, STRAIN_BAR, STRAIN_JOINTS, StrainKit,

@@ -7,14 +7,17 @@ mod fcs;
 mod machine;
 mod pilot_classes;
 mod rack;
+mod research;
 mod strain;
 mod tsf;
 
+use std::cell::OnceCell;
 use std::collections::{BTreeMap, BTreeSet};
 use std::rc::Rc;
 
 use ndiv_mod_manager::equipment::{
-    self, Backup, BetaRanges, Document, ItemRef, Kind, Locks, PendingFiles, StrainKit,
+    self, Backup, BetaRanges, Document, ItemRef, Kind, Lockable, Locks, PendingFiles, StrainKit,
+    Tree,
 };
 use ndiv_mod_manager::game;
 use ndiv_mod_manager::limits::Limits;
@@ -31,6 +34,7 @@ use crate::{Failure, Output, items};
 /// What is known beside the item's file.
 pub struct Ctx<'a> {
     pub m: &'a StoreMod,
+    mods: &'a [StoreMod],
     pub limits: Option<Limits>,
     pub game_files: BTreeMap<String, Rc<Map<String, Value>>>,
     /// Every id that `requires_tech` can name.
@@ -39,15 +43,18 @@ pub struct Ctx<'a> {
     pub profiles: BTreeSet<String>,
     pub beta_ranges: BetaRanges,
     pub strain: StrainKit,
+    trees: OnceCell<Vec<Tree>>,
+    lockables: OnceCell<BTreeMap<String, Vec<Lockable>>>,
     pub force: bool,
     pub nose: Option<Nose>,
 }
 
 impl<'a> Ctx<'a> {
-    pub fn new(session: &Session, m: &'a StoreMod, mods: &[StoreMod]) -> Self {
+    pub fn new(session: &Session, m: &'a StoreMod, mods: &'a [StoreMod]) -> Self {
         let game_dir = session.config.game_dir.as_deref();
         Self {
             m,
+            mods,
             limits: items::limits(session),
             game_files: game_dir.map(equipment::game_files).unwrap_or_default(),
             research: mods.iter().flat_map(equipment::research_unlocks).collect(),
@@ -57,11 +64,34 @@ impl<'a> Ctx<'a> {
                 .map(|reference| equipment::beta_ranges(&reference))
                 .unwrap_or_default(),
             strain: game_dir.map(StrainKit::load).unwrap_or_default(),
+            trees: OnceCell::new(),
+            lockables: OnceCell::new(),
             force: false,
             nose: None,
         }
     }
+
+    /// Every mod's research trees. Read only for a tree's own page.
+    pub fn trees(&self) -> &[Tree] {
+        self.trees
+            .get_or_init(|| self.mods.iter().flat_map(equipment::trees).collect())
+    }
+
+    /// What each mod can lock behind research, by mod id.
+    pub fn lockables(&self) -> &BTreeMap<String, Vec<Lockable>> {
+        self.lockables.get_or_init(|| {
+            let found = |m: &StoreMod| {
+                let found = equipment::lockables(m, &BTreeMap::new()).unwrap_or_default();
+                (m.manifest.id.clone(), found)
+            };
+            self.mods.iter().map(found).collect()
+        })
+    }
 }
+
+/// A file with more entries than this lists only the fields it sets and the one being set, and
+/// no long lists of choices, so that a mod made to be slow cannot hang a command.
+pub const MANY: usize = 64;
 
 /// The item's unsaved changes, as the window holds them.
 pub struct Draft {
@@ -86,6 +116,8 @@ pub enum Rule {
     Word(Vec<String>),
     /// One word for both sides, or `left,right`.
     Pair(Vec<String>),
+    /// Any number of these, as `a,b`. Its file's own check is elsewhere.
+    List(Rc<[String]>),
     /// At most so many characters.
     Text(usize),
     /// Checked elsewhere.
@@ -156,6 +188,15 @@ impl Rule {
                 }
                 Val::Words(sides)
             }
+            Rule::List(choices) => {
+                let named: Vec<String> = text.split(',').map(|s| s.trim().to_owned()).collect();
+                if !force && let Some(bad) = named.iter().find(|one| !choices.contains(one)) {
+                    return Err(Failure::new(format!(
+                        "{key} takes {choices:?}, not {bad:?}"
+                    )));
+                }
+                Val::Words(named)
+            }
             Rule::Text(chars) => {
                 if !force && text.chars().count() > *chars {
                     return Err(Failure::new(format!("{key} is at most {chars} characters")));
@@ -207,7 +248,7 @@ impl Rule {
                 .as_str()
                 .filter(|v| v.chars().count() > *chars)
                 .map(|_| format!("is longer than {chars} characters")),
-            Rule::Any => None,
+            Rule::Any | Rule::List(_) => None,
         }
     }
 }
@@ -291,6 +332,7 @@ struct Form {
 fn form(item: &ItemRef) -> Option<Form> {
     let form = |word, fields| Some(Form { word, fields });
     match item.kind {
+        Kind::Research => form("research", research::fields),
         Kind::Rack => form("rack", rack::fields),
         Kind::Machine if item.custom_tsf().is_none() => form("machine", machine::fields),
         Kind::Machine => form("tsf", tsf::fields),
@@ -382,6 +424,10 @@ pub fn show(session: &Session, m: &StoreMod, item: &ItemRef) -> Output {
                     shown["max"] = json!((*max < f64::MAX).then_some(max));
                 }
                 Rule::Word(choices) | Rule::Pair(choices) => shown["choices"] = json!(choices),
+                Rule::List(choices) => {
+                    let short = (choices.len() <= MANY).then_some(&choices[..]);
+                    shown["choices"] = json!(short);
+                }
                 Rule::Text(chars) => {
                     shown["max_chars"] = json!((*chars < usize::MAX).then_some(chars))
                 }
@@ -391,7 +437,7 @@ pub fn show(session: &Session, m: &StoreMod, item: &ItemRef) -> Output {
         })
         .collect();
     let file: Value = serde_json::from_slice(&doc.to_bytes()).map_err(Failure::new)?;
-    Ok(json!({
+    let mut shown = json!({
         "mod": m.manifest.id,
         "item": item.id(),
         "kind": form.word,
@@ -399,7 +445,11 @@ pub fn show(session: &Session, m: &StoreMod, item: &ItemRef) -> Output {
         "edited": matches!(session.backups().state(item, &bytes), Backup::Edited { .. }),
         "fields": fields,
         "file": file,
-    }))
+    });
+    if item.kind == Kind::Research {
+        shown["lockables"] = research::lockables(&ctx);
+    }
+    Ok(shown)
 }
 
 fn change(ctx: &Ctx, item: &ItemRef, draft: &mut Draft, change: &str) -> Result<(), Failure> {
@@ -474,7 +524,12 @@ pub fn set(
         author: Some(author),
         requires: None,
     });
-    let file = dirty.then_some((opened.as_slice(), new.as_slice(), &draft.files));
-    locked.write_item(m, item, file, edit.as_ref())?;
+    if item.kind == Kind::Research && dirty {
+        let bytes = (opened.as_slice(), new.as_slice());
+        locked.write_tree(m, item, bytes, &draft.locks, edit.as_ref())?;
+    } else {
+        let file = dirty.then_some((opened.as_slice(), new.as_slice(), &draft.files));
+        locked.write_item(m, item, file, edit.as_ref())?;
+    }
     show(locked, m, item)
 }

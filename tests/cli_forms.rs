@@ -7,7 +7,8 @@ use std::path::Path;
 
 use common::*;
 use ndiv_mod_manager::equipment::{
-    self, Document, ItemRef, MachineFcs, NOZZLE, Part, Side, machine_specs,
+    self, Document, ItemRef, Lockable, Locks, MachineFcs, NOZZLE, Part, Side, machine_specs,
+    set_lock,
 };
 use ndiv_mod_manager::limits::Limits;
 use ndiv_mod_manager::projectile::{
@@ -614,4 +615,171 @@ fn servo_strain_is_saved_as_the_window_saves_it() {
     // The game's own number leaves the patch.
     let back = ok(dir, &[&set[..], &["drain_per_s=10"]].concat());
     assert_eq!(back["file"]["drain_per_s"], serde_json::Value::Null);
+}
+
+const TREE: &str = "data/research/core.json";
+const RIFLE: &str = "data/equipment/guns/rifle.json";
+
+fn research_tree(dir: &Path) {
+    put(
+        dir,
+        &format!("{CORE}/{TREE}"),
+        &json!({
+            "name": "Core",
+            "currencies": [{ "id": "core_points1" }],
+            "earn": {},
+            "nodes": [
+                { "id": "core_node1" },
+                { "id": "core_node2", "requires": ["core_node1"] }
+            ]
+        }),
+    );
+    put(
+        dir,
+        &format!("{CORE}/{RIFLE}"),
+        &json!({ "name": "Rifle", "requires_tech": "core_node2" }),
+    );
+}
+
+/// Saves the tree and its unlocks as the editor's Save does.
+fn save_tree(
+    locked: &mut Locked,
+    mods: &[StoreMod],
+    change: impl FnOnce(&mut Document, &[Lockable], &mut Locks),
+) {
+    let (m, item, opened, mut doc) = item(locked, mods, TREE);
+    let lockables = equipment::lockables(&m, &Default::default()).unwrap();
+    let mut locks = Locks::new();
+    change(&mut doc, &lockables, &mut locks);
+    let new = doc.to_bytes();
+    locked
+        .write_tree(&m, &item, (&opened, &new), &locks, None)
+        .unwrap();
+}
+
+fn json_at(dir: &Path, rel: &str) -> serde_json::Value {
+    let bytes = std::fs::read(dir.join(format!("{CORE}/{rel}"))).unwrap();
+    serde_json::from_slice(&bytes).unwrap()
+}
+
+#[test]
+fn a_tree_and_its_unlocks_are_saved_as_the_window_saves_them() {
+    let args = [
+        "items",
+        "set",
+        "core",
+        "research:core",
+        "desc=Ours",
+        "currencies.core_points1.name=Data",
+        "currencies.core_points1.cap=500",
+        "earn.core_points1.sortie=4",
+        "earn.core_points1.kill=0.05",
+        "nodes.core_node1.cost.core_points1=10",
+        "nodes.core_node1.unlocks=gun:rifle,machine:f15",
+        "add=node",
+    ];
+    let (tmp, printed) = alike(research_tree, &args, |_, locked, mods| {
+        save_tree(locked, mods, |doc, lockables, locks| {
+            doc.set_text("desc", "Ours");
+            doc.set_record("currencies", 0, "name", Some("Data".into()));
+            doc.set_record("currencies", 0, "cap", Some(json!(500)));
+            doc.set_value(&["earn", "core_points1", "sortie"], Some(json!(4)));
+            doc.set_value(&["earn", "core_points1", "kill"], Some(json!(0.05)));
+            doc.set_record("nodes", 0, "cost", Some(json!({ "core_points1": 10 })));
+            for l in lockables {
+                let rifle = l.target.rel == RIFLE;
+                let f15 = l.target.key.last().is_some_and(|key| key == "f15");
+                if rifle || f15 {
+                    set_lock(locks, l, Some("core_node1".into()));
+                }
+            }
+            let id = [("id".to_owned(), "core_node3".into())];
+            doc.push_entry("nodes", id.into_iter().collect());
+        });
+    });
+    assert_eq!(printed["kind"], "research");
+    let dir = tmp.path();
+    assert_eq!(json_at(dir, RIFLE)["requires_tech"], "core_node1");
+    assert_eq!(
+        json_at(dir, "patches/core/data/tsf_models.json")["requires_tech"]["f15"],
+        "core_node1"
+    );
+    assert_eq!(json_at(dir, TREE)["desc"], "Ours");
+    assert_eq!(problems(dir), "[]");
+
+    // Removing the node takes the unlock and the need for it along.
+    let set = ["items", "set", "core", "research:core"];
+    ok(dir, &[&set[..], &["nodes.core_node1=false"]].concat());
+    assert_eq!(
+        json_at(dir, RIFLE)["requires_tech"],
+        serde_json::Value::Null
+    );
+    assert_eq!(
+        json_at(dir, TREE)["nodes"],
+        json!([{ "id": "core_node2" }, { "id": "core_node3" }])
+    );
+}
+
+#[test]
+fn a_tree_out_of_range_is_refused_and_checked() {
+    let tmp = setup(&[("core", "[]")]);
+    let dir = tmp.path();
+    kit(dir);
+    research_tree(dir);
+    let set = ["items", "set", "core", "research:core"];
+    out_of_range(
+        dir,
+        &[&set[..], &["currencies.core_points1.cap=2000000"]].concat(),
+        "0 to 1000000",
+    );
+    out_of_range(
+        dir,
+        &[&set[..], &["nodes.core_node1.cost.core_points1=-1"]].concat(),
+        "0 to 1000000",
+    );
+    refused(
+        dir,
+        &[&set[..], &["nodes.core_node1.unlocks=gun:nope"]].concat(),
+    );
+    refused(
+        dir,
+        &[&set[..], &["nodes.core_node1.requires=nope"]].concat(),
+    );
+    let bad = ["currencies.core_points1.cap=2000000", "--force"];
+    ok(dir, &[&set[..], &bad].concat());
+    let found = problems(dir);
+    let wanted = "core.json: currencies.core_points1.cap is 2000000, outside 0 to 1000000";
+    assert!(found.contains(wanted), "{found}");
+}
+
+#[test]
+fn a_large_tree_is_still_checked_and_edited() {
+    let tmp = setup(&[("core", "[]")]);
+    let dir = tmp.path();
+    kit(dir);
+    let nodes: Vec<_> = (0..200).map(|n| json!({ "id": format!("n{n}") })).collect();
+    let mut nodes = json!(nodes);
+    nodes[150]["cost"] = json!({ "core_points1": -1 });
+    put(
+        dir,
+        &format!("{CORE}/{TREE}"),
+        &json!({ "currencies": [{ "id": "core_points1" }], "nodes": nodes }),
+    );
+    let found = problems(dir);
+    assert!(
+        found.contains("nodes.n150.cost.core_points1 is -1, outside 0 to 1000000"),
+        "{found}"
+    );
+    let set = ["items", "set", "core", "research:core"];
+    ok(
+        dir,
+        &[
+            &set[..],
+            &["nodes.n7.cost.core_points1=3", "nodes.n7.name=Seven"],
+        ]
+        .concat(),
+    );
+    let node = &json_at(dir, TREE)["nodes"][7];
+    assert_eq!(node["cost"], json!({ "core_points1": 3 }));
+    assert_eq!(node["name"], "Seven");
 }

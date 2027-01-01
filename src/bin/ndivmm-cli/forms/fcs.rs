@@ -6,13 +6,16 @@ use ndiv_mod_manager::equipment::{
 };
 use ndiv_mod_manager::limits::Limits;
 
-use super::{Ctx, Field, Rule, Val, number};
+use super::{Ctx, Field, MANY, Rule, Val, number};
 use crate::Failure;
 
 pub fn fields(ctx: &Ctx, _: &ItemRef, doc: &Document, asked: Option<&str>) -> Vec<Field> {
     let limits = ctx.limits.as_ref();
     let mut fields = Vec::new();
     let own = doc.profile_ids();
+    // A large file keeps only what it sets and what is asked for.
+    let all = own.len() <= MANY;
+    let keep = |field: &Field| all || field.in_file.is_some() || asked == Some(field.key.as_str());
     for id in std::iter::once(STANDARD_PROFILE).chain(own.iter().map(String::as_str)) {
         if id != STANDARD_PROFILE {
             fields.push(profile(id));
@@ -20,7 +23,10 @@ pub fn fields(ctx: &Ctx, _: &ItemRef, doc: &Document, asked: Option<&str>) -> Ve
         for spec in AIMING.iter().chain(&CHOOSING) {
             let rule = number(Limits::fcs_range(limits, spec.key, spec.range));
             let key = format!("profiles.{id}.{}", spec.key);
-            fields.push(value(doc, key, rule, id, &[spec.key], spec.decimals));
+            let field = value(doc, key, rule, id, &[spec.key], spec.decimals);
+            if keep(&field) {
+                fields.push(field);
+            }
         }
         for class_value in ClassValue::ALL {
             for class in &CLASSES {
@@ -28,13 +34,17 @@ pub fn fields(ctx: &Ctx, _: &ItemRef, doc: &Document, asked: Option<&str>) -> Ve
                 let rule = number(Limits::fcs_range(limits, class_value.key(), range));
                 let path = [class_value.key(), class.class];
                 let key = format!("profiles.{id}.{}.{}", path[0], path[1]);
-                fields.push(value(doc, key, rule, id, &path, 0));
+                let field = value(doc, key, rule, id, &path, 0);
+                if keep(&field) {
+                    fields.push(field);
+                }
             }
         }
     }
     // A profile to add is a field only once it is named.
     let new = asked.and_then(|key| key.strip_prefix("profiles."));
-    if let Some(id) = new.filter(|id| !own.iter().any(|o| o == id) && !names_a_value(id)) {
+    let named = |id: &&str| own.iter().any(|o| o == id) || names_a_value(id);
+    if let Some(id) = new.filter(|id| !named(id)) {
         fields.push(profile(id));
     }
     fields

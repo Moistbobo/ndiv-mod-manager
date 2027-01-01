@@ -77,6 +77,12 @@ pub enum Command {
     ///
     /// A patch of the servo strain (strain:servo_strain): the bar's NAME, moves.ID.strain and
     /// moves.ID.joints (arms, legs, both, none).
+    ///
+    /// A research tree (research:NAME): name, desc, add (points or node, which picks the id),
+    /// currencies.ID (false removes), currencies.ID.NAME, earn.ID.NAME, nodes.ID (false removes),
+    /// nodes.ID.name, .desc, .cost.POINTS, .requires (node ids) and .unlocks (such as
+    /// gun:rifle,machine:f15; `show` lists them as "lockables"). An unlock is written to the
+    /// item's requires_tech in the same save. `restore` puts back only the tree.
     #[command(verbatim_doc_comment)]
     Set {
         id: String,

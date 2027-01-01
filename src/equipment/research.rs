@@ -29,6 +29,66 @@ pub const DEFAULT_CAP: u64 = 99_999;
 /// The largest number a tree can hold.
 pub const RESEARCH_MAX: u64 = 1_000_000;
 
+/// The places of a payment: the kit pays 0.05 a kill.
+pub const PAY_DECIMALS: u8 = 3;
+/// A key of `earn` and the name it goes by.
+type Paid = (&'static str, fn() -> &'static str);
+
+/// How a sortie can end: the two the page shows at once, then the rest.
+pub const EARN_OUTCOMES: [Paid; 4] = [
+    ("victory", text::earn_victory),
+    ("pyrrhic", text::earn_pyrrhic),
+    ("withdrawn", text::earn_withdrawn),
+    ("total_loss", text::earn_total_loss),
+];
+/// What a kill can be paid by.
+pub const EARN_KILLS: [Paid; 8] = [
+    ("tank", text::class_tank),
+    ("warrior", text::class_soldier),
+    ("grappler", text::class_grappler),
+    ("destroyer", text::class_destroyer),
+    ("laser", text::class_laser),
+    ("fort", text::class_fort),
+    ("heavy_laser", text::class_heavy_laser),
+    ("blade", text::blade_kills),
+];
+/// The grades a sortie is paid by.
+pub const GRADES: [&str; 5] = ["S", "A", "B", "C", "D"];
+/// The missions the kit names as examples; a file may name others.
+pub const MISSION_IDS: [&str; 5] = [
+    "seawall",
+    "line_cull",
+    "incursion",
+    "hunt_laser_horde",
+    "hive_landing_horde",
+];
+
+/// A number of a tree as it is written: whole when it is, as the kit's example does.
+pub fn research_number(value: f64) -> Value {
+    if value.fract() == 0.0 && value >= 0.0 {
+        Value::from(value as u64)
+    } else {
+        super::number(value, PAY_DECIMALS)
+    }
+}
+
+/// What unlocks `lockable`, with the changes not yet saved.
+pub fn locked_by<'a>(locks: &'a Locks, lockable: &'a Lockable) -> Option<&'a str> {
+    match locks.get(&lockable.target) {
+        Some(changed) => changed.as_deref(),
+        None => lockable.tech.as_deref(),
+    }
+}
+
+/// Notes what is to unlock `lockable`, or that nothing changes.
+pub fn set_lock(locks: &mut Locks, lockable: &Lockable, tech: Option<String>) {
+    if tech == lockable.tech {
+        locks.remove(&lockable.target);
+    } else {
+        locks.insert(lockable.target.clone(), tech);
+    }
+}
+
 /// The game's machines that research can lock, which is all but the F-4, newest first.
 const STYLES: [&str; 13] = [
     "f15", "t94", "a10k", "j16", "f16", "s94", "a10", "k89", "t89", "t89n", "v1", "v2", "v3",
@@ -227,6 +287,62 @@ impl Document {
             && at < entries.len()
         {
             entries.remove(at);
+        }
+    }
+
+    /// Sets a key of an entry, or with `None` removes it.
+    pub fn set_record(&mut self, list: &str, at: usize, key: &str, value: Option<Value>) {
+        if let Some(entry) = self.entry_mut(list, at) {
+            match value {
+                Some(value) => entry.insert(key.into(), value),
+                None => entry.shift_remove(key),
+            };
+        }
+    }
+
+    fn entry_id(&self, list: &str, at: usize) -> String {
+        let entry = self.entries(list).get(at);
+        let id = entry.and_then(|e| e.get("id")).and_then(Value::as_str);
+        id.unwrap_or("").to_owned()
+    }
+
+    /// Removes the points at `at` of `currencies`, and what a sortie pays of them.
+    pub fn remove_points(&mut self, at: usize) {
+        let id = self.entry_id("currencies", at);
+        self.remove_entry("currencies", at);
+        self.set_value(&["earn", &id], None);
+    }
+
+    /// An empty list of needs is left out.
+    pub fn set_node_requires(&mut self, at: usize, requires: Vec<String>) {
+        let value = (!requires.is_empty()).then(|| requires.into());
+        self.set_record("nodes", at, "requires", value);
+    }
+
+    /// Removes the node, takes it out of what the file's other nodes need, and unlocks what only
+    /// it opened.
+    pub fn remove_node(&mut self, at: usize, lockables: &[Lockable], locks: &mut Locks) {
+        let id = self.entry_id("nodes", at);
+        let mut opened = id_list(self.entries("nodes").get(at).and_then(|n| n.get("unlocks")));
+        self.remove_entry("nodes", at);
+        let kept: Vec<String> = self
+            .entries("nodes")
+            .iter()
+            .flat_map(|node| id_list(node.get("unlocks")))
+            .collect();
+        opened.retain(|o| !kept.contains(o));
+        opened.push(id.clone());
+        for lockable in lockables {
+            if locked_by(locks, lockable).is_some_and(|t| opened.iter().any(|o| o == t)) {
+                set_lock(locks, lockable, None);
+            }
+        }
+        for at in 0..self.entries("nodes").len() {
+            let mut requires = id_list(self.entries("nodes")[at].get("requires"));
+            if requires.contains(&id) {
+                requires.retain(|r| *r != id);
+                self.set_node_requires(at, requires);
+            }
         }
     }
 
