@@ -58,7 +58,7 @@ enum Command {
     /// Translations and music in the game's user-dropbox folder
     #[command(subcommand)]
     Files(files::Command),
-    /// Look at and change the guns and shields in a mod
+    /// Look at and change the guns and shields in a mod, and its patches of the game's
     #[command(subcommand)]
     Items(items::Command),
     /// Where ticked mods replace the same file or set the same key, and which one wins

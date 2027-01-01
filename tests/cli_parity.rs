@@ -443,6 +443,7 @@ fn nothing_the_window_refuses_while_the_game_runs_is_done() {
         "app/store/extra/data/equipment/guns/rifle.json",
         &json!({ "name": "Rifle" }),
     );
+    ok(dir, &["items", "patch", "extra", GAME_GUN]);
     let before = files(dir);
     let sign = dir.join("sign.png").display().to_string();
     let running = Running::start(dir);
@@ -454,6 +455,7 @@ fn nothing_the_window_refuses_while_the_game_runs_is_done() {
         &["items", "patch", "core", GAME_GUN],
         &["items", "tree", "core"],
         &["items", "set", "extra", "rifle", "name=Other"],
+        &["items", "remove", "extra", "type87", "--yes"],
     ];
     for args in refusals {
         let error = refused(dir, args);
@@ -499,12 +501,27 @@ fn edit(
     mods: &[StoreMod],
     change: impl FnOnce(&mut Document, &Limits, &StoreMod, &mut PendingFiles),
 ) {
+    edit_item(locked, mods, RIFLE, change);
+}
+
+fn edit_item(
+    locked: &mut Locked,
+    mods: &[StoreMod],
+    rel: &str,
+    change: impl FnOnce(&mut Document, &Limits, &StoreMod, &mut PendingFiles),
+) {
     let m = core(mods);
     let items = equipment::items(m).unwrap();
-    let item = items.iter().find(|i| i.rel == RIFLE).unwrap();
+    let item = items.iter().find(|i| i.rel == rel).unwrap();
     let opened = equipment::read(m, &item.rel).unwrap();
-    let mut doc = Document::parse(&opened).unwrap();
-    let limits = Limits::for_game(locked.config.game_dir.as_deref().unwrap()).unwrap();
+    let game_dir = locked.config.game_dir.clone().unwrap();
+    let mut doc = if item.is_patch() {
+        let games = equipment::game_files(&game_dir);
+        Document::patched(games[item.target()].clone(), &opened).unwrap()
+    } else {
+        Document::parse(&opened).unwrap()
+    };
+    let limits = Limits::for_game(&game_dir).unwrap();
     let mut added = PendingFiles::new();
     change(&mut doc, &limits, m, &mut added);
     let new = doc.to_bytes();
@@ -678,6 +695,464 @@ fn aiko(dir: &Path) {
         "app/custom_pilots/Aiko/pilot.json",
         &json!({ "background": "kept", "skill": { "react": 0.5 } }),
     );
+}
+
+const GUN_PATCH: &str = "patches/core/data/equipment/guns/type87.json";
+const GAME_SHIELD: &str = "data/equipment/shields/type92.json";
+const SHIELD_PATCH: &str = "patches/core/data/equipment/shields/type92.json";
+const RACK: &str = "data/equipment/racks/pod.json";
+const TREE: &str = "data/research/core.json";
+/// What the game uses for keys that its files leave out.
+const DEFAULTS: &str = r#"{"format":1,"files":[
+    {"path":"data/equipment/guns/<id>.json","title":"Gun","keys":[
+        {"key":"modes","default":["AUTO","SEMI"]},
+        {"key":"projectile.damage","min":0,"max":500,"default":40},
+        {"key":"lock.tones","default":false}
+    ]}
+]}"#;
+
+/// Game files to patch, and empty patches of them in the mod.
+fn patches(dir: &Path) {
+    write(
+        &dir.join("mods/MODDING_KIT/mod_reference.json"),
+        DEFAULTS.as_bytes(),
+    );
+    let games = [
+        (
+            GAME_GUN,
+            json!({
+                "name": "Type 87",
+                "about": "The game's own",
+                "model": "res://assets/type87.glb",
+                "stats": { "dmg": 2, "rate": 10 },
+                "sounds": { "fire": "bang" },
+            }),
+        ),
+        (GAME_SHIELD, json!({ "name": "Type 92", "style": "plates" })),
+    ];
+    for (target, file) in games {
+        put(dir, &format!("mods/MODDING_KIT/game_files/{target}"), &file);
+        ok(dir, &["items", "patch", "core", target]);
+    }
+}
+
+fn patched() -> Sandbox {
+    let tmp = setup(&[("core", "[]")]);
+    kit(tmp.path());
+    patches(tmp.path());
+    tmp
+}
+
+fn in_core(dir: &Path, rel: &str) -> String {
+    std::fs::read_to_string(dir.join(CORE).join(rel)).unwrap()
+}
+
+fn patch_gun(args: &[&'static str]) -> Vec<&'static str> {
+    [&["items", "set", "core", "type87"], args].concat()
+}
+
+#[test]
+fn a_patch_of_a_gun_is_edited_as_the_window_edits_it() {
+    // The commented values are what the game uses already, so the patch leaves them out.
+    let args = patch_gun(&[
+        "name=Type 87 Kai",
+        "dmg=3.5",
+        "rate=10", // in the game's file
+        "mag=1",   // the default
+        "calibre=57",
+        "modes=SEMI,AUTO", // the default, in another order
+        "point.muzzle2=1,2,3",
+        "sound.fire=boom",
+        "projectile.kind=missile",
+        "projectile.damage=40", // the default
+        "projectile.turn=90",
+        "projectile.model_scale=1", // the default
+        "projectile.smoke=true",    // the default
+        "lock.tones=true",
+        "picker=one_handed", // the default only while it stays one-handed
+        "issued=true",       // the default
+        "pylon=false",       // it has none
+    ]);
+    let (tmp, printed) = alike(patches, &args, |_, locked, mods| {
+        edit_item(locked, mods, GUN_PATCH, |doc, limits, _, _| {
+            let stat = |key: &str| {
+                let spec = equipment::STATS.iter().find(|s| s.key == key);
+                spec.unwrap()
+            };
+            doc.set_text("name", "Type 87 Kai");
+            doc.set_stat(stat("dmg"), Some(3.5));
+            doc.set_calibre("57");
+            doc.set_point("muzzle2", Some([1.0, 2.0, 3.0]));
+            doc.set_sound("fire", "boom");
+            doc.set_projectile_kind(ProjectileKind::Missile);
+            doc.set_field_number(field("projectile.turn"), 90.0, Some(limits));
+            doc.set_field_flag(field("lock.tones"), true);
+            doc.set_text("picker", "one_handed");
+        });
+    });
+    let wanted = json!({
+        "name": "Type 87 Kai",
+        "stats": { "dmg": 3.5 },
+        "calibre": 57,
+        "points": { "muzzle2": [1.0, 2.0, 3.0] },
+        "sounds": { "fire": "boom" },
+        "projectile": { "kind": "missile", "turn": 90 },
+        "lock": { "tones": true },
+        "picker": "one_handed",
+    });
+    let dir = tmp.path();
+    assert_eq!(printed["file"], wanted);
+    let saved = in_core(dir, GUN_PATCH);
+    assert_eq!(serde_json::from_str::<Value>(&saved).unwrap(), wanted);
+
+    ok(dir, &["items", "restore", "core", "type87"]);
+    assert_eq!(in_core(dir, GUN_PATCH), "{}\n");
+}
+
+#[test]
+fn a_patch_of_a_shield_is_edited_as_the_window_edits_it() {
+    let (tmp, printed) = alike(
+        patches,
+        &[
+            "items",
+            "set",
+            "core",
+            "type92",
+            "plates=9",
+            "block_lift=0.5",
+        ],
+        |_, locked, mods| {
+            edit_item(locked, mods, SHIELD_PATCH, |doc, _, _, _| {
+                doc.set_integer("plates", 9);
+                doc.set_float("block_lift", 0.5);
+            });
+        },
+    );
+    assert_eq!(printed["file"], json!({ "plates": 9, "block_lift": 0.5 }));
+    let dir = tmp.path();
+    let set = |changes: &[&str]| {
+        let args = [&["items", "set", "core", "type92"], changes].concat();
+        ok(dir, &args)["file"].clone()
+    };
+    // The kit's default, which the game's file leaves out.
+    assert_eq!(set(&["plates=0"]), json!({ "block_lift": 0.5 }));
+    assert_eq!(
+        set(&["style=edged", "block_lift="]),
+        json!({ "style": "edged" })
+    );
+    assert_eq!(set(&["style="]), json!({}));
+}
+
+#[test]
+fn an_empty_value_takes_any_change_out_of_a_patch() {
+    let tmp = patched();
+    let dir = tmp.path();
+    let empty = in_core(dir, GUN_PATCH);
+    let changes = [
+        "name=N",
+        "about=A",
+        "dmg=3",
+        "two_hand=true",
+        "calibre=57",
+        "modes=BURST",
+        "scope=2,4",
+        "point.two_palm=1,2,3",
+        "sound.fire=boom",
+        "projectile.kind=missile",
+        "projectile.turn=90",
+        "lock.priority=tank",
+        "pylon=true",
+        "drag=0.2",
+        "picker=blade",
+    ];
+    ok(dir, &patch_gun(&changes));
+    assert_ne!(in_core(dir, GUN_PATCH), empty);
+    let undo: Vec<String> = changes
+        .iter()
+        .map(|change| format!("{}=", change.split_once('=').unwrap().0))
+        .collect();
+    let undo: Vec<&str> = undo.iter().map(String::as_str).collect();
+    ok(
+        dir,
+        &[&["items", "set", "core", "type87"], &undo[..]].concat(),
+    );
+    assert_eq!(in_core(dir, GUN_PATCH), empty);
+
+    // One that takes the game's values out, and sets what the game's gun does not use.
+    let shipped = json!({ "about": null, "stats": null, "projectile": { "radius": 5 } });
+    put(dir, &format!("{CORE}/{GUN_PATCH}"), &shipped);
+    let before = in_core(dir, GUN_PATCH);
+    for bad in [
+        "plates=",
+        "nope=",
+        "point.nope=",
+        "sound.nope=",
+        "two_hand=maybe",
+    ] {
+        refused(dir, &["items", "set", "core", "type87", bad]);
+    }
+    assert_eq!(in_core(dir, GUN_PATCH), before);
+    ok(dir, &patch_gun(&["about=", "dmg=", "projectile.radius="]));
+    assert_eq!(in_core(dir, GUN_PATCH), empty);
+}
+
+#[test]
+fn a_patch_is_restored_to_what_the_mod_came_with() {
+    let tmp = patched();
+    let dir = tmp.path();
+    let shipped = "{ \"stats\": { \"dmg\": 9 } }";
+    write(&dir.join(CORE).join(GUN_PATCH), shipped.as_bytes());
+    refused(dir, &["items", "restore", "core", "type87"]);
+    ok(dir, &patch_gun(&["dmg=3"]));
+    assert_eq!(ok(dir, &patch_gun(&["mag=5"]))["edited"], true);
+    ok(dir, &["items", "restore", "core", "type87"]);
+    assert_eq!(in_core(dir, GUN_PATCH), shipped);
+}
+
+#[test]
+fn a_patch_is_shown_beside_the_games_values() {
+    let tmp = patched();
+    let dir = tmp.path();
+    put(
+        dir,
+        &format!("{CORE}/{GUN_PATCH}"),
+        &json!({ "about": null, "stats": { "dmg": 3 }, "heat": { "glow": 1 } }),
+    );
+    let shown = ok(dir, &["items", "show", "core", "type87"]);
+    assert_eq!(shown["patch"], true);
+    assert_eq!(
+        shown["changes"],
+        json!([
+            { "key": "about", "value": null, "game": "The game's own" },
+            { "key": "stats.dmg", "value": 3, "game": 2 },
+            { "key": "heat.glow", "value": 1, "game": null },
+        ])
+    );
+    let stat = |key: &str| {
+        let stat = &shown["stats"][key];
+        [&stat["in_file"], &stat["in_game"]].map(Clone::clone)
+    };
+    assert_eq!(stat("dmg"), [json!(3.0), json!(3.0)]);
+    assert_eq!(stat("rate"), [Value::Null, json!(10.0)]);
+
+    put(dir, &format!("{CORE}/{RIFLE}"), &json!({ "name": "Rifle" }));
+    let whole = ok(dir, &["items", "show", "core", "rifle"]);
+    assert_eq!(whole["patch"], false);
+    assert_eq!(whole["changes"], Value::Null);
+}
+
+#[test]
+fn a_gun_and_a_patch_of_its_namesake_are_told_apart() {
+    let tmp = patched();
+    let dir = tmp.path();
+    put(
+        dir,
+        &format!("{CORE}/{GAME_GUN}"),
+        &json!({ "name": "Own" }),
+    );
+    let before = files(dir);
+    for name in ["type87", "gun:type87"] {
+        for args in [
+            &["items", "show", "core", name][..],
+            &["items", "set", "core", name, "dmg=3"],
+            &["items", "restore", "core", name],
+            &["items", "remove", "core", name, "--yes"],
+        ] {
+            let asked = refused(dir, args);
+            assert_eq!(asked["items"], json!([GAME_GUN, GUN_PATCH]), "{args:?}");
+        }
+    }
+    assert_eq!(files(dir), before);
+    let unknown = refused(dir, &["items", "show", "core", "nope"]);
+    assert_eq!(
+        unknown["items"],
+        json!([GAME_GUN, GUN_PATCH, "shield:type92"])
+    );
+    for (name, patch) in [
+        (GAME_GUN, false),
+        (GUN_PATCH, true),
+        ("shield:type92", true),
+    ] {
+        assert_eq!(ok(dir, &["items", "show", "core", name])["patch"], patch);
+    }
+    ok(dir, &["items", "set", "core", GUN_PATCH, "dmg=3"]);
+    assert_eq!(in_core(dir, GAME_GUN), r#"{"name":"Own"}"#);
+}
+
+#[test]
+fn a_patch_that_cannot_be_read_on_the_games_file_is_not_edited() {
+    let tmp = patched();
+    let dir = tmp.path();
+    let gone = "patches/core/data/equipment/guns/gone.json";
+    let text = r#"{"stats":{"dmg":3}}"#;
+    write(&dir.join(CORE).join(gone), text.as_bytes());
+    let merging = r#"{"parts":{"__merge_by_id":[{"id":"a","n":1}]}}"#;
+    write(&dir.join(CORE).join(GUN_PATCH), merging.as_bytes());
+
+    for (name, file, why) in [
+        ("gone", text, "no copy of data/equipment/guns/gone.json"),
+        ("type87", merging, "by id"),
+    ] {
+        let sheet = ["sheet", "item", "core", name, "--out", "a.jpg"];
+        for args in [&["items", "set", "core", name, "dmg=4"][..], &sheet] {
+            let error = refused(dir, args)["error"].to_string();
+            assert!(error.contains(why), "{args:?}: {error}");
+        }
+        let shown = ok(dir, &["items", "show", "core", name]);
+        assert!(says(&shown, "warnings").contains(why), "{shown}");
+        assert_eq!(shown["file"].to_string(), file);
+        // Only the game's file could say these.
+        assert_eq!(shown["score"], Value::Null);
+        assert_eq!(shown["stats"]["rate"]["in_game"], Value::Null);
+        assert!(shown["changes"][0].get("game").is_none(), "{shown}");
+
+        let listed = ok(dir, &["items", "list", "core"]);
+        let all = listed["items"].as_array().unwrap();
+        let item = all.iter().find(|i| i["item"] == name).unwrap();
+        assert_eq!(item["patch"], true);
+        assert!(item.get("score").is_none(), "{item}");
+        assert!(item["error"].as_str().unwrap().contains(why), "{item}");
+
+        ok(dir, &["items", "remove", "core", name, "--yes"]);
+    }
+    assert!(!dir.join(CORE).join(gone).exists());
+}
+
+#[test]
+fn a_patch_edited_before_the_kit_was_gone_is_still_restored() {
+    let tmp = patched();
+    let dir = tmp.path();
+    ok(dir, &patch_gun(&["dmg=3"]));
+    std::fs::remove_dir_all(dir.join("mods/MODDING_KIT")).unwrap();
+    refused(dir, &patch_gun(&["dmg=4"]));
+    ok(dir, &["items", "restore", "core", "type87"]);
+    assert_eq!(in_core(dir, GUN_PATCH), "{}\n");
+}
+
+#[test]
+fn the_list_names_the_files_that_cannot_be_edited() {
+    let tmp = patched();
+    let dir = tmp.path();
+    put(
+        dir,
+        &format!("app/store/racks/{RACK}"),
+        &json!({ "name": "Pod" }),
+    );
+    put(
+        dir,
+        "app/store/racks/mod.json",
+        &json!({ "id": "racks", "name": "racks", "version": "1" }),
+    );
+    let listed = ok(dir, &["items", "list", "racks"]);
+    assert_eq!(listed["items"], json!([]));
+    assert_eq!(
+        listed["not_editable"],
+        json!([{ "path": RACK, "kind": "rack", "patch": false, "removable": false }])
+    );
+    let error = refused(dir, &["items", "remove", "racks", "pod", "--yes"]);
+    assert!(error["error"].as_str().unwrap().contains(RACK), "{error}");
+    assert!(dir.join("app/store/racks").join(RACK).is_file());
+
+    put(dir, &format!("{CORE}/{RIFLE}"), &json!({ "name": "Rifle" }));
+    ok(dir, &["items", "tree", "core"]);
+    ok(dir, &["items", "patch", "core", "data/servo_strain.json"]);
+    let listed = ok(dir, &["items", "list", "core"]);
+    let items: Vec<[&Value; 3]> = listed["items"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|i| [&i["path"], &i["name"], &i["patch"]])
+        .collect();
+    assert_eq!(
+        json!(items),
+        json!([
+            [RIFLE, "Rifle", false],
+            [GUN_PATCH, "Type 87", true],
+            [SHIELD_PATCH, "Type 92", true],
+        ])
+    );
+    let others: Vec<[&Value; 3]> = listed["not_editable"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|i| [&i["kind"], &i["patch"], &i["removable"]])
+        .collect();
+    assert_eq!(
+        json!(others),
+        json!([["research", false, true], ["servo_strain", true, true]])
+    );
+}
+
+#[test]
+fn a_patch_and_a_tree_are_removed_as_the_window_removes_them() {
+    let remove = |name| ["items", "remove", "core", name, "--yes"];
+    let edited = |dir: &Path| {
+        patches(dir);
+        ok(dir, &patch_gun(&["dmg=3"]));
+        ok(dir, &["items", "tree", "core"]);
+    };
+    for name in ["type87", "research:core"] {
+        let (tmp, printed) = alike(edited, &remove(name), |_, locked, mods| {
+            let m = core(mods);
+            let items = equipment::items(m).unwrap();
+            let rel = if name == "type87" { GUN_PATCH } else { TREE };
+            let item = items.iter().find(|i| i.rel == rel).unwrap();
+            locked.remove_item(m, item).unwrap();
+        });
+        let rel = printed["removed"].as_str().unwrap();
+        assert!(!tmp.path().join(CORE).join(rel).exists(), "{rel}");
+    }
+}
+
+#[test]
+fn nothing_is_removed_without_yes_or_while_it_is_needed() {
+    let tmp = patched();
+    let dir = tmp.path();
+    put(
+        dir,
+        &format!("{CORE}/{TREE}"),
+        &json!({ "nodes": [{ "id": "core_node" }] }),
+    );
+    put(
+        dir,
+        &format!("{CORE}/{RIFLE}"),
+        &json!({ "name": "Rifle", "requires_tech": "core_node" }),
+    );
+    let before = files(dir);
+    for (name, rel) in [("type87", GUN_PATCH), ("core", TREE)] {
+        let asked = refused(dir, &["items", "remove", "core", name]);
+        assert_eq!(asked["would_delete"], json!([rel]));
+    }
+    // An item still unlocks from the tree, and the rifle is the mod's own.
+    refused(dir, &["items", "remove", "core", "core", "--yes"]);
+    refused(dir, &["items", "remove", "core", "rifle", "--yes"]);
+    assert_eq!(files(dir), before);
+    ok(dir, &["items", "set", "core", "rifle", "requires_tech="]);
+    ok(dir, &["items", "remove", "core", "core", "--yes"]);
+    assert!(!dir.join(CORE).join(TREE).exists());
+}
+
+#[test]
+fn a_sheet_of_a_patch_is_of_the_games_model() {
+    let tmp = patched();
+    let dir = tmp.path();
+    let out = dir.join("there.jpg");
+    write(&out, b"kept");
+    let args = [
+        "sheet",
+        "item",
+        "core",
+        "type87",
+        "--out",
+        &out.display().to_string(),
+    ];
+    let error = refused(dir, &args)["error"].to_string();
+    assert!(error.contains(".glb"), "{error}");
+    let model = "mods/MODDING_KIT/game_files/assets/type87.glb";
+    write(&dir.join(model), &triangle());
+    // The model is found, and only then is the file in the way seen.
+    let error = refused(dir, &args)["error"].to_string();
+    assert!(error.contains("--force"), "{error}");
 }
 
 const STYLE: &[&str] = &[

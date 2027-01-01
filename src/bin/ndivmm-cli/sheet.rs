@@ -3,7 +3,7 @@
 use std::path::PathBuf;
 
 use clap::Subcommand;
-use ndiv_mod_manager::equipment::{self, Document};
+use ndiv_mod_manager::equipment;
 use ndiv_mod_manager::model::Source;
 use ndiv_mod_manager::render::{self, Fingerprint, GenerateError, SheetKey, SheetRequest};
 use ndiv_mod_manager::session::Session;
@@ -26,7 +26,7 @@ pub enum Command {
     /// A gun's or shield's model
     Item {
         id: String,
-        /// The item's file name without .json, or gun:NAME or shield:NAME
+        /// The item, as `items show` takes it
         item: String,
         #[arg(long)]
         out: PathBuf,
@@ -91,8 +91,7 @@ pub fn run(session: &Session, command: Command, warnings: &mut Vec<String>) -> O
         } => {
             let m = items::the_mod(session, &id, warnings)?;
             let item = items::the_item(&m, &item)?;
-            let bytes = equipment::read(&m, &item.rel)?;
-            let doc = Document::parse(&bytes).map_err(Failure::new)?;
+            let (_, doc) = items::open(&items::game_files(session), &m, &item)?;
             let game_dir = session.config.game_dir.as_deref();
             let source =
                 equipment::model_source(&m, doc.text("model"), game_dir)?.ok_or_else(|| {

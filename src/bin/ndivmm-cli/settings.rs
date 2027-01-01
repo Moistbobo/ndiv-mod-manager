@@ -11,11 +11,11 @@ use ndiv_mod_manager::equipment::{self, Document, Kind, ModelSlot, PendingFiles}
 use ndiv_mod_manager::limits::Limits;
 use ndiv_mod_manager::projectile::{
     Control, FIELDS, FieldSpec, HANGAR_FIELDS, HANGAR_TABS, LOCK_FIELDS, MODEL_SCALE,
-    MODEL_SCALE_RANGE, PRIORITY, ProjectileKind, TARGET_CLASSES, TRACER_COLOR,
+    MODEL_SCALE_RANGE, PRIORITY, ProjectileKind, TARGET_CLASSES, TRACER_COLOR, default_picker,
 };
 use ndiv_mod_manager::store::StoreMod;
 use ndiv_mod_manager::tscn::{self, Nose, Picked};
-use serde_json::json;
+use serde_json::{Value, json};
 
 use crate::Failure;
 use crate::items::{number, numbers, within};
@@ -69,7 +69,13 @@ impl Settings<'_> {
             "projectile.model" if gun => self.model(doc, set)?,
             "lock.priority" if gun => priority(doc, set)?,
             "pylon" if gun => match set {
-                Some(on) => doc.set_pylon(flag(key, on)?),
+                Some(on) => {
+                    let on = flag(key, on)?;
+                    // A patch writes only a change, and this fills in the whole block.
+                    if !doc.is_patch() || on != doc.pylon_on() {
+                        doc.set_pylon(on);
+                    }
+                }
                 None => doc.reset(&["pylon"]),
             },
             "pylon.offset" | "pylon.rot" | "pylon.scale" if gun => self.pylon(doc, key, set)?,
@@ -95,21 +101,25 @@ impl Settings<'_> {
         key: &str,
         set: Option<&str>,
     ) -> Result<(), Failure> {
-        // A key of the file itself is read whatever the item fires.
-        if !spec.block.is_empty() {
+        // A key of the file itself is read whatever the item fires, and a patch may set one that
+        // the game's gun does not use.
+        if !spec.block.is_empty() && (set.is_some() || !doc.is_patch()) {
             fired_by(doc, key, spec.kinds)?;
         }
         let Some(value) = set else {
             doc.reset(&spec.path());
             return Ok(());
         };
+        let limit = self.limits.and_then(|l| l.projectile(spec.key));
+        let default = limit.and_then(|l| l.default.as_ref());
         if spec.control == Control::Checkbox {
             doc.set_field_flag(spec, flag(key, value)?);
+            let default = default.and_then(Value::as_bool).unwrap_or(true);
+            doc.drop_default(&spec.path(), |_| default);
             return Ok(());
         }
         let value = number(value)?;
-        let stated = self.limits.and_then(|l| l.projectile(spec.key));
-        let stated = stated.and_then(|l| l.range.as_ref());
+        let stated = limit.and_then(|l| l.range.as_ref());
         let min = stated.map(|r| *r.start()).filter(|min| *min > f64::MIN);
         let max = stated.map(|r| *r.end()).filter(|max| *max < f64::MAX);
         let (min, max) = match spec.key {
@@ -125,6 +135,10 @@ impl Settings<'_> {
             )));
         }
         doc.set_field_number(spec, value, self.limits);
+        let default = default.and_then(Value::as_f64);
+        if let Some(default) = default.or((spec.key == "model_scale").then_some(1.0)) {
+            doc.drop_default(&spec.path(), |_| default);
+        }
         Ok(())
     }
 
@@ -137,6 +151,7 @@ impl Settings<'_> {
             return Err(Failure::new(format!("picker is one of {HANGAR_TABS:?}")));
         }
         doc.set_text("picker", tab);
+        doc.drop_default(&["picker"], |two_hand| default_picker(self.kind, two_hand));
         Ok(())
     }
 
