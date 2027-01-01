@@ -9,8 +9,10 @@ use std::process::{Command, Stdio};
 use std::rc::Rc;
 
 use common::*;
+use ndiv_mod_manager::collection;
 use ndiv_mod_manager::config::AppPaths;
 use ndiv_mod_manager::equipment::{self, Document, ModelSlot, PendingFiles, number};
+use ndiv_mod_manager::folders;
 use ndiv_mod_manager::limits::Limits;
 use ndiv_mod_manager::pilot_style::{DECIMALS, Edits, span_value};
 use ndiv_mod_manager::projectile::{
@@ -191,7 +193,8 @@ fn status_tells_each_script_apart_and_records_nothing() {
     );
 }
 
-/// Every file of the mods, their backups and the pilots, by its path under the app folder.
+/// Every file of the mods, their backups, the pilots and the folders, by its path under the app
+/// folder.
 fn files(dir: &Path) -> BTreeMap<String, Vec<u8>> {
     fn walk(at: &Path, app: &Path, found: &mut BTreeMap<String, Vec<u8>>) {
         for entry in std::fs::read_dir(at).into_iter().flatten().flatten() {
@@ -208,6 +211,11 @@ fn files(dir: &Path) -> BTreeMap<String, Vec<u8>> {
     let mut found = BTreeMap::new();
     for folder in ["store", "edit_backups", "custom_pilots"] {
         walk(&app.join(folder), &app, &mut found);
+    }
+    for file in ["folders.json", "pilot_folders.json"] {
+        if let Ok(bytes) = std::fs::read(app.join(file)) {
+            found.insert(file.into(), bytes);
+        }
     }
     found
 }
@@ -904,4 +912,145 @@ fn a_zip_with_code_is_left_for_the_window() {
     let (added, said) = add("both.zip", &[script, settings, manifest]);
     assert!(added, "{said}");
     assert_eq!(listed(dir)["id"], "core");
+}
+
+/// A collection `pack` of two mods, and the folder "Mine" in both lists.
+fn foldered(dir: &Path) {
+    for (id, requires) in [
+        ("pack", json!(["left", "right"])),
+        ("left", json!([])),
+        ("right", json!([])),
+    ] {
+        put(
+            dir,
+            &format!("app/store/{id}/mod.json"),
+            &json!({ "id": id, "name": id, "version": "1", "author": "a", "requires": requires }),
+        );
+    }
+    write(&dir.join("app/custom_pilots/Aiko.glb"), b"glb");
+    for file in ["app/folders.json", "app/pilot_folders.json"] {
+        put(dir, file, &json!({ "version": 1, "names": ["Mine"] }));
+    }
+}
+
+fn keys(keys: &[&str]) -> Vec<String> {
+    keys.iter().map(|k| (*k).to_owned()).collect()
+}
+
+#[test]
+fn mods_and_pilots_are_moved_as_the_window_moves_them() {
+    let (tmp, printed) = alike(
+        foldered,
+        &["folders", "move", "mods", "pack", "core", "--to", "mine"],
+        |_, locked, _| {
+            let moved = keys(&["core", "left", "pack", "right"]);
+            locked
+                .change_folders(|folders| folders.file(&moved, Some("Mine")))
+                .unwrap();
+        },
+    );
+    assert_eq!(printed["moved"], json!(["core", "left", "pack", "right"]));
+    let listed = ok(tmp.path(), &["folders", "list", "mods"]);
+    assert_eq!(
+        listed["folders"],
+        json!([{ "name": "Mine", "mods": ["core", "left", "pack", "right"] }])
+    );
+
+    let (tmp, _) = alike(
+        foldered,
+        &["folders", "move", "pilots", "AIKO", "--to", "Mine"],
+        |_, locked, _| {
+            locked
+                .change_pilot_folders(|folders| folders.file(&keys(&["aiko"]), Some("Mine")))
+                .unwrap();
+        },
+    );
+    let dir = tmp.path();
+    assert_eq!(ok(dir, &["pilots", "list"])["pilots"][0]["folder"], "Mine");
+    assert_eq!(
+        ok(dir, &["folders", "list", "pilots"])["folders"],
+        json!([{ "name": "Mine", "pilots": ["Aiko"] }])
+    );
+    ok(dir, &["folders", "move", "pilots", "Aiko", "--out"]);
+    assert_eq!(
+        ok(dir, &["pilots", "list"])["pilots"][0]["folder"],
+        Value::Null
+    );
+}
+
+#[test]
+fn a_folder_is_made_renamed_and_deleted_as_the_window_does_it() {
+    alike(
+        foldered,
+        &["folders", "create", "mods", " Big ones "],
+        |_, locked, _| {
+            locked
+                .change_folders(|folders| {
+                    folders.create("Big ones");
+                })
+                .unwrap();
+        },
+    );
+    alike(
+        foldered,
+        &["folders", "rename", "pilots", "MINE", "Aces"],
+        |_, locked, _| {
+            locked
+                .change_pilot_folders(|folders| {
+                    folders.rename("Mine", "Aces");
+                })
+                .unwrap();
+        },
+    );
+    let filed = |dir: &Path| {
+        foldered(dir);
+        ok(dir, &["folders", "move", "mods", "core", "--to", "Mine"]);
+    };
+    let (tmp, _) = alike(
+        filed,
+        &["folders", "delete", "mods", "mine", "--yes"],
+        |_, locked, _| {
+            locked
+                .change_folders(|folders| folders.delete("Mine"))
+                .unwrap();
+        },
+    );
+    let listed = ok(tmp.path(), &["mods", "list"]);
+    let mods = listed["mods"].as_array().unwrap();
+    let core = mods.iter().find(|m| m["id"] == "core").expect("core stays");
+    assert_eq!(core["folder"], Value::Null);
+}
+
+#[test]
+fn mods_are_sorted_as_the_window_sorts_them() {
+    let sortable = |dir: &Path| {
+        foldered(dir);
+        put(
+            dir,
+            &format!("{CORE}/data/equipment/guns/rifle.json"),
+            &json!({ "name": "Rifle" }),
+        );
+        ok(dir, &["folders", "move", "mods", "extra", "--to", "Mine"]);
+        ok(dir, &["mods", "enable", "core"]);
+    };
+    let (tmp, printed) = alike(
+        sortable,
+        &["folders", "sort", "--yes"],
+        |_, locked, mods| {
+            let manifests: Vec<_> = mods.iter().map(|m| &m.manifest).collect();
+            let collections = collection::collections(&manifests);
+            let plan = folders::plan(mods, &collections, locked.folders.as_ref().unwrap());
+            locked
+                .change_folders(|folders| folders.apply(&plan))
+                .unwrap();
+        },
+    );
+    let moved = &printed["moved"];
+    assert_eq!(moved["extra"], Value::Null, "{moved}");
+    for id in ["core", "pack", "left", "right"] {
+        assert!(moved[id].is_string(), "{id}: {moved}");
+    }
+    let dir = tmp.path();
+    assert_eq!(ok(dir, &["status"])["ticked"], json!(["core"]));
+    assert_eq!(ok(dir, &["folders", "sort"])["moved"], json!({}));
 }

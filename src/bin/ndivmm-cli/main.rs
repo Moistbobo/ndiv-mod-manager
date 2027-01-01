@@ -16,6 +16,7 @@ use serde_json::{Value, json};
 
 mod check;
 mod files;
+mod folders;
 mod items;
 mod mods;
 mod pilots;
@@ -58,6 +59,9 @@ enum Command {
     /// Translations and music in the game's user-dropbox folder
     #[command(subcommand)]
     Files(files::Command),
+    /// Sort the mod and pilot lists into folders, which change nothing about what loads
+    #[command(subcommand)]
+    Folders(folders::Command),
     /// Look at and change the guns and shields in a mod
     #[command(subcommand)]
     Items(items::Command),
@@ -269,6 +273,7 @@ fn run(cli: Cli, warnings: &mut Vec<String>) -> Output {
         Command::Profiles(command) => mods::profiles(&mut session, command, warnings),
         Command::Pilots(command) => pilots::run(&mut session, command, warnings),
         Command::Files(command) => files::run(&mut session, command, warnings),
+        Command::Folders(command) => folders::run(&mut session, command, warnings),
         Command::Items(command) => items::run(&mut session, command, warnings),
         Command::Conflicts => items::conflicts(&session, warnings),
         Command::Check { id } => check::run(&session, &id, warnings),

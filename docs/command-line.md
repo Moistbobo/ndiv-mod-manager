@@ -47,6 +47,8 @@ command.
 | `mods new`, `use`, `needs`, `replace` | Make an empty mod, put a version in use, set the mods a mod needs, and put a picture or sound in place of one of the game's |
 | `profiles list`, `select`, `create`, `rename`, `delete` | Profiles |
 | `sync`, `launch` | Link the ticked mods, and the mods with code that are on, into the game; `launch` then starts it |
+| `folders list`, `create`, `rename`, `delete`, `move` | The folders of the mod list or the pilot list: `folders move mods my_mod --to Guns`, or `--out` to take it out of its folder. Folders change nothing about what loads. A collection moves with its members. `mods list` and `pilots list` name each one's `folder` |
+| `folders sort` | Sort the mods that are in no folder, as auto categorize does in the window. Without `--yes`, it only lists what would move |
 | `pilots list`, `add`, `on`, `off`, `delete`, `background`, `style` | Custom pilots. `style` shows or sets how one flies and fights |
 | `files list`, `add`, `on`, `off`, `move`, `delete` | Translations and music, by the `id` in `files list` |
 | `items list`, `show`, `set`, `restore` | A mod's guns and shields, their values and balance scores. `items set --help` lists the keys |
@@ -75,5 +77,6 @@ ndivmm-cli items set other_mod rifle projectile.model=missile.glb --nose up
 ```
 
 `delete` removes files for good, so it needs `--yes`. Without it, it lists what it would delete.
+`folders delete` also needs `--yes`, but leaves the mods or pilots installed.
 As in the window, pilots, user files and mod files cannot be changed while the game is running.
 Switching scripts on or off is left to the window, and so is adding a mod with code.
