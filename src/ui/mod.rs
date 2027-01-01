@@ -119,6 +119,8 @@ pub enum Action {
     /// The Multiplayer page's list, as text.
     /// Text for the clipboard, and the message that says it was copied.
     CopyText(String, &'static str),
+    /// The random ID of shared reports, for the clipboard. Apart from `CopyText`, which is counted.
+    CopyId(String),
     Refresh,
     PickGameDir,
     PickModsSource,

@@ -9,7 +9,8 @@ your data on your own PC.
 
 On its first start, a release asks whether it may send crash reports and usage statistics to the
 developer. Nothing is sent before you press **Share**, and nothing after **No thanks**. Change the
-answer in the settings with **Share crash reports and usage statistics**.
+answer in the settings with **Share crash reports and usage statistics**. The question and
+the settings both link to this page.
 
 They go to [Sentry](https://sentry.io), an online service. This is all that is sent:
 
@@ -42,9 +43,10 @@ can take back in the settings at any time.
 ### Ask for your data or have it deleted
 
 Write to <moistbobosub@gmail.com> to get a copy of what was sent from your copy of the manager, or
-to have it deleted. Include your random ID, which is the `id` under `telemetry` in `config.json`
-beside the exe. Copy it before you turn sharing off, because that deletes the ID, and without it
-your data cannot be told apart from anyone else's.
+to have it deleted. Include your random ID. The settings show it under **Share crash reports and
+usage statistics** while sharing is on, and **Copy** puts it on the clipboard. Copy it before you
+turn sharing off, because that deletes the ID, and without it your data cannot be told apart from
+anyone else's.
 
 ## Back up your data
 

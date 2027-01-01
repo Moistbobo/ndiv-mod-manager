@@ -2917,6 +2917,10 @@ impl App {
                 ctx.copy_text(copied);
                 self.note(message.into());
             }
+            Action::CopyId(id) => {
+                ctx.copy_text(id);
+                self.note(text::telemetry_id_copied().into());
+            }
             Action::Refresh => self.refresh_all(),
             Action::PickGameDir => self.pick_game_dir(),
             Action::PickModsSource => {
