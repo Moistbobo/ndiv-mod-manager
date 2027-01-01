@@ -24,10 +24,7 @@ pub(in crate::ui) fn nozzle_range(
     limits: Option<&Limits>,
     spec: &NozzleSpec,
 ) -> RangeInclusive<f64> {
-    limits
-        .and_then(|l| l.nozzle(spec.key))
-        .cloned()
-        .unwrap_or(spec.range.0..=spec.range.1)
+    Limits::nozzle_range(limits, spec)
 }
 
 pub(super) fn cards(

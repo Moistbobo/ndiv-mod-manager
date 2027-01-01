@@ -14,13 +14,14 @@ use ndiv_mod_manager::session::{Locked, Session};
 use ndiv_mod_manager::store::StoreMod;
 use serde_json::{Map, Value, json};
 
+use crate::forms;
 use crate::mods::{find, scan};
 use crate::settings::{NoseArg, Settings};
 use crate::{Failure, MAX_NAME_CHARS, Output, cut, prepare};
 
 #[derive(Subcommand)]
 pub enum Command {
-    /// A mod's guns and shields, with their balance scores
+    /// The files of a mod that can be edited here, guns and shields with their balance scores
     List { id: String },
     /// One item's file, the values the game will use, and the ranges the game allows
     Show {
@@ -49,6 +50,12 @@ pub enum Command {
     ///
     /// A gun's or shield's place in the hangar: drag, issued (true or false), picker (one_handed,
     /// two_handed, blade, shield, other), requires_tech (a research id).
+    ///
+    /// The other kinds of file have their own keys, which `show` lists as "fields", with the
+    /// range of each. A name can be given as KIND:NAME, such as rack:pod.
+    ///
+    /// A rack: name, about, missiles, salvo, salvo_gap, muzzle (x,y,z), model (a .glb, .gltf or
+    /// .tscn file), and a gun's projectile, lock and hangar keys.
     #[command(verbatim_doc_comment)]
     Set {
         id: String,
@@ -89,10 +96,21 @@ fn kind(kind: Kind) -> &'static str {
     }
 }
 
-/// The items this command works on: whole guns and shields, not patches or the editor's others.
-fn guns_and_shields(m: &StoreMod) -> Result<Vec<ItemRef>, Failure> {
+fn word(item: &ItemRef) -> &'static str {
+    match item.kind {
+        Kind::Gun | Kind::Shield => kind(item.kind),
+        _ => forms::word(item),
+    }
+}
+
+/// The items this command works on: whole guns and shields, not their patches, and what `forms`
+/// handles.
+fn editable(m: &StoreMod) -> Result<Vec<ItemRef>, Failure> {
     let mut items = equipment::items(m)?;
-    items.retain(|i| matches!(i.kind, Kind::Gun | Kind::Shield) && !i.is_patch());
+    items.retain(|i| match i.kind {
+        Kind::Gun | Kind::Shield => !i.is_patch(),
+        _ => forms::handles(i),
+    });
     Ok(items)
 }
 
@@ -106,12 +124,12 @@ pub fn the_mod(
 }
 
 pub fn the_item(m: &StoreMod, name: &str) -> Result<ItemRef, Failure> {
-    let items = guns_and_shields(m)?;
+    let items = editable(m)?;
     let matching: Vec<&ItemRef> = items
         .iter()
-        .filter(|i| i.id() == name || format!("{}:{}", kind(i.kind), i.id()) == name)
+        .filter(|i| i.rel == name || i.id() == name || format!("{}:{}", word(i), i.id()) == name)
         .collect();
-    let named = |i: &ItemRef| format!("{}:{}", kind(i.kind), i.id());
+    let named = |i: &ItemRef| format!("{}:{}", word(i), i.id());
     match matching.as_slice() {
         [one] => Ok((*one).clone()),
         [] => Err(Failure::with(
@@ -134,6 +152,9 @@ fn read(m: &StoreMod, item: &ItemRef) -> Result<(Vec<u8>, Document), Failure> {
 }
 
 fn show(session: &Session, m: &StoreMod, item: &ItemRef) -> Output {
+    if forms::handles(item) {
+        return forms::show(session, m, item);
+    }
     let (bytes, doc) = read(m, item)?;
     let limits = limits(session);
     let mut stats = Map::new();
@@ -309,9 +330,10 @@ pub fn run(session: &mut Session, command: Command, warnings: &mut Vec<String>) 
         Command::List { id } => {
             let m = the_mod(session, &id, warnings)?;
             let limits = limits(session);
-            let items: Vec<Value> = guns_and_shields(&m)?
+            let items: Vec<Value> = editable(&m)?
                 .iter()
                 .map(|item| match read(&m, item) {
+                    _ if forms::handles(item) => forms::summary(&m, item),
                     Ok((_, doc)) => json!({
                         "item": item.id(),
                         "kind": kind(item.kind),
@@ -342,6 +364,15 @@ pub fn run(session: &mut Session, command: Command, warnings: &mut Vec<String>) 
             let locked = prepare(session, warnings)?;
             let m = the_mod(&locked, &id, warnings)?;
             let item = the_item(&m, &item)?;
+            if forms::handles(&item) {
+                let asked = forms::Changes {
+                    changes: &changes,
+                    author,
+                    force,
+                    nose: nose.map(Into::into),
+                };
+                return forms::set(&locked, &m, &item, asked, warnings);
+            }
             let (opened, mut doc) = read(&m, &item)?;
             let limits = limits(&locked);
             if limits.is_none() {

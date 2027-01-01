@@ -60,23 +60,26 @@ impl Settings<'_> {
     /// Makes the change if `key` is one of these settings for this kind of item.
     pub fn change(&mut self, doc: &mut Document, key: &str, value: &str) -> Result<bool, Failure> {
         let gun = self.kind == Kind::Gun;
+        // A pauldron rack fires and locks on as a gun does.
+        let fires = gun || self.kind == Kind::Rack;
         let set = (!value.is_empty()).then_some(value);
         match key {
             "picker" => self.picker(doc, set)?,
             "requires_tech" => self.requires_tech(doc, set)?,
-            "projectile.kind" if gun => projectile_kind(doc, set)?,
-            "projectile.tracer.color" if gun => tracer_color(doc, set)?,
-            "projectile.model" if gun => self.model(doc, set)?,
-            "lock.priority" if gun => priority(doc, set)?,
+            "projectile.kind" if fires => projectile_kind(doc, set)?,
+            "projectile.tracer.color" if fires => tracer_color(doc, set)?,
+            "projectile.model" if fires => self.model(doc, ModelSlot::Projectile, set)?,
+            "model" if self.kind == Kind::Rack => self.model(doc, ModelSlot::Rack, set)?,
+            "lock.priority" if fires => priority(doc, set)?,
             "pylon" if gun => match set {
                 Some(on) => doc.set_pylon(flag(key, on)?),
                 None => doc.reset(&["pylon"]),
             },
             "pylon.offset" | "pylon.rot" | "pylon.scale" if gun => self.pylon(doc, key, set)?,
             _ => {
-                let gun_only = FIELDS.iter().chain(MODEL_SCALE).chain(LOCK_FIELDS);
-                let found = gun_only
-                    .filter(|_| gun)
+                let fired = FIELDS.iter().chain(MODEL_SCALE).chain(LOCK_FIELDS);
+                let found = fired
+                    .filter(|_| fires)
                     .chain(HANGAR_FIELDS)
                     .find(|spec| spec.path().join(".") == key);
                 let Some(spec) = found else {
@@ -108,15 +111,7 @@ impl Settings<'_> {
             return Ok(());
         }
         let value = number(value)?;
-        let stated = self.limits.and_then(|l| l.projectile(spec.key));
-        let stated = stated.and_then(|l| l.range.as_ref());
-        let min = stated.map(|r| *r.start()).filter(|min| *min > f64::MIN);
-        let max = stated.map(|r| *r.end()).filter(|max| *max < f64::MAX);
-        let (min, max) = match spec.key {
-            "model_scale" => (*MODEL_SCALE_RANGE.start(), *MODEL_SCALE_RANGE.end()),
-            "speed" => (min.unwrap_or(0.0), doc.projectile_top_speed(self.limits)),
-            _ => (min.unwrap_or(0.0), max.unwrap_or(f64::MAX)),
-        };
+        let (min, max) = field_range(doc, spec, self.limits);
         if max < f64::MAX {
             within(key, value, min, max, self.force)?;
         } else if value < min && !self.force {
@@ -185,13 +180,23 @@ impl Settings<'_> {
     }
 
     /// Converts the picked model and holds it for the save, as the window does.
-    fn model(&mut self, doc: &mut Document, set: Option<&str>) -> Result<(), Failure> {
-        let slot = ModelSlot::Projectile;
+    fn model(
+        &mut self,
+        doc: &mut Document,
+        slot: ModelSlot,
+        set: Option<&str>,
+    ) -> Result<(), Failure> {
         let Some(path) = set else {
+            // The window's reset goes back to the saved model, which this file still has.
+            if slot == ModelSlot::Rack {
+                return Err(Failure::new("a rack needs a model"));
+            }
             doc.reset_model(slot);
             return Ok(());
         };
-        fired_by(doc, "projectile.model", MODEL_SCALE[0].kinds)?;
+        if slot == ModelSlot::Projectile {
+            fired_by(doc, "projectile.model", MODEL_SCALE[0].kinds)?;
+        }
         let path = Path::new(path);
         let name = path
             .file_name()
@@ -215,6 +220,19 @@ impl Settings<'_> {
         doc.set_model(slot, &format!("res://{rel}"));
         self.files.insert(rel, Rc::new(bytes));
         Ok(())
+    }
+}
+
+/// The range the window holds a number of `spec` in; `f64::MAX` where it has no top.
+pub fn field_range(doc: &Document, spec: &FieldSpec, limits: Option<&Limits>) -> (f64, f64) {
+    let stated = limits.and_then(|l| l.projectile(spec.key));
+    let stated = stated.and_then(|l| l.range.as_ref());
+    let min = stated.map(|r| *r.start()).filter(|min| *min > f64::MIN);
+    let max = stated.map(|r| *r.end()).filter(|max| *max < f64::MAX);
+    match spec.key {
+        "model_scale" => (*MODEL_SCALE_RANGE.start(), *MODEL_SCALE_RANGE.end()),
+        "speed" => (min.unwrap_or(0.0), doc.projectile_top_speed(limits)),
+        _ => (min.unwrap_or(0.0), max.unwrap_or(f64::MAX)),
     }
 }
 

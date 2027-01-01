@@ -7,6 +7,7 @@ mod arms;
 mod beta;
 mod custom;
 mod fcs;
+mod form;
 mod machine;
 mod mounts;
 mod pilot_ranks;
@@ -30,6 +31,7 @@ pub use fcs::{
     AIMING, CHOOSING, CLASSES, ClassSpec, ClassValue, FCS_FILE, FcsSpec, IdProblem,
     PROFILE_ID_CHARS, STANDARD_PROFILE, fcs_profiles,
 };
+pub use form::{has_form, inherited_blocks, may_have_form, patched_file, read_form};
 pub use machine::{ARMOUR, ARMOUR_PAIRS, DRAG, MOVEMENT, MachineSpec, SidePair, machine_specs};
 pub use mounts::{
     MOUNT_OFFSET_RANGE, MOUNT_ROT_RANGE, PAULDRON_MOUNTS, RackMount, Side, gives_rack_mounts,

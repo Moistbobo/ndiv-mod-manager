@@ -16,6 +16,7 @@ use serde_json::{Value, json};
 
 mod check;
 mod files;
+mod forms;
 mod items;
 mod mods;
 mod pilots;
@@ -58,7 +59,7 @@ enum Command {
     /// Translations and music in the game's user-dropbox folder
     #[command(subcommand)]
     Files(files::Command),
-    /// Look at and change the guns and shields in a mod
+    /// Look at and change the files of a mod that the Mod Editor has a form for
     #[command(subcommand)]
     Items(items::Command),
     /// Where ticked mods replace the same file or set the same key, and which one wins

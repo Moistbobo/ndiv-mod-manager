@@ -26,7 +26,7 @@ use ndiv_mod_manager::body::{BodyFiles, F4_FILE};
 use ndiv_mod_manager::equipment::{
     self, BETA_FILE, Backup, Backups, BetaRanges, CALIBRE_CHARS, Document, FCS_FILE, Group,
     HOLD_POINTS, ItemRef, Kind, Lockable, Locks, MODES, PILOT_RANKS_FILE, POINT_DECIMALS,
-    PendingFiles, SERVO_STRAIN_FILE, STATS, STYLES, StatSpec, StrainKit, Tree,
+    PendingFiles, SERVO_STRAIN_FILE, STATS, STYLES, StatSpec, StrainKit, Tree, has_form,
 };
 use ndiv_mod_manager::game;
 use ndiv_mod_manager::item_name;
@@ -101,22 +101,6 @@ enum Gesture {
     Pointer,
     Text(egui::Id),
     Other,
-}
-
-/// Whether the item's page has a form. A patch has one only when it was read on the game's file,
-/// as without that the form would show defaults where the patched item has its own values. The
-/// pilot classes are the exception: their page shows no value it does not know.
-fn has_form(item: &ItemRef, doc: &Document) -> bool {
-    match item.kind {
-        Kind::Research | Kind::Gun | Kind::Shield | Kind::Rack | Kind::Machine | Kind::Fcs => {
-            item.is_patch() == doc.is_patch()
-        }
-        Kind::Pilots => item.is_patch() && doc.edits_classes(),
-        Kind::Strain => item.is_patch() && doc.edits_strain(),
-        // What a key left out of a whole file means is not documented.
-        Kind::Beta => item.is_patch() && doc.is_patch(),
-        Kind::Other => false,
-    }
 }
 
 /// A rack whose model is a Godot scene, which the preview can't read.
@@ -375,7 +359,7 @@ impl EditorPane {
             Some(open) => &open.doc,
             None => {
                 let bytes = equipment::read(m, &item.rel).map_err(|e| e.to_string())?;
-                read = self.read_doc(item, &bytes)?;
+                read = equipment::read_form(item, &bytes, &self.game_files)?;
                 &read
             }
         };
@@ -405,24 +389,6 @@ impl EditorPane {
         let joints = source.as_ref().and_then(model::nozzle_joints);
         self.joints.insert(item.clone(), joints);
         joints
-    }
-
-    /// The game file a patch is on, for a kind that has a patch form, when the modding kit has
-    /// it.
-    fn game_file(&self, item: &ItemRef) -> Option<&Rc<Map<String, Value>>> {
-        let formed = matches!(
-            item.kind,
-            Kind::Gun | Kind::Shield | Kind::Machine | Kind::Fcs | Kind::Beta
-        );
-        (item.is_patch() && formed).then(|| self.game_files.get(item.target()))?
-    }
-
-    fn read_doc(&self, item: &ItemRef, bytes: &[u8]) -> Result<Document, String> {
-        match self.game_file(item) {
-            Some(game) => Document::patched(game.clone(), bytes),
-            None if item.kind == Kind::Rack => Document::parse_rack(bytes),
-            None => Document::parse(bytes),
-        }
     }
 
     /// Whether one of the `ticked` mods gives a machine pauldron mounts.
@@ -761,13 +727,13 @@ impl EditorPane {
             }
         };
         let backup = backups.state(item, &bytes);
-        let game = self.game_file(item).cloned();
+        let game = equipment::patched_file(item, &self.game_files).cloned();
         if let Some(Ok(open)) = self.open.get_mut(item)
             && (open.dirty() || (open.bytes == bytes && open.disk.game() == game.as_ref()))
         {
             open.backup = backup;
         } else {
-            let read = self.read_doc(item, &bytes).map(|doc| Open {
+            let read = equipment::read_form(item, &bytes, &self.game_files).map(|doc| Open {
                 disk: doc.clone(),
                 doc,
                 bytes,
@@ -784,15 +750,12 @@ impl EditorPane {
 
     /// Gives a custom TSF's draft the stat blocks it takes where it has none.
     fn inherit(&mut self, item: &ItemRef, m: &StoreMod) {
-        let Some(folder) = item.custom_tsf() else {
-            return;
-        };
         let Some(Ok(open)) = self.open.get_mut(item) else {
             return;
         };
-        let base = equipment::custom_base(&open.doc);
-        let blocks = equipment::inherited_stats(m, folder, base, &self.game_files);
-        let blocks = Rc::new(blocks);
+        let Some(blocks) = equipment::inherited_blocks(m, item, &open.doc, &self.game_files) else {
+            return;
+        };
         open.disk.inherit(Some(blocks.clone()));
         open.doc.inherit(Some(blocks));
     }

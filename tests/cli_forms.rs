@@ -1,0 +1,182 @@
+//! `ndivmm-cli` on the kinds of file beyond guns and shields: each change leaves the files the
+//! window would, and `check` reports what the window would not allow.
+
+mod common;
+
+use std::path::Path;
+
+use common::*;
+use ndiv_mod_manager::equipment::{self, Document, ItemRef};
+use ndiv_mod_manager::limits::Limits;
+use ndiv_mod_manager::projectile::{
+    FIELDS, FieldSpec, HANGAR_FIELDS, LOCK_FIELDS, ProjectileKind, RACK_FIELDS,
+};
+use ndiv_mod_manager::session::Locked;
+use ndiv_mod_manager::store::StoreMod;
+use serde_json::json;
+
+const CORE: &str = "app/store/core";
+
+/// The ranges `mod_reference.json` states for what the README leaves out.
+const REFERENCE: &str = r#"{"format":1,"files":[
+    {"path":"data/equipment/guns/<id>.json","title":"Gun","keys":[
+        {"key":"projectile.damage","min":0,"max":500},
+        {"key":"lock.time_s","min":0.05,"max":5},
+        {"key":"drag","min":0,"max":0.3}
+    ]},
+    {"path":"data/equipment/racks/<id>.json","title":"Rack","keys":[
+        {"key":"missiles","min":1,"max":24}
+    ]}
+]}"#;
+
+fn reference(dir: &Path) {
+    write(
+        &dir.join("mods/MODDING_KIT/mod_reference.json"),
+        REFERENCE.as_bytes(),
+    );
+}
+
+/// The mod's item at `rel`, opened as the editor opens it.
+fn item(locked: &Locked, mods: &[StoreMod], rel: &str) -> (StoreMod, ItemRef, Vec<u8>, Document) {
+    let m = core(mods).clone();
+    let items = equipment::items(&m).unwrap();
+    let item = items.into_iter().find(|i| i.rel == rel).unwrap();
+    let opened = equipment::read(&m, &item.rel).unwrap();
+    let game_files = equipment::game_files(locked.config.game_dir.as_deref().unwrap());
+    let mut doc = equipment::read_form(&item, &opened, &game_files).unwrap();
+    doc.inherit(equipment::inherited_blocks(&m, &item, &doc, &game_files));
+    assert!(equipment::has_form(&item, &doc), "the window has no form");
+    (m, item, opened, doc)
+}
+
+/// Saves what `change` makes of the item, as the editor's Save does.
+fn save(
+    locked: &mut Locked,
+    mods: &[StoreMod],
+    rel: &str,
+    change: impl FnOnce(&mut Document, &Limits),
+) {
+    let (m, item, opened, mut doc) = item(locked, mods, rel);
+    let limits = Limits::for_game(locked.config.game_dir.as_deref().unwrap()).unwrap();
+    change(&mut doc, &limits);
+    let new = doc.to_bytes();
+    let file = Some((opened.as_slice(), new.as_slice(), &Default::default()));
+    locked.write_item(&m, &item, file, None).unwrap();
+}
+
+/// Refused, with the range in the error and nothing written.
+fn out_of_range(dir: &Path, args: &[&str], range: &str) {
+    let before = files(dir);
+    let error = refused(dir, args);
+    let said = error["error"].as_str().unwrap();
+    assert!(said.contains(range), "{args:?}: {said}");
+    assert_eq!(files(dir), before, "{args:?}");
+}
+
+fn problems(dir: &Path) -> String {
+    ok(dir, &["check", "core"])["problems"].to_string()
+}
+
+fn field(key: &str) -> &'static FieldSpec {
+    FIELDS
+        .iter()
+        .chain(LOCK_FIELDS)
+        .chain(HANGAR_FIELDS)
+        .chain(RACK_FIELDS)
+        .find(|spec| spec.path().join(".") == key)
+        .unwrap()
+}
+
+const POD: &str = "data/equipment/racks/pod.json";
+
+fn pod(dir: &Path) {
+    reference(dir);
+    put(
+        dir,
+        &format!("{CORE}/{POD}"),
+        &json!({ "name": "Pod", "model": "res://assets/mods/core/pod.tscn", "heat": 1 }),
+    );
+    write(&dir.join(format!("{CORE}/assets/mods/core/pod.tscn")), b"x");
+}
+
+#[test]
+fn a_rack_is_saved_as_the_window_saves_it() {
+    let args = [
+        "items",
+        "set",
+        "core",
+        "rack:pod",
+        "name=Big pod",
+        "missiles=8",
+        "salvo_gap=0.25",
+        "muzzle=1,2,3",
+        "projectile.damage=40",
+        "lock.time_s=1.5",
+        "picker=other",
+    ];
+    let (tmp, printed) = alike(pod, &args, |_, locked, mods| {
+        save(locked, mods, POD, |doc, limits| {
+            doc.set_text("name", "Big pod");
+            doc.set_field_number(field("missiles"), 8.0, Some(limits));
+            doc.set_field_number(field("salvo_gap"), 0.25, Some(limits));
+            doc.set_muzzle(Some([1.0, 2.0, 3.0]));
+            doc.set_field_number(field("projectile.damage"), 40.0, Some(limits));
+            doc.set_field_number(field("lock.time_s"), 1.5, Some(limits));
+            doc.set_text("picker", "other");
+        });
+    });
+    assert_eq!(printed["kind"], "rack");
+    assert_eq!(printed["fields"]["missiles"]["max"], 24.0);
+    let dir = tmp.path();
+    assert_eq!(doc_kind(dir), ProjectileKind::Missile);
+    let listed = ok(dir, &["items", "list", "core"]);
+    assert_eq!(listed["items"][0]["kind"], "rack");
+    ok(dir, &["items", "restore", "core", "pod"]);
+    let restored = ok(dir, &["items", "show", "core", "pod"]);
+    assert_eq!(restored["file"]["name"], "Pod");
+}
+
+/// What the rack fires.
+fn doc_kind(dir: &Path) -> ProjectileKind {
+    let bytes = std::fs::read(dir.join(format!("{CORE}/{POD}"))).unwrap();
+    Document::parse_rack(&bytes)
+        .unwrap()
+        .projectile_kind()
+        .unwrap()
+}
+
+#[test]
+fn a_rack_out_of_range_is_refused_and_checked() {
+    let tmp = setup(&[("core", "[]")]);
+    let dir = tmp.path();
+    kit(dir);
+    pod(dir);
+    out_of_range(
+        dir,
+        &["items", "set", "core", "pod", "missiles=25"],
+        "1 to 24",
+    );
+    out_of_range(
+        dir,
+        &["items", "set", "core", "pod", "muzzle=0,0,51"],
+        "-50 to 50",
+    );
+    out_of_range(
+        dir,
+        &["items", "set", "core", "pod", "projectile.damage=501"],
+        "0 to 500",
+    );
+    let forced = [
+        "items",
+        "set",
+        "core",
+        "pod",
+        "missiles=25",
+        "muzzle=0,0,51",
+    ];
+    ok(dir, &[&forced[..], &["--force"]].concat());
+    let found = problems(dir);
+    for wanted in ["missiles is 25", "muzzle is [0.0,0.0,51.0], outside"] {
+        assert!(found.contains(wanted), "{wanted}: {found}");
+    }
+}

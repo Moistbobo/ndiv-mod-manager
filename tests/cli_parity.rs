@@ -3,13 +3,11 @@
 
 mod common;
 
-use std::collections::BTreeMap;
 use std::path::Path;
 use std::process::{Command, Stdio};
 use std::rc::Rc;
 
 use common::*;
-use ndiv_mod_manager::config::AppPaths;
 use ndiv_mod_manager::equipment::{self, Document, ModelSlot, PendingFiles, number};
 use ndiv_mod_manager::limits::Limits;
 use ndiv_mod_manager::pilot_style::{DECIMALS, Edits, span_value};
@@ -17,14 +15,10 @@ use ndiv_mod_manager::projectile::{
     FIELDS, FieldSpec, HANGAR_FIELDS, LOCK_FIELDS, PRIORITY, ProjectileKind,
 };
 use ndiv_mod_manager::replacement;
-use ndiv_mod_manager::session::{Locked, Session};
+use ndiv_mod_manager::session::Locked;
 use ndiv_mod_manager::store::StoreMod;
 use ndiv_mod_manager::tscn::{self, Layout, Nose, Picked};
 use serde_json::{Value, json};
-
-fn put(dir: &Path, rel: &str, value: &Value) {
-    write(&dir.join(rel), value.to_string().as_bytes());
-}
 
 fn says(value: &Value, key: &str) -> String {
     value[key]
@@ -189,74 +183,6 @@ fn status_tells_each_script_apart_and_records_nothing() {
         std::fs::read(&config).unwrap(),
         saved.to_string().as_bytes()
     );
-}
-
-/// Every file of the mods, their backups and the pilots, by its path under the app folder.
-fn files(dir: &Path) -> BTreeMap<String, Vec<u8>> {
-    fn walk(at: &Path, app: &Path, found: &mut BTreeMap<String, Vec<u8>>) {
-        for entry in std::fs::read_dir(at).into_iter().flatten().flatten() {
-            let path = entry.path();
-            if path.is_dir() {
-                walk(&path, app, found);
-            } else {
-                let rel = path.strip_prefix(app).unwrap().display().to_string();
-                found.insert(rel, std::fs::read(path).unwrap());
-            }
-        }
-    }
-    let app = dir.join("app");
-    let mut found = BTreeMap::new();
-    for folder in ["store", "edit_backups", "custom_pilots"] {
-        walk(&app.join(folder), &app, &mut found);
-    }
-    found
-}
-
-/// The window's side of a comparison: the library, on a sandbox of its own.
-fn window(dir: &Path, change: impl FnOnce(&mut Locked, &[StoreMod])) {
-    let app = dir.join("app");
-    let (mut session, errors) = Session::open(AppPaths::in_dir(&app), &app);
-    assert_eq!(errors, Vec::<String>::new());
-    let mut locked = session.lock().unwrap();
-    let mods = locked.scan().unwrap().mods;
-    change(&mut locked, &mods);
-}
-
-/// Two sandboxes alike, one changed by the command line and one as the window does it, which
-/// must end up with the same files.
-fn alike(
-    prepare: impl Fn(&Path),
-    args: &[&str],
-    change: impl FnOnce(&Path, &mut Locked, &[StoreMod]),
-) -> (Sandbox, Value) {
-    let [cli_side, window_side] = [0, 1].map(|_| {
-        let tmp = setup(&[("core", "[]"), ("extra", "[]")]);
-        kit(tmp.path());
-        prepare(tmp.path());
-        tmp
-    });
-    let printed = ok(cli_side.path(), args);
-    window(window_side.path(), |locked, mods| {
-        change(window_side.path(), locked, mods);
-    });
-    let (made, wanted) = (files(cli_side.path()), files(window_side.path()));
-    assert_eq!(
-        made.keys().collect::<Vec<_>>(),
-        wanted.keys().collect::<Vec<_>>()
-    );
-    for (rel, bytes) in &made {
-        assert_eq!(
-            String::from_utf8_lossy(bytes),
-            String::from_utf8_lossy(&wanted[rel]),
-            "{rel}"
-        );
-        assert_eq!(bytes, &wanted[rel], "{rel}");
-    }
-    (cli_side, printed)
-}
-
-fn core(mods: &[StoreMod]) -> &StoreMod {
-    mods.iter().find(|m| m.manifest.id == "core").unwrap()
 }
 
 const GAME_GUN: &str = "data/equipment/guns/type87.json";
