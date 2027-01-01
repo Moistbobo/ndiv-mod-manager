@@ -245,4 +245,4 @@ st_five: ¡Aprende en 5 minutos!
 st_noexp: ¡Sin experiencia!
 st_dummies: ¡Para novatos!
 sn_time: yo tardé veinte...
-sn_mine: Yo no los puse aquí. — S. N.
+sn_mine: Yo no las puse aquí. — S. N.

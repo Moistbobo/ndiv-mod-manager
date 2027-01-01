@@ -16,7 +16,7 @@ theme_runnen: Runnen Leśna Zieleń
 theme_brick: Brick Khaki
 theme_tyler: Tyler Mandarynkowy
 theme_triple_t: Triple T Drewniany
-s_hi1: Y-yhm. Dzień dobry. Jestem porucznik Shiori Nakazawa i pokażę wam menedżer modów.
+s_hi1: Y-yyy. Dzień dobry. Jestem porucznik Shiori Nakazawa i pokażę wam menedżer modów.
 s_hi2: Wiem, że to nie misja. Ale ludzie tracą całe wieczory przez jedno złe zaznaczenie, więc przygotowałam się jak do misji. Mam nawet wskaźnik.
 h_quick: Szybki start
 q1: Pobierz grę z <a {itch}>itch.io</a>. Jest darmowa, na Windows.
@@ -28,7 +28,7 @@ q6: Zaznacz mod i kliknij {launch}.
 c_nogame: Jeszcze bez gry: ostrzeżenie i przycisk są w lewym górnym rogu.
 p_first: <b>Gdy używasz moda pierwszy raz</b>, zaznacz go też w menu MODS samej gry, a potem uruchom grę ponownie. Później wystarczy zaznaczenie w menedżerze.
 s_first1: Proszę, przeczytajcie tę ostatnią część jeszcze raz. Nowy mod: zaznaczyć też w grze, raz uruchomić ponownie.
-s_first2: Kiedy ktoś mówi mi „nie działa”, najpierw patrzę tam. Nie jestem zła. Ja tylko... prowadzę rachunek.
+s_first2: Kiedy ktoś mówi mi „nie działa”, najpierw patrzę tam. Nie jestem zła. Ja tylko... liczę.
 h_warn: Windows ostrzega przed exe
 p_warn: Exe nie ma podpisu cyfrowego, więc SmartScreen może zgłosić nieznanego wydawcę. Każde wydanie buduje GitHub Actions, a w jego opisie jest SHA-256 i, jeśli skanowanie się udało, raport VirusTotal. Czysty wynik oznacza, że żaden silnik nie oznaczył pliku. To nie jest gwarancja. Aby sprawdzić swoją kopię, porównaj to z SHA-256 w opisie wydania:
 h_crash: Pyta o wysyłanie raportów o awariach
@@ -47,7 +47,7 @@ w8: {script_mods}. Te, które uruchamiają skrypty. Mają własne zasady.
 w9: <b>W grze.</b> Co jest teraz w folderze mods gry i co trafi tam przy następnym uruchomieniu.
 w10: {conflicts_header}. Miejsca, w których dwa zaznaczone mody zmieniają to samo.
 w11: <b>Stan.</b> Ile modów jest w grze i czy gra działa.
-s_win1: To jest cała pozycja. Yhm... nie musicie uczyć się jej na pamięć.
+s_win1: To jest cała pozycja. Yyy... nie musicie uczyć się jej na pamięć.
 s_win2: Jeśli macie zapamiętać tylko dwie rzeczy, niech to będą pole wyboru i zielony przycisk.
 p_win: Menedżer tworzy w grze dowiązanie do moda, a potem je usuwa. Sam mod zostaje na swoim miejscu, a pliki samej gry się nie zmieniają.
 h_mods: Mody
@@ -125,7 +125,7 @@ pt2: Tekst o pilocie, który czyta czat AI w grze.
 pt3: Imię, wzrost, dystans walki z BETA i to, jak chętnie sięga po miecz. {advanced} zawiera dokładniejsze wartości. Wymaga gry 0.7.10.
 pt4: Zapisuje tło postaci i styl. Gra musi być zamknięta.
 s_pil1: Możecie tu opisać całą historię. Jaka to osoba, komu ufa...
-s_pil2: Moja miała dwie linijki. Zapytałam, czy mogę trochę dopisać. Teraz ma, yhm... jedenaście stron.
+s_pil2: Moja miała dwie linijki. Zapytałam, czy mogę trochę dopisać. Teraz ma, yyy... jedenaście stron.
 p_sheet: <b>Arkusz stykowy:</b> kliknij pilota prawym przyciskiem i wybierz {generate_contact_sheet}, aby dostać obraz modelu z dziewięciu stron, z liczbą trójkątów, wywołań rysowania i szacowaną pamięcią VRAM. Nic nie jest zapisywane, dopóki nie klikniesz {sheet_save_jpg}
 p_newmodel: <b>Nowy model dla tego samego pilota:</b> połóż nowy <code>name.glb</code> obok folderu pilota <code>name\</code>, a potem odznacz go i zaznacz ponownie.
 h_files: Pliki użytkownika
@@ -190,7 +190,7 @@ s_back1: Proszę, zróbcie kopię zapasową dzisiaj. Nie wtedy, gdy coś pójdzi
 s_back2: Ja mam trzy. Jedna jest w mojej szafce. Nie martwię się, tylko jestem przygotowana. To różnica.
 h_del: Usuwanie moda
 p_del: <b>Usunięcie jest trwałe.</b> Nic nie trafia do Kosza. Okno dialogowe wymienia każdy plik, który zniknie, więc najpierw je przeczytaj. Jeśli chcesz tylko wyjąć mod z gry, odznacz go.
-s_del: Odznaczenie to do zobaczenia. Usunięcie to żegnaj. Upewnijcie się, o które wam chodzi.
+s_del: Odznaczenie to „do zobaczenia”. Usunięcie to „żegnaj”. Upewnijcie się, o które wam chodzi.
 h_rem: Usuwanie menedżera
 p_rem: Zamknij grę i wybierz w ustawieniach {delete_all_button}:
 th_level: Poziom
@@ -232,7 +232,7 @@ y4: Zaznacza zakres albo jeszcze jeden.
 y5: Cofanie i ponawianie, tylko w edytorze modów.
 s_end1: Na tym kończy się odprawa. Dobrze wam poszło. Większość osób przestaje czytać przy obrazkach.
 s_end2: Zaznaczcie, uruchomcie i... proszę, wróćcie.
-x1: Yhm, właściwie to! Wasze mody nie leżą w folderze <code>mods</code> gry. Menedżer wkłada tam tylko dowiązania lub kopie.
+x1: Yyy, tak właściwie! Wasze mody nie leżą w folderze <code>mods</code> gry. Menedżer wkłada tam tylko dowiązania lub kopie.
 x2: Można więc odznaczyć wszystko, a każdy mod będzie bezpieczny w swoim folderze. Uważam, że to... bardzo ekscytujące.
 x3: To nie są moje okulary. Major powiedział, że wyglądam w nich jak ekspertka. Postanowiłam je zatrzymać.
 g_mods: W grze: <b>MODS</b>. Zaznaczony mod ma [X]. Po zaznaczeniu <b>APPLY: RESTART NOW</b> uruchomi grę ponownie za ciebie.

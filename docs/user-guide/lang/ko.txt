@@ -245,4 +245,4 @@ st_five: 5분이면 끝!
 st_noexp: 경험 없어도 OK!
 st_dummies: 왕초보용!
 sn_time: 저는 20분 걸렸어요...
-sn_mine: 제가 붙인 게 아닙니다. — 시오리
+sn_mine: 제가 붙인 게 아닙니다. — S. N.
