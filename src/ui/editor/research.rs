@@ -5,8 +5,9 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use eframe::egui::{self, RichText, TextWrapMode, vec2};
 use ndiv_mod_manager::equipment::{
-    self, DEFAULT_CAP, Document, ItemRef, Lockable, Locks, Problem, RESEARCH_DESC_CHARS,
-    RESEARCH_MAX, RESEARCH_NAME_CHARS, Research, SHORT_NAME_CHARS, Tree, id_list,
+    DEFAULT_CAP, Document, EARN_KILLS, EARN_OUTCOMES, GRADES, ItemRef, Lockable, Locks,
+    MISSION_IDS, PAY_DECIMALS, Problem, RESEARCH_DESC_CHARS, RESEARCH_MAX, RESEARCH_NAME_CHARS,
+    Research, SHORT_NAME_CHARS, Tree, id_list, locked_by, research_number, set_lock,
 };
 use ndiv_mod_manager::game;
 use ndiv_mod_manager::manifest::{ManifestEdit, ModManifest};
@@ -23,17 +24,6 @@ const OUTCOME: &str = "outcome";
 const GRADE: &str = "grade";
 const KILLS: &str = "kills";
 const MISSIONS: &str = "missions";
-const GRADES: [&str; 5] = ["S", "A", "B", "C", "D"];
-/// The missions the kit names as examples; a file may name others.
-const MISSION_IDS: [&str; 5] = [
-    "seawall",
-    "line_cull",
-    "incursion",
-    "hunt_laser_horde",
-    "hive_landing_horde",
-];
-/// The places of a payment: the kit pays 0.05 a kill.
-const PAY_DECIMALS: u8 = 3;
 const SHORT_W: f32 = 80.0;
 const NUMBER_W: f32 = 72.0;
 /// The tallest a menu of things to pick gets before it scrolls.
@@ -148,16 +138,6 @@ fn entry_text<'a>(doc: &'a Document, list: &str, at: usize, key: &str) -> &'a st
         .unwrap_or("")
 }
 
-/// Sets a key of an entry, or with `None` removes it.
-fn set_entry(doc: &mut Document, list: &str, at: usize, key: &str, value: Option<Value>) {
-    if let Some(entry) = doc.entry_mut(list, at) {
-        match value {
-            Some(value) => entry.insert(key.into(), value),
-            None => entry.shift_remove(key),
-        };
-    }
-}
-
 fn text_field(
     ui: &mut egui::Ui,
     doc: &mut Document,
@@ -173,7 +153,7 @@ fn text_field(
         .desired_width(width);
     if ui.add(field).changed() {
         let value = (!typed.is_empty()).then(|| typed.into());
-        set_entry(doc, list, at, key, value);
+        doc.set_record(list, at, key, value);
     }
 }
 
@@ -193,15 +173,6 @@ fn number_box(ui: &mut egui::Ui, value: Option<f64>, unset: u64, decimals: u8) -
     ui.add_sized(vec2(NUMBER_W, 20.0), field)
         .changed()
         .then_some(number)
-}
-
-/// Whole numbers are written as such, as the kit's example does.
-fn written(number: f64) -> Value {
-    if number.fract() == 0.0 {
-        Value::from(number as u64)
-    } else {
-        equipment::number(number, PAY_DECIMALS)
-    }
 }
 
 fn points_card(ui: &mut egui::Ui, shared: &Shared, doc: &mut Document) {
@@ -237,7 +208,7 @@ fn points_card(ui: &mut egui::Ui, shared: &Shared, doc: &mut Document) {
                         let value = doc.entries(POINTS)[at].get(key).and_then(Value::as_f64);
                         ui.push_id(key, |ui| {
                             if let Some(number) = number_box(ui, value, unset, 0) {
-                                set_entry(doc, POINTS, at, key, Some(written(number)));
+                                doc.set_record(POINTS, at, key, Some(research_number(number)));
                             }
                         });
                     }
@@ -248,9 +219,7 @@ fn points_card(ui: &mut egui::Ui, shared: &Shared, doc: &mut Document) {
             });
         }
         if let Some(at) = removed {
-            let id = entry_text(doc, POINTS, at, "id").to_owned();
-            doc.remove_entry(POINTS, at);
-            doc.set_value(&[EARN, &id], None);
+            doc.remove_points(at);
         }
         if ui.button(text::add_points()).clicked() {
             let id = shared.research(doc).fresh_id(&shared.item.mod_id, "points");
@@ -276,7 +245,7 @@ fn pay_row(ui: &mut egui::Ui, doc: &mut Document, label: &str, help: &str, path:
         let decimals = if whole { 0 } else { PAY_DECIMALS };
         ui.push_id(path, |ui| {
             if let Some(number) = number_box(ui, value, 0, decimals) {
-                doc.set_value(path, (number > 0.0).then(|| written(number)));
+                doc.set_value(path, (number > 0.0).then(|| research_number(number)));
             }
         });
     });
@@ -320,12 +289,9 @@ fn earn_card(ui: &mut egui::Ui, shared: &Shared, doc: &mut Document) {
 
 fn pay_rows(ui: &mut egui::Ui, doc: &mut Document, id: &str) {
     pay_row(ui, doc, text::earn_sortie(), "", &[EARN, id, "sortie"]);
-    for (word, label) in [
-        ("victory", text::earn_victory()),
-        ("pyrrhic", text::earn_pyrrhic()),
-    ] {
+    for (word, label) in &EARN_OUTCOMES[..2] {
         let help = text::earn_outcome_help();
-        pay_row(ui, doc, label, help, &[EARN, id, OUTCOME, word]);
+        pay_row(ui, doc, label(), help, &[EARN, id, OUTCOME, word]);
     }
     for grade in GRADES {
         let label = text::grade_row(grade);
@@ -338,24 +304,12 @@ fn pay_rows(ui: &mut egui::Ui, doc: &mut Document, id: &str) {
     egui::CollapsingHeader::new(text::earn_more())
         .id_salt("earn_more")
         .show(ui, |ui| {
-            for (word, label) in [
-                ("withdrawn", text::earn_withdrawn()),
-                ("total_loss", text::earn_total_loss()),
-            ] {
+            for (word, label) in &EARN_OUTCOMES[2..] {
                 let help = text::earn_outcome_help();
-                pay_row(ui, doc, label, help, &[EARN, id, OUTCOME, word]);
+                pay_row(ui, doc, label(), help, &[EARN, id, OUTCOME, word]);
             }
-            for (word, label) in [
-                ("tank", text::class_tank()),
-                ("warrior", text::class_soldier()),
-                ("grappler", text::class_grappler()),
-                ("destroyer", text::class_destroyer()),
-                ("laser", text::class_laser()),
-                ("fort", text::class_fort()),
-                ("heavy_laser", text::class_heavy_laser()),
-                ("blade", text::blade_kills()),
-            ] {
-                pay_row(ui, doc, label, "", &[EARN, id, KILLS, word]);
+            for (word, label) in EARN_KILLS {
+                pay_row(ui, doc, label(), "", &[EARN, id, KILLS, word]);
             }
             let mut missions: Vec<String> = MISSION_IDS.map(str::to_owned).into();
             if let Some(paid) = doc
@@ -443,22 +397,6 @@ fn problem_notes(
     edited
 }
 
-/// What unlocks a lockable, with the changes not yet saved.
-fn tech<'a>(locks: &'a Locks, lockable: &'a Lockable) -> Option<&'a str> {
-    match locks.get(&lockable.target) {
-        Some(changed) => changed.as_deref(),
-        None => lockable.tech.as_deref(),
-    }
-}
-
-fn set_tech(locks: &mut Locks, lockable: &Lockable, tech: Option<String>) {
-    if tech == lockable.tech {
-        locks.remove(&lockable.target);
-    } else {
-        locks.insert(lockable.target.clone(), tech);
-    }
-}
-
 /// A chip that is clicked to take it away.
 fn chip(ui: &mut egui::Ui, label: &str) -> bool {
     let button = egui::Button::new(format!("{label}  ×")).wrap_mode(TextWrapMode::Extend);
@@ -485,11 +423,6 @@ fn pick(ui: &mut egui::Ui, title: &str, choices: &[(String, String)]) -> Option<
     picked
 }
 
-fn set_requires(doc: &mut Document, at: usize, requires: Vec<String>) {
-    let value = (!requires.is_empty()).then(|| requires.into());
-    set_entry(doc, NODES, at, "requires", value);
-}
-
 fn nodes_card(ui: &mut egui::Ui, shared: &Shared, doc: &mut Document, locks: &mut Locks) {
     let pal = Palette::of(ui);
     card(ui, text::nodes_card(), |ui| {
@@ -510,7 +443,7 @@ fn nodes_card(ui: &mut egui::Ui, shared: &Shared, doc: &mut Document, locks: &mu
                 });
         }
         if let Some(at) = removed {
-            remove_node(doc, shared.own_lockables(), locks, at);
+            doc.remove_node(at, shared.own_lockables(), locks);
         }
         if ui.button(text::add_node()).clicked() {
             let id = research.fresh_id(&shared.item.mod_id, "node");
@@ -568,7 +501,7 @@ fn cost_row(
         for (points, amount) in &mut cost {
             ui.push_id(points, |ui| {
                 if let Some(number) = number_box(ui, amount.as_f64(), 0, 0) {
-                    *amount = written(number);
+                    *amount = research_number(number);
                 }
                 ui.label(shared.points_label(research, points));
                 if ui.button("×").on_hover_text(text::remove()).clicked() {
@@ -590,7 +523,7 @@ fn cost_row(
         }
         if cost != before {
             let value = (!cost.is_empty()).then(|| cost.into());
-            set_entry(doc, NODES, at, "cost", value);
+            doc.set_record(NODES, at, "cost", value);
         }
     });
 }
@@ -618,7 +551,7 @@ fn needs_row(ui: &mut egui::Ui, research: &Research, doc: &mut Document, at: usi
         let changed = added.is_some() || requires.len() != before;
         requires.extend(added);
         if changed {
-            set_requires(doc, at, requires);
+            doc.set_node_requires(at, requires);
         }
     });
 }
@@ -638,11 +571,11 @@ fn unlocks_row(
         let mut opens = id_list(doc.entries(NODES)[at].get("unlocks"));
         opens.push(id.to_owned());
         let unlocked = |locks: &Locks, l: &Lockable| {
-            tech(locks, l).is_some_and(|t| opens.iter().any(|o| o == t))
+            locked_by(locks, l).is_some_and(|t| opens.iter().any(|o| o == t))
         };
         for lockable in lockables {
             if unlocked(locks, lockable) && chip(ui, &lockable.name) {
-                set_tech(locks, lockable, None);
+                set_lock(locks, lockable, None);
             }
         }
         let choices: Vec<(String, String)> = lockables
@@ -651,7 +584,7 @@ fn unlocks_row(
             .filter(|(_, l)| !unlocked(locks, l))
             .map(|(n, l)| {
                 // Picking a locked item takes it from the node that has it.
-                let label = tech(locks, l).map_or_else(
+                let label = locked_by(locks, l).map_or_else(
                     || l.name.clone(),
                     |held| text::locked_by(&l.name, &shared.holder_label(research, held)),
                 );
@@ -660,36 +593,9 @@ fn unlocks_row(
             .collect();
         let picked = pick(ui, text::add_more(), &choices).and_then(|n| n.parse::<usize>().ok());
         if let Some(lockable) = picked.and_then(|n| lockables.get(n)) {
-            set_tech(locks, lockable, Some(id.to_owned()));
+            set_lock(locks, lockable, Some(id.to_owned()));
         }
     });
-}
-
-/// Removes the node, takes it out of what the file's other nodes need, and unlocks what only it
-/// opened.
-fn remove_node(doc: &mut Document, lockables: &[Lockable], locks: &mut Locks, at: usize) {
-    let id = entry_text(doc, NODES, at, "id").to_owned();
-    let mut opened = id_list(doc.entries(NODES)[at].get("unlocks"));
-    doc.remove_entry(NODES, at);
-    let kept: Vec<String> = doc
-        .entries(NODES)
-        .iter()
-        .flat_map(|node| id_list(node.get("unlocks")))
-        .collect();
-    opened.retain(|o| !kept.contains(o));
-    opened.push(id.clone());
-    for lockable in lockables {
-        if tech(locks, lockable).is_some_and(|t| opened.iter().any(|o| o == t)) {
-            set_tech(locks, lockable, None);
-        }
-    }
-    for at in 0..doc.entries(NODES).len() {
-        let mut requires = id_list(doc.entries(NODES)[at].get("requires"));
-        if requires.contains(&id) {
-            requires.retain(|r| *r != id);
-            set_requires(doc, at, requires);
-        }
-    }
 }
 
 #[cfg(test)]

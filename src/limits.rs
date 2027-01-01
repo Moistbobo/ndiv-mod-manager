@@ -14,8 +14,8 @@ use std::path::Path;
 use serde_json::Value;
 
 use crate::equipment::{
-    AIMING, ArmKey, CHOOSING, COCKPIT_OFFSET_RANGE, COCKPIT_VOICES, ClassValue, MODES, MUZZLE2,
-    NOZZLE, STATS, STYLES, machine_specs,
+    AIMING, ArmKey, CHOOSING, COCKPIT_OFFSET_RANGE, COCKPIT_VOICES, ClassValue, MODES,
+    MOUNT_OFFSET_RANGE, MOUNT_ROT_RANGE, MUZZLE2, NOZZLE, NozzleSpec, STATS, STYLES, machine_specs,
 };
 use crate::game;
 use crate::projectile;
@@ -316,6 +316,14 @@ impl Limits {
         self.arm.get(key.key())
     }
 
+    /// The voices a cockpit can speak with.
+    pub fn cockpit_voices(limits: Option<&Self>) -> Vec<String> {
+        limits.map_or_else(
+            || COCKPIT_VOICES.map(str::to_owned).to_vec(),
+            |l| l.cockpit_voices.clone(),
+        )
+    }
+
     /// The range of a number of an aim profile, or of `score` or `range`, if the kit's reference
     /// has it.
     pub fn fcs(&self, key: &str) -> Option<&RangeInclusive<f64>> {
@@ -346,6 +354,55 @@ impl Limits {
         limits
             .and_then(|l| l.pylon_scale.clone())
             .unwrap_or(0.1..=5.0)
+    }
+
+    /// Where a rack's missiles can leave from, on each axis.
+    pub fn muzzle_range(limits: Option<&Self>) -> RangeInclusive<f64> {
+        limits
+            .and_then(|l| l.muzzle.clone())
+            .unwrap_or(-50.0..=50.0)
+    }
+
+    /// Where a rack mount can be from the pauldron's pivot, on each axis.
+    pub fn mount_offset_range(limits: Option<&Self>) -> RangeInclusive<f64> {
+        limits
+            .and_then(|l| l.mount_offset.clone())
+            .unwrap_or(MOUNT_OFFSET_RANGE)
+    }
+
+    /// How a rack mount can be turned, in degrees.
+    pub fn mount_rot_range(limits: Option<&Self>) -> RangeInclusive<f64> {
+        limits
+            .and_then(|l| l.mount_rot.clone())
+            .unwrap_or(MOUNT_ROT_RANGE)
+    }
+
+    /// The range of an arm's number.
+    pub fn arm_range(limits: Option<&Self>, key: ArmKey) -> RangeInclusive<f64> {
+        limits
+            .and_then(|l| l.arm(key).cloned())
+            .unwrap_or_else(|| key.kit_range())
+    }
+
+    /// The range of a number of an exhaust's unit.
+    pub fn nozzle_range(limits: Option<&Self>, spec: &NozzleSpec) -> RangeInclusive<f64> {
+        limits
+            .and_then(|l| l.nozzle(spec.key))
+            .cloned()
+            .unwrap_or(spec.range.0..=spec.range.1)
+    }
+
+    /// The range of a number of an aim profile, or of `score` or `range`, given the kit's.
+    pub fn fcs_range(limits: Option<&Self>, key: &str, kit: (f64, f64)) -> RangeInclusive<f64> {
+        let stated = limits.and_then(|l| l.fcs(key).cloned());
+        stated.unwrap_or(kit.0..=kit.1)
+    }
+
+    /// The range of a machine's number; `None` without one with both ends.
+    pub fn machine_range(limits: Option<&Self>, key: &str) -> Option<RangeInclusive<f64>> {
+        limits
+            .and_then(|l| l.machine(key)?.range.clone())
+            .filter(|r| *r.start() > f64::MIN && *r.end() < f64::MAX)
     }
 
     /// `None` without a `mod_reference.json` that has the key, such as `armour.torso`.

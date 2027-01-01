@@ -258,6 +258,47 @@ fn a_dropped_mod_that_holds_a_translation_is_added_as_a_mod() {
 }
 
 #[test]
+fn the_translations_menu_opens_its_pages_in_the_browser() {
+    journey(
+        module_path!(),
+        "the_translations_menu_opens_its_pages_in_the_browser",
+        |gui| {
+            let menu = "Get translations";
+            let links = [
+                (
+                    "Download translations\nGet the latest files from GitHub",
+                    "https://github.com/Moistbobo/ndiv-localisation-automation/releases",
+                ),
+                (
+                    "Request a language\nAsk for one that is missing",
+                    "https://github.com/Moistbobo/ndiv-localisation-automation/issues/new?template=request-language.yml",
+                ),
+            ];
+            gui.click_starting("User files");
+            for file in [None, Some("el.po")] {
+                if let Some(name) = file {
+                    drop_new(gui, name, b"msgid \"\"\nmsgstr \"Language: el\\n\"\n");
+                    assert!(gui.sees(name), "{}", gui.screen());
+                }
+                // One on the page, so the Music panel has none.
+                assert_eq!(gui.all(menu).len(), 1, "{}", gui.screen());
+                for (item, url) in links {
+                    gui.click(menu);
+                    gui.point_at(item);
+                    assert!(gui.sees(url), "{}", gui.screen());
+                    assert!(gui.opened.is_empty(), "{:?}", gui.opened);
+                    gui.click(item);
+                    assert_eq!(std::mem::take(&mut gui.opened), [url]);
+                    assert!(!gui.sees(item), "{}", gui.screen());
+                }
+            }
+            gui.click(text::panel_decals());
+            assert!(!gui.sees(menu), "{}", gui.screen());
+        },
+    );
+}
+
+#[test]
 fn another_language_changes_the_window_and_stays() {
     journey(
         module_path!(),

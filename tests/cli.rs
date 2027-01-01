@@ -5,6 +5,7 @@ mod common;
 use std::path::Path;
 
 use common::*;
+use ndiv_mod_manager::render;
 use serde_json::{Value, json};
 
 #[test]
@@ -21,6 +22,26 @@ fn enabling_ticks_what_is_needed_and_sync_links_it() {
     ok(dir, &["mods", "disable", "core"]);
     ok(dir, &["sync"]);
     assert!(!dir.join("mods/gun").exists());
+}
+
+#[test]
+fn a_mod_put_in_the_game_by_hand_is_listed_apart_from_the_linked_ones() {
+    let tmp = setup(&[("core", "[]")]);
+    let dir = tmp.path();
+    ok(dir, &["mods", "enable", "core"]);
+    ok(dir, &["sync"]);
+    let manifest = json!({ "id": "hand", "name": "n".repeat(1000), "version": "2" });
+    write(
+        &dir.join("mods/hand/mod.json"),
+        manifest.to_string().as_bytes(),
+    );
+    let status = ok(dir, &["status"]);
+    assert_eq!(status["linked"], json!(["core"]));
+    let by_hand = status["added_in_game"].as_array().unwrap();
+    assert_eq!(by_hand.len(), 1);
+    assert_eq!(by_hand[0]["id"], "hand");
+    assert_eq!(by_hand[0]["version"], "2");
+    assert!(by_hand[0]["name"].as_str().unwrap().chars().count() <= 201);
 }
 
 #[test]
@@ -162,6 +183,97 @@ fn changes_made_at_the_same_time_are_all_kept() {
     assert_eq!(ok(dir, &["status"])["ticked"], json!(ids));
 }
 
+#[test]
+fn a_folder_command_that_cannot_be_done_changes_nothing() {
+    let tmp = setup(&[("left", "[]"), ("right", "[]")]);
+    let dir = tmp.path();
+    let pack = json!({ "id": "pack", "name": "Pack", "version": "1", "author": "a",
+        "requires": ["left", "right"] });
+    for id in ["left", "right"] {
+        let member = json!({ "id": id, "name": id, "version": "1", "author": "a" });
+        write(
+            &dir.join("app/store").join(id).join("mod.json"),
+            member.to_string().as_bytes(),
+        );
+    }
+    write(
+        &dir.join("app/store/pack/mod.json"),
+        pack.to_string().as_bytes(),
+    );
+    ok(dir, &["folders", "create", "mods", "Mine"]);
+    ok(dir, &["folders", "create", "mods", "Yours"]);
+    let file = dir.join("app/folders.json");
+    let before = std::fs::read(&file).unwrap();
+
+    for args in [
+        &["folders", "create", "mods", "MINE"][..],
+        &["folders", "create", "mods", "  "],
+        &["folders", "rename", "mods", "Mine", "yours"],
+        &["folders", "rename", "mods", "Theirs", "Ours"],
+        &["folders", "delete", "mods", "Mine"],
+        &["folders", "move", "mods", "pack", "nope", "--to", "Mine"],
+        &["folders", "move", "mods", "pack"],
+        &["folders", "move", "mods", "pack", "--to", "Mine", "--out"],
+    ] {
+        refused(dir, args);
+    }
+    let unknown = refused(dir, &["folders", "move", "mods", "pack", "--to", "Theirs"]);
+    assert_eq!(unknown["folders"], json!(["Mine", "Yours"]));
+    let member = refused(dir, &["folders", "move", "mods", "left", "--to", "Mine"]);
+    assert!(
+        member["error"].as_str().unwrap().contains("pack"),
+        "{member}"
+    );
+    assert_eq!(std::fs::read(&file).unwrap(), before);
+}
+
+#[test]
+fn folders_that_cannot_be_read_are_not_written_over() {
+    let tmp = setup(&[("core", "[]")]);
+    let dir = tmp.path();
+    let file = dir.join("app/folders.json");
+    write(&file, b"{ mine");
+    for args in [
+        &["folders", "list", "mods"][..],
+        &["folders", "create", "mods", "Mine"],
+        &["folders", "move", "mods", "core", "--out"],
+        &["folders", "sort", "--yes"],
+    ] {
+        let error = refused(dir, args);
+        assert!(
+            error["error"]
+                .as_str()
+                .unwrap()
+                .contains("could not be read"),
+            "{error}"
+        );
+    }
+    assert_eq!(std::fs::read(&file).unwrap(), b"{ mine");
+}
+
+#[test]
+fn sorting_asks_first_and_names_folders_in_the_players_language() {
+    let tmp = setup(&[("core", "[]")]);
+    let dir = tmp.path();
+    write(&dir.join(GUN), br#"{"name":"Rifle"}"#);
+    ok(dir, &["status"]);
+    let config = dir.join("app/config.json");
+    let mut saved: Value = serde_json::from_slice(&std::fs::read(&config).unwrap()).unwrap();
+    saved["language"] = json!("de");
+    write(&config, saved.to_string().as_bytes());
+
+    let asked = refused(dir, &["folders", "sort"]);
+    assert!(asked["error"].as_str().unwrap().contains("pass --yes"));
+    assert_eq!(asked["would_move"], json!({ "core": "Waffen" }));
+    assert!(!dir.join("app/folders.json").exists());
+    let sorted = ok(dir, &["folders", "sort", "--yes"]);
+    assert_eq!(sorted["moved"], json!({ "core": "Waffen" }));
+    assert_eq!(ok(dir, &["mods", "list"])["mods"][0]["folder"], "Waffen");
+    // Everything else stays in English.
+    let taken = refused(dir, &["folders", "create", "mods", "waffen"]);
+    assert_eq!(taken["error"], "There is already a folder with that name.");
+}
+
 /// The smallest `.glb` there is: a header and a JSON chunk.
 fn glb() -> Vec<u8> {
     let json = br#"{"asset":{"version":"2.0"}} "#;
@@ -221,6 +333,32 @@ fn an_item_is_changed_within_the_games_ranges_and_restored() {
 
     ok(dir, &["items", "restore", "core", "rifle"]);
     assert_eq!(std::fs::read(dir.join(GUN)).unwrap(), original);
+}
+
+#[test]
+fn overwritten_defaults_are_what_restore_goes_back_to() {
+    let tmp = setup(&[("core", "[]")]);
+    let dir = tmp.path();
+    kit(dir);
+    write(
+        &dir.join(GUN),
+        b"{\"name\":\"Rifle\",\"stats\":{\"dmg\":2}}",
+    );
+    let overwrite = ["items", "overwrite-defaults", "core", "rifle", "--yes"];
+    let unedited = refused(dir, &overwrite);
+    assert!(unedited["error"].as_str().unwrap().contains("not edited"));
+
+    ok(dir, &["items", "set", "core", "rifle", "dmg=3"]);
+    let asked = refused(dir, &overwrite[..4]);
+    assert!(asked["error"].as_str().unwrap().contains("--yes"));
+    assert_eq!(ok(dir, &["items", "show", "core", "rifle"])["edited"], true);
+
+    let kept = std::fs::read(dir.join(GUN)).unwrap();
+    assert_eq!(ok(dir, &overwrite)["edited"], false);
+    assert_eq!(std::fs::read(dir.join(GUN)).unwrap(), kept);
+    ok(dir, &["items", "set", "core", "rifle", "dmg=5"]);
+    ok(dir, &["items", "restore", "core", "rifle"]);
+    assert_eq!(std::fs::read(dir.join(GUN)).unwrap(), kept);
 }
 
 #[test]
@@ -305,6 +443,69 @@ fn a_contact_sheet_is_drawn_only_with_the_graphics_api_asked_for() {
     assert!(!output.status.success());
     let error = String::from_utf8_lossy(&output.stderr);
     assert!(error.contains("no graphics adapter"), "{error}");
+}
+
+#[test]
+fn a_contact_sheet_finds_every_item_that_has_a_model() {
+    let tmp = setup(&[("core", "[]")]);
+    let dir = tmp.path();
+    let glb = render::test_models::triangle_glb();
+    let core = dir.join("app/store/core");
+    for (rel, bytes) in [
+        ("assets/pod.glb", &glb[..]),
+        ("tsf/mine/mine.glb", &glb),
+        ("tsf/mine/tsf.json", b"{}"),
+        (
+            "data/equipment/racks/pod.json",
+            br#"{"name":"Pod","model":"res://assets/pod.glb"}"#,
+        ),
+        (
+            "data/equipment/racks/scene.json",
+            br#"{"model":"res://assets/pod.tscn"}"#,
+        ),
+        (
+            "patches/core/data/equipment/guns/type87.json",
+            br#"{"stats":{}}"#,
+        ),
+    ] {
+        write(&core.join(rel), bytes);
+    }
+    let kit = dir.join("mods/MODDING_KIT/game_files");
+    write(&kit.join("assets/type87.glb"), &glb);
+    write(
+        &kit.join("data/equipment/guns/type87.json"),
+        br#"{"name":"Type 87","model":"res://assets/type87.glb"}"#,
+    );
+    let sheet = |item: &str| {
+        let out = dir.join(format!("{}.jpg", item.replace(['/', ':'], "_")));
+        let out_arg = out.display().to_string();
+        let args = ["sheet", "item", "core", item, "--out", &out_arg];
+        (cli(dir, &args), out)
+    };
+
+    let ((found, unknown), _) = sheet("nope");
+    assert!(!found);
+    assert_eq!(
+        unknown["items"],
+        json!(["gun:type87", "rack:pod", "rack:scene", "tsf:mine"])
+    );
+    let ((drawn, no_model), _) = sheet("rack:scene");
+    assert!(!drawn);
+    assert!(no_model["error"].as_str().unwrap().contains(".glb"));
+
+    let has_gpu = render::headless_gpu().is_some();
+    for item in ["pod", "tsf:mine", "type87"] {
+        let ((drawn, printed), out) = sheet(item);
+        if !has_gpu {
+            // The model was found, or it would say so instead.
+            let error = printed["error"].as_str().unwrap();
+            assert!(error.contains("no graphics adapter"), "{item}: {error}");
+            continue;
+        }
+        assert!(drawn, "{item}: {printed}");
+        let size = image::image_dimensions(out).unwrap();
+        assert_eq!(size, (render::SHEET_W, render::SHEET_H), "{item}");
+    }
 }
 
 #[test]

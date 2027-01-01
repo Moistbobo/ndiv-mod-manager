@@ -11,12 +11,12 @@ use ndiv_mod_manager::equipment::{self, Document, Kind, ModelSlot, PendingFiles}
 use ndiv_mod_manager::limits::Limits;
 use ndiv_mod_manager::projectile::{
     Control, FIELDS, FieldSpec, HANGAR_FIELDS, HANGAR_TABS, LOCK_FIELDS, MODEL_SCALE,
-    MODEL_SCALE_RANGE, PRIORITY, ProjectileKind, TARGET_CLASSES, TRACER_COLOR,
+    MODEL_SCALE_RANGE, PRIORITY, ProjectileKind, TARGET_CLASSES, TRACER_COLOR, default_picker,
 };
 use ndiv_mod_manager::sound;
 use ndiv_mod_manager::store::StoreMod;
 use ndiv_mod_manager::tscn::{self, Nose, Picked};
-use serde_json::json;
+use serde_json::{Value, json};
 
 use crate::Failure;
 use crate::items::{SOUND_KEYS, number, numbers, within};
@@ -62,24 +62,36 @@ impl Settings<'_> {
     /// Makes the change if `key` is one of these settings for this kind of item.
     pub fn change(&mut self, doc: &mut Document, key: &str, value: &str) -> Result<bool, Failure> {
         let gun = self.kind == Kind::Gun;
+        // A pauldron rack fires and locks on as a gun does.
+        let fires = gun || self.kind == Kind::Rack;
         let set = (!value.is_empty()).then_some(value);
         match key {
             "picker" => self.picker(doc, set)?,
             "requires_tech" => self.requires_tech(doc, set)?,
-            "projectile.kind" if gun => projectile_kind(doc, set)?,
-            "projectile.tracer.color" if gun => tracer_color(doc, set)?,
-            "projectile.model" if gun => self.model(doc, set)?,
-            "lock.priority" if gun => priority(doc, set)?,
+            "projectile.kind" if fires => projectile_kind(doc, set)?,
+            "projectile.tracer.color" if fires => tracer_color(doc, set)?,
+            "projectile.model" if fires => self.model(doc, ModelSlot::Projectile, set)?,
+            "model" if self.kind == Kind::Rack => self.model(doc, ModelSlot::Rack, set)?,
+            "lock.priority" if fires => priority(doc, set)?,
             "pylon" if gun => match set {
-                Some(on) => doc.set_pylon(flag(key, on)?),
+                Some(on) => {
+                    let on = flag(key, on)?;
+                    // A patch writes only a change, and this fills in the whole block.
+                    if !doc.is_patch() || on != doc.pylon_on() {
+                        doc.set_pylon(on);
+                    }
+                }
                 None => doc.reset(&["pylon"]),
             },
             "pylon.offset" | "pylon.rot" | "pylon.scale" if gun => self.pylon(doc, key, set)?,
-            _ if key.starts_with("sound.") => self.sound(doc, &key["sound.".len()..], set)?,
+            // A rack has no sounds in the window.
+            _ if key.starts_with("sound.") && self.kind != Kind::Rack => {
+                self.sound(doc, &key["sound.".len()..], set)?
+            }
             _ => {
-                let gun_only = FIELDS.iter().chain(MODEL_SCALE).chain(LOCK_FIELDS);
-                let found = gun_only
-                    .filter(|_| gun)
+                let fired = FIELDS.iter().chain(MODEL_SCALE).chain(LOCK_FIELDS);
+                let found = fired
+                    .filter(|_| fires)
                     .chain(HANGAR_FIELDS)
                     .find(|spec| spec.path().join(".") == key);
                 let Some(spec) = found else {
@@ -98,28 +110,25 @@ impl Settings<'_> {
         key: &str,
         set: Option<&str>,
     ) -> Result<(), Failure> {
-        // A key of the file itself is read whatever the item fires.
-        if !spec.block.is_empty() {
+        // A key of the file itself is read whatever the item fires, and a patch may set one that
+        // the game's gun does not use.
+        if !spec.block.is_empty() && (set.is_some() || !doc.is_patch()) {
             fired_by(doc, key, spec.kinds)?;
         }
         let Some(value) = set else {
             doc.reset(&spec.path());
             return Ok(());
         };
+        let limit = self.limits.and_then(|l| l.projectile(spec.key));
+        let default = limit.and_then(|l| l.default.as_ref());
         if spec.control == Control::Checkbox {
             doc.set_field_flag(spec, flag(key, value)?);
+            let default = default.and_then(Value::as_bool).unwrap_or(true);
+            doc.drop_default(&spec.path(), |_| default);
             return Ok(());
         }
         let value = number(value)?;
-        let stated = self.limits.and_then(|l| l.projectile(spec.key));
-        let stated = stated.and_then(|l| l.range.as_ref());
-        let min = stated.map(|r| *r.start()).filter(|min| *min > f64::MIN);
-        let max = stated.map(|r| *r.end()).filter(|max| *max < f64::MAX);
-        let (min, max) = match spec.key {
-            "model_scale" => (*MODEL_SCALE_RANGE.start(), *MODEL_SCALE_RANGE.end()),
-            "speed" => (min.unwrap_or(0.0), doc.projectile_top_speed(self.limits)),
-            _ => (min.unwrap_or(0.0), max.unwrap_or(f64::MAX)),
-        };
+        let (min, max) = field_range(doc, spec, self.limits);
         if max < f64::MAX {
             within(key, value, min, max, self.force)?;
         } else if value < min && !self.force {
@@ -128,6 +137,10 @@ impl Settings<'_> {
             )));
         }
         doc.set_field_number(spec, value, self.limits);
+        let default = default.and_then(Value::as_f64);
+        if let Some(default) = default.or((spec.key == "model_scale").then_some(1.0)) {
+            doc.drop_default(&spec.path(), |_| default);
+        }
         Ok(())
     }
 
@@ -140,6 +153,7 @@ impl Settings<'_> {
             return Err(Failure::new(format!("picker is one of {HANGAR_TABS:?}")));
         }
         doc.set_text("picker", tab);
+        doc.drop_default(&["picker"], |two_hand| default_picker(self.kind, two_hand));
         Ok(())
     }
 
@@ -196,7 +210,11 @@ impl Settings<'_> {
         }
         // The game does not read any other key, so there is nothing to check its value against.
         let Some(value) = set.filter(|_| known) else {
-            doc.set_sound(key, set.unwrap_or_default());
+            match set {
+                // In a patch this takes the change out; an empty sound would take out the game's.
+                None => doc.reset(&["sounds", key]),
+                Some(value) => doc.set_sound(key, value),
+            }
             return Ok(());
         };
         let max_megabytes = self.limits.map(|l| l.sound_megabytes);
@@ -248,13 +266,23 @@ impl Settings<'_> {
     }
 
     /// Converts the picked model and holds it for the save, as the window does.
-    fn model(&mut self, doc: &mut Document, set: Option<&str>) -> Result<(), Failure> {
-        let slot = ModelSlot::Projectile;
+    fn model(
+        &mut self,
+        doc: &mut Document,
+        slot: ModelSlot,
+        set: Option<&str>,
+    ) -> Result<(), Failure> {
         let Some(path) = set else {
+            // The window's reset goes back to the saved model, which this file still has.
+            if slot == ModelSlot::Rack {
+                return Err(Failure::new("a rack needs a model"));
+            }
             doc.reset_model(slot);
             return Ok(());
         };
-        fired_by(doc, "projectile.model", MODEL_SCALE[0].kinds)?;
+        if slot == ModelSlot::Projectile {
+            fired_by(doc, "projectile.model", MODEL_SCALE[0].kinds)?;
+        }
         let path = Path::new(path);
         let name = path
             .file_name()
@@ -278,6 +306,19 @@ impl Settings<'_> {
         doc.set_model(slot, &format!("res://{rel}"));
         self.files.insert(rel, Rc::new(bytes));
         Ok(())
+    }
+}
+
+/// The range the window holds a number of `spec` in; `f64::MAX` where it has no top.
+pub fn field_range(doc: &Document, spec: &FieldSpec, limits: Option<&Limits>) -> (f64, f64) {
+    let stated = limits.and_then(|l| l.projectile(spec.key));
+    let stated = stated.and_then(|l| l.range.as_ref());
+    let min = stated.map(|r| *r.start()).filter(|min| *min > f64::MIN);
+    let max = stated.map(|r| *r.end()).filter(|max| *max < f64::MAX);
+    match spec.key {
+        "model_scale" => (*MODEL_SCALE_RANGE.start(), *MODEL_SCALE_RANGE.end()),
+        "speed" => (min.unwrap_or(0.0), doc.projectile_top_speed(limits)),
+        _ => (min.unwrap_or(0.0), max.unwrap_or(f64::MAX)),
     }
 }
 

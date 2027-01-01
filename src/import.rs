@@ -107,10 +107,36 @@ impl Archive {
             profiles: self.profiles.names().len(),
         }
     }
+
+    /// What the archive holds, by name: a mod by its file or folder, a mod with code by its id.
+    pub fn items(&self) -> Vec<(Kind, String)> {
+        let found: BTreeSet<(u8, String)> = self
+            .entries
+            .iter()
+            .filter_map(|e| match e.section {
+                Section::Mods => Some((0, e.top().to_owned())),
+                Section::ScriptMods => Some((1, e.top().to_owned())),
+                Section::Pilots => Some((2, pilot_name(e.top()))),
+                Section::UserFiles => Some((3, e.rel.clone())),
+                Section::EditBackups => None,
+            })
+            .collect();
+        let kinds = [Kind::Mod, Kind::CodeMod, Kind::Pilot, Kind::UserFile];
+        let profiles = self.profiles.names().into_iter();
+        found
+            .into_iter()
+            .map(|(kind, name)| (kinds[usize::from(kind)], name))
+            .chain(profiles.map(|name| (Kind::Profile, name.to_owned())))
+            .collect()
+    }
 }
 
 /// The name of the pilot an entry at the top of a pilots folder belongs to, in lower case.
 fn pilot_key(top: &str) -> String {
+    pilot_name(top).to_lowercase()
+}
+
+fn pilot_name(top: &str) -> String {
     let path = Path::new(top);
     let model = path.extension().is_some_and(|e| {
         game::PILOT_MODEL_EXTENSIONS
@@ -121,7 +147,7 @@ fn pilot_key(top: &str) -> String {
         Some(stem) if model => stem.to_string_lossy(),
         _ => top.into(),
     };
-    name.to_lowercase()
+    name.into_owned()
 }
 
 fn refuse(message: impl Into<String>) -> Error {

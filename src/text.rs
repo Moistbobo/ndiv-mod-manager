@@ -1032,6 +1032,21 @@ fixed! {
     no_translation_match: "No translations match the filter.", "没有符合筛选条件的翻译。", "沒有符合篩選條件的翻譯。", "条件に合う翻訳はありません。", "필터와 일치하는 번역이 없습니다.",
         "Ninguna traducción coincide con el filtro.", "Нет переводов, подходящих под фильтр.", "Nenhuma tradução corresponde ao filtro.", "Καμία μετάφραση δεν ταιριάζει με το φίλτρο.",
         "Keine Übersetzungen passen zum Filter.", "Aucune traduction ne correspond au filtre.", "Aucune traduction ne correspond au filtre.", "Żadne tłumaczenie nie pasuje do filtra.", "Жоден переклад не відповідає фільтру.";
+    get_translations: "Get translations", "获取翻译", "取得翻譯", "翻訳を入手", "번역 받기",
+        "Obtener traducciones", "Получить переводы", "Obter traduções", "Εύρεση μεταφράσεων",
+        "Übersetzungen holen", "Obtenir des traductions", "Obtenir des traductions", "Znajdź tłumaczenia", "Отримати переклади";
+    download_translations: "Download translations", "下载翻译", "下載翻譯", "翻訳をダウンロード", "번역 내려받기",
+        "Descargar traducciones", "Скачать переводы", "Baixar traduções", "Λήψη μεταφράσεων",
+        "Übersetzungen herunterladen", "Télécharger des traductions", "Télécharger des traductions", "Pobierz tłumaczenia", "Завантажити переклади";
+    download_translations_note: "Get the latest files from GitHub", "从 GitHub 获取最新文件", "從 GitHub 取得最新檔案", "GitHub から最新のファイルを入手します", "GitHub에서 최신 파일을 받습니다",
+        "Obtén los archivos más recientes en GitHub", "Последние файлы с GitHub", "Obtenha os arquivos mais recentes no GitHub", "Τα πιο πρόσφατα αρχεία από το GitHub",
+        "Hol dir die neuesten Dateien von GitHub", "Obtenez les derniers fichiers sur GitHub", "Obtenez les derniers fichiers sur GitHub", "Najnowsze pliki z GitHuba", "Найновіші файли з GitHub";
+    request_language: "Request a language", "请求添加语言", "請求新增語言", "言語をリクエスト", "언어 요청",
+        "Solicitar un idioma", "Запросить язык", "Solicitar um idioma", "Αίτημα για γλώσσα",
+        "Sprache anfragen", "Demander une langue", "Demander une langue", "Poproś o język", "Запит на нову мову";
+    request_language_note: "Ask for one that is missing", "申请目前缺少的语言", "申請目前缺少的語言", "まだない言語を依頼します", "아직 없는 언어를 요청합니다",
+        "Pide uno que falte", "Попросите язык, которого ещё нет", "Peça um que esteja faltando", "Ζητήστε μία που λείπει",
+        "Bitte um eine, die noch fehlt", "Demandez-en une qui manque", "Demandez-en une qui manque", "Poproś o taki, którego brakuje", "Попросіть мову, якої бракує";
     play_in: "Play in", "播放场合", "播放場合", "再生する場所", "재생 위치",
         "Sonar en", "Где играть", "Tocar em", "Αναπαραγωγή σε",
         "Abspielen in", "Jouer dans", "Jouer dans", "Odtwarzaj w", "Грати в";

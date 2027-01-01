@@ -30,7 +30,8 @@ impl Side {
         }
     }
 
-    pub(super) fn word(self) -> &'static str {
+    /// The word a file names the side by.
+    pub fn word(self) -> &'static str {
         match self {
             Side::Left => "left",
             Side::Right => "right",
@@ -105,6 +106,11 @@ impl Document {
         let stored = self.entry(PAULDRON_MOUNTS, side).and_then(|e| e.get(key));
         let values = changed_numbers(&values, stored, |v| number(v, decimals));
         self.set_entry(PAULDRON_MOUNTS, side, key, Some(values));
+    }
+
+    /// What the first entry of `side` in the list at `key` says at `field`.
+    pub fn side_value(&self, key: &str, side: Side, field: &str) -> Option<&Value> {
+        self.entry(key, side)?.get(field)
     }
 
     /// The list at `key` of entries that each name a side.
