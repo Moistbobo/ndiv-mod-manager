@@ -59,7 +59,8 @@ fn check_looks_at_every_file_and_names_what_it_cannot_check() {
         &json!({ "nodes": [{ "id": "a", "cost": { "nope": 1 }, "requires": ["gone"] }] }),
     );
     put(dir, &file("tsf/mine/tsf.json"), &json!({ "base": "f99" }));
-    put(dir, &file("data/pylon_fcs.json"), &json!({}));
+    // A whole BETA file has no form, so it is still only read.
+    put(dir, &file("data/beta_kinds.json"), &json!({}));
     write(&dir.join(file("data/extra.json")), b"{ broken");
     write(&dir.join(file("hello.gd")), b"extends Node");
 
@@ -79,7 +80,7 @@ fn check_looks_at_every_file_and_names_what_it_cannot_check() {
     }
     assert!(!problems.contains("no name"), "{problems}");
     let warnings = says(&checked, "warnings");
-    assert!(warnings.contains("data/pylon_fcs.json"), "{warnings}");
+    assert!(warnings.contains("data/beta_kinds.json"), "{warnings}");
     assert!(warnings.contains("1 .gd"), "{warnings}");
 }
 

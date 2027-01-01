@@ -2,6 +2,7 @@
 //! that lists its fields: the key, what is allowed, and the `Document` call the window makes for
 //! it. Showing, setting and checking all go by that one list.
 
+mod fcs;
 mod machine;
 mod rack;
 mod tsf;
@@ -279,6 +280,7 @@ fn form(item: &ItemRef) -> Option<Form> {
         Kind::Rack => form("rack", rack::fields),
         Kind::Machine if item.custom_tsf().is_none() => form("machine", machine::fields),
         Kind::Machine => form("tsf", tsf::fields),
+        Kind::Fcs => form("fcs", fcs::fields),
         _ => None,
     }
 }

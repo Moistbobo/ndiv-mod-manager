@@ -66,6 +66,9 @@ pub enum Command {
     /// A custom TSF (tsf:NAME): a machine's keys, nozzle.mirror (right, left, false),
     /// nozzle.r.NAME and nozzle.l.NAME, cockpit (hide), cockpit_offset (x,y,z), cockpit_voice,
     /// requires_tech. While one exhaust mirrors the other, either name changes the one in the file.
+    ///
+    /// Aim profiles (fcs:pylon_fcs): profiles.ID (true adds one, false removes it), then
+    /// profiles.ID.NAME, profiles.ID.score.CLASS and profiles.ID.range.CLASS. ID can be standard.
     #[command(verbatim_doc_comment)]
     Set {
         id: String,

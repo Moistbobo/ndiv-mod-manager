@@ -388,3 +388,68 @@ fn a_custom_tsf_out_of_range_is_refused_and_checked() {
         assert!(found.contains(wanted), "{wanted}: {found}");
     }
 }
+
+const FCS: &str = "patches/core/data/pylon_fcs.json";
+
+fn aim_profiles(dir: &Path) {
+    put(
+        dir,
+        "mods/MODDING_KIT/game_files/data/tsf_stats/f4.json",
+        &json!({}),
+    );
+    put(dir, &format!("{CORE}/{FCS}"), &json!({}));
+}
+
+#[test]
+fn aim_profiles_are_saved_as_the_window_saves_them() {
+    let args = [
+        "items",
+        "set",
+        "core",
+        "fcs:pylon_fcs",
+        "profiles.mk2=true",
+        "profiles.mk2.spread=0.002",
+        "profiles.mk2.score.laser=250.4",
+        "profiles.standard.range.tank=900",
+        "profiles.standard.scan_s=0.5",
+        "profiles.standard.scan_s=",
+    ];
+    let (tmp, printed) = alike(aim_profiles, &args, |_, locked, mods| {
+        save(locked, mods, FCS, |doc, _| {
+            doc.add_profile("mk2").unwrap();
+            doc.set_profile_value("mk2", &["spread"], 0.002, 4);
+            doc.set_profile_value("mk2", &["score", "laser"], 250.4, 0);
+            doc.set_profile_value("standard", &["range", "tank"], 900.0, 0);
+            doc.set_profile_value("standard", &["scan_s"], 0.5, 2);
+            doc.reset_profile_value("standard", &["scan_s"]);
+        });
+    });
+    assert_eq!(
+        printed["fields"]["profiles.mk2.score.laser"]["in_file"],
+        250
+    );
+    let dir = tmp.path();
+    assert_eq!(problems(dir), "[]");
+    let set = ["items", "set", "core", "pylon_fcs"];
+    out_of_range(
+        dir,
+        &[&set[..], &["profiles.mk2.fire_deg=31"]].concat(),
+        "0.5 to 30",
+    );
+    out_of_range(
+        dir,
+        &[&set[..], &["profiles.mk2.range.tank=3001"]].concat(),
+        "0 to 3000",
+    );
+    refused(dir, &[&set[..], &["profiles.other.spread=0.002"]].concat());
+    refused(dir, &[&set[..], &["profiles.standard=true"]].concat());
+    ok(
+        dir,
+        &[&set[..], &["profiles.mk2.fire_deg=31", "--force"]].concat(),
+    );
+    let found = problems(dir);
+    let wanted = "pylon_fcs.json: profiles.mk2.fire_deg is 31, outside 0.5 to 30";
+    assert!(found.contains(wanted), "{found}");
+    let removed = ok(dir, &[&set[..], &["profiles.mk2=false"]].concat());
+    assert_eq!(removed["fields"]["profiles.mk2"], serde_json::Value::Null);
+}
