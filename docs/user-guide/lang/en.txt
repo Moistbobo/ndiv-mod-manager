@@ -214,7 +214,7 @@ t7b: The red message says why. A damaged zip has to be downloaded again.
 t8a: The game misbehaves after you add mods
 t8b: Make a new profile with nothing ticked and launch. If that works, tick your mods again a few at a time. Turn off mods with code first.
 t9a: A song does not play
-t9b: An <code>.ogg</code> must be Vorbis, not Opus. In the game, press <kbd>,</kbd> until it says MY MUSIC.
+t9b: In the game, press <kbd>,</kbd> until it says MY MUSIC. <code>.mp3</code>, <code>.wav</code> and <code>.ogg</code> files all work, but some <code>.ogg</code> files hold Opus sound, which the game cannot play. Convert those to MP3.
 t10a: You cannot join a friend
 t10b: Compare lists, as shown under <a {multi}>Multiplayer</a>.
 t11a: The manager crashes on integrated graphics

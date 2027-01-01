@@ -214,7 +214,7 @@ t7b: El mensaje rojo dice por qué. Un zip dañado hay que descargarlo de nuevo.
 t8a: El juego va mal tras añadir mods
 t8b: Crea un perfil sin nada marcado e inicia. Si funciona, vuelve a marcar tus mods de pocos en pocos. Desactiva primero los mods con código.
 t9a: Una canción no suena
-t9b: Un <code>.ogg</code> debe ser Vorbis, no Opus. En el juego, pulsa <kbd>,</kbd> hasta que diga MY MUSIC.
+t9b: En el juego, pulsa <kbd>,</kbd> hasta que diga MY MUSIC. Sirven los archivos <code>.mp3</code>, <code>.wav</code> y <code>.ogg</code>, pero algunos <code>.ogg</code> contienen sonido Opus, que el juego no puede reproducir. Conviértelos a MP3.
 t10a: No puedes unirte a un amigo
 t10b: Comparen las listas, como se explica en <a {multi}>Multijugador</a>.
 t11a: El gestor se cierra solo con gráficos integrados

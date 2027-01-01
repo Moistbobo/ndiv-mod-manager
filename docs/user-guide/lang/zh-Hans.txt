@@ -214,7 +214,7 @@ t7b: 红色消息会说明原因。损坏的 zip 需要重新下载。
 t8a: 添加模组后游戏异常
 t8b: 新建一个什么都不勾选的配置档并启动。如果正常，再每次勾选几个模组。先关闭含代码的模组。
 t9a: 歌曲不播放
-t9b: <code>.ogg</code> 必须是 Vorbis，不能是 Opus。在游戏中按 <kbd>,</kbd> 直到显示 MY MUSIC。
+t9b: 在游戏中按 <kbd>,</kbd> 直到显示 MY MUSIC。<code>.mp3</code>、<code>.wav</code> 和 <code>.ogg</code> 都可以用，但有些 <code>.ogg</code> 文件里是 Opus 格式的声音，游戏无法播放。请把它们转换成 MP3。
 t10a: 无法加入朋友的游戏
 t10b: 按<a {multi}>联机</a>一节比对列表。
 t11a: 管理器在集成显卡上崩溃

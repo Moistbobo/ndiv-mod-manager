@@ -214,7 +214,7 @@ t7b: Le message rouge dit pourquoi. Un zip endommagé doit être téléchargé d
 t8a: Le jeu se comporte mal après l’ajout de mods
 t8b: Créez un profil où rien n’est coché et lancez le jeu. Si tout va bien, recochez vos mods quelques-uns à la fois. Désactivez d’abord les mods avec code.
 t9a: Un morceau ne se lance pas
-t9b: Un <code>.ogg</code> doit être en Vorbis, pas en Opus. Dans le jeu, appuyez sur <kbd>,</kbd> jusqu’à voir MY MUSIC.
+t9b: Dans le jeu, appuyez sur <kbd>,</kbd> jusqu’à voir MY MUSIC. Les fichiers <code>.mp3</code>, <code>.wav</code> et <code>.ogg</code> conviennent tous, mais certains <code>.ogg</code> contiennent du son Opus, que le jeu ne peut pas lire. Convertissez-les en MP3.
 t10a: Vous ne pouvez pas rejoindre un ami
 t10b: Comparez vos listes, comme expliqué sous <a {multi}>Multijoueur</a>.
 t11a: Le gestionnaire plante avec une puce graphique intégrée

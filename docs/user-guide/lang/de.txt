@@ -215,7 +215,7 @@ t7b: Die rote Meldung nennt den Grund. Eine beschädigte zip musst du neu herunt
 t8a: Das Spiel spinnt, seit du Mods hinzugefügt hast
 t8b: Leg ein Profil ganz ohne Haken an und starte. Klappt das, hake deine Mods nach und nach wieder an. Schalte Mods mit Code zuerst aus.
 t9a: Ein Lied spielt nicht
-t9b: Eine <code>.ogg</code> muss Vorbis sein, nicht Opus. Drück im Spiel <kbd>,</kbd>, bis dort MY MUSIC steht.
+t9b: Drück im Spiel <kbd>,</kbd>, bis dort MY MUSIC steht. <code>.mp3</code>, <code>.wav</code> und <code>.ogg</code> gehen alle, aber manche <code>.ogg</code> enthalten Ton im Format Opus, das das Spiel nicht abspielen kann. Wandle sie in MP3 um.
 t10a: Du kannst einem Freund nicht beitreten
 t10b: Vergleicht eure Listen, wie unter <a {multi}>Mehrspieler</a> beschrieben.
 t11a: Der Manager stürzt mit integrierter Grafik ab

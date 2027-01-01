@@ -215,7 +215,7 @@ t7b: Powód podaje czerwony komunikat. Uszkodzony zip trzeba pobrać ponownie.
 t8a: Po dodaniu modów gra źle działa
 t8b: Zrób profil bez żadnych zaznaczeń i uruchom grę. Jeśli działa, zaznaczaj mody z powrotem po kilka naraz. Najpierw wyłącz mody z kodem.
 t9a: Utwór się nie odtwarza
-t9b: Plik <code>.ogg</code> musi być w formacie Vorbis, nie Opus. W grze naciskaj <kbd>,</kbd>, aż pojawi się MY MUSIC.
+t9b: W grze naciskaj <kbd>,</kbd>, aż pojawi się MY MUSIC. Działają pliki <code>.mp3</code>, <code>.wav</code> i <code>.ogg</code>, ale niektóre <code>.ogg</code> zawierają dźwięk w formacie Opus, którego gra nie odtwarza. Przekonwertuj je na MP3.
 t10a: Nie możesz dołączyć do znajomego
 t10b: Porównajcie listy, jak opisano w sekcji <a {multi}>Gra wieloosobowa</a>.
 t11a: Menedżer zawiesza się na zintegrowanej grafice
