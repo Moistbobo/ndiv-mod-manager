@@ -1194,6 +1194,16 @@ impl Locked<'_> {
         self.backups().set_manifest(m, &edit)
     }
 
+    /// Writes `m`'s author into its mod.json.
+    pub fn set_author(&self, m: &StoreMod, author: String) -> Result<()> {
+        self.refuse_while_running(text::close_before_mod())?;
+        let edit = ManifestEdit {
+            author: Some(author),
+            requires: None,
+        };
+        self.backups().set_manifest(m, &edit)
+    }
+
     /// Copies a mod into the mods folder. Another version of one already there becomes the one in
     /// use.
     pub fn add_mod(&mut self, path: &Path) -> Result<AddedMod> {

@@ -1,10 +1,11 @@
+use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 
 use clap::Subcommand;
 use ndiv_mod_manager::package::{self, Package};
 use ndiv_mod_manager::session::{AddedMod, AddedMods, Locked, Session};
 use ndiv_mod_manager::store::{self, Scan, StoreMod};
-use ndiv_mod_manager::{game, replacement, script_mod, text};
+use ndiv_mod_manager::{equipment, game, replacement, script_mod, text};
 use serde_json::{Value, json};
 
 use crate::{Failure, MAX_NAME_CHARS, Output, cut, folders, prepare};
@@ -30,12 +31,22 @@ pub enum Mods {
         #[arg(long)]
         clear: bool,
     },
+    /// Set a mod's author
+    Author { id: String, author: String },
     /// Put a picture or sound into a mod in place of one of the game's
     Replace {
         id: String,
-        /// The game's path, as the game's own list of files has it
+        /// The game's path, as `mods replaceable` prints it
         game_path: String,
         file: PathBuf,
+    },
+    /// The game's pictures and sounds that a mod can replace
+    Replaceable {
+        /// Also show which of them this mod replaces
+        id: Option<String>,
+        /// Only the paths with this text in them
+        #[arg(long, default_value = "")]
+        filter: String,
     },
     /// Tick mods in the active profile, and the mods they need. `sync` or `launch` links them
     Enable {
@@ -181,6 +192,39 @@ fn needs(
     Ok(json!({ "mod": id, "requires": needed }))
 }
 
+/// The paths a mod can replace, from the game's own list.
+fn game_files(session: &Session) -> Result<BTreeSet<String>, Failure> {
+    let game_dir = session.config.game_dir.as_deref();
+    game_dir
+        .and_then(replacement::read_game_files)
+        .ok_or_else(|| {
+            Failure::new(format!(
+                "{} {}",
+                text::replace_no_list(),
+                replacement::LIST_COMMAND
+            ))
+        })
+}
+
+fn replaceable(
+    session: &Session,
+    id: Option<String>,
+    filter: &str,
+    warnings: &mut Vec<String>,
+) -> Output {
+    let mut listed = game_files(session)?;
+    let filter = filter.trim().to_lowercase();
+    listed.retain(|path| path.to_lowercase().contains(&filter));
+    let mut printed = json!({ "replaceable": listed });
+    if let Some(id) = id {
+        let mods = scan(session, warnings)?;
+        let m = find(&mods, std::slice::from_ref(&id))?[0];
+        printed["mod"] = json!(id);
+        printed["replaced"] = json!(equipment::replaced_files(m, &listed)?);
+    }
+    Ok(printed)
+}
+
 fn replace(
     session: &mut Session,
     id: &str,
@@ -191,19 +235,9 @@ fn replace(
     let locked = prepare(session, warnings)?;
     let mods = scan(&locked, warnings)?;
     let m = find(&mods, &[id.to_owned()])?[0];
-    let game_dir = locked.config.game_dir.as_deref();
-    let listed = game_dir
-        .and_then(replacement::read_game_files)
-        .ok_or_else(|| {
-            Failure::new(format!(
-                "{} {}",
-                text::replace_no_list(),
-                replacement::LIST_COMMAND
-            ))
-        })?;
-    if !listed.contains(target) {
+    if !game_files(&locked)?.contains(target) {
         return Err(Failure::new(format!(
-            "{target} is not in the game's list of files a mod can replace"
+            "{target} is not in the game's list of files a mod can replace; see `mods replaceable`"
         )));
     }
     let bytes = replacement::load(file, target)
@@ -275,11 +309,20 @@ pub fn run(session: &mut Session, command: Mods, warnings: &mut Vec<String>) -> 
             let set = set.or(clear.then(Vec::new));
             needs(session, &id, set, warnings)
         }
+        Mods::Author { id, author } => {
+            let locked = prepare(session, warnings)?;
+            let mods = scan(&locked, warnings)?;
+            let m = find(&mods, std::slice::from_ref(&id))?[0];
+            let author = author.trim();
+            locked.set_author(m, author.to_owned())?;
+            Ok(json!({ "mod": id, "author": cut(author, MAX_NAME_CHARS) }))
+        }
         Mods::Replace {
             id,
             game_path,
             file,
         } => replace(session, &id, &game_path, &file, warnings),
+        Mods::Replaceable { id, filter } => replaceable(session, id, &filter, warnings),
         Mods::Add { path } => {
             let mut locked = prepare(session, warnings)?;
             // First, or a folder's ordinary mods would go in without its scripts.

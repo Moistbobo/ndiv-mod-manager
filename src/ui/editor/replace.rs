@@ -51,12 +51,10 @@ impl State {
         self.thumbs.clear();
         if let Some(media) = &self.game_media {
             for m in mods {
-                let mut found = m.list_files().unwrap_or_else(|e| {
+                let found = equipment::replaced_files(m, media).unwrap_or_else(|e| {
                     log::warn!("editor: {e}");
                     Vec::new()
                 });
-                found.retain(|file| media.contains(file));
-                found.sort();
                 if !found.is_empty() {
                     self.files.insert(m.manifest.id.clone(), found);
                 }

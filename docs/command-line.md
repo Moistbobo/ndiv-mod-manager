@@ -42,9 +42,10 @@ command.
 
 | Command | What it does |
 |---|---|
-| `status` | Folders, game version, whether the game is running, what is ticked and linked, whether each of your own scripts in `override.cfg` is on, changed or missing, and the library's mods with code: whether each is on, changed or not accepted yet, the parts of the game it replaces, and where they clash |
+| `status` | Folders, game version, whether the game is running, what is ticked and linked, the mods in the game's `mods` folder that the manager did not put there (`added_in_game`), whether each of your own scripts in `override.cfg` is on, changed or missing, and the library's mods with code: whether each is on, changed or not accepted yet, the parts of the game it replaces, and where they clash |
 | `mods list`, `add`, `enable`, `disable`, `delete` | `enable` only ticks, and also ticks what a mod needs. `add` keeps another version beside the first and uses it, and takes a folder of mods; `delete` deletes every version, or one with `--version` |
-| `mods new`, `use`, `needs`, `replace` | Make an empty mod, put a version in use, set the mods a mod needs, and put a picture or sound in place of one of the game's |
+| `mods new`, `use`, `needs`, `author`, `replace` | Make an empty mod, put a version in use, set the mods a mod needs, set its author, and put a picture or sound in place of one of the game's |
+| `mods replaceable [<mod>] [--filter <text>]` | The game's pictures and sounds that a mod can replace, and which of them this mod replaces. The list is long |
 | `script-mods off`, `move`, `use`, `delete` | Mods with code, by the `id` that `status` lists: turn one off, move it `up` or `down` in the priority order, put an installed version in use, or delete it or one `--version`. `use` refuses a version that you have not accepted as it is |
 | `profiles list`, `select`, `create`, `rename`, `delete` | Profiles |
 | `sync`, `launch` | Link the ticked mods, and the mods with code that are on, into the game; `launch` then starts it |
@@ -53,10 +54,11 @@ command.
 | `pilots list`, `add`, `on`, `off`, `delete`, `background`, `style` | Custom pilots. `style` shows or sets how one flies and fights |
 | `files list`, `add`, `on`, `off`, `move`, `delete` | Translations and music, by the `id` in `files list` |
 | `items list`, `show`, `set`, `restore` | A mod's guns and shields, their values and balance scores. `items set --help` lists the keys |
+| `items overwrite-defaults <mod> <item> --yes` | Make an edited item's present values the ones that `items restore` goes back to |
 | `items patch`, `tree` | Add an empty patch of a game file, or a research tree, to a mod |
 | `conflicts` | What ticked mods both replace, and which one wins |
 | `check <mod>` | Missing needs, unreadable files, values outside the game's ranges, missing models and sounds, and research tree mistakes. Names what it cannot check |
-| `sheet pilot <name> --out a.jpg`, `sheet item <mod> <item> --out b.jpg` | A contact sheet |
+| `sheet pilot <name> --out a.jpg`, `sheet item <mod> <item> --out b.jpg` | A contact sheet of a pilot, or of a gun, shield, pauldron rack, custom machine or patched gun or shield |
 
 A change to a mod's stats and a look at the result:
 
@@ -79,6 +81,7 @@ ndivmm-cli items set other_mod rifle sound.fire=boom.ogg
 ```
 
 `delete` removes files for good, so it needs `--yes`. Without it, it lists what it would delete.
+`items overwrite-defaults` also needs it, as the values from before your edits are then gone.
 `folders delete` also needs `--yes`, but leaves the mods or pilots installed.
 As in the window, pilots, user files and mod files cannot be changed while the game is running.
 Adding, accepting and turning on a mod with code is left to the window, and so is switching your own

@@ -5,6 +5,7 @@ mod common;
 use std::path::Path;
 
 use common::*;
+use ndiv_mod_manager::render;
 use serde_json::{Value, json};
 
 #[test]
@@ -21,6 +22,26 @@ fn enabling_ticks_what_is_needed_and_sync_links_it() {
     ok(dir, &["mods", "disable", "core"]);
     ok(dir, &["sync"]);
     assert!(!dir.join("mods/gun").exists());
+}
+
+#[test]
+fn a_mod_put_in_the_game_by_hand_is_listed_apart_from_the_linked_ones() {
+    let tmp = setup(&[("core", "[]")]);
+    let dir = tmp.path();
+    ok(dir, &["mods", "enable", "core"]);
+    ok(dir, &["sync"]);
+    let manifest = json!({ "id": "hand", "name": "n".repeat(1000), "version": "2" });
+    write(
+        &dir.join("mods/hand/mod.json"),
+        manifest.to_string().as_bytes(),
+    );
+    let status = ok(dir, &["status"]);
+    assert_eq!(status["linked"], json!(["core"]));
+    let by_hand = status["added_in_game"].as_array().unwrap();
+    assert_eq!(by_hand.len(), 1);
+    assert_eq!(by_hand[0]["id"], "hand");
+    assert_eq!(by_hand[0]["version"], "2");
+    assert!(by_hand[0]["name"].as_str().unwrap().chars().count() <= 201);
 }
 
 #[test]
@@ -315,6 +336,32 @@ fn an_item_is_changed_within_the_games_ranges_and_restored() {
 }
 
 #[test]
+fn overwritten_defaults_are_what_restore_goes_back_to() {
+    let tmp = setup(&[("core", "[]")]);
+    let dir = tmp.path();
+    kit(dir);
+    write(
+        &dir.join(GUN),
+        b"{\"name\":\"Rifle\",\"stats\":{\"dmg\":2}}",
+    );
+    let overwrite = ["items", "overwrite-defaults", "core", "rifle", "--yes"];
+    let unedited = refused(dir, &overwrite);
+    assert!(unedited["error"].as_str().unwrap().contains("not edited"));
+
+    ok(dir, &["items", "set", "core", "rifle", "dmg=3"]);
+    let asked = refused(dir, &overwrite[..4]);
+    assert!(asked["error"].as_str().unwrap().contains("--yes"));
+    assert_eq!(ok(dir, &["items", "show", "core", "rifle"])["edited"], true);
+
+    let kept = std::fs::read(dir.join(GUN)).unwrap();
+    assert_eq!(ok(dir, &overwrite)["edited"], false);
+    assert_eq!(std::fs::read(dir.join(GUN)).unwrap(), kept);
+    ok(dir, &["items", "set", "core", "rifle", "dmg=5"]);
+    ok(dir, &["items", "restore", "core", "rifle"]);
+    assert_eq!(std::fs::read(dir.join(GUN)).unwrap(), kept);
+}
+
+#[test]
 fn check_names_what_is_wrong_in_a_mod() {
     let tmp = setup(&[("core", r#"["gone"]"#)]);
     let dir = tmp.path();
@@ -396,6 +443,74 @@ fn a_contact_sheet_is_drawn_only_with_the_graphics_api_asked_for() {
     assert!(!output.status.success());
     let error = String::from_utf8_lossy(&output.stderr);
     assert!(error.contains("no graphics adapter"), "{error}");
+}
+
+#[test]
+fn a_contact_sheet_finds_every_item_that_has_a_model() {
+    let tmp = setup(&[("core", "[]")]);
+    let dir = tmp.path();
+    let glb = render::test_models::triangle_glb();
+    let core = dir.join("app/store/core");
+    for (rel, bytes) in [
+        ("assets/pod.glb", &glb[..]),
+        ("tsf/mine/mine.glb", &glb),
+        ("tsf/mine/tsf.json", b"{}"),
+        (
+            "data/equipment/racks/pod.json",
+            br#"{"name":"Pod","model":"res://assets/pod.glb"}"#,
+        ),
+        (
+            "data/equipment/racks/scene.json",
+            br#"{"model":"res://assets/pod.tscn"}"#,
+        ),
+        (
+            "patches/core/data/equipment/guns/type87.json",
+            br#"{"stats":{}}"#,
+        ),
+    ] {
+        write(&core.join(rel), bytes);
+    }
+    let kit = dir.join("mods/MODDING_KIT/game_files");
+    write(&kit.join("assets/type87.glb"), &glb);
+    write(
+        &kit.join("data/equipment/guns/type87.json"),
+        br#"{"name":"Type 87","model":"res://assets/type87.glb"}"#,
+    );
+    let sheet = |item: &str| {
+        let out = dir.join(format!("{}.jpg", item.replace(['/', ':'], "_")));
+        let out_arg = out.display().to_string();
+        let args = ["sheet", "item", "core", item, "--out", &out_arg];
+        (cli(dir, &args), out)
+    };
+
+    let ((found, unknown), _) = sheet("nope");
+    assert!(!found);
+    assert_eq!(
+        unknown["items"],
+        json!([
+            "patches/core/data/equipment/guns/type87.json",
+            "rack:pod",
+            "rack:scene",
+            "machine:mine"
+        ])
+    );
+    let ((drawn, no_model), _) = sheet("rack:scene");
+    assert!(!drawn);
+    assert!(no_model["error"].as_str().unwrap().contains(".glb"));
+
+    let has_gpu = render::headless_gpu().is_some();
+    for item in ["pod", "machine:mine", "type87"] {
+        let ((drawn, printed), out) = sheet(item);
+        if !has_gpu {
+            // The model was found, or it would say so instead.
+            let error = printed["error"].as_str().unwrap();
+            assert!(error.contains("no graphics adapter"), "{item}: {error}");
+            continue;
+        }
+        assert!(drawn, "{item}: {printed}");
+        let size = image::image_dimensions(out).unwrap();
+        assert_eq!(size, (render::SHEET_W, render::SHEET_H), "{item}");
+    }
 }
 
 #[test]
