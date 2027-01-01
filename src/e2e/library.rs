@@ -1,5 +1,7 @@
 //! Custom pilots and user files, and the settings.
 
+use std::io::{Cursor, Write};
+
 use ndiv_mod_manager::config::LanguageChoice;
 use ndiv_mod_manager::text;
 
@@ -10,6 +12,16 @@ fn drop_new(gui: &mut Gui, name: &str, bytes: &[u8]) {
     let path = gui.dir.join("downloads").join(name);
     write(&path, bytes);
     gui.drop_file(&path);
+}
+
+fn zip_of(files: &[(&str, &str)]) -> Vec<u8> {
+    let mut zip = zip::ZipWriter::new(Cursor::new(Vec::new()));
+    for (name, text) in files {
+        zip.start_file(*name, zip::write::SimpleFileOptions::default())
+            .unwrap();
+        zip.write_all(text.as_bytes()).unwrap();
+    }
+    zip.finish().unwrap().into_inner()
 }
 
 /// The names of the files at any depth, sorted.
@@ -193,6 +205,54 @@ fn a_dropped_translation_and_song_are_put_in_the_game() {
                 "{:?}",
                 gui.app.errors
             );
+        },
+    );
+}
+
+#[test]
+fn a_translation_in_a_dropped_zip_is_added_and_updated() {
+    journey(
+        module_path!(),
+        "a_translation_in_a_dropped_zip_is_added_and_updated",
+        |gui| {
+            let library = gui.dir.join("user_dropbox");
+            let in_game = gui.dir.join("game/user-dropbox");
+            gui.app.decals_in_front = true;
+            let first = zip_of(&[("Greek/readme.txt", "read me"), ("Greek/el.po", "first")]);
+            drop_new(gui, "greek.zip", &first);
+            assert!(gui.app.errors.is_empty(), "{:?}", gui.app.errors);
+            assert!(gui.app.tab == crate::Tab::UserFiles && !gui.app.decals_in_front);
+            assert!(gui.sees("el.po"), "{}", gui.screen());
+            assert_eq!(files_under(&library), ["el.po"]);
+            assert!(files_under(&in_game).is_empty());
+
+            gui.tick("el.po");
+            assert_eq!(files_under(&in_game), ["el.po"], "{:?}", gui.app.errors);
+
+            let newer = zip_of(&[("el.po", "second")]);
+            drop_new(gui, "greek.zip", &newer);
+            assert!(gui.app.errors.is_empty(), "{:?}", gui.app.errors);
+            for folder in [&library, &in_game] {
+                assert_eq!(files_under(folder), ["el.po"]);
+                let text = std::fs::read_to_string(folder.join("el.po")).unwrap();
+                assert_eq!(text, "second", "{}", folder.display());
+            }
+        },
+    );
+}
+
+#[test]
+fn a_dropped_mod_that_holds_a_translation_is_added_as_a_mod() {
+    journey(
+        module_path!(),
+        "a_dropped_mod_that_holds_a_translation_is_added_as_a_mod",
+        |gui| {
+            let manifest = r#"{"id":"foxtrot","name":"Foxtrot Pack","version":"2.0"}"#;
+            let zip = zip_of(&[("mod.json", manifest), ("lang/el.po", "greek")]);
+            drop_new(gui, "foxtrot.zip", &zip);
+            assert!(gui.app.errors.is_empty(), "{:?}", gui.app.errors);
+            assert!(gui.sees("Foxtrot Pack"), "{}", gui.screen());
+            assert!(files_under(&gui.dir.join("user_dropbox")).is_empty());
         },
     );
 }

@@ -2577,6 +2577,18 @@ impl App {
         if self.take_code_package(path) {
             return;
         }
+        if let Some(unpacked) = dropbox::unpack_translations(path).transpose() {
+            self.tab = Tab::UserFiles;
+            self.decals_in_front = false;
+            return match unpacked {
+                Ok(translations) => {
+                    for file in translations.files() {
+                        self.add_user_file(file);
+                    }
+                }
+                Err(e) => self.fail_add(path, e),
+            };
+        }
         if path.is_dir() && !path.join(game::MANIFEST_FILE).is_file() {
             match package::read(&self.session.store, path) {
                 Ok(Some(found)) => return self.pending_packages.push(found),
