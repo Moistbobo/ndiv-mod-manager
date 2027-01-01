@@ -487,12 +487,7 @@ fn a_contact_sheet_finds_every_item_that_has_a_model() {
     assert!(!found);
     assert_eq!(
         unknown["items"],
-        json!([
-            "patches/core/data/equipment/guns/type87.json",
-            "rack:pod",
-            "rack:scene",
-            "machine:mine"
-        ])
+        json!(["gun:type87", "rack:pod", "rack:scene", "machine:mine"])
     );
     let ((drawn, no_model), _) = sheet("rack:scene");
     assert!(!drawn);

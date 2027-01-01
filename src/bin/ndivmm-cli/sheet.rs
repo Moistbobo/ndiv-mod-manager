@@ -93,6 +93,10 @@ pub fn run(session: &Session, command: Command, warnings: &mut Vec<String>) -> O
         } => {
             let m = items::the_mod(session, &id, warnings)?;
             let item = items::the_item_with_model(&m, &item)?;
+            // A patch that the game's file cannot be laid under says why here.
+            if item.is_patch() {
+                items::open(&items::game_files(session), &m, &item)?;
+            }
             let bytes = equipment::read(&m, &item.rel)?;
             let game_dir = session.config.game_dir.as_deref();
             let game_files = game_dir.map(equipment::game_files).unwrap_or_default();
