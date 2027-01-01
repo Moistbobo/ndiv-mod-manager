@@ -71,6 +71,9 @@ pub enum Command {
     /// profiles.ID.NAME, profiles.ID.score.CLASS and profiles.ID.range.CLASS. ID can be standard.
     ///
     /// A patch of the BETA classes (beta:beta_kinds): kinds.CLASS.NAME, in the file's units.
+    ///
+    /// A patch of the pilot classes (pilots:pilot_ranks): CLASS.skill.NAME and CLASS.melee.NAME,
+    /// such as VETERAN.melee.parry=0.5; a span is min,max.
     #[command(verbatim_doc_comment)]
     Set {
         id: String,

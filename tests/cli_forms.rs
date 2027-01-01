@@ -508,3 +508,58 @@ fn beta_classes_are_saved_as_the_window_saves_them() {
         serde_json::Value::Null
     );
 }
+
+const PILOTS: &str = "patches/core/data/pilot_ranks.json";
+
+fn pilot_classes(dir: &Path) {
+    put(
+        dir,
+        &format!("{CORE}/{PILOTS}"),
+        &json!({ "classes": { "__merge_by_id": [{ "id": "ACE", "name": "Best" }] } }),
+    );
+}
+
+#[test]
+fn pilot_classes_are_saved_as_the_window_saves_them() {
+    let args = [
+        "items",
+        "set",
+        "core",
+        "pilots:pilot_ranks",
+        "ACE.skill.react=0.5",
+        "VETERAN.melee.parry=0.55",
+        "VETERAN.melee.tempo=1,2",
+    ];
+    let (tmp, _) = alike(pilot_classes, &args, |_, locked, mods| {
+        save(locked, mods, PILOTS, |doc, _| {
+            doc.set_class_value("ACE", "skill.react", Some(json!(0.5)));
+            doc.set_class_value("VETERAN", "melee.parry", Some(json!(0.55)));
+            doc.set_class_value("VETERAN", "melee.tempo", Some(json!([1.0, 2.0])));
+        });
+    });
+    let dir = tmp.path();
+    assert_eq!(problems(dir), "[]");
+    let set = ["items", "set", "core", "pilot_ranks"];
+    out_of_range(
+        dir,
+        &[&set[..], &["ACE.skill.react=21"]].concat(),
+        "0 to 20",
+    );
+    out_of_range(
+        dir,
+        &[&set[..], &["ACE.melee.parry=1.5"]].concat(),
+        "0 to 1",
+    );
+    out_of_range(
+        dir,
+        &[&set[..], &["ACE.melee.tempo=0,2"]].concat(),
+        "0.1 to 20",
+    );
+    ok(
+        dir,
+        &[&set[..], &["ACE.skill.react=21", "--force"]].concat(),
+    );
+    let found = problems(dir);
+    let wanted = "pilot_ranks.json: ACE.skill.react is 21, outside 0 to 20";
+    assert!(found.contains(wanted), "{found}");
+}

@@ -5,6 +5,7 @@
 mod beta;
 mod fcs;
 mod machine;
+mod pilot_classes;
 mod rack;
 mod tsf;
 
@@ -292,6 +293,7 @@ fn form(item: &ItemRef) -> Option<Form> {
         Kind::Machine => form("tsf", tsf::fields),
         Kind::Fcs => form("fcs", fcs::fields),
         Kind::Beta => form("beta", beta::fields),
+        Kind::Pilots => form("pilots", pilot_classes::fields),
         _ => None,
     }
 }
