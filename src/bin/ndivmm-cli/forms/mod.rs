@@ -7,13 +7,14 @@ mod fcs;
 mod machine;
 mod pilot_classes;
 mod rack;
+mod strain;
 mod tsf;
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::rc::Rc;
 
 use ndiv_mod_manager::equipment::{
-    self, Backup, BetaRanges, Document, ItemRef, Kind, Locks, PendingFiles,
+    self, Backup, BetaRanges, Document, ItemRef, Kind, Locks, PendingFiles, StrainKit,
 };
 use ndiv_mod_manager::game;
 use ndiv_mod_manager::limits::Limits;
@@ -37,6 +38,7 @@ pub struct Ctx<'a> {
     /// Every mod's aim profiles.
     pub profiles: BTreeSet<String>,
     pub beta_ranges: BetaRanges,
+    pub strain: StrainKit,
     pub force: bool,
     pub nose: Option<Nose>,
 }
@@ -54,6 +56,7 @@ impl<'a> Ctx<'a> {
                 .and_then(|dir| Reference::load(&game::modding_kit_reference(dir)))
                 .map(|reference| equipment::beta_ranges(&reference))
                 .unwrap_or_default(),
+            strain: game_dir.map(StrainKit::load).unwrap_or_default(),
             force: false,
             nose: None,
         }
@@ -294,6 +297,7 @@ fn form(item: &ItemRef) -> Option<Form> {
         Kind::Fcs => form("fcs", fcs::fields),
         Kind::Beta => form("beta", beta::fields),
         Kind::Pilots => form("pilots", pilot_classes::fields),
+        Kind::Strain => form("strain", strain::fields),
         _ => None,
     }
 }

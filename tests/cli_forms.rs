@@ -563,3 +563,55 @@ fn pilot_classes_are_saved_as_the_window_saves_them() {
     let wanted = "pilot_ranks.json: ACE.skill.react is 21, outside 0 to 20";
     assert!(found.contains(wanted), "{found}");
 }
+
+const STRAIN: &str = "patches/core/data/servo_strain.json";
+
+fn servo_strain(dir: &Path) {
+    write(
+        &dir.join("mods/MODDING_KIT/mod_reference.json"),
+        br#"{"format":1,"files":[{"path":"data/servo_strain.json","title":"Strain","keys":[
+            {"key":"drain_per_s","default":10,"min":1,"max":100},
+            {"key":"moves.<move>.strain","min":0,"max":100}
+        ]}]}"#,
+    );
+    put(dir, &format!("{CORE}/{STRAIN}"), &json!({}));
+}
+
+#[test]
+fn servo_strain_is_saved_as_the_window_saves_it() {
+    let args = [
+        "items",
+        "set",
+        "core",
+        "strain:servo_strain",
+        "drain_per_s=20",
+        "rest_s=2.256",
+        "moves.vault.strain=40.4",
+        "moves.vault.joints=legs",
+    ];
+    let (tmp, _) = alike(servo_strain, &args, |_, locked, mods| {
+        save(locked, mods, STRAIN, |doc, _| {
+            doc.set_strain(&["drain_per_s"], json!(20), Some(&json!(10)));
+            doc.set_strain(&["rest_s"], json!(2.26), None);
+            doc.set_strain(&["moves", "vault", "strain"], json!(40), None);
+            doc.set_strain(&["moves", "vault", "joints"], json!("legs"), None);
+        });
+    });
+    let dir = tmp.path();
+    assert_eq!(problems(dir), "[]");
+    let set = ["items", "set", "core", "servo_strain"];
+    out_of_range(dir, &[&set[..], &["drain_per_s=0"]].concat(), "1 to 100");
+    out_of_range(
+        dir,
+        &[&set[..], &["moves.vault.strain=101"]].concat(),
+        "0 to 100",
+    );
+    refused(dir, &[&set[..], &["moves.vault.joints=head"]].concat());
+    ok(dir, &[&set[..], &["drain_per_s=0", "--force"]].concat());
+    let found = problems(dir);
+    let wanted = "servo_strain.json: drain_per_s is 0, outside 1 to 100";
+    assert!(found.contains(wanted), "{found}");
+    // The game's own number leaves the patch.
+    let back = ok(dir, &[&set[..], &["drain_per_s=10"]].concat());
+    assert_eq!(back["file"]["drain_per_s"], serde_json::Value::Null);
+}

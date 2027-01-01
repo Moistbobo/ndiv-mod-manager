@@ -74,6 +74,9 @@ pub enum Command {
     ///
     /// A patch of the pilot classes (pilots:pilot_ranks): CLASS.skill.NAME and CLASS.melee.NAME,
     /// such as VETERAN.melee.parry=0.5; a span is min,max.
+    ///
+    /// A patch of the servo strain (strain:servo_strain): the bar's NAME, moves.ID.strain and
+    /// moves.ID.joints (arms, legs, both, none).
     #[command(verbatim_doc_comment)]
     Set {
         id: String,
