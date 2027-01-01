@@ -97,6 +97,7 @@ pub fn shared_setting(
         m: ctx.m,
         kind: Kind::Rack,
         limits: ctx.limits.as_ref(),
+        game_dir: ctx.game_dir.as_deref(),
         research: ctx.research.clone(),
         nose: ctx.nose,
         force: ctx.force,

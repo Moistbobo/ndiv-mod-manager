@@ -13,6 +13,7 @@ mod tsf;
 
 use std::cell::OnceCell;
 use std::collections::{BTreeMap, BTreeSet};
+use std::path::{Path, PathBuf};
 use std::rc::Rc;
 
 use ndiv_mod_manager::equipment::{
@@ -34,6 +35,7 @@ use crate::{Failure, Output, items};
 /// What is known beside the item's file.
 pub struct Ctx<'a> {
     pub m: &'a StoreMod,
+    pub game_dir: Option<PathBuf>,
     mods: &'a [StoreMod],
     pub limits: Option<Limits>,
     pub game_files: BTreeMap<String, Rc<Map<String, Value>>>,
@@ -54,6 +56,7 @@ impl<'a> Ctx<'a> {
         let game_dir = session.config.game_dir.as_deref();
         Self {
             m,
+            game_dir: game_dir.map(Path::to_path_buf),
             mods,
             limits: items::limits(session),
             game_files: game_dir.map(equipment::game_files).unwrap_or_default(),
@@ -355,7 +358,7 @@ pub fn word(item: &ItemRef) -> &'static str {
 
 /// The item read as its page reads it, whether or not the window has a form for it.
 fn read_doc(ctx: &Ctx, item: &ItemRef, bytes: &[u8]) -> Result<Document, String> {
-    let mut doc = equipment::read_form(item, bytes, &ctx.game_files)?;
+    let mut doc = equipment::parse_item(item, bytes, &ctx.game_files)?;
     doc.inherit(equipment::inherited_blocks(
         ctx.m,
         item,
@@ -405,6 +408,8 @@ pub fn summary(m: &StoreMod, item: &ItemRef) -> Value {
     json!({
         "item": item.id(),
         "kind": word(item),
+        "path": item.rel,
+        "patch": item.is_patch(),
         "name": crate::cut(name, crate::MAX_NAME_CHARS),
     })
 }

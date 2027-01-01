@@ -1,5 +1,6 @@
-//! Which item files the editor has a form for, and how each is read for it. The window and
-//! `ndivmm-cli` share these rules, so that both change the same files in the same way.
+//! Which item files the editor has a form for, and what a custom TSF's page takes from
+//! its base. The window and `ndivmm-cli` share these rules, so that both change the same files in
+//! the same way.
 
 use std::collections::BTreeMap;
 use std::rc::Rc;
@@ -28,31 +29,6 @@ pub fn has_form(item: &ItemRef, doc: &Document) -> bool {
     }
 }
 
-/// The game file a patch is on, for a kind that has a patch form, when the modding kit has it.
-pub fn patched_file<'a>(
-    item: &ItemRef,
-    game_files: &'a GameFiles,
-) -> Option<&'a Rc<Map<String, Value>>> {
-    let formed = matches!(
-        item.kind,
-        Kind::Gun | Kind::Shield | Kind::Machine | Kind::Fcs | Kind::Beta
-    );
-    (item.is_patch() && formed).then(|| game_files.get(item.target()))?
-}
-
-/// Reads the item's file as its page does.
-pub fn read_form(
-    item: &ItemRef,
-    bytes: &[u8],
-    game_files: &GameFiles,
-) -> std::result::Result<Document, String> {
-    match patched_file(item, game_files) {
-        Some(game) => Document::patched(game.clone(), bytes),
-        None if item.kind == Kind::Rack => Document::parse_rack(bytes),
-        None => Document::parse(bytes),
-    }
-}
-
 /// The stat blocks a custom TSF's page takes where its file has none; `None` for any other item.
 pub fn inherited_blocks(
     m: &StoreMod,
@@ -77,6 +53,7 @@ pub fn may_have_form(item: &ItemRef) -> bool {
 
 #[cfg(test)]
 mod tests {
+    use super::super::parse_item;
     use super::*;
 
     fn item(kind: Kind, rel: &str) -> ItemRef {
@@ -91,7 +68,7 @@ mod tests {
     fn a_patch_has_a_form_only_on_the_games_file() {
         let patch = item(Kind::Machine, "patches/m/data/tsf_stats/f4.json");
         let game = GameFiles::from([("data/tsf_stats/f4.json".into(), Rc::new(Map::new()))]);
-        let read = |files| read_form(&patch, b"{}", files).unwrap();
+        let read = |files| parse_item(&patch, b"{}", files).unwrap();
         assert!(has_form(&patch, &read(&game)));
         assert!(!has_form(&patch, &read(&GameFiles::new())));
 

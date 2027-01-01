@@ -14,12 +14,16 @@ use ndiv_mod_manager::text::{self, Lang};
 use ndiv_mod_manager::{game, logger, override_cfg};
 use serde_json::{Value, json};
 
+mod backup;
 mod check;
 mod files;
+mod folders;
 mod forms;
 mod items;
 mod mods;
+mod multiplayer;
 mod pilots;
+mod script_mods;
 mod settings;
 mod sheet;
 
@@ -56,19 +60,46 @@ enum Command {
     /// List, add, switch and delete custom pilots, and edit their backgrounds and styles
     #[command(subcommand)]
     Pilots(pilots::Command),
+    /// Turn off, delete, order and switch versions of mods with code, which `status` lists
+    #[command(subcommand)]
+    ScriptMods(script_mods::Command),
     /// Translations and music in the game's user-dropbox folder
     #[command(subcommand)]
     Files(files::Command),
-    /// Look at and change the files of a mod that the Mod Editor has a form for
+    /// Sort the mod and pilot lists into folders, which change nothing about what loads
+    #[command(subcommand)]
+    Folders(folders::Command),
+    /// Look at and change the files of a mod that the Mod Editor has a form for, and its patches
+    /// of the game's
     #[command(subcommand)]
     Items(items::Command),
     /// Where ticked mods replace the same file or set the same key, and which one wins
     Conflicts,
+    /// The mods that other players must also have, and how another player's list differs
+    #[command(subcommand)]
+    Multiplayer(multiplayer::Command),
     /// Look for mistakes in a mod: its needs, and every file as far as the manager understands it
     Check { id: String },
     /// Save a contact sheet of a pilot's or an item's model
     #[command(subcommand)]
     Sheet(sheet::Command),
+    /// Write everything the manager holds for the player to one zip, as Export all data does
+    Export {
+        #[arg(long)]
+        out: PathBuf,
+        /// Write over a file already there
+        #[arg(long)]
+        force: bool,
+    },
+    /// Add what an export holds, as Import data does. Without --yes, only lists it
+    Import {
+        path: PathBuf,
+        #[arg(long)]
+        yes: bool,
+        /// Put the export's ticked mods in a new profile of this name
+        #[arg(long)]
+        new_profile: Option<String>,
+    },
     /// Link the ticked mods into the game and unlink the rest
     Sync,
     /// Sync, then start the game
@@ -88,8 +119,12 @@ impl Failure {
 
     pub fn with(message: impl std::fmt::Display, key: &str, detail: Value) -> Self {
         let mut failure = Self::new(message);
-        failure.0[key] = detail;
+        failure.add(key, detail);
         failure
+    }
+
+    pub fn add(&mut self, key: &str, detail: Value) {
+        self.0[key] = detail;
     }
 }
 
@@ -203,6 +238,14 @@ fn script_mods(session: &Session, warnings: &mut Vec<String>) -> Result<(Value, 
 fn status(session: &Session, warnings: &mut Vec<String>) -> Output {
     let game_dir = session.config.game_dir.as_deref();
     let (script_mods, script_clashes) = script_mods(session, warnings)?;
+    let linked = session.deployed()?;
+    let by_hand = session.mods_added_by_hand(&linked).into_iter().map(|m| {
+        json!({
+            "id": m.id,
+            "name": cut(&m.name, MAX_NAME_CHARS),
+            "version": cut(&m.version, MAX_NAME_CHARS),
+        })
+    });
     Ok(json!({
         "game_dir": game_dir,
         "game_version": game_dir.and_then(game::installed_version),
@@ -212,7 +255,8 @@ fn status(session: &Session, warnings: &mut Vec<String>) -> Output {
         "user_files_dir": session.config.user_dropbox_dir(&session.paths),
         "profile": session.profiles.as_ref().map(|p| p.active()),
         "ticked": session.enabled(),
-        "linked": session.deployed()?.into_iter().map(|(name, _)| name).collect::<Vec<_>>(),
+        "added_in_game": by_hand.collect::<Vec<_>>(),
+        "linked": linked.into_iter().map(|(name, _)| name).collect::<Vec<_>>(),
         "scripts": scripts(session, warnings),
         "script_mods": script_mods,
         "script_clashes": script_clashes,
@@ -269,11 +313,20 @@ fn run(cli: Cli, warnings: &mut Vec<String>) -> Output {
         Command::Mods(command) => mods::run(&mut session, command, warnings),
         Command::Profiles(command) => mods::profiles(&mut session, command, warnings),
         Command::Pilots(command) => pilots::run(&mut session, command, warnings),
+        Command::ScriptMods(command) => script_mods::run(&mut session, command, warnings),
         Command::Files(command) => files::run(&mut session, command, warnings),
+        Command::Folders(command) => folders::run(&mut session, command, warnings),
         Command::Items(command) => items::run(&mut session, command, warnings),
         Command::Conflicts => items::conflicts(&session, warnings),
+        Command::Multiplayer(command) => multiplayer::run(&session, command, warnings),
         Command::Check { id } => check::run(&session, &id, warnings),
         Command::Sheet(command) => sheet::run(&session, command, warnings),
+        Command::Export { out, force } => backup::export(&mut session, &out, force, warnings),
+        Command::Import {
+            path,
+            yes,
+            new_profile,
+        } => backup::import(&mut session, &path, yes, new_profile, warnings),
         Command::Sync => mods::sync(&mut session, warnings),
         Command::Launch => mods::launch(&mut session, warnings),
     }

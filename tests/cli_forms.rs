@@ -52,7 +52,7 @@ fn item(locked: &Locked, mods: &[StoreMod], rel: &str) -> (StoreMod, ItemRef, Ve
     let item = items.into_iter().find(|i| i.rel == rel).unwrap();
     let opened = equipment::read(&m, &item.rel).unwrap();
     let game_files = equipment::game_files(locked.config.game_dir.as_deref().unwrap());
-    let mut doc = equipment::read_form(&item, &opened, &game_files).unwrap();
+    let mut doc = equipment::parse_item(&item, &opened, &game_files).unwrap();
     doc.inherit(equipment::inherited_blocks(&m, &item, &doc, &game_files));
     assert!(equipment::has_form(&item, &doc), "the window has no form");
     (m, item, opened, doc)
@@ -184,6 +184,9 @@ fn a_rack_out_of_range_is_refused_and_checked() {
         "muzzle=0,0,51",
     ];
     ok(dir, &[&forced[..], &["--force"]].concat());
+    // The window's rack page has no sounds.
+    let error = refused(dir, &["items", "set", "core", "pod", "sound.fire=bang"]);
+    assert!(error.to_string().contains("no setting"), "{error}");
     let found = problems(dir);
     for wanted in ["missiles is 25", "muzzle is [0.0,0.0,51.0], outside"] {
         assert!(found.contains(wanted), "{wanted}: {found}");
@@ -295,6 +298,32 @@ fn a_machine_out_of_range_is_refused_and_checked() {
     ] {
         assert!(found.contains(wanted), "{wanted}: {found}");
     }
+}
+
+#[test]
+fn an_empty_value_for_one_side_leaves_the_games_parts_in_a_patched_machine() {
+    let tmp = setup(&[("core", "[]")]);
+    let dir = tmp.path();
+    kit(dir);
+    machines(dir);
+    put(
+        dir,
+        "mods/MODDING_KIT/game_files/data/tsf_stats/f4.json",
+        &json!({
+            "pauldron_mounts": [{ "side": "left", "offset": [1, 1, 1] }],
+            "aux_pylons": [{ "side": "left", "part": "torso", "reach": 1 }],
+        }),
+    );
+    let before = files(dir);
+    for key in [
+        "pauldron_mounts.left",
+        "aux_pylons.left",
+        "aux_pylons.left.reach",
+    ] {
+        let error = refused(dir, &["items", "set", "core", "f4", &format!("{key}=")]);
+        assert!(error.to_string().contains("patch"), "{key}: {error}");
+    }
+    assert_eq!(files(dir), before);
 }
 
 const TSF: &str = "tsf/mine/tsf.json";

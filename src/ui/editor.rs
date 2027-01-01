@@ -103,11 +103,6 @@ enum Gesture {
     Other,
 }
 
-/// A rack whose model is a Godot scene, which the preview can't read.
-fn has_scene_model(item: &ItemRef, doc: &Document) -> bool {
-    item.kind == Kind::Rack && !doc.text("model").to_ascii_lowercase().ends_with(".glb")
-}
-
 /// How many edits one item's undo stack keeps.
 const MAX_UNDO: usize = 50;
 
@@ -350,8 +345,7 @@ impl EditorPane {
         let Some(m) = mods.iter().find(|m| m.manifest.id == item.mod_id) else {
             return Ok(None);
         };
-        let custom = item.custom_tsf();
-        if !matches!(item.kind, Kind::Gun | Kind::Shield | Kind::Rack) && custom.is_none() {
+        if !item.may_have_model() {
             return Ok(None);
         }
         let read;
@@ -359,23 +353,11 @@ impl EditorPane {
             Some(open) => &open.doc,
             None => {
                 let bytes = equipment::read(m, &item.rel).map_err(|e| e.to_string())?;
-                read = equipment::read_form(item, &bytes, &self.game_files)?;
+                read = equipment::parse_item(item, &bytes, &self.game_files)?;
                 &read
             }
         };
-        if !has_form(item, doc) || has_scene_model(item, doc) {
-            return Ok(None);
-        }
-        let model = doc.text("model");
-        let found = match custom {
-            // The game reads it from beside the tsf.json, never from its own files.
-            Some(folder) => {
-                let path = equipment::custom_model_path(folder, model);
-                equipment::model_source(m, &path, None)
-            }
-            None => equipment::model_source(m, model, game_dir),
-        };
-        found.map_err(|e| e.to_string())
+        equipment::item_model(m, item, doc, game_dir).map_err(|e| e.to_string())
     }
 
     /// Where a custom TSF's model has its left and right nozzle joints. The model is read once
@@ -727,13 +709,13 @@ impl EditorPane {
             }
         };
         let backup = backups.state(item, &bytes);
-        let game = equipment::patched_file(item, &self.game_files).cloned();
+        let game = equipment::game_file(item, &self.game_files).cloned();
         if let Some(Ok(open)) = self.open.get_mut(item)
             && (open.dirty() || (open.bytes == bytes && open.disk.game() == game.as_ref()))
         {
             open.backup = backup;
         } else {
-            let read = equipment::read_form(item, &bytes, &self.game_files).map(|doc| Open {
+            let read = equipment::parse_item(item, &bytes, &self.game_files).map(|doc| Open {
                 disk: doc.clone(),
                 doc,
                 bytes,
@@ -1208,7 +1190,7 @@ fn form(app: &mut App, ui: &mut egui::Ui, actions: &mut Vec<Action>, item: &Item
         )
         && (item.kind != Kind::Machine || custom);
     let preview = has_model_button.then(|| {
-        if has_scene_model(item, &open.doc) {
+        if equipment::has_scene_model(item, &open.doc) {
             Preview::Scene
         } else {
             Preview::Model {

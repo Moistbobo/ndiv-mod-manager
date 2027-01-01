@@ -63,17 +63,22 @@ pub fn unallowed(mods: &[(&str, &str)]) -> Sandbox {
     Sandbox(tmp)
 }
 
-/// Whether the command succeeded, and what it printed.
-pub fn cli(dir: &Path, args: &[&str]) -> (bool, Value) {
-    let output = Command::new(env!("CARGO_BIN_EXE_ndivmm-cli"))
+/// `ndivmm-cli`, ready to run against the manager in `dir`.
+pub fn command(dir: &Path, args: &[&str]) -> Command {
+    let mut command = Command::new(env!("CARGO_BIN_EXE_ndivmm-cli"));
+    command
         .arg("--app-dir")
         .arg(dir.join("app"))
         .args(args)
         .env("NDIV_AGENT_KEY", key(dir))
         // So that no test reads the player's Godot settings.
-        .env("APPDATA", dir.join("appdata"))
-        .output()
-        .unwrap();
+        .env("APPDATA", dir.join("appdata"));
+    command
+}
+
+/// Whether the command succeeded, and what it printed.
+pub fn cli(dir: &Path, args: &[&str]) -> (bool, Value) {
+    let output = command(dir, args).output().unwrap();
     let ok = output.status.success();
     let printed = if ok || !output.stdout.is_empty() {
         output.stdout
@@ -127,23 +132,30 @@ pub fn put(dir: &Path, rel: &str, value: &Value) {
     write(&dir.join(rel), value.to_string().as_bytes());
 }
 
-/// Every file of the mods, their backups and the pilots, by its path under the app folder.
-pub fn files(dir: &Path) -> BTreeMap<String, Vec<u8>> {
-    fn walk(at: &Path, app: &Path, found: &mut BTreeMap<String, Vec<u8>>) {
-        for entry in std::fs::read_dir(at).into_iter().flatten().flatten() {
-            let path = entry.path();
-            if path.is_dir() {
-                walk(&path, app, found);
-            } else {
-                let rel = path.strip_prefix(app).unwrap().display().to_string();
-                found.insert(rel, std::fs::read(path).unwrap());
-            }
+/// Every file under `at`, by its path under `base`.
+pub fn files_under(at: &Path, base: &Path, found: &mut BTreeMap<String, Vec<u8>>) {
+    for entry in std::fs::read_dir(at).into_iter().flatten().flatten() {
+        let path = entry.path();
+        if path.is_dir() {
+            files_under(&path, base, found);
+        } else {
+            let rel = path.strip_prefix(base).unwrap().display().to_string();
+            found.insert(rel, std::fs::read(path).unwrap());
         }
     }
+}
+
+/// Every file of the mods, their backups, the pilots and the folders, by its path under the app folder.
+pub fn files(dir: &Path) -> BTreeMap<String, Vec<u8>> {
     let app = dir.join("app");
     let mut found = BTreeMap::new();
     for folder in ["store", "edit_backups", "custom_pilots"] {
-        walk(&app.join(folder), &app, &mut found);
+        files_under(&app.join(folder), &app, &mut found);
+    }
+    for file in ["folders.json", "pilot_folders.json"] {
+        if let Ok(bytes) = std::fs::read(app.join(file)) {
+            found.insert(file.into(), bytes);
+        }
     }
     found
 }

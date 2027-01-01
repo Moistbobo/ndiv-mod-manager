@@ -73,6 +73,18 @@ fn needs(present: bool, list: &str, side: Side) -> Result<(), Failure> {
     Err(Failure::new(format!("set {key}=true first")))
 }
 
+/// A patch holds a whole list, so an empty value for one side's key would take out what the game's
+/// file has there instead of the patch's change.
+fn keeps_the_games(doc: &Document, value: &Option<Val>, list: &str) -> Result<(), Failure> {
+    if value.is_some() || !doc.is_patch() {
+        return Ok(());
+    }
+    Err(Failure::new(format!(
+        "an empty value cannot take one side's change out of a patch; {list}= takes out every \
+         change to {list}"
+    )))
+}
+
 fn triple(values: &[f64]) -> [f64; 3] {
     [values[0], values[1], values[2]]
 }
@@ -83,6 +95,7 @@ fn mounts(ctx: &Ctx, doc: &Document, fields: &mut Vec<Field>) {
     for side in Side::ALL {
         let key = side_key(PAULDRON_MOUNTS, side);
         let mut on = Field::new(&key, Rule::Flag, move |_, draft, value| {
+            keeps_the_games(&draft.doc, &value, PAULDRON_MOUNTS)?;
             let on = matches!(value, Some(Val::Flag(true)));
             draft.doc.set_rack_mount_on(side, on);
             Ok(())
@@ -121,6 +134,7 @@ fn arms(ctx: &Ctx, doc: &Document, fields: &mut Vec<Field>) {
     for side in Side::ALL {
         let key = side_key(AUX_PYLONS, side);
         let mut on = Field::new(&key, Rule::Flag, move |_, draft, value| {
+            keeps_the_games(&draft.doc, &value, AUX_PYLONS)?;
             let on = matches!(value, Some(Val::Flag(true)));
             draft.doc.set_arm_on(side, on);
             Ok(())
@@ -150,6 +164,7 @@ fn arms(ctx: &Ctx, doc: &Document, fields: &mut Vec<Field>) {
             let name = format!("{key}.{}", arm_key.key());
             let field = Field::new(name, rule, move |_, draft, value| {
                 needs(draft.doc.arm(side).is_some(), AUX_PYLONS, side)?;
+                keeps_the_games(&draft.doc, &value, AUX_PYLONS)?;
                 set_arm(draft, side, arm_key, value);
                 Ok(())
             });
