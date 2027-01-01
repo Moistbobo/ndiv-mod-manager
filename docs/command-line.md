@@ -56,6 +56,8 @@ command.
 | `items list`, `show`, `set`, `restore` | A mod's guns and shields, and its patches of the game's: their values and balance scores. `items set --help` lists the keys. `list` also names, in `not_editable`, the mod's files that these commands cannot edit |
 | `items overwrite-defaults <mod> <item> --yes` | Make an edited item's present values the ones that `items restore` goes back to |
 | `items patch`, `tree`, `remove` | Add an empty patch of a game file, or a research tree, to a mod, or delete one from it |
+| `export --out backup.zip` | Write what **Export all data…** writes, and list what it left out. `--force` writes over a file already there |
+| `import backup.zip` | List what an export holds. With `--yes`, add it as **Import data…** does, and list what was skipped. `--new-profile <name>` puts its ticked mods in a new profile |
 | `conflicts` | What ticked mods both replace, and which one wins |
 | `multiplayer list` | The text that **Copy my list** copies, each mod in it with its code and files, and the tab's warnings |
 | `multiplayer compare --file theirs.txt` | Each mod in another player's list and yours, whether it matches, and what to do about it. Changes nothing |
@@ -94,5 +96,17 @@ they would delete.
 `items overwrite-defaults` also needs it, as the values from before your edits are then gone.
 `folders delete` also needs `--yes`, but leaves the mods or pilots installed.
 As in the window, pilots, user files and mod files cannot be changed while the game is running.
-Adding, accepting and turning on a mod with code is left to the window, and so is switching your own
-scripts in `override.cfg` on or off.
+Adding a mod with code from its own zip or folder, accepting it and turning it on are left to the
+window, and so is switching your own scripts in `override.cfg` on or off.
+
+A backup of everything, and back again:
+
+```powershell
+ndivmm-cli export --out backup.zip
+ndivmm-cli import backup.zip                                   # shows what it holds
+ndivmm-cli import backup.zip --yes
+ndivmm-cli import backup.zip --yes --new-profile "From backup"
+```
+
+[Back up your data](your-data.md#back-up-your-data) says what an export holds and what an import
+changes. A mod with code arrives off, and only the window can accept it.

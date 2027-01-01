@@ -2148,3 +2148,121 @@ fn multiplayer_commands_change_nothing() {
     );
     assert_eq!(all(), before);
 }
+
+/// An export of `from`, with a mod, a mod with code, a pilot and a user file.
+fn backup(from: &Path) -> String {
+    ok(from, &["status"]);
+    script_mod(from, "one", 1);
+    write(&from.join("app/custom_pilots/Aiko.glb"), b"glb");
+    write(&from.join("el.po"), b"po");
+    let po = from.join("el.po").display().to_string();
+    ok(from, &["files", "add", &po]);
+    ok(from, &["mods", "enable", "core"]);
+    let zip = from.join("backup.zip").display().to_string();
+    let made = ok(from, &["export", "--out", &zip]);
+    assert_eq!(made["export"], json!(zip));
+    assert_eq!(made["left_out"], json!([]));
+    zip
+}
+
+#[test]
+fn an_export_is_listed_without_yes_and_added_with_it() {
+    let from = setup(&[("core", "[]")]);
+    let zip = backup(from.path());
+    let to = setup(&[]);
+    let dir = to.path();
+    ok(dir, &["status"]);
+    let before = files(dir);
+
+    let preview = ok(dir, &["import", &zip]);
+    assert_eq!(preview["imported"], false);
+    for (kind, name) in [
+        ("mod", "core"),
+        ("code_mod", "one"),
+        ("pilot", "Aiko"),
+        ("user_file", "el.po"),
+        ("profile", "Default"),
+    ] {
+        let item = json!({ "kind": kind, "name": name });
+        assert!(
+            preview["holds"].as_array().unwrap().contains(&item),
+            "{preview}"
+        );
+    }
+    assert_eq!(files(dir), before);
+
+    let imported = ok(dir, &["import", &zip, "--yes"]);
+    for kind in ["mods", "code_mods", "pilots", "user_files"] {
+        assert_eq!(imported["added"][kind], 1, "{imported}");
+    }
+    assert_eq!(ok(dir, &["status"])["ticked"], json!(["core"]));
+    let code = &ok(dir, &["status"])["script_mods"][0];
+    assert_eq!(code["on"], false);
+    assert_eq!(code["unaccepted"], true);
+
+    let again = ok(dir, &["import", &zip, "--yes"]);
+    assert_eq!(again["added"]["mods"], 0);
+    for kind in ["mod", "code_mod", "pilot", "user_file", "profile"] {
+        let skipped = again["skipped"].as_array().unwrap();
+        assert!(skipped.iter().any(|s| s["kind"] == kind), "{kind}: {again}");
+    }
+}
+
+#[test]
+fn another_version_is_added_and_the_one_in_use_is_kept() {
+    let from = setup(&[]);
+    add_version(from.path(), "2.0");
+    let zip = from.path().join("backup.zip").display().to_string();
+    ok(from.path(), &["export", "--out", &zip]);
+    let to = setup(&[]);
+    add_version(to.path(), "1.0");
+    let imported = ok(
+        to.path(),
+        &["import", &zip, "--yes", "--new-profile", "Back"],
+    );
+    assert_eq!(imported["added"]["mods"], 1);
+    assert_eq!(imported["kept"][0]["version"], "1.0");
+    assert_eq!(ok(to.path(), &["profiles", "list"])["active"], "Back");
+}
+
+#[test]
+fn a_refused_import_changes_nothing() {
+    let from = setup(&[("core", "[]")]);
+    let zip = backup(from.path());
+    let to = setup(&[]);
+    let dir = to.path();
+    ok(dir, &["status"]);
+    let damaged = dir.join("damaged.zip");
+    let bytes = std::fs::read(&zip).unwrap();
+    std::fs::write(&damaged, &bytes[..bytes.len() / 2]).unwrap();
+    let damaged = damaged.display().to_string();
+    let before = files(dir);
+
+    refused(dir, &["import", &damaged, "--yes"]);
+    refused(dir, &["import", &zip, "--new-profile", "Default"]);
+    refused(dir, &["import", &zip, "--yes", "--new-profile", "Default"]);
+    let running = Running::start(dir);
+    refused(dir, &["import", &zip, "--yes"]);
+    drop(running);
+    assert_eq!(files(dir), before);
+}
+
+#[test]
+fn an_export_is_not_written_over_a_file_by_accident() {
+    let tmp = setup(&[]);
+    let dir = tmp.path();
+    let out = dir.join("backup.zip");
+    write(&out, b"mine");
+    let path = out.display().to_string();
+    let error = refused(dir, &["export", "--out", &path]);
+    assert!(error["error"].as_str().unwrap().contains("--force"));
+    assert_eq!(std::fs::read(&out).unwrap(), b"mine");
+    ok(dir, &["export", "--out", &path, "--force"]);
+    assert_ne!(std::fs::read(&out).unwrap(), b"mine");
+
+    let config = dir.join("app/config.json");
+    let saved = std::fs::read(&config).unwrap();
+    let path = config.display().to_string();
+    refused(dir, &["export", "--out", &path, "--force"]);
+    assert_eq!(std::fs::read(&config).unwrap(), saved);
+}

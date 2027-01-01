@@ -8,7 +8,7 @@ In the settings, **Export all data…** writes one zip file with your mods, pilo
 translations, music, decals, mods with code, profiles, mod and pilot folders, dates added, Mod Editor originals,
 and settings. It also records what is switched on, except for mods with code. Folder paths, the links
 the manager made, allowed scripts, the permission for `ndivmm-cli`, the log and the game's saves
-are not in it.
+are not in it. [`ndivmm-cli`](command-line.md) can export and import the same file.
 
 Only files the manager recognizes are exported. Anything else in your folders is listed when the
 export ends. Pilots added from the game's own menu live in the game folder and are not included.
