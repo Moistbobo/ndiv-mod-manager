@@ -1,7 +1,8 @@
 title: NDIV Mod Manager 사용 설명서
 desc: Never Die in Vain용 모드 관리자 NDIV Mod Manager의 사용법. Nakazawa Shiori 중위가 그림과 함께 하나씩 안내합니다.
 lede: 모드를 창에 끌어 놓고, 체크하고, {launch} 버튼을 누르세요. 나머지는 필요할 때 읽으면 됩니다.
-versions: 관리자 0.6.2와 Never Die in Vain 0.8.1 이하를 기준으로 합니다. 그림은 영어 화면이며 일부는 조금 이전 빌드입니다.
+version: 버전
+latest: 최신
 rank: Nakazawa 중위
 alt_hero: 정복 차림으로 지시봉을 든 Nakazawa Shiori 중위
 theme: 테마

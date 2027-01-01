@@ -1,6 +1,7 @@
 {
-  const palette = document.getElementById("palette"), lang = document.getElementById("lang");
-  const show = () => { paint(); palette.value = store.get("bts-theme"); lang.value = here; };
+  const palette = document.getElementById("palette"), lang = document.getElementById("lang"), version = document.getElementById("version");
+  const current = version.value;
+  const show = () => { paint(); palette.value = store.get("bts-theme"); lang.value = here; version.value = current; };
   show();
   // The back button can bring the page back as it was left.
   addEventListener("pageshow", show);
@@ -13,6 +14,9 @@
     // ?lang= makes English stick even where the choice could not be kept.
     location.href = lang.value === "en" ? address("en").replace("index.html", "index.html?lang=en") : address(lang.value);
   });
+
+  // ?lang= and not the folder, because an older version can lack a language.
+  version.addEventListener("change", () => { location.href = `${version.value}index.html?lang=${here}${location.hash}`; });
 
   const jump = document.getElementById("jump"), button = jump.querySelector("button"), links = [...jump.querySelectorAll("a")];
   const parts = links.map(a => document.getElementById(a.hash.slice(1)));

@@ -1,7 +1,8 @@
 title: NDIV Mod Manager 使用指南
 desc: Never Die in Vain 模组管理器 NDIV Mod Manager 的使用方法。由中泽栞中尉配图逐一讲解。
 lede: 把模组拖到窗口上，勾选，按 {launch}。其余内容等你需要时再看。
-versions: 适用于管理器 0.6.2 和 Never Die in Vain 0.8.1 及更早版本。图片为英文界面，部分图片来自稍早的版本。
+version: 版本
+latest: 最新
 rank: 中泽中尉
 alt_hero: 身穿礼服、手持指示棒的中泽栞中尉
 theme: 主题

@@ -25,7 +25,7 @@ table{border-collapse:collapse;width:100%;margin:12px 0}td,th{text-align:left;ve
 .p{flex:none;width:190px;height:170px;background:no-repeat bottom center/contain}
 .say:not(.right) .p{width:137px;margin-right:4px}
 .bonus{margin-top:70px;padding-top:24px;border-top:2px dashed var(--dim);display:grid;grid-template-columns:170px minmax(0,1fr);gap:20px;align-items:start}.bonus .say{margin:36px 0 0}.bonus img{width:100%;height:auto}.bonus .say>div{margin:0}
-#jump{position:fixed;right:14px;top:50%;transform:translateY(-50%);width:236px;max-height:94vh;overflow-y:auto;background:var(--bg);border:1px solid color-mix(in srgb,var(--dim) 55%,transparent);border-radius:10px;padding:8px;font:600 17px/1.25 var(--d);z-index:5}
+#jump{position:fixed;right:14px;top:50%;transform:translateY(-50%);width:236px;max-height:calc(100vh - 124px);overflow-y:auto;background:var(--bg);border:1px solid color-mix(in srgb,var(--dim) 55%,transparent);border-radius:10px;padding:8px;font:600 17px/1.25 var(--d);z-index:5}
 #jump button{display:none}#jump a{display:block;padding:7px 10px;border-radius:6px;color:var(--ink);text-decoration:none}#jump a:hover{background:color-mix(in srgb,var(--me) 14%,transparent)}#jump a[aria-current]{background:color-mix(in srgb,var(--hi) 24%,transparent)}
 :focus-visible{outline:3px solid var(--me);outline-offset:2px}
 @media (min-width:1001px){body{padding-right:264px}}
@@ -62,3 +62,4 @@ h1:is(:lang(ru),:lang(uk),:lang(el)){line-height:1.15}
 .p.point{background-image:url(img/point.webp)}.p.point-serious{background-image:url(img/point-serious.webp)}.p.point-happy{background-image:url(img/point-happy.webp)}.p.point-flustered{background-image:url(img/point-flustered.webp)}.p.show{background-image:url(img/show.webp)}.p.show-serious{background-image:url(img/show-serious.webp)}.p.show-happy{background-image:url(img/show-happy.webp)}.p.show-flustered{background-image:url(img/show-flustered.webp)}
 @media (min-width:1001px){.picks{margin-right:-264px;padding-right:272px}}
 .picks label{display:flex;align-items:center;gap:6px;white-space:nowrap}.picks select{text-overflow:ellipsis}
+@media (max-width:640px){.picks{gap:6px}.picks label{font-size:0;gap:0}}

@@ -1,7 +1,8 @@
 title: Przewodnik po NDIV Mod Manager
 desc: Jak używać NDIV Mod Manager, menedżera modów do Never Die in Vain. Por. Shiori Nakazawa pokazuje każdą część na obrazkach.
 lede: Upuść mod na okno, zaznacz go i kliknij {launch}. Cała reszta jest tu na wypadek, gdyby była potrzebna.
-versions: Dla menedżera 0.6.2 i Never Die in Vain 0.8.1 lub starszej. Obrazki pokazują okno po angielsku, a część pochodzi z nieco wcześniejszych wersji.
+version: Wersja
+latest: najnowsza
 rank: Por. Nakazawa
 alt_hero: Porucznik Shiori Nakazawa w mundurze galowym, ze wskaźnikiem w dłoni
 alt_bonus: Shiori w okularach, z uniesionym palcem

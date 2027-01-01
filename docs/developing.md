@@ -55,7 +55,8 @@ cargo test -- --ignored
 ## Illustrated user guide
 
 [The guide](https://moistbobo.github.io/ndiv-mod-manager/) is built from `docs/user-guide`. The
-`user-guide` workflow publishes it after each merge to `master` that changes it or `src/text.rs`.
+`user-guide` workflow publishes it after each merge to `master` that changes it, `src/text.rs` or
+`Cargo.toml`.
 
 ```powershell
 python docs/user-guide/build.py    # writes target\user-guide; open index.html there
@@ -66,6 +67,9 @@ python docs/user-guide/build.py    # writes target\user-guide; open index.html t
 - `lang/fr-CA.txt` starts with `@base fr` and holds only the lines that differ from French.
 - `build.py` holds the layout. It stops if a language of the manager has no file, or if a file lacks a
   line, a label or a tag that the English one has.
+- The main address shows the guide on `master`, under the version in `Cargo.toml`. When you raise that
+  version, the last release's guide moves to `/<version>/`, built from its tag, and stays in the version
+  menu. `build_all.py` does this. A later fix on `master` doesn't change an older version.
 - To add a language to the manager, add its `lang/<code>.txt` too.
 
 ## Releasing

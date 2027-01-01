@@ -1,7 +1,8 @@
 title: Guía de uso de NDIV Mod Manager
 desc: Cómo usar NDIV Mod Manager, el gestor de mods de Never Die in Vain. La Tte. Shiori Nakazawa te enseña cada parte, con imágenes.
 lede: Suelta un mod en la ventana, márcalo y pulsa {launch}. Todo lo demás está aquí para cuando lo necesites.
-versions: Para el gestor 0.6.2 y Never Die in Vain 0.8.1 o anterior. Las imágenes muestran la ventana en inglés, y algunas son de versiones algo anteriores.
+version: Versión
+latest: última
 rank: Tte. Nakazawa
 alt_hero: La Teniente Shiori Nakazawa en uniforme de gala, con un puntero en la mano
 theme: Tema

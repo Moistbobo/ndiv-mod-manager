@@ -7,6 +7,8 @@ on:
       - docs/user-guide/**
       # The guide takes the names of the buttons from here.
       - src/text.rs
+      # A new version moves the last one to a folder of its own.
+      - Cargo.toml
       - .github/workflows/user-guide.yml
   push:
     branches: [master]
@@ -26,8 +28,10 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          fetch-depth: 0 # older versions are built from their tags
 
-      - run: python3 docs/user-guide/build.py target/user-guide
+      - run: python3 docs/user-guide/build_all.py target/user-guide
 
       - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
         with:

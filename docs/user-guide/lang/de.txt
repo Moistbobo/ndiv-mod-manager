@@ -1,7 +1,8 @@
 title: Benutzerhandbuch für NDIV Mod Manager
 desc: So benutzt du NDIV Mod Manager, den Mod-Manager für Never Die in Vain. Oberleutnant Shiori Nakazawa zeigt dir jeden Teil mit Bildern.
 lede: Zieh eine Mod auf das Fenster, hake sie an, klick auf {launch}. Alles andere steht hier, falls du es brauchst.
-versions: Für Manager 0.6.2 und Never Die in Vain 0.8.1 oder älter. Die Bilder zeigen das englische Fenster, einige stammen aus etwas früheren Versionen.
+version: Version
+latest: neueste
 rank: Oberleutnant Nakazawa
 alt_hero: Oberleutnant Shiori Nakazawa in Ausgehuniform mit einem Zeigestock
 alt_bonus: Shiori mit Brille und erhobenem Zeigefinger

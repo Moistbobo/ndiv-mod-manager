@@ -1,8 +1,11 @@
-"""Builds the illustrated user guide:  python docs/user-guide/build.py [output folder]
+"""Builds the illustrated user guide:  python docs/user-guide/build.py [output folder] [version...]
 
 lang/<code>.txt holds the words, one `key: text` line each. {name} in a text is the label `name` of
 src/text.rs in that language, so the guide always names a button the way the window does. A file
 that starts with `@base fr` takes the lines it lacks from fr.txt.
+
+The versions are those of the version menu, newest first. build_all.py gives them, also to the build.py of
+each older release, so these arguments must keep their meaning.
 """
 import html, json, os, re, shutil, sys
 
@@ -25,6 +28,8 @@ def read(*path):
 
 TEXT_RS = read(REPO, "src", "text.rs")
 CODES = re.findall(r'Self::\w+ => "([\w-]+)"', TEXT_RS.split("fn code(", 1)[1].split("fn from_locale", 1)[0])
+VERSION = re.search(r'(?m)^version = "(.+?)"', read(REPO, "Cargo.toml"))[1]
+VERSIONS = sys.argv[2:] or [VERSION]
 STRING = r'"(?:[^"\\]|\\.)*"'
 LABELS = {m[1]: re.findall(STRING, m[2]) for m in re.finditer(r"(?m)^    (\w+)(?:\([^)]*\))?:\s*((?:" + STRING + r"[\s,]*)+);", TEXT_RS)}
 
@@ -149,15 +154,20 @@ def page(code):
     ]
     themes = "".join(f'<option value="{v}">{plain("theme_" + (v.replace("-", "_") or "default"))}</option>' for v in THEMES)
     langs = "".join(f'<option value="{c}" lang="{c}"{" selected" if c == code else ""}>{n}</option>' for c, n in NAMES.items())
+    # The newest version is at the top of the site, each older one in a folder below it.
+    top = root + ("" if VERSION == VERSIONS[0] else "../")
+    latest = f" ({plain('latest')})"
+    versions = "".join(f'<option value="{top}{"" if i == 0 else v + "/"}"{" selected" if v == VERSION else ""}>v{v}{latest if i == 0 else ""}</option>'
+                       for i, v in enumerate(VERSIONS))
     alternates = "".join(f'<link rel="alternate" hreflang="{c}" href="{root}{"" if c == "en" else c + "/"}">' for c in CODES)
     result = f'''<!DOCTYPE html>
 <html lang="{code}"><head><meta charset="utf-8"><title>{plain("title")}</title>
 <meta name="viewport" content="width=device-width, initial-scale=1"><meta name="description" content="{plain("desc")}">{alternates}
 <script src="{root}start.js" data-codes="{" ".join(CODES)}"></script>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;600;700&display=swap">
-<link rel="stylesheet" href="{root}guide.css"></head><body><div class="picks"><label>{t("theme")} <select id="palette">{themes}</select></label><select id="lang" aria-label="{plain("language")}">{langs}</select></div>
+<link rel="stylesheet" href="{root}guide.css"></head><body><div class="picks"><label>{t("theme")} <select id="palette">{themes}</select></label><select id="lang" aria-label="{plain("language")}">{langs}</select><select id="version" aria-label="{plain("version")}">{versions}</select></div>
 <main>
-<header><div><h1>{t("title")}</h1>{p("lede")}{p("versions", "dim")}</div><img src="{root}img/hero.webp" width="500" height="625" alt="{plain("alt_hero")}"></header>
+<header><div><h1>{t("title")}</h1>{p("lede")}</div><img src="{root}img/hero.webp" width="500" height="625" alt="{plain("alt_hero")}"></header>
 {say("point", "s_hi1", "s_hi2")}
 {"".join(f'<section><h2 id="{i}">{t(k)}</h2>{b}</section>' for i, k, b in sections)}
 <div class="bonus"><img src="{root}img/bonus.webp" width="275" height="1100" alt="{plain("alt_bonus")}" loading="lazy">

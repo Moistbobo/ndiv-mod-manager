@@ -1,7 +1,8 @@
 title: NDIV Mod Manager user guide
 desc: How to use NDIV Mod Manager, the mod manager for Never Die in Vain. 1st Lt. Shiori Nakazawa shows you each part, with pictures.
 lede: Drop a mod on the window, tick it, press {launch}. Everything else is here for when you need it.
-versions: For manager 0.6.2 and Never Die in Vain 0.8.1 or older. The pictures show the English window, and some show slightly earlier builds.
+version: Version
+latest: latest
 rank: 1st Lt. Nakazawa
 alt_hero: 1st Lieutenant Shiori Nakazawa in dress uniform, holding a pointer
 theme: Theme
