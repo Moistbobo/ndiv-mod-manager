@@ -1,0 +1,11 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Problem with the game itself
+    url: https://ndiv.itch.io/neverdieinvain
+    about: The manager is fan-made. Report bugs in Never Die in Vain to the game's developer.
+  - name: Guides
+    url: https://github.com/Moistbobo/ndiv-mod-manager#whats-in-it
+    about: How mods, pilots, user files, multiplayer and the Mod Editor work.
+  - name: Security problem
+    url: https://github.com/Moistbobo/ndiv-mod-manager/security/advisories/new
+    about: Report it in private. Please don't open a public issue.

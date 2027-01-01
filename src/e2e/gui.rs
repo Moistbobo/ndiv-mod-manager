@@ -444,12 +444,25 @@ impl Gui {
         self.click_at(at.center());
     }
 
+    /// Leaves the mouse on `text` until its tooltip shows.
+    #[track_caller]
+    pub fn point_at(&mut self, text: &str) {
+        self.pointer = self.at(text).center();
+        self.send(Event::PointerMoved(self.pointer));
+        self.settle();
+    }
+
     /// Turns the mouse wheel over `pos`, towards the end of the page.
     pub fn scroll_down(&mut self, pos: Pos2) {
+        self.scroll(pos, -2000.0);
+    }
+
+    /// Turns the mouse wheel over `pos`. Down is negative.
+    pub fn scroll(&mut self, pos: Pos2, by: f32) {
         self.frame(vec![Event::PointerMoved(pos)], Vec::new());
         self.send(Event::MouseWheel {
             unit: egui::MouseWheelUnit::Point,
-            delta: vec2(0.0, -2000.0),
+            delta: vec2(0.0, by),
             phase: egui::TouchPhase::Move,
             source: egui::MouseWheelSource::Wheel,
             modifiers: Modifiers::NONE,

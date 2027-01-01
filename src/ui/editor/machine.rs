@@ -20,7 +20,8 @@ use super::{Palette, TWO_COLUMNS_FROM, VALUE_W, card, either_or, label_cell, tri
 use crate::ui::Action;
 
 pub(in crate::ui) use arms::arm_range;
-pub(in crate::ui) use mounts::offset_range;
+pub(in crate::ui) use mounts::{offset_range, rot_range};
+pub(in crate::ui) use nozzle::nozzle_range;
 
 /// Wider than a gun's, for names such as "Right pylon mount".
 const LABEL_W: f32 = 140.0;

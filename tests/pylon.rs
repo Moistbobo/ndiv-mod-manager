@@ -102,6 +102,18 @@ fn a_setter_writes_only_its_own_key_rounded() {
 }
 
 #[test]
+fn a_number_that_did_not_change_stays_as_the_file_has_it() {
+    let block = json!({"ok": true, "offset": [0, 0.126, 1], "rot": [12.34, 0, 5]});
+    let mut doc = parse(json!({"pylon": block}));
+    let mut rot = doc.pylon_placement().rot;
+    rot[1] = 90.06;
+    doc.set_pylon_rot(rot);
+    doc.set_pylon_offset(doc.pylon_placement().offset);
+    let expected = json!({"ok": true, "offset": [0, 0.126, 1], "rot": [12.34, 90.1, 5]});
+    assert_eq!(saved(&doc)["pylon"], expected);
+}
+
+#[test]
 fn the_references_ranges_are_used() {
     let mut limits = Limits::parse(&readme(), None).unwrap();
     assert_eq!(limits.pylon_offset, None);

@@ -2,7 +2,7 @@
 
 use serde_json::Value;
 
-use super::{Document, number};
+use super::{Document, changed_numbers, number};
 use crate::pylon::Placement;
 
 impl Document {
@@ -47,17 +47,20 @@ impl Document {
     }
 
     pub fn set_pylon_offset(&mut self, offset: [f64; 3]) {
-        let value = offset.map(|v| number(v, 2)).to_vec();
-        self.set(&["pylon", "offset"], Some(Value::Array(value)));
+        self.set_pylon_numbers("offset", offset, 2);
     }
 
     pub fn set_pylon_rot(&mut self, rot: [f64; 3]) {
-        let value = rot.map(|v| number(v, 1)).to_vec();
-        self.set(&["pylon", "rot"], Some(Value::Array(value)));
+        self.set_pylon_numbers("rot", rot, 1);
     }
 
     pub fn set_pylon_scale(&mut self, scale: f64) {
         self.set(&["pylon", "scale"], Some(number(scale, 2)));
+    }
+
+    fn set_pylon_numbers(&mut self, key: &str, values: [f64; 3], decimals: u8) {
+        let value = changed_numbers(&values, self.pylon_entry(key), |v| number(v, decimals));
+        self.set(&["pylon", key], Some(value));
     }
 
     fn pylon_entry(&self, key: &str) -> Option<&Value> {

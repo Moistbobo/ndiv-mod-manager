@@ -54,7 +54,9 @@ use super::{Action, Shown, delete_pressed, keyed_row, list_keys, paint_selected,
 use crate::{App, Confirm};
 
 pub(super) use machine::arm_range;
+pub(super) use machine::nozzle_range;
 pub(super) use machine::offset_range as mount_offset_range;
+pub(super) use machine::rot_range as mount_rot_range;
 
 /// A picked model that was converted, kept so that it can be turned until it is saved.
 #[derive(Clone)]
@@ -2610,7 +2612,7 @@ fn alternate_fire(
         let mut point = set;
         let mut changed = false;
         let height = ui.spacing().interact_size.y;
-        let range = limits.and_then(|l| l.point.clone()).unwrap_or(-50.0..=50.0);
+        let range = Limits::point_range(limits);
         for (i, axis) in point.iter_mut().enumerate() {
             let drag = egui::DragValue::new(axis)
                 .range(range.clone())

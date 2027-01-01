@@ -79,16 +79,39 @@ pub fn inherited_stats(
 /// Which way a unit's plume points, in the model's frame (+X right, +Z back). `base` is the right
 /// unit's, which the left mirrors; up pitch and outward yaw are positive.
 pub fn nozzle_direction(base: Vec3, pitch: f64, yaw: f64, side: Side) -> Vec3 {
-    let out = match side {
-        Side::Left => -1.0,
-        Side::Right => 1.0,
+    let base = unit_base(base, side);
+    let tipped = Quat::from_axis_angle(tip_axis(base), (pitch as f32).to_radians()) * base;
+    Quat::from_axis_angle(yaw_axis(side), (yaw as f32).to_radians()) * tipped
+}
+
+/// What raising the pitch and the yaw turns the plume of `nozzle_direction` about, by the
+/// right-hand rule.
+pub fn nozzle_turn_axes(base: Vec3, yaw: f64, side: Side) -> [Vec3; 2] {
+    let out = yaw_axis(side);
+    let turn = Quat::from_axis_angle(out, (yaw as f32).to_radians());
+    [turn * tip_axis(unit_base(base, side)), out]
+}
+
+fn unit_base(right: Vec3, side: Side) -> Vec3 {
+    let x = match side {
+        Side::Left => -right.x,
+        Side::Right => right.x,
     };
-    let base = Vec3::new(base.x * out, base.y, base.z).normalize_or(Vec3::Z);
+    Vec3::new(x, right.y, right.z).normalize_or(Vec3::Z)
+}
+
+/// The axis that tips the plume up.
+fn tip_axis(base: Vec3) -> Vec3 {
     let flat = Vec3::new(base.x, 0.0, base.z).normalize_or(Vec3::Z);
-    // The axis that tips the plume up.
-    let across = flat.cross(Vec3::Y);
-    let tipped = Quat::from_axis_angle(across, (pitch as f32).to_radians()) * base;
-    Quat::from_rotation_y(out * (yaw as f32).to_radians()) * tipped
+    flat.cross(Vec3::Y)
+}
+
+/// The axis that turns the plume outward.
+fn yaw_axis(side: Side) -> Vec3 {
+    match side {
+        Side::Left => Vec3::NEG_Y,
+        Side::Right => Vec3::Y,
+    }
 }
 
 /// One number of a unit under "nozzle".

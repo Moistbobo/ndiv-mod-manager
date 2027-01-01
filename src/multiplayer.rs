@@ -544,6 +544,28 @@ mod tests {
     }
 
     #[test]
+    fn imported_maps_are_the_players_own_and_other_data_counts() {
+        let map: &[(&str, &str)] = &[
+            ("data/zones/map_a.json", "{}"),
+            ("data/missions/open_map_a.json", "{}"),
+            ("data/sorties/zones/map_a.json", "{}"),
+            ("patches/a/data/zones/map_b.json", "{}"),
+        ];
+        assert_eq!(print_of("a", map), Fingerprint::default());
+        let others = [
+            "data/missions/map_a.json",
+            "data/sorties/zones/a.json",
+            "data/zones/a_map_.json",
+        ];
+        let files: Vec<_> = map
+            .iter()
+            .copied()
+            .chain(others.map(|path| (path, "{}")))
+            .collect();
+        assert_eq!(print_of("a", &files).files, others);
+    }
+
+    #[test]
     fn data_patches_equipment_sounds_and_tsf_blocks_count() {
         let gun = r#"{"name":"G","sounds":{"fire":"res://assets/mods/a/shot.wav","reload":"mag"}}"#;
         let files: &[(&str, &str)] = &[

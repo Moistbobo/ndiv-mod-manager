@@ -19,6 +19,12 @@ pub(in crate::ui) fn offset_range(limits: Option<&Limits>) -> RangeInclusive<f64
         .unwrap_or(MOUNT_OFFSET_RANGE)
 }
 
+pub(in crate::ui) fn rot_range(limits: Option<&Limits>) -> RangeInclusive<f64> {
+    limits
+        .and_then(|l| l.mount_rot.clone())
+        .unwrap_or(MOUNT_ROT_RANGE)
+}
+
 /// `can_adjust` is `None` for a machine without a body model, and else whether the kit has it.
 pub(super) fn show(
     ui: &mut egui::Ui,
@@ -79,9 +85,7 @@ fn shoulder(
     }
     let rot = Boxes {
         labels: (text::pylon_rot(), text::mount_rot_help()),
-        range: limits
-            .and_then(|l| l.mount_rot.clone())
-            .unwrap_or(MOUNT_ROT_RANGE),
+        range: rot_range(limits),
         decimals: 1,
         suffix: "°",
     };

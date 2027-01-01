@@ -6,19 +6,21 @@ use std::sync::mpsc::{Receiver, TryRecvError, channel};
 use std::time::SystemTime;
 
 use eframe::egui::{
-    self, Color32, Painter, PointerButton, Pos2, Rect, Sense, Shape, Stroke, Vec2, pos2, vec2,
+    self, Color32, Painter, PointerButton, Pos2, Sense, Shape, Stroke, Vec2, pos2, vec2,
 };
 use eframe::egui_wgpu::RenderState;
 use eframe::wgpu;
 use eframe::wgpu::util::DeviceExt;
 use glam::camera::rh::{proj, view};
-use glam::{Mat4, Quat, Vec3, Vec4};
+use glam::{Mat4, Quat, Vec3};
 use ndiv_mod_manager::body::{Body, BodyFiles};
 use ndiv_mod_manager::equipment::{Part, Side};
 use ndiv_mod_manager::model::{self, Model, Source, Texture};
 use ndiv_mod_manager::pylon::{KitFiles, Mounted, Placement};
 use ndiv_mod_manager::render::{COLOR, DEPTH, FOV_Y, Pipeline, SAMPLES, VERTEX_FLOATS};
 
+use super::gizmo::{Edit, Field, Gizmo, View};
+use super::list_keys;
 use super::theme::Palette;
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -82,14 +84,6 @@ impl Default for Camera {
     }
 }
 
-/// One frame of the point tool's drag. The caller writes `point` into the draft; when `finished`
-/// is true the drag is over and one undo step can be recorded for the whole gesture.
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub struct PointEdit {
-    pub point: [f64; 3],
-    pub finished: bool,
-}
-
 /// What a mount on the F-4's body hangs from.
 #[derive(Clone, Copy)]
 pub enum MountBase {
@@ -97,74 +91,17 @@ pub enum MountBase {
     Part(Part),
 }
 
+/// An orange arrow from the handles, such as the way shots fly.
 #[derive(Clone, Copy)]
-pub struct BodyMount {
-    pub base: MountBase,
-    pub offset: [f64; 3],
-    pub rot: [f64; 3],
-    /// What the arrow along the mount's -Z is called.
-    pub arrow: &'static str,
+pub struct Arrow {
+    pub direction: Vec3,
+    pub label: &'static str,
+    /// Times the usual length.
+    pub length: f32,
 }
 
-/// Where the drag arrows go: `point`, measured from `base`.
-#[derive(Clone, Copy)]
-struct Handle {
-    point: [f64; 3],
-    base: Vec3,
-}
-
-impl Handle {
-    /// A point of the model's own frame.
-    fn own(point: [f64; 3]) -> Self {
-        Self {
-            point,
-            base: Vec3::ZERO,
-        }
-    }
-
-    fn world(self) -> [f64; 3] {
-        std::array::from_fn(|i| self.point[i] + f64::from(self.base[i]))
-    }
-}
-
-/// An arrow from the drag arrows that shows which way shots fly.
-#[derive(Clone, Copy)]
-struct Arrow {
-    direction: Vec3,
-    label: &'static str,
-}
-
-struct GizmoDrag {
-    axis: usize,
-    base: Vec3,
-    start: [f64; 3],
-    /// Plane through the axis that faces the camera when the drag starts.
-    normal: Vec3,
-    /// Where the pointer ray met that plane along the axis at the start.
-    start_s: f32,
-    /// The point at the latest drag frame, already rounded to the file's precision.
-    current: [f64; 3],
-}
-
-const AXES: [Vec3; 3] = [Vec3::X, Vec3::Y, Vec3::Z];
-
-/// Pixels the axis arrows reach from the point.
-const HANDLE_PX: f32 = 64.0;
-/// How close the pointer must be to an axis to grab it.
-const GRAB_PX: f32 = 9.0;
-const AXIS_COLORS: [Color32; 3] = [
-    Color32::from_rgb(235, 76, 76),
-    Color32::from_rgb(86, 200, 104),
-    Color32::from_rgb(84, 142, 245),
-];
-/// The arrow showing where shots fly.
 const FIRE_COLOR: Color32 = Color32::from_rgb(255, 178, 66);
 const FIRE_PX: f32 = 128.0;
-
-struct Gizmo {
-    origin: Pos2,
-    tips: [Pos2; 3],
-}
 
 /// What the view is asked to show.
 #[derive(Clone, PartialEq)]
@@ -258,8 +195,7 @@ pub struct Preview {
     target: Option<Target>,
     /// What the target holds; `None` when it must be drawn again.
     drawn: Option<Camera>,
-    /// The axis arrow the point tool is dragging, while the primary button is held.
-    gizmo_drag: Option<GizmoDrag>,
+    pub gizmo: Gizmo,
 }
 
 impl Default for Preview {
@@ -273,7 +209,7 @@ impl Default for Preview {
             pipeline: None,
             target: None,
             drawn: None,
-            gizmo_drag: None,
+            gizmo: Gizmo::default(),
         }
     }
 }
@@ -286,11 +222,6 @@ impl Preview {
     pub fn set_home(&mut self, home: Camera) {
         self.home = home;
         self.camera = home;
-    }
-
-    /// Drops an unfinished point drag, as when the tool closes.
-    pub fn cancel_point_drag(&mut self) {
-        self.gizmo_drag = None;
     }
 
     /// Starts loading `file` unless it is already the one on show.
@@ -308,7 +239,7 @@ impl Preview {
         }
         self.file = file;
         self.drawn = None;
-        self.gizmo_drag = None;
+        self.gizmo.cancel();
         let Some((content, _)) = self.file.clone() else {
             self.state = State::Empty;
             return;
@@ -358,104 +289,28 @@ impl Preview {
         self.drawn = None;
     }
 
-    /// Fills `size` with the view and handles the camera: drag to rotate, scroll to zoom,
+    /// Fills `size` with the view and handles the camera: drag to turn it, scroll to zoom,
     /// right-drag to pan, double-click to reset.
     pub fn show(&mut self, ui: &mut egui::Ui, size: Vec2, missing: &str) {
-        let _ = self.show_impl(ui, size, missing, None, None);
+        let _ = self.show_field(ui, size, missing, None);
     }
 
-    /// The same view with an optional editable point: its RGB axis arrows can be dragged to
-    /// move the point, while dragging elsewhere still turns the camera. Each frame of a drag
-    /// returns the new point; `finished` marks the release. An orange arrow from the point shows
-    /// the alternate fire's firing direction, out of the barrel along -Z.
-    pub fn show_point_tool(
-        &mut self,
-        ui: &mut egui::Ui,
-        size: Vec2,
-        missing: &str,
-        point: Option<[f64; 3]>,
-    ) -> Option<PointEdit> {
-        if point.is_none() {
-            self.gizmo_drag = None;
-        }
-        let arrow = Arrow {
-            direction: Vec3::NEG_Z,
-            label: text::alternate_fire(),
-        };
-        self.show_impl(ui, size, missing, point.map(Handle::own), Some(arrow))
-    }
-
-    /// The point tool's view of a gun on the pylon: the arrows sit at the gun's offset and the
-    /// gun is drawn where `placement` puts it.
-    pub fn show_pylon_tool(
-        &mut self,
-        ui: &mut egui::Ui,
-        size: Vec2,
-        missing: &str,
-        placement: Placement,
-    ) -> Option<PointEdit> {
+    /// Where a mount of the body on show is measured from. `None` until the body has loaded.
+    pub fn mount_base(&mut self, base: MountBase) -> Option<Vec3> {
         self.receive();
-        self.place(placement);
-        let handle = Handle::own(placement.offset);
-        self.show_impl(ui, size, missing, Some(handle), None)
+        let State::Ready(scene) = &self.state else {
+            return None;
+        };
+        let body = scene.body.as_ref()?;
+        Some(match base {
+            MountBase::Shoulder(side) => body.pivot(side),
+            MountBase::Part(part) => body.part_origin(part),
+        })
     }
 
-    /// The point tool's view of a mount on the F-4's body: the arrows sit `mount.offset` from its
-    /// base, and the points returned are offsets from it too.
-    pub fn show_mount_tool(
-        &mut self,
-        ui: &mut egui::Ui,
-        size: Vec2,
-        missing: &str,
-        mount: BodyMount,
-    ) -> Option<PointEdit> {
+    /// Moves the gun of a mounted view. The camera keeps its frame while a handle is dragged.
+    pub fn place(&mut self, placement: Placement) {
         self.receive();
-        let base = match &self.state {
-            State::Ready(scene) => scene.body.as_ref().map(|body| match mount.base {
-                MountBase::Shoulder(side) => body.pivot(side),
-                MountBase::Part(part) => body.part_origin(part),
-            }),
-            _ => None,
-        };
-        let handle = base.map(|base| Handle {
-            point: mount.offset,
-            base,
-        });
-        let turn = Placement {
-            rot: mount.rot,
-            ..Placement::default()
-        };
-        let arrow = Arrow {
-            direction: turn.matrix().transform_vector3(Vec3::NEG_Z),
-            label: mount.arrow,
-        };
-        self.show_impl(ui, size, missing, handle, Some(arrow))
-    }
-
-    /// The point tool's view of a jump unit's exhaust: the arrows sit `offset` from the nozzle
-    /// `joint`, both in the model's frame, and the orange arrow shows the flame.
-    pub fn show_nozzle_tool(
-        &mut self,
-        ui: &mut egui::Ui,
-        size: Vec2,
-        missing: &str,
-        offset: [f64; 3],
-        joint: Vec3,
-        direction: Vec3,
-    ) -> Option<PointEdit> {
-        let handle = Handle {
-            point: offset,
-            base: joint,
-        };
-        let arrow = Arrow {
-            direction,
-            label: text::nozzle_flame(),
-        };
-        self.show_impl(ui, size, missing, Some(handle), Some(arrow))
-    }
-
-    /// Moves the gun of a mounted view. The camera keeps its frame while an arrow is dragged.
-    fn place(&mut self, placement: Placement) {
         let (State::Ready(scene), Some(rs)) = (&mut self.state, &self.render_state) else {
             return;
         };
@@ -468,20 +323,24 @@ impl Preview {
         let model = mounted.model();
         rs.queue
             .write_buffer(&scene.vertices, 0, &vertex_data(model));
-        if self.gizmo_drag.is_none() {
+        if !self.gizmo.dragging() {
             (scene.center, scene.half) = frame(model);
         }
         self.drawn = None;
     }
 
-    fn show_impl(
+    /// The same view with the handles of `field`, and the arrow beside it. Dragging a handle
+    /// changes its number, while dragging elsewhere still turns the camera. Each frame of a drag
+    /// returns the number.
+    pub fn show_field(
         &mut self,
         ui: &mut egui::Ui,
         size: Vec2,
         missing: &str,
-        point: Option<Handle>,
-        arrow: Option<Arrow>,
-    ) -> Option<PointEdit> {
+        field: Option<(&Field, Option<Arrow>)>,
+    ) -> Option<Edit> {
+        let (field, arrow) = field.unzip();
+        let arrow = arrow.flatten();
         let pal = Palette::of(ui);
         self.receive();
         let (rect, resp) = ui.allocate_exact_size(size, Sense::click_and_drag());
@@ -499,7 +358,7 @@ impl Preview {
         let scene = match &self.state {
             State::Ready(scene) => scene,
             State::Empty => {
-                self.gizmo_drag = None;
+                self.gizmo.cancel();
                 message(ui, missing.into(), pal.dim);
                 return None;
             }
@@ -508,7 +367,7 @@ impl Preview {
                 return None;
             }
             State::Failed(e) => {
-                self.gizmo_drag = None;
+                self.gizmo.cancel();
                 message(ui, text::cant_show_model(e), pal.danger);
                 return None;
             }
@@ -520,40 +379,23 @@ impl Preview {
         let any_down = ui.input(|i| i.pointer.any_down());
         let aspect = rect.aspect_ratio();
 
-        // Test the arrows against the camera before this frame's camera input changes it.
-        let mut hovered_axis = None;
-        let mut grabbed = self.gizmo_drag.is_some();
-        if let Some(handle) = point {
-            let at = handle.world();
-            let (view_proj, turn) = scene.view_proj(aspect, self.camera);
-            if let Some(gizmo) = gizmo_at(view_proj, turn, rect, at)
-                && self.gizmo_drag.is_none()
-            {
-                if resp.hovered()
-                    && !any_down
-                    && let Some(pos) = pointer
-                {
-                    hovered_axis = hit_axis(pos, &gizmo);
-                }
-                if pressed
-                    && resp.hovered()
-                    && let Some(pos) = pointer
-                    && let Some(axis) = hit_axis(pos, &gizmo)
-                    && let Some((normal, start_s)) = axis_drag_start(view_proj, rect, pos, at, axis)
-                {
-                    self.gizmo_drag = Some(GizmoDrag {
-                        axis,
-                        base: handle.base,
-                        start: handle.point,
-                        normal,
-                        start_s,
-                        current: handle.point,
-                    });
-                    grabbed = true;
+        // Test the handles against the camera before this frame's camera input changes it.
+        let mut hovered = None;
+        if let Some(field) = field {
+            let keys = list_keys(ui);
+            self.gizmo.choose(ui.ctx(), field, keys);
+            let view = scene.view(rect, self.camera);
+            if let Some(pos) = pointer.filter(|_| resp.hovered() && !self.gizmo.dragging()) {
+                if pressed {
+                    self.gizmo.press(view, field, pos);
+                } else if !any_down {
+                    hovered = self.gizmo.hit(view, field, pos);
                 }
             }
+        } else {
+            self.gizmo.cancel();
         }
-        let camera_locked = grabbed || self.gizmo_drag.is_some();
+        let camera_locked = self.gizmo.dragging();
 
         let turn = resp.drag_delta() * 0.01;
         if resp.dragged_by(PointerButton::Primary) && !camera_locked {
@@ -570,34 +412,12 @@ impl Preview {
             let scroll = ui.input_mut(|i| std::mem::take(&mut i.smooth_scroll_delta).y);
             self.camera.zoom = (self.camera.zoom * (-scroll * 0.002).exp()).clamp(0.08, 3.0);
         }
-        if resp.double_clicked() && hovered_axis.is_none() {
+        if resp.double_clicked() && hovered.is_none() {
             self.camera = self.home;
         }
 
-        // Move the grabbed point along its axis. The camera does not move during the drag.
-        let mut edit = None;
-        if let Some(drag) = &mut self.gizmo_drag {
-            if let Some(pos) = ui.input(|i| i.pointer.latest_pos()) {
-                let (view_proj, _) = scene.view_proj(aspect, self.camera);
-                let start = vec3(drag.start) + drag.base;
-                if let Some((origin, dir)) = cursor_ray(view_proj, rect, pos)
-                    && let Some(hit) = plane_hit(origin, dir, start, drag.normal)
-                {
-                    let axes = AXES[drag.axis].to_array();
-                    let delta = (hit - start).dot(AXES[drag.axis]) - drag.start_s;
-                    for (i, value) in drag.current.iter_mut().enumerate() {
-                        *value = round_2(f64::from(axes[i] * delta) + drag.start[i]);
-                    }
-                }
-            }
-            edit = Some(PointEdit {
-                point: drag.current,
-                finished: !primary_down,
-            });
-        }
-        if edit.is_some_and(|e| e.finished) {
-            self.gizmo_drag = None;
-        }
+        let view = scene.view(rect, self.camera);
+        let edit = self.gizmo.follow(view, pointer, !primary_down);
 
         let Some(rs) = self.render_state.clone() else {
             return edit;
@@ -620,26 +440,22 @@ impl Preview {
         let uv = egui::Rect::from_min_max(pos2(0.0, 0.0), pos2(1.0, 1.0));
         ui.painter().image(target.id, rect, uv, Color32::WHITE);
 
-        let moved = |handle: Handle| Handle {
-            point: edit.map_or(handle.point, |e| e.point),
-            ..handle
-        };
-        if let Some(at) = point.map(|handle| moved(handle).world()) {
-            let (view_proj, turn) = scene.view_proj(aspect, self.camera);
-            // The firing arrow sits under the handles so the drag arrows stay easy to grab.
+        if let Some(field) = field {
+            let field = edit.map_or_else(|| field.clone(), |edit| field.with(edit));
+            let painter = ui.painter_at(rect);
+            // The arrow sits under the handles so that they stay easy to grab.
             if let Some(arrow) = arrow
-                && let Some((origin, tip)) = fire_direction(view_proj, rect, at, arrow.direction)
+                && let Some((origin, tip)) = arrow_line(view, field.origin(), arrow)
             {
-                draw_fire_direction(ui.painter(), origin, tip, arrow.label);
+                draw_labelled_arrow(&painter, origin, tip, arrow.label);
             }
-            if let Some(gizmo) = gizmo_at(view_proj, turn, rect, at) {
-                let active = self.gizmo_drag.as_ref().map(|d| d.axis);
-                draw_gizmo(ui.painter(), &gizmo, hovered_axis, active);
-            }
+            self.gizmo.draw(&painter, view, &field, hovered);
+            self.gizmo.draw_value(ui, view, &field);
+            self.gizmo.buttons(ui, rect, &field);
         }
-        let cursor = if self.gizmo_drag.is_some() {
+        let cursor = if self.gizmo.dragging() {
             egui::CursorIcon::Grabbing
-        } else if hovered_axis.is_some() {
+        } else if hovered.is_some() {
             egui::CursorIcon::PointingHand
         } else {
             egui::CursorIcon::Grab
@@ -834,6 +650,15 @@ impl Scene {
         (view_proj, turn)
     }
 
+    fn view(&self, rect: egui::Rect, camera: Camera) -> View {
+        let (view_proj, turn) = self.view_proj(rect.aspect_ratio(), camera);
+        View {
+            view_proj,
+            turn,
+            rect,
+        }
+    }
+
     fn draw(&self, rs: &RenderState, pipeline: &Pipeline, target: &Target, camera: Camera) {
         let aspect = target.size[0] as f32 / target.size[1] as f32;
         let (view_proj, turn) = self.view_proj(aspect, camera);
@@ -888,124 +713,20 @@ impl Scene {
     }
 }
 
-fn vec3(point: [f64; 3]) -> Vec3 {
-    Vec3::new(point[0] as f32, point[1] as f32, point[2] as f32)
-}
-
-fn round_2(value: f64) -> f64 {
-    let rounded = (value * 100.0).round() / 100.0;
-    if rounded == 0.0 { 0.0 } else { rounded }
-}
-
-/// A world point in egui's screen coordinates, if it is in front of the camera.
-fn project(view_proj: Mat4, rect: Rect, point: Vec3) -> Option<Pos2> {
-    let clip = view_proj * point.extend(1.0);
-    if clip.w <= 1e-4 {
-        return None;
-    }
-    let ndc = clip.truncate() / clip.w;
-    if !ndc.is_finite() {
-        return None;
-    }
-    Some(pos2(
-        rect.left() + (ndc.x * 0.5 + 0.5) * rect.width(),
-        rect.top() + (0.5 - ndc.y * 0.5) * rect.height(),
-    ))
-}
-
-/// The world ray through a screen position.
-fn cursor_ray(view_proj: Mat4, rect: Rect, pos: Pos2) -> Option<(Vec3, Vec3)> {
-    let inv = view_proj.inverse();
-    let x = ((pos.x - rect.left()) / rect.width()) * 2.0 - 1.0;
-    let y = 1.0 - ((pos.y - rect.top()) / rect.height()) * 2.0;
-    let near = inv * Vec4::new(x, y, 0.0, 1.0);
-    let far = inv * Vec4::new(x, y, 1.0, 1.0);
-    if near.w.abs() < 1e-6 || far.w.abs() < 1e-6 {
-        return None;
-    }
-    let near = near.truncate() / near.w;
-    let far = far.truncate() / far.w;
-    let dir = (far - near).normalize_or_zero();
-    (dir.length_squared() > 0.5).then_some((near, dir))
-}
-
-/// The plane through the start point that contains the dragged axis and faces the camera.
-fn drag_plane(ray_dir: Vec3, axis: Vec3) -> Option<Vec3> {
-    let normal = ray_dir - axis * ray_dir.dot(axis);
-    let length = normal.length();
-    (length > 0.08).then(|| normal / length)
-}
-
-fn plane_hit(origin: Vec3, dir: Vec3, point: Vec3, normal: Vec3) -> Option<Vec3> {
-    let denom = dir.dot(normal);
-    (denom.abs() > 1e-5).then(|| origin + dir * ((point - origin).dot(normal) / denom))
-}
-
-fn axis_drag_start(
-    view_proj: Mat4,
-    rect: Rect,
-    pos: Pos2,
-    start: [f64; 3],
-    axis: usize,
-) -> Option<(Vec3, f32)> {
-    let (origin, dir) = cursor_ray(view_proj, rect, pos)?;
-    let axis_dir = AXES[axis];
-    let normal = drag_plane(dir, axis_dir)?;
-    let point = vec3(start);
-    let hit = plane_hit(origin, dir, point, normal)?;
-    Some((normal, (hit - point).dot(axis_dir)))
-}
-
-fn gizmo_at(view_proj: Mat4, turn: Quat, rect: Rect, point: [f64; 3]) -> Option<Gizmo> {
-    let p = vec3(point);
-    let origin = project(view_proj, rect, p)?;
-    let side = project(view_proj, rect, p + turn * Vec3::X)?;
-    let pixels_per_metre = origin.distance(side);
-    if !pixels_per_metre.is_finite() || pixels_per_metre < 1e-4 {
-        return None;
-    }
-    let length = HANDLE_PX / pixels_per_metre;
-    let tips = AXES.map(|axis| project(view_proj, rect, p + axis * length).unwrap_or(origin));
-    Some(Gizmo { origin, tips })
-}
-
-fn distance_to_segment(point: Pos2, a: Pos2, b: Pos2) -> f32 {
-    let ab = b - a;
-    let len2 = ab.length_sq();
-    if len2 <= 1e-6 {
-        return point.distance(a);
-    }
-    let t = ((point - a).dot(ab) / len2).clamp(0.0, 1.0);
-    point.distance(a + ab * t)
-}
-
-fn hit_axis(pointer: Pos2, gizmo: &Gizmo) -> Option<usize> {
-    (0..AXES.len())
-        .map(|i| (i, distance_to_segment(pointer, gizmo.origin, gizmo.tips[i])))
-        .min_by(|a, b| a.1.total_cmp(&b.1))
-        .filter(|(_, distance)| *distance <= GRAB_PX)
-        .map(|(i, _)| i)
-}
-
-/// The firing arrow from `point` along `direction`, kept a constant length on screen and
-/// shortened near the window edge so its head stays visible.
-fn fire_direction(
-    view_proj: Mat4,
-    rect: Rect,
-    point: [f64; 3],
-    direction: Vec3,
-) -> Option<(Pos2, Pos2)> {
-    let p = vec3(point);
-    let origin = project(view_proj, rect, p)?;
-    let ahead = project(view_proj, rect, p + direction)?;
+/// `arrow` from `at`, kept a constant length on screen and shortened near the window edge so its
+/// head stays visible.
+fn arrow_line(view: View, at: Vec3, arrow: Arrow) -> Option<(Pos2, Pos2)> {
+    let origin = view.project(at)?;
+    let ahead = view.project(at + arrow.direction)?;
     let delta = ahead - origin;
     let length = delta.length();
     if !length.is_finite() || length < 1e-3 {
         return None;
     }
     let dir = delta / length;
-    let inside = rect.shrink(10.0);
-    let mut fit = FIRE_PX;
+    let inside = view.rect.shrink(10.0);
+    let longest = FIRE_PX * arrow.length;
+    let mut fit = longest;
     for (d, to_min, to_max) in [
         (dir.x, origin.x - inside.left(), inside.right() - origin.x),
         (dir.y, origin.y - inside.top(), inside.bottom() - origin.y),
@@ -1016,11 +737,11 @@ fn fire_direction(
             fit = fit.min(to_min / -d);
         }
     }
-    let fit = fit.clamp(0.0, FIRE_PX);
+    let fit = fit.clamp(0.0, longest);
     (fit >= 16.0).then(|| (origin, origin + dir * fit))
 }
 
-fn draw_fire_direction(painter: &Painter, origin: Pos2, tip: Pos2, label: &str) {
+fn draw_labelled_arrow(painter: &Painter, origin: Pos2, tip: Pos2, label: &str) {
     let delta = tip - origin;
     let length = delta.length();
     if length < 12.0 {
@@ -1066,51 +787,6 @@ fn draw_fire_direction(painter: &Painter, origin: Pos2, tip: Pos2, label: &str) 
         Color32::from_black_alpha(180),
     );
     painter.text(at, egui::Align2::CENTER_CENTER, label, font, FIRE_COLOR);
-}
-
-fn lit(color: Color32) -> Color32 {
-    Color32::from_rgb(
-        color.r().saturating_add(75),
-        color.g().saturating_add(75),
-        color.b().saturating_add(75),
-    )
-}
-
-fn draw_gizmo(painter: &Painter, gizmo: &Gizmo, hovered: Option<usize>, active: Option<usize>) {
-    let lit_axis = active.or(hovered);
-    for (i, tip) in gizmo.tips.into_iter().enumerate() {
-        let color = if lit_axis == Some(i) {
-            lit(AXIS_COLORS[i])
-        } else {
-            AXIS_COLORS[i]
-        };
-        let width = if lit_axis == Some(i) { 4.0 } else { 2.6 };
-        let delta = tip - gizmo.origin;
-        let length = delta.length();
-        if length < 0.75 {
-            continue;
-        }
-        let dir = delta / length;
-        let head = (length * 0.55).clamp(4.0, 11.0);
-        let base = tip - dir * head;
-        let perp = vec2(-dir.y, dir.x);
-        painter.line_segment([gizmo.origin, base], Stroke::new(width, color));
-        painter.add(Shape::convex_polygon(
-            vec![
-                tip,
-                base + perp * (head * 0.42),
-                base - perp * (head * 0.42),
-            ],
-            color,
-            Stroke::NONE,
-        ));
-    }
-    painter.circle_filled(gizmo.origin, 4.2, Color32::WHITE);
-    painter.circle_stroke(
-        gizmo.origin,
-        4.2,
-        Stroke::new(1.4, Color32::from_black_alpha(190)),
-    );
 }
 
 impl Target {
@@ -1161,92 +837,51 @@ impl Target {
 mod tests {
     use super::*;
 
-    fn view(rect: Rect) -> Mat4 {
-        proj::directx::perspective(FOV_Y, rect.aspect_ratio(), 0.1, 100.0)
-            * view::look_at_mat4(Vec3::new(0.0, 0.0, 10.0), Vec3::ZERO, Vec3::Y)
+    /// Looks from the gun's right side, so -Z runs left to right on screen.
+    fn from_the_side() -> View {
+        let rect = egui::Rect::from_min_size(pos2(0.0, 0.0), vec2(800.0, 600.0));
+        let look = view::look_at_mat4(Vec3::X * 10.0, Vec3::ZERO, Vec3::Y);
+        View {
+            view_proj: proj::directx::perspective(FOV_Y, rect.aspect_ratio(), 0.1, 100.0) * look,
+            turn: Quat::from_mat4(&look).inverse(),
+            rect,
+        }
     }
 
-    fn rect() -> Rect {
-        Rect::from_min_size(pos2(0.0, 0.0), vec2(800.0, 600.0))
-    }
-
-    #[test]
-    fn a_point_projects_through_the_preview_camera_and_back_to_its_ray() {
-        let (rect, view_proj) = (rect(), view(rect()));
-        let center = project(view_proj, rect, Vec3::ZERO).unwrap();
-        assert!(center.distance(pos2(400.0, 300.0)) < 0.01, "{center:?}");
-        let right = project(view_proj, rect, Vec3::X).unwrap();
-        assert!(right.x > center.x && (right.y - center.y).abs() < 0.01);
-        assert_eq!(project(view_proj, rect, Vec3::new(0.0, 0.0, 20.0)), None);
-        let (origin, dir) = cursor_ray(view_proj, rect, center).unwrap();
-        assert!(dir.z < -0.9, "{dir:?}");
-        let hit = plane_hit(origin, dir, Vec3::ZERO, Vec3::Z).unwrap();
-        assert!(hit.length() < 1e-3, "{hit:?}");
-    }
-
-    #[test]
-    fn dragging_an_axis_moves_only_that_coordinate() {
-        let (rect, view_proj) = (rect(), view(rect()));
-        let start = [0.0, 0.0, 0.0];
-        let from = project(view_proj, rect, vec3(start)).unwrap();
-        let to = project(view_proj, rect, Vec3::new(2.0, 0.0, 0.0)).unwrap();
-        let (normal, start_s) = axis_drag_start(view_proj, rect, from, start, 0).unwrap();
-        let (origin, dir) = cursor_ray(view_proj, rect, to).unwrap();
-        let hit = plane_hit(origin, dir, vec3(start), normal).unwrap();
-        let delta = (hit - vec3(start)).dot(Vec3::X);
-        let moved = delta - start_s;
-        let rounded = [
-            round_2(f64::from(moved) + start[0]),
-            round_2(start[1]),
-            round_2(start[2]),
-        ];
-        assert!((rounded[0] - 2.0).abs() < 0.02, "{rounded:?}");
-        assert_eq!(&rounded[1..], &[0.0, 0.0]);
-        // An axis pointing straight at the camera has no usable drag plane.
-        assert_eq!(drag_plane(Vec3::X, Vec3::X), None);
-    }
-
-    #[test]
-    fn the_gizmo_stays_screen_sized_and_picks_the_nearest_arrow() {
-        let (rect, view_proj) = (rect(), view(rect()));
-        let gizmo = gizmo_at(view_proj, Quat::IDENTITY, rect, [0.0, 0.0, 0.0]).unwrap();
-        assert!(gizmo.origin.distance(pos2(400.0, 300.0)) < 0.01);
-        assert!((gizmo.tips[0] - gizmo.origin).length() - HANDLE_PX < 0.1);
-        assert_eq!(hit_axis(pos2(450.0, 301.0), &gizmo), Some(0));
-        assert_eq!(hit_axis(pos2(401.0, 250.0), &gizmo), Some(1));
-        assert_eq!(hit_axis(pos2(700.0, 100.0), &gizmo), None);
+    fn arrow(direction: Vec3, length: f32) -> Arrow {
+        Arrow {
+            direction,
+            label: "",
+            length,
+        }
     }
 
     #[test]
     fn the_fire_arrow_points_out_of_the_barrel_along_minus_z() {
-        let rect = rect();
-        // Look from the gun's right side, so -Z runs left to right on screen.
-        let side = proj::directx::perspective(FOV_Y, rect.aspect_ratio(), 0.1, 100.0)
-            * view::look_at_mat4(Vec3::new(10.0, 0.0, 0.0), Vec3::ZERO, Vec3::Y);
-        let (origin, tip) = fire_direction(side, rect, [0.0, 0.0, 0.0], Vec3::NEG_Z).unwrap();
+        let side = from_the_side();
+        let line = |direction, length| arrow_line(side, Vec3::ZERO, arrow(direction, length));
+        let (origin, tip) = line(Vec3::NEG_Z, 1.0).unwrap();
         let delta = tip - origin;
         assert!((delta.length() - FIRE_PX).abs() < 0.1, "{delta:?}");
         assert!(delta.x > 0.0 && delta.y.abs() < 0.01, "{delta:?}");
-        // It runs opposite +Z (the blue gizmo arrow), i.e. out along the barrel.
-        let back = project(side, rect, Vec3::Z).unwrap() - origin;
+        // It runs opposite +Z (the blue handle), i.e. out along the barrel.
+        let back = side.project(Vec3::Z).unwrap() - origin;
         assert!(delta.normalized().dot(back.normalized()) < -0.99);
         // Looking straight down the barrel leaves no screen direction to show.
-        assert_eq!(
-            fire_direction(view(rect), rect, [0.0; 3], Vec3::NEG_Z),
-            None
-        );
+        assert_eq!(line(Vec3::X, 1.0), None);
+
+        let (origin, tip) = line(Vec3::NEG_Z, 2.0).unwrap();
+        assert!(((tip - origin).length() - 2.0 * FIRE_PX).abs() < 0.1);
     }
 
     #[test]
     fn the_fire_arrow_shortens_near_the_window_edge() {
-        let rect = rect();
-        let side = proj::directx::perspective(FOV_Y, rect.aspect_ratio(), 0.1, 100.0)
-            * view::look_at_mat4(Vec3::new(10.0, 0.0, 0.0), Vec3::ZERO, Vec3::Y);
+        let side = from_the_side();
         // At z = -3 the point projects near the right edge, with under 128 px left of it.
-        let (origin, tip) = fire_direction(side, rect, [0.0, 0.0, -3.0], Vec3::NEG_Z).unwrap();
+        let (origin, tip) = arrow_line(side, Vec3::Z * -3.0, arrow(Vec3::NEG_Z, 1.0)).unwrap();
         assert!(origin.x > 700.0 && origin.x < 780.0, "{origin:?}");
         let length = (tip - origin).length();
         assert!((16.0..FIRE_PX).contains(&length), "{length}");
-        assert!(tip.x <= rect.right() - 10.0, "{tip:?}");
+        assert!(tip.x <= side.rect.right() - 10.0, "{tip:?}");
     }
 }
