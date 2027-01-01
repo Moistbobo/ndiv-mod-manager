@@ -639,6 +639,92 @@ fn an_emptied_projectile_model_takes_its_size_with_it() {
     assert_eq!(shown["file"]["projectile"]["model_scale"], Value::Null);
 }
 
+/// A mono 16 bit WAV of half a second of silence.
+fn wav() -> Vec<u8> {
+    let data = 8000u32;
+    let mut out = b"RIFF".to_vec();
+    out.extend((36 + data).to_le_bytes());
+    out.extend(b"WAVEfmt ");
+    out.extend(16u32.to_le_bytes());
+    out.extend(1u16.to_le_bytes());
+    out.extend(1u16.to_le_bytes());
+    out.extend(8000u32.to_le_bytes());
+    out.extend(16000u32.to_le_bytes());
+    out.extend(2u16.to_le_bytes());
+    out.extend(16u16.to_le_bytes());
+    out.extend(b"data");
+    out.extend(data.to_le_bytes());
+    out.resize(out.len() + data as usize, 0);
+    out
+}
+
+#[test]
+fn a_sound_file_is_copied_as_the_window_copies_it() {
+    let picked = tempfile::tempdir().unwrap();
+    let source = picked.path().join("My Boom.WAV");
+    write(&source, &wav());
+    let arg = format!("sound.fire={}", source.display());
+    let args = ["items", "set", "core", "rifle", &arg];
+    let (tmp, _) = alike(rifle, &args, |_, locked, mods| {
+        edit(locked, mods, |doc, _, m, added| {
+            let rel = equipment::sound_path(m, added, "My Boom.WAV", &wav()).unwrap();
+            doc.set_sound("fire", &format!("res://{rel}"));
+            added.insert(rel, Rc::new(wav()));
+        });
+    });
+    let copied = "assets/mods/core/editor_sounds/my_boom.wav";
+    assert!(tmp.path().join(CORE).join(copied).is_file());
+    // A sound the mod already has can be named by its path.
+    let kept = format!("sound.reload=res://{copied}");
+    let shown = ok(tmp.path(), &["items", "set", "core", "rifle", &kept]);
+    assert_eq!(shown["file"]["sounds"]["reload"], format!("res://{copied}"));
+}
+
+#[test]
+fn a_sound_the_game_cannot_play_writes_nothing() {
+    let picked = tempfile::tempdir().unwrap();
+    let file = |name: &str, bytes: &[u8]| {
+        let path = picked.path().join(name);
+        write(&path, bytes);
+        format!("sound.fire={}", path.display())
+    };
+    let mut large = wav();
+    large.resize(4 * 1024 * 1024 + 1, 0);
+    let bad = [
+        "sound.fire=not_a_sound".to_owned(),
+        "sound.fire=res://assets/none.ogg".to_owned(),
+        file("large.wav", &large),
+        file("renamed.ogg", &wav()),
+    ];
+    let tmp = setup(&[("core", "[]")]);
+    let dir = tmp.path();
+    kit(dir);
+    rifle(dir);
+    let before = files(dir);
+    for arg in &bad {
+        refused(dir, &["items", "set", "core", "rifle", arg]);
+    }
+    assert_eq!(files(dir), before);
+    let error = refused(dir, &set(&["sound.fire=not_a_sound"]));
+    assert_eq!(error["sounds"], json!(["bang"]));
+    let shown = ok(dir, &set(&["sound.fire=not_a_sound", "--force"]));
+    assert_eq!(shown["file"]["sounds"]["fire"], "not_a_sound");
+    let shown = ok(dir, &set(&["sound.fire=bang"]));
+    assert_eq!(shown["file"]["sounds"]["fire"], "bang");
+    let shown = ok(dir, &set(&["sound.fire="]));
+    assert_eq!(shown["file"]["sounds"]["fire"], Value::Null);
+}
+
+#[test]
+fn without_the_kit_a_sound_name_is_written_with_a_warning() {
+    let tmp = setup(&[("core", "[]")]);
+    let dir = tmp.path();
+    put(dir, GUN, &json!({ "name": "Rifle" }));
+    let shown = ok(dir, &set(&["sound.fire=anything"]));
+    assert_eq!(shown["file"]["sounds"]["fire"], "anything");
+    assert!(shown["warnings"].to_string().contains("sound"), "{shown}");
+}
+
 /// A `.glb` of one triangle.
 fn triangle() -> Vec<u8> {
     let corners: [f32; 9] = [0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0, 0.0];
