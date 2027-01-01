@@ -2,8 +2,9 @@
 
 For players who use scripts or coding agents. Back to the [README](../README.md).
 
-`ndivmm-cli` does what the window does, for scripts and coding agents. It is not in the release yet;
-build it with `cargo build --release`, which puts `ndivmm-cli.exe` in `target\release`.
+`ndivmm-cli` does much of what the window does, for scripts and coding agents. See
+[what it can't do](#what-it-cant-do). It is not in the release yet; build it with
+`cargo build --release`, which puts `ndivmm-cli.exe` in `target\release`.
 
 **Turn it on first.** `ndivmm-cli` does nothing until you allow it in the window:
 
@@ -52,7 +53,7 @@ command.
 | `folders list`, `create`, `rename`, `delete`, `move` | The folders of the mod list or the pilot list: `folders move mods my_mod --to Guns`, or `--out` to take it out of its folder. Folders change nothing about what loads. A collection moves with its members. `mods list` and `pilots list` name each one's `folder` |
 | `folders sort` | Sort the mods that are in no folder, as auto categorize does in the window. Without `--yes`, it only lists what would move |
 | `pilots list`, `add`, `on`, `off`, `delete`, `background`, `style` | Custom pilots. `style` shows or sets how one flies and fights |
-| `files list`, `add`, `on`, `off`, `move`, `delete` | Translations and music, by the `id` in `files list` |
+| `files list`, `add`, `on`, `off`, `move`, `delete` | Translations, music and decals, by the `id` in `files list`. `move` is for songs |
 | `items list`, `show`, `set`, `restore` | The files of a mod that the Mod Editor has a form for: guns and shields with their patches of the game's, racks, machines and their patches, custom TSFs, aim profiles, BETA classes, pilot classes, servo strain and research trees. `items set --help` lists the keys. `list` also names, in `not_editable`, the mod's files that these commands cannot edit |
 | `items overwrite-defaults <mod> <item> --yes` | Make an edited item's present values the ones that `items restore` goes back to |
 | `items patch`, `tree`, `remove` | Add an empty patch of a game file, or a research tree, to a mod, or delete one from it |
@@ -108,8 +109,6 @@ they would delete.
 `items overwrite-defaults` also needs it, as the values from before your edits are then gone.
 `folders delete` also needs `--yes`, but leaves the mods or pilots installed.
 As in the window, pilots, user files and mod files cannot be changed while the game is running.
-Adding a mod with code from its own zip or folder, accepting it and turning it on are left to the
-window, and so is switching your own scripts in `override.cfg` on or off.
 
 A backup of everything, and back again:
 
@@ -122,3 +121,19 @@ ndivmm-cli import backup.zip --yes --new-profile "From backup"
 
 [Back up your data](your-data.md#back-up-your-data) says what an export holds and what an import
 changes. A mod with code arrives off, and only the window can accept it.
+
+## What it can't do
+
+Left to the player, in the window, on purpose:
+
+- Allow `ndivmm-cli`.
+- Change the game, mods, pilots or User Dropbox folder.
+- Switch the scripts in `override.cfg` on or off.
+- Add a mod with code from its own zip or folder, accept it or turn it on in a profile. A backup
+  that `import` adds arrives with such mods off. Switching with `profiles select` to a profile where
+  you turned one on does load it at the next `sync`.
+
+Not in `ndivmm-cli`, so also done in the window:
+
+- Delete all data.
+- Change the language, the theme or the sharing of crash reports.

@@ -63,7 +63,7 @@ enum Command {
     /// Turn off, delete, order and switch versions of mods with code, which `status` lists
     #[command(subcommand)]
     ScriptMods(script_mods::Command),
-    /// Translations and music in the game's user-dropbox folder
+    /// Translations, music and decals
     #[command(subcommand)]
     Files(files::Command),
     /// Sort the mod and pilot lists into folders, which change nothing about what loads
