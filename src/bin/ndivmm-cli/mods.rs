@@ -7,12 +7,12 @@ use ndiv_mod_manager::store::{self, Scan, StoreMod};
 use ndiv_mod_manager::{game, replacement, script_mod, text};
 use serde_json::{Value, json};
 
-use crate::{Failure, MAX_NAME_CHARS, Output, cut, prepare};
+use crate::{Failure, MAX_NAME_CHARS, Output, cut, folders, prepare};
 
 #[derive(Subcommand)]
 pub enum Mods {
     /// Every mod in the mods folder. `version` and `path` are of the version in use, and `versions`
-    /// names all of them when there are several
+    /// names all of them when there are several. `folder` is where the window lists the mod
     List,
     /// Copy a mod zip or folder into the mods folder. Another version of a mod already there is
     /// kept beside it and becomes the one in use. A folder that holds mods adds each one that is
@@ -216,6 +216,7 @@ fn list(session: &Session, warnings: &mut Vec<String>) -> Output {
     let Scan { mods, versions, .. } = scan_versions(session, warnings)?;
     let deployed = session.deployed()?;
     let unmet = session.unmet(&mods, &deployed);
+    let collections = folders::collections(&mods);
     let listed: Vec<Value> = mods
         .iter()
         .map(|m| {
@@ -237,6 +238,10 @@ fn list(session: &Session, warnings: &mut Vec<String>) -> Output {
                 "enabled": session.enabled().contains(&manifest.id),
                 "linked": deployed.iter().any(|(n, _)| *n == name),
                 "missing_needs": unmet.get(&manifest.id),
+                "folder": session
+                    .folders
+                    .as_ref()
+                    .and_then(|f| folders::shown_in(f, &collections, &manifest.id)),
             })
         })
         .collect();

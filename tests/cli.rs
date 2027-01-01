@@ -162,6 +162,97 @@ fn changes_made_at_the_same_time_are_all_kept() {
     assert_eq!(ok(dir, &["status"])["ticked"], json!(ids));
 }
 
+#[test]
+fn a_folder_command_that_cannot_be_done_changes_nothing() {
+    let tmp = setup(&[("left", "[]"), ("right", "[]")]);
+    let dir = tmp.path();
+    let pack = json!({ "id": "pack", "name": "Pack", "version": "1", "author": "a",
+        "requires": ["left", "right"] });
+    for id in ["left", "right"] {
+        let member = json!({ "id": id, "name": id, "version": "1", "author": "a" });
+        write(
+            &dir.join("app/store").join(id).join("mod.json"),
+            member.to_string().as_bytes(),
+        );
+    }
+    write(
+        &dir.join("app/store/pack/mod.json"),
+        pack.to_string().as_bytes(),
+    );
+    ok(dir, &["folders", "create", "mods", "Mine"]);
+    ok(dir, &["folders", "create", "mods", "Yours"]);
+    let file = dir.join("app/folders.json");
+    let before = std::fs::read(&file).unwrap();
+
+    for args in [
+        &["folders", "create", "mods", "MINE"][..],
+        &["folders", "create", "mods", "  "],
+        &["folders", "rename", "mods", "Mine", "yours"],
+        &["folders", "rename", "mods", "Theirs", "Ours"],
+        &["folders", "delete", "mods", "Mine"],
+        &["folders", "move", "mods", "pack", "nope", "--to", "Mine"],
+        &["folders", "move", "mods", "pack"],
+        &["folders", "move", "mods", "pack", "--to", "Mine", "--out"],
+    ] {
+        refused(dir, args);
+    }
+    let unknown = refused(dir, &["folders", "move", "mods", "pack", "--to", "Theirs"]);
+    assert_eq!(unknown["folders"], json!(["Mine", "Yours"]));
+    let member = refused(dir, &["folders", "move", "mods", "left", "--to", "Mine"]);
+    assert!(
+        member["error"].as_str().unwrap().contains("pack"),
+        "{member}"
+    );
+    assert_eq!(std::fs::read(&file).unwrap(), before);
+}
+
+#[test]
+fn folders_that_cannot_be_read_are_not_written_over() {
+    let tmp = setup(&[("core", "[]")]);
+    let dir = tmp.path();
+    let file = dir.join("app/folders.json");
+    write(&file, b"{ mine");
+    for args in [
+        &["folders", "list", "mods"][..],
+        &["folders", "create", "mods", "Mine"],
+        &["folders", "move", "mods", "core", "--out"],
+        &["folders", "sort", "--yes"],
+    ] {
+        let error = refused(dir, args);
+        assert!(
+            error["error"]
+                .as_str()
+                .unwrap()
+                .contains("could not be read"),
+            "{error}"
+        );
+    }
+    assert_eq!(std::fs::read(&file).unwrap(), b"{ mine");
+}
+
+#[test]
+fn sorting_asks_first_and_names_folders_in_the_players_language() {
+    let tmp = setup(&[("core", "[]")]);
+    let dir = tmp.path();
+    write(&dir.join(GUN), br#"{"name":"Rifle"}"#);
+    ok(dir, &["status"]);
+    let config = dir.join("app/config.json");
+    let mut saved: Value = serde_json::from_slice(&std::fs::read(&config).unwrap()).unwrap();
+    saved["language"] = json!("de");
+    write(&config, saved.to_string().as_bytes());
+
+    let asked = refused(dir, &["folders", "sort"]);
+    assert!(asked["error"].as_str().unwrap().contains("pass --yes"));
+    assert_eq!(asked["would_move"], json!({ "core": "Waffen" }));
+    assert!(!dir.join("app/folders.json").exists());
+    let sorted = ok(dir, &["folders", "sort", "--yes"]);
+    assert_eq!(sorted["moved"], json!({ "core": "Waffen" }));
+    assert_eq!(ok(dir, &["mods", "list"])["mods"][0]["folder"], "Waffen");
+    // Everything else stays in English.
+    let taken = refused(dir, &["folders", "create", "mods", "waffen"]);
+    assert_eq!(taken["error"], "There is already a folder with that name.");
+}
+
 /// The smallest `.glb` there is: a header and a JSON chunk.
 fn glb() -> Vec<u8> {
     let json = br#"{"asset":{"version":"2.0"}} "#;
