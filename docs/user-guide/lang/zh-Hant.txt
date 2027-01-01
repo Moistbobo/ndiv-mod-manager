@@ -235,3 +235,8 @@ alt_bonus: 戴著眼鏡、豎起一根手指的栞
 x1: 那個，其實！你的模組並不在遊戲的 <code>mods</code> 資料夾裡。管理器只在那裡放了連結或副本。
 x2: 所以就算全部取消勾選，每個模組也都好好地待在自己的資料夾裡。我覺得這……非常令人興奮。
 x3: 這副眼鏡不是我的。少校說我戴著像個專家。我決定留下它了。
+g_mods: 遊戲中：<b>MODS</b>。已勾選的模組顯示 [X]。勾選後，按 <b>APPLY: RESTART NOW</b> 會替你重新啟動遊戲。
+g_pilots: 遊戲中：<b>MODS &gt; CUSTOM PILOTS</b>。兩名劇情駕駛員已被取代。
+g_language: 遊戲中：<b>SETTINGS &gt; GAMEPLAY</b>。<b>LANGUAGE</b> 在第一列。
+g_music: 遊戲中：<b>MY MUSIC</b> 和歌曲名稱。
+g_decals: 遊戲中：機庫的 <b>DECALS</b> 分頁。你自己的圖片在 <b>YOUR IMAGES</b> 下面。

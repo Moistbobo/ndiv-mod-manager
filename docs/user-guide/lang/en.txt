@@ -235,3 +235,8 @@ alt_bonus: Shiori in glasses, one finger raised
 x1: Um, actually! Your mods are not in the game’s <code>mods</code> folder. The manager only puts links or copies there.
 x2: So you can untick everything, and every mod is still safe in its own folder. I find that... very exciting.
 x3: These are not my glasses. The Major said I looked like an expert. I have decided to keep them.
+g_mods: In the game: <b>MODS</b>. A ticked mod shows [X]. After you tick one, <b>APPLY: RESTART NOW</b> restarts the game for you.
+g_pilots: In the game: <b>MODS &gt; CUSTOM PILOTS</b>. Two story pilots have been replaced.
+g_language: In the game: <b>SETTINGS &gt; GAMEPLAY</b>. <b>LANGUAGE</b> is the first row.
+g_music: In the game: <b>MY MUSIC</b> and the name of the song.
+g_decals: In the game: the hangar’s <b>DECALS</b> tab. Your own pictures are under <b>YOUR IMAGES</b>.

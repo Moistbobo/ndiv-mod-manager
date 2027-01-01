@@ -235,3 +235,8 @@ alt_bonus: Shiori de óculos, com um dedo levantado
 x1: Hum, na verdade! Os mods de vocês não estão na pasta <code>mods</code> do jogo. O gerenciador só coloca vínculos ou cópias lá.
 x2: Então dá para desmarcar tudo, e cada mod continua seguro na própria pasta. Eu acho isso... muito empolgante.
 x3: Estes óculos não são meus. O Major disse que eu parecia uma especialista. Decidi ficar com eles.
+g_mods: No jogo: <b>MODS</b>. Um mod marcado mostra [X]. Depois de marcar um, <b>APPLY: RESTART NOW</b> reinicia o jogo para você.
+g_pilots: No jogo: <b>MODS &gt; CUSTOM PILOTS</b>. Dois pilotos da história já foram substituídos.
+g_language: No jogo: <b>SETTINGS &gt; GAMEPLAY</b>. <b>LANGUAGE</b> é a primeira linha.
+g_music: No jogo: <b>MY MUSIC</b> e o nome da música.
+g_decals: No jogo: a aba <b>DECALS</b> do hangar. Suas imagens ficam em <b>YOUR IMAGES</b>.

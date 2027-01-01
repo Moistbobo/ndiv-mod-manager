@@ -35,3 +35,8 @@ p_log: Toujours bloqué? <code>ndiv_mod_manager.log</code>, à côté de l’exe
 s_end1: Voilà qui conclut le breffage. Vous avez bien travaillé. La plupart des gens arrêtent de lire aux images.
 x1: Euh, en fait! Vos mods ne sont pas dans le dossier <code>mods</code> du jeu. Le gestionnaire n’y met que des liens ou des copies.
 x3: Ce ne sont pas mes lunettes. Le Major a dit que j’avais l’air d’une experte. J’ai décidé de les garder.
+g_mods: Dans le jeu: <b>MODS</b>. Un mod coché affiche [X]. Après en avoir coché un, <b>APPLY: RESTART NOW</b> redémarre le jeu pour vous.
+g_pilots: Dans le jeu: <b>MODS &gt; CUSTOM PILOTS</b>. Deux pilotes de l’histoire ont été remplacés.
+g_language: Dans le jeu: <b>SETTINGS &gt; GAMEPLAY</b>. <b>LANGUAGE</b> est la première ligne.
+g_music: Dans le jeu: <b>MY MUSIC</b> et le titre de la chanson.
+g_decals: Dans le jeu: l’onglet <b>DECALS</b> du hangar. Vos propres images sont sous <b>YOUR IMAGES</b>.

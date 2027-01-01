@@ -108,6 +108,7 @@ def page(code):
     tour = [(61.9, 2.6), (72.3, 2.6), (91.7, 2.6), (45.5, 8.1), (21, 15.6), (15, 38.7), (8, 61.3), (81, 7.3), (82.5, 17.1), (75.5, 36.5), (27, 97.4)]
     sections = [
         ("quick", "h_quick", steps("q1", "q2", "q3", "q4", "q5", "q6") + shot("no-game", (900, 190), "c_nogame") + p("p_first", "tip")
+         + shot("game-mods", (1420, 655), "g_mods")
          + say("point-serious", "s_first1", "s_first2")
          + h("h_warn") + p("p_warn") + "<pre><code>(Get-FileHash ndiv_mod_manager.exe).Hash</code></pre>"
          + h("h_crash") + p("p_crash") + shot("crash-reports", (525, 270), "c_crash", "small")),
@@ -126,12 +127,13 @@ def page(code):
          + table(("th_badge", "th_means", "th_do"), *((ui(b), t(f"b{n}a"), t(f"b{n}b")) for n, b in enumerate(
              ("badge_changed", "badge_clash", "badge_built_in", "badge_replaces", "badge_off"), 1)))
          + say("point-flustered", "s_chg")),
-        ("pilots", "h_pil", steps("i1", "i2", "i3") + shot("pilots", (1280, 298), "c_pil") + p("p_pil")
+        ("pilots", "h_pil", steps("i1", "i2", "i3") + shot("pilots", (1280, 298), "c_pil") + shot("game-pilots", (1420, 655), "g_pilots") + p("p_pil")
          + table(("th_part", "th_is"), *((ui(b), t(f"pt{n}")) for n, b in enumerate(("model_row", "background", "fighting_style", "save"), 1)))
          + say("show-happy", "s_pil1", "s_pil2") + p("p_sheet") + p("p_newmodel")),
         ("files", "h_files", p("p_files1") + shot("user-files", (1280, 290), "c_files")
          + table(("th_drop", "th_becomes", "th_then"), ("<code>.po</code>", t("f1"), "SETTINGS &gt; GAMEPLAY &gt; LANGUAGE"),
                  ("<code>.mp3</code> <code>.ogg</code> <code>.wav</code>", t("f2"), t("f2g")), ("<code>.png</code> <code>.jpg</code>", t("f3"), t("f3g")))
+         + shot("game-language", (470, 130), "g_language", "small") + shot("game-music", (940, 370), "g_music") + shot("game-decals", (1600, 900), "g_decals")
          + p("p_files2") + say("point-happy", "s_file1", "s_file2")),
         ("multi", "h_multi", p("p_multi1") + shot("multiplayer", (1400, 465), "c_multi") + steps("m1", "m2", "m3") + p("p_multi2")
          + say("show-serious", "s_multi1", "s_multi2")),

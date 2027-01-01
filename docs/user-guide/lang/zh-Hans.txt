@@ -235,3 +235,8 @@ alt_bonus: 戴着眼镜、竖起一根手指的栞
 x1: 那个，其实！你的模组并不在游戏的 <code>mods</code> 文件夹里。管理器只在那里放了链接或副本。
 x2: 所以就算全部取消勾选，每个模组也都好好地待在自己的文件夹里。我觉得这……非常令人兴奋。
 x3: 这副眼镜不是我的。少校说我戴着像个专家。我决定留下它了。
+g_mods: 游戏中：<b>MODS</b>。已勾选的模组显示 [X]。勾选后，按 <b>APPLY: RESTART NOW</b> 会替你重启游戏。
+g_pilots: 游戏中：<b>MODS &gt; CUSTOM PILOTS</b>。两名剧情驾驶员已被替换。
+g_language: 游戏中：<b>SETTINGS &gt; GAMEPLAY</b>。<b>LANGUAGE</b> 在第一行。
+g_music: 游戏中：<b>MY MUSIC</b> 和歌曲名称。
+g_decals: 游戏中：机库的 <b>DECALS</b> 标签页。你自己的图片在 <b>YOUR IMAGES</b> 下面。

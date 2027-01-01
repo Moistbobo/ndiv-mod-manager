@@ -235,3 +235,8 @@ s_end2: Anhaken, starten und... bitte kommen Sie zurück.
 x1: Ähm, eigentlich! Ihre Mods liegen gar nicht im Ordner <code>mods</code> des Spiels. Der Manager legt dort nur Verknüpfungen oder Kopien an.
 x2: Sie können also jeden Haken entfernen, und jede Mod ist noch sicher in ihrem eigenen Ordner. Das finde ich... sehr aufregend.
 x3: Das ist nicht meine Brille. Der Major meinte, ich sehe damit wie eine Expertin aus. Ich habe beschlossen, sie zu behalten.
+g_mods: Im Spiel: <b>MODS</b>. Eine angehakte Mod zeigt [X]. Danach startet <b>APPLY: RESTART NOW</b> das Spiel für dich neu.
+g_pilots: Im Spiel: <b>MODS &gt; CUSTOM PILOTS</b>. Zwei Piloten der Geschichte sind schon ersetzt.
+g_language: Im Spiel: <b>SETTINGS &gt; GAMEPLAY</b>. <b>LANGUAGE</b> ist die erste Zeile.
+g_music: Im Spiel: <b>MY MUSIC</b> und der Name des Lieds.
+g_decals: Im Spiel: der Tab <b>DECALS</b> im Hangar. Deine eigenen Bilder stehen unter <b>YOUR IMAGES</b>.

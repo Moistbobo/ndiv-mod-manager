@@ -235,3 +235,8 @@ alt_bonus: 안경을 쓰고 손가락 하나를 세운 Shiori
 x1: 저기, 사실은요! 모드가 게임의 <code>mods</code> 폴더에 들어 있는 게 아니에요. 관리자는 거기에 링크나 복사본만 놓아요.
 x2: 그래서 체크를 전부 풀어도 모드는 모두 자기 폴더에 무사히 있어요. 저는 이게... 정말 신나요.
 x3: 이 안경은 제 것이 아니에요. 소령님이 전문가 같다고 하셨거든요. 그래서 계속 쓰기로 했어요.
+g_mods: 게임 화면: <b>MODS</b>. 체크한 모드에는 [X]가 표시됩니다. 체크한 뒤 <b>APPLY: RESTART NOW</b>를 누르면 게임이 다시 시작됩니다.
+g_pilots: 게임 화면: <b>MODS &gt; CUSTOM PILOTS</b>. 스토리 파일럿 두 명을 바꾼 상태입니다.
+g_language: 게임 화면: <b>SETTINGS &gt; GAMEPLAY</b>. <b>LANGUAGE</b>가 첫 줄에 있습니다.
+g_music: 게임 화면: <b>MY MUSIC</b>과 노래 이름.
+g_decals: 게임 화면: 격납고의 <b>DECALS</b> 탭. 직접 넣은 그림은 <b>YOUR IMAGES</b> 아래에 있습니다.

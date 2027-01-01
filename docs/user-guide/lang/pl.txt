@@ -235,3 +235,8 @@ s_end2: Zaznaczcie, uruchomcie i... proszę, wróćcie.
 x1: Yhm, właściwie to! Wasze mody nie leżą w folderze <code>mods</code> gry. Menedżer wkłada tam tylko dowiązania lub kopie.
 x2: Można więc odznaczyć wszystko, a każdy mod będzie bezpieczny w swoim folderze. Uważam, że to... bardzo ekscytujące.
 x3: To nie są moje okulary. Major powiedział, że wyglądam w nich jak ekspertka. Postanowiłam je zatrzymać.
+g_mods: W grze: <b>MODS</b>. Zaznaczony mod ma [X]. Po zaznaczeniu <b>APPLY: RESTART NOW</b> uruchomi grę ponownie za ciebie.
+g_pilots: W grze: <b>MODS &gt; CUSTOM PILOTS</b>. Dwoje pilotów z fabuły zostało zastąpionych.
+g_language: W grze: <b>SETTINGS &gt; GAMEPLAY</b>. <b>LANGUAGE</b> to pierwszy wiersz.
+g_music: W grze: <b>MY MUSIC</b> i tytuł utworu.
+g_decals: W grze: karta <b>DECALS</b> w hangarze. Twoje obrazy są pod <b>YOUR IMAGES</b>.
