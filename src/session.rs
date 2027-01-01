@@ -6,6 +6,7 @@ use std::collections::{BTreeMap, BTreeSet, HashSet};
 use std::fs::{File, OpenOptions, TryLockError};
 use std::ops::{Deref, DerefMut};
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::{Duration, Instant};
 
@@ -20,7 +21,7 @@ use crate::equipment::{Backups, ItemRef, PendingFiles};
 use crate::error::{Error, Result};
 use crate::folders::Folders;
 use crate::game::{self, MusicPlace};
-use crate::link::{self, LinkKind};
+use crate::link::{self, LinkKind, Progress};
 use crate::manifest::ManifestEdit;
 use crate::manifest::ModManifest;
 use crate::override_cfg;
@@ -1165,15 +1166,18 @@ impl Locked<'_> {
     }
 
     /// `sync` of what the mods folder holds, to run where it holds up no window.
-    pub fn sync_scanned(&self) -> Result<impl FnOnce() -> Result<SyncReport> + Send + use<>> {
-        let dep = self.deployment().ok_or(Error::GameNotFound)?;
+    pub fn sync_scanned(
+        &self,
+    ) -> Result<impl FnOnce(Arc<Progress>) -> Result<SyncReport> + Send + use<>> {
+        let mut dep = self.deployment().ok_or(Error::GameNotFound)?;
         if self.profiles.is_none() {
             return Err(Error::ProfilesUnread);
         }
         let store = Store::new(self.store.root());
         let versions = self.config.mod_versions.clone();
         let enabled = self.enabled().clone();
-        Ok(move || {
+        Ok(move |progress| {
+            dep.progress = progress;
             let mut scan = store.scan()?;
             scan.choose(&versions);
             dep.sync_enabled(&scan.mods, &enabled)

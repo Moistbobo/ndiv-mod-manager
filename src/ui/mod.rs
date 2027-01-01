@@ -641,9 +641,14 @@ fn busy_dialog(busy: &crate::busy::Busy, root: &egui::Ui) {
                     crate::busy::Kind::Pilots { on: false, total } => {
                         text::turning_pilots_off(busy.progress(), total)
                     }
-                    crate::busy::Kind::Launch => text::linking_mods().to_owned(),
+                    crate::busy::Kind::Launch | crate::busy::Kind::Sync => {
+                        text::linking_mods().to_owned()
+                    }
                 });
             });
+            if let Some(done) = busy.fraction() {
+                ui.add(egui::ProgressBar::new(done).show_percentage());
+            }
         });
 }
 

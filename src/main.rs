@@ -2193,7 +2193,7 @@ impl App {
             on,
             total: names.len(),
         };
-        self.start_busy(busy::Busy::start(kind, lock, move |done| {
+        self.start_busy(busy::Busy::start(kind, lock, move |done, _| {
             busy::Done::Pilots {
                 on,
                 outcome: work(done),
@@ -2235,6 +2235,12 @@ impl App {
             busy::Done::Pilots { on, outcome } => {
                 drop(self.session.take_back(lock));
                 self.show_pilots_switched(on, outcome);
+            }
+            busy::Done::Sync(synced) => {
+                let session = self.session.take_back(lock);
+                let synced = synced.and_then(|report| Ok((report, session.sync_scripts()?)));
+                drop(session);
+                self.show_synced(synced);
             }
             busy::Done::Launch(synced) => {
                 let session = self.session.take_back(lock);
@@ -2728,6 +2734,15 @@ impl App {
         if let Err(e) = self.session.refuse_launch_while_running() {
             return self.fail(e);
         }
+        self.link_away(busy::Kind::Launch, busy::Done::Launch);
+    }
+
+    /// Links the ticked mods on a thread of their own, with the window showing how far it is.
+    fn link_away(
+        &mut self,
+        kind: busy::Kind,
+        done: fn(ndiv_mod_manager::Result<SyncReport>) -> busy::Done,
+    ) {
         // Read under the lock, so that a version another process has just chosen is linked.
         let started = self.session.lock().and_then(|s| {
             let work = s.sync_scanned()?;
@@ -2737,8 +2752,8 @@ impl App {
             Ok(started) => started,
             Err(e) => return self.fail(e),
         };
-        self.start_busy(busy::Busy::start(busy::Kind::Launch, lock, move |_| {
-            busy::Done::Launch(work())
+        self.start_busy(busy::Busy::start(kind, lock, move |_, copied| {
+            done(work(copied))
         }));
     }
 
@@ -2861,7 +2876,12 @@ impl App {
             }
             return;
         }
-        self.sync_now();
+        // Copies take long enough to show.
+        if self.compatibility_mode {
+            self.link_away(busy::Kind::Sync, busy::Done::Sync);
+        } else {
+            self.sync_now();
+        }
     }
 
     fn act(&mut self, action: Action, ctx: &egui::Context) {

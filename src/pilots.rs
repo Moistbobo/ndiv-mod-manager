@@ -344,6 +344,9 @@ impl Pilots {
         };
         for path in entries(&self.in_game)? {
             let name = file_name(&path);
+            if store::is_staging(&path) {
+                continue;
+            }
             if link::is_reparse_or_symlink(&path) {
                 if is_junction(&path)
                     && let Some(entry) = journal.entries.get(&name)
