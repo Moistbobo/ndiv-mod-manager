@@ -119,7 +119,7 @@ fn kind(kind: Kind) -> &'static str {
 }
 
 /// The mod's guns and shields, whole or patched, and then its other items.
-fn guns_and_shields(m: &StoreMod) -> Result<(Vec<ItemRef>, Vec<ItemRef>), Failure> {
+fn split_items(m: &StoreMod) -> Result<(Vec<ItemRef>, Vec<ItemRef>), Failure> {
     let items = equipment::items(m)?;
     Ok(items
         .into_iter()
@@ -136,7 +136,7 @@ pub fn the_mod(
 }
 
 pub fn the_item(m: &StoreMod, name: &str) -> Result<ItemRef, Failure> {
-    one_of(&guns_and_shields(m)?.0, name)
+    one_of(&split_items(m)?.0, name)
 }
 
 /// The one of `items` that `name` stands for: its file name, its kind and file name, or its path.
@@ -473,7 +473,7 @@ pub fn run(session: &mut Session, command: Command, warnings: &mut Vec<String>) 
             let m = the_mod(session, &id, warnings)?;
             let limits = limits(session);
             let games = game_files(session);
-            let (items, others) = guns_and_shields(&m)?;
+            let (items, others) = split_items(&m)?;
             let items: Vec<Value> = items
                 .iter()
                 .map(|item| {
