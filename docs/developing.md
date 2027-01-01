@@ -32,7 +32,7 @@ folder that `NDIV_E2E_NON_NTFS` names. CI makes that drive itself. To make one h
 elevated PowerShell:
 
 ```powershell
-.\tools\exfat-drive.ps1          # X:, 4 GB at most
+.\tools\exfat-drive.ps1          # X:, 10 GB at most
 $env:NDIV_E2E_NON_NTFS = "X:\tmp"
 .\check.ps1
 .\tools\exfat-drive.ps1 -Remove

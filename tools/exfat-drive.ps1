@@ -3,6 +3,8 @@
 param(
     [string]$File = (Join-Path $env:TEMP "ndiv-exfat.vhd"),
     [string]$Letter = "X",
+    # The disk file grows only as it is filled.
+    [int]$SizeGB = 10,
     [switch]$Remove
 )
 
@@ -26,7 +28,7 @@ if ($Remove) {
 
 if (Test-Path "${Letter}:\") { throw "${Letter}: is in use. Pass another -Letter." }
 Invoke-DiskPart @(
-    "create vdisk file=`"$File`" maximum=4096 type=expandable",
+    "create vdisk file=`"$File`" maximum=$($SizeGB * 1024) type=expandable",
     "attach vdisk",
     "create partition primary",
     "format fs=exfat label=NDIVTEST quick",
