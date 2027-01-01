@@ -6,7 +6,7 @@ use eframe::egui::{self, RichText};
 use ndiv_mod_manager::equipment::{Document, Kind};
 use ndiv_mod_manager::game;
 use ndiv_mod_manager::limits::Limits;
-use ndiv_mod_manager::projectile::{Control, HANGAR_FIELDS, HANGAR_TABS};
+use ndiv_mod_manager::projectile::{Control, HANGAR_FIELDS, HANGAR_TABS, default_picker};
 use ndiv_mod_manager::text;
 
 use super::projectile::{flag_row, number_row};
@@ -27,16 +27,6 @@ const TABS: [Tab; 5] = [
     (HANGAR_TABS[3], text::tab_shield),
     (HANGAR_TABS[4], text::tab_other),
 ];
-
-/// The tab the game picks for a file that names none.
-fn default_picker(kind: Kind, two_hand: bool) -> &'static str {
-    match kind {
-        Kind::Gun if two_hand => "two_handed",
-        Kind::Gun => "one_handed",
-        Kind::Shield => "shield",
-        _ => "other",
-    }
-}
 
 fn tab_label(word: &str) -> &str {
     TABS.iter()

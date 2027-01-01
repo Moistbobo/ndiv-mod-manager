@@ -145,6 +145,11 @@ impl ItemRef {
         custom_tsf(&self.rel)
     }
 
+    /// Whether it is of a kind that names a model of its own.
+    pub fn may_have_model(&self) -> bool {
+        matches!(self.kind, Kind::Gun | Kind::Shield | Kind::Rack) || self.custom_tsf().is_some()
+    }
+
     /// The item's id in the game: its file name, or a custom TSF's folder.
     pub fn id(&self) -> &str {
         if let Some(folder) = self.custom_tsf() {
@@ -873,6 +878,31 @@ pub fn game_files(game_dir: &Path) -> BTreeMap<String, Rc<Map<String, Value>>> {
     found
 }
 
+/// The game file a patch is on, for a kind that has a patch form, when `game_files` has it.
+pub fn game_file<'a>(
+    item: &ItemRef,
+    game_files: &'a BTreeMap<String, Rc<Map<String, Value>>>,
+) -> Option<&'a Rc<Map<String, Value>>> {
+    let formed = matches!(
+        item.kind,
+        Kind::Gun | Kind::Shield | Kind::Machine | Kind::Fcs | Kind::Beta
+    );
+    (item.is_patch() && formed).then(|| game_files.get(item.target()))?
+}
+
+/// The item's file, on the game's file when it is a patch of one of `game_files`.
+pub fn parse_item(
+    item: &ItemRef,
+    bytes: &[u8],
+    game_files: &BTreeMap<String, Rc<Map<String, Value>>>,
+) -> std::result::Result<Document, String> {
+    match game_file(item, game_files) {
+        Some(game) => Document::patched(game.clone(), bytes),
+        None if item.kind == Kind::Rack => Document::parse_rack(bytes),
+        None => Document::parse(bytes),
+    }
+}
+
 /// The game files a new patch can be of, given the kit's copies in `game_files`. The pilot
 /// classes and the servo strain need no copy.
 pub fn patch_targets(game_files: &BTreeMap<String, Rc<Map<String, Value>>>) -> BTreeSet<String> {
@@ -952,6 +982,14 @@ pub fn read_media(m: &StoreMod, rel: &str) -> Result<Vec<u8>> {
         path: path.to_path_buf(),
         max_bytes,
     })
+}
+
+/// The mod's files that replace one of `media`, the paths the game lets a mod replace.
+pub fn replaced_files(m: &StoreMod, media: &BTreeSet<String>) -> Result<Vec<String>> {
+    let mut found = m.list_files()?;
+    found.retain(|file| media.contains(file));
+    found.sort();
+    Ok(found)
 }
 
 /// Puts a plain file into the mod at the game path `rel` it replaces. The first file it
@@ -1134,6 +1172,30 @@ pub fn model_source(m: &StoreMod, model: &str, game_dir: Option<&Path>) -> Resul
         let games = game::modding_kit_files(game_dir?).join(rel);
         games.is_file().then_some(Source::File(games))
     }))
+}
+
+/// A rack whose model is a Godot scene, which the preview can't read.
+pub fn has_scene_model(item: &ItemRef, doc: &Document) -> bool {
+    item.kind == Kind::Rack && !doc.text("model").to_ascii_lowercase().ends_with(".glb")
+}
+
+/// The model that an item which `may_have_model` names in `doc`. `None` for a patch that was not
+/// read on the game's file, or when neither the mod nor the modding kit has the `.glb`.
+pub fn item_model(
+    m: &StoreMod,
+    item: &ItemRef,
+    doc: &Document,
+    game_dir: Option<&Path>,
+) -> Result<Option<Source>> {
+    if item.is_patch() != doc.is_patch() || has_scene_model(item, doc) {
+        return Ok(None);
+    }
+    let model = doc.text("model");
+    match item.custom_tsf() {
+        // The game reads it from beside the tsf.json, never from its own files.
+        Some(folder) => model_source(m, &custom_model_path(folder, model), None),
+        None => model_source(m, model, game_dir),
+    }
 }
 
 /// The mod's `.import` file for a model says where Godot put it.

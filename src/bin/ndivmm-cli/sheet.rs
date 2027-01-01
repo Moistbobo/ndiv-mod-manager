@@ -3,7 +3,8 @@
 use std::path::PathBuf;
 
 use clap::Subcommand;
-use ndiv_mod_manager::equipment::{self, Document};
+use ndiv_mod_manager::equipment;
+use ndiv_mod_manager::item_name;
 use ndiv_mod_manager::model::Source;
 use ndiv_mod_manager::render::{self, Fingerprint, GenerateError, SheetKey, SheetRequest};
 use ndiv_mod_manager::session::Session;
@@ -23,10 +24,11 @@ pub enum Command {
         #[arg(long)]
         force: bool,
     },
-    /// A gun's or shield's model
+    /// The model of a gun, shield, pauldron rack or custom machine
     Item {
         id: String,
-        /// The item's file name without .json, or gun:NAME or shield:NAME
+        /// The item's file name without .json, or gun:, shield:, rack: or machine: and its name. A
+        /// custom machine goes by its folder, and a patch also by its path in the mod
         item: String,
         #[arg(long)]
         out: PathBuf,
@@ -90,15 +92,26 @@ pub fn run(session: &Session, command: Command, warnings: &mut Vec<String>) -> O
             force,
         } => {
             let m = items::the_mod(session, &id, warnings)?;
-            let item = items::the_item(&m, &item)?;
+            let item = items::the_item_with_model(&m, &item)?;
+            // A patch that the game's file cannot be laid under says why here.
+            if item.is_patch() {
+                items::open(&items::game_files(session), &m, &item)?;
+            }
             let bytes = equipment::read(&m, &item.rel)?;
-            let doc = Document::parse(&bytes).map_err(Failure::new)?;
             let game_dir = session.config.game_dir.as_deref();
-            let source =
-                equipment::model_source(&m, doc.text("model"), game_dir)?.ok_or_else(|| {
-                    Failure::new("neither the mod nor the modding kit has this item's .glb")
-                })?;
-            draw(SheetKey::item(&item), doc.text("name"), source, out, force)
+            let game_files = game_dir.map(equipment::game_files).unwrap_or_default();
+            let doc = equipment::parse_item(&item, &bytes, &game_files).map_err(Failure::new)?;
+            let source = equipment::item_model(&m, &item, &doc, game_dir)?.ok_or_else(|| {
+                Failure::new("neither the mod nor the modding kit has this item's .glb")
+            })?;
+            let name = if item.is_patch() {
+                item_name::names(&[item.target()], &[&m], game_dir).remove(0)
+            } else {
+                Some(doc.text("name").to_owned())
+            };
+            let label = name.filter(|name| !name.is_empty());
+            let label = label.as_deref().unwrap_or(item.id());
+            draw(SheetKey::item(&item), label, source, out, force)
         }
     }
 }

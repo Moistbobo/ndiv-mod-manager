@@ -59,17 +59,22 @@ pub fn unallowed(mods: &[(&str, &str)]) -> Sandbox {
     Sandbox(tmp)
 }
 
-/// Whether the command succeeded, and what it printed.
-pub fn cli(dir: &Path, args: &[&str]) -> (bool, Value) {
-    let output = Command::new(env!("CARGO_BIN_EXE_ndivmm-cli"))
+/// `ndivmm-cli`, ready to run against the manager in `dir`.
+pub fn command(dir: &Path, args: &[&str]) -> Command {
+    let mut command = Command::new(env!("CARGO_BIN_EXE_ndivmm-cli"));
+    command
         .arg("--app-dir")
         .arg(dir.join("app"))
         .args(args)
         .env("NDIV_AGENT_KEY", key(dir))
         // So that no test reads the player's Godot settings.
-        .env("APPDATA", dir.join("appdata"))
-        .output()
-        .unwrap();
+        .env("APPDATA", dir.join("appdata"));
+    command
+}
+
+/// Whether the command succeeded, and what it printed.
+pub fn cli(dir: &Path, args: &[&str]) -> (bool, Value) {
+    let output = command(dir, args).output().unwrap();
     let ok = output.status.success();
     let printed = if ok || !output.stdout.is_empty() {
         output.stdout

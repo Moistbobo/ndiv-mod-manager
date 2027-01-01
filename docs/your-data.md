@@ -40,7 +40,8 @@ They go to [Sentry](https://sentry.io), an online service. This is all that is s
 - **Features:** that you opened a tab or used a feature, such as Launch, a new profile, a contact
   sheet or an export.
 - **Once per start:** the game's version, the language, whether the Mod Editor is on, and how many
-  mods, pilots and user files you have.
+  mods, pilots and user files you have. This is sent when the manager knows the game folder, or
+  when you close it without one. The version then reads `no_folder`.
 - **With all of these:** the manager's version, a random ID, and, with a crash, the Windows version
   and the type of processor.
 
