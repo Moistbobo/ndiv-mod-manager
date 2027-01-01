@@ -102,7 +102,9 @@ if ($ScanUrl) {
 }
 $verify += "- CycloneDX SBOM: ``ndiv_mod_manager.cdx.json``"
 $verify += "- Built by GitHub Actions: ``gh attestation verify ndiv_mod_manager.exe --repo Moistbobo/ndiv-mod-manager``"
-$notes = @($typed | ForEach-Object { $_, "" }) + @($title, "") + $commits + $verify
+# The guide at this address is always the newest one, and its menu leads to those of older releases.
+$guide = "How to use it: the [illustrated user guide](https://moistbobo.github.io/ndiv-mod-manager/), in 14 languages."
+$notes = @($typed | ForEach-Object { $_, "" }) + @($guide, "", $title, "") + $commits + $verify
 $file = Join-Path ([IO.Path]::GetTempPath()) "release-notes-$version.md"
 [IO.File]::WriteAllLines($file, [string[]]$notes)
 
