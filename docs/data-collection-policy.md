@@ -1,29 +1,9 @@
-# Your data and limits
+# Data collection policy
 
 For players. Back to the [README](../README.md).
 
-## Back up your data
-
-In the settings, **Export all data…** writes one zip file with your mods, pilots and their records,
-translations, music, decals, mods with code, profiles, mod and pilot folders, dates added, Mod Editor originals,
-and settings. It also records what is switched on, except for mods with code. Folder paths, the links
-the manager made, allowed scripts, the permission for `ndivmm-cli`, the log and the game's saves
-are not in it.
-
-Only files the manager recognizes are exported. Anything else in your folders is listed when the
-export ends. Pilots added from the game's own menu live in the game folder and are not included.
-
-**Import data…** reads such a file and adds what it holds. Nothing is deleted or replaced: a mod
-version, pilot, file or profile you already have is kept and listed as skipped. If you already have
-another version of a mod, the new one is added and yours stays in use. The archive's mod and pilot
-folders are added, and a mod or pilot you already filed stays where you put it. An install with nothing set
-up also takes the archive's profiles, settings and what was switched on. **Into a new profile** puts
-the archive's ticked mods in a profile of their own and leaves your other profiles and settings as
-they are. A damaged file, one from a newer manager, a running game or too little free space changes
-nothing. Allowed scripts and the permission for `ndivmm-cli` are never imported. A mod with code
-arrives off and waits for you to accept the disclaimer. One whose settings or files a dropped
-package could not bring makes the whole file count as damaged. An export that holds mods with code
-needs a manager that knows them, and so do one that holds folders or pilot folders.
+This page says what the manager sends to the developer, and then how to back up, remove and delete
+your data on your own PC.
 
 ## Crash reports and usage statistics
 
@@ -51,6 +31,42 @@ any site does, and is set not to store it.
 The random ID is made when you press **Share**, and turning sharing off deletes it. Exports don't
 hold it. `ndivmm-cli` sends nothing, and neither does a manager you build yourself. The code is in
 [src/telemetry.rs](../src/telemetry.rs).
+
+### Why it is collected
+
+The data is used to fix crashes and to decide which features to work on. It is not sold, and it is
+not used for advertising. It is collected only with your consent, which you give with **Share** and
+can take back in the settings at any time.
+
+### Ask for your data or have it deleted
+
+Write to <moistbobosub@gmail.com> to get a copy of what was sent from your copy of the manager, or
+to have it deleted. Include your random ID, which is the `id` under `telemetry` in `config.json`
+beside the exe. Copy it before you turn sharing off, because that deletes the ID, and without it
+your data cannot be told apart from anyone else's.
+
+## Back up your data
+
+In the settings, **Export all data…** writes one zip file with your mods, pilots and their records,
+translations, music, decals, mods with code, profiles, mod and pilot folders, dates added, Mod Editor originals,
+and settings. It also records what is switched on, except for mods with code. Folder paths, the links
+the manager made, allowed scripts, the permission for `ndivmm-cli`, the log and the game's saves
+are not in it.
+
+Only files the manager recognizes are exported. Anything else in your folders is listed when the
+export ends. Pilots added from the game's own menu live in the game folder and are not included.
+
+**Import data…** reads such a file and adds what it holds. Nothing is deleted or replaced: a mod
+version, pilot, file or profile you already have is kept and listed as skipped. If you already have
+another version of a mod, the new one is added and yours stays in use. The archive's mod and pilot
+folders are added, and a mod or pilot you already filed stays where you put it. An install with nothing set
+up also takes the archive's profiles, settings and what was switched on. **Into a new profile** puts
+the archive's ticked mods in a profile of their own and leaves your other profiles and settings as
+they are. A damaged file, one from a newer manager, a running game or too little free space changes
+nothing. Allowed scripts and the permission for `ndivmm-cli` are never imported. A mod with code
+arrives off and waits for you to accept the disclaimer. One whose settings or files a dropped
+package could not bring makes the whole file count as damaged. An export that holds mods with code
+needs a manager that knows them, and so do one that holds folders or pilot folders.
 
 ## Remove the manager
 
