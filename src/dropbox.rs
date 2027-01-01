@@ -251,6 +251,8 @@ fn zipped_translations(zip: &archive::FileZip) -> Option<Vec<(usize, String)>> {
     for index in 0..zip.len() {
         // Some Windows tools write `\` between folders, which the format does not allow.
         let name = zip.name_for_index(index)?.ok()?.replace('\\', "/");
+        // Others start every name with `./`.
+        let name = name.strip_prefix("./").unwrap_or(&name).to_owned();
         // macOS adds a `._el.po` in `__MACOSX/` for every `el.po`.
         if name.ends_with('/') || name.starts_with("__MACOSX/") {
             continue;
@@ -937,6 +939,7 @@ mod tests {
                 EL,
                 ("Pack/fr/fr.PO", b"french"),
                 ("Pack\\de\\de.po", b"german"),
+                ("./ja/ja.po", b"japanese"),
                 ("Pack/what?.txt", b"no name for Windows"),
                 ("__MACOSX/Pack/fr/._fr.PO", b"resource fork"),
             ],
@@ -947,7 +950,12 @@ mod tests {
             .iter()
             .map(|file| (file_name(file), fs::read(file).unwrap()))
             .collect();
-        let wanted = [("de.po", "german"), ("el.po", "greek"), ("fr.PO", "french")];
+        let wanted = [
+            ("de.po", "german"),
+            ("el.po", "greek"),
+            ("fr.PO", "french"),
+            ("ja.po", "japanese"),
+        ];
         assert_eq!(
             found,
             wanted.map(|(name, text)| (name.into(), text.into())).into()
