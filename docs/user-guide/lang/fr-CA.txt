@@ -1,0 +1,37 @@
+@base fr
+desc: Comment utiliser NDIV Mod Manager, le gestionnaire de mods de Never Die in Vain. La lieutenante Shiori Nakazawa vous montre chaque partie, en images.
+rank: Lt Nakazawa
+alt_hero: La lieutenante Shiori Nakazawa en uniforme de cérémonie, une baguette à la main
+theme_runnen: Runnen vert ranger
+s_hi1: E-euh. Bonjour. Je suis la lieutenante Shiori Nakazawa, et je vais vous présenter le gestionnaire de mods.
+c_nogame: Pas encore de jeu: l’avertissement et son bouton sont en haut à gauche.
+p_warn: L’exe n’est pas signé, donc SmartScreen peut indiquer que l’éditeur est inconnu. Chaque version est compilée par GitHub Actions, et ses notes donnent un SHA-256 et, si l’analyse a réussi, un rapport VirusTotal. Une analyse propre signifie qu’aucun moteur n’a signalé le fichier. Ce n’est pas une garantie. Pour vérifier votre copie, comparez ceci au SHA-256 des notes:
+p_conf2: Un conflit n’empêche pas de démarrer le jeu. <b>C’est le jeu qui décide de l’ordre:</b> le mod le plus bas dans sa liste MODS l’emporte. Pour envoyer un mod tout en bas, désactivez-le puis réactivez-le dans cette liste. Pour régler la question, décochez l’un des deux.
+p_fold1: {new_folder} crée un dossier vide. Faites-y glisser des mods, ou faites un clic droit et utilisez {move_to_folder}. {auto_categorize} range les mods restants en armes, boucliers, machines, etc., et demande d’abord. Les dossiers ne servent qu’à ranger: ils ne changent pas l’ordre de chargement, et en supprimer un garde ses mods.
+s_prof1: Créez un nouveau profil avant d’essayer quelque chose de bizarre. Vous pourrez ainsi revenir à celui qui fonctionnait.
+s_prof2: Le Major n’utilise pas les profils. Il dit qu’il s’en souvient. Alors je lui en ai fait un, et je ne lui en ai pas parlé.
+s_chg: Si vous voyez {badge_changed} et que vous n’avez rien changé... s-s’il vous plaît, ne fermez pas sans lire!
+p_pil: Cliquez sur un pilote pour ouvrir son panneau latéral:
+pt2: Le texte que le clavardage IA du jeu lit sur ce pilote.
+p_sheet: <b>Planche-contact:</b> faites un clic droit sur un pilote et choisissez {generate_contact_sheet} pour obtenir une image du modèle sous neuf angles, avec ses triangles, ses appels de dessin et sa VRAM estimée. Rien n’est écrit tant que vous n’avez pas cliqué sur {sheet_save_jpg}
+p_newmodel: <b>Nouveau modèle pour le même pilote:</b> mettez le nouveau <code>name.glb</code> à côté du dossier <code>name\</code> du pilote, puis décochez-le et recochez-le.
+p_files1: Les traductions, la musique et les décalques sont ici. Déposez le fichier sur la fenêtre et le gestionnaire le range. Cet onglet nécessite le jeu 0.7.6 ou plus récent.
+c_files: Traductions ou décalques à gauche, musique à droite.
+f2: Une chanson, activée tout de suite. Jusqu’à 100 Mo, et un <code>.ogg</code> doit être en Vorbis.
+f2g: Appuyez sur <kbd>,</kbd> jusqu’à voir MY MUSIC. <kbd>.</kbd> passe à la chanson suivante.
+f3: Un décalque, activé tout de suite.
+p_files2: Faites un clic droit sur une chanson et utilisez {play_in} pour la réserver à l’écran titre, à la base ou aux sorties (jeu 0.7.10 ou plus récent). Pour mettre un fichier à jour, déposez-en un du même nom. Pour cocher, décocher ou supprimer, fermez d’abord le jeu.
+s_file1: Vous pouvez choisir une chanson pour la base, et une autre pour les sorties.
+s_file2: Choisissez quelque chose de calme pour la base, s’il vous plaît. Il y a des gens qui essaient de se reposer. ...Le Major fredonne quand il croit que personne n’écoute, alors je sais laquelle il aime.
+p_multi2: La liste n’est que du texte: récupérez les mods manquants entre vous ou auprès de leurs auteurs. Le gestionnaire ne change aucune coche à votre place, et le jeu a le dernier mot quand vous rejoignez une partie. Les mods mis à la main dans le dossier <code>mods</code> du jeu ne sont pas comparés. Les textures, les tenues, les arbres de recherche et les sons remplacés n’ont pas à être identiques.
+p_edit: Cet onglet change les nombres d’un mod: armes, boucliers, râteliers, machines, classes de BETA et plus encore. Il est caché tant que vous ne le demandez pas.
+s_edit: S-sept fois! Je pensais que c’était brisé, alors j’ai continué à cliquer, et là il m’a posé une question!
+s_ten1: Dix. C’est écrit dix. Qui a approuvé ça?!
+s_ten2: ...C’est le Major? Alors c’est une très bonne arme.
+p_back: {export_all} écrit un zip avec vos mods, pilotes, fichiers utilisateur, profils et paramètres. {import_data} ajoute ce que contient un tel fichier, sans jamais supprimer ni remplacer ce que vous avez déjà. Les parties du jeu n’y sont pas: copiez-les vous-même. Les mods avec code arrivent désactivés et redemandent votre accord.
+p_rem: Fermez le jeu, puis choisissez {delete_all_button} dans les paramètres:
+t9a: Une chanson ne joue pas
+p_log: Toujours bloqué? <code>ndiv_mod_manager.log</code>, à côté de l’exe, dit ce que le gestionnaire a fait. Signalez-le sur <a {issues}>GitHub</a>, et vérifiez que le journal ne contient rien de privé avant de le partager.
+s_end1: Voilà qui conclut le breffage. Vous avez bien travaillé. La plupart des gens arrêtent de lire aux images.
+x1: Euh, en fait! Vos mods ne sont pas dans le dossier <code>mods</code> du jeu. Le gestionnaire n’y met que des liens ou des copies.
+x3: Ce ne sont pas mes lunettes. Le Major a dit que j’avais l’air d’une experte. J’ai décidé de les garder.
