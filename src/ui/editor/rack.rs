@@ -86,8 +86,7 @@ fn lock_card(ui: &mut egui::Ui, doc: &mut Document, limits: Option<&Limits>) {
 
 /// The game's own launch point is the model's origin.
 fn launch_point_row(ui: &mut egui::Ui, doc: &mut Document, limits: Option<&Limits>) {
-    let range = limits.and_then(|l| l.muzzle.clone());
-    let range = range.unwrap_or(-50.0..=50.0);
+    let range = Limits::muzzle_range(limits);
     ui.horizontal_wrapped(|ui| {
         row_label(ui, text::launch_point(), text::launch_point_help());
         let mut point = doc.muzzle().unwrap_or_default();

@@ -8,7 +8,7 @@ In the settings, **Export all data…** writes one zip file with your mods, pilo
 translations, music, decals, mods with code, profiles, mod and pilot folders, dates added, Mod Editor originals,
 and settings. It also records what is switched on, except for mods with code. Folder paths, the links
 the manager made, allowed scripts, the permission for `ndivmm-cli`, the log and the game's saves
-are not in it.
+are not in it. [`ndivmm-cli`](command-line.md) can export and import the same file.
 
 Only files the manager recognizes are exported. Anything else in your folders is listed when the
 export ends. Pilots added from the game's own menu live in the game folder and are not included.
@@ -40,7 +40,8 @@ They go to [Sentry](https://sentry.io), an online service. This is all that is s
 - **Features:** that you opened a tab or used a feature, such as Launch, a new profile, a contact
   sheet or an export.
 - **Once per start:** the game's version, the language, whether the Mod Editor is on, and how many
-  mods, pilots and user files you have.
+  mods, pilots and user files you have. This is sent when the manager knows the game folder, or
+  when you close it without one. The version then reads `no_folder`.
 - **With all of these:** the manager's version, a random ID, and, with a crash, the Windows version
   and the type of processor.
 

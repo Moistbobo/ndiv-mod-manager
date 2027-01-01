@@ -14,14 +14,18 @@ use serde_json::{Map, Value};
 use sha2::{Digest, Sha256};
 
 use crate::archive;
+use crate::bounded;
+use crate::conflict::{Conflict, ConflictKind};
 use crate::equipment;
 use crate::error::{Error, Result};
 use crate::game::{self, Switches};
 use crate::link;
+use crate::manifest::ModManifest;
 use crate::options;
 use crate::patch;
 use crate::reference::Reference;
-use crate::store::{ModKind, Stamp, StoreMod};
+use crate::store::{self, ModKind, Stamp, StoreMod};
+use crate::text;
 
 /// The largest counting file that is fingerprinted.
 const MAX_FILE_BYTES: u64 = 256 * 1024 * 1024;
@@ -336,6 +340,23 @@ impl List {
             mods,
         })
     }
+
+    /// As `parse`, from a file. Windows PowerShell's `>` writes UTF-16.
+    pub fn read(path: &Path) -> Result<Option<Self>> {
+        let bytes = match bounded::read_file(path, MAX_LIST_BYTES as u64) {
+            Err(e) if bounded::is_too_large(&e) => return Ok(None),
+            read => read.map_err(Error::io(path))?,
+        };
+        let text = match bytes.strip_prefix(b"\xff\xfe") {
+            Some(utf16) => {
+                let (units, _) = utf16.as_chunks();
+                let units: Vec<u16> = units.iter().map(|u| u16::from_le_bytes(*u)).collect();
+                String::from_utf16_lossy(&units)
+            }
+            None => String::from_utf8_lossy(&bytes).into_owned(),
+        };
+        Ok(Self::parse(&text))
+    }
 }
 
 /// A mod the player has, switched on or not.
@@ -368,7 +389,7 @@ pub struct Row {
 
 /// Their mods in their order, then the ones only this player loads. `mine` holds every installed
 /// mod whose id matters; one with an empty code has nothing that counts.
-pub fn compare(mine: &[Installed], theirs: &List) -> Vec<Row> {
+fn compare(mine: &[Installed], theirs: &List) -> Vec<Row> {
     let mut rows: Vec<Row> = theirs
         .mods
         .iter()
@@ -404,7 +425,7 @@ pub fn compare(mine: &[Installed], theirs: &List) -> Vec<Row> {
 
 /// The pairs of `clashing` that the two lists load in opposite orders, the first above the second in
 /// theirs.
-pub fn order_differs<'a>(
+fn order_differs<'a>(
     mine: &[Entry],
     theirs: &[Entry],
     clashing: impl IntoIterator<Item = &'a (String, String)>,
@@ -421,6 +442,200 @@ pub fn order_differs<'a>(
             })
         })
         .collect()
+}
+
+/// Why there is nothing to compare.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Unavailable {
+    /// Older than `game::MULTIPLAYER_TAB_SINCE`.
+    OldGame,
+    NoKit,
+}
+
+/// The modding kit's reference, which says what counts.
+pub fn reference(
+    game_dir: &Path,
+    game_version: Option<&str>,
+) -> std::result::Result<Reference, Unavailable> {
+    if game_version.is_some_and(|v| game::is_older(v, game::MULTIPLAYER_TAB_SINCE)) {
+        return Err(Unavailable::OldGame);
+    }
+    Reference::load(&game::modding_kit_reference(game_dir)).ok_or(Unavailable::NoKit)
+}
+
+/// The player's mods and game, as a `Snapshot` is made from them.
+pub struct Setup<'a> {
+    pub mods: &'a [StoreMod],
+    pub load_order: &'a [String],
+    pub enabled: &'a BTreeSet<String>,
+    /// The mods ticked in the game's own MODS menu.
+    pub ticked: &'a [String],
+    pub unmet: &'a BTreeMap<String, Vec<String>>,
+    pub duplicates: &'a BTreeSet<String>,
+    /// The mods in the game's folder that the manager did not put there.
+    pub by_hand: &'a [ModManifest],
+    pub conflicts: &'a [Conflict],
+    pub game_version: Option<&'a str>,
+    pub reference: &'a Reference,
+}
+
+pub struct Mod {
+    pub installed: Installed,
+    pub enabled: bool,
+    pub print: Fingerprint,
+}
+
+pub struct Snapshot {
+    /// Every installed mod, in the order the game loads them.
+    pub mods: Vec<Mod>,
+    /// Pairs of mods that change the same counting file, so their order matters.
+    clashing: BTreeSet<(String, String)>,
+    /// What is wrong whatever list is compared.
+    pub warnings: Vec<String>,
+    /// What is wrong with your own mods, shown only while no list is compared.
+    pub own_warnings: Vec<String>,
+}
+
+/// How another player's list differs.
+pub struct Comparison {
+    pub rows: Vec<Row>,
+    /// Another game version or another order.
+    pub warnings: Vec<String>,
+}
+
+impl Snapshot {
+    /// The mods this player has to share with the others.
+    pub fn list(&self, game_version: &str) -> List {
+        List {
+            game_version: game_version.to_owned(),
+            mods: self.counting().map(|m| m.installed.entry.clone()).collect(),
+        }
+    }
+
+    pub fn counting(&self) -> impl Iterator<Item = &Mod> {
+        self.mods
+            .iter()
+            .filter(|m| m.installed.loads && m.print.counts())
+    }
+
+    fn name<'a>(&'a self, id: &'a str) -> &'a str {
+        self.mods
+            .iter()
+            .find(|m| m.installed.entry.id == id)
+            .map_or(id, |m| &m.installed.entry.name)
+    }
+
+    pub fn compare(&self, theirs: &List, game_version: &str) -> Comparison {
+        let installed: Vec<Installed> = self.mods.iter().map(|m| m.installed.clone()).collect();
+        let mut warnings = Vec::new();
+        if theirs.game_version != game_version {
+            warnings.push(text::mp_other_game(&theirs.game_version, game_version));
+        }
+        let mine = self.list(game_version);
+        let order = order_differs(&mine.mods, &theirs.mods, &self.clashing);
+        for (above, below) in &order {
+            warnings.push(text::mp_order(self.name(above), self.name(below)));
+        }
+        Comparison {
+            rows: compare(&installed, theirs),
+            warnings,
+        }
+    }
+
+    /// Empty when the mod already matches.
+    pub fn to_do(&self, row: &Row) -> String {
+        let off = self
+            .mods
+            .iter()
+            .any(|m| m.installed.entry.id == row.id && !m.enabled);
+        match row.difference {
+            Difference::Same => String::new(),
+            Difference::OtherVersion if row.yours == row.theirs => text::mp_get_their_copy().into(),
+            Difference::OtherVersion => {
+                text::mp_get_version(row.theirs.as_deref().unwrap_or_default())
+            }
+            Difference::Needed => text::mp_get_file().into(),
+            Difference::TurnOn if off => text::mp_tick_it().into(),
+            Difference::TurnOn => text::mp_see_warnings().into(),
+            Difference::OnlyYours => text::mp_send_or_untick().into(),
+        }
+    }
+}
+
+/// `prints` is by the mod's path. A mod that could not be read has none.
+pub fn snapshot(setup: &Setup, prints: &HashMap<PathBuf, Fingerprint>) -> Snapshot {
+    let mut warnings = Vec::new();
+    let mut own_warnings = Vec::new();
+    let mut ordered: Vec<&StoreMod> = setup.mods.iter().collect();
+    ordered.sort_by_cached_key(|m| {
+        let at = setup.load_order.iter().position(|id| *id == m.manifest.id);
+        (at.unwrap_or(usize::MAX), m.manifest.name.to_lowercase())
+    });
+    let mut mods = Vec::new();
+    for m in ordered {
+        let manifest = &m.manifest;
+        let enabled = setup.enabled.contains(&manifest.id);
+        let Some(print) = prints.get(&m.path).cloned() else {
+            warnings.push(text::mp_unreadable(&manifest.name));
+            continue;
+        };
+        let right_game = setup
+            .game_version
+            .is_none_or(|v| made_for(&manifest.game_version, v));
+        if enabled && !right_game {
+            let made = manifest.game_version.trim();
+            warnings.push(text::mp_wrong_game(&manifest.name, made));
+        }
+        let unmet = setup.unmet.get(&manifest.id);
+        if let Some(needs) = unmet {
+            let needs = store::mod_names(setup.mods, setup.by_hand, needs);
+            warnings.push(text::mp_missing_need(&manifest.name, &needs));
+        }
+        if setup.duplicates.contains(&manifest.id) {
+            warnings.push(text::mp_duplicate(&manifest.id));
+        }
+        let loads = enabled && right_game && unmet.is_none();
+        if loads && print.counts() && !setup.ticked.contains(&manifest.id) {
+            own_warnings.push(text::mp_not_ticked(&manifest.name));
+        }
+        let entry = Entry {
+            id: manifest.id.clone(),
+            code: print.code.clone(),
+            version: manifest.version.clone(),
+            name: manifest.name.clone(),
+        };
+        mods.push(Mod {
+            installed: Installed { entry, loads },
+            enabled,
+            print,
+        });
+    }
+    let by_hand = setup.by_hand.iter();
+    own_warnings.extend(by_hand.map(|m| text::mp_added_by_hand(&m.name)));
+    let counted = |id: &String, path: &str| {
+        // A conflict names a sound by the path it replaces, without a Godot export's `.import`.
+        let is_it = |file: &String| file.strip_suffix(".import").unwrap_or(file) == path;
+        mods.iter()
+            .any(|m| m.installed.entry.id == *id && m.print.files.iter().any(is_it))
+    };
+    let clashing = setup
+        .conflicts
+        .iter()
+        .filter(|c| c.kind != ConflictKind::ImportCache)
+        .flat_map(|c| {
+            let patched = c.kind == ConflictKind::Patch && !setup.reference.is_local_only(&c.path);
+            c.pairs
+                .iter()
+                .filter(move |(a, _)| patched || counted(a, &c.path))
+        })
+        .cloned()
+        .collect();
+    Snapshot {
+        mods,
+        clashing,
+        warnings,
+        own_warnings,
+    }
 }
 
 #[cfg(test)]

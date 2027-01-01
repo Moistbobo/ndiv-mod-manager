@@ -111,7 +111,7 @@ the release: its client ID is the environment's `RELEASE_APP_CLIENT_ID` variable
 | `reference.rs` | Reading the modding kit's `mod_reference.json` |
 | `sound.rs` | Checking sound files |
 | `requires.rs` | Mods that need other mods |
-| `multiplayer.rs` | Which files must match between players, and comparing two lists |
+| `multiplayer.rs` | Which mods must match between players, the warnings about them, and comparing two lists |
 | `script_mod/findings.rs` | Searching a mod with code for what its files reach for |
 | `conflict.rs`, `patch.rs` | Files replaced, and keys patched, by more than one mod |
 | `item_name.rs` | What a game file is called in the game |

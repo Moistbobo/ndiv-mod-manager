@@ -136,6 +136,12 @@ impl StrainKit {
         kit
     }
 
+    /// The bar's numbers that the page has a row for, with what the kit says of each.
+    pub fn bar_rows(&self) -> impl Iterator<Item = (&'static BarSpec, KitNumber)> {
+        let rows = STRAIN_BAR.iter().zip(self.bar);
+        rows.filter(|(spec, said)| !spec.listed_only || *said != KitNumber::default())
+    }
+
     pub fn lists(&self, id: &str) -> bool {
         self.moves.iter().any(|m| m.id == id)
     }
