@@ -19,6 +19,7 @@ mod files;
 mod folders;
 mod items;
 mod mods;
+mod multiplayer;
 mod pilots;
 mod script_mods;
 mod settings;
@@ -71,6 +72,9 @@ enum Command {
     Items(items::Command),
     /// Where ticked mods replace the same file or set the same key, and which one wins
     Conflicts,
+    /// The mods that other players must also have, and how another player's list differs
+    #[command(subcommand)]
+    Multiplayer(multiplayer::Command),
     /// Look for mistakes in a mod: its needs, and every file as far as the manager understands it
     Check { id: String },
     /// Save a contact sheet of a pilot's or an item's model
@@ -294,6 +298,7 @@ fn run(cli: Cli, warnings: &mut Vec<String>) -> Output {
         Command::Folders(command) => folders::run(&mut session, command, warnings),
         Command::Items(command) => items::run(&mut session, command, warnings),
         Command::Conflicts => items::conflicts(&session, warnings),
+        Command::Multiplayer(command) => multiplayer::run(&session, command, warnings),
         Command::Check { id } => check::run(&session, &id, warnings),
         Command::Sheet(command) => sheet::run(&session, command, warnings),
         Command::Sync => mods::sync(&mut session, warnings),

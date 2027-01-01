@@ -95,7 +95,7 @@ pub enum Profile {
     },
 }
 
-fn scan_versions(session: &Session, warnings: &mut Vec<String>) -> Result<Scan, Failure> {
+pub fn scan_versions(session: &Session, warnings: &mut Vec<String>) -> Result<Scan, Failure> {
     let mut scan = session.scan()?;
     warnings.append(&mut scan.problems);
     Ok(scan)

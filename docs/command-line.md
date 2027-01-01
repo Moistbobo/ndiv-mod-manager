@@ -57,6 +57,8 @@ command.
 | `items overwrite-defaults <mod> <item> --yes` | Make an edited item's present values the ones that `items restore` goes back to |
 | `items patch`, `tree`, `remove` | Add an empty patch of a game file, or a research tree, to a mod, or delete one from it |
 | `conflicts` | What ticked mods both replace, and which one wins |
+| `multiplayer list` | The text that **Copy my list** copies, each mod in it with its code and files, and the tab's warnings |
+| `multiplayer compare --file theirs.txt` | Each mod in another player's list and yours, whether it matches, and what to do about it. Changes nothing |
 | `check <mod>` | Missing needs, unreadable files, values outside the game's ranges, missing models and sounds, and research tree mistakes. Names what it cannot check |
 | `sheet pilot <name> --out a.jpg`, `sheet item <mod> <item> --out b.jpg` | A contact sheet of a pilot, or of a gun, shield, pauldron rack, custom machine or patched gun or shield |
 

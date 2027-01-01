@@ -28,6 +28,7 @@ use ndiv_mod_manager::limits::Limits;
 use ndiv_mod_manager::link::LinkKind;
 use ndiv_mod_manager::manifest::ModManifest;
 use ndiv_mod_manager::model::Source;
+use ndiv_mod_manager::multiplayer;
 use ndiv_mod_manager::override_cfg::{self, Entry, OffLines, block};
 use ndiv_mod_manager::package::{self, Package};
 use ndiv_mod_manager::pilots::Pilot;
@@ -2518,12 +2519,9 @@ impl App {
             .game_dir
             .as_deref()
             .and_then(Limits::for_game);
-        let old = self
-            .game_version
-            .as_deref()
-            .is_some_and(|v| game::is_older(v, game::MULTIPLAYER_TAB_SINCE));
-        let kit = self.session.config.game_dir.as_deref().filter(|_| !old);
-        self.mp_reference = kit.and_then(|dir| Reference::load(&game::modding_kit_reference(dir)));
+        let game_dir = self.session.config.game_dir.as_deref();
+        self.mp_reference =
+            game_dir.and_then(|dir| multiplayer::reference(dir, self.game_version.as_deref()).ok());
         if self.mp_reference.is_none() && self.tab == Tab::Multiplayer {
             self.tab = Tab::Mods;
         }
