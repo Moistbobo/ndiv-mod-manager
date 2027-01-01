@@ -656,6 +656,21 @@ fixed! {
     telemetry_setting: "Share crash reports and usage statistics", "发送崩溃报告和使用统计", "傳送當機報告和使用統計", "クラッシュレポートと使用統計を送信する", "충돌 보고서와 사용 통계 보내기",
         "Compartir informes de fallos y estadísticas de uso", "Отправлять отчёты о сбоях и статистику использования", "Compartilhar relatórios de falhas e estatísticas de uso", "Αποστολή αναφορών σφαλμάτων και στατιστικών χρήσης",
         "Absturzberichte und Nutzungsstatistiken teilen", "Partager les rapports de plantage et les statistiques d'utilisation", "Partager les rapports de plantage et les statistiques d'utilisation", "Wysyłaj raporty o awariach i statystyki użycia", "Надсилати звіти про збої та статистику використання";
+    telemetry_policy: "Data collection policy", "数据收集政策", "資料收集政策", "データ収集ポリシー", "데이터 수집 정책",
+        "Política de datos", "Политика сбора данных", "Política de dados", "Πολιτική δεδομένων",
+        "Datenrichtlinie", "Politique de collecte", "Politique de collecte", "Zasady zbierania danych", "Політика збору даних";
+    telemetry_id: "Random ID", "随机 ID", "隨機 ID", "ランダムな ID", "무작위 ID",
+        "ID aleatorio", "Случайный ID", "ID aleatório", "Τυχαίο ID",
+        "Zufällige ID", "ID aléatoire", "ID aléatoire", "Losowy identyfikator", "Випадковий ID";
+    telemetry_id_copy: "Copy", "复制", "複製", "コピー", "복사",
+        "Copiar", "Копировать", "Copiar", "Αντιγραφή",
+        "Kopieren", "Copier", "Copier", "Kopiuj", "Копіювати";
+    telemetry_id_copied: "Copied your random ID.", "已复制你的随机 ID。", "已複製你的隨機 ID。", "ランダムな ID をコピーしました。", "무작위 ID를 복사했습니다.",
+        "Se copió tu ID aleatorio.", "Ваш случайный ID скопирован.", "Seu ID aleatório foi copiado.", "Το τυχαίο ID σας αντιγράφηκε.",
+        "Deine zufällige ID wurde kopiert.", "Votre ID aléatoire a été copié.", "Votre ID aléatoire a été copié.", "Skopiowano twój losowy identyfikator.", "Ваш випадковий ID скопійовано.";
+    telemetry_id_note: "Copy it before you turn sharing off. That deletes the ID, and a request for your data needs it.", "请在关闭发送之前复制它。关闭会删除此 ID，而索取你的数据时需要用到它。", "請在關閉傳送之前複製它。關閉會刪除此 ID，而索取你的資料時需要用到它。", "送信をオフにする前にコピーしてください。オフにすると ID は削除され、データを請求するときにはこの ID が必要です。", "보내기를 끄기 전에 복사해 두세요. 끄면 ID가 삭제되며, 데이터를 요청하려면 이 ID가 필요합니다.",
+        "Cópialo antes de desactivar el envío. Al desactivarlo se borra el ID, y una solicitud de tus datos lo necesita.", "Скопируйте его, прежде чем отключать отправку. Отключение удаляет ID, а он нужен для запроса ваших данных.", "Copie-o antes de desativar o compartilhamento. Isso exclui o ID, e um pedido dos seus dados precisa dele.", "Αντιγράψτε το πριν απενεργοποιήσετε την αποστολή. Η απενεργοποίηση διαγράφει το ID, και ένα αίτημα για τα δεδομένα σας το χρειάζεται.",
+        "Kopiere sie, bevor du das Teilen ausschaltest. Dabei wird die ID gelöscht, und eine Anfrage nach deinen Daten braucht sie.", "Copiez-le avant de désactiver le partage. Cela supprime l'ID, et une demande concernant vos données en a besoin.", "Copiez-le avant de désactiver le partage. Cela supprime l'ID, et une demande concernant vos données en a besoin.", "Skopiuj go, zanim wyłączysz wysyłanie. Wyłączenie usuwa identyfikator, a jest on potrzebny, gdy poprosisz o swoje dane.", "Скопіюйте його, перш ніж вимикати надсилання. Вимкнення видаляє ID, а він потрібен для запиту ваших даних.";
     manager_busy: "The manager is busy with another change. Try again.", "管理器正在处理另一项更改，请重试。", "管理器正在處理另一項變更，請再試一次。", "マネージャーは別の変更を処理中です。もう一度お試しください。", "매니저가 다른 변경을 처리 중입니다. 다시 시도하세요.",
         "El gestor está ocupado con otro cambio. Inténtalo de nuevo.", "Менеджер занят другим изменением. Повторите попытку.", "O gerenciador está ocupado com outra alteração. Tente novamente.", "Ο διαχειριστής είναι απασχολημένος με άλλη αλλαγή. Δοκιμάστε ξανά.",
         "Der Manager ist mit einer anderen Änderung beschäftigt. Versuche es erneut.", "Le gestionnaire est occupé par une autre modification. Réessayez.", "Le gestionnaire est occupé par une autre modification. Réessayez.", "Menedżer jest zajęty inną zmianą. Spróbuj ponownie.", "Менеджер зайнятий іншою зміною. Спробуйте ще раз.";

@@ -56,6 +56,56 @@ fn a_build_without_an_address_asks_and_offers_nothing() {
             gui.settle();
             open_settings(gui);
             assert!(!gui.sees(text::telemetry_setting()), "{}", gui.screen());
+            assert!(!gui.sees(text::telemetry_policy()), "{}", gui.screen());
+        },
+    );
+}
+
+const POLICY: &str =
+    "https://github.com/Moistbobo/ndiv-mod-manager/blob/master/docs/data-collection-policy.md";
+
+#[test]
+fn the_policy_can_be_read_before_answering() {
+    journey(
+        module_path!(),
+        "the_policy_can_be_read_before_answering",
+        |gui| {
+            connect(gui);
+            gui.click(text::telemetry_policy());
+            assert_eq!(gui.opened, [POLICY]);
+            assert!(gui.sees(text::telemetry_q()), "reading is no answer");
+            assert_eq!(saved(gui), None);
+        },
+    );
+}
+
+#[test]
+fn the_settings_show_the_id_only_while_sharing() {
+    journey(
+        module_path!(),
+        "the_settings_show_the_id_only_while_sharing",
+        |gui| {
+            connect(gui);
+            gui.click(text::telemetry_share());
+            let first = saved_id(gui);
+            gui.size = vec2(1280.0, 1400.0);
+            gui.settle();
+            open_settings(gui);
+            assert!(gui.sees(&first), "{}", gui.screen());
+            gui.click(text::telemetry_id_copy());
+            assert_eq!(gui.copied, first);
+            gui.click(text::telemetry_policy());
+            assert_eq!(gui.opened, [POLICY]);
+
+            gui.click(text::telemetry_setting());
+            assert!(!gui.sees_part(&first), "{}", gui.screen());
+            assert!(!gui.sees(text::telemetry_id_copy()), "{}", gui.screen());
+            assert!(gui.sees(text::telemetry_policy()), "{}", gui.screen());
+
+            gui.click(text::telemetry_setting());
+            let second = saved_id(gui);
+            assert!(gui.sees(&second), "{}", gui.screen());
+            assert!(!gui.sees_part(&first), "{}", gui.screen());
         },
     );
 }
@@ -233,6 +283,7 @@ fn the_question_fits_the_smallest_window_in_every_language() {
                     text::telemetry_q(),
                     text::telemetry_share(),
                     text::telemetry_decline(),
+                    text::telemetry_policy(),
                 ] {
                     assert!(gui.sees(label), "{lang:?}: {label}\n{}", gui.screen());
                     let at = gui.at(label);
