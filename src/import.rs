@@ -20,7 +20,7 @@ use crate::error::{Error, Result};
 use crate::export::{self, Counts, Manifest, Section, Settings};
 use crate::folders::Folders;
 use crate::game::{self, MusicPlace};
-use crate::link;
+use crate::link::{self, LinkKind};
 use crate::pilots;
 use crate::profiles::{self, Profiles};
 use crate::script_mod;
@@ -535,7 +535,7 @@ fn check_space(
         let copied = matches!(entry.section, Section::Mods | Section::UserFiles);
         if copied
             && let Some(game) = &to.game_dir
-            && !link::same_volume(existing(root), game)
+            && LinkKind::into_dir(false, existing(root), existing(game)) == LinkKind::Copy
         {
             add(game, entry.size);
         }

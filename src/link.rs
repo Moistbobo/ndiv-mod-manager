@@ -19,13 +19,18 @@ pub enum LinkKind {
     Junction,
     /// Hard link, for zip mods on the same volume as the store.
     Hardlink,
-    /// Plain copy, when store and game are on different volumes.
+    /// Plain copy, when the game is on another volume than the store, or on one without links.
     Copy,
 }
 
 impl LinkKind {
-    pub fn choose(is_dir: bool, same_volume: bool) -> Self {
-        match (is_dir, same_volume) {
+    /// How `src` gets into the folder `dir`.
+    pub fn into_dir(is_dir: bool, src: &Path, dir: &Path) -> Self {
+        Self::choose(is_dir, same_volume(src, dir) && holds_links(is_dir, dir))
+    }
+
+    fn choose(is_dir: bool, can_link: bool) -> Self {
+        match (is_dir, can_link) {
             (true, true) => LinkKind::Junction,
             (false, true) => LinkKind::Hardlink,
             (_, false) => LinkKind::Copy,
@@ -53,6 +58,60 @@ pub fn same_volume(a: &Path, b: &Path) -> bool {
         (Some(x), Some(y)) => x == y,
         _ => false,
     }
+}
+
+/// Whether the file system of `dir` has junctions (`is_dir`) or hard links. exFAT and FAT32 have
+/// neither. A volume that can't be asked is taken to have them, so that making the link says why.
+#[cfg(windows)]
+pub fn holds_links(is_dir: bool, dir: &Path) -> bool {
+    use windows_sys::Win32::System::SystemServices::{
+        FILE_SUPPORTS_HARD_LINKS, FILE_SUPPORTS_REPARSE_POINTS,
+    };
+    let needed = if is_dir {
+        FILE_SUPPORTS_REPARSE_POINTS
+    } else {
+        FILE_SUPPORTS_HARD_LINKS
+    };
+    volume_flags(dir).map_or(true, |flags| flags & needed != 0)
+}
+
+#[cfg(not(windows))]
+pub fn holds_links(_: bool, _: &Path) -> bool {
+    true
+}
+
+#[cfg(windows)]
+fn volume_flags(dir: &Path) -> std::io::Result<u32> {
+    use std::os::windows::fs::OpenOptionsExt;
+    use std::os::windows::io::AsRawHandle;
+    use std::ptr::null_mut;
+    use windows_sys::Win32::Storage::FileSystem::{
+        FILE_FLAG_BACKUP_SEMANTICS, GetVolumeInformationByHandleW,
+    };
+    // A folder opens only with the backup flag.
+    let folder = fs::OpenOptions::new()
+        .access_mode(0)
+        .custom_flags(FILE_FLAG_BACKUP_SEMANTICS)
+        .open(dir)?;
+    let mut flags = 0;
+    // SAFETY: the handle is open for the whole call, `flags` is a valid place for a u32, and every
+    // other output is null with a length of zero, which the function allows.
+    let ok = unsafe {
+        GetVolumeInformationByHandleW(
+            folder.as_raw_handle(),
+            null_mut(),
+            0,
+            null_mut(),
+            null_mut(),
+            &mut flags,
+            null_mut(),
+            0,
+        )
+    };
+    if ok == 0 {
+        return Err(std::io::Error::last_os_error());
+    }
+    Ok(flags)
 }
 
 /// The `junction` crate writes and deletes a junction through a handle that shares nothing, so it
@@ -802,6 +861,14 @@ mod tests {
         assert_eq!(LinkKind::choose(true, true), LinkKind::Junction);
         assert_eq!(LinkKind::choose(false, true), LinkKind::Hardlink);
         assert_eq!(LinkKind::choose(true, false), LinkKind::Copy);
+        assert_eq!(LinkKind::choose(false, false), LinkKind::Copy);
+        #[cfg(windows)]
+        {
+            // The temporary folder is on NTFS, which has both kinds of link.
+            let flags = volume_flags(t.path()).unwrap();
+            assert_ne!(flags, 0);
+            assert!(holds_links(true, t.path()) && holds_links(false, t.path()));
+        }
     }
 
     #[cfg(unix)]

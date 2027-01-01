@@ -173,7 +173,7 @@ pub fn plan(
     actions
 }
 
-/// Link kind per enabled mod: junction/hardlink on the store's volume, copy elsewhere.
+/// Link kind per enabled mod: junction/hardlink where `mods_dir` can take one, copy elsewhere.
 pub fn desired_for(
     mods: &[StoreMod],
     enabled: &BTreeSet<String>,
@@ -183,7 +183,7 @@ pub fn desired_for(
         .filter(|m| enabled.contains(&m.manifest.id))
         .map(|m| DesiredLink {
             name: m.entry_name(),
-            kind: LinkKind::choose(m.is_dir(), link::same_volume(&m.path, mods_dir)),
+            kind: LinkKind::into_dir(m.is_dir(), &m.path, mods_dir),
             src: m.path.clone(),
         })
         .collect()

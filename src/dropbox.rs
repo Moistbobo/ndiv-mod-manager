@@ -744,7 +744,7 @@ impl Dropbox {
     fn desired(&self, name: &str, src: PathBuf) -> DesiredLink {
         DesiredLink {
             name: name.to_owned(),
-            kind: LinkKind::choose(false, link::same_volume(&src, &self.in_game)),
+            kind: LinkKind::into_dir(false, &src, &self.in_game),
             src,
         }
     }
