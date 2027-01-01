@@ -4,7 +4,7 @@ const store = {
   get(key) { try { return localStorage.getItem(key) || ""; } catch { return ""; } },
   set(key, value) { try { localStorage.setItem(key, value); } catch { /* not kept */ } },
 };
-const here = document.documentElement.lang;
+let here = document.documentElement.lang;
 const codes = document.currentScript.dataset.codes.split(" ");
 // The mission guides write pt_BR where the manager writes pt-BR.
 const known = code => codes.find(c => c === code.replace("_", "-"));
