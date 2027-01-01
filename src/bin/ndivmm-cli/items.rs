@@ -40,7 +40,9 @@ pub enum Command {
     ///
     /// Keys: name, about; a gun's stats (see `show`), calibre, two_hand, modes (AUTO,SEMI,BURST),
     /// scope (2,4), point.two_palm, point.two_support, point.two_butt, point.muzzle2 (x,y,z),
-    /// sound.NAME; a shield's style (plates or edged), plates, block_lift.
+    /// sound.fire and sound.reload (a game sound's name, a .ogg, .wav or .mp3 file, or a res://
+    /// path to a sound the mod already has); a shield's style (plates or edged), plates,
+    /// block_lift.
     ///
     /// A gun's projectile: projectile.kind (round, explosive, beam, missile), then by kind
     /// projectile.speed, .gravity, .pierce, .radius, .damage, .falloff (0 to 1), .range, .width,
@@ -85,6 +87,13 @@ pub enum Command {
         id: String,
         /// The file's name without .json, or KIND:NAME with the kind from `list`, or its path in
         /// the mod
+        item: String,
+        #[arg(long)]
+        yes: bool,
+    },
+    /// Make an edited item's present values the ones that `restore` goes back to
+    OverwriteDefaults {
+        id: String,
         item: String,
         #[arg(long)]
         yes: bool,
@@ -139,6 +148,13 @@ pub fn the_item(m: &StoreMod, name: &str) -> Result<ItemRef, Failure> {
     one_of(&split_items(m)?.0, name)
 }
 
+/// As `the_item`, but of everything in the Mod Editor that may have a model.
+pub fn the_item_with_model(m: &StoreMod, name: &str) -> Result<ItemRef, Failure> {
+    let mut items = equipment::items(m)?;
+    items.retain(ItemRef::may_have_model);
+    one_of(&items, name)
+}
+
 /// The one of `items` that `name` stands for: its file name, its kind and file name, or its path.
 fn one_of(items: &[ItemRef], name: &str) -> Result<ItemRef, Failure> {
     let with_kind = |i: &ItemRef| format!("{}:{}", kind(i.kind), i.id());
@@ -187,6 +203,17 @@ fn read(games: &GameFiles, m: &StoreMod, item: &ItemRef) -> Result<(Vec<u8>, Doc
     };
     let doc = doc.map_err(|e| Failure::new(format!("{}: {e}", item.rel)))?;
     Ok((bytes, doc))
+}
+
+/// An edited item's file, and what it was before the manager's edits.
+fn edited(session: &Session, m: &StoreMod, item: &ItemRef) -> Result<(Vec<u8>, Vec<u8>), Failure> {
+    let current = equipment::read(m, &item.rel)?;
+    match session.backups().state(item, &current) {
+        Backup::Edited { original } => Ok((current, original)),
+        _ => Err(Failure::new(
+            "there is no earlier version: the manager has not edited this file, or the mod has been rebuilt since",
+        )),
+    }
 }
 
 /// Why a patch could not be read on the game's file; `None` when it was. Without that file the
@@ -440,11 +467,6 @@ fn change(doc: &mut Document, change: &str, settings: &mut Settings) -> Result<(
                     Some(_) => return Err(Failure::new("a point is x,y,z")),
                 };
                 doc.set_point(point, at);
-            } else if let Some(sound) = key.strip_prefix("sound.") {
-                if !SOUND_KEYS.contains(&sound) && !force {
-                    return Err(Failure::new(format!("a sound is one of {SOUND_KEYS:?}")));
-                }
-                doc.set_sound(sound, value);
             } else if let Some(spec) = STATS.iter().find(|s| s.key == key).filter(|_| gun) {
                 let value = set.map(number).transpose()?;
                 if let (Some(value), Some(l)) = (value, limits) {
@@ -526,8 +548,10 @@ pub fn run(session: &mut Session, command: Command, warnings: &mut Vec<String>) 
             let (opened, mut doc) = open(&games, &m, &item)?;
             let limits = limits(&locked);
             if limits.is_none() {
-                warnings
-                    .push("the modding kit could not be read, so ranges are not checked".into());
+                warnings.push(
+                    "the modding kit could not be read, so ranges and sound names are not checked"
+                        .into(),
+                );
             }
             if nose.is_some()
                 && !changes
@@ -541,6 +565,7 @@ pub fn run(session: &mut Session, command: Command, warnings: &mut Vec<String>) 
                 m: &m,
                 kind: item.kind,
                 limits: limits.as_ref(),
+                game_dir: locked.config.game_dir.as_deref(),
                 research: mods.iter().flat_map(equipment::research_unlocks).collect(),
                 nose: nose.map(Into::into),
                 force,
@@ -562,12 +587,7 @@ pub fn run(session: &mut Session, command: Command, warnings: &mut Vec<String>) 
             let locked = prepare(session, warnings)?;
             let m = the_mod(&locked, &id, warnings)?;
             let item = the_item(&m, &item)?;
-            let current = equipment::read(&m, &item.rel)?;
-            let Backup::Edited { original } = locked.backups().state(&item, &current) else {
-                return Err(Failure::new(
-                    "there is no earlier version: the manager has not edited this file, or the mod has been rebuilt since",
-                ));
-            };
+            let (current, original) = edited(&locked, &m, &item)?;
             let sounds = Default::default();
             let file = Some((current.as_slice(), original.as_slice(), &sounds));
             locked.write_item(&m, &item, file, None)?;
@@ -592,6 +612,19 @@ pub fn run(session: &mut Session, command: Command, warnings: &mut Vec<String>) 
             }
             locked.remove_item(&m, &item)?;
             Ok(json!({ "mod": id, "removed": item.rel }))
+        }
+        Command::OverwriteDefaults { id, item, yes } => {
+            let locked = prepare(session, warnings)?;
+            let m = the_mod(&locked, &id, warnings)?;
+            let item = the_item(&m, &item)?;
+            edited(&locked, &m, &item)?;
+            if !yes {
+                return Err(Failure::new(
+                    "this forgets what the item was before the manager's edits; pass --yes",
+                ));
+            }
+            locked.backups().make_default(&item)?;
+            show(&locked, &game_files(&locked), &m, &item, warnings)
         }
         Command::Patch { id, target } => {
             let locked = prepare(session, warnings)?;

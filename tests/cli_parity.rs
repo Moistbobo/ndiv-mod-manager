@@ -9,8 +9,10 @@ use std::process::{Command, Stdio};
 use std::rc::Rc;
 
 use common::*;
+use ndiv_mod_manager::collection;
 use ndiv_mod_manager::config::AppPaths;
 use ndiv_mod_manager::equipment::{self, Document, ModelSlot, PendingFiles, number};
+use ndiv_mod_manager::folders;
 use ndiv_mod_manager::limits::Limits;
 use ndiv_mod_manager::pilot_style::{DECIMALS, Edits, span_value};
 use ndiv_mod_manager::projectile::{
@@ -191,7 +193,8 @@ fn status_tells_each_script_apart_and_records_nothing() {
     );
 }
 
-/// Every file of the mods, their backups and the pilots, by its path under the app folder.
+/// Every file of the mods, their backups, the pilots and the folders, by its path under the app
+/// folder.
 fn files(dir: &Path) -> BTreeMap<String, Vec<u8>> {
     fn walk(at: &Path, app: &Path, found: &mut BTreeMap<String, Vec<u8>>) {
         for entry in std::fs::read_dir(at).into_iter().flatten().flatten() {
@@ -208,6 +211,11 @@ fn files(dir: &Path) -> BTreeMap<String, Vec<u8>> {
     let mut found = BTreeMap::new();
     for folder in ["store", "edit_backups", "custom_pilots"] {
         walk(&app.join(folder), &app, &mut found);
+    }
+    for file in ["folders.json", "pilot_folders.json"] {
+        if let Ok(bytes) = std::fs::read(app.join(file)) {
+            found.insert(file.into(), bytes);
+        }
     }
     found
 }
@@ -339,6 +347,27 @@ fn needs_are_written_and_a_loop_is_refused() {
 }
 
 #[test]
+fn an_author_is_set_in_the_manifest_alone() {
+    let (tmp, printed) = alike(
+        |_| {},
+        &["mods", "author", "core", " Xinba "],
+        |_, locked, mods| {
+            locked.set_author(core(mods), "Xinba".into()).unwrap();
+        },
+    );
+    assert_eq!(printed["author"], "Xinba");
+    let dir = tmp.path();
+    let listed = ok(dir, &["mods", "list"])["mods"].clone();
+    assert_eq!(listed[0]["author"], "Xinba");
+    assert_eq!(listed[1]["author"], "");
+    let core_files: Vec<_> = std::fs::read_dir(dir.join(CORE))
+        .unwrap()
+        .map(|e| e.unwrap().file_name())
+        .collect();
+    assert_eq!(core_files, ["mod.json"]);
+}
+
+#[test]
 fn a_picture_is_replaced_as_the_window_does_it() {
     let tmp = setup(&[("core", "[]")]);
     let dir = tmp.path();
@@ -375,6 +404,44 @@ fn a_picture_is_replaced_as_the_window_does_it() {
         tmp.path(),
         &[&other[..], &[&source.display().to_string()]].concat(),
     );
+}
+
+#[test]
+fn the_paths_a_mod_can_replace_are_listed_and_filtered() {
+    let tmp = setup(&[("core", "[]")]);
+    let dir = tmp.path();
+    let no_list = refused(dir, &["mods", "replaceable"]);
+    assert!(
+        no_list["error"]
+            .as_str()
+            .unwrap()
+            .contains("--mods-list-files")
+    );
+    write(
+        &dir.join("mods/game_files.txt"),
+        b"res://assets/sign.png\nres://assets/wall.png\nres://audio/Sign.wav\nres://data/sign.json\n",
+    );
+    for own in ["assets/wall.png", "audio/Sign.wav", "assets/own.png"] {
+        write(&dir.join(CORE).join(own), b"x");
+    }
+    let all = ok(dir, &["mods", "replaceable"]);
+    assert_eq!(
+        all,
+        json!({ "replaceable": ["assets/sign.png", "assets/wall.png", "audio/Sign.wav"] })
+    );
+    let of_core = ok(dir, &["mods", "replaceable", "core"]);
+    assert_eq!(of_core["replaceable"], all["replaceable"]);
+    assert_eq!(
+        of_core["replaced"],
+        json!(["assets/wall.png", "audio/Sign.wav"])
+    );
+    let signs = ok(dir, &["mods", "replaceable", "core", "--filter", "SIGN"]);
+    assert_eq!(
+        signs["replaceable"],
+        json!(["assets/sign.png", "audio/Sign.wav"])
+    );
+    assert_eq!(signs["replaced"], json!(["audio/Sign.wav"]));
+    refused(dir, &["mods", "replaceable", "nope"]);
 }
 
 #[test]
@@ -438,6 +505,7 @@ fn nothing_the_window_refuses_while_the_game_runs_is_done() {
     replaceable(dir);
     add_version(dir, "1.0");
     add_version(dir, "2.0");
+    script_mod(dir, "one", 1);
     put(
         dir,
         "app/store/extra/data/equipment/guns/rifle.json",
@@ -450,17 +518,25 @@ fn nothing_the_window_refuses_while_the_game_runs_is_done() {
     assert_eq!(ok(dir, &["status"])["game_running"], true);
     let refusals: &[&[&str]] = &[
         &["mods", "needs", "core", "--set", "extra"],
+        &["mods", "author", "core", "Other"],
         &["mods", "replace", "core", "assets/sign.png", &sign],
         &["mods", "delete", "core", "--version", "1.0", "--yes"],
         &["items", "patch", "core", GAME_GUN],
         &["items", "tree", "core"],
         &["items", "set", "extra", "rifle", "name=Other"],
+        &["script-mods", "delete", "one", "--yes"],
         &["items", "remove", "extra", "type87", "--yes"],
     ];
     for args in refusals {
         let error = refused(dir, args);
+        // Deleting a mod with code has its own words, as in the window.
+        let why = if args[0] == "script-mods" {
+            "Close the game"
+        } else {
+            "lose"
+        };
         assert!(
-            error["error"].as_str().unwrap().contains("lose"),
+            error["error"].as_str().unwrap().contains(why),
             "{args:?}: {error}"
         );
     }
@@ -656,6 +732,92 @@ fn an_emptied_projectile_model_takes_its_size_with_it() {
     assert_eq!(shown["file"]["projectile"]["model_scale"], Value::Null);
 }
 
+/// A mono 16 bit WAV of half a second of silence.
+fn wav() -> Vec<u8> {
+    let data = 8000u32;
+    let mut out = b"RIFF".to_vec();
+    out.extend((36 + data).to_le_bytes());
+    out.extend(b"WAVEfmt ");
+    out.extend(16u32.to_le_bytes());
+    out.extend(1u16.to_le_bytes());
+    out.extend(1u16.to_le_bytes());
+    out.extend(8000u32.to_le_bytes());
+    out.extend(16000u32.to_le_bytes());
+    out.extend(2u16.to_le_bytes());
+    out.extend(16u16.to_le_bytes());
+    out.extend(b"data");
+    out.extend(data.to_le_bytes());
+    out.resize(out.len() + data as usize, 0);
+    out
+}
+
+#[test]
+fn a_sound_file_is_copied_as_the_window_copies_it() {
+    let picked = tempfile::tempdir().unwrap();
+    let source = picked.path().join("My Boom.WAV");
+    write(&source, &wav());
+    let arg = format!("sound.fire={}", source.display());
+    let args = ["items", "set", "core", "rifle", &arg];
+    let (tmp, _) = alike(rifle, &args, |_, locked, mods| {
+        edit(locked, mods, |doc, _, m, added| {
+            let rel = equipment::sound_path(m, added, "My Boom.WAV", &wav()).unwrap();
+            doc.set_sound("fire", &format!("res://{rel}"));
+            added.insert(rel, Rc::new(wav()));
+        });
+    });
+    let copied = "assets/mods/core/editor_sounds/my_boom.wav";
+    assert!(tmp.path().join(CORE).join(copied).is_file());
+    // A sound the mod already has can be named by its path.
+    let kept = format!("sound.reload=res://{copied}");
+    let shown = ok(tmp.path(), &["items", "set", "core", "rifle", &kept]);
+    assert_eq!(shown["file"]["sounds"]["reload"], format!("res://{copied}"));
+}
+
+#[test]
+fn a_sound_the_game_cannot_play_writes_nothing() {
+    let picked = tempfile::tempdir().unwrap();
+    let file = |name: &str, bytes: &[u8]| {
+        let path = picked.path().join(name);
+        write(&path, bytes);
+        format!("sound.fire={}", path.display())
+    };
+    let mut large = wav();
+    large.resize(4 * 1024 * 1024 + 1, 0);
+    let bad = [
+        "sound.fire=not_a_sound".to_owned(),
+        "sound.fire=res://assets/none.ogg".to_owned(),
+        file("large.wav", &large),
+        file("renamed.ogg", &wav()),
+    ];
+    let tmp = setup(&[("core", "[]")]);
+    let dir = tmp.path();
+    kit(dir);
+    rifle(dir);
+    let before = files(dir);
+    for arg in &bad {
+        refused(dir, &["items", "set", "core", "rifle", arg]);
+    }
+    assert_eq!(files(dir), before);
+    let error = refused(dir, &set(&["sound.fire=not_a_sound"]));
+    assert_eq!(error["sounds"], json!(["bang"]));
+    let shown = ok(dir, &set(&["sound.fire=not_a_sound", "--force"]));
+    assert_eq!(shown["file"]["sounds"]["fire"], "not_a_sound");
+    let shown = ok(dir, &set(&["sound.fire=bang"]));
+    assert_eq!(shown["file"]["sounds"]["fire"], "bang");
+    let shown = ok(dir, &set(&["sound.fire="]));
+    assert_eq!(shown["file"]["sounds"]["fire"], Value::Null);
+}
+
+#[test]
+fn without_the_kit_a_sound_name_is_written_with_a_warning() {
+    let tmp = setup(&[("core", "[]")]);
+    let dir = tmp.path();
+    put(dir, GUN, &json!({ "name": "Rifle" }));
+    let shown = ok(dir, &set(&["sound.fire=anything"]));
+    assert_eq!(shown["file"]["sounds"]["fire"], "anything");
+    assert!(shown["warnings"].to_string().contains("sound"), "{shown}");
+}
+
 /// A `.glb` of one triangle.
 fn triangle() -> Vec<u8> {
     let corners: [f32; 9] = [0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0, 0.0];
@@ -725,7 +887,7 @@ fn patches(dir: &Path) {
                 "about": "The game's own",
                 "model": "res://assets/type87.glb",
                 "stats": { "dmg": 2, "rate": 10 },
-                "sounds": { "fire": "bang" },
+                "sounds": { "fire": "click" },
             }),
         ),
         (GAME_SHIELD, json!({ "name": "Type 92", "style": "plates" })),
@@ -762,7 +924,7 @@ fn a_patch_of_a_gun_is_edited_as_the_window_edits_it() {
         "calibre=57",
         "modes=SEMI,AUTO", // the default, in another order
         "point.muzzle2=1,2,3",
-        "sound.fire=boom",
+        "sound.fire=bang",
         "projectile.kind=missile",
         "projectile.damage=40", // the default
         "projectile.turn=90",
@@ -783,7 +945,7 @@ fn a_patch_of_a_gun_is_edited_as_the_window_edits_it() {
             doc.set_stat(stat("dmg"), Some(3.5));
             doc.set_calibre("57");
             doc.set_point("muzzle2", Some([1.0, 2.0, 3.0]));
-            doc.set_sound("fire", "boom");
+            doc.set_sound("fire", "bang");
             doc.set_projectile_kind(ProjectileKind::Missile);
             doc.set_field_number(field("projectile.turn"), 90.0, Some(limits));
             doc.set_field_flag(field("lock.tones"), true);
@@ -795,7 +957,7 @@ fn a_patch_of_a_gun_is_edited_as_the_window_edits_it() {
         "stats": { "dmg": 3.5 },
         "calibre": 57,
         "points": { "muzzle2": [1.0, 2.0, 3.0] },
-        "sounds": { "fire": "boom" },
+        "sounds": { "fire": "bang" },
         "projectile": { "kind": "missile", "turn": 90 },
         "lock": { "tones": true },
         "picker": "one_handed",
@@ -857,7 +1019,7 @@ fn an_empty_value_takes_any_change_out_of_a_patch() {
         "modes=BURST",
         "scope=2,4",
         "point.two_palm=1,2,3",
-        "sound.fire=boom",
+        "sound.fire=bang",
         "projectile.kind=missile",
         "projectile.turn=90",
         "lock.priority=tank",
@@ -1201,10 +1363,14 @@ fn a_pilots_style_is_saved_as_the_window_saves_it() {
 
 /// Writes a script mod into the library and the profile, as the window leaves it.
 fn script_mod(dir: &Path, id: &str, speed: u32) {
-    let version = dir.join(format!("app/script_mods/{id}/1.0"));
+    script_version(dir, id, "1.0", speed);
+}
+
+fn script_version(dir: &Path, id: &str, release: &str, speed: u32) {
+    let version = dir.join(format!("app/script_mods/{id}/{release}"));
     write(&version.join(format!("files/{id}/a.gd")), b"extends Node");
     let record = json!({
-        "version": 1, "name": id, "release": "1.0", "source": "a.zip",
+        "version": 1, "name": id, "release": release, "source": "a.zip",
         "settings": [
             { "path": format!("autoload/{id}"), "value": format!("\"res://{id}/a.gd\"") },
             { "path": "game/speed", "value": speed.to_string() },
@@ -1343,6 +1509,152 @@ fn sync_warns_about_a_changed_script_mod_and_still_puts_it_in() {
     assert_eq!(script, "extends Node2D");
 }
 
+/// Accepts these as they are and turns them on, as the player does in the window.
+fn turned_on(dir: &Path, ids: &[&str]) {
+    window(dir, |locked, _| {
+        for id in ids {
+            locked.accept_script_mod(id).unwrap();
+            locked.set_script_mod(id, true).unwrap().saved.unwrap();
+        }
+    });
+}
+
+#[test]
+fn a_script_mod_is_moved_and_turned_off_but_never_on() {
+    let tmp = setup(&[("core", "[]")]);
+    let dir = tmp.path();
+    script_mod(dir, "one", 1);
+    script_mod(dir, "two", 2);
+    script_mod(dir, "off", 3);
+    ok(dir, &["mods", "enable", "core"]);
+    turned_on(dir, &["one", "two"]);
+    assert_eq!(ok(dir, &["status"])["script_clashes"][0]["wins"], "two");
+
+    let moved = ok(dir, &["script-mods", "move", "two", "up"]);
+    assert_eq!(moved["order"], json!(["two", "one"]));
+    assert_eq!(ok(dir, &["status"])["script_clashes"][0]["wins"], "one");
+    let moved = ok(dir, &["script-mods", "move", "two", "down"]);
+    assert_eq!(moved["order"], json!(["one", "two"]));
+    let error = refused(dir, &["script-mods", "move", "off", "up"]);
+    assert!(
+        error["error"].as_str().unwrap().contains("not on"),
+        "{error}"
+    );
+
+    ok(dir, &["script-mods", "off", "two"]);
+    let status = ok(dir, &["status"]);
+    let on = [0, 1, 2].map(|at| status["script_mods"][at]["on"].clone());
+    // Listed by id: off, one, two.
+    assert_eq!(on, [json!(false), json!(true), json!(false)]);
+    assert_eq!(status["ticked"], json!(["core"]));
+    let error = refused(dir, &["script-mods", "off", "nope"]);
+    assert_eq!(error["script_mods"], json!(["off", "one", "two"]));
+    refused(dir, &["script-mods", "on", "two"]);
+}
+
+#[test]
+fn a_version_the_player_has_not_accepted_is_not_put_in_use() {
+    let tmp = setup(&[]);
+    let dir = tmp.path();
+    for release in ["1.0", "2.0", "3.0"] {
+        script_version(dir, "one", release, 1);
+        window(dir, |locked, _| {
+            assert!(locked.use_script_version("one", release).unwrap());
+            locked.accept_script_mod("one").unwrap();
+        });
+    }
+    let in_use = || ok(dir, &["status"])["script_mods"][0]["version"].clone();
+    ok(dir, &["script-mods", "use", "one", "1.0"]);
+    assert_eq!(in_use(), "1.0");
+    write(
+        &dir.join("app/script_mods/one/2.0/files/one/a.gd"),
+        b"extends Node2D",
+    );
+    let error = refused(dir, &["script-mods", "use", "one", "2.0"]);
+    assert!(
+        error["error"].as_str().unwrap().contains("window"),
+        "{error}"
+    );
+    let error = refused(dir, &["script-mods", "use", "one", "9"]);
+    assert_eq!(error["versions"], json!(["3.0", "2.0", "1.0"]));
+    assert_eq!(in_use(), "1.0");
+
+    // Deleting the version in use would put 3.0 in its place.
+    window(dir, |locked, _| {
+        assert!(locked.use_script_version("one", "1.0").unwrap());
+    });
+    let path = dir.join("app/script_mods/one/3.0/package.json");
+    let mut record: Value = serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
+    record["unaccepted"] = json!(true);
+    write(&path, record.to_string().as_bytes());
+    let delete = ["script-mods", "delete", "one", "--version", "1.0", "--yes"];
+    let error = refused(dir, &delete);
+    assert!(
+        error["error"].as_str().unwrap().contains("window"),
+        "{error}"
+    );
+    assert_eq!(in_use(), "1.0");
+    assert!(dir.join("app/script_mods/one/1.0").is_dir());
+}
+
+#[test]
+fn deleting_a_script_mod_needs_yes_and_counts_what_was_added() {
+    let tmp = setup(&[("core", "[]")]);
+    let dir = tmp.path();
+    script_version(dir, "one", "1.0", 1);
+    script_version(dir, "one", "2.0", 1);
+    let saved = |release: &str| dir.join(format!("app/script_mods/one/{release}/files/one/save"));
+    write(&saved("2.0"), b"mine");
+    ok(dir, &["mods", "enable", "core"]);
+    turned_on(dir, &["one"]);
+
+    let error = refused(dir, &["script-mods", "delete", "one"]);
+    assert_eq!(error["added_files"], json!({ "count": 1, "bytes": 4 }));
+    assert_eq!(error["would_delete"]["versions"], json!(["2.0", "1.0"]));
+    assert!(saved("2.0").is_file());
+
+    // The file that the mod saved moves to the version that stays.
+    window(dir, |locked, _| {
+        assert!(locked.use_script_version("one", "1.0").unwrap());
+        locked.accept_script_mod("one").unwrap();
+        assert!(locked.use_script_version("one", "2.0").unwrap());
+    });
+    let one_version = ["script-mods", "delete", "one", "--version", "2.0"];
+    let error = refused(dir, &one_version);
+    assert_eq!(error["added_files"]["count"], 0);
+    let deleted = ok(dir, &[&one_version[..], &["--yes"]].concat());
+    assert_eq!(deleted["deleted_versions"], json!(["2.0"]));
+    assert_eq!(std::fs::read(saved("1.0")).unwrap(), b"mine");
+    let error = refused(dir, &["script-mods", "delete", "one", "--version", "1.0"]);
+    assert!(
+        error["error"].as_str().unwrap().contains("only version"),
+        "{error}"
+    );
+
+    let deleted = ok(dir, &["script-mods", "delete", "one", "--yes"]);
+    assert_eq!(deleted["deleted_versions"], json!(["1.0"]));
+    let status = ok(dir, &["status"]);
+    assert_eq!(status["script_mods"], json!([]));
+    assert_eq!(status["ticked"], json!(["core"]));
+}
+
+#[cfg(windows)]
+#[test]
+fn a_script_mod_turned_off_leaves_the_game_at_the_next_sync() {
+    let tmp = setup(&[("core", "[]")]);
+    let dir = tmp.path();
+    script_mod(dir, "one", 1);
+    ok(dir, &["mods", "enable", "core"]);
+    turned_on(dir, &["one"]);
+    ok(dir, &["sync"]);
+    assert!(dir.join("one/a.gd").is_file());
+    ok(dir, &["script-mods", "off", "one"]);
+    let synced = ok(dir, &["sync"]);
+    assert_eq!(synced["script_mods"], json!([]));
+    assert_eq!(synced["linked"], json!(["core"]));
+    assert!(!dir.join("one").exists());
+}
+
 #[test]
 fn a_zip_with_code_is_left_for_the_window() {
     let tmp = setup(&[]);
@@ -1379,4 +1691,183 @@ fn a_zip_with_code_is_left_for_the_window() {
     let (added, said) = add("both.zip", &[script, settings, manifest]);
     assert!(added, "{said}");
     assert_eq!(listed(dir)["id"], "core");
+}
+
+#[test]
+fn a_folder_with_code_is_left_for_the_window() {
+    let tmp = setup(&[]);
+    let dir = tmp.path();
+    let script = ("one/a.gd", "extends Node");
+    let settings = ("override.cfg", "[autoload]\none=\"*res://one/a.gd\"\n");
+    let manifest = (
+        "mods/two/mod.json",
+        r#"{"id":"two","name":"Two","version":"1"}"#,
+    );
+    let add = |name: &str, files: &[(&str, &str)]| {
+        let folder = dir.join(name);
+        for (file, text) in files {
+            write(&folder.join(file), text.as_bytes());
+        }
+        cli(dir, &["mods", "add", &folder.display().to_string()])
+    };
+    let unusable = ("override.cfg", "[autoload]\none=load(1)\n");
+
+    for (name, files, wanted) in [
+        ("code", &[script, settings][..], "mod with code"),
+        ("both", &[script, settings, manifest][..], "mod with code"),
+        ("unusable", &[script, unusable, manifest][..], "line 2"),
+    ] {
+        let (added, said) = add(name, files);
+        let error = said["error"].as_str().unwrap();
+        assert!(!added && error.contains(wanted), "{name}: {said}");
+    }
+    assert_eq!(ok(dir, &["mods", "list"])["mods"], json!([]));
+    assert_eq!(ok(dir, &["status"])["script_mods"], json!([]));
+
+    // Settings that set nothing are no reason to leave a folder's mods out.
+    let nothing = ("override.cfg", "[autoload]\n");
+    let (added, said) = add("nothing", &[script, nothing, manifest]);
+    assert!(added, "{said}");
+    assert_eq!(said["added_mods"][0]["id"], "two");
+}
+
+/// A collection `pack` of two mods, and the folder "Mine" in both lists.
+fn foldered(dir: &Path) {
+    for (id, requires) in [
+        ("pack", json!(["left", "right"])),
+        ("left", json!([])),
+        ("right", json!([])),
+    ] {
+        put(
+            dir,
+            &format!("app/store/{id}/mod.json"),
+            &json!({ "id": id, "name": id, "version": "1", "author": "a", "requires": requires }),
+        );
+    }
+    write(&dir.join("app/custom_pilots/Aiko.glb"), b"glb");
+    for file in ["app/folders.json", "app/pilot_folders.json"] {
+        put(dir, file, &json!({ "version": 1, "names": ["Mine"] }));
+    }
+}
+
+fn keys(keys: &[&str]) -> Vec<String> {
+    keys.iter().map(|k| (*k).to_owned()).collect()
+}
+
+#[test]
+fn mods_and_pilots_are_moved_as_the_window_moves_them() {
+    let (tmp, printed) = alike(
+        foldered,
+        &["folders", "move", "mods", "pack", "core", "--to", "mine"],
+        |_, locked, _| {
+            let moved = keys(&["core", "left", "pack", "right"]);
+            locked
+                .change_folders(|folders| folders.file(&moved, Some("Mine")))
+                .unwrap();
+        },
+    );
+    assert_eq!(printed["moved"], json!(["core", "left", "pack", "right"]));
+    let listed = ok(tmp.path(), &["folders", "list", "mods"]);
+    assert_eq!(
+        listed["folders"],
+        json!([{ "name": "Mine", "mods": ["core", "left", "pack", "right"] }])
+    );
+
+    let (tmp, _) = alike(
+        foldered,
+        &["folders", "move", "pilots", "AIKO", "--to", "Mine"],
+        |_, locked, _| {
+            locked
+                .change_pilot_folders(|folders| folders.file(&keys(&["aiko"]), Some("Mine")))
+                .unwrap();
+        },
+    );
+    let dir = tmp.path();
+    assert_eq!(ok(dir, &["pilots", "list"])["pilots"][0]["folder"], "Mine");
+    assert_eq!(
+        ok(dir, &["folders", "list", "pilots"])["folders"],
+        json!([{ "name": "Mine", "pilots": ["Aiko"] }])
+    );
+    ok(dir, &["folders", "move", "pilots", "Aiko", "--out"]);
+    assert_eq!(
+        ok(dir, &["pilots", "list"])["pilots"][0]["folder"],
+        Value::Null
+    );
+}
+
+#[test]
+fn a_folder_is_made_renamed_and_deleted_as_the_window_does_it() {
+    alike(
+        foldered,
+        &["folders", "create", "mods", " Big ones "],
+        |_, locked, _| {
+            locked
+                .change_folders(|folders| {
+                    folders.create("Big ones");
+                })
+                .unwrap();
+        },
+    );
+    alike(
+        foldered,
+        &["folders", "rename", "pilots", "MINE", "Aces"],
+        |_, locked, _| {
+            locked
+                .change_pilot_folders(|folders| {
+                    folders.rename("Mine", "Aces");
+                })
+                .unwrap();
+        },
+    );
+    let filed = |dir: &Path| {
+        foldered(dir);
+        ok(dir, &["folders", "move", "mods", "core", "--to", "Mine"]);
+    };
+    let (tmp, _) = alike(
+        filed,
+        &["folders", "delete", "mods", "mine", "--yes"],
+        |_, locked, _| {
+            locked
+                .change_folders(|folders| folders.delete("Mine"))
+                .unwrap();
+        },
+    );
+    let listed = ok(tmp.path(), &["mods", "list"]);
+    let mods = listed["mods"].as_array().unwrap();
+    let core = mods.iter().find(|m| m["id"] == "core").expect("core stays");
+    assert_eq!(core["folder"], Value::Null);
+}
+
+#[test]
+fn mods_are_sorted_as_the_window_sorts_them() {
+    let sortable = |dir: &Path| {
+        foldered(dir);
+        put(
+            dir,
+            &format!("{CORE}/data/equipment/guns/rifle.json"),
+            &json!({ "name": "Rifle" }),
+        );
+        ok(dir, &["folders", "move", "mods", "extra", "--to", "Mine"]);
+        ok(dir, &["mods", "enable", "core"]);
+    };
+    let (tmp, printed) = alike(
+        sortable,
+        &["folders", "sort", "--yes"],
+        |_, locked, mods| {
+            let manifests: Vec<_> = mods.iter().map(|m| &m.manifest).collect();
+            let collections = collection::collections(&manifests);
+            let plan = folders::plan(mods, &collections, locked.folders.as_ref().unwrap());
+            locked
+                .change_folders(|folders| folders.apply(&plan))
+                .unwrap();
+        },
+    );
+    let moved = &printed["moved"];
+    assert_eq!(moved["extra"], Value::Null, "{moved}");
+    for id in ["core", "pack", "left", "right"] {
+        assert!(moved[id].is_string(), "{id}: {moved}");
+    }
+    let dir = tmp.path();
+    assert_eq!(ok(dir, &["status"])["ticked"], json!(["core"]));
+    assert_eq!(ok(dir, &["folders", "sort"])["moved"], json!({}));
 }
