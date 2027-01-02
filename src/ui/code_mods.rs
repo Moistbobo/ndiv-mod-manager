@@ -17,7 +17,7 @@ use super::{Action, MenuChoice, row_menu};
 use crate::App;
 use crate::code_mods::{Ask, CodeRow};
 
-const ROW_H: f32 = 40.0;
+const ROW_H: f32 = 48.0;
 const TEXT_X: f32 = 60.0;
 /// The middle of the priority number, between the box and the name.
 const NUMBER_X: f32 = 41.0;
@@ -106,7 +106,7 @@ pub fn row(
     let badge_w = paint_badge(ui, right, label, color);
     let version = Rect::from_min_max(
         pos2(rect.right() - 10.0 - VERSION_W, rect.top() + 21.0),
-        pos2(rect.right() - 10.0, rect.bottom() - 2.0),
+        pos2(rect.right() - 10.0, rect.bottom() - 3.0),
     );
 
     let name_color = if row.on { pal.text } else { pal.faint };
@@ -118,7 +118,7 @@ pub fn row(
     let mut response = response;
     for (words, y, size, color, end) in [
         (&row.name, 12.0, 13.0, name_color, right.x - badge_w),
-        (&folders, 30.0, 11.0, pal.dim, version.left()),
+        (&folders, 33.0, 11.0, pal.dim, version.left()),
     ] {
         let job = LayoutJob::simple_singleline(words.clone(), FontId::proportional(size), color);
         let galley = truncated(ui, job, end - 8.0 - left);
