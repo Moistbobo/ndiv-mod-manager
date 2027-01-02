@@ -27,6 +27,13 @@ jobs:
 
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
 
+      # The journeys run a second time on a drive without hard links or junctions.
+      - name: Make an exFAT drive
+        shell: pwsh
+        run: |
+          ./tools/exfat-drive.ps1
+          "NDIV_E2E_NON_NTFS=X:\tmp" >> $env:GITHUB_ENV
+
       - name: Check (fmt, clippy, tests)
         shell: pwsh
         run: ./check.ps1

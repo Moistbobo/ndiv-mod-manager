@@ -16,9 +16,37 @@ use crate::{App, ui};
 
 const SCREEN: egui::Vec2 = vec2(1600.0, 1000.0);
 const ALONE: &str = "NDIV_E2E";
+/// A folder on a drive without links, such as exFAT, for the second run of each journey.
+const NON_NTFS: &str = "NDIV_E2E_NON_NTFS";
 
-/// Runs `body` in a process of its own. `name` is the test's path, without the crate.
+/// Runs `body` in a process of its own, once on the system's drive and once on a drive without
+/// links when `NDIV_E2E_NON_NTFS` names one. `name` is the test's path, without the crate.
 pub fn journey(module: &str, name: &str, body: impl FnOnce(&mut Gui)) {
+    let without_links = std::env::var_os(NON_NTFS)
+        .filter(|dir| !dir.is_empty())
+        .map(PathBuf::from);
+    if let Some(dir) = &without_links {
+        assert!(
+            ndiv_mod_manager::link::lacks_links(dir),
+            "{NON_NTFS} is on a drive with links: {}",
+            dir.display()
+        );
+    }
+    let roots = std::iter::once(std::env::temp_dir()).chain(without_links);
+    run(module, name, roots, body);
+}
+
+/// For what a drive without links turns off, such as mods with code.
+pub fn ntfs_journey(module: &str, name: &str, body: impl FnOnce(&mut Gui)) {
+    run(module, name, std::iter::once(std::env::temp_dir()), body);
+}
+
+fn run(
+    module: &str,
+    name: &str,
+    roots: impl Iterator<Item = PathBuf>,
+    body: impl FnOnce(&mut Gui),
+) {
     let module = module.split_once("::").map_or(module, |(_, rest)| rest);
     let test = format!("{module}::{name}");
     if std::env::var(ALONE).is_ok_and(|running| running == test) {
@@ -28,20 +56,23 @@ pub fn journey(module: &str, name: &str, body: impl FnOnce(&mut Gui)) {
         write(&sandbox.join("done"), "");
         return;
     }
-    let sandbox = tempfile::tempdir().unwrap();
-    // The long form of the path, which is how a running program's path reads.
-    let dir = std::fs::canonicalize(sandbox.path()).unwrap();
-    let dir = PathBuf::from(dir.to_string_lossy().trim_start_matches(r"\\?\").to_owned());
-    let status = Command::new(std::env::current_exe().unwrap())
-        .args(["--exact", &test, "--nocapture", "--include-ignored"])
-        .env(ALONE, &test)
-        .env("NDIV_E2E_DIR", &dir)
-        .env("APPDATA", dir.join("appdata"))
-        .status()
-        .unwrap();
-    assert!(status.success(), "see the output above");
-    // A child that matched no test ends well too.
-    assert!(dir.join("done").is_file(), "{test} did not run");
+    for root in roots {
+        let sandbox = tempfile::tempdir_in(&root).unwrap();
+        // The long form of the path, which is how a running program's path reads.
+        let dir = std::fs::canonicalize(sandbox.path()).unwrap();
+        let dir = PathBuf::from(dir.to_string_lossy().trim_start_matches(r"\\?\").to_owned());
+        let status = Command::new(std::env::current_exe().unwrap())
+            .args(["--exact", &test, "--nocapture", "--include-ignored"])
+            .env(ALONE, &test)
+            .env("NDIV_E2E_DIR", &dir)
+            .env("APPDATA", dir.join("appdata"))
+            .status()
+            .unwrap();
+        let on = root.display();
+        assert!(status.success(), "on {on}: see the output above");
+        // A child that matched no test ends well too.
+        assert!(dir.join("done").is_file(), "{test} did not run on {on}");
+    }
 }
 
 pub fn write(path: &Path, bytes: impl AsRef<[u8]>) {
@@ -120,6 +151,8 @@ impl Gui {
         // The first start writes the settings that the journeys begin with.
         let mut first = App::new(AppPaths::in_dir(dir), dir);
         first.session.config.game_dir = Some(dir.join("game"));
+        // Read already, where the drive has no links: it would stand in front of every journey.
+        first.session.config.compat_notice_for = first.session.config.game_dir.clone();
         first.session.config.language = LanguageChoice::En;
         first.session.config.mod_editor = true;
         first.session.lock().unwrap().save_config().unwrap();
@@ -148,6 +181,11 @@ impl Gui {
         gui.plug_in_camera();
         gui.settle();
         gui
+    }
+
+    /// Whether this is the run on a drive without links.
+    pub fn without_links(&self) -> bool {
+        ndiv_mod_manager::link::lacks_links(&self.dir)
     }
 
     /// Closes the manager and opens it again.

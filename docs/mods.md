@@ -95,7 +95,8 @@ change the **Mods folder**. Otherwise mods are kept in `store\` beside the exe.
     A folder you put beside the game by hand is never touched: a mod that needs that name stays out,
     and the message says what to move. What a script saves in its folder is kept in the library,
     and follows the version in use. If your `override.cfg` has a line of the kind that greys the
-    boxes below, no mod with code is put in the game.
+    boxes below, no mod with code is put in the game. Mods with code are also off when the game or
+    the manager is on a drive without NTFS, such as an exFAT drive. Install them by hand there.
   - An export carries these mods with every version and the files they saved. After an import they
     are off, and each asks you to accept the disclaimer again the first time you turn it on.
 - **Installed by hand.** Scripts that `override.cfg` already loads from outside the game's `mods`

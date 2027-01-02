@@ -344,6 +344,12 @@ struct App {
     busy: Option<busy::Busy>,
     /// The installed game's version, from its changelog.
     game_version: Option<String>,
+    /// The game is on a drive without links, so what goes into it is copied.
+    compatibility_mode: bool,
+    /// The game's drive or the manager's can't hold mods with code.
+    code_mods_off: bool,
+    /// The explanation of compatibility mode has been asked for.
+    compat_details: bool,
     /// The kit's list of files, when the game is new enough for the Multiplayer tab.
     mp_reference: Option<Reference>,
     multiplayer: ui::MultiplayerPane,
@@ -456,6 +462,9 @@ impl App {
             close_confirmed: false,
             busy: None,
             game_version: None,
+            compatibility_mode: false,
+            code_mods_off: false,
+            compat_details: false,
             mp_reference: None,
             multiplayer: ui::MultiplayerPane::default(),
             duplicates: BTreeSet::new(),
@@ -2190,7 +2199,7 @@ impl App {
             on,
             total: names.len(),
         };
-        self.start_busy(busy::Busy::start(kind, lock, move |done| {
+        self.start_busy(busy::Busy::start(kind, lock, move |done, _| {
             busy::Done::Pilots {
                 on,
                 outcome: work(done),
@@ -2232,6 +2241,12 @@ impl App {
             busy::Done::Pilots { on, outcome } => {
                 drop(self.session.take_back(lock));
                 self.show_pilots_switched(on, outcome);
+            }
+            busy::Done::Sync(synced) => {
+                let session = self.session.take_back(lock);
+                let synced = synced.and_then(|report| Ok((report, session.sync_scripts()?)));
+                drop(session);
+                self.show_synced(synced);
             }
             busy::Done::Launch(synced) => {
                 let session = self.session.take_back(lock);
@@ -2507,6 +2522,9 @@ impl App {
     }
 
     fn read_game_version(&mut self) {
+        let game_dir = self.session.config.game_dir.as_deref();
+        self.compatibility_mode = game_dir.is_some_and(ndiv_mod_manager::link::lacks_links);
+        self.code_mods_off = !self.session.script_mods_supported();
         self.game_version = self
             .session
             .config
@@ -2723,6 +2741,15 @@ impl App {
         if let Err(e) = self.session.refuse_launch_while_running() {
             return self.fail(e);
         }
+        self.link_away(busy::Kind::Launch, busy::Done::Launch);
+    }
+
+    /// Links the ticked mods on a thread of their own, with the window showing how far it is.
+    fn link_away(
+        &mut self,
+        kind: busy::Kind,
+        done: fn(ndiv_mod_manager::Result<SyncReport>) -> busy::Done,
+    ) {
         // Read under the lock, so that a version another process has just chosen is linked.
         let started = self.session.lock().and_then(|s| {
             let work = s.sync_scanned()?;
@@ -2732,8 +2759,8 @@ impl App {
             Ok(started) => started,
             Err(e) => return self.fail(e),
         };
-        self.start_busy(busy::Busy::start(busy::Kind::Launch, lock, move |_| {
-            busy::Done::Launch(work())
+        self.start_busy(busy::Busy::start(kind, lock, move |_, copied| {
+            done(work(copied))
         }));
     }
 
@@ -2856,7 +2883,12 @@ impl App {
             }
             return;
         }
-        self.sync_now();
+        // Copies take long enough to show.
+        if self.compatibility_mode {
+            self.link_away(busy::Kind::Sync, busy::Done::Sync);
+        } else {
+            self.sync_now();
+        }
     }
 
     fn act(&mut self, action: Action, ctx: &egui::Context) {
@@ -3171,6 +3203,12 @@ impl App {
                 self.change_config(|config| config.mod_editor = true);
             }
             Action::CancelModEditor => self.version_presses = 0,
+            Action::CompatDetails => self.compat_details = true,
+            Action::CloseCompatNotice => {
+                self.compat_details = false;
+                let read = self.session.config.game_dir.clone();
+                self.change_config(|config| config.compat_notice_for = read);
+            }
             Action::SetAgentAccess(on) => self.set_agent_access(on),
             Action::SetTelemetry(on) => self.set_telemetry(on),
             Action::OpenConflicts => {
@@ -3210,6 +3248,7 @@ impl App {
             self.refresh_pilots();
             self.refresh_user_files();
             self.refresh_scripts();
+            self.refresh_code_mods();
         } else {
             self.fail(text::exe_not_there(game::EXE_NAME));
         }

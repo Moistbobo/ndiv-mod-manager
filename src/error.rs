@@ -84,6 +84,8 @@ pub enum Error {
     Export(String),
     #[error("{0}")]
     Import(String),
+    #[error("{}", text::code_mods_need_ntfs())]
+    ScriptModsUnsupported,
 }
 
 impl Error {
