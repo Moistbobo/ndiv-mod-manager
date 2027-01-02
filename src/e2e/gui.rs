@@ -199,6 +199,13 @@ impl Gui {
         self.draw(events, dropped, Vec::new());
     }
 
+    /// One frame with no input, and how long it took.
+    pub fn redraw(&mut self) -> Duration {
+        let started = Instant::now();
+        self.frame(Vec::new(), Vec::new());
+        started.elapsed()
+    }
+
     /// The window's close button, or Alt+F4.
     pub fn request_close(&mut self) {
         (self.kept_open, self.restored) = (false, false);
@@ -381,8 +388,22 @@ impl Gui {
 
     /// Frames with no input, for layouts that take more than one to settle.
     pub fn settle(&mut self) {
-        for _ in 0..3 {
-            self.frame(Vec::new(), Vec::new());
+        let started = Instant::now();
+        loop {
+            // What has just been read still needs its three frames.
+            let was_reading = self.app.reading.is_some();
+            for _ in 0..3 {
+                self.frame(Vec::new(), Vec::new());
+            }
+            if !was_reading && self.app.reading.is_none() {
+                return;
+            }
+            assert!(
+                started.elapsed() < Duration::from_secs(600),
+                "{}",
+                self.screen()
+            );
+            std::thread::sleep(Duration::from_millis(1));
         }
     }
 

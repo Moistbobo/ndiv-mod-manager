@@ -18,7 +18,7 @@ mod test_page;
 use std::collections::{BTreeMap, BTreeSet};
 use std::ops::RangeInclusive;
 use std::path::{Path, PathBuf};
-use std::rc::Rc;
+use std::sync::Arc;
 
 use eframe::egui::{self, Align, Align2, FontId, Layout, RichText, Stroke, vec2};
 use glam::Vec3;
@@ -50,7 +50,10 @@ pub(super) mod replace;
 
 use super::theme::Palette;
 use super::widgets::{self, paint_badge};
-use super::{Action, Shown, delete_pressed, keyed_row, list_keys, paint_selected, shown_switch};
+use super::{
+    Action, ROW_H, Shown, delete_pressed, keyed_row, list_keys, paint_selected, shown_switch,
+    skip_row,
+};
 use crate::{App, Confirm};
 
 pub(super) use machine::arm_range;
@@ -63,7 +66,7 @@ pub(super) use machine::rot_range as mount_rot_range;
 pub(crate) struct Turn {
     /// The picked file's name.
     pub name: String,
-    pub model: Rc<Model>,
+    pub model: Arc<Model>,
     pub nose: Nose,
 }
 
@@ -91,7 +94,7 @@ impl Draft {
                 .files
                 .iter()
                 .zip(&other.files)
-                .all(|((a, x), (b, y))| a == b && (Rc::ptr_eq(x, y) || x == y))
+                .all(|((a, x), (b, y))| a == b && (Arc::ptr_eq(x, y) || x == y))
     }
 }
 
@@ -241,8 +244,8 @@ impl Open {
 }
 
 /// What the last read of the mods was made from.
-#[derive(PartialEq)]
-struct ReadFrom {
+#[derive(Clone, PartialEq)]
+pub struct ReadFrom {
     /// In scan order.
     mods: Vec<(PathBuf, Stamp)>,
     game: Option<(PathBuf, Stamp)>,
@@ -285,7 +288,7 @@ pub struct EditorPane {
     /// Scroll the list to the selected item, for a jump from another page.
     reveal: bool,
     /// The game's guns and shields, which a patch is read on.
-    game_files: BTreeMap<String, Rc<Map<String, Value>>>,
+    game_files: BTreeMap<String, Arc<Map<String, Value>>>,
     /// What the kit says of the servo strain numbers.
     strain: StrainKit,
     beta_ranges: BetaRanges,
@@ -398,6 +401,13 @@ impl EditorPane {
         self.edits.remove(mod_id);
     }
 
+    /// The mod's items. `items` is ordered by mod id.
+    fn items_of(&self, mod_id: &str) -> &[ItemRef] {
+        let from = self.items.partition_point(|i| i.mod_id.as_str() < mod_id);
+        let rest = &self.items[from..];
+        &rest[..rest.partition_point(|i| i.mod_id == mod_id)]
+    }
+
     /// Whether the mod has the game file `target`, whole or patched.
     fn has_target(&self, mod_id: &str, target: &str) -> bool {
         self.items
@@ -422,7 +432,7 @@ impl EditorPane {
 
     /// Whether the mod has anything for this page to show.
     pub fn has_items(&self, mod_id: &str) -> bool {
-        self.items.iter().any(|i| i.mod_id == mod_id) || self.replace.of(mod_id).is_some()
+        !self.items_of(mod_id).is_empty() || self.replace.of(mod_id).is_some()
     }
 
     /// Selects one of the mod's items, keeping the selected one if it is the mod's, and brings it
@@ -619,6 +629,46 @@ impl EditorPane {
         self.opened
     }
 
+    /// What `read_ahead` compares with, once the page has been opened.
+    pub fn last_read(&self) -> Option<ReadFrom> {
+        self.read_from.clone()
+    }
+
+    /// Reads what the page lists on a thread other than the window's. `None` when nothing
+    /// changed since `last_read`.
+    pub fn read_ahead(
+        mods: &[StoreMod],
+        game_dir: Option<&Path>,
+        last_read: Option<ReadFrom>,
+    ) -> Option<Self> {
+        let from = ReadFrom::of(mods, game_dir);
+        if from.is_some() && from == last_read {
+            return None;
+        }
+        let mut read = Self::default();
+        let whole = read.read_mods(mods, game_dir);
+        read.read_from = from.filter(|_| whole);
+        Some(read)
+    }
+
+    /// Takes over what `read_ahead` read. Unsaved changes stay, and a `sync` then only reads
+    /// again what changed since.
+    pub fn adopt(&mut self, read: Self) {
+        self.items = read.items;
+        self.names = read.names;
+        self.game_files = read.game_files;
+        self.strain = read.strain;
+        self.beta_ranges = read.beta_ranges;
+        self.mounting = read.mounting;
+        self.research = read.research;
+        self.profiles = read.profiles;
+        self.trees = read.trees;
+        self.lockables = read.lockables;
+        self.replace.adopt(read.replace);
+        self.read_from = read.read_from;
+        self.opened = true;
+    }
+
     /// Each mod's items and replaced files, which is all the mods list needs. `false` when a mod
     /// could not be read.
     pub fn list(&mut self, mods: &[StoreMod], game_dir: Option<&Path>) -> bool {
@@ -633,6 +683,8 @@ impl EditorPane {
                 })
             })
             .collect();
+        // Stable, so each mod's items keep their order.
+        self.items.sort_by(|a, b| a.mod_id.cmp(&b.mod_id));
         self.replace.sync(mods, game_dir);
         whole
     }
@@ -804,7 +856,9 @@ pub fn list(app: &mut App, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
     let reveal = std::mem::take(&mut app.editor.reveal);
     let filter = app.editor.filter.trim().to_lowercase();
     let mut mods: Vec<&StoreMod> = app.mods.iter().collect();
-    mods.sort_by_key(|m| m.manifest.name.to_lowercase());
+    mods.sort_by_cached_key(|m| m.manifest.name.to_lowercase());
+    // Every header here has one line, so all are as tall.
+    let header_height = widgets::header_height(ui);
     egui::ScrollArea::vertical()
         .auto_shrink(false)
         .show(ui, |ui| {
@@ -817,13 +871,13 @@ pub fn list(app: &mut App, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
                 {
                     continue;
                 }
-                let mod_matches = m.manifest.name.to_lowercase().contains(&filter)
+                let mod_matches = filter.is_empty()
+                    || m.manifest.name.to_lowercase().contains(&filter)
                     || m.manifest.id.contains(&filter);
                 let items: Vec<&ItemRef> = app
                     .editor
-                    .items
+                    .items_of(&m.manifest.id)
                     .iter()
-                    .filter(|i| i.mod_id == m.manifest.id)
                     .filter(|i| mod_matches || item_name(app, i).to_lowercase().contains(&filter))
                     .collect();
                 let replaced = app
@@ -836,14 +890,25 @@ pub fn list(app: &mut App, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
                     continue;
                 }
                 any = true;
-                let slot = widgets::header_with_room(
-                    ui,
-                    &m.manifest.name.to_uppercase(),
-                    &m.manifest.version,
-                    widgets::button_width(ui, text::add_more()) + ADD_MARGIN,
-                );
-                add_menu(app, ui, slot, m, actions);
+                if !widgets::skip(ui, header_height) {
+                    let slot = widgets::header_with_room(
+                        ui,
+                        &m.manifest.name.to_uppercase(),
+                        &m.manifest.version,
+                        widgets::button_width(ui, text::add_more()) + ADD_MARGIN,
+                    );
+                    add_menu(app, ui, slot, m, actions);
+                }
                 for (n, item) in items.into_iter().enumerate() {
+                    let next = ui.cursor().min;
+                    if skip_row(ui) {
+                        if reveal && app.editor.selected.as_ref() == Some(item) {
+                            let size = vec2(ui.available_width(), ROW_H);
+                            let rect = egui::Rect::from_min_size(next, size);
+                            ui.scroll_to_rect(rect, Some(Align::Center));
+                        }
+                        continue;
+                    }
                     let (rect, resp) = keyed_row(ui, n, item);
                     if app.editor.selected.as_ref() == Some(item) {
                         paint_selected(ui, rect);
@@ -922,7 +987,9 @@ pub fn list(app: &mut App, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
                         actions.push(Action::ItemContactSheet(item));
                     }
                 }
-                if let Some(count) = replaced {
+                if let Some(count) = replaced
+                    && !skip_row(ui)
+                {
                     replace::list_row(app, ui, &m.manifest.id, count, actions);
                 }
             }
@@ -1354,7 +1421,7 @@ fn form(app: &mut App, ui: &mut egui::Ui, actions: &mut Vec<Action>, item: &Item
                         Kind::Fcs => fcs::cards(ui, item, &mut open.doc, limits),
                         Kind::Pilots => {
                             let kit = app.editor.game_files.get(PILOT_RANKS_FILE);
-                            pilot_classes::cards(ui, &mut open.doc, kit.map(Rc::as_ref));
+                            pilot_classes::cards(ui, &mut open.doc, kit.map(Arc::as_ref));
                         }
                         Kind::Strain => strain::cards(ui, &mut open.doc, &app.editor.strain),
                         Kind::Beta => {
@@ -3110,7 +3177,7 @@ mod tests {
         let before = Draft {
             doc: doc("a"),
             turns: Turns::new(),
-            files: PendingFiles::from([("a.wav".into(), Rc::new(vec![1, 2, 3]))]),
+            files: PendingFiles::from([("a.wav".into(), Arc::new(vec![1, 2, 3]))]),
             edit: ManifestEdit::default(),
             locks: Locks::new(),
         };

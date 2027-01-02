@@ -7,7 +7,7 @@ use std::collections::BTreeMap;
 use std::io::Write;
 use std::path::Path;
 use std::process::{Command, Stdio};
-use std::rc::Rc;
+use std::sync::Arc;
 
 use common::*;
 use ndiv_mod_manager::collection;
@@ -630,7 +630,7 @@ fn a_projectile_model_is_converted_as_the_window_converts_it() {
                 .into_bytes();
             let rel = equipment::model_path(m, added, "shot.glb", &scene).unwrap();
             doc.set_model(ModelSlot::Projectile, &format!("res://{rel}"));
-            added.insert(rel, Rc::new(scene));
+            added.insert(rel, Arc::new(scene));
         });
     });
     assert!(
@@ -686,7 +686,7 @@ fn a_sound_file_is_copied_as_the_window_copies_it() {
         edit(locked, mods, |doc, _, m, added| {
             let rel = equipment::sound_path(m, added, "My Boom.WAV", &wav()).unwrap();
             doc.set_sound("fire", &format!("res://{rel}"));
-            added.insert(rel, Rc::new(wav()));
+            added.insert(rel, Arc::new(wav()));
         });
     });
     let copied = "assets/mods/core/editor_sounds/my_boom.wav";

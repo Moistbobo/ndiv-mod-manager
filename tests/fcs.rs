@@ -1,6 +1,6 @@
 use std::fs;
 use std::path::Path;
-use std::rc::Rc;
+use std::sync::Arc;
 
 use ndiv_mod_manager::equipment::{
     Document, FCS_FILE, IdProblem, ItemRef, Kind, STANDARD_PROFILE, add_patch, fcs_profiles, items,
@@ -14,7 +14,7 @@ fn whole(file: Value) -> Document {
 
 /// A patch on the empty file that stands for the game's, which the kit leaves out.
 fn patch() -> Document {
-    Document::patched(Rc::default(), b"{}").unwrap()
+    Document::patched(Arc::default(), b"{}").unwrap()
 }
 
 fn saved(doc: &Document) -> Value {

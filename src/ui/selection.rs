@@ -1,6 +1,6 @@
 //! Which rows of a list are selected, by the usual rules for click, Shift+click and Ctrl+click.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeSet, HashSet};
 
 #[derive(Debug, Default)]
 pub struct Selection {
@@ -66,7 +66,11 @@ impl Selection {
 
     /// Drops rows that are no longer shown, so nothing unseen is acted on.
     pub fn retain(&mut self, order: &[String]) {
-        self.keys.retain(|k| order.contains(k));
+        if self.keys.is_empty() {
+            return;
+        }
+        let order: HashSet<&str> = order.iter().map(String::as_str).collect();
+        self.keys.retain(|k| order.contains(k.as_str()));
     }
 }
 

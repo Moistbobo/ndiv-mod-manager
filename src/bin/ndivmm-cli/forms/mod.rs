@@ -15,6 +15,7 @@ use std::cell::OnceCell;
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
+use std::sync::Arc;
 
 use ndiv_mod_manager::equipment::{
     self, Backup, BetaRanges, Document, ItemRef, Kind, Lockable, Locks, PendingFiles, StrainKit,
@@ -38,7 +39,7 @@ pub struct Ctx<'a> {
     pub game_dir: Option<PathBuf>,
     mods: &'a [StoreMod],
     pub limits: Option<Limits>,
-    pub game_files: BTreeMap<String, Rc<Map<String, Value>>>,
+    pub game_files: BTreeMap<String, Arc<Map<String, Value>>>,
     /// Every id that `requires_tech` can name.
     pub research: BTreeSet<String>,
     /// Every mod's aim profiles.

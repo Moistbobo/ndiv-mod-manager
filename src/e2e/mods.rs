@@ -5,6 +5,7 @@ use std::io::Write;
 use ndiv_mod_manager::config::LanguageChoice;
 use ndiv_mod_manager::text;
 
+use super::gui::write;
 use super::tour::speak;
 use super::{journey, ntfs_journey};
 
@@ -306,6 +307,43 @@ fn the_tallest_add_dialog_fits_the_smallest_window() {
             assert!(warning.bottom() < update.top(), "{warning:?}");
             assert!(update.bottom() < 505.0, "{update:?}");
             assert!(cancel.bottom() < 505.0, "{cancel:?}");
+        },
+    );
+}
+
+#[test]
+fn a_list_longer_than_the_window_scrolls_to_mods_that_work() {
+    journey(
+        module_path!(),
+        "a_list_longer_than_the_window_scrolls_to_mods_that_work",
+        |gui| {
+            for n in 0..200 {
+                let id = format!("zulu{n:03}");
+                write(
+                    &gui.dir.join(format!("store/{id}/mod.json")),
+                    format!(r#"{{"id":"{id}","name":"Zulu {n:03}","version":"1.0"}}"#),
+                );
+                write(
+                    &gui.dir
+                        .join(format!("store/{id}/data/equipment/guns/{id}.json")),
+                    format!(r#"{{"name":"RIFLE {n:03}","stats":{{"rate":1}}}}"#),
+                );
+            }
+            gui.restart();
+            assert!(!gui.sees("Zulu 199"));
+            let over_the_list = gui.at("Alpha Base").center();
+            for _ in 0..4 {
+                gui.scroll_down(over_the_list);
+            }
+            assert!(!gui.sees("Alpha Base"));
+            gui.tick("Zulu 199");
+            assert!(gui.app.session.enabled().contains("zulu199"));
+
+            // The Mod Editor's list brings the mod's item into view.
+            gui.right_click("Zulu 199");
+            gui.click_topmost(text::edit());
+            assert!(gui.sees("ZULU 199"), "{}", gui.screen());
+            assert!(gui.sees("RIFLE 199"), "{}", gui.screen());
         },
     );
 }

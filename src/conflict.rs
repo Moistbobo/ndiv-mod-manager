@@ -156,14 +156,17 @@ pub fn analyze(mods: &[&StoreMod], switches: &Switches) -> Result<Vec<Conflict>>
         .map(|(m, put)| (m.manifest.id.clone(), put.keys().cloned().collect()))
         .collect();
     let manifests: Vec<&ModManifest> = mods.iter().map(|m| &m.manifest).collect();
+    // Only for the mods that need others: each look goes through every mod.
     let needs: BTreeMap<&str, BTreeSet<String>> = manifests
         .iter()
+        .filter(|m| !m.requires.is_empty())
         .map(|m| {
             let id = BTreeSet::from([m.id.clone()]);
             (m.id.as_str(), requires::needs_of(&manifests, &id))
         })
         .collect();
-    let ordered = |a: &str, b: &str| needs[a].contains(b) || needs[b].contains(a);
+    let on_top = |a: &str, b: &str| needs.get(a).is_some_and(|needed| needed.contains(b));
+    let ordered = |a: &str, b: &str| on_top(a, b) || on_top(b, a);
 
     let mut found = find_conflicts(&listed);
     found.retain_mut(|c| {

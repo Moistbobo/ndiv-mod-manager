@@ -2,7 +2,7 @@
 //! changing them.
 
 use std::collections::BTreeMap;
-use std::rc::Rc;
+use std::sync::Arc;
 
 use clap::Subcommand;
 use ndiv_mod_manager::conflict::{self, ConflictKind, Outcome};
@@ -218,7 +218,7 @@ fn one_of(items: &[ItemRef], name: &str) -> Result<ItemRef, Failure> {
 }
 
 /// The modding kit's copies of the game's files, which a patch is read on.
-type GameFiles = BTreeMap<String, Rc<Map<String, Value>>>;
+type GameFiles = BTreeMap<String, Arc<Map<String, Value>>>;
 
 pub fn game_files(session: &Session) -> GameFiles {
     let game_dir = session.config.game_dir.as_deref();

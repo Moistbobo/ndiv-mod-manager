@@ -61,6 +61,12 @@ cargo test e2e::tour -- --ignored
 The `ui-smoke` workflow runs the journeys and takes these pictures once a day. Download them from
 the run's `ui-screens` artifact, or start a run by hand from the Actions tab.
 
+To time the window over 10,000 made-up mods, or as many as `NDIV_BENCH_MODS` says:
+
+```powershell
+cargo test --release e2e::bench -- --ignored --nocapture
+```
+
 Two tests read real mods and the installed modding kit. They are skipped by default. To run them:
 
 ```powershell
@@ -134,6 +140,8 @@ the release: its client ID is the environment's `RELEASE_APP_CLIENT_ID` variable
 | `game.rs` | Game rules: file names, ids, ignored files, launching |
 | `reveal.rs` | Opening a folder in Explorer, with the item selected |
 | `store.rs`, `manifest.rs` | Reading mods and `mod.json` |
+| `kept.rs` | What was read from a zip, kept until the file changes |
+| `reading.rs` | Reading the mods on a thread, for Refresh and the Mod Editor |
 | `collection.rs` | Which mods fold under which, and what a collection's tick changes |
 | `package.rs` | Finding the mods in a dropped folder |
 | `deploy.rs`, `link.rs` | Planning and making junctions, hard links, and copies |

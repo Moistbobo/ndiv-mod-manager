@@ -2,7 +2,7 @@ use std::collections::BTreeMap;
 use std::fs;
 use std::io::Write;
 use std::path::Path;
-use std::rc::Rc;
+use std::sync::Arc;
 
 use glam::Vec3;
 use ndiv_mod_manager::equipment::{
@@ -181,18 +181,18 @@ fn a_unit_emptied_while_separate_does_not_fall_back_to_the_other() {
     assert_eq!(doc.nozzle(Side::Right, spec("y")), None);
 }
 
-fn kit_files() -> BTreeMap<String, Rc<serde_json::Map<String, Value>>> {
+fn kit_files() -> BTreeMap<String, Arc<serde_json::Map<String, Value>>> {
     let f4 = json!({"flight": {"drag_fwd": 1.15, "drag_side": 3.45}});
     BTreeMap::from([(
         "data/tsf_stats/f4.json".to_owned(),
-        Rc::new(f4.as_object().unwrap().clone()),
+        Arc::new(f4.as_object().unwrap().clone()),
     )])
 }
 
 fn inheriting(m: &StoreMod, file: Value) -> Document {
     let mut doc = doc(file);
     let blocks = inherited_stats(m, "f5", custom_base(&doc), &kit_files());
-    doc.inherit(Some(Rc::new(blocks)));
+    doc.inherit(Some(Arc::new(blocks)));
     doc
 }
 

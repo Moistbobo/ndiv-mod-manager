@@ -3,7 +3,7 @@
 
 use std::collections::BTreeMap;
 use std::ops::RangeInclusive;
-use std::rc::Rc;
+use std::sync::Arc;
 
 use glam::{Quat, Vec3};
 use serde_json::{Map, Value};
@@ -57,7 +57,7 @@ pub fn inherited_stats(
     m: &StoreMod,
     folder: &str,
     base: Option<&str>,
-    game_files: &BTreeMap<String, Rc<Map<String, Value>>>,
+    game_files: &BTreeMap<String, Arc<Map<String, Value>>>,
 ) -> Map<String, Value> {
     let kit = base.and_then(|base| game_files.get(&format!("data/tsf_stats/{base}.json")));
     let own = read(m, &format!("data/tsf_stats/{folder}.json"))
@@ -172,11 +172,11 @@ fn keep_unit(unit: &mut Map<String, Value>) {
 
 impl Document {
     /// The stat blocks a custom TSF inherits.
-    pub fn inherit(&mut self, blocks: Option<Rc<Map<String, Value>>>) {
+    pub fn inherit(&mut self, blocks: Option<Arc<Map<String, Value>>>) {
         self.inherited = blocks;
     }
 
-    pub fn inherited(&self) -> Option<&Rc<Map<String, Value>>> {
+    pub fn inherited(&self) -> Option<&Arc<Map<String, Value>>> {
         self.inherited.as_ref()
     }
 

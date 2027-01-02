@@ -4,7 +4,7 @@
 
 use std::collections::BTreeSet;
 use std::path::Path;
-use std::rc::Rc;
+use std::sync::Arc;
 
 use clap::ValueEnum;
 use ndiv_mod_manager::equipment::{self, Document, Kind, ModelSlot, PendingFiles};
@@ -261,7 +261,7 @@ impl Settings<'_> {
             .map_err(|why| Failure::new(format!("{name}: {why}")))?;
         let rel = equipment::sound_path(self.m, &self.files, &name, &picked.bytes)?;
         doc.set_sound(key, &format!("res://{rel}"));
-        self.files.insert(rel, Rc::new(picked.bytes));
+        self.files.insert(rel, Arc::new(picked.bytes));
         Ok(())
     }
 
@@ -304,7 +304,7 @@ impl Settings<'_> {
         }
         let rel = equipment::model_path(self.m, &self.files, &name, &bytes)?;
         doc.set_model(slot, &format!("res://{rel}"));
-        self.files.insert(rel, Rc::new(bytes));
+        self.files.insert(rel, Arc::new(bytes));
         Ok(())
     }
 }

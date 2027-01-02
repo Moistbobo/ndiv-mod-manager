@@ -4,7 +4,7 @@
 mod common;
 
 use std::path::Path;
-use std::rc::Rc;
+use std::sync::Arc;
 
 use common::*;
 use ndiv_mod_manager::equipment::{
@@ -833,7 +833,7 @@ fn a_racks_model_is_converted_as_the_window_converts_it() {
         let mut added = PendingFiles::new();
         let rel = equipment::model_path(&m, &added, "box.glb", &scene).unwrap();
         doc.set_model(ModelSlot::Rack, &format!("res://{rel}"));
-        added.insert(rel, Rc::new(scene));
+        added.insert(rel, Arc::new(scene));
         let new = doc.to_bytes();
         let file = Some((opened.as_slice(), new.as_slice(), &added));
         locked.write_item(&m, &item, file, None).unwrap();
