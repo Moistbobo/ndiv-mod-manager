@@ -43,6 +43,8 @@ pub struct Preview {
     pub decals: usize,
     /// Folders and files of script mods.
     pub scripts: usize,
+    /// Settings in `override.cfg`, which can be there with nothing linked.
+    pub settings: usize,
     /// Size of the data folders that `Level::Everything` deletes.
     pub library_bytes: u64,
     /// Size of the settings, journals and log it deletes.
@@ -53,6 +55,11 @@ pub struct Preview {
 impl Preview {
     pub fn links(&self) -> usize {
         self.mods + self.pilots + self.files + self.decals + self.scripts
+    }
+
+    /// Whether the manager has anything in the game.
+    pub fn in_game(&self) -> bool {
+        self.links() > 0 || self.settings > 0
     }
 }
 
@@ -272,6 +279,7 @@ pub fn preview(session: &Session) -> Result<Preview> {
     let games = game_folders(session);
     let data = data_folders(session, &games);
     let mut preview = Preview {
+        settings: config::load::<Blocks>(&session.paths.script_blocks)?.settings(),
         library_bytes: data.delete.iter().map(|p| size(p)).sum(),
         settings_bytes: state_files(session).iter().map(|p| size(p)).sum(),
         kept: data.kept,

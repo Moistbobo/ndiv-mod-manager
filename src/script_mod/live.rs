@@ -93,6 +93,12 @@ impl Blocks {
         found.map(|(_, block)| block)
     }
 
+    /// How many settings the manager has in `override.cfg`, over all game folders.
+    pub fn settings(&self) -> usize {
+        let blocks = self.games.values();
+        blocks.map(|block| block.written.settings.len()).sum()
+    }
+
     /// The game folders that may hold a block.
     pub fn games(&self) -> impl Iterator<Item = &PathBuf> {
         self.games.keys()
