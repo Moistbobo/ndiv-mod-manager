@@ -197,6 +197,7 @@ fn data_folders(session: &Session, games: &[PathBuf]) -> Data {
         paths.user_dropbox.clone(),
         paths.edit_backups.clone(),
         paths.script_mods.clone(),
+        paths.overrides.clone(),
         paths.user_dropbox.with_file_name("localizations"),
     ] {
         if fs::symlink_metadata(&folder).is_err() {
@@ -353,7 +354,7 @@ impl Locked<'_> {
         for game in &games {
             let library = self.config.pilots_dir(&self.paths);
             Pilots::new(library, game, &self.paths.pilot_journal).take_back()?;
-            if let Err(e) = self.live(game).clear_override() {
+            if let Err(e) = self.live(game, &self.overrides_file(game)).clear_override() {
                 report.left.push((game.join(OVERRIDE_FILE), why(e)));
             }
         }

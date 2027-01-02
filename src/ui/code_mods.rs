@@ -5,7 +5,10 @@ use eframe::egui::{
     text::LayoutJob, vec2,
 };
 use ndiv_mod_manager::script_mod::findings::{Finding, Group};
-use ndiv_mod_manager::script_mod::{self, live::Clashing};
+use ndiv_mod_manager::script_mod::{
+    self,
+    live::{Clashing, Winner},
+};
 use ndiv_mod_manager::text;
 
 use super::export::{modal_frame, progress};
@@ -30,6 +33,8 @@ const LIST_W: f32 = 150.0;
 const FOLDERS_NAMED: usize = 2;
 /// Findings of one group listed before the rest are counted.
 const FINDINGS_NAMED: usize = 30;
+/// Overridden settings named on hover before the rest are counted.
+const OVERRIDDEN_NAMED: usize = 15;
 
 /// What a mod that is on carries while it is dragged to another priority.
 struct Dragged {
@@ -96,6 +101,8 @@ pub fn row(
         (text::badge_clash(), pal.danger)
     } else if built_in {
         (text::badge_built_in(), pal.danger)
+    } else if !row.overridden.is_empty() {
+        (text::badge_overridden(), pal.warn)
     } else if row.on {
         (text::badge_runs_code(), pal.warn)
     } else {
@@ -104,6 +111,15 @@ pub fn row(
     // The badge beside the name and the version beside the folders, so both lines have room.
     let right = pos2(rect.right() - 10.0, rect.top() + 12.0);
     let badge_w = paint_badge(ui, right, label, color);
+    let mut badges_w = badge_w;
+    let mut overridden = Rect::from_min_max(right - vec2(badge_w, 9.0), right + vec2(0.0, 9.0));
+    // Beside a badge that says something else, as that one is not to hide it.
+    if !row.overridden.is_empty() && label != text::badge_overridden() {
+        let end = right - vec2(badge_w + 4.0, 0.0);
+        let width = paint_badge(ui, end, text::badge_overridden(), pal.warn);
+        overridden = Rect::from_min_max(end - vec2(width, 9.0), end + vec2(0.0, 9.0));
+        badges_w += 4.0 + width;
+    }
     let version = Rect::from_min_max(
         pos2(rect.right() - 10.0 - VERSION_W, rect.top() + 21.0),
         pos2(rect.right() - 10.0, rect.bottom() - 2.0),
@@ -117,7 +133,7 @@ pub fn row(
     let left = rect.left() + TEXT_X;
     let mut response = response;
     for (words, y, size, color, end) in [
-        (&row.name, 12.0, 13.0, name_color, right.x - badge_w),
+        (&row.name, 12.0, 13.0, name_color, right.x - badges_w),
         (&folders, 30.0, 11.0, pal.dim, version.left()),
     ] {
         let job = LayoutJob::simple_singleline(words.clone(), FontId::proportional(size), color);
@@ -167,6 +183,11 @@ pub fn row(
             .on_hover_cursor(egui::CursorIcon::PointingHand)
     });
 
+    if !row.overridden.is_empty() {
+        ui.interact(overridden, id.with("overridden"), Sense::hover())
+            .on_hover_text(overridden_hover(&row.overridden));
+    }
+
     let can_move = row.priority.map(|n| (n > 1, n < numbered));
     let no_many = |_| String::new();
     match row_menu(&response, 1, no_many, None, None, None, None, can_move) {
@@ -184,6 +205,22 @@ pub fn row(
     } else if response.clicked() {
         actions.push(Action::ToggleCodeMod(row.id.clone(), !row.on));
     }
+}
+
+/// Names each setting, and which of the player's own set it.
+fn overridden_hover(settings: &[(String, Winner)]) -> String {
+    let mut lines = vec![text::overridden_hover().to_owned()];
+    for (setting, by) in settings.iter().take(OVERRIDDEN_NAMED) {
+        let by = match by {
+            Winner::ByHand => text::overridden_by_hand(),
+            Winner::Manual => text::overridden_by_manual(),
+        };
+        lines.push(format!("{setting}: {by}"));
+    }
+    if settings.len() > OVERRIDDEN_NAMED {
+        lines.push(format!("+{}", settings.len() - OVERRIDDEN_NAMED));
+    }
+    lines.join("\n")
 }
 
 /// The button with the version in use, and the list it opens.

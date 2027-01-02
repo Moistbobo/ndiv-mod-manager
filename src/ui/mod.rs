@@ -104,6 +104,7 @@ pub enum Action {
     ConfirmCodeAccept,
     CancelCodeAccept,
     ShowCodeClashes(bool),
+    EditOverrides,
     SelectProfile(String),
     AskProfile(ProfileDialog),
     /// Moves mods or pilot keys into a folder, or out of any.

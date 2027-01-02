@@ -1,6 +1,7 @@
-//! The settings that script mods bring in their own `override.cfg`, combined into one block at the
-//! end of the game's. Godot takes the last value of a setting, so the block wins over what the
-//! player wrote above it.
+//! The settings that script mods bring in their own `override.cfg`, and the player's manual
+//! overrides, combined into one block at the end of the game's. Godot takes the last value of a
+//! setting, so the block leaves out a mod's setting that a line placed by hand above it also sets.
+//! A manual override is always in the block, and wins over both.
 //!
 //! The game drops every comment when it writes the file again, the block's markers included. So
 //! `Written` records what the block set, and `players_part` goes by that when they are gone.
@@ -65,6 +66,24 @@ pub struct Clash {
     pub mods: Vec<usize>,
 }
 
+/// Which part of the player's own settings set the value that is used.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Winner {
+    /// A line placed in `override.cfg` by hand.
+    ByHand,
+    /// The file of manual overrides.
+    Manual,
+}
+
+/// A setting of mods that the player's own replaces. `mods` are the places, in the list given to
+/// `lost`, of those that set another value.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Lost {
+    pub path: String,
+    pub mods: Vec<usize>,
+    pub to: Winner,
+}
+
 /// What the block holds and hides.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Written {
@@ -73,7 +92,7 @@ pub struct Written {
     pub hidden: Vec<Setting>,
 }
 
-/// Reads the `override.cfg` that came with a mod.
+/// Reads the `override.cfg` that came with a mod, or the player's manual overrides.
 pub fn read_mod(bytes: &[u8]) -> Result<ModSettings, Refusal> {
     followed(bytes)?;
     let mut read = ModSettings::default();
@@ -121,24 +140,75 @@ pub fn combine(mods: &[&[Setting]]) -> (Vec<Setting>, Vec<Clash>) {
     (combined, clashes)
 }
 
-/// The player's part of the file with a block of `settings` at its end. `players` is what
-/// `players_part` returned.
-pub fn with_block(players: &[u8], settings: &[Setting]) -> Result<(Vec<u8>, Written), Refusal> {
-    if settings.is_empty() {
+/// Where the player's own settings win over those of mods, which are in order of priority.
+/// `players` is what `players_part` returned.
+pub fn lost(mods: &[&[Setting]], players: &[u8], manual: &[Setting]) -> Result<Vec<Lost>, Refusal> {
+    followed(players)?;
+    let by_hand = last_values(players);
+    let mut lost = Vec::new();
+    for Setting { path, .. } in combine(mods).0 {
+        let same = |s: &&Setting| same_path(&s.path, &path);
+        let manual = manual.iter().rfind(same).map(|s| (s, Winner::Manual));
+        let by_hand = || by_hand.iter().rfind(same).map(|s| (s, Winner::ByHand));
+        let Some((winner, to)) = manual.or_else(by_hand) else {
+            continue;
+        };
+        let loses = |settings: &&[Setting]| {
+            let own = settings.iter().find(same);
+            own.is_some_and(|own| !same_value(&own.value, &winner.value))
+        };
+        let places = mods.iter().enumerate().filter(|(_, m)| loses(m));
+        let mods: Vec<usize> = places.map(|(at, _)| at).collect();
+        if !mods.is_empty() {
+            lost.push(Lost { path, mods, to });
+        }
+    }
+    Ok(lost)
+}
+
+/// What the block is to set: the mods' settings that `by_hand` does not, and `manual` on top.
+fn layered(by_hand: &[Setting], mods: &[Setting], manual: &[Setting]) -> Vec<Setting> {
+    let find = |path: &str| by_hand.iter().rfind(|s| same_path(&s.path, path));
+    let mut layered: Vec<Setting> = mods
+        .iter()
+        .filter(|s| find(&s.path).is_none())
+        .cloned()
+        .collect();
+    for Setting { path, value } in manual {
+        layered.retain(|s| !same_path(&s.path, path));
+        // Spelled as the line it replaces, or Godot would take it for another setting.
+        let path = find(path).map_or(path, |own| &own.path).clone();
+        let value = value.clone();
+        layered.push(Setting { path, value });
+    }
+    layered
+}
+
+/// The player's part of the file with a block at its end, for the settings of `mods` and the
+/// player's `manual` overrides. `players` is what `players_part` returned.
+pub fn with_block(
+    players: &[u8],
+    mods: &[Setting],
+    manual: &[Setting],
+) -> Result<(Vec<u8>, Written), Refusal> {
+    if mods.is_empty() && manual.is_empty() {
         return Ok((players.to_vec(), Written::default()));
     }
     followed(players)?;
+    let by_hand = last_values(players);
+    let settings = layered(&by_hand, mods, manual);
+    if settings.is_empty() {
+        return Ok((players.to_vec(), Written::default()));
+    }
     let newline = if players.windows(2).any(|w| w == b"\r\n") {
         "\r\n"
     } else {
         "\n"
     };
-    let mut own = Vec::new();
-    for (_, setting) in self::settings(players) {
-        if value_of(settings, &setting.path).is_some() {
-            set(&mut own, setting);
-        }
-    }
+    let hidden = by_hand
+        .into_iter()
+        .filter(|own| value_of(&settings, &own.path).is_some())
+        .collect();
     let mut new = players.to_vec();
     let begin = if players.is_empty() || players.ends_with(b"\n") {
         BEGIN
@@ -149,7 +219,7 @@ pub fn with_block(players: &[u8], settings: &[Setting]) -> Result<(Vec<u8>, Writ
     new.extend_from_slice(begin);
     new.extend_from_slice(newline.as_bytes());
     let mut under = None;
-    for Setting { path, value } in settings {
+    for Setting { path, value } in &settings {
         let (section, key) = split(path);
         if under != Some(section) {
             new.extend_from_slice(format!("[{section}]{newline}").as_bytes());
@@ -159,11 +229,7 @@ pub fn with_block(players: &[u8], settings: &[Setting]) -> Result<(Vec<u8>, Writ
     }
     new.extend_from_slice(END);
     new.extend_from_slice(newline.as_bytes());
-    let written = Written {
-        settings: settings.to_vec(),
-        hidden: own,
-    };
-    Ok((new, written))
+    Ok((new, Written { settings, hidden }))
 }
 
 /// The file without what the manager put in it. A setting whose value changed since is no longer
@@ -281,6 +347,15 @@ fn settings(bytes: &[u8]) -> Vec<(usize, Setting)> {
         }
     }
     found
+}
+
+/// The value that each setting of a strict file ends up with.
+fn last_values(bytes: &[u8]) -> Vec<Setting> {
+    let mut last = Vec::new();
+    for (_, setting) in settings(bytes) {
+        set(&mut last, setting);
+    }
+    last
 }
 
 /// The value of a strict line, as spelled and without the comment behind it, which may not be UTF-8.
@@ -446,7 +521,7 @@ mod tests {
             "; mine\r\n[autoload]\r\nMine=\"res://m.gd\"\r\n",
             "[display]\nwindow/vsync=0",
         ] {
-            let (new, written) = with_block(players.as_bytes(), &settings).unwrap();
+            let (new, written) = with_block(players.as_bytes(), &[], &settings).unwrap();
             assert!(new.starts_with(players.as_bytes()));
             assert_eq!(players_part(&new, &written), players.as_bytes());
             // The markers are enough while they last.
@@ -454,7 +529,7 @@ mod tests {
             let all: Vec<Setting> = super::settings(&new).into_iter().map(|(_, s)| s).collect();
             assert!(all.ends_with(&settings));
         }
-        let (new, _) = with_block(b"[a]\nb=1\n", &settings).unwrap();
+        let (new, _) = with_block(b"[a]\nb=1\n", &settings, &[]).unwrap();
         assert_eq!(
             text(&new),
             concat!(
@@ -462,11 +537,110 @@ mod tests {
                 "[display/window]\nvsync=1\n;ndivmm-end\n"
             )
         );
-        assert_eq!(with_block(b"x={\n}\n", &[]).unwrap().0, b"x={\n}\n");
+        assert_eq!(with_block(b"x={\n}\n", &[], &[]).unwrap().0, b"x={\n}\n");
         assert_eq!(
-            with_block(b"x={\n}\n", &settings).unwrap_err(),
+            with_block(b"x={\n}\n", &settings, &[]).unwrap_err(),
             Refusal::NotPlain { line: 1 }
         );
+    }
+
+    /// What Godot ends up with.
+    fn in_effect(file: &[u8], path: &str) -> Option<String> {
+        value_of(&last_values(file), path).map(str::to_owned)
+    }
+
+    #[test]
+    fn a_line_placed_by_hand_wins_over_a_mod_and_a_manual_override_over_both() {
+        let players = b"[display]\nwindow/vsync=0 ; mine\n";
+        let (mods, manual) = (read(ONE), read("[display]\nwindow/vsync=3\n"));
+        let vsync = "display/window/vsync";
+
+        let (new, written) = with_block(players, &mods, &[]).unwrap();
+        assert!(new.starts_with(players));
+        assert_eq!(in_effect(&new, vsync).as_deref(), Some("0"));
+        assert_eq!(
+            in_effect(&new, "autoload/One").as_deref(),
+            Some("\"*res://one/one.gd\"")
+        );
+        assert_eq!(written.hidden, []);
+
+        let (new, written) = with_block(players, &mods, &manual).unwrap();
+        assert!(new.starts_with(players));
+        assert_eq!(in_effect(&new, vsync).as_deref(), Some("3"));
+        assert_eq!(written.hidden, [setting(vsync, "0")]);
+
+        // A mod is on that sets nothing the player's part does not.
+        let same = read("[display]\nwindow/vsync=1\n");
+        let (new, written) = with_block(players, &same, &[]).unwrap();
+        assert_eq!((&new[..], written), (&players[..], Written::default()));
+        assert!(with_block(b"x={\n}\n", &[], &manual).is_err());
+    }
+
+    #[test]
+    fn the_games_own_autoloads_are_matched_in_any_case() {
+        let players = b"[autoload]\nNet=\"res://hand.gd\"\n";
+        let mods = read("[autoload]\nnet=\"res://mod.gd\"\n");
+        let manual = read("[autoload]\nNET=\"res://manual.gd\"\n");
+        let (new, _) = with_block(players, &mods, &[]).unwrap();
+        assert_eq!(new, players);
+        let (new, _) = with_block(players, &mods, &manual).unwrap();
+        assert_eq!(
+            last_values(&new),
+            [setting("autoload/Net", "\"res://manual.gd\"")]
+        );
+    }
+
+    #[test]
+    fn a_mod_loses_only_where_the_value_in_use_is_another() {
+        let players = b"[a]\nhand=1\nboth=1\nsame=1.0\n";
+        let one = read("[a]\nhand=2\nboth=2\nsame=1\nown=2\n");
+        let two = read("[a]\nhand=1\nmanual=2\n");
+        let manual = read("[a]\nboth=3\nmanual=3\n");
+        let lost = |manual: &[Setting]| -> Vec<(String, Vec<usize>, Winner)> {
+            let lost = lost(&[&one, &two], players, manual).unwrap();
+            lost.into_iter().map(|l| (l.path, l.mods, l.to)).collect()
+        };
+        assert_eq!(
+            lost(&manual),
+            [
+                ("a/hand".into(), vec![0], Winner::ByHand),
+                ("a/both".into(), vec![0], Winner::Manual),
+                ("a/manual".into(), vec![1], Winner::Manual),
+            ]
+        );
+        assert_eq!(
+            lost(&read("[a]\nhand=2\n")),
+            [
+                ("a/hand".into(), vec![1], Winner::Manual),
+                ("a/both".into(), vec![0], Winner::ByHand),
+            ]
+        );
+    }
+
+    /// As the game writes the file again: no comments, and the last value of each setting.
+    #[test]
+    fn manual_overrides_come_out_again_after_the_game_has_written_the_file() {
+        let players = b"[p196]\nval=\"hand\"\nkept=1\n";
+        let mods = read("[p196]\nval=\"mod\"\nkept=2\nn=2\n");
+        let manual = read("[p196]\nval=\"manual\"\nn=3\n");
+        let (new, written) = with_block(players, &mods, &manual).unwrap();
+        let again: String = last_values(&new)
+            .iter()
+            .map(|s| format!("{}={}\n", s.path, s.value))
+            .collect();
+
+        let mut left = last_values(&players_part(again.as_bytes(), &written));
+        left.sort_by(|a, b| a.path.cmp(&b.path));
+        assert_eq!(
+            left,
+            [setting("p196/kept", "1"), setting("p196/val", "\"hand\"")]
+        );
+        let back = players_part(again.as_bytes(), &written);
+        let (next, _) = with_block(&back, &mods, &manual).unwrap();
+        for (path, value) in [("val", "\"manual\""), ("kept", "1"), ("n", "3")] {
+            let path = format!("p196/{path}");
+            assert_eq!(in_effect(&next, &path).as_deref(), Some(value));
+        }
     }
 
     #[test]
@@ -486,13 +660,13 @@ mod tests {
             [setting("a/b c/d", "1"), setting("a/b c/e/f", "2")]
         );
         assert_eq!(read.left_out, ["/x/y", "z/w/"]);
-        let (new, _) = with_block(b"", &read.settings).unwrap();
+        let (new, _) = with_block(b"", &read.settings, &[]).unwrap();
         assert_eq!(read_mod(&new).unwrap().settings, read.settings);
     }
 
     #[test]
     fn a_line_added_below_the_block_keeps_its_section() {
-        let (mut new, written) = with_block(b"[a]\nb=1\n", &read(ONE)).unwrap();
+        let (mut new, written) = with_block(b"[a]\nb=1\n", &read(ONE), &[]).unwrap();
         new.extend_from_slice(b"mode=3\n");
         assert_eq!(
             text(&players_part(&new, &written)),
@@ -504,9 +678,9 @@ mod tests {
     #[test]
     fn the_record_is_enough_once_the_game_has_written_the_file_again() {
         let players = "; notes\n[autoload]\nHand=\"*res://hand.gd\"\n[p196]\nval=\"hand\"\n";
-        let settings =
+        let overrides =
             read("[autoload]\nBlock=\"*res://block.gd\"\n[p196]\nval=\"block\"\nn=2.0\n");
-        let (_, written) = with_block(players.as_bytes(), &settings).unwrap();
+        let (_, written) = with_block(players.as_bytes(), &[], &overrides).unwrap();
         assert_eq!(written.hidden, [setting("p196/val", "\"hand\"")]);
         let rewritten = concat!(
             "[autoload]\n\nHand=\"*res://hand.gd\"\nBlock=\"*res://block.gd\"\n\n",
@@ -531,7 +705,7 @@ mod tests {
     #[test]
     fn a_broken_pair_of_markers_falls_back_to_the_record() {
         let players = "[a]\nb=1\n";
-        let (new, written) = with_block(players.as_bytes(), &read(ONE)).unwrap();
+        let (new, written) = with_block(players.as_bytes(), &read(ONE), &[]).unwrap();
         for lost in [";ndivmm-begin\n", ";ndivmm-end\n"] {
             let broken = text(&new).replace(lost, "");
             let left = players_part(broken.as_bytes(), &written);

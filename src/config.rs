@@ -287,6 +287,8 @@ pub struct AppPaths {
     pub script_journal: PathBuf,
     /// What the manager put in `override.cfg`. See `script_mod::live::Blocks`.
     pub script_blocks: PathBuf,
+    /// The folder of the player's manual overrides, one file for each game folder.
+    pub overrides: PathBuf,
     pub log: PathBuf,
 }
 
@@ -308,6 +310,7 @@ impl AppPaths {
             script_mods: dir.join("script_mods"),
             script_journal: dir.join("deployed_scripts.json"),
             script_blocks: dir.join("script_blocks.json"),
+            overrides: dir.join("overrides"),
             log: dir.join("ndiv_mod_manager.log"),
             edit_backups: dir.join("edit_backups"),
         }

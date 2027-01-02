@@ -141,6 +141,15 @@ fn two(s: &mut Sandbox) -> (String, String) {
     (a, b)
 }
 
+/// The speed of `PLAYERS`, where a mod of `two` sets another.
+fn by_hand(id: &str) -> Overridden {
+    Overridden {
+        setting: "game/speed".into(),
+        mods: vec![id.into()],
+        by: Winner::ByHand,
+    }
+}
+
 #[test]
 fn a_mod_goes_in_and_comes_out_without_a_trace() {
     let mut s = Sandbox::new();
@@ -154,12 +163,13 @@ fn a_mod_goes_in_and_comes_out_without_a_trace() {
     let report = s.sync();
     assert!(report.changed && report.troubles.is_empty(), "{report:?}");
     assert_eq!(report.in_game, std::slice::from_ref(&a));
-    assert_eq!(report.hides, ["game/speed"]);
+    assert_eq!(report.overridden, [by_hand(&a)]);
     assert_eq!(s.read("A/A.gd").as_deref(), Some("a"));
     assert_eq!(s.read("Loose.gd").as_deref(), Some("loose"));
     let cfg = s.cfg().unwrap();
     assert!(cfg.starts_with(PLAYERS));
     assert!(cfg.contains("A=\"*res://A/A.gd\""), "{cfg}");
+    assert!(!cfg.contains("speed=2"), "the player's line wins: {cfg}");
 
     let with = s.picture();
     assert!(!s.sync().changed);
@@ -765,6 +775,7 @@ fn deleting_all_data_takes_script_mods_out_of_the_game() {
         let (a, b) = two(&mut s);
         s.turn(&a, true);
         s.turn(&b, true);
+        let file = overrides(&mut s, "[game]\nspeed=9\n");
         s.sync();
         put(&s.game("Lib/new.txt"), "new");
         assert_eq!(removal::preview(&s.session).unwrap().scripts, 4);
@@ -777,7 +788,10 @@ fn deleting_all_data_takes_script_mods_out_of_the_game() {
         assert_eq!(s.picture(), clean);
         let library = s.session.paths.script_mods.clone();
         assert_eq!(library.exists(), level == Level::Game);
+        assert_eq!(file.exists(), level == Level::Game);
         if level == Level::Game {
+            // Or the overrides go in again.
+            put(&file, "");
             assert!(!s.sync().changed);
             assert!(library.join(format!("{b}/1/files/lib/new.txt")).exists());
         } else {
@@ -869,7 +883,12 @@ fn the_players_own_loader_line_comes_back_when_the_mod_is_off() {
         s.turn(&id, true);
         s.sync();
         let cfg = rewritten(&s.cfg().unwrap());
-        assert!(cfg.contains("Mods=\"*res://Tree/Mods.gd\""), "{cfg}");
+        // A loader line of the player's own stays the one in use.
+        assert_eq!(
+            cfg.contains("Mods=\"*res://Tree/Mods.gd\""),
+            players == PLAYERS,
+            "{cfg}"
+        );
         put(&s.game(OVERRIDE_FILE), &cfg);
         s.turn(&id, false);
         s.sync();
@@ -879,6 +898,150 @@ fn the_players_own_loader_line_comes_back_when_the_mod_is_off() {
         };
         assert_eq!(says(&s.cfg().unwrap()), says(&rewritten(players)));
     }
+}
+
+/// The value the game ends up with.
+fn speed(s: &Sandbox) -> Option<String> {
+    let cfg = rewritten(&s.cfg()?);
+    let lines: Vec<&str> = cfg.lines().filter(|l| l.starts_with("speed=")).collect();
+    assert!(lines.len() <= 1, "{cfg}");
+    lines.first().map(|l| l["speed=".len()..].to_owned())
+}
+
+/// Writes the file of manual overrides, as the player would after **Edit my overrides**.
+fn overrides(s: &mut Sandbox, text: &str) -> PathBuf {
+    let path = s.session.lock().unwrap().make_overrides_file().unwrap();
+    put(&path, text);
+    path
+}
+
+#[test]
+fn manual_overrides_win_over_all_and_what_was_below_them_comes_back() {
+    let mut s = Sandbox::new();
+    put(&s.game(OVERRIDE_FILE), PLAYERS);
+    let (a, _) = two(&mut s);
+    s.turn(&a, true);
+    let file = overrides(&mut s, "\u{feff}; mine\n[game]\nspeed=9\nextra=1\n");
+    let report = s.sync();
+    assert!(report.troubles.is_empty(), "{report:?}");
+    let manual = Overridden {
+        by: Winner::Manual,
+        ..by_hand(&a)
+    };
+    assert_eq!(report.overridden, std::slice::from_ref(&manual));
+    assert!(s.cfg().unwrap().starts_with(PLAYERS));
+    assert_eq!(speed(&s).as_deref(), Some("9"));
+    assert!(!s.sync().changed);
+
+    // The game writes the file without comments, twice over.
+    for _ in 0..2 {
+        put(&s.game(OVERRIDE_FILE), rewritten(&s.cfg().unwrap()));
+        assert_eq!(s.sync().overridden, std::slice::from_ref(&manual));
+        let cfg = s.cfg().unwrap();
+        assert_eq!(speed(&s).as_deref(), Some("9"));
+        assert_eq!(cfg.matches("extra=").count(), 1, "{cfg}");
+        assert_eq!(cfg.matches("res://A/A.gd").count(), 1, "{cfg}");
+        assert_eq!(cfg.matches("speed=1").count(), 1, "{cfg}");
+    }
+
+    put(&file, "; nothing\n");
+    assert_eq!(s.sync().overridden, [by_hand(&a)]);
+    assert_eq!(speed(&s).as_deref(), Some("1"));
+    let cfg = s.cfg().unwrap();
+    assert!(!cfg.contains("extra="), "{cfg}");
+    put(&s.game(OVERRIDE_FILE), cfg.replace("speed=1", ""));
+    assert_eq!(s.sync().overridden, []);
+    assert_eq!(speed(&s).as_deref(), Some("2"), "the mod's");
+}
+
+#[test]
+fn manual_overrides_need_no_mod_and_no_file_of_the_players() {
+    let mut s = Sandbox::new();
+    let file = overrides(&mut s, "[game]\nspeed=9\n");
+    assert!(s.sync().changed);
+    assert_eq!(speed(&s).as_deref(), Some("9"));
+    put(&file, "");
+    s.sync();
+    assert_eq!(s.cfg(), None);
+
+    put(&s.game(OVERRIDE_FILE), PLAYERS);
+    put(&file, "[game]\nspeed=9\n");
+    s.sync();
+    assert_eq!(speed(&s).as_deref(), Some("9"));
+    fs::remove_file(&file).unwrap();
+    s.sync();
+    assert_eq!(s.cfg().as_deref(), Some(PLAYERS));
+}
+
+#[test]
+fn an_overrides_file_that_can_not_be_used_is_named_and_the_mods_still_go_in() {
+    let mut s = Sandbox::new();
+    let (a, _) = two(&mut s);
+    s.turn(&a, true);
+    let file = overrides(&mut s, "[game]\nspeed=9\n");
+    s.sync();
+    assert_eq!(speed(&s).as_deref(), Some("9"));
+
+    put(&file, "[game]\nspeed=9\nfast=Vector2(1, 2)\n");
+    let report = s.sync();
+    assert_eq!(
+        report.troubles,
+        [Trouble::Manual(Refusal::NotPlain { line: 3 })]
+    );
+    assert!(report.troubles[0].to_string().contains("line 3"));
+    assert_eq!(speed(&s).as_deref(), Some("2"));
+
+    put(
+        &file,
+        "[application]\nconfig/project_settings_override=\"res://b.cfg\"\n",
+    );
+    assert_eq!(s.sync().troubles, [Trouble::Manual(Refusal::SecondFile)]);
+
+    put(&file, vec![b'\n'; (1 << 20) + 1]);
+    assert!(matches!(&s.sync().troubles[..], [Trouble::ManualUnread(_)]));
+
+    put(&file, "[ndiv]\nx=1\n[game]\nspeed=9\n");
+    assert_eq!(
+        s.sync().troubles,
+        [Trouble::ManualLeftOut(vec!["ndiv/x".into()])]
+    );
+    let cfg = s.cfg().unwrap();
+    assert!(!cfg.contains("ndiv]"), "{cfg}");
+    assert_eq!(speed(&s).as_deref(), Some("9"));
+
+    let odd = "[input]\nfire={\n}\n";
+    put(&s.game(OVERRIDE_FILE), odd);
+    put(&file, "[game]\nspeed=9\n");
+    assert_eq!(
+        s.sync().troubles,
+        [
+            Trouble::Override(Refusal::NotPlain { line: 2 }),
+            Trouble::ManualKeptOut
+        ]
+    );
+    assert_eq!(s.cfg().as_deref(), Some(odd));
+}
+
+#[test]
+fn the_overrides_file_is_made_once_for_each_game_folder_and_sets_nothing() {
+    let mut s = Sandbox::new();
+    let made = s.session.lock().unwrap().make_overrides_file().unwrap();
+    let text = fs::read_to_string(&made).unwrap();
+    assert!(text.contains(&s.game("").parent().unwrap().display().to_string()));
+    assert_eq!(read_manual(&made).unwrap(), ModSettings::default());
+    assert!(!s.sync().changed);
+    assert_eq!(s.cfg(), None);
+
+    put(&made, "[game]\nspeed=9\n");
+    let again = s.session.lock().unwrap().make_overrides_file().unwrap();
+    assert_eq!(fs::read_to_string(&again).unwrap(), "[game]\nspeed=9\n");
+
+    let other = s.tmp.path().join("other/game");
+    put(&other.join(game::EXE_NAME), "");
+    s.session.config.game_dir = Some(other);
+    s.session.lock().unwrap().save_config().unwrap();
+    let other = s.session.lock().unwrap().make_overrides_file().unwrap();
+    assert_ne!(other, made);
 }
 
 /// Runs a real game with real packages: `NDIVMM_SCRIPT_GAME` is a game folder to link from, on

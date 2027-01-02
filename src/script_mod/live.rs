@@ -1,5 +1,6 @@
 //! Puts the script mods that are on into the game: their folders and loose files beside the
-//! executable, and one block in `override.cfg` with the settings of them all.
+//! executable, and one block in `override.cfg` with the settings of them all. The player's manual
+//! overrides go in the same block, whether or not a mod is on.
 //!
 //! `Live::sync` takes the block out, then changes the links, then puts the new block in. So a
 //! crash never leaves a line that names a missing script. Running it again finishes the job, and
@@ -23,7 +24,8 @@ use crate::config::{self, Versioned};
 use crate::deploy::{self, Action, Deployment, DesiredLink};
 use crate::error::{Error, Result};
 use crate::link::{self, LinkKind};
-use crate::override_cfg::block::{self, Refusal, Setting, Written};
+pub use crate::override_cfg::block::Winner;
+use crate::override_cfg::block::{self, ModSettings, Refusal, Setting, Written};
 use crate::override_cfg::{self, OVERRIDE_FILE};
 use crate::{store, text};
 
@@ -31,6 +33,8 @@ const MERGED_DIR: &str = ".merged";
 const MERGED_FILE: &str = "merged.json";
 /// Where a merged folder is built before it is renamed into place.
 const BUILDING_DIR: &str = ".building";
+/// Settings named in a message before the rest are counted.
+const SETTINGS_NAMED: usize = 5;
 
 /// A script mod that is on, with the version in use.
 #[derive(Debug, Clone, Copy)]
@@ -121,6 +125,14 @@ pub enum Trouble {
     Blocked { name: String, path: PathBuf },
     /// The player's own `override.cfg` can't take a block, so no script mod is in the game.
     Override(Refusal),
+    /// As `Override`, for a player who has manual overrides.
+    ManualKeptOut,
+    /// The file of manual overrides can't be used, so none of them is in the game.
+    Manual(Refusal),
+    /// It could not be read, and why.
+    ManualUnread(String),
+    /// Manual overrides of settings that are the game's to choose.
+    ManualLeftOut(Vec<String>),
     /// A folder or file that could not be put in the game, or taken out of it.
     Link { name: String, why: String },
 }
@@ -132,6 +144,17 @@ impl fmt::Display for Trouble {
             Self::Blocked { name, path } => text::script_mod_blocked(name, &path.display()),
             Self::Override(Refusal::NotPlain { line }) => text::script_mods_bad_line(*line),
             Self::Override(_) => text::script_mods_second_file().into(),
+            Self::ManualKeptOut => text::overrides_kept_out().into(),
+            Self::Manual(Refusal::NotPlain { line }) => text::overrides_bad_line(*line),
+            Self::Manual(Refusal::SecondFile) => text::overrides_second_file().into(),
+            Self::ManualUnread(why) => text::overrides_unread(why),
+            Self::ManualLeftOut(settings) => {
+                let mut named = settings[..settings.len().min(SETTINGS_NAMED)].join(", ");
+                if settings.len() > SETTINGS_NAMED {
+                    named = format!("{named} +{}", settings.len() - SETTINGS_NAMED);
+                }
+                text::overrides_left_out(&named)
+            }
             Self::Link { name, why } => format!("{name}: {why}"),
         };
         f.write_str(&said)
@@ -143,10 +166,40 @@ pub struct Report {
     /// Ids of the script mods that are in the game now, in order of priority.
     pub in_game: Vec<String>,
     pub troubles: Vec<Trouble>,
-    /// Settings of the player's own that a mod gives another value.
-    pub hides: Vec<String>,
+    pub overridden: Vec<Overridden>,
     /// Whether the game folder was changed.
     pub changed: bool,
+}
+
+/// A setting of mods that the player's own gives another value.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Overridden {
+    pub setting: String,
+    /// Ids of the mods that set it to something else, in order of priority.
+    pub mods: Vec<String>,
+    pub by: Winner,
+}
+
+/// `players` is the player's part of `override.cfg`. Empty when it can't take a block, as no mod
+/// is in the game then.
+pub fn overridden(active: &[Active], players: &[u8], manual: &[Setting]) -> Vec<Overridden> {
+    let lost = block::lost(&each_settings(active), players, manual).unwrap_or_default();
+    let named = lost.into_iter().map(|lost| Overridden {
+        setting: lost.path,
+        mods: lost.mods.iter().map(|at| active[*at].id.into()).collect(),
+        by: lost.to,
+    });
+    named.collect()
+}
+
+/// Reads a file of manual overrides. One that is not there holds none.
+pub fn read_manual(path: &Path) -> std::result::Result<ModSettings, Trouble> {
+    let bytes = match override_cfg::read_overrides(path) {
+        Ok(bytes) => bytes,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(ModSettings::default()),
+        Err(e) => return Err(Trouble::ManualUnread(e.to_string())),
+    };
+    block::read_mod(&bytes).map_err(Trouble::Manual)
 }
 
 /// Where several mods bring something different. `mods` are their places in the order of
@@ -165,14 +218,13 @@ pub enum Clashing {
 
 /// Goes by the files as they came, not by what was changed in them since.
 pub fn clashes(active: &[Active]) -> Vec<Clash> {
-    let settings: Vec<&[Setting]> = active
-        .iter()
-        .map(|a| a.version.record.settings.as_slice())
-        .collect();
-    let settings = block::combine(&settings).1.into_iter().map(|c| Clash {
-        what: Clashing::Setting(c.path),
-        mods: c.mods,
-    });
+    let settings = block::combine(&each_settings(active))
+        .1
+        .into_iter()
+        .map(|c| Clash {
+            what: Clashing::Setting(c.path),
+            mods: c.mods,
+        });
     let mut files: BTreeMap<String, Vec<(usize, &str, &str)>> = BTreeMap::new();
     for (at, mod_) in active.iter().enumerate() {
         let linked = mod_.version.linked();
@@ -422,6 +474,8 @@ pub struct Live<'a> {
     pub game_dir: &'a Path,
     pub journal: &'a Path,
     pub blocks: &'a Path,
+    /// The player's manual overrides for this game folder.
+    pub manual: &'a Path,
 }
 
 impl Live<'_> {
@@ -451,10 +505,27 @@ impl Live<'_> {
             .map(|bytes| blocks.players_part(self.game_dir, bytes))
             .unwrap_or_default();
 
+        let mut manual = match read_manual(self.manual) {
+            Ok(read) => {
+                if !read.left_out.is_empty() {
+                    report.troubles.push(Trouble::ManualLeftOut(read.left_out));
+                }
+                read.settings
+            }
+            Err(trouble) => {
+                report.troubles.push(trouble);
+                Vec::new()
+            }
+        };
+
         let mut active = active.to_vec();
-        if let Err(refusal) = block::with_block(&players, &settings_of(&active)) {
+        if let Err(refusal) = block::with_block(&players, &settings_of(&active), &manual) {
             report.troubles.push(Trouble::Override(refusal));
+            if !manual.is_empty() {
+                report.troubles.push(Trouble::ManualKeptOut);
+            }
             active.clear();
+            manual.clear();
         }
 
         let dep = self.deployment();
@@ -506,7 +577,7 @@ impl Live<'_> {
 
         let none = BTreeSet::new();
         let settled = deploy::plan(&desired, &none, &journal, &on_disk).is_empty();
-        let mut file = Wanted::of(&players, created, &active)?;
+        let mut file = Wanted::of(&players, created, &active, &manual)?;
         if !settled || current != file.bytes {
             report.changed = true;
             if current.as_ref().is_some_and(|bytes| *bytes != players) {
@@ -521,10 +592,10 @@ impl Live<'_> {
                     };
                     !failed.iter().any(lacks)
                 });
-                file = Wanted::of(&players, created, &active)?;
+                file = Wanted::of(&players, created, &active, &manual)?;
             }
         }
-        report.hides = hidden_by(&file.written);
+        report.overridden = overridden(&active, &players, &manual);
         report.in_game = active.iter().map(|a| a.id.to_owned()).collect();
         // Before the file, so that whatever is in the file is on record.
         let record = (created || !file.written.settings.is_empty()) && file.bytes.is_some();
@@ -605,7 +676,7 @@ impl Live<'_> {
         players: &[u8],
         created: bool,
     ) -> Result<()> {
-        let left = Wanted::of(players, created, &[])?.bytes;
+        let left = Wanted::of(players, created, &[], &[])?.bytes;
         let record = (created && left.is_some()).then(|| Block {
             written: Written::default(),
             players: hash(players),
@@ -653,7 +724,8 @@ impl Live<'_> {
             return override_cfg::replace(&self.game_dir.join(OVERRIDE_FILE), seen, &players);
         };
         // A file the block fits in is one that can be edited, so this is not expected to fail.
-        let (new, written) = block::with_block(&players, &block.written.settings)
+        // All of the block is kept until the next sync, so it goes in as what always wins.
+        let (new, written) = block::with_block(&players, &[], &block.written.settings)
             .map_err(|_| Error::OverrideChanged)?;
         override_cfg::replace(&self.game_dir.join(OVERRIDE_FILE), seen, &new)?;
         let block = Block {
@@ -665,12 +737,13 @@ impl Live<'_> {
     }
 }
 
+fn each_settings<'a>(active: &[Active<'a>]) -> Vec<&'a [Setting]> {
+    let settings = active.iter().map(|a| a.version.record.settings.as_slice());
+    settings.collect()
+}
+
 fn settings_of(active: &[Active]) -> Vec<Setting> {
-    let settings: Vec<&[Setting]> = active
-        .iter()
-        .map(|a| a.version.record.settings.as_slice())
-        .collect();
-    block::combine(&settings).0
+    block::combine(&each_settings(active)).0
 }
 
 /// What `override.cfg` is to be.
@@ -681,29 +754,16 @@ struct Wanted {
 }
 
 impl Wanted {
-    fn of(players: &[u8], created: bool, active: &[Active]) -> Result<Self> {
+    fn of(players: &[u8], created: bool, active: &[Active], manual: &[Setting]) -> Result<Self> {
         // The caller has tried the player's part with more settings than these.
-        let (bytes, written) =
-            block::with_block(players, &settings_of(active)).map_err(|_| Error::OverrideChanged)?;
+        let (bytes, written) = block::with_block(players, &settings_of(active), manual)
+            .map_err(|_| Error::OverrideChanged)?;
         let nothing = created && written.settings.is_empty() && block::sets_nothing(players);
         Ok(Self {
             bytes: (!nothing).then_some(bytes),
             written,
         })
     }
-}
-
-/// The player's settings that the block gives another value.
-fn hidden_by(written: &Written) -> Vec<String> {
-    written
-        .hidden
-        .iter()
-        .filter(|own| {
-            let mut set = written.settings.iter();
-            set.any(|s| s.path == own.path && !block::same_value(&s.value, &own.value))
-        })
-        .map(|own| own.path.clone())
-        .collect()
 }
 
 #[cfg(all(test, windows))]

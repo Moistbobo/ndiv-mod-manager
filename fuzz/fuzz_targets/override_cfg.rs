@@ -1,7 +1,9 @@
 #![no_main]
 
 use libfuzzer_sys::fuzz_target;
-use ndiv_mod_manager::override_cfg::block::{Written, combine, players_part, read_mod, with_block};
+use ndiv_mod_manager::override_cfg::block::{
+    Written, combine, lost, players_part, read_mod, with_block,
+};
 use ndiv_mod_manager::override_cfg::{
     OFF_MARK, OffLines, entries, lost_entries, off_lines, restored, switched,
 };
@@ -12,16 +14,31 @@ fn block(data: &[u8]) {
     let Ok(read) = read_mod(from_mod) else {
         return;
     };
-    let (combined, clashes) = combine(&[&read.settings, &read.settings]);
-    assert_eq!(combined, read.settings);
+    // A file may spell one of the game's own autoloads in two ways, which are one setting.
+    let combined = combine(&[&read.settings]).0;
+    let (again, clashes) = combine(&[&combined, &combined]);
+    assert_eq!(again, combined);
     assert!(clashes.is_empty());
     let players = players_part(players, &Written::default());
-    let Ok((new, written)) = with_block(&players, &combined) else {
-        return;
-    };
-    assert!(new.starts_with(&players));
-    assert_eq!(read_mod(&new[players.len()..]).unwrap().settings, combined);
-    assert_eq!(players_part(&new, &written), players);
+    // As the settings of a mod, then as the player's manual overrides.
+    for (mods, manual) in [(&combined[..], &[][..]), (&[][..], &combined[..])] {
+        let Ok((new, written)) = with_block(&players, mods, manual) else {
+            return;
+        };
+        assert!(new.starts_with(&players));
+        let block = read_mod(&new[players.len()..]).unwrap().settings;
+        assert_eq!(block, written.settings);
+        assert_eq!(players_part(&new, &written), players);
+        if mods.is_empty() {
+            assert_eq!(block.len(), combined.len());
+        } else {
+            assert!(written.hidden.is_empty());
+            // What lost is not in the block.
+            for lost in lost(&[mods], &players, manual).unwrap() {
+                assert!(block.iter().all(|s| s.path != lost.path));
+            }
+        }
+    }
 }
 
 fuzz_target!(|data: &[u8]| {

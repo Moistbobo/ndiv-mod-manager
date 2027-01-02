@@ -47,6 +47,16 @@ pub fn section(app: &App, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
             note(ui, text::hint_scripts_off(), pal.dim);
         }
     }
+    if app.session.config.game_dir.is_some() {
+        egui::Frame::new()
+            .inner_margin(egui::Margin::symmetric(10, 6))
+            .show(ui, |ui| {
+                let button = ui.add(egui::Button::new(text::edit_overrides()).truncate());
+                if button.on_hover_text(text::edit_overrides_hover()).clicked() {
+                    actions.push(Action::EditOverrides);
+                }
+            });
+    }
     if built_in && app.xinba_pack_ticked() {
         note(ui, text::xinba_packs(), pal.warn);
     }

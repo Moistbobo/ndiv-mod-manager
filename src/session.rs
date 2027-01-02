@@ -4,6 +4,7 @@
 
 use std::collections::{BTreeMap, BTreeSet, HashSet};
 use std::fs::{File, OpenOptions, TryLockError};
+use std::io::Write as _;
 use std::ops::{Deref, DerefMut};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -30,11 +31,12 @@ use crate::pilot_style::Edits;
 use crate::pilots::{PilotState, Pilots};
 use crate::profiles::Profiles;
 use crate::requires::{self, Refusal};
-use crate::script_mod::live::{self, Active, Blocks, Live, Trouble};
+use crate::script_mod::live::{self, Active, Blocks, Live, Overridden, Trouble};
 use crate::script_mod::{self, Library, ScriptMod, Staged};
 use crate::store::{self, Scan, Store, StoreMod};
 use crate::text;
 use serde_json::{Map, Value};
+use sha2::{Digest, Sha256};
 
 pub struct Session {
     pub paths: AppPaths,
@@ -102,6 +104,19 @@ fn lock_file(paths: &AppPaths, wait: Duration) -> Result<File> {
         }
     }
 }
+
+/// What a new file of manual overrides says. In English, like the game's own settings files.
+const OVERRIDES_START: &str = "\
+; My overrides for {game}\r
+;\r
+; Settings here win over your mods with code and over the lines you put in override.cfg.\r
+; The manager adds them to override.cfg at Launch. Delete a line to undo it.\r
+; Use the format of override.cfg, with each setting on one line:\r
+;\r
+; [display]\r
+; window/vsync/vsync_mode=0\r
+\r
+";
 
 pub(crate) const LOCK_FILE: &str = "ndiv_mod_manager.lock";
 /// Long enough for another's change to finish, and short enough that a stuck one does not hang.
@@ -643,13 +658,43 @@ impl Session {
         (active, gone)
     }
 
-    pub(crate) fn live<'a>(&'a self, game_dir: &'a Path) -> Live<'a> {
+    pub(crate) fn live<'a>(&'a self, game_dir: &'a Path, manual: &'a Path) -> Live<'a> {
         Live {
             library: &self.paths.script_mods,
             game_dir,
             journal: &self.paths.script_journal,
             blocks: &self.paths.script_blocks,
+            manual,
         }
+    }
+
+    /// Where the player's manual overrides for this game folder are kept. The name says which
+    /// folder it is for, and ends in `.txt` so that it opens in a text editor.
+    pub(crate) fn overrides_file(&self, game_dir: &Path) -> PathBuf {
+        let name = game_dir.file_name().unwrap_or_default().to_string_lossy();
+        let name: String = name.chars().take(40).collect();
+        let hash = Sha256::digest(agent::folder_key(game_dir));
+        let hash: String = hash[..8].iter().map(|b| format!("{b:02x}")).collect();
+        self.paths.overrides.join(format!("{name}-{hash}.txt"))
+    }
+
+    /// Where the player's own settings win over those of the script mods that are `active`, going
+    /// by the files as they are now.
+    pub fn overridden(&self, active: &[Active]) -> Vec<Overridden> {
+        let Some(game_dir) = &self.config.game_dir else {
+            return Vec::new();
+        };
+        if active.is_empty() {
+            return Vec::new();
+        }
+        let players = match override_cfg::read(game_dir) {
+            Ok(bytes) => self.players_override(&bytes),
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => Vec::new(),
+            Err(_) => return Vec::new(),
+        };
+        // A file that can't be used has no say at launch either, where the player is told.
+        let manual = live::read_manual(&self.overrides_file(game_dir)).unwrap_or_default();
+        live::overridden(active, &players, &manual.settings)
     }
 
     /// `override.cfg` as read from the game folder, without what the manager put in it for script
@@ -675,12 +720,29 @@ impl Locked<'_> {
         config::save(&self.paths.config, &self.config)
     }
 
+    /// The file of manual overrides for the current game folder, made if it is not there.
+    pub fn make_overrides_file(&self) -> Result<PathBuf> {
+        let game_dir = self.config.game_dir.as_deref().ok_or(Error::GameNotFound)?;
+        let path = self.overrides_file(game_dir);
+        std::fs::create_dir_all(&self.paths.overrides).map_err(Error::io(&self.paths.overrides))?;
+        match File::create_new(&path) {
+            Ok(mut file) => {
+                let start = OVERRIDES_START.replace("{game}", &game_dir.display().to_string());
+                file.write_all(start.as_bytes()).map_err(Error::io(&path))?;
+            }
+            Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => {}
+            Err(e) => return Err(Error::io(&path)(e)),
+        }
+        Ok(path)
+    }
+
     /// Switches an `override.cfg` script on or off, if the file still holds `seen`.
     pub fn switch_script(&self, seen: &[u8], name: &str, on: bool) -> Result<()> {
         self.refuse_while_running(text::running_no_script_change())?;
         let game_dir = self.config.game_dir.as_deref().ok_or(Error::GameNotFound)?;
         let known = self.config.scripts_off.get(game_dir);
-        self.live(game_dir).edit_players(seen, |players| {
+        let manual = self.overrides_file(game_dir);
+        self.live(game_dir, &manual).edit_players(seen, |players| {
             let players = match known.and_then(|k| k.get(name)) {
                 Some(lines) if on => override_cfg::restored(players, name, lines),
                 _ => players.to_vec(),
@@ -689,16 +751,18 @@ impl Locked<'_> {
         })
     }
 
-    /// Puts the script mods that are on into the game, and takes out the rest. Does nothing for a
-    /// player who has none.
+    /// Puts the script mods that are on and the manual overrides into the game, and takes out the
+    /// rest. Does nothing for a player who has none.
     pub fn sync_scripts(&self) -> Result<live::Report> {
         let game_dir = self.config.game_dir.as_deref().ok_or(Error::GameNotFound)?;
         let on = self.profiles.as_ref().ok_or(Error::ProfilesUnread)?;
         let paths = &self.paths;
+        let manual = self.overrides_file(game_dir);
         let used = [
             &paths.script_mods,
             &paths.script_journal,
             &paths.script_blocks,
+            &manual,
         ];
         if on.scripts().is_empty() && used.iter().all(|path| !path.exists()) {
             return Ok(live::Report::default());
@@ -711,7 +775,7 @@ impl Locked<'_> {
             live::carry_added(m, m.in_use(&self.config.script_versions))?;
         }
         let (active, gone) = self.active_scripts(&found.mods);
-        let mut report = self.live(game_dir).sync(&active)?;
+        let mut report = self.live(game_dir, &manual).sync(&active)?;
         let gone = gone
             .into_iter()
             .map(|id| Trouble::Gone { id: id.to_owned() });

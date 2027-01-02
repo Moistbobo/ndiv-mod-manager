@@ -172,6 +172,7 @@ impl Source {
             paths.pilot_journal.clone(),
             paths.script_journal.clone(),
             paths.script_blocks.clone(),
+            paths.overrides.clone(),
             paths.log.clone(),
         ];
         // What the game wrote into a folder that mods share goes back to the library first.
