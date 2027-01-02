@@ -8,7 +8,7 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use eframe::egui;
 use ndiv_mod_manager::error::{Error, short_name};
 use ndiv_mod_manager::script_mod::findings::Finding;
-use ndiv_mod_manager::script_mod::live::{self, Clash};
+use ndiv_mod_manager::script_mod::live::{self, Clash, Winner};
 use ndiv_mod_manager::script_mod::{self, Contents, Package, Problem, Staged, Strength};
 use ndiv_mod_manager::{added, import, package, text};
 
@@ -48,6 +48,8 @@ pub struct CodeRow {
     pub priority: Option<usize>,
     pub changed: bool,
     pub clashes: bool,
+    /// Its settings that the player's own replace, and which of those won.
+    pub overridden: Vec<(String, Winner)>,
     /// It starts Xinba's own scripts.
     pub xinba: bool,
     /// The parts of the game it replaces.
@@ -332,6 +334,7 @@ impl App {
         }
         let (on, _) = self.session.active_scripts(&found.mods);
         let clashes = live::clashes(&on);
+        let overridden = self.session.overridden(&on);
         let clashing: Vec<&str> = clashes
             .iter()
             .flat_map(|c| c.mods.iter().map(|at| on[*at].id))
@@ -358,6 +361,11 @@ impl App {
                     unaccepted: used.record.unaccepted,
                     changed: used.changed(),
                     clashes: clashing.contains(&m.id.as_str()),
+                    overridden: overridden
+                        .iter()
+                        .filter(|lost| lost.mods.contains(&m.id))
+                        .map(|lost| (lost.setting.clone(), lost.by))
+                        .collect(),
                     xinba: used.starts_xinba(),
                     replaces: script_mod::replaced_parts(&used.record.settings),
                 }
@@ -370,6 +378,20 @@ impl App {
         self.code.rows = rows;
         self.code.clashes = clashes;
         self.code.on_names = on_names;
+    }
+
+    /// Opens the player's manual overrides in their text editor.
+    pub(crate) fn edit_overrides(&mut self) {
+        self.clear_errors();
+        let file = self.session.lock().and_then(|s| s.make_overrides_file());
+        match file {
+            Ok(file) => {
+                if let Err(e) = ndiv_mod_manager::reveal::open(&file) {
+                    self.fail(text::explorer_failed(&e.to_string()));
+                }
+            }
+            Err(e) => self.fail(e),
+        }
     }
 
     pub(crate) fn toggle_code_mod(&mut self, id: &str, on: bool) {

@@ -70,6 +70,16 @@ pub fn read(game_dir: &Path) -> io::Result<Vec<u8>> {
     bounded::read_file(&game_dir.join(OVERRIDE_FILE), MAX_OVERRIDE_BYTES)
 }
 
+/// Reads a file of the player's manual overrides. Some editors put a byte order mark in front,
+/// which means nothing there, as the file itself is never given to Godot.
+pub fn read_overrides(path: &Path) -> io::Result<Vec<u8>> {
+    let mut bytes = bounded::read_file(path, MAX_OVERRIDE_BYTES)?;
+    if bytes.starts_with(BOM) {
+        bytes.drain(..BOM.len());
+    }
+    Ok(bytes)
+}
+
 enum Line<'a> {
     Header(&'a str),
     Set(&'a str, Value<'a>),

@@ -188,6 +188,10 @@ fn asking(
                 if preview.scripts > 0 {
                     ui.label(format!("{}: {}", text::script_mods(), preview.scripts));
                 }
+                if preview.settings > 0 {
+                    let settings = text::delete_override_settings();
+                    ui.label(format!("{settings}: {}", preview.settings));
+                }
             }
             Level::Everything => {
                 ui.label(RichText::new(text::delete_cannot_undo()).color(pal.danger));
@@ -219,7 +223,7 @@ fn asking(
     });
     buttons(ui, |ui| {
         let (label, enabled) = match level {
-            Level::Game => (text::remove(), preview.links() > 0),
+            Level::Game => (text::remove(), preview.in_game()),
             Level::Everything => (text::delete_everything(), typed.trim() == CONFIRM_WORD),
         };
         if danger_button(ui, label, enabled) {

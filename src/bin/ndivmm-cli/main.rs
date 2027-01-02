@@ -7,7 +7,7 @@ use std::process::ExitCode;
 use clap::{Parser, Subcommand};
 use ndiv_mod_manager::agent::Access;
 use ndiv_mod_manager::config::AppPaths;
-use ndiv_mod_manager::script_mod::live::{self, Clashing};
+use ndiv_mod_manager::script_mod::live::{self, Clashing, Overridden, Winner};
 use ndiv_mod_manager::script_mod::replaced_parts;
 use ndiv_mod_manager::session::{Locked, Restore, Session};
 use ndiv_mod_manager::text::{self, Lang};
@@ -196,9 +196,9 @@ fn scripts(session: &Session, warnings: &mut Vec<String>) -> Vec<Value> {
         .collect()
 }
 
-/// The manager's own script mods, and where those that are on clash. Only the window adds one or
-/// turns one on, as the player has to accept what that means.
-fn script_mods(session: &Session, warnings: &mut Vec<String>) -> Result<(Value, Value), Failure> {
+/// The manager's own script mods, and where those that are on clash or lose to the player's own
+/// settings. Only the window adds one or turns one on, as the player has to accept what that means.
+fn script_mods(session: &Session, warnings: &mut Vec<String>) -> Result<[Value; 3], Failure> {
     let found = session.script_mods()?;
     warnings.extend(found.problems);
     let (active, gone) = session.active_scripts(&found.mods);
@@ -232,12 +232,29 @@ fn script_mods(session: &Session, warnings: &mut Vec<String>) -> Result<(Value, 
     });
     let clashes: Vec<Value> = clashes.collect();
     warnings.extend(gone.into_iter().map(text::script_mod_gone));
-    Ok((json!(mods), json!(clashes)))
+    let overridden = overridden(&session.overridden(&active));
+    Ok([json!(mods), json!(clashes), overridden])
+}
+
+/// The settings of script mods that the player's own replace.
+fn overridden(lost: &[Overridden]) -> Value {
+    let lost = lost.iter().map(|lost| {
+        let wins = match lost.by {
+            Winner::ByHand => "by_hand",
+            Winner::Manual => "my_overrides",
+        };
+        json!({
+            "setting": cut(&lost.setting, MAX_NAME_CHARS),
+            "mods": lost.mods,
+            "wins": wins,
+        })
+    });
+    json!(lost.collect::<Vec<_>>())
 }
 
 fn status(session: &Session, warnings: &mut Vec<String>) -> Output {
     let game_dir = session.config.game_dir.as_deref();
-    let (script_mods, script_clashes) = script_mods(session, warnings)?;
+    let [script_mods, script_clashes, overridden] = script_mods(session, warnings)?;
     let linked = session.deployed()?;
     let by_hand = session.mods_added_by_hand(&linked).into_iter().map(|m| {
         json!({
@@ -260,6 +277,7 @@ fn status(session: &Session, warnings: &mut Vec<String>) -> Output {
         "scripts": scripts(session, warnings),
         "script_mods": script_mods,
         "script_clashes": script_clashes,
+        "override_cfg_hides": overridden,
     }))
 }
 

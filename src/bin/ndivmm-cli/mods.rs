@@ -517,7 +517,7 @@ pub fn sync(session: &mut Session, warnings: &mut Vec<String>) -> Output {
         "rolled_back": report.rolled_back,
         "linked": locked.deployed()?.into_iter().map(|(name, _)| name).collect::<Vec<_>>(),
         "script_mods": scripts.in_game,
-        "override_cfg_hides": scripts.hides,
+        "override_cfg_hides": crate::overridden(&scripts.overridden),
         "errors": errors,
     }))
 }

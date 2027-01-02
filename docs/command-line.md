@@ -43,13 +43,13 @@ command.
 
 | Command | What it does |
 |---|---|
-| `status` | Folders, game version, whether the game is running, what is ticked and linked, the mods in the game's `mods` folder that the manager did not put there (`added_in_game`), whether each of your own scripts in `override.cfg` is on, changed or missing, and the library's mods with code: whether each is on, changed or not accepted yet, the parts of the game it replaces, and where they clash |
+| `status` | Folders, game version, whether the game is running, what is ticked and linked, the mods in the game's `mods` folder that the manager did not put there (`added_in_game`), whether each of your own scripts in `override.cfg` is on, changed or missing, and the library's mods with code: whether each is on, changed or not accepted yet, the parts of the game it replaces, where they clash, and in `override_cfg_hides` which of their settings your own replace |
 | `mods list`, `add`, `enable`, `disable`, `delete` | `enable` only ticks, and also ticks what a mod needs. `add` keeps another version beside the first and uses it, and takes a folder of mods; `delete` deletes every version, or one with `--version` |
 | `mods new`, `use`, `needs`, `author`, `replace` | Make an empty mod, put a version in use, set the mods a mod needs, set its author, and put a picture or sound in place of one of the game's |
 | `mods replaceable [<mod>] [--filter <text>]` | The game's pictures and sounds that a mod can replace, and which of them this mod replaces. The list is long |
 | `script-mods off`, `move`, `use`, `delete` | Mods with code, by the `id` that `status` lists: turn one off, move it `up` or `down` in the priority order, put an installed version in use, or delete it or one `--version`. `use` refuses a version that you have not accepted as it is |
 | `profiles list`, `select`, `create`, `rename`, `delete` | Profiles |
-| `sync`, `launch` | Link the ticked mods, and the mods with code that are on, into the game; `launch` then starts it |
+| `sync`, `launch` | Link the ticked mods, and the mods with code that are on, and your overrides file into the game; `launch` then starts it. `override_cfg_hides` lists each setting of a mod that your own replaces: the `setting`, the `mods` that lost, and in `wins` either `by_hand`, a line in `override.cfg`, or `my_overrides`, the overrides file |
 | `folders list`, `create`, `rename`, `delete`, `move` | The folders of the mod list or the pilot list: `folders move mods my_mod --to Guns`, or `--out` to take it out of its folder. Folders change nothing about what loads. A collection moves with its members. `mods list` and `pilots list` name each one's `folder` |
 | `folders sort` | Sort the mods that are in no folder, as auto categorize does in the window. Without `--yes`, it only lists what would move |
 | `pilots list`, `add`, `on`, `off`, `delete`, `background`, `style` | Custom pilots. `style` shows or sets how one flies and fights |
@@ -129,6 +129,7 @@ Left to the player, in the window, on purpose:
 - Allow `ndivmm-cli`.
 - Change the game, mods, pilots or User Dropbox folder.
 - Switch the scripts in `override.cfg` on or off.
+- Edit your overrides file.
 - Add a mod with code from its own zip or folder, accept it or turn it on in a profile. A backup
   that `import` adds arrives with such mods off. Switching with `profiles select` to a profile where
   you turned one on does load it at the next `sync`.

@@ -607,3 +607,54 @@ fn an_imported_mod_that_replaces_the_loader_says_so_beside_the_disclaimer() {
     assert!(w.app.code.accept.is_some());
     assert!(w.shows(text::code_replaces_loader()));
 }
+
+#[test]
+fn a_mod_that_loses_to_the_players_own_settings_is_marked_with_what_won() {
+    let mut window = Window::new();
+    let cfg = sets("One", "one") + "[game]\nspeed=2\nsize=2\n";
+    drop_cfg(&mut window, "One", "one", &cfg);
+    window.accept();
+    let id = window.app.code.rows[0].id.clone();
+    window.app.toggle_code_mod(&id, true);
+    assert!(window.shows(text::edit_overrides()));
+    assert!(!window.shows(text::badge_overridden()));
+
+    let override_cfg = window.tmp.path().join("game/override.cfg");
+    write(&override_cfg, b"[game]\nspeed=1\nsize=1\n");
+    let locked = window.app.session.lock().unwrap();
+    let file = locked.make_overrides_file().unwrap();
+    drop(locked);
+    write(&file, b"[game]\nsize=3\n");
+    assert!(window.app.sync_now());
+    assert!(!window.shows(text::badge_runs_code()));
+    let texts = window.frame(Vec::new());
+    let badge = texts.iter().find(|(t, _)| t == text::badge_overridden());
+    window.frame(vec![Event::PointerMoved(badge.unwrap().1)]);
+    assert!(window.shows(&format!(
+        "{}\ngame/speed: {}\ngame/size: {}",
+        text::overridden_hover(),
+        text::overridden_by_hand(),
+        text::overridden_by_manual()
+    )));
+
+    // The badge of a clash does not hide it.
+    drop_cfg(
+        &mut window,
+        "Two",
+        "two",
+        &(sets("Two", "two") + "[game]\nspeed=1\n"),
+    );
+    window.accept();
+    let rows = window.app.code.rows.iter();
+    let two = rows.clone().find(|r| r.name == "Two").unwrap().id.clone();
+    window.app.toggle_code_mod(&two, true);
+    assert!(window.shows(text::badge_clash()) && window.shows(text::badge_overridden()));
+    let rows = window.app.code.rows.iter();
+    let lost: Vec<_> = rows
+        .map(|r| (r.name.as_str(), r.overridden.len()))
+        .collect();
+    assert_eq!(lost, [("One", 2), ("Two", 0)]);
+
+    window.app.toggle_code_mod(&id, false);
+    assert!(!window.shows(text::badge_overridden()));
+}

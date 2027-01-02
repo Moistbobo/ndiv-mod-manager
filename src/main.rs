@@ -2695,6 +2695,7 @@ impl App {
                 }
                 if scripts.changed {
                     self.refresh_scripts();
+                    self.refresh_code_mods();
                 }
                 self.waiting.clear();
                 for n in &report.rolled_back {
@@ -2913,6 +2914,7 @@ impl App {
             Action::AskCodeAccept(id) => self.ask_code_accept(&id),
             Action::ConfirmCodeAccept => self.confirm_code_accept(),
             Action::CancelCodeAccept => self.code.accept = None,
+            Action::EditOverrides => self.edit_overrides(),
             Action::ShowCodeClashes(open) => self.code.clashes_open = open,
             Action::SelectProfile(name) => self.select_profile(&name),
             Action::AskProfile(dialog) => {

@@ -1,4 +1,4 @@
-//! Opening a folder in Explorer with one item selected.
+//! Opening a folder in Explorer with one item selected, or a file in the player's program for it.
 
 use std::ffi::OsStr;
 use std::io;
@@ -10,6 +10,10 @@ use std::path::{Path, PathBuf};
 /// refused: one holding `"`, one ending in `\` (which would escape the closing quote), or one
 /// that is not valid Unicode.
 pub fn select_arg(path: &Path) -> io::Result<String> {
+    Ok(format!("/select,{}", quoted(path)?))
+}
+
+fn quoted(path: &Path) -> io::Result<String> {
     // Explorer ignores a path with forward slashes.
     let normalized: PathBuf = path.components().collect();
     let Some(path) = normalized.to_str() else {
@@ -30,7 +34,7 @@ pub fn select_arg(path: &Path) -> io::Result<String> {
             "the path ends with a backslash",
         ));
     }
-    Ok(format!("/select,\"{path}\""))
+    Ok(format!("\"{path}\""))
 }
 
 /// Explorer from `%SystemRoot%` when known, so a dropped `explorer.exe` in the game or working
@@ -45,9 +49,20 @@ pub fn explorer_exe_in(system_root: Option<&OsStr>) -> PathBuf {
 /// Opens Explorer on the folder holding `path`, with it highlighted.
 #[cfg(windows)]
 pub fn reveal(path: &Path) -> io::Result<()> {
+    explorer(&select_arg(path)?)
+}
+
+/// Opens a file as a double click on it does.
+#[cfg(windows)]
+pub fn open(file: &Path) -> io::Result<()> {
+    explorer(&quoted(file)?)
+}
+
+#[cfg(windows)]
+fn explorer(arg: &str) -> io::Result<()> {
     use std::os::windows::process::CommandExt;
     std::process::Command::new(explorer_exe_in(std::env::var_os("SystemRoot").as_deref()))
-        .raw_arg(select_arg(path)?)
+        .raw_arg(arg)
         .spawn()
         .map(drop)
 }
@@ -58,6 +73,15 @@ pub fn reveal(_: &Path) -> io::Result<()> {
     Err(io::Error::new(
         io::ErrorKind::Unsupported,
         "reveal is only supported on Windows",
+    ))
+}
+
+/// Opens a file as a double click on it does.
+#[cfg(not(windows))]
+pub fn open(_: &Path) -> io::Result<()> {
+    Err(io::Error::new(
+        io::ErrorKind::Unsupported,
+        "open is only supported on Windows",
     ))
 }
 

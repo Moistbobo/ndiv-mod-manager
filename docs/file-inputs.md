@@ -36,6 +36,7 @@ past its limit.
 | Pilot background from `--file` | CLI | `ndivmm-cli` `pilots::text_file` | `MAX_RECORD_BYTES`; `.txt` or `.md` only | refused | `a_background_is_read_from_a_text_file_of_a_size_that_can_be_kept` | none: text kept as it is |
 | Multiplayer mod list, pasted or from `--file` | paste, CLI | `multiplayer::List::parse`, `List::read` | 256 KiB and 500 mods | not a list | `other_text_or_a_cut_off_list_is_not_a_list`, `text_that_is_not_a_multiplayer_list_is_refused` | `mod_list` |
 | `override.cfg` | game folder, often installed by a mod package | `override_cfg::read`, `entries` | `MAX_OVERRIDE_BYTES` | error or locked rows | `an_oversized_override_file_is_not_read`, `any_other_shape_of_line_locks_every_row_and_reads_none_as_off` | `override_cfg` |
+| Manual overrides, `overrides\*.txt` | typed by the player, in the manager's folder | `override_cfg::read_overrides`, `block::read_mod` | `MAX_OVERRIDE_BYTES` | none of it is used, and a message names the line or the reason | `an_overrides_file_that_can_not_be_used_is_named_and_the_mods_still_go_in` | `override_cfg` |
 
 ## Game and kit files
 
