@@ -17,7 +17,7 @@ use super::{Action, MenuChoice, row_menu};
 use crate::App;
 use crate::code_mods::{Ask, CodeRow};
 
-const ROW_H: f32 = 40.0;
+const ROW_H: f32 = 48.0;
 const TEXT_X: f32 = 60.0;
 /// The middle of the priority number, between the box and the name.
 const NUMBER_X: f32 = 41.0;
@@ -106,7 +106,7 @@ pub fn row(
     let badge_w = paint_badge(ui, right, label, color);
     let version = Rect::from_min_max(
         pos2(rect.right() - 10.0 - VERSION_W, rect.top() + 21.0),
-        pos2(rect.right() - 10.0, rect.bottom() - 2.0),
+        pos2(rect.right() - 10.0, rect.bottom() - 3.0),
     );
 
     let name_color = if row.on { pal.text } else { pal.faint };
@@ -118,7 +118,7 @@ pub fn row(
     let mut response = response;
     for (words, y, size, color, end) in [
         (&row.name, 12.0, 13.0, name_color, right.x - badge_w),
-        (&folders, 30.0, 11.0, pal.dim, version.left()),
+        (&folders, 33.0, 11.0, pal.dim, version.left()),
     ] {
         let job = LayoutJob::simple_singleline(words.clone(), FontId::proportional(size), color);
         let galley = truncated(ui, job, end - 8.0 - left);
@@ -191,7 +191,7 @@ fn versions(ui: &mut egui::Ui, area: Rect, row: &CodeRow, actions: &mut Vec<Acti
     let pal = Palette::of(ui);
     let label = RichText::new(&row.release).monospace().size(11.0);
     // Room is left at the right for the arrow, which the fonts have no letter for.
-    let button = ui.put(
+    let button = ui.place(
         area,
         egui::Button::new((label, egui::Atom::grow())).truncate(),
     );
@@ -676,4 +676,99 @@ fn clashes(app: &App, root: &egui::Ui, actions: &mut Vec<Action>) {
             }
         });
     });
+}
+
+#[cfg(test)]
+mod tests {
+    use eframe::egui::accesskit::Role;
+
+    use super::*;
+
+    fn code_row(name: &str, releases: &[&str]) -> CodeRow {
+        CodeRow {
+            unaccepted: false,
+            id: name.to_owned(),
+            name: name.to_owned(),
+            release: releases[0].to_owned(),
+            releases: releases.iter().map(|&r| r.to_owned()).collect(),
+            folders: vec![format!("{name} folder")],
+            files_dir: std::path::PathBuf::new(),
+            on: true,
+            priority: None,
+            changed: false,
+            clashes: false,
+            xinba: false,
+            replaces: Vec::new(),
+        }
+    }
+
+    #[test]
+    fn a_card_holds_its_version_button_and_its_texts_do_not_overlap() {
+        let ctx = egui::Context::default();
+        crate::ui::theme::install(&ctx);
+        ctx.enable_accesskit();
+        let rows = [
+            code_row("First", &["1.2.0", "1.1.0"]),
+            code_row("Second", &["3.0.0"]),
+            code_row("Third", &["2.1.0", "2.0.0"]),
+        ];
+        let mut output = ctx.run_ui(egui::RawInput::default(), |ui| {
+            ui.set_width(300.0);
+            ui.spacing_mut().item_spacing.y = 0.0;
+            for (index, shown) in rows.iter().enumerate() {
+                row(ui, index, shown, 0, false, &mut Vec::new());
+            }
+        });
+        output.textures_delta.clear();
+
+        let nodes = output.platform_output.accesskit_update.unwrap().nodes;
+        let bounds = |role: Role, label: &str| {
+            let named = |n: &egui::accesskit::Node| n.role() == role && n.label() == Some(label);
+            let node = nodes.iter().find(|(_, n)| named(n));
+            let at = node.and_then(|(_, n)| n.bounds()).expect(label);
+            Rect::from_min_max(
+                pos2(at.x0 as f32, at.y0 as f32),
+                pos2(at.x1 as f32, at.y1 as f32),
+            )
+        };
+        let drawn: Vec<(&str, Rect)> = output
+            .shapes
+            .iter()
+            .filter_map(|clipped| match &clipped.shape {
+                Shape::Text(t) => Some((t.galley.text(), t.visual_bounding_rect())),
+                _ => None,
+            })
+            .collect();
+
+        let cards = rows.each_ref().map(|r| bounds(Role::CheckBox, &r.name));
+        for pair in cards.windows(2) {
+            assert_eq!(pair[0].bottom(), pair[1].top(), "{cards:?}");
+        }
+        for (shown, card) in rows.iter().zip(cards) {
+            let inside: Vec<_> = drawn.iter().filter(|(_, at)| at.intersects(card)).collect();
+            assert_eq!(
+                inside.len(),
+                4,
+                "name, badge, folder and version: {inside:?}"
+            );
+            for (n, (text, at)) in inside.iter().enumerate() {
+                assert!(card.contains_rect(*at), "{text} at {at:?} in {card:?}");
+                for (other, beside) in &inside[n + 1..] {
+                    assert!(!at.intersects(*beside), "{text} is over {other}");
+                }
+            }
+            if shown.releases.len() > 1 {
+                let button = bounds(Role::ComboBox, &text::version_of(&shown.name));
+                assert!(
+                    card.shrink(1.0).contains_rect(button),
+                    "button {button:?} in card {card:?}"
+                );
+                let (_, badge) = inside
+                    .iter()
+                    .find(|(t, _)| *t == text::badge_runs_code())
+                    .unwrap();
+                assert!(!button.intersects(*badge), "{button:?} over {badge:?}");
+            }
+        }
+    }
 }
