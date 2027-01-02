@@ -28,6 +28,7 @@ use ndiv_mod_manager::limits::Limits;
 use ndiv_mod_manager::link::LinkKind;
 use ndiv_mod_manager::manifest::ModManifest;
 use ndiv_mod_manager::model::Source;
+use ndiv_mod_manager::multiplayer;
 use ndiv_mod_manager::override_cfg::{self, Entry, OffLines, block};
 use ndiv_mod_manager::package::{self, Package};
 use ndiv_mod_manager::pilots::Pilot;
@@ -343,6 +344,12 @@ struct App {
     busy: Option<busy::Busy>,
     /// The installed game's version, from its changelog.
     game_version: Option<String>,
+    /// The game is on a drive without links, so what goes into it is copied.
+    compatibility_mode: bool,
+    /// The game's drive or the manager's can't hold mods with code.
+    code_mods_off: bool,
+    /// The explanation of compatibility mode has been asked for.
+    compat_details: bool,
     /// The kit's list of files, when the game is new enough for the Multiplayer tab.
     mp_reference: Option<Reference>,
     multiplayer: ui::MultiplayerPane,
@@ -455,6 +462,9 @@ impl App {
             close_confirmed: false,
             busy: None,
             game_version: None,
+            compatibility_mode: false,
+            code_mods_off: false,
+            compat_details: false,
             mp_reference: None,
             multiplayer: ui::MultiplayerPane::default(),
             duplicates: BTreeSet::new(),
@@ -479,7 +489,6 @@ impl App {
         app.refresh();
         app.recover();
         app.restore_links();
-        app.describe_setup();
         app
     }
 
@@ -513,12 +522,17 @@ impl App {
             return self.fail(e);
         }
         self.telemetry.apply(self.session.config.telemetry.as_ref());
-        self.describe_setup();
     }
 
-    fn describe_setup(&mut self) {
+    /// Counts the install once the game folder is known, or on `closing` without one.
+    fn describe_setup(&mut self, closing: bool) {
+        let game_version = match &self.session.config.game_dir {
+            Some(_) => self.game_version.as_deref().unwrap_or("unknown"),
+            None if closing => "no_folder",
+            None => return,
+        };
         self.telemetry.setup(&telemetry::Setup {
-            game_version: self.game_version.as_deref(),
+            game_version,
             language: text::lang().code(),
             mod_editor: self.session.config.mod_editor,
             mods: self.mods.len(),
@@ -2185,7 +2199,7 @@ impl App {
             on,
             total: names.len(),
         };
-        self.start_busy(busy::Busy::start(kind, lock, move |done| {
+        self.start_busy(busy::Busy::start(kind, lock, move |done, _| {
             busy::Done::Pilots {
                 on,
                 outcome: work(done),
@@ -2227,6 +2241,12 @@ impl App {
             busy::Done::Pilots { on, outcome } => {
                 drop(self.session.take_back(lock));
                 self.show_pilots_switched(on, outcome);
+            }
+            busy::Done::Sync(synced) => {
+                let session = self.session.take_back(lock);
+                let synced = synced.and_then(|report| Ok((report, session.sync_scripts()?)));
+                drop(session);
+                self.show_synced(synced);
             }
             busy::Done::Launch(synced) => {
                 let session = self.session.take_back(lock);
@@ -2502,6 +2522,9 @@ impl App {
     }
 
     fn read_game_version(&mut self) {
+        let game_dir = self.session.config.game_dir.as_deref();
+        self.compatibility_mode = game_dir.is_some_and(ndiv_mod_manager::link::lacks_links);
+        self.code_mods_off = !self.session.script_mods_supported();
         self.game_version = self
             .session
             .config
@@ -2514,12 +2537,9 @@ impl App {
             .game_dir
             .as_deref()
             .and_then(Limits::for_game);
-        let old = self
-            .game_version
-            .as_deref()
-            .is_some_and(|v| game::is_older(v, game::MULTIPLAYER_TAB_SINCE));
-        let kit = self.session.config.game_dir.as_deref().filter(|_| !old);
-        self.mp_reference = kit.and_then(|dir| Reference::load(&game::modding_kit_reference(dir)));
+        let game_dir = self.session.config.game_dir.as_deref();
+        self.mp_reference =
+            game_dir.and_then(|dir| multiplayer::reference(dir, self.game_version.as_deref()).ok());
         if self.mp_reference.is_none() && self.tab == Tab::Multiplayer {
             self.tab = Tab::Mods;
         }
@@ -2572,6 +2592,18 @@ impl App {
         }
         if self.take_code_package(path) {
             return;
+        }
+        if let Some(unpacked) = dropbox::unpack_translations(path).transpose() {
+            self.tab = Tab::UserFiles;
+            self.decals_in_front = false;
+            return match unpacked {
+                Ok(translations) => {
+                    for file in translations.files() {
+                        self.add_user_file(file);
+                    }
+                }
+                Err(e) => self.fail_add(path, e),
+            };
         }
         if path.is_dir() && !path.join(game::MANIFEST_FILE).is_file() {
             match package::read(&self.session.store, path) {
@@ -2709,6 +2741,15 @@ impl App {
         if let Err(e) = self.session.refuse_launch_while_running() {
             return self.fail(e);
         }
+        self.link_away(busy::Kind::Launch, busy::Done::Launch);
+    }
+
+    /// Links the ticked mods on a thread of their own, with the window showing how far it is.
+    fn link_away(
+        &mut self,
+        kind: busy::Kind,
+        done: fn(ndiv_mod_manager::Result<SyncReport>) -> busy::Done,
+    ) {
         // Read under the lock, so that a version another process has just chosen is linked.
         let started = self.session.lock().and_then(|s| {
             let work = s.sync_scanned()?;
@@ -2718,8 +2759,8 @@ impl App {
             Ok(started) => started,
             Err(e) => return self.fail(e),
         };
-        self.start_busy(busy::Busy::start(busy::Kind::Launch, lock, move |_| {
-            busy::Done::Launch(work())
+        self.start_busy(busy::Busy::start(kind, lock, move |_, copied| {
+            done(work(copied))
         }));
     }
 
@@ -2842,7 +2883,12 @@ impl App {
             }
             return;
         }
-        self.sync_now();
+        // Copies take long enough to show.
+        if self.compatibility_mode {
+            self.link_away(busy::Kind::Sync, busy::Done::Sync);
+        } else {
+            self.sync_now();
+        }
     }
 
     fn act(&mut self, action: Action, ctx: &egui::Context) {
@@ -2902,6 +2948,10 @@ impl App {
             Action::CopyText(copied, message) => {
                 ctx.copy_text(copied);
                 self.note(message.into());
+            }
+            Action::CopyId(id) => {
+                ctx.copy_text(id);
+                self.note(text::telemetry_id_copied().into());
             }
             Action::Refresh => self.refresh_all(),
             Action::PickGameDir => self.pick_game_dir(),
@@ -3153,6 +3203,12 @@ impl App {
                 self.change_config(|config| config.mod_editor = true);
             }
             Action::CancelModEditor => self.version_presses = 0,
+            Action::CompatDetails => self.compat_details = true,
+            Action::CloseCompatNotice => {
+                self.compat_details = false;
+                let read = self.session.config.game_dir.clone();
+                self.change_config(|config| config.compat_notice_for = read);
+            }
             Action::SetAgentAccess(on) => self.set_agent_access(on),
             Action::SetTelemetry(on) => self.set_telemetry(on),
             Action::OpenConflicts => {
@@ -3177,6 +3233,11 @@ impl App {
         let Some(dir) = pick_folder(text::choose_game_dialog(), current) else {
             return;
         };
+        self.use_game_dir(dir);
+    }
+
+    /// Takes the folder the player picked as the game folder.
+    fn use_game_dir(&mut self, dir: PathBuf) {
         if game::is_game_dir(&dir) {
             self.pending_script = None;
             self.change_config(|config| config.game_dir = Some(dir));
@@ -3187,6 +3248,7 @@ impl App {
             self.refresh_pilots();
             self.refresh_user_files();
             self.refresh_scripts();
+            self.refresh_code_mods();
         } else {
             self.fail(text::exe_not_there(game::EXE_NAME));
         }
@@ -3287,6 +3349,10 @@ fn jpg_path(mut path: PathBuf) -> PathBuf {
 }
 
 impl eframe::App for App {
+    fn on_exit(&mut self) {
+        self.describe_setup(true);
+    }
+
     /// Comes before each `ui`, and alone while the window is minimized or covered, when eframe
     /// calls nothing else. What must not wait for the window to be seen is done here.
     fn logic(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
@@ -3294,6 +3360,8 @@ impl eframe::App for App {
         if self.delete_all.as_ref().is_some_and(|d| d.erased()) {
             return;
         }
+        // Here, so that every way of choosing or finding the game folder is seen.
+        self.describe_setup(false);
         if ctx.input(|i| i.viewport().close_requested()) {
             self.on_close_requested(ctx);
         }

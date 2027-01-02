@@ -6,6 +6,7 @@ use std::collections::{BTreeMap, BTreeSet, HashSet};
 use std::fs::{File, OpenOptions, TryLockError};
 use std::ops::{Deref, DerefMut};
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::{Duration, Instant};
 
@@ -20,7 +21,7 @@ use crate::equipment::{Backups, ItemRef, PendingFiles};
 use crate::error::{Error, Result};
 use crate::folders::Folders;
 use crate::game::{self, MusicPlace};
-use crate::link::LinkKind;
+use crate::link::{self, LinkKind, Progress};
 use crate::manifest::ManifestEdit;
 use crate::manifest::ModManifest;
 use crate::override_cfg;
@@ -606,10 +607,26 @@ impl Session {
         Ok(ScriptMods { mods, problems })
     }
 
+    /// Script mods need junctions in the game and hard links in the library, so neither drive may
+    /// be one without them, such as an exFAT drive.
+    pub fn script_mods_supported(&self) -> bool {
+        // A folder that isn't there yet can't be asked, and the one above it is on the same drive.
+        let links = |dir: &Path| {
+            let there = dir.ancestors().find(|d| d.is_dir());
+            there.is_none_or(|d| link::holds_links(false, d))
+        };
+        self.config.game_dir.as_deref().is_none_or(links) && links(&self.paths.script_mods)
+    }
+
     /// The script mods that are on in the active profile, where the last wins a clash, and the ids
-    /// of those that are not in the library.
+    /// of those that are not in the library. None is on where script mods are not supported.
     pub fn active_scripts<'a>(&'a self, mods: &'a [ScriptMod]) -> (Vec<Active<'a>>, Vec<&'a str>) {
         let on = self.profiles.as_ref().map_or(&[][..], Profiles::scripts);
+        let on = if self.script_mods_supported() {
+            on
+        } else {
+            &[]
+        };
         let mut active = Vec::new();
         let mut gone = Vec::new();
         for id in on {
@@ -705,6 +722,9 @@ impl Locked<'_> {
     /// Turns a script mod on or off in the active profile. Turning it on also ticks the ordinary
     /// mods that came with it; turning it off leaves them. The game gets it at the next sync.
     pub fn set_script_mod(&mut self, id: &str, on: bool) -> Result<Ticked> {
+        if on && !self.script_mods_supported() {
+            return Err(Error::ScriptModsUnsupported);
+        }
         let found = self.script_mods()?;
         let known = found.mods.iter().find(|m| m.id == id);
         let bundled: Vec<String> = known
@@ -748,6 +768,9 @@ impl Locked<'_> {
         of: Option<&str>,
         today: &str,
     ) -> std::result::Result<AddedScriptMod, script_mod::Problem> {
+        if !self.script_mods_supported() {
+            return Err(Error::ScriptModsUnsupported.into());
+        }
         let found = self.script_mods()?;
         let updated = of.and_then(|of| found.mods.iter().find(|m| m.id == of));
         let before = updated.map(|m| m.in_use(&self.config.script_versions));
@@ -1140,15 +1163,18 @@ impl Locked<'_> {
     }
 
     /// `sync` of what the mods folder holds, to run where it holds up no window.
-    pub fn sync_scanned(&self) -> Result<impl FnOnce() -> Result<SyncReport> + Send + use<>> {
-        let dep = self.deployment().ok_or(Error::GameNotFound)?;
+    pub fn sync_scanned(
+        &self,
+    ) -> Result<impl FnOnce(Arc<Progress>) -> Result<SyncReport> + Send + use<>> {
+        let mut dep = self.deployment().ok_or(Error::GameNotFound)?;
         if self.profiles.is_none() {
             return Err(Error::ProfilesUnread);
         }
         let store = Store::new(self.store.root());
         let versions = self.config.mod_versions.clone();
         let enabled = self.enabled().clone();
-        Ok(move || {
+        Ok(move |progress| {
+            dep.progress = progress;
             let mut scan = store.scan()?;
             scan.choose(&versions);
             dep.sync_enabled(&scan.mods, &enabled)
@@ -1190,6 +1216,16 @@ impl Locked<'_> {
         let edit = ManifestEdit {
             author: None,
             requires: Some(needs),
+        };
+        self.backups().set_manifest(m, &edit)
+    }
+
+    /// Writes `m`'s author into its mod.json.
+    pub fn set_author(&self, m: &StoreMod, author: String) -> Result<()> {
+        self.refuse_while_running(text::close_before_mod())?;
+        let edit = ManifestEdit {
+            author: Some(author),
+            requires: None,
         };
         self.backups().set_manifest(m, &edit)
     }

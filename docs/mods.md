@@ -24,8 +24,8 @@ change the **Mods folder**. Otherwise mods are kept in `store\` beside the exe.
   patch files (game version 0.7.10) set the same key to different values. Click the yellow warning to
   see each mod's value, and which one is used or overwritten. Point at a mod marked **CONFLICT** to
   highlight the mods it conflicts with. The game sets the load order: when two mods
-  replace the same file, the one lower in the MODS list wins, and a mod you turn off and on again
-  moves to the bottom. The manager only reads that order from the game's settings. A mod never conflicts with one it needs, because the game
+  replace the same file, the one lower in the MODS list wins, and the list's UP and DN buttons
+  move a mod. The manager only reads that order from the game's settings. A mod never conflicts with one it needs, because the game
   always loads that one first. The files of a mod's own switches (game version 0.8.0) count only
   while the switch is on, as the game saved it, or by its `default` before you change it.
 - **Mods that need other mods.** From game version 0.7.10 a mod can list the mods it needs
@@ -95,7 +95,8 @@ change the **Mods folder**. Otherwise mods are kept in `store\` beside the exe.
     A folder you put beside the game by hand is never touched: a mod that needs that name stays out,
     and the message says what to move. What a script saves in its folder is kept in the library,
     and follows the version in use. If your `override.cfg` has a line of the kind that greys the
-    boxes below, no mod with code is put in the game.
+    boxes below, no mod with code is put in the game. Mods with code are also off when the game or
+    the manager is on a drive without NTFS, such as an exFAT drive. Install them by hand there.
   - An export carries these mods with every version and the files they saved. After an import they
     are off, and each asks you to accept the disclaimer again the first time you turn it on.
 - **Installed by hand.** Scripts that `override.cfg` already loads from outside the game's `mods`

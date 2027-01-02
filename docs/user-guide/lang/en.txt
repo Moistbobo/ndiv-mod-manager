@@ -1,0 +1,248 @@
+title: NDIV Mod Manager user guide
+desc: How to use NDIV Mod Manager, the mod manager for Never Die in Vain. 1st Lt. Shiori Nakazawa shows you each part, with pictures.
+lede: Drop a mod on the window, tick it, press {launch}. Everything else is here for when you need it.
+version: Version
+latest: latest
+rank: 1st Lt. Nakazawa
+alt_hero: 1st Lieutenant Shiori Nakazawa in dress uniform, holding a pointer
+theme: Theme
+language: Language
+sections: Sections
+theme_default: Default
+theme_melitta: Melitta Magenta
+theme_shiori: Shiori Sage
+theme_runnen: Runnen Ranger Green
+theme_brick: Brick Khaki
+theme_tyler: Tyler Tangerine
+theme_triple_t: Triple T Timber
+s_hi1: U-um. Good morning. I am 1st Lieutenant Shiori Nakazawa, and I will be showing you the mod manager.
+s_hi2: I know it is not a mission. But people lose whole evenings to a wrong tick, so I prepared it like one. I have a pointer and everything.
+h_quick: Quick start
+q1: Get the game from <a {itch}>itch.io</a>. It is free, for Windows.
+q2: Download <code>ndiv_mod_manager.exe</code> from the <a {releases}>Releases page</a>.
+q3: Put the exe in a folder of its own. If that folder is inside the game folder, the manager finds the game by itself.
+q4: Start the manager. If it says {game_folder_not_found}, click {choose} and select the folder that contains <code>NDIV.exe</code>.
+q5: Drop a mod <code>.zip</code> or mod folder onto the window.
+q6: Tick the mod and press {launch}.
+c_nogame: No game yet: the warning and its button are at the top left.
+p_first: <b>The first time you use a mod</b>, also tick it in the game’s own MODS menu, then restart the game. After that, the tick in the manager is enough.
+s_first1: Please read that last part again. New mod, tick it in the game too, restart once.
+s_first2: When someone tells me “it does not work”, I look there first. I am not upset. I just... keep a count.
+h_warn: Windows warns about the exe
+p_warn: The exe is not code-signed, so SmartScreen may say the publisher is unknown. Each release is built by GitHub Actions, and its notes carry a SHA-256 and, when the scan succeeded, a VirusTotal report. A clean scan means no engine flagged the file. It is not a guarantee. To check your copy, compare this with the SHA-256 in the release notes:
+h_crash: It asks to send crash reports
+p_crash: Nothing is sent before you press {telemetry_share}, and nothing after {telemetry_decline}. The names of your mods, pilots, profiles and files, your folder paths and anything you type are never sent. You can change your answer in the settings.
+c_crash: The question on the first start. Either answer is fine.
+h_window: The window
+c_window: The Mods tab, with the Mod Editor enabled.
+w1: <b>Tabs.</b> {tab_mods}, {tab_pilots}, {tab_user_files} and {tab_multiplayer}. {tab_editor} appears once you enable it.
+w2: <b>Gear and {refresh}.</b> Settings, and reading your folders again. {refresh} changes nothing in the game.
+w3: {launch}. Puts your ticked mods in the game and starts it.
+w4: {profile}. A named set of ticks.
+w5: {show_all}, {show_enabled}, {show_disabled}. Which rows are shown. The filter is just above.
+w6: <b>Folders.</b> The triangle folds one. Its tick turns everything in it on or off.
+w7: <b>Your mods.</b> Ticked means on.
+w8: {script_mods}. The ones that run scripts. They have their own rules.
+w9: <b>In the game.</b> What is in the game’s mods folder right now, and what goes in at the next launch.
+w10: {conflicts_header}. Where two ticked mods change the same thing.
+w11: <b>Status.</b> How many mods are in the game, and whether it is running.
+s_win1: This is the whole position. Um... you do not have to memorise it.
+s_win2: If you only remember two things, remember the tick and the green button.
+p_win: The manager links a mod into the game and takes the link away again. The mod itself stays where it is, and the game’s own files are not changed.
+h_mods: Mods
+h_add: Add, tick, launch
+p_add1: Drop a <code>.zip</code> or a mod folder onto the window, tick it, and press {launch}. To take a mod out, untick it and launch again. Mods are kept in <code>store\</code> beside the exe, unless you choose another {mods_folder} in the settings.
+p_add2: You can also drop a whole extracted package, or a zip that holds only mods. The manager lists the mods it found and asks before adding them.
+h_several: Select several
+p_several: Shift+click takes a range and Ctrl+click adds or removes one. {enable} and {disable} act on the selection. Right-click a row to edit it, open its location, move it to a folder or delete it.
+h_needs: Mods that need other mods
+p_needs: Ticking a mod also ticks the mods it needs, and unticking a mod also unticks those that need it. {badge_needs} marks one the game will skip. Hover over it to see why. This works from game version 0.7.10.
+c_needs: Bravo Addon was ticked. Alpha Base came with it, and a message says so.
+s_needs1: Some mods cannot go out alone. The manager sends the other one with them.
+s_needs2: I think that is a good rule. Nobody should go out alone.
+h_conf: Conflicts
+p_conf1: The yellow bar appears when two ticked mods replace the same file, or set the same value differently. Click {conflicts_details} to see each mod’s value and which one is used.
+c_conf: Two mods both change the damage of the same rifle.
+p_conf2: A conflict does not stop the launch. <b>The game decides the order:</b> the mod lower in its MODS list wins. To make a mod win, move it down that list with <b>DN</b>, then restart the game. To settle it completely, untick one.
+s_conf1: Two of them want the same thing, and only one can have it. The last one standing wins.
+s_conf2: ...I don’t see what is confusing about that.
+h_ver: Several versions of one mod
+p_ver1: Drop another version onto the window and both are kept. Click the number in the {col_version} column to choose which one the next launch uses, or <b>✕</b> to delete only that one. All profiles use the same version.
+c_ver: Three versions of one gun. The tick marks the one in use.
+p_ver2: Deleting a mod from its row deletes every version of it.
+h_fold: Folders and collections
+p_fold1: {new_folder} makes an empty folder. Drag mods onto it, or right-click them and use {move_to_folder}. {auto_categorize} sorts the loose ones into guns, shields, machines and so on, and asks first. Folders are only for tidiness: they do not change the load order, and deleting one keeps its mods.
+p_fold2: A big package shows as one row with its members folded under it. That is a collection. Its tick turns all of them on or off, and shows a dash when only some are on.
+s_fold1: I labelled all of mine. Guns, shields, machines... and one that is private.
+s_fold2: It is a perfectly normal folder.
+h_prof: Profiles
+p_prof1: A profile is a named set of ticked mods. Keep one for playing alone and one for your group. Choose it in the {profile} box, then press {launch}.
+th_button: Button
+th_does: What it does
+pr1: Copies your current ticks into a new profile.
+pr2: Renames the current one.
+pr3: Deletes the current one. Your mods stay.
+p_prof2: Mods with code are remembered per profile as well. Pilots, user files and load order are not.
+s_prof1: Make a new profile before you try something strange. Then you can come back to the one that worked.
+s_prof2: The Major does not use profiles. He says he remembers. So I made one for him, and I did not mention it.
+h_code: Mods with code
+p_code1: Some mods run scripts, which the game loads through a file named <code>override.cfg</code>. They appear in the side panel, not in the main list.
+p_code2: <b>These mods run code on your PC with your Windows account’s access.</b> The manager cannot tell whether one is safe. Only add mods from people you trust.
+s_code1: I am going to be strict here. I am sorry.
+s_code2: An ordinary mod changes a number. One of these can read your files, change them, and use the network. If you do not know who made it, do not turn it on.
+k1: Drop the whole zip or folder onto the window.
+k2: Read the dialog. It lists what the mod runs and adds, what its files reach for, and which mods it may clash with.
+k3: Tick {i_understand}, then press {code_add}. The mod arrives switched off.
+k4: Turn it on under {script_mods}. It takes effect at the next launch.
+c_code: You are asked again before a script you installed by hand is switched on.
+p_code3: The dialog’s list is a warning aid, not an antivirus. A mod with nothing listed is not proven safe.
+h_badges: What the badges mean
+th_badge: Badge
+th_means: Meaning
+th_do: What to do
+b1a: The code differs from what you accepted.
+b1b: Click it and read the list again. If you did not update the mod, find out why.
+b2a: Two that are on bring different files or settings under one name.
+b2b: Click it for the list. The one lower in the panel wins. Drag a row to move it.
+b3a: Game 0.8.0 already includes this one (Xinba’s mod).
+b3b: Turn the old copy off. A note says which.
+b4a: It stands in for part of the game itself.
+b4b: Suspect it first if the game misbehaves.
+b5a: A script you installed by hand is switched off.
+b5b: Tick it to bring it back.
+s_chg: If you see {badge_changed} and you did not change anything... p-please do not just click it away!
+h_pil: Custom pilots
+i1: Close the game.
+i2: Drop a <code>.glb</code> model onto the window and tick it. It goes into the game at once.
+i3: In the game, open <b>MODS &gt; CUSTOM PILOTS</b> and choose which character it replaces.
+c_pil: Three pilots switched on.
+p_pil: Click a pilot to open its side panel:
+th_part: Part
+th_is: What it is
+pt1: A 3D preview. Drag to rotate, scroll to zoom, right-drag to move, double-click to reset.
+pt2: The text the game’s AI chat reads about this pilot.
+pt3: Name, height, how far from the BETA they fight and how readily they draw the sword. {advanced} has the finer values. Needs game 0.7.10.
+pt4: Writes the background and style. The game must be closed.
+s_pil1: You can write their whole background here. What they are like, who they trust...
+s_pil2: Mine was two lines. I asked if I could add a little. It is, um. It is eleven pages now.
+p_sheet: <b>Contact sheet:</b> right-click a pilot and choose {generate_contact_sheet} for a picture of the model from nine angles, with its triangles, draw calls and estimated VRAM. Nothing is written until you press {sheet_save_jpg}
+p_newmodel: <b>New model for the same pilot:</b> put the new <code>name.glb</code> beside the pilot’s <code>name\</code> folder, then untick it and tick it again.
+h_files: User files
+p_files1: Translations, music and decals live here. Drop the file onto the window and the manager sorts it. This tab needs game 0.7.6 or newer.
+c_files: Translations or decals on the left, music on the right.
+th_drop: You drop
+th_becomes: It becomes
+th_then: Then, in the game
+f1: A translation. Tick it.
+f2: A song, on straight away. Up to 100 MB, and an <code>.ogg</code> must be Vorbis.
+f2g: Press <kbd>,</kbd> until it says MY MUSIC. <kbd>.</kbd> plays the next song.
+f3: A decal, on straight away.
+f3g: The hangar’s DECALS tab
+p_files2: Right-click a song and use {play_in} to keep it to the title screen, the base or sorties (game 0.7.10 or newer). To update a file, drop one with the same name. To tick, untick or delete, close the game first.
+s_file1: You can choose a song for the base, and a different one for sorties.
+s_file2: Please pick something calm for the base. People are trying to rest. ...The Major hums when he thinks nobody is listening, so I know which one he likes.
+h_multi: Multiplayer
+p_multi1: Players can join each other only if their mods change the game’s data in the same way. This tab lists yours that count, and compares them with a friend’s. It needs game 0.7.10 and the modding kit.
+c_multi: Five mods that everyone in the group must share.
+m1: The host presses {mp_copy} and sends the text to the group.
+m2: Everyone else presses {mp_compare} and pastes it.
+m3: Each mod shows {mp_same} or {mp_mismatch}, with what to do. Fix those, then launch.
+p_multi2: The list is text only, so get missing mods from each other or from their authors. The manager changes no ticks for you, and the game has the final say when you join. Mods you put in the game’s <code>mods</code> folder by hand are not compared. Textures, clothing, research trees and replaced sounds do not have to match.
+s_multi1: Compare your lists before the sortie, not during it. Everyone, please. Even if you are certain.
+s_multi2: I have waited at a rendezvous point for someone who could not join. I would rather not do it again.
+h_edit: Mod Editor
+p_edit: This tab changes the numbers in a mod: guns, shields, racks, machines, BETA classes and more. It is hidden until you ask for it.
+e1: Open the settings with the gear button.
+e2: Press the version text at the bottom seven times, then confirm.
+e3: Open the {tab_editor} tab and pick an item on the left.
+e4: Change the values, then press {save} with the game closed.
+s_edit: S-seven times! I thought it was broken, so I kept pressing it, and then it asked me a question!
+c_edit: A gun’s page. The four boxes at the top update as you edit.
+p_bal: {balance_score} runs from 0.0 to 10.0. The game’s own gun or shield of the same kind is 5, and red means too strong. It is the manager’s estimate, not a number the game uses.
+p_prev: {preview_model} shows the weapon in 3D.
+c_prev: A balance score of 10.0, in red.
+s_ten1: Ten. It says ten. Who approved this?!
+s_ten2: ...The Major did? Then it is a very good gun.
+h_patch: Change one of the game’s own guns
+p_patch: A patch holds only the values you change, so nothing in the game is overwritten. This needs the modding kit in your game folder and game 0.7.10.
+a1: Press {new_mod_more} below the list and type a name.
+a2: Press {add_more} on that mod and pick a gun, a shield or a machine.
+a3: Change the values and press {save}.
+a4: Tick your mod on the {tab_mods} tab.
+c_add: The menu that adds something to a mod.
+h_undo: Undo
+th_use: Use
+th_to: To
+u1: Undo or redo a change you have not saved.
+u2: Drop everything since your last save.
+u3: Return one value to the game’s.
+u4: Undo everything since your <i>first</i> save. It cannot be undone.
+u5: Make your values the new original. It cannot be undone either.
+p_upd: Rebuilding or updating a mod replaces your edits. In multiplayer, everyone needs the same files. And please do not ask a mod’s author to support a version that you changed.
+p_ref: Research trees, custom TSFs, 3D handles, custom projectile models and replacing textures or sounds are covered in the <a {editordoc}>Mod Editor reference</a> (in English).
+h_data: Settings, backup and removal
+p_data: The gear button holds the language, theme, your four folders and your data. The manager speaks 14 languages and follows Windows unless you choose one.
+c_data: The row for your data in the settings.
+h_back: Back up, or move to another PC
+p_back: {export_all} writes one zip with your mods, pilots, user files, profiles and settings. {import_data} adds what such a file holds, and never deletes or replaces what you already have. The game’s own saves are not in it, so copy those yourself. Mods with code arrive switched off and ask again.
+s_back1: Please make a backup today. Not after something goes wrong. Today.
+s_back2: I keep three. One is in my locker. I am not worried, I am prepared. There is a difference.
+h_del: Deleting a mod
+p_del: <b>Deleting is permanent.</b> Nothing goes to the Recycle Bin. The dialog lists every file that will go, so read it first. If you only want a mod out of the game, untick it.
+s_del: Unticking is goodbye for now. Deleting is goodbye. Be sure which one you mean.
+h_rem: Removing the manager
+p_rem: Close the game, then choose {delete_all_button} in the settings:
+th_level: Level
+th_goes: What goes
+th_stays: What stays
+r1a: Every link and copy the manager made in the game.
+r1b: Your library, profiles and settings.
+r2a: The manager’s own folders, settings and log as well. You type <code>DELETE</code> first.
+r2b: The game’s saves, files you put in the game yourself, folders you chose yourself, and the exe.
+h_trou: When something is wrong
+s_trou: Breathe first. Then find your problem in the table. It is almost always one of these.
+th_see: What you see
+t1a: The mod is ticked but not in the game
+t1b: Tick it in the game’s MODS menu too, then restart the game. This is needed once for each new mod.
+t2b: Click {choose} and pick the folder that contains <code>NDIV.exe</code>.
+t3b: Close the game. Changes you ticked meanwhile wait for it.
+t4a: A pilot or user file will not tick
+t4b: Close the game first.
+t5b: Hover over it. Add or tick the mod that it names.
+t6b: Click the yellow bar. See <a {conf}>Conflicts</a>.
+t7a: A file was not added
+t7b: The red message says why. A damaged zip has to be downloaded again.
+t8a: The game misbehaves after you add mods
+t8b: Make a new profile with nothing ticked and launch. If that works, tick your mods again a few at a time. Turn off mods with code first.
+t9a: A song does not play
+t9b: In the game, press <kbd>,</kbd> until it says MY MUSIC. <code>.mp3</code>, <code>.wav</code> and <code>.ogg</code> files all work, but some <code>.ogg</code> files hold Opus sound, which the game cannot play. Convert those to MP3.
+t10a: You cannot join a friend
+t10b: Compare lists, as shown under <a {multi}>Multiplayer</a>.
+t11a: The manager crashes on integrated graphics
+t11b: Update to 0.6.2 or newer.
+p_log: Still stuck? <code>ndiv_mod_manager.log</code> beside the exe says what the manager did. Report it on <a {issues}>GitHub</a>, and look through the log for anything private before you share it.
+h_keys: Keys
+th_key: Key
+y1: Goes to the filter.
+y2: Selects every row shown.
+y3: Deletes the selection, after asking.
+y4k: <kbd>Shift</kbd> or <kbd>Ctrl</kbd> and click
+y4: Selects a range, or one more.
+y5: Undo and redo, in the Mod Editor only.
+s_end1: That concludes the briefing. You did well. Most people stop reading at the pictures.
+s_end2: Tick, launch, and... please come back.
+alt_bonus: Shiori in glasses, one finger raised
+x1: Um, actually! Your mods are not in the game’s <code>mods</code> folder. The manager only puts links or copies there.
+x2: So you can untick everything, and every mod is still safe in its own folder. I find that... very exciting.
+x3: These are not my glasses. The Major said I looked like an expert. I have decided to keep them.
+g_mods: In the game: <b>MODS</b>. A ticked mod shows [X]. After you tick one, <b>APPLY: RESTART NOW</b> restarts the game for you.
+g_pilots: In the game: <b>MODS &gt; CUSTOM PILOTS</b>. Two story pilots have been replaced.
+g_language: In the game: <b>SETTINGS &gt; GAMEPLAY</b>. <b>LANGUAGE</b> is the first row.
+g_music: In the game: <b>MY MUSIC</b> and the name of the song.
+g_decals: In the game: the hangar’s <b>DECALS</b> tab. Your own pictures are under <b>YOUR IMAGES</b>.
+st_easy: Easy!
+st_five: Learn in 5 minutes!
+st_noexp: No experience needed!
+st_dummies: For dummies!
+sn_time: it took me twenty...
+sn_mine: I did not put these here. — S.N.

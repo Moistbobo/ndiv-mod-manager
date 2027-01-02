@@ -49,7 +49,7 @@ use ndiv_mod_manager::game::MusicPlace;
 use ndiv_mod_manager::manifest::ModManifest;
 use ndiv_mod_manager::pilots::PilotState;
 use ndiv_mod_manager::removal::Level;
-use ndiv_mod_manager::store::StoreMod;
+use ndiv_mod_manager::store::{StoreMod, mod_name, mod_names};
 use ndiv_mod_manager::text;
 
 use crate::{App, Breaks, FolderDialog, FolderKind, ProfileDialog, Tab, UNLOCK_PRESSES};
@@ -119,6 +119,8 @@ pub enum Action {
     /// The Multiplayer page's list, as text.
     /// Text for the clipboard, and the message that says it was copied.
     CopyText(String, &'static str),
+    /// The random ID of shared reports, for the clipboard. Apart from `CopyText`, which is counted.
+    CopyId(String),
     Refresh,
     PickGameDir,
     PickModsSource,
@@ -254,6 +256,8 @@ pub enum Action {
     /// The answers to the dialog that enables the Mod Editor.
     EnableModEditor,
     CancelModEditor,
+    CompatDetails,
+    CloseCompatNotice,
     /// Whether `ndivmm-cli` may be used here.
     SetAgentAccess(bool),
     /// Whether crash reports and usage statistics are shared.
@@ -280,6 +284,11 @@ pub fn draw(app: &mut App, root: &mut egui::Ui) -> Vec<Action> {
         settings(app, root, &mut actions);
     }
     // After the settings, so it opens over them.
+    let config = &app.session.config;
+    let unread = app.compatibility_mode && config.compat_notice_for != config.game_dir;
+    if unread || app.compat_details {
+        compat_notice(app, root, &mut actions);
+    }
     if app.version_presses == UNLOCK_PRESSES {
         mod_editor_warning(root, &mut actions);
     }
@@ -508,6 +517,26 @@ fn top_bar(app: &App, root: &mut egui::Ui, actions: &mut Vec<Action>) {
             });
         });
 
+    if app.compatibility_mode || app.code_mods_off {
+        let strip = egui::Frame::new()
+            .fill(pal.info.gamma_multiply(0.16))
+            .inner_margin(egui::Margin::symmetric(12, 6))
+            .stroke(Stroke::new(1.0, pal.info.gamma_multiply(0.6)));
+        egui::Panel::top("compat")
+            .resizable(false)
+            .frame(strip)
+            .show(root, |ui| {
+                ui.horizontal(|ui| {
+                    ui.label(RichText::new(text::compat_mode()).color(pal.info).strong());
+                    ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                        if ui.button(text::details()).clicked() {
+                            actions.push(Action::CompatDetails);
+                        }
+                    });
+                });
+            });
+    }
+
     if !app.settings_open && app.problems_here().next().is_some() {
         let strip = egui::Frame::new()
             .fill(pal.danger.gamma_multiply(0.16))
@@ -629,14 +658,19 @@ fn busy_dialog(busy: &crate::busy::Busy, root: &egui::Ui) {
                 ui.spinner();
                 ui.label(match busy.kind {
                     crate::busy::Kind::Pilots { on: true, total } => {
-                        text::turning_pilots_on(busy.progress(), total)
+                        text::copying_pilots(busy.progress(), total)
                     }
                     crate::busy::Kind::Pilots { on: false, total } => {
-                        text::turning_pilots_off(busy.progress(), total)
+                        text::removing_pilots(busy.progress(), total)
                     }
-                    crate::busy::Kind::Launch => text::linking_mods().to_owned(),
+                    crate::busy::Kind::Launch | crate::busy::Kind::Sync => {
+                        text::copying_mods().to_owned()
+                    }
                 });
             });
+            if let Some(done) = busy.fraction() {
+                ui.add(egui::ProgressBar::new(done).show_percentage());
+            }
         });
 }
 
@@ -708,6 +742,44 @@ fn unsaved_warning(
         actions.push(confirm);
     } else if answer == Some(false) || response.should_close() {
         actions.push(cancel);
+    }
+}
+
+/// What compatibility mode changes. It shows itself once for each game folder on a drive without
+/// links.
+fn compat_note(app: &App) -> &'static str {
+    // With the game on NTFS, only the manager's drive is short of links.
+    if app.compatibility_mode {
+        text::compat_mode_note()
+    } else {
+        text::code_mods_need_ntfs()
+    }
+}
+
+fn compat_notice(app: &App, root: &egui::Ui, actions: &mut Vec<Action>) {
+    let pal = Palette::of(root);
+    let frame = egui::Frame::new()
+        .fill(pal.panel)
+        .stroke(Stroke::new(1.0, pal.line))
+        .corner_radius(6)
+        .inner_margin(egui::Margin::same(18));
+    let response = egui::Modal::new(egui::Id::unique("compat_notice"))
+        .frame(frame)
+        .show(root.ctx(), |ui| {
+            ui.set_width(420.0);
+            ui.spacing_mut().item_spacing.y = 6.0;
+            ui.label(RichText::new(text::compat_mode()).size(17.0).strong());
+            ui.label(compat_note(app));
+            ui.add_space(6.0);
+            ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                let close = egui::Button::new(text::close()).min_size(vec2(0.0, 28.0));
+                if ui.add(close).clicked() {
+                    actions.push(Action::CloseCompatNotice);
+                }
+            });
+        });
+    if response.should_close() {
+        actions.push(Action::CloseCompatNotice);
     }
 }
 
@@ -888,6 +960,10 @@ fn settings(app: &App, root: &egui::Ui, actions: &mut Vec<Action>) {
                             ui.label(RichText::new(text::game_version_is(version)).color(pal.dim));
                         }
                     });
+                    if app.compatibility_mode || app.code_mods_off {
+                        ui.label(RichText::new(text::compat_mode()).color(pal.info).strong());
+                        ui.label(RichText::new(compat_note(app)).color(pal.dim));
+                    }
                     ui.add_space(10.0);
 
                     caps_label(ui, text::mods_folder());
@@ -2203,33 +2279,6 @@ fn mod_list(app: &mut App, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
                 });
             }
         });
-}
-
-/// The name of a mod in the mods folder or the game's, or the id of one in neither. A name that
-/// two mods have is followed by the id. Takes the two lists, for where `App` is partly borrowed.
-fn mod_name<'a>(mods: &'a [StoreMod], by_hand: &'a [ModManifest], id: &'a str) -> Cow<'a, str> {
-    let known = mods.iter().map(|m| &m.manifest).chain(by_hand);
-    let Some(found) = known.clone().find(|m| m.id == id) else {
-        return id.into();
-    };
-    let mut known = known;
-    if known.any(|m| m.id != id && m.name == found.name) {
-        format!("{} ({id})", found.name).into()
-    } else {
-        found.name.as_str().into()
-    }
-}
-
-fn mod_names(
-    mods: &[StoreMod],
-    by_hand: &[ModManifest],
-    ids: impl IntoIterator<Item = impl AsRef<str>>,
-) -> String {
-    let names: Vec<String> = ids
-        .into_iter()
-        .map(|id| mod_name(mods, by_hand, id.as_ref()).into_owned())
-        .collect();
-    names.join(", ")
 }
 
 /// A mod's name in a side pane row, cut short of the row's right end.

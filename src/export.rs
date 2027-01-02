@@ -177,6 +177,9 @@ impl Source {
         // What the game wrote into a folder that mods share goes back to the library first.
         if !session.game_running() {
             script_mod::live::collect(&paths.script_mods)?;
+            if let Some(pilots) = session.pilots() {
+                pilots.take_back()?;
+            }
         }
         let on = On {
             pilots: on_in(&paths.pilot_journal, &pilots)?,

@@ -19,9 +19,7 @@ use crate::ui::Action;
 use crate::ui::theme::Palette;
 
 pub(in crate::ui) fn arm_range(limits: Option<&Limits>, key: ArmKey) -> RangeInclusive<f64> {
-    limits
-        .and_then(|l| l.arm(key).cloned())
-        .unwrap_or_else(|| key.kit_range())
+    Limits::arm_range(limits, key)
 }
 
 /// `can_adjust` is `None` for a machine without a body model, and else whether the kit has it.

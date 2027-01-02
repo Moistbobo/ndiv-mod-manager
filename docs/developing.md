@@ -24,6 +24,23 @@ and a stand-in for the game, and never reads or writes your saves.
 
 They do not cover the real window, the file pickers or how things look. They are in `src/e2e/`.
 
+### Drives without links
+
+Players also keep the game on exFAT and FAT32 drives. Those have no hard links or junctions, so
+the manager copies instead. Each journey therefore runs twice: on the system's drive, and in the
+folder that `NDIV_E2E_NON_NTFS` names. CI makes that drive itself. To make one here, in an
+elevated PowerShell:
+
+```powershell
+.\tools\exfat-drive.ps1          # X:, 10 GB at most
+$env:NDIV_E2E_NON_NTFS = "X:\tmp"
+.\check.ps1
+.\tools\exfat-drive.ps1 -Remove
+```
+
+Write a new test with `journey`, and it runs on both. `gui.without_links()` says which run it is.
+Use `ntfs_journey` only for what such a drive turns off, such as mods with code.
+
 One more, skipped by default, needs the game. It puts a small mod into the game folder, starts the
 game with no window, checks that the game loaded the mod, and takes it out again:
 
@@ -51,6 +68,26 @@ $env:NDIV_MODS_DIR = "C:\path\to\mods"
 $env:NDIV_GAME_DIR = "C:\path\to\game"
 cargo test -- --ignored
 ```
+
+## Illustrated user guide
+
+[The guide](https://moistbobo.github.io/ndiv-mod-manager/) is built from `docs/user-guide`. The
+`user-guide` workflow publishes it after each merge to `master` that changes it, `src/text.rs` or
+`Cargo.toml`.
+
+```powershell
+python docs/user-guide/build.py    # writes target\user-guide; open index.html there
+```
+
+- `lang/<code>.txt` holds the words, one `name: text` line each. `{name}` is a label from
+  `src/text.rs`, so the guide always uses the manager's own names for buttons.
+- `lang/fr-CA.txt` starts with `@base fr` and holds only the lines that differ from French.
+- `build.py` holds the layout. It stops if a language of the manager has no file, or if a file lacks a
+  line, a label or a tag that the English one has.
+- The main address shows the guide on `master`, under the version in `Cargo.toml`. When you raise that
+  version, the last release's guide moves to `/<version>/`, built from its tag, and stays in the version
+  menu. `build_all.py` does this. A later fix on `master` doesn't change an older version.
+- To add a language to the manager, add its `lang/<code>.txt` too.
 
 ## Releasing
 
@@ -111,7 +148,7 @@ the release: its client ID is the environment's `RELEASE_APP_CLIENT_ID` variable
 | `reference.rs` | Reading the modding kit's `mod_reference.json` |
 | `sound.rs` | Checking sound files |
 | `requires.rs` | Mods that need other mods |
-| `multiplayer.rs` | Which files must match between players, and comparing two lists |
+| `multiplayer.rs` | Which mods must match between players, the warnings about them, and comparing two lists |
 | `script_mod/findings.rs` | Searching a mod with code for what its files reach for |
 | `conflict.rs`, `patch.rs` | Files replaced, and keys patched, by more than one mod |
 | `item_name.rs` | What a game file is called in the game |

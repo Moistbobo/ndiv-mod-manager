@@ -56,6 +56,56 @@ fn a_build_without_an_address_asks_and_offers_nothing() {
             gui.settle();
             open_settings(gui);
             assert!(!gui.sees(text::telemetry_setting()), "{}", gui.screen());
+            assert!(!gui.sees(text::telemetry_policy()), "{}", gui.screen());
+        },
+    );
+}
+
+const POLICY: &str =
+    "https://github.com/Moistbobo/ndiv-mod-manager/blob/master/docs/data-collection-policy.md";
+
+#[test]
+fn the_policy_can_be_read_before_answering() {
+    journey(
+        module_path!(),
+        "the_policy_can_be_read_before_answering",
+        |gui| {
+            connect(gui);
+            gui.click(text::telemetry_policy());
+            assert_eq!(gui.opened, [POLICY]);
+            assert!(gui.sees(text::telemetry_q()), "reading is no answer");
+            assert_eq!(saved(gui), None);
+        },
+    );
+}
+
+#[test]
+fn the_settings_show_the_id_only_while_sharing() {
+    journey(
+        module_path!(),
+        "the_settings_show_the_id_only_while_sharing",
+        |gui| {
+            connect(gui);
+            gui.click(text::telemetry_share());
+            let first = saved_id(gui);
+            gui.size = vec2(1280.0, 1400.0);
+            gui.settle();
+            open_settings(gui);
+            assert!(gui.sees(&first), "{}", gui.screen());
+            gui.click(text::telemetry_id_copy());
+            assert_eq!(gui.copied, first);
+            gui.click(text::telemetry_policy());
+            assert_eq!(gui.opened, [POLICY]);
+
+            gui.click(text::telemetry_setting());
+            assert!(!gui.sees_part(&first), "{}", gui.screen());
+            assert!(!gui.sees(text::telemetry_id_copy()), "{}", gui.screen());
+            assert!(gui.sees(text::telemetry_policy()), "{}", gui.screen());
+
+            gui.click(text::telemetry_setting());
+            let second = saved_id(gui);
+            assert!(gui.sees(&second), "{}", gui.screen());
+            assert!(!gui.sees_part(&first), "{}", gui.screen());
         },
     );
 }
@@ -233,6 +283,7 @@ fn the_question_fits_the_smallest_window_in_every_language() {
                     text::telemetry_q(),
                     text::telemetry_share(),
                     text::telemetry_decline(),
+                    text::telemetry_policy(),
                 ] {
                     assert!(gui.sees(label), "{lang:?}: {label}\n{}", gui.screen());
                     let at = gui.at(label);
@@ -240,6 +291,76 @@ fn the_question_fits_the_smallest_window_in_every_language() {
                 }
                 gui.shot(&format!("telemetry-{}", lang.code()));
             }
+        },
+    );
+}
+
+/// Starts with no game folder and agrees to share. Gives what is sent from then on.
+fn share_without_a_game(gui: &mut Gui) -> Arc<TestTransport> {
+    std::fs::rename(gui.dir.join("game"), gui.dir.join("elsewhere")).unwrap();
+    gui.restart();
+    let transport = connect(gui);
+    gui.click(text::telemetry_share());
+    transport
+}
+
+/// Picks the game folder, as the folder dialog would.
+fn pick_the_game(gui: &mut Gui) {
+    gui.app.use_game_dir(gui.dir.join("elsewhere"));
+    gui.settle();
+}
+
+/// The `app.setup` counts in `sent`.
+fn setups(sent: &str) -> usize {
+    sent.matches("\"app.setup\"").count()
+}
+
+#[test]
+fn setup_waits_for_the_game_folder() {
+    journey(module_path!(), "setup_waits_for_the_game_folder", |gui| {
+        let transport = share_without_a_game(gui);
+        pick_the_game(gui);
+        // A second choice must not be counted again.
+        pick_the_game(gui);
+        eframe::App::on_exit(&mut gui.app);
+        gui.app.telemetry.stop();
+        let sent = sent(&transport);
+        assert_eq!(setups(&sent), 1, "{sent}");
+        assert!(sent.contains("\"0.7.12\""), "{sent}");
+        assert!(!sent.contains("\"no_folder\""), "{sent}");
+    });
+}
+
+#[test]
+fn a_session_with_no_game_folder_is_counted_at_the_end() {
+    journey(
+        module_path!(),
+        "a_session_with_no_game_folder_is_counted_at_the_end",
+        |gui| {
+            let transport = share_without_a_game(gui);
+            eframe::App::on_exit(&mut gui.app);
+            gui.app.telemetry.stop();
+            let sent = sent(&transport);
+            assert_eq!(setups(&sent), 1, "{sent}");
+            assert!(sent.contains("\"no_folder\""), "{sent}");
+        },
+    );
+}
+
+#[test]
+fn a_game_without_a_version_is_unknown() {
+    journey(
+        module_path!(),
+        "a_game_without_a_version_is_unknown",
+        |gui| {
+            write(&gui.dir.join("game/CHANGELOG.txt"), "no version here");
+            gui.restart();
+            let transport = connect(gui);
+            gui.click(text::telemetry_share());
+            gui.app.telemetry.stop();
+            let sent = sent(&transport);
+            assert_eq!(setups(&sent), 1, "{sent}");
+            assert!(sent.contains("\"unknown\""), "{sent}");
         },
     );
 }

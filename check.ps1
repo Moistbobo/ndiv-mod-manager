@@ -12,5 +12,8 @@ function Invoke-Step {
 Invoke-Step "cargo fmt --check" { cargo fmt --check }
 Invoke-Step "cargo clippy" { cargo clippy --all-targets -- -D warnings }
 Invoke-Step "cargo test" { cargo test }
+if (-not $env:NDIV_E2E_NON_NTFS) {
+    Write-Warning "The end-to-end tests ran on NTFS only. See docs/developing.md."
+}
 Write-Host "check.ps1: all passed"
 

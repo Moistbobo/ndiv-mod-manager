@@ -13,16 +13,21 @@
 //! Decals (`.png`, `.jpg`) work the same way, with `decals/` in the library linked into the game's
 //! own `decals/` folder, not into `user-dropbox/`.
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::{BTreeMap, BTreeSet, HashSet};
 use std::fs;
-use std::io::{BufRead, BufReader, Read};
+use std::io::{self, BufRead, BufReader, Read};
 use std::path::{Path, PathBuf};
 
+use zip::result::ZipError;
+
+use crate::archive::{self, ReadError};
 use crate::config;
 use crate::deploy::{Deployment, DesiredLink, Journal, JournalEntry, SyncReport};
 use crate::error::{Error, Result};
 use crate::game::{self, MusicPlace};
+use crate::import;
 use crate::link::{self, LinkKind};
+use crate::override_cfg::OVERRIDE_FILE;
 use crate::sound;
 use crate::text;
 
@@ -158,6 +163,127 @@ pub fn kind_of(path: &Path) -> Option<FileKind> {
 /// Whether `path` has an extension the game accepts in `user-dropbox/` or `decals/`.
 pub fn is_user_file(path: &Path) -> bool {
     kind_of(path).is_some()
+}
+
+/// How much the translations in one zip may unpack to.
+const MAX_ZIPPED_TRANSLATIONS: u64 = 100 * 1024 * 1024;
+
+/// The translations of a dropped zip, unpacked into a temporary folder that goes when this does.
+#[derive(Debug)]
+pub struct ZippedTranslations {
+    files: Vec<PathBuf>,
+    _folder: tempfile::TempDir,
+}
+
+impl ZippedTranslations {
+    pub fn files(&self) -> &[PathBuf] {
+        &self.files
+    }
+}
+
+/// Unpacks the translations of a dropped zip, whatever folders they are in. `None` leaves the path
+/// to be added as anything else would be: it is no readable zip, holds no translation, or is a mod,
+/// a mod with code or an export.
+pub fn unpack_translations(path: &Path) -> Result<Option<ZippedTranslations>> {
+    unpack_translations_within(path, MAX_ZIPPED_TRANSLATIONS)
+}
+
+fn unpack_translations_within(path: &Path, max: u64) -> Result<Option<ZippedTranslations>> {
+    let is_zip = path
+        .extension()
+        .is_some_and(|e| e.eq_ignore_ascii_case(game::ZIP_EXTENSION));
+    if !is_zip {
+        return Ok(None);
+    }
+    let Ok(mut zip) = archive::open(path) else {
+        return Ok(None);
+    };
+    let entries = zipped_translations(&zip).unwrap_or_default();
+    if entries.is_empty() || import::may_be_export(&mut zip, path) {
+        return Ok(None);
+    }
+
+    let limit = |reason| Error::ZipLimit {
+        path: path.to_path_buf(),
+        reason,
+    };
+    let folder = tempfile::tempdir().map_err(Error::io(std::env::temp_dir()))?;
+    let mut files = Vec::new();
+    let mut seen = HashSet::new();
+    let mut left = max;
+    for (index, entry_name) in entries {
+        if !import::is_writable_name(&entry_name) {
+            return Err(Error::UnsafePath {
+                path: path.to_path_buf(),
+                name: entry_name,
+            });
+        }
+        let name = entry_name.rsplit('/').next().unwrap_or_default();
+        if !seen.insert(name.to_lowercase()) {
+            return Err(limit(text::zip_same_translation(name)));
+        }
+        let mut entry = zip.by_index(index).map_err(|source| Error::Zip {
+            path: path.to_path_buf(),
+            source,
+        })?;
+        if entry.size() > left {
+            return Err(limit(text::zip_translations_too_big(archive::megabytes(
+                max,
+            ))));
+        }
+        let bytes = archive::read_entry(&mut entry, left)
+            .map_err(|error| unreadable_entry(path, &entry_name, error))?;
+        left -= bytes.len() as u64;
+        let file = folder.path().join(name);
+        link::write_new_file(&file, &bytes)?;
+        files.push(file);
+    }
+    Ok(Some(ZippedTranslations {
+        files,
+        _folder: folder,
+    }))
+}
+
+/// The index and `/`-separated name of each `.po` in a zip, or `None` if it also holds something
+/// that makes it a mod.
+fn zipped_translations(zip: &archive::FileZip) -> Option<Vec<(usize, String)>> {
+    let mut found = Vec::new();
+    for index in 0..zip.len() {
+        // Some Windows tools write `\` between folders, which the format does not allow.
+        let name = zip.name_for_index(index)?.ok()?.replace('\\', "/");
+        // Others start every name with `./`.
+        let name = name.strip_prefix("./").unwrap_or(&name).to_owned();
+        // macOS adds a `._el.po` in `__MACOSX/` for every `el.po`.
+        if name.ends_with('/') || name.starts_with("__MACOSX/") {
+            continue;
+        }
+        let file = name.rsplit('/').next().unwrap_or_default().to_lowercase();
+        if file == game::MANIFEST_FILE || file == OVERRIDE_FILE || file.ends_with(".gd") {
+            return None;
+        }
+        if kind_from_name(&file) == Some(FileKind::Translation) {
+            found.push((index, name));
+        }
+    }
+    Some(found)
+}
+
+/// Says what is wrong with an entry whose stated size is within the limit it was read with.
+fn unreadable_entry(path: &Path, entry: &str, error: ReadError) -> Error {
+    let source = match error {
+        // A wrong checksum, or more bytes than the zip states: `read_entry` takes both for this.
+        ReadError::TooBig { .. } => ZipError::InvalidArchive("the contents do not match".into()),
+        ReadError::Io(source) => match source.kind() {
+            io::ErrorKind::Unsupported => ZipError::UnsupportedArchive("compression method"),
+            io::ErrorKind::InvalidInput | io::ErrorKind::UnexpectedEof => ZipError::Io(source),
+            _ => return Error::io(path)(source),
+        },
+        ReadError::NotAFile => return error.into_error(path, entry),
+    };
+    Error::Zip {
+        path: path.to_path_buf(),
+        source,
+    }
 }
 
 /// The accepted files directly in `dir`, or none when it doesn't exist yet.
@@ -618,7 +744,7 @@ impl Dropbox {
     fn desired(&self, name: &str, src: PathBuf) -> DesiredLink {
         DesiredLink {
             name: name.to_owned(),
-            kind: LinkKind::choose(false, link::same_volume(&src, &self.in_game)),
+            kind: LinkKind::into_dir(false, &src, &self.in_game),
             src,
         }
     }
@@ -750,4 +876,200 @@ pub fn carry_over_library(old: &Path, new: &Path, journal_path: &Path) -> Result
         config::save(journal_path, &journal)?;
     }
     Ok(true)
+}
+
+#[cfg(test)]
+mod tests {
+    use std::io::Write;
+
+    use zip::unstable::write::FileOptionsExt;
+    use zip::write::SimpleFileOptions;
+
+    use super::*;
+    use crate::config::AppPaths;
+    use crate::export;
+    use crate::session::Session;
+
+    const EL: (&str, &[u8]) = ("el.po", b"greek");
+
+    fn stored() -> SimpleFileOptions {
+        SimpleFileOptions::default().compression_method(zip::CompressionMethod::Stored)
+    }
+
+    fn zip_with(dir: &Path, options: SimpleFileOptions, files: &[(&str, &[u8])]) -> PathBuf {
+        let path = dir.join("pack.zip");
+        let mut zip = zip::ZipWriter::new(fs::File::create(&path).unwrap());
+        for (name, bytes) in files {
+            zip.start_file(*name, options).unwrap();
+            zip.write_all(bytes).unwrap();
+        }
+        zip.finish().unwrap();
+        path
+    }
+
+    fn zip_of(dir: &Path, files: &[(&str, &[u8])]) -> PathBuf {
+        zip_with(dir, SimpleFileOptions::default(), files)
+    }
+
+    /// What the window says about a zip that is refused.
+    fn refusal(result: Result<Option<ZippedTranslations>>) -> String {
+        result.unwrap_err().not_added("pack.zip")
+    }
+
+    fn says(why: &str) -> String {
+        text::not_added("pack.zip", why)
+    }
+
+    /// Overwrites `bytes` at `offset` from where `marker` starts.
+    fn patch(path: &Path, marker: &[u8], offset: usize, bytes: &[u8]) {
+        let mut zip = fs::read(path).unwrap();
+        let at = zip.windows(marker.len()).position(|w| w == marker);
+        let at = at.unwrap() + offset;
+        zip[at..at + bytes.len()].copy_from_slice(bytes);
+        fs::write(path, zip).unwrap();
+    }
+
+    #[test]
+    fn the_translations_in_a_zip_are_unpacked_whatever_folder_they_are_in() {
+        let t = tempfile::tempdir().unwrap();
+        let path = zip_of(
+            t.path(),
+            &[
+                ("README.txt", b"read me"),
+                EL,
+                ("Pack/fr/fr.PO", b"french"),
+                ("Pack\\de\\de.po", b"german"),
+                ("./ja/ja.po", b"japanese"),
+                ("Pack/what?.txt", b"no name for Windows"),
+                ("__MACOSX/Pack/fr/._fr.PO", b"resource fork"),
+            ],
+        );
+        let unpacked = unpack_translations(&path).unwrap().unwrap();
+        let found: BTreeMap<String, Vec<u8>> = unpacked
+            .files()
+            .iter()
+            .map(|file| (file_name(file), fs::read(file).unwrap()))
+            .collect();
+        let wanted = [
+            ("de.po", "german"),
+            ("el.po", "greek"),
+            ("fr.PO", "french"),
+            ("ja.po", "japanese"),
+        ];
+        assert_eq!(
+            found,
+            wanted.map(|(name, text)| (name.into(), text.into())).into()
+        );
+    }
+
+    #[test]
+    fn a_zip_that_is_not_just_translations_is_left_alone() {
+        let t = tempfile::tempdir().unwrap();
+        for files in [
+            &[("README.txt", b"no translation".as_slice())][..],
+            &[EL, ("mod.json", b"{}")],
+            &[EL, ("Pack/Deep/Mod.JSON", b"{}")],
+            &[EL, ("Pack\\Override.cfg", b"")],
+            &[EL, ("Cam/Boot.GD", b"")],
+            &[EL, ("a/EL.po", b""), ("mod.json", b"{}")],
+        ] {
+            let path = zip_of(t.path(), files);
+            assert!(unpack_translations(&path).unwrap().is_none(), "{files:?}");
+        }
+
+        let zip = zip_of(t.path(), &[EL]);
+        let other = t.path().join("pack.cbz");
+        fs::copy(&zip, &other).unwrap();
+        assert!(unpack_translations(&other).unwrap().is_none());
+        fs::write(&zip, "not a zip").unwrap();
+        assert!(unpack_translations(&zip).unwrap().is_none());
+    }
+
+    #[test]
+    fn an_export_is_left_alone() {
+        let t = tempfile::tempdir().unwrap();
+        let library = t.path().join("user_dropbox");
+        fs::create_dir_all(&library).unwrap();
+        fs::write(library.join(EL.0), EL.1).unwrap();
+        let (session, errors) = Session::open(AppPaths::in_dir(t.path()), t.path());
+        assert!(errors.is_empty(), "{errors:?}");
+        let path = t.path().join("backup.zip");
+        let source = export::Source::from_session(&session).unwrap();
+        export::write(&source, &path, |_, _, _| true).unwrap();
+
+        let zip = archive::open(&path).unwrap();
+        assert!(zip.index_for_name("user_files/el.po").is_some());
+        assert!(unpack_translations(&path).unwrap().is_none());
+
+        let other = [EL, ("manifest.json", br#"{"format":"another program"}"#)];
+        let path = zip_of(t.path(), &other);
+        assert!(unpack_translations(&path).unwrap().is_some());
+    }
+
+    #[test]
+    fn two_translations_of_one_name_refuse_the_zip() {
+        let t = tempfile::tempdir().unwrap();
+        let path = zip_of(t.path(), &[("old/el.po", b"1"), ("new/EL.po", b"2")]);
+        let why = text::add_zip_unusable(&text::zip_same_translation("EL.po"));
+        assert_eq!(refusal(unpack_translations(&path)), says(&why));
+    }
+
+    #[test]
+    fn a_translation_with_an_unsafe_name_refuses_the_zip() {
+        let t = tempfile::tempdir().unwrap();
+        for name in ["../fr.po", "C:/fr.po", "Pack/con.po", "fr?.po"] {
+            let path = zip_of(t.path(), &[EL, (name, b"french")]);
+            let why = text::add_unsafe_name(name);
+            assert_eq!(refusal(unpack_translations(&path)), says(&why));
+        }
+    }
+
+    #[test]
+    fn the_translations_in_a_zip_share_one_limit() {
+        const MAX: u64 = 1024 * 1024;
+        let t = tempfile::tempdir().unwrap();
+        let half = vec![b' '; MAX as usize / 2];
+        let path = zip_of(t.path(), &[("el.po", &half), ("fr.po", &half)]);
+        let fits = unpack_translations_within(&path, MAX).unwrap().unwrap();
+        assert_eq!(fits.files().len(), 2);
+
+        let path = zip_of(
+            t.path(),
+            &[("el.po", &half), ("fr.po", &half), ("de.po", b" ")],
+        );
+        let why = text::add_zip_unusable(&text::zip_translations_too_big(1));
+        assert_eq!(refusal(unpack_translations_within(&path, MAX)), says(&why));
+    }
+
+    #[test]
+    fn a_translation_that_cannot_be_unpacked_refuses_the_zip_with_the_reason() {
+        const CENTRAL_HEADER: &[u8] = b"PK\x01\x02";
+        const METHOD_AT: usize = 10;
+        const UNPACKED_SIZE_AT: usize = 24;
+        const LZMA: [u8; 2] = [14, 0];
+        const NO_SUCH_DEFLATE_BLOCK: u8 = 0xff;
+        let t = tempfile::tempdir().unwrap();
+
+        let locked = stored().with_deprecated_encryption(b"secret").unwrap();
+        let path = zip_with(t.path(), locked, &[EL]);
+        let unsupported = says(text::add_zip_unsupported());
+        assert_eq!(refusal(unpack_translations(&path)), unsupported);
+
+        let path = zip_of(t.path(), &[EL]);
+        patch(&path, CENTRAL_HEADER, METHOD_AT, &LZMA);
+        assert_eq!(refusal(unpack_translations(&path)), unsupported);
+
+        let damaged = says(text::add_zip_damaged());
+        let path = zip_with(t.path(), stored(), &[EL]);
+        patch(&path, EL.1, 0, b"G");
+        assert_eq!(refusal(unpack_translations(&path)), damaged);
+
+        let path = zip_of(t.path(), &[EL]);
+        patch(&path, CENTRAL_HEADER, UNPACKED_SIZE_AT, &[1]);
+        assert_eq!(refusal(unpack_translations(&path)), damaged);
+
+        let path = zip_of(t.path(), &[EL]);
+        patch(&path, EL.0.as_bytes(), EL.0.len(), &[NO_SUCH_DEFLATE_BLOCK]);
+        assert_eq!(refusal(unpack_translations(&path)), damaged);
+    }
 }

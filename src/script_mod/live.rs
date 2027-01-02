@@ -487,8 +487,8 @@ impl Live<'_> {
             let last = active[*root.mods.last().expect("a root has a mod")].version;
             let (src, kind) = if root.is_file {
                 let src = last.files_dir().join(&root.name);
-                let same_drive = link::same_volume(&src, self.game_dir);
-                (src, LinkKind::choose(false, same_drive))
+                let kind = LinkKind::into_dir(false, &src, self.game_dir);
+                (src, kind)
             } else {
                 // A junction can lead to another drive. A copy could not take part in keeping
                 // what a script writes in its folder.

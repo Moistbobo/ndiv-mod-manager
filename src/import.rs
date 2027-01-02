@@ -7,7 +7,7 @@
 
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::fs::{self, File, TryLockError};
-use std::io::{Read, Write};
+use std::io::{Read, Seek, Write};
 use std::path::{Path, PathBuf};
 
 use serde_json::Value;
@@ -20,7 +20,7 @@ use crate::error::{Error, Result};
 use crate::export::{self, Counts, Manifest, Section, Settings};
 use crate::folders::Folders;
 use crate::game::{self, MusicPlace};
-use crate::link;
+use crate::link::{self, LinkKind};
 use crate::pilots;
 use crate::profiles::{self, Profiles};
 use crate::script_mod;
@@ -107,10 +107,36 @@ impl Archive {
             profiles: self.profiles.names().len(),
         }
     }
+
+    /// What the archive holds, by name: a mod by its file or folder, a mod with code by its id.
+    pub fn items(&self) -> Vec<(Kind, String)> {
+        let found: BTreeSet<(u8, String)> = self
+            .entries
+            .iter()
+            .filter_map(|e| match e.section {
+                Section::Mods => Some((0, e.top().to_owned())),
+                Section::ScriptMods => Some((1, e.top().to_owned())),
+                Section::Pilots => Some((2, pilot_name(e.top()))),
+                Section::UserFiles => Some((3, e.rel.clone())),
+                Section::EditBackups => None,
+            })
+            .collect();
+        let kinds = [Kind::Mod, Kind::CodeMod, Kind::Pilot, Kind::UserFile];
+        let profiles = self.profiles.names().into_iter();
+        found
+            .into_iter()
+            .map(|(kind, name)| (kinds[usize::from(kind)], name))
+            .chain(profiles.map(|name| (Kind::Profile, name.to_owned())))
+            .collect()
+    }
 }
 
 /// The name of the pilot an entry at the top of a pilots folder belongs to, in lower case.
 fn pilot_key(top: &str) -> String {
+    pilot_name(top).to_lowercase()
+}
+
+fn pilot_name(top: &str) -> String {
     let path = Path::new(top);
     let model = path.extension().is_some_and(|e| {
         game::PILOT_MODEL_EXTENSIONS
@@ -121,7 +147,7 @@ fn pilot_key(top: &str) -> String {
         Some(stem) if model => stem.to_string_lossy(),
         _ => top.into(),
     };
-    name.to_lowercase()
+    name.into_owned()
 }
 
 fn refuse(message: impl Into<String>) -> Error {
@@ -197,7 +223,18 @@ pub fn inspect(path: &Path) -> Result<Archive> {
     })
 }
 
-fn header_value(zip: &mut zip::ZipArchive<File>, path: &Path, name: &str) -> Result<Value> {
+/// Whether a dropped zip is an export, or has a `manifest.json` too damaged to tell.
+pub(crate) fn may_be_export<R: Read + Seek>(zip: &mut zip::ZipArchive<R>, path: &Path) -> bool {
+    zip.index_for_name("manifest.json").is_some()
+        && header_value(zip, path, "manifest.json")
+            .map_or(true, |manifest| manifest["format"] == export::FORMAT)
+}
+
+fn header_value<R: Read + Seek>(
+    zip: &mut zip::ZipArchive<R>,
+    path: &Path,
+    name: &str,
+) -> Result<Value> {
     let mut entry = zip.by_name(name).map_err(|e| damaged(path, e))?;
     let bytes = archive::read_entry(&mut entry, config::MAX_CONFIG_BYTES)
         .map_err(|e| damaged(path, e.into_error(path, name)))?;
@@ -494,11 +531,15 @@ fn check_space(
     for entry in entries {
         let root = to.root(entry.section);
         add(root, entry.size);
-        // Pilots are switched on by a junction, which takes no space.
-        let copied = matches!(entry.section, Section::Mods | Section::UserFiles);
-        if copied
-            && let Some(game) = &to.game_dir
-            && !link::same_volume(existing(root), game)
+        if let Some(game) = &to.game_dir
+            && match entry.section {
+                Section::Mods | Section::UserFiles => {
+                    LinkKind::into_dir(false, existing(root), existing(game)) == LinkKind::Copy
+                }
+                // Pilots are switched on by a junction, which takes no space.
+                Section::Pilots => !link::holds_links(true, existing(game)),
+                _ => false,
+            }
         {
             add(game, entry.size);
         }
