@@ -21,6 +21,7 @@ mod import;
 mod library;
 mod mods;
 mod multiplayer;
+mod perf;
 mod real_game;
 mod settings;
 mod side_panel;

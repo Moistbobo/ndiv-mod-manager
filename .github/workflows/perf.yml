@@ -1,0 +1,39 @@
+name: perf
+
+on:
+  schedule:
+    - cron: '47 6 * * 1' # Mondays, 06:47 UTC
+  workflow_dispatch:
+    inputs:
+      baseline:
+        description: Tag, branch or commit to compare against. Empty is the last release
+  # So that a change to the measurement is tried before it is merged.
+  pull_request:
+    paths: [.github/workflows/perf.yml, tools/perf-compare.ps1, src/e2e/perf.rs]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: perf-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  compare:
+    runs-on: windows-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          fetch-depth: 0 # The release tags, and the version to compare against.
+
+      - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
+        with:
+          toolchain: stable
+
+      # Inputs reach the script as variables, never as part of its text.
+      - name: Compare with the last release
+        shell: pwsh
+        env:
+          BASELINE: ${{ inputs.baseline }}
+        run: ./tools/perf-compare.ps1 -Baseline "$env:BASELINE"
