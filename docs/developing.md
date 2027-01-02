@@ -69,6 +69,20 @@ $env:NDIV_GAME_DIR = "C:\path\to\game"
 cargo test -- --ignored
 ```
 
+## Speed against the last release
+
+```powershell
+.\tools\perf-compare.ps1                  # this checkout against the newest release tag
+.\tools\perf-compare.ps1 -Baseline HEAD   # against itself, to see how much the numbers move
+```
+
+It builds both in release and runs the journey in `src/e2e/perf.rs` on each in turn, on the same
+machine. It fails when something got slower. The `perf` workflow does this every Monday, and GitHub
+reports a failed run as it does any other. The table is on the run's summary page.
+
+The older build gets this checkout's `perf.rs`, so use only what the harness of the last release
+has. A change to what is measured needs no new baseline.
+
 ## Illustrated user guide
 
 [The guide](https://moistbobo.github.io/ndiv-mod-manager/) is built from `docs/user-guide`. The
