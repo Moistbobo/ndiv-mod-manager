@@ -69,6 +69,29 @@ fn removing_from_the_game_keeps_the_library() {
 }
 
 #[test]
+fn overrides_are_taken_out_of_the_game_when_nothing_is_linked() {
+    journey(
+        module_path!(),
+        "overrides_are_taken_out_of_the_game_when_nothing_is_linked",
+        |gui| {
+            let locked = gui.app.session.lock().unwrap();
+            let file = locked.make_overrides_file().unwrap();
+            write(&file, "[game]\nspeed=9\n");
+            drop(locked);
+            assert!(gui.app.sync_now());
+            let cfg = gui.dir.join("game/override.cfg");
+            assert!(std::fs::read_to_string(&cfg).unwrap().contains("speed=9"));
+
+            ask(gui);
+            gui.click_topmost(text::remove());
+            assert!(gui.sees(text::delete_done_game()), "{}", gui.screen());
+            assert!(!cfg.exists());
+            assert!(file.is_file());
+        },
+    );
+}
+
+#[test]
 fn deleting_everything_needs_the_word_and_writes_nothing_back() {
     journey(
         module_path!(),
