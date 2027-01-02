@@ -191,7 +191,7 @@ fn versions(ui: &mut egui::Ui, area: Rect, row: &CodeRow, actions: &mut Vec<Acti
     let pal = Palette::of(ui);
     let label = RichText::new(&row.release).monospace().size(11.0);
     // Room is left at the right for the arrow, which the fonts have no letter for.
-    let button = ui.put(
+    let button = ui.place(
         area,
         egui::Button::new((label, egui::Atom::grow())).truncate(),
     );
@@ -740,8 +740,11 @@ mod tests {
             })
             .collect();
 
-        for shown in &rows {
-            let card = bounds(Role::CheckBox, &shown.name);
+        let cards = rows.each_ref().map(|r| bounds(Role::CheckBox, &r.name));
+        for pair in cards.windows(2) {
+            assert_eq!(pair[0].bottom(), pair[1].top(), "{cards:?}");
+        }
+        for (shown, card) in rows.iter().zip(cards) {
             let inside: Vec<_> = drawn.iter().filter(|(_, at)| at.intersects(card)).collect();
             assert_eq!(
                 inside.len(),
