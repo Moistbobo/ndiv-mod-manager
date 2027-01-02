@@ -677,3 +677,95 @@ fn clashes(app: &App, root: &egui::Ui, actions: &mut Vec<Action>) {
         });
     });
 }
+
+#[cfg(test)]
+mod tests {
+    use eframe::egui::accesskit::Role;
+
+    use super::*;
+
+    fn code_row(name: &str, releases: &[&str]) -> CodeRow {
+        CodeRow {
+            unaccepted: false,
+            id: name.to_owned(),
+            name: name.to_owned(),
+            release: releases[0].to_owned(),
+            releases: releases.iter().map(|&r| r.to_owned()).collect(),
+            folders: vec![format!("{name} folder")],
+            files_dir: std::path::PathBuf::new(),
+            on: true,
+            priority: None,
+            changed: false,
+            clashes: false,
+            xinba: false,
+            replaces: Vec::new(),
+        }
+    }
+
+    #[test]
+    fn a_card_holds_its_version_button_and_its_texts_do_not_overlap() {
+        let ctx = egui::Context::default();
+        crate::ui::theme::install(&ctx);
+        ctx.enable_accesskit();
+        let rows = [
+            code_row("First", &["1.2.0", "1.1.0"]),
+            code_row("Second", &["3.0.0"]),
+            code_row("Third", &["2.1.0", "2.0.0"]),
+        ];
+        let mut output = ctx.run_ui(egui::RawInput::default(), |ui| {
+            ui.set_width(300.0);
+            ui.spacing_mut().item_spacing.y = 0.0;
+            for (index, shown) in rows.iter().enumerate() {
+                row(ui, index, shown, 0, false, &mut Vec::new());
+            }
+        });
+        output.textures_delta.clear();
+
+        let nodes = output.platform_output.accesskit_update.unwrap().nodes;
+        let bounds = |role: Role, label: &str| {
+            let named = |n: &egui::accesskit::Node| n.role() == role && n.label() == Some(label);
+            let node = nodes.iter().find(|(_, n)| named(n));
+            let at = node.and_then(|(_, n)| n.bounds()).expect(label);
+            Rect::from_min_max(
+                pos2(at.x0 as f32, at.y0 as f32),
+                pos2(at.x1 as f32, at.y1 as f32),
+            )
+        };
+        let drawn: Vec<(&str, Rect)> = output
+            .shapes
+            .iter()
+            .filter_map(|clipped| match &clipped.shape {
+                Shape::Text(t) => Some((t.galley.text(), t.visual_bounding_rect())),
+                _ => None,
+            })
+            .collect();
+
+        for shown in &rows {
+            let card = bounds(Role::CheckBox, &shown.name);
+            let inside: Vec<_> = drawn.iter().filter(|(_, at)| at.intersects(card)).collect();
+            assert_eq!(
+                inside.len(),
+                4,
+                "name, badge, folder and version: {inside:?}"
+            );
+            for (n, (text, at)) in inside.iter().enumerate() {
+                assert!(card.contains_rect(*at), "{text} at {at:?} in {card:?}");
+                for (other, beside) in &inside[n + 1..] {
+                    assert!(!at.intersects(*beside), "{text} is over {other}");
+                }
+            }
+            if shown.releases.len() > 1 {
+                let button = bounds(Role::ComboBox, &text::version_of(&shown.name));
+                assert!(
+                    card.shrink(1.0).contains_rect(button),
+                    "button {button:?} in card {card:?}"
+                );
+                let (_, badge) = inside
+                    .iter()
+                    .find(|(t, _)| *t == text::badge_runs_code())
+                    .unwrap();
+                assert!(!button.intersects(*badge), "{button:?} over {badge:?}");
+            }
+        }
+    }
+}
