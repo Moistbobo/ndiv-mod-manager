@@ -32,6 +32,7 @@ h_warn: O Windows avisa sobre o exe
 p_warn: O exe não tem assinatura digital, então o SmartScreen pode dizer que o fornecedor é desconhecido. Cada versão é compilada pelo GitHub Actions, e suas notas trazem um SHA-256 e, quando a verificação deu certo, um relatório do VirusTotal. Um resultado limpo significa que nenhum antivírus acusou o arquivo. Não é uma garantia. Para conferir sua cópia, compare isto com o SHA-256 das notas:
 h_crash: Ele pede para enviar relatórios de falhas
 p_crash: Nada é enviado antes de você clicar em {telemetry_share}, e nada depois de {telemetry_decline}. Os nomes dos seus mods, pilotos, perfis e arquivos, os caminhos das pastas e o que você digita nunca são enviados. Você pode mudar a resposta nas configurações.
+p_crash_data: Para receber uma cópia do que foi enviado ou pedir a exclusão, escreva para <a {mail}>moistbobosub@gmail.com</a> e informe seu {telemetry_id}. Enquanto o envio estiver ligado, as configurações o mostram abaixo de {telemetry_setting}. Clique em {telemetry_id_copy} antes de desligar o envio: isso apaga o ID, e sem ele não dá para separar seus dados dos de outras pessoas. Mais informações: <a {policy}>{telemetry_policy}</a>.
 c_crash: A pergunta na primeira abertura. As duas respostas são aceitáveis.
 h_window: A janela
 c_window: A aba de mods, com o editor de mods ativado.
