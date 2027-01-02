@@ -91,7 +91,8 @@ change the **Mods folder**. Otherwise mods are kept in `store\` beside the exe.
     files. Click it to accept again, with the same list of what its files reach for. Launch isn't
     blocked.
   - At Launch their folders are linked beside `NDIV.exe`, and their settings go in one block at the
-    end of `override.cfg`, between `;ndivmm-begin` and `;ndivmm-end`. Your own lines are not changed.
+    end of `override.cfg`, between `;ndivmm-begin` and `;ndivmm-end`. Your own lines are not changed,
+    and [your own settings win](#your-own-settings).
     A folder you put beside the game by hand is never touched: a mod that needs that name stays out,
     and the message says what to move. What a script saves in its folder is kept in the library,
     and follows the version in use. If your `override.cfg` has a line of the kind that greys the
@@ -114,6 +115,23 @@ change the **Mods folder**. Otherwise mods are kept in `store\` beside the exe.
   **CHANGED** marks a script whose `.gd` files differ from when you last allowed them; click it to
   allow them again. **REPLACES GAME** marks one that stands in for a part of the game. The manager
   doesn't check, install or update these scripts.
+- <a id="your-own-settings"></a>**Your own settings.** When a setting is set in several places, the
+  last of these wins:
+  1. Mods with code that are on. Among them, the higher number wins.
+  2. Lines you put in `override.cfg` by hand.
+  3. Your overrides file. **Edit my overrides**, under **MODS WITH CODE**, opens it in your text
+     editor and makes it if it is not there. Each game folder has its own.
+
+  The overrides file has the format of `override.cfg`, with each setting on one plain line. Changes
+  apply at **Launch**, also when no mod with code is on. Delete a line, and the value below it applies
+  again.
+  - **OVERRIDDEN** marks a mod that is on and has a setting that yours replaces. Point at the badge
+    to see each setting, and whether your line in `override.cfg` or your overrides file won. An old
+    `[autoload]` line in `override.cfg` with the same name as a mod's also replaces the mod's script.
+  - If the manager can't read a line of the overrides file, a message names the line, and none of
+    your overrides is used. A setting that makes the game load a second file has the same effect.
+  - The renderer, the render thread and settings under `ndiv/` are left out, with a message, as you
+    choose those in the game.
 - **New builds.** When a ticked mod is rebuilt, the manager links the new build. If the game is
   running, it waits until the game closes.
 - **Refresh** reads your folders again. It changes no links.

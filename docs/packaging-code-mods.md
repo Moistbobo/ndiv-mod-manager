@@ -85,6 +85,9 @@ of theirs, together with those of other mods. To do that it must understand ever
 | `application/config/project_settings_override` | Refused, because it loads a second settings file |
 | The renderer driver or `driver/threads/thread_model` | Ignored. They are the player's settings |
 
+The player's own settings win over yours: their lines in `override.cfg`, and the file that **Edit my
+overrides** opens. Your mod is then marked **OVERRIDDEN**.
+
 One mod with one autoload is easiest to combine. Start your other scripts from that one.
 
 If you replace part of the game, extend the game's own script, so that the rest keeps working. For

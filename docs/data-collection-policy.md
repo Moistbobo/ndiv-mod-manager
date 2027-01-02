@@ -77,10 +77,11 @@ In the settings, **Delete all data…** offers two levels. The game must be clos
 
 - **Remove from the game** takes out every link and copy the manager made in `mods`,
   `custom_pilots`, `user-dropbox` and `decals`, takes mods with code out of the game folder and
-  `override.cfg`, and unticks the mods of the active profile. The library, profiles and settings
-  stay.
+  `override.cfg`, takes your overrides out of `override.cfg`, and unticks the mods of the active
+  profile. The library, profiles, settings and your overrides file stay. The next **Launch** puts
+  the overrides in again.
 - **Also delete the library and settings** then deletes the `store`, `custom_pilots`,
-  `user_dropbox`, `edit_backups` and `script_mods` folders beside the manager, its settings, journals and log, and
+  `user_dropbox`, `edit_backups`, `script_mods` and `overrides` folders beside the manager, its settings, journals and log, and
   the permission for `ndivmm-cli`. It is permanent, and you type `DELETE` first.
 
 Your own files in the game, the game's saves and the manager's `.exe` stay. So does any mods, pilots
@@ -127,6 +128,7 @@ Everything sits beside the exe, so you can move the whole setup as one folder.
 | `deployed_decals.json` | The links to decals in the game's `decals` folder |
 | `script_mods\` | Mods with code, each version in a folder of its own. `.merged` in it holds the folders that several of them share |
 | `deployed_scripts.json`, `script_blocks.json` | The links to mods with code, and what the manager wrote in `override.cfg` |
+| `overrides\` | Your settings that win over mods with code and `override.cfg`, in one file for each game folder. An export leaves them out |
 | `added.json` | When each item was first seen |
 | `edit_backups\` | The originals for **Restore original** |
 | `ndiv_mod_manager.log` | What the manager did |
