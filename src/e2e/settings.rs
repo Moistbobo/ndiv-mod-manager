@@ -47,7 +47,9 @@ fn settings_in_the_smallest_window() {
 fn settings_follows_the_window_size() {
     journey(module_path!(), "settings_follows_the_window_size", |gui| {
         let version = text::manager_version(env!("CARGO_PKG_VERSION"));
-        gui.size = vec2(1280.0, 800.0);
+        // The note about compatibility mode makes it taller.
+        let tall = if gui.without_links() { 900.0 } else { 800.0 };
+        gui.size = vec2(1280.0, tall);
         gui.settle();
         open_settings(gui);
         assert!(gui.sees(&version), "all of it fits:\n{}", gui.screen());

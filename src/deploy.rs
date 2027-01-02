@@ -12,13 +12,15 @@ use crate::text;
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
+use std::sync::atomic::Ordering;
 
 use serde::{Deserialize, Serialize};
 
 use crate::config::{self, Versioned};
 use crate::error::{Error, Result};
 use crate::game;
-use crate::link::{self, Identity, LinkKind};
+use crate::link::{self, Identity, LinkKind, Progress};
 use crate::store::StoreMod;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -173,7 +175,7 @@ pub fn plan(
     actions
 }
 
-/// Link kind per enabled mod: junction/hardlink on the store's volume, copy elsewhere.
+/// Link kind per enabled mod: junction/hardlink where `mods_dir` can take one, copy elsewhere.
 pub fn desired_for(
     mods: &[StoreMod],
     enabled: &BTreeSet<String>,
@@ -183,7 +185,7 @@ pub fn desired_for(
         .filter(|m| enabled.contains(&m.manifest.id))
         .map(|m| DesiredLink {
             name: m.entry_name(),
-            kind: LinkKind::choose(m.is_dir(), link::same_volume(&m.path, mods_dir)),
+            kind: LinkKind::into_dir(m.is_dir(), &m.path, mods_dir),
             src: m.path.clone(),
         })
         .collect()
@@ -285,6 +287,11 @@ pub fn withdraw(journal_path: &Path, folders: &[PathBuf]) -> Result<Withdrawn> {
 }
 
 fn take_out(entry: &JournalEntry, dst: &Path, out: &mut Withdrawn) {
+    if entry.kind == LinkKind::Copy
+        && let Err(e) = link::clear_part(dst)
+    {
+        log::warn!("withdraw: {e}");
+    }
     let drive_there = dst.ancestors().last().is_some_and(Path::exists);
     if !drive_there {
         let why = text::delete_drive_away().to_string();
@@ -318,6 +325,7 @@ fn take_out(entry: &JournalEntry, dst: &Path, out: &mut Withdrawn) {
 pub struct Deployment {
     pub mods_dir: PathBuf,
     pub journal_path: PathBuf,
+    pub progress: Arc<Progress>,
 }
 
 impl Deployment {
@@ -325,6 +333,7 @@ impl Deployment {
         Self {
             mods_dir: mods_dir.into(),
             journal_path: journal_path.into(),
+            progress: Arc::default(),
         }
     }
 
@@ -372,6 +381,17 @@ impl Deployment {
         Ok(journal)
     }
 
+    /// Records what is under `name` now as what was deployed there.
+    pub(crate) fn adopt(&self, name: &str) -> Result<()> {
+        let mut journal = self.load_journal()?;
+        let dst = link::child(&self.mods_dir, name)?;
+        if let Some(e) = journal.entries.get_mut(name) {
+            e.identity = Some(link::identity(e.kind, &dst)?);
+            self.save(&journal)?;
+        }
+        Ok(())
+    }
+
     fn save(&self, journal: &Journal) -> Result<()> {
         config::save(&self.journal_path, journal)
     }
@@ -384,6 +404,15 @@ impl Deployment {
             .filter(|(_, e)| e.state == EntryState::Pending)
             .map(|(n, _)| n.clone())
             .collect();
+        // A stopped copy or removal is not at its name, and may be of any entry.
+        for (name, e) in &journal.entries {
+            if e.kind == LinkKind::Copy
+                && let Ok(dst) = link::child(&self.mods_dir, name)
+                && let Err(err) = link::clear_part(&dst)
+            {
+                log::warn!("recover: {err}");
+            }
+        }
         for name in &pending {
             let Ok(dst) = link::child(&self.mods_dir, name) else {
                 log::warn!("recover: dropped entry with unsafe name {name}");
@@ -434,6 +463,13 @@ impl Deployment {
     /// write the journal stops everything, because the journal is what makes undoing possible.
     pub fn apply(&self, journal: &mut Journal, actions: &[Action]) -> Result<ApplyReport> {
         let mut report = ApplyReport::default();
+        let copies = actions.iter().filter_map(|a| match a {
+            Action::Create(d) if d.kind == LinkKind::Copy => Some(link::tree_size(&d.src)),
+            _ => None,
+        });
+        self.progress
+            .total
+            .fetch_add(copies.sum(), Ordering::Relaxed);
         for action in actions {
             match action {
                 Action::Refuse { name, reason } => {
@@ -535,8 +571,8 @@ impl Deployment {
             },
         );
         self.save(journal)?;
-        let created =
-            link::create(d.kind, &d.src, &dst).and_then(|()| link::identity(d.kind, &dst));
+        let created = link::create_counted(d.kind, &d.src, &dst, &self.progress.done)
+            .and_then(|()| link::identity(d.kind, &dst));
         match created {
             Ok(actual) => {
                 log::info!("linked {} ({:?})", d.name, d.kind);

@@ -8,7 +8,7 @@ use eframe::egui::vec2;
 use ndiv_mod_manager::text;
 
 use super::gui::{Gui, write};
-use super::journey;
+use super::ntfs_journey;
 
 const CFG: (&str, &str) = ("override.cfg", "[autoload]\nBoot=\"*res://Cam/Boot.gd\"\n");
 
@@ -41,7 +41,7 @@ fn accept(gui: &mut Gui, confirm: &str) {
 
 #[test]
 fn the_add_dialog_lists_what_a_script_runs() {
-    journey(
+    ntfs_journey(
         module_path!(),
         "the_add_dialog_lists_what_a_script_runs",
         |gui| {
@@ -59,7 +59,7 @@ fn the_add_dialog_lists_what_a_script_runs() {
 
 #[test]
 fn finding_nothing_is_said_and_does_not_block() {
-    journey(
+    ntfs_journey(
         module_path!(),
         "finding_nothing_is_said_and_does_not_block",
         |gui| {
@@ -73,7 +73,7 @@ fn finding_nothing_is_said_and_does_not_block() {
 
 #[test]
 fn an_update_marks_only_what_is_new_and_a_changed_mod_lists_without_marks() {
-    journey(
+    ntfs_journey(
         module_path!(),
         "an_update_marks_only_what_is_new_and_a_changed_mod_lists_without_marks",
         |gui| {
@@ -113,7 +113,7 @@ fn an_update_marks_only_what_is_new_and_a_changed_mod_lists_without_marks() {
 
 #[test]
 fn every_group_leaves_the_buttons_in_the_smallest_window() {
-    journey(
+    ntfs_journey(
         module_path!(),
         "every_group_leaves_the_buttons_in_the_smallest_window",
         |gui| {

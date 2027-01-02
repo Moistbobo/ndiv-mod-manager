@@ -92,6 +92,8 @@ pub struct Config {
     /// The game folder the pilot and user file links were made in. While it differs from
     /// `game_dir`, those links still have to be restored into the new folder.
     pub linked_game_dir: Option<PathBuf>,
+    /// The game folder whose compatibility mode notice has been read.
+    pub compat_notice_for: Option<PathBuf>,
     /// Folder the mods are read from (`<id>.zip` or `<id>/`). Unset means `AppPaths::store`.
     /// Added after config.json version 1 shipped: an older file without it loads as `None`
     /// through `#[serde(default)]`, which is the previous behaviour, so no version bump.
@@ -196,6 +198,7 @@ impl Default for Config {
             version: Config::VERSION,
             game_dir: None,
             linked_game_dir: None,
+            compat_notice_for: None,
             mods_source: None,
             pilots_source: None,
             user_dropbox_source: None,

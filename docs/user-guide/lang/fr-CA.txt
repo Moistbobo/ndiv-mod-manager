@@ -28,3 +28,8 @@ s_end1: Voilà qui conclut le breffage. Vous avez bien travaillé. La plupart de
 x1: Euh, en fait! Vos mods ne sont pas dans le dossier <code>mods</code> du jeu. Le gestionnaire n’y met que des liens ou des copies.
 x3: Ce ne sont pas mes lunettes. Le Major a dit que j’avais l’air d’une experte. J’ai décidé de les garder.
 g_music: Dans le jeu : <b>MY MUSIC</b> et le titre de la chanson.
+st_easy: Facile!
+st_five: Appris en 5 minutes!
+st_noexp: Sans expérience!
+st_dummies: Pour les nuls!
+p_crash_data: Pour recevoir une copie de ce qui a été envoyé ou le faire supprimer, écrivez à <a {mail}>moistbobosub@gmail.com</a> en indiquant votre {telemetry_id}. Tant que l’envoi est activé, les paramètres l’affichent sous {telemetry_setting}. Cliquez sur {telemetry_id_copy} avant de désactiver l’envoi: l’identifiant est alors supprimé, et sans lui vos données ne peuvent pas être distinguées de celles des autres. Pour en savoir plus: <a {policy}>{telemetry_policy}</a>.

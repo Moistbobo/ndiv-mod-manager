@@ -78,6 +78,7 @@ fn nothing_covers_anything_at_the_smallest_size_in_any_language() {
             assert!(found.is_empty(), "{}", found.join("\n"));
             // A longer line takes the place of the game's version when there is no game.
             gui.app.session.config.game_dir = None;
+            gui.app.session.config.compat_notice_for = None;
             gui.app.tab = Tab::Mods;
             for lang in Lang::ALL {
                 gui.set_lang(lang);
@@ -93,6 +94,52 @@ fn nothing_covers_anything_at_the_smallest_size_in_any_language() {
             let label = gui.at("MUSIC").right();
             let hint = gui.all(text::hint_name())[1].left();
             assert!(hint - label >= 8.0, "{label} {hint}\n{}", gui.screen());
+        },
+    );
+}
+
+#[test]
+fn the_translations_menu_fits_at_the_smallest_size_in_every_language() {
+    journey(
+        module_path!(),
+        "the_translations_menu_fits_at_the_smallest_size_in_every_language",
+        |gui| {
+            gui.size = SMALLEST;
+            gui.app.tab = Tab::UserFiles;
+            // Text cut off by the edge of the window would touch it.
+            let window = egui::Rect::from_min_size(egui::Pos2::ZERO, SMALLEST).shrink(2.0);
+            for lang in Lang::ALL {
+                gui.set_lang(lang);
+                let menu = text::get_translations();
+                gui.click(menu);
+                gui.shot(&format!("translations_menu_{lang:?}"));
+                let at = gui.at(menu);
+                for filter in [
+                    text::show_all(),
+                    text::show_enabled(),
+                    text::show_disabled(),
+                ] {
+                    let filter = gui.at(filter);
+                    assert!(filter.right() < at.left(), "{lang:?}\n{}", gui.screen());
+                    let apart = (filter.center().y - at.center().y).abs();
+                    assert!(apart < 4.0, "{lang:?}\n{}", gui.screen());
+                }
+                assert!(at.right() < SMALLEST.x / 2.0, "{lang:?}\n{}", gui.screen());
+                let item = |label, note| format!("{label}\n{note}");
+                for shown in [
+                    menu.to_owned(),
+                    item(
+                        text::download_translations(),
+                        text::download_translations_note(),
+                    ),
+                    item(text::request_language(), text::request_language_note()),
+                ] {
+                    assert!(!gui.cut(&shown), "{lang:?} {shown}\n{}", gui.screen());
+                    let at = gui.at(&shown);
+                    assert!(window.contains_rect(at), "{lang:?} {shown} {at:?}");
+                }
+                press(gui, Key::Escape, Modifiers::NONE);
+            }
         },
     );
 }
@@ -206,14 +253,14 @@ fn the_window_answers_and_says_what_it_is_doing_during_bulk_work() {
             gui.click(text::enable());
             // Frames keep coming while the work is held, and the count goes up.
             for _ in 0..2000 {
-                if gui.sees(&text::turning_pilots_on(200, 200)) {
+                if gui.sees(&text::copying_pilots(200, 200)) {
                     break;
                 }
                 std::thread::sleep(std::time::Duration::from_millis(100));
                 gui.settle();
             }
             assert!(
-                gui.sees(&text::turning_pilots_on(200, 200)),
+                gui.sees(&text::copying_pilots(200, 200)),
                 "{}",
                 gui.screen()
             );
@@ -232,7 +279,7 @@ fn the_window_answers_and_says_what_it_is_doing_during_bulk_work() {
             gui.click_last(text::enable());
             HOLD_BUSY.store(true, Ordering::Relaxed);
             gui.click(text::launch());
-            assert!(gui.sees(text::linking_mods()), "{}", gui.screen());
+            assert!(gui.sees(text::copying_mods()), "{}", gui.screen());
             gui.shot("busy_launch");
             HOLD_BUSY.store(false, Ordering::Relaxed);
             gui.click_starting("Mods");

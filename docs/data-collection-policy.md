@@ -1,6 +1,52 @@
-# Your data and limits
+# Data collection policy
 
 For players. Back to the [README](../README.md).
+
+This page says what the manager sends to the developer, and then how to back up, remove and delete
+your data on your own PC.
+
+## Crash reports and usage statistics
+
+On its first start, a release asks whether it may send crash reports and usage statistics to the
+developer. Nothing is sent before you press **Share**, and nothing after **No thanks**. Change the
+answer in the settings with **Share crash reports and usage statistics**. The question and
+the settings both link to this page.
+
+They go to [Sentry](https://sentry.io), an online service. This is all that is sent:
+
+- **When the manager starts and closes**, and whether it crashed.
+- **A crash:** where in the manager's code it happened, and the names of the program files and
+  Windows libraries that were loaded, without their folders. The error message is sent only when it
+  is fixed text of the program.
+- **Features:** that you opened a tab or used a feature, such as Launch, a new profile, a contact
+  sheet or an export.
+- **Once per start:** the game's version, the language, whether the Mod Editor is on, and how many
+  mods, pilots and user files you have. This is sent when the manager knows the game folder, or
+  when you close it without one. The version then reads `no_folder`.
+- **With all of these:** the manager's version, a random ID, and, with a crash, the Windows version
+  and the type of processor.
+
+Never sent: the names of mods, pilots, profiles or files, folder paths, anything you type, the name
+of your PC, the log, or the game's saves. Sentry sees your IP address when the manager connects, as
+any site does, and is set not to store it.
+
+The random ID is made when you press **Share**, and turning sharing off deletes it. Exports don't
+hold it. `ndivmm-cli` sends nothing, and neither does a manager you build yourself. The code is in
+[src/telemetry.rs](../src/telemetry.rs).
+
+### Why it is collected
+
+The data is used to fix crashes and to decide which features to work on. It is not sold, and it is
+not used for advertising. It is collected only with your consent, which you give with **Share** and
+can take back in the settings at any time.
+
+### Ask for your data or have it deleted
+
+Write to <moistbobosub@gmail.com> to get a copy of what was sent from your copy of the manager, or
+to have it deleted. Include your random ID. The settings show it under **Share crash reports and
+usage statistics** while sharing is on, and **Copy** puts it on the clipboard. Copy it before you
+turn sharing off, because that deletes the ID, and without it your data cannot be told apart from
+anyone else's.
 
 ## Back up your data
 
@@ -24,34 +70,6 @@ nothing. Allowed scripts and the permission for `ndivmm-cli` are never imported.
 arrives off and waits for you to accept the disclaimer. One whose settings or files a dropped
 package could not bring makes the whole file count as damaged. An export that holds mods with code
 needs a manager that knows them, and so do one that holds folders or pilot folders.
-
-## Crash reports and usage statistics
-
-On its first start, a release asks whether it may send crash reports and usage statistics to the
-developer. Nothing is sent before you press **Share**, and nothing after **No thanks**. Change the
-answer in the settings with **Share crash reports and usage statistics**.
-
-They go to [Sentry](https://sentry.io), an online service. This is all that is sent:
-
-- **When the manager starts and closes**, and whether it crashed.
-- **A crash:** where in the manager's code it happened, and the names of the program files and
-  Windows libraries that were loaded, without their folders. The error message is sent only when it
-  is fixed text of the program.
-- **Features:** that you opened a tab or used a feature, such as Launch, a new profile, a contact
-  sheet or an export.
-- **Once per start:** the game's version, the language, whether the Mod Editor is on, and how many
-  mods, pilots and user files you have. This is sent when the manager knows the game folder, or
-  when you close it without one. The version then reads `no_folder`.
-- **With all of these:** the manager's version, a random ID, and, with a crash, the Windows version
-  and the type of processor.
-
-Never sent: the names of mods, pilots, profiles or files, folder paths, anything you type, the name
-of your PC, the log, or the game's saves. Sentry sees your IP address when the manager connects, as
-any site does, and is set not to store it.
-
-The random ID is made when you press **Share**, and turning sharing off deletes it. Exports don't
-hold it. `ndivmm-cli` sends nothing, and neither does a manager you build yourself. The code is in
-[src/telemetry.rs](../src/telemetry.rs).
 
 ## Remove the manager
 

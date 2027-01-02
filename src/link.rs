@@ -6,11 +6,13 @@ use crate::text;
 use std::fs;
 use std::io::{Read, Write};
 use std::path::{Component, Path, PathBuf};
+use std::sync::atomic::{AtomicU64, Ordering};
 
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 
 use crate::error::{Error, Result};
+use crate::import::STAGING_PREFIX;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
@@ -19,13 +21,18 @@ pub enum LinkKind {
     Junction,
     /// Hard link, for zip mods on the same volume as the store.
     Hardlink,
-    /// Plain copy, when store and game are on different volumes.
+    /// Plain copy, when the game is on another volume than the store, or on one without links.
     Copy,
 }
 
 impl LinkKind {
-    pub fn choose(is_dir: bool, same_volume: bool) -> Self {
-        match (is_dir, same_volume) {
+    /// How `src` gets into the folder `dir`.
+    pub fn into_dir(is_dir: bool, src: &Path, dir: &Path) -> Self {
+        Self::choose(is_dir, same_volume(src, dir) && holds_links(is_dir, dir))
+    }
+
+    fn choose(is_dir: bool, can_link: bool) -> Self {
+        match (is_dir, can_link) {
             (true, true) => LinkKind::Junction,
             (false, true) => LinkKind::Hardlink,
             (_, false) => LinkKind::Copy,
@@ -53,6 +60,65 @@ pub fn same_volume(a: &Path, b: &Path) -> bool {
         (Some(x), Some(y)) => x == y,
         _ => false,
     }
+}
+
+/// Whether the file system of `dir` has junctions (`is_dir`) or hard links. exFAT and FAT32 have
+/// neither. A volume that can't be asked is taken to have them, so that making the link says why.
+#[cfg(windows)]
+pub fn holds_links(is_dir: bool, dir: &Path) -> bool {
+    use windows_sys::Win32::System::SystemServices::{
+        FILE_SUPPORTS_HARD_LINKS, FILE_SUPPORTS_REPARSE_POINTS,
+    };
+    let needed = if is_dir {
+        FILE_SUPPORTS_REPARSE_POINTS
+    } else {
+        FILE_SUPPORTS_HARD_LINKS
+    };
+    volume_flags(dir).map_or(true, |flags| flags & needed != 0)
+}
+
+#[cfg(not(windows))]
+pub fn holds_links(_: bool, _: &Path) -> bool {
+    true
+}
+
+/// Whether `dir` is on a drive where mods and pilots are copied for want of links.
+pub fn lacks_links(dir: &Path) -> bool {
+    !holds_links(true, dir) || !holds_links(false, dir)
+}
+
+#[cfg(windows)]
+fn volume_flags(dir: &Path) -> std::io::Result<u32> {
+    use std::os::windows::fs::OpenOptionsExt;
+    use std::os::windows::io::AsRawHandle;
+    use std::ptr::null_mut;
+    use windows_sys::Win32::Storage::FileSystem::{
+        FILE_FLAG_BACKUP_SEMANTICS, GetVolumeInformationByHandleW,
+    };
+    // A folder opens only with the backup flag.
+    let folder = fs::OpenOptions::new()
+        .access_mode(0)
+        .custom_flags(FILE_FLAG_BACKUP_SEMANTICS)
+        .open(dir)?;
+    let mut flags = 0;
+    // SAFETY: the handle is open for the whole call, `flags` is a valid place for a u32, and every
+    // other output is null with a length of zero, which the function allows.
+    let ok = unsafe {
+        GetVolumeInformationByHandleW(
+            folder.as_raw_handle(),
+            null_mut(),
+            0,
+            null_mut(),
+            null_mut(),
+            &mut flags,
+            null_mut(),
+            0,
+        )
+    };
+    if ok == 0 {
+        return Err(std::io::Error::last_os_error());
+    }
+    Ok(flags)
 }
 
 /// The `junction` crate writes and deletes a junction through a handle that shares nothing, so it
@@ -339,15 +405,85 @@ pub(crate) fn clear_tmp(path: &Path) -> Result<()> {
     }
 }
 
-pub(crate) fn copy_file_new(src: &Path, dst: &Path) -> Result<()> {
-    let mut from = fs::File::open(src).map_err(Error::io(src))?;
+/// How far the copies of one change are, in bytes, for a window to read while they are made.
+#[derive(Debug, Default)]
+pub struct Progress {
+    pub done: AtomicU64,
+    pub total: AtomicU64,
+}
+
+/// Bytes in the file or folder at `path`, without following links.
+pub(crate) fn tree_size(path: &Path) -> u64 {
+    match fs::symlink_metadata(path) {
+        Ok(meta) if meta.is_dir() && !is_junction_meta(&meta) => {
+            let entries = fs::read_dir(path).into_iter().flatten().flatten();
+            entries.map(|e| tree_size(&e.path())).sum()
+        }
+        Ok(meta) if meta.is_file() => meta.len(),
+        _ => 0,
+    }
+}
+
+/// Adds what is read through it to a count.
+struct Counted<'a, R>(R, &'a AtomicU64);
+
+impl<R: Read> Read for Counted<'_, R> {
+    fn read(&mut self, buf: &mut [u8]) -> std::io::Result<usize> {
+        let read = self.0.read(buf)?;
+        self.1.fetch_add(read as u64, Ordering::Relaxed);
+        Ok(read)
+    }
+}
+
+fn copy_file_counted(src: &Path, dst: &Path, done: &AtomicU64) -> Result<()> {
+    let from = fs::File::open(src).map_err(Error::io(src))?;
     let mut to = create_new_file(dst)?;
-    std::io::copy(&mut from, &mut to).map_err(Error::io(dst))?;
+    std::io::copy(&mut Counted(from, done), &mut to).map_err(Error::io(dst))?;
     Ok(())
+}
+
+/// Where a copy for `dst` is made, and where one goes to be removed. Only a whole copy is ever at
+/// `dst`. The game and the manager's lists pass over the name.
+fn part_of(dst: &Path) -> PathBuf {
+    let name = dst.file_name().unwrap_or_default().to_string_lossy();
+    dst.with_file_name(format!("{STAGING_PREFIX}{name}.part"))
+}
+
+/// Removes what a copy or a removal for `dst` left when it was stopped.
+pub(crate) fn clear_part(dst: &Path) -> Result<()> {
+    let part = part_of(dst);
+    match fs::symlink_metadata(&part) {
+        Ok(_) => delete_path(&part),
+        Err(_) => Ok(()),
+    }
+}
+
+/// A rename that waits out a scanner that has a file in the folder open for a moment.
+fn rename_patiently(from: &Path, to: &Path) -> std::io::Result<()> {
+    let mut tries = 0;
+    loop {
+        let result = fs::rename(from, to);
+        let busy = matches!(&result, Err(e) if e.kind() == std::io::ErrorKind::PermissionDenied);
+        if !busy || tries == 50 {
+            return result;
+        }
+        tries += 1;
+        std::thread::sleep(std::time::Duration::from_millis(10));
+    }
 }
 
 /// `dst` must not exist; an existing file, folder, link, or junction at `dst` is refused.
 pub fn create(kind: LinkKind, src: &Path, dst: &Path) -> Result<()> {
+    create_counted(kind, src, dst, &AtomicU64::new(0))
+}
+
+/// `create`, adding the bytes of a copy to `done` as they are read.
+pub(crate) fn create_counted(
+    kind: LinkKind,
+    src: &Path,
+    dst: &Path,
+    done: &AtomicU64,
+) -> Result<()> {
     if fs::symlink_metadata(dst).is_ok() {
         return Err(Error::io(dst)(std::io::Error::new(
             std::io::ErrorKind::AlreadyExists,
@@ -374,11 +510,20 @@ pub fn create(kind: LinkKind, src: &Path, dst: &Path) -> Result<()> {
             fs::hard_link(src, dst).map_err(Error::io(dst))
         }
         LinkKind::Copy => {
-            if src.is_dir() {
-                copy_dir(src, dst)
+            clear_part(dst)?;
+            let part = part_of(dst);
+            let copied = if src.is_dir() {
+                copy_dir_counted(src, &part, done)
             } else {
-                copy_file_new(src, dst)
+                copy_file_counted(src, &part, done)
+            };
+            let placed = copied.and_then(|()| rename_patiently(&part, dst).map_err(Error::io(dst)));
+            if placed.is_err()
+                && let Err(e) = clear_part(dst)
+            {
+                log::warn!("copy: {e}");
             }
+            placed
         }
     }
 }
@@ -480,7 +625,13 @@ pub fn remove(kind: LinkKind, recorded: &Identity, dst: &Path) -> Result<()> {
             }
             if meta.is_dir() {
                 check_deletable(dst)?;
-                fs::remove_dir_all(dst).map_err(Error::io(dst))
+                // Out of the way in one step, so that a stop leaves no half of it at `dst`.
+                clear_part(dst)?;
+                rename_patiently(dst, &part_of(dst)).map_err(Error::io(dst))?;
+                if let Err(e) = clear_part(dst) {
+                    log::warn!("remove: {e}");
+                }
+                Ok(())
             } else if meta.is_file() {
                 fs::remove_file(dst).map_err(Error::io(dst))
             } else {
@@ -535,6 +686,10 @@ pub(crate) fn delete_path(path: &Path) -> Result<()> {
 }
 
 pub(crate) fn copy_dir(src: &Path, dst: &Path) -> Result<()> {
+    copy_dir_counted(src, dst, &AtomicU64::new(0))
+}
+
+fn copy_dir_counted(src: &Path, dst: &Path, done: &AtomicU64) -> Result<()> {
     fs::create_dir(dst).map_err(Error::io(dst))?;
     for entry in fs::read_dir(src).map_err(Error::io(src))? {
         let entry = entry.map_err(Error::io(src))?;
@@ -545,9 +700,9 @@ pub(crate) fn copy_dir(src: &Path, dst: &Path) -> Result<()> {
         let ty = entry.file_type().map_err(Error::io(&from))?;
         let to = dst.join(entry.file_name());
         if ty.is_dir() {
-            copy_dir(&from, &to)?;
+            copy_dir_counted(&from, &to, done)?;
         } else if ty.is_file() {
-            copy_file_new(&from, &to)?;
+            copy_file_counted(&from, &to, done)?;
         }
     }
     Ok(())
@@ -800,6 +955,36 @@ mod tests {
         assert!(!verify(LinkKind::Copy, &id, &dst));
     }
 
+    /// A file that can't be read stops the copy partway.
+    #[cfg(windows)]
+    #[test]
+    fn a_folder_copy_that_fails_leaves_nothing_behind() {
+        use std::os::windows::fs::OpenOptionsExt;
+        let t = tempfile::tempdir().unwrap();
+        let src = t.path().join("src");
+        fs::create_dir(&src).unwrap();
+        fs::write(src.join("a"), "first").unwrap();
+        fs::write(src.join("b"), "held").unwrap();
+        let held = fs::OpenOptions::new()
+            .read(true)
+            .share_mode(0)
+            .open(src.join("b"))
+            .unwrap();
+        let dst = t.path().join("dst");
+
+        assert!(create(LinkKind::Copy, &src, &dst).is_err());
+        assert!(!dst.exists() && !part_of(&dst).exists());
+
+        drop(held);
+        // What a crash leaves is no obstacle, and is gone afterwards.
+        fs::create_dir(part_of(&dst)).unwrap();
+        fs::write(part_of(&dst).join("half"), "x").unwrap();
+        let done = AtomicU64::new(0);
+        create_counted(LinkKind::Copy, &src, &dst, &done).unwrap();
+        assert!(!part_of(&dst).exists() && !dst.join("half").exists());
+        assert_eq!(done.load(Ordering::Relaxed), tree_size(&src));
+    }
+
     #[test]
     fn same_volume_and_choice() {
         let t = tempfile::tempdir().unwrap();
@@ -807,6 +992,14 @@ mod tests {
         assert_eq!(LinkKind::choose(true, true), LinkKind::Junction);
         assert_eq!(LinkKind::choose(false, true), LinkKind::Hardlink);
         assert_eq!(LinkKind::choose(true, false), LinkKind::Copy);
+        assert_eq!(LinkKind::choose(false, false), LinkKind::Copy);
+        #[cfg(windows)]
+        {
+            // The temporary folder is on NTFS, which has both kinds of link.
+            let flags = volume_flags(t.path()).unwrap();
+            assert_ne!(flags, 0);
+            assert!(holds_links(true, t.path()) && holds_links(false, t.path()));
+        }
     }
 
     #[cfg(unix)]

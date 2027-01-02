@@ -119,6 +119,11 @@ impl App {
     /// be added as an ordinary mod or package.
     pub(crate) fn take_code_package(&mut self, path: &Path) -> bool {
         match script_mod::claim(path) {
+            Some(Ok(package))
+                if package.contents().is_some() && !self.session.script_mods_supported() =>
+            {
+                self.compat_details = true;
+            }
             Some(Ok(package)) => {
                 self.code.queue.push_back(package);
                 self.next_code_package();
@@ -369,6 +374,10 @@ impl App {
 
     pub(crate) fn toggle_code_mod(&mut self, id: &str, on: bool) {
         self.clear_errors();
+        if on && !self.session.script_mods_supported() {
+            self.compat_details = true;
+            return;
+        }
         let row = self.code.rows.iter().find(|r| r.id == id);
         if on && row.is_some_and(|r| r.unaccepted) {
             return self.ask_code_accept(id);

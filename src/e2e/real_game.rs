@@ -83,6 +83,7 @@ fn the_game_loads_a_mod_that_the_manager_linked() {
             let gun = std::fs::read(&example).expect("the modding kit's example gun");
             write(&probe.join("data/equipment/guns/e2e_probe_gun.json"), gun);
             gui.app.session.config.game_dir = Some(game_dir.clone());
+            gui.app.session.config.compat_notice_for = Some(game_dir.clone());
             gui.app.session.lock().unwrap().save_config().unwrap();
             gui.restart();
 

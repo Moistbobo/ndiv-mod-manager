@@ -11,7 +11,7 @@ use ndiv_mod_manager::text;
 use serde_json::json;
 
 use super::gui::{Gui, glb, write};
-use super::{journey, xinba};
+use super::{journey, ntfs_journey, xinba};
 
 const WINDOW: eframe::egui::Vec2 = vec2(1280.0, 800.0);
 const SMALLEST: eframe::egui::Vec2 = vec2(1060.0, 520.0);
@@ -393,7 +393,9 @@ fn light_and_small() {
 #[test]
 #[ignore = "takes pictures: set NDIV_SHOTS"]
 fn built_in() {
-    tour("built_in", |gui| {
+    ntfs_journey(module_path!(), "built_in", |gui| {
+        gui.size = WINDOW;
+        gui.settle();
         xinba::game_is(gui, "0.8.0");
         xinba::add_research(gui);
         gui.shot("70_library_on");
@@ -547,6 +549,9 @@ fn deleting_and_details() {
         gui.shot("83_delete_a_pilot");
         gui.click_topmost(text::cancel());
         gui.click_starting("User files");
+        gui.click(text::get_translations());
+        gui.shot("84_get_translations");
+        gui.send(escape());
         gui.right_click("fr.po");
         gui.click_topmost(text::delete_more());
         gui.shot("84_delete_a_translation");

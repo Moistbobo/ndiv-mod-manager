@@ -17,7 +17,7 @@ theme_brick: Brick Khaki
 theme_tyler: Tyler Tangerine
 theme_triple_t: Triple T Timber
 s_hi1: Ä-ähm. Guten Morgen. Ich bin Oberleutnant Shiori Nakazawa, und ich zeige Ihnen den Mod-Manager.
-s_hi2: Ich weiß, das ist keine Mission. Aber manche verlieren ganze Abende an einen falschen Haken, also habe ich es wie eine vorbereitet. Ich habe sogar einen Zeigestock.
+s_hi2: Ich weiß, das ist keine Mission. Aber manche verlieren wegen eines falsch gesetzten Hakens ganze Abende, also habe ich es wie eine vorbereitet. Ich habe sogar einen Zeigestock.
 h_quick: Schnellstart
 q1: Hol dir das Spiel auf <a {itch}>itch.io</a>. Es ist kostenlos, für Windows.
 q2: Lade <code>ndiv_mod_manager.exe</code> von der <a {releases}>Release-Seite</a> herunter.
@@ -33,6 +33,7 @@ h_warn: Windows warnt vor der exe
 p_warn: Die exe ist nicht signiert, daher kann SmartScreen einen unbekannten Herausgeber melden. Jedes Release wird von GitHub Actions gebaut. In den Hinweisen dazu stehen ein SHA-256 und, wenn der Scan geklappt hat, ein VirusTotal-Bericht. Ein sauberer Scan heißt, dass kein Scanner angeschlagen hat. Eine Garantie ist das nicht. Um deine Kopie zu prüfen, vergleiche dies mit dem SHA-256 in den Hinweisen:
 h_crash: Er fragt nach Absturzberichten
 p_crash: Nichts wird gesendet, bevor du auf {telemetry_share} klickst, und nichts nach {telemetry_decline}. Die Namen deiner Mods, Piloten, Profile und Dateien, deine Ordnerpfade und alles, was du eintippst, werden nie gesendet. Du kannst deine Antwort in den Einstellungen ändern.
+p_crash_data: Um eine Kopie der gesendeten Daten zu bekommen oder sie löschen zu lassen, schreib an <a {mail}>moistbobosub@gmail.com</a> und gib deine {telemetry_id} an. Solange das Senden an ist, zeigen die Einstellungen sie unter {telemetry_setting}. Klicke auf {telemetry_id_copy}, bevor du das Senden ausschaltest: Dabei wird die ID gelöscht, und ohne sie lassen sich deine Daten nicht von denen anderer unterscheiden. Mehr dazu: <a {policy}>{telemetry_policy}</a>.
 c_crash: Die Frage beim ersten Start. Beide Antworten sind in Ordnung.
 h_window: Das Fenster
 c_window: Der Mods-Tab mit eingeschaltetem Mod-Editor.
@@ -190,7 +191,7 @@ s_back1: Bitte machen Sie heute eine Sicherung. Nicht, wenn etwas schiefgegangen
 s_back2: Ich habe drei. Eine liegt in meinem Spind. Ich bin nicht besorgt, ich bin vorbereitet. Das ist ein Unterschied.
 h_del: Eine Mod löschen
 p_del: <b>Löschen ist endgültig.</b> Nichts landet im Papierkorb. Der Dialog listet jede Datei auf, die verschwindet, also lies ihn zuerst. Willst du eine Mod nur aus dem Spiel nehmen, entferne ihren Haken.
-s_del: Den Haken zu entfernen heißt auf Wiedersehen. Löschen heißt lebe wohl. Seien Sie sicher, welches Sie meinen.
+s_del: Den Haken entfernen heißt „Auf Wiedersehen“. Löschen heißt „Lebewohl“. Seien Sie sicher, was Sie meinen.
 h_rem: Den Manager entfernen
 p_rem: Schließ das Spiel und wähle in den Einstellungen {delete_all_button}:
 th_level: Stufe
@@ -232,7 +233,7 @@ y4: Wählt einen Bereich oder eine weitere Zeile aus.
 y5: Rückgängig und Wiederholen, nur im Mod-Editor.
 s_end1: Damit ist die Einweisung beendet. Gut gemacht. Die meisten hören bei den Bildern auf zu lesen.
 s_end2: Anhaken, starten und... bitte kommen Sie zurück.
-x1: Ähm, eigentlich! Ihre Mods liegen gar nicht im Ordner <code>mods</code> des Spiels. Der Manager legt dort nur Verknüpfungen oder Kopien an.
+x1: Ähm, genau genommen! Ihre Mods liegen gar nicht im Ordner <code>mods</code> des Spiels. Der Manager legt dort nur Verknüpfungen oder Kopien an.
 x2: Sie können also jeden Haken entfernen, und jede Mod ist noch sicher in ihrem eigenen Ordner. Das finde ich... sehr aufregend.
 x3: Das ist nicht meine Brille. Der Major meinte, ich sehe damit wie eine Expertin aus. Ich habe beschlossen, sie zu behalten.
 g_mods: Im Spiel: <b>MODS</b>. Eine angehakte Mod zeigt [X]. Danach startet <b>APPLY: RESTART NOW</b> das Spiel für dich neu.
@@ -240,3 +241,9 @@ g_pilots: Im Spiel: <b>MODS &gt; CUSTOM PILOTS</b>. Zwei Piloten der Geschichte 
 g_language: Im Spiel: <b>SETTINGS &gt; GAMEPLAY</b>. <b>LANGUAGE</b> ist die erste Zeile.
 g_music: Im Spiel: <b>MY MUSIC</b> und der Name des Lieds.
 g_decals: Im Spiel: der Tab <b>DECALS</b> im Hangar. Deine eigenen Bilder stehen unter <b>YOUR IMAGES</b>.
+st_easy: Kinderleicht!
+st_five: In 5 Minuten gelernt!
+st_noexp: Ohne Vorkenntnisse!
+st_dummies: Für Anfänger!
+sn_time: ich habe zwanzig gebraucht ...
+sn_mine: Die sind nicht von mir. — S. N.

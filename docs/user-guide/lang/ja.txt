@@ -32,6 +32,7 @@ h_warn: Windows が exe を警告する
 p_warn: exe はコード署名されていないため、SmartScreen が発行元不明と表示することがあります。各リリースは GitHub Actions でビルドされ、リリースノートに SHA-256 と、スキャンが成功した場合は VirusTotal のレポートが載ります。検出なしとは、どのエンジンも反応しなかったという意味で、保証ではありません。手元のファイルを確かめるには、次の結果をリリースノートの SHA-256 と比べてください。
 h_crash: クラッシュレポートの送信を聞かれる
 p_crash: {telemetry_share} を押すまで何も送信されません。{telemetry_decline} を押した後も同じです。MOD、パイロット、プロファイル、ファイルの名前、フォルダーのパス、入力した内容は決して送信されません。回答は設定で変更できます。
+p_crash_data: 送信されたデータのコピーの請求や削除の依頼は、{telemetry_id}を添えて <a {mail}>moistbobosub@gmail.com</a> にご連絡ください。送信がオンの間は、設定の {telemetry_setting} の下に表示されます。送信をオフにする前に {telemetry_id_copy} を押してください。オフにすると ID は削除され、ID がないとあなたのデータを他の人のものと区別できません。詳しくは <a {policy}>{telemetry_policy}</a> をご覧ください。
 c_crash: 初回起動時の質問。どちらを選んでも構いません。
 h_window: ウィンドウ
 c_window: MODタブ。MODエディターを有効にした状態です。
@@ -156,7 +157,7 @@ e1: 歯車のボタンで設定を開きます。
 e2: 一番下のバージョン表示を7回押し、確認します。
 e3: {tab_editor} タブを開き、左側で項目を選びます。
 e4: 値を変え、ゲームを終了した状態で {save} を押します。
-s_edit: な、7回ですよ！ 壊れていると思って押し続けていたら、急に質問されたんです！
+s_edit: な、七回ですよ！ 壊れていると思って押し続けていたら、急に質問されたんです！
 c_edit: 銃のページ。上の4つの枠は編集に合わせて変わります。
 p_bal: {balance_score} は 0.0 から 10.0 です。同じ種類のゲーム標準の銃や盾が 5 で、赤は強すぎるという意味です。マネージャーの見積もりで、ゲームが使う数字ではありません。
 p_prev: {preview_model} で武器を3D表示します。
@@ -240,3 +241,9 @@ g_pilots: ゲーム画面：<b>MODS &gt; CUSTOM PILOTS</b>。ストーリーの�
 g_language: ゲーム画面：<b>SETTINGS &gt; GAMEPLAY</b>。<b>LANGUAGE</b> は一番上の行です。
 g_music: ゲーム画面：<b>MY MUSIC</b> と曲名。
 g_decals: ゲーム画面：格納庫の <b>DECALS</b> タブ。自分の画像は <b>YOUR IMAGES</b> の下に出ます。
+st_easy: かんたん！
+st_five: たった5分でわかる！
+st_noexp: 経験不要！
+st_dummies: 初心者でも安心！
+sn_time: 私は20分かかりました……
+sn_mine: 貼ったのは私ではありません。— 栞

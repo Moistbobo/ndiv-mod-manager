@@ -10,6 +10,7 @@
 
 mod bench;
 mod camera;
+mod compat;
 mod delete;
 mod editor;
 mod errors;
@@ -29,4 +30,4 @@ mod telemetry;
 mod tour;
 mod xinba;
 
-use gui::journey;
+use gui::{journey, ntfs_journey};

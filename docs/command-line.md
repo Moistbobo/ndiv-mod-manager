@@ -119,7 +119,7 @@ ndivmm-cli import backup.zip --yes
 ndivmm-cli import backup.zip --yes --new-profile "From backup"
 ```
 
-[Back up your data](your-data.md#back-up-your-data) says what an export holds and what an import
+[Back up your data](data-collection-policy.md#back-up-your-data) says what an export holds and what an import
 changes. A mod with code arrives off, and only the window can accept it.
 
 ## What it can't do

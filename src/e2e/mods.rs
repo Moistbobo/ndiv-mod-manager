@@ -6,8 +6,8 @@ use ndiv_mod_manager::config::LanguageChoice;
 use ndiv_mod_manager::text;
 
 use super::gui::write;
-use super::journey;
 use super::tour::speak;
+use super::{journey, ntfs_journey};
 
 #[test]
 fn ticked_mods_are_linked_at_launch_and_unlinked_once_unticked() {
@@ -252,7 +252,7 @@ fn a_tick_while_the_game_runs_says_when_it_applies() {
 
 #[test]
 fn the_tallest_add_dialog_fits_the_smallest_window() {
-    journey(
+    ntfs_journey(
         module_path!(),
         "the_tallest_add_dialog_fits_the_smallest_window",
         |gui| {

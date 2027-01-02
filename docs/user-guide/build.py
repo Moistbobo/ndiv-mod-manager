@@ -13,7 +13,8 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(os.path.dirname(HERE))
 GITHUB = "https://github.com/Moistbobo/ndiv-mod-manager"
 LINKS = {"itch": "https://ndiv.itch.io/neverdieinvain", "releases": GITHUB + "/releases/latest", "issues": GITHUB + "/issues",
-         "editordoc": GITHUB + "/blob/master/docs/mod-editor.md", "conf": "#conflicts", "multi": "#multi"}
+         "editordoc": GITHUB + "/blob/master/docs/mod-editor.md", "conf": "#conflicts", "multi": "#multi",
+         "mail": "mailto:moistbobosub@gmail.com", "policy": GITHUB + "/blob/master/docs/data-collection-policy.md"}
 # The names the manager's own language list shows.
 NAMES = {"en": "English", "zh-Hans": "简体中文", "zh-Hant": "繁體中文", "ja": "日本語", "ko": "한국어", "es": "Español", "ru": "Русский",
          "pt-BR": "Português (Brasil)", "el": "Ελληνικά", "de": "Deutsch", "fr": "Français", "fr-CA": "Français (Canada)",
@@ -113,7 +114,7 @@ def page(code):
          + shot("game-mods", (1420, 655), "g_mods")
          + say("point-serious", "s_first1", "s_first2")
          + h("h_warn") + p("p_warn") + "<pre><code>(Get-FileHash ndiv_mod_manager.exe).Hash</code></pre>"
-         + h("h_crash") + p("p_crash") + shot("crash-reports", (525, 270), "c_crash", "small")),
+         + h("h_crash") + p("p_crash") + shot("crash-reports", (525, 270), "c_crash", "small") + p("p_crash_data")),
         ("window", "h_window", shot("window", (1600, 1000), "c_window", pins=tour) + steps(*(f"w{n}" for n in range(1, 12)), cls="legend")
          + say("show", "s_win1", "s_win2") + p("p_win")),
         ("mods", "h_mods", h("h_add") + p("p_add1") + p("p_add2") + h("h_several") + p("p_several")
@@ -156,6 +157,9 @@ def page(code):
                  (f'{keys("Ctrl", "Z")}, {keys("Ctrl", "Y")}', t("y5")))
          + say("show-happy", "s_end1", "s_end2")),
     ]
+    # Paper labels that somebody stuck on the top picture, and Shiori's notes about them. guide.css keeps them off her face.
+    stickers = (f'<b class="st a">{t("st_easy")}</b><span class="sg"><b class="st b">{t("st_five")}</b><i class="sn a">{t("sn_time")}</i></span>'
+                f'<b class="st c">{t("st_noexp")}</b><b class="st d">{t("st_dummies")}</b><i class="sn b">{t("sn_mine")}</i>')
     themes = "".join(f'<option value="{v}">{plain("theme_" + (v.replace("-", "_") or "default"))}</option>' for v in THEMES)
     langs = "".join(f'<option value="{c}" lang="{c}"{" selected" if c == code else ""}>{n}</option>' for c, n in NAMES.items())
     # The newest version is at the top of the site, each older one in a folder below it.
@@ -168,10 +172,10 @@ def page(code):
 <html lang="{code}"><head><meta charset="utf-8"><title>{plain("title")}</title>
 <meta name="viewport" content="width=device-width, initial-scale=1"><meta name="description" content="{plain("desc")}">{alternates}
 <script src="{root}start.js" data-codes="{" ".join(CODES)}"></script>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;600;700&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;600;700&family=Caveat:wght@600&display=swap">
 <link rel="stylesheet" href="{root}guide.css"></head><body><div class="picks"><label>{t("theme")} <select id="palette">{themes}</select></label><select id="lang" aria-label="{plain("language")}">{langs}</select><select id="version" aria-label="{plain("version")}">{versions}</select></div>
 <main>
-<header><div><h1>{t("title")}</h1>{p("lede")}</div><img src="{root}img/hero.webp" width="500" height="625" alt="{plain("alt_hero")}"></header>
+<header><div><h1>{t("title")}</h1>{p("lede")}</div><div class="hero"><img src="{root}img/hero.webp" width="500" height="625" alt="{plain("alt_hero")}">{stickers}</div></header>
 {say("point", "s_hi1", "s_hi2")}
 {"".join(f'<section><h2 id="{i}">{t(k)}</h2>{b}</section>' for i, k, b in sections)}
 <div class="bonus"><img src="{root}img/bonus.webp" width="275" height="1100" alt="{plain("alt_bonus")}" loading="lazy">

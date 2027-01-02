@@ -7,7 +7,7 @@
 
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::fs::{self, File, TryLockError};
-use std::io::{Read, Write};
+use std::io::{Read, Seek, Write};
 use std::path::{Path, PathBuf};
 
 use serde_json::Value;
@@ -20,7 +20,7 @@ use crate::error::{Error, Result};
 use crate::export::{self, Counts, Manifest, Section, Settings};
 use crate::folders::Folders;
 use crate::game::{self, MusicPlace};
-use crate::link;
+use crate::link::{self, LinkKind};
 use crate::pilots;
 use crate::profiles::{self, Profiles};
 use crate::script_mod;
@@ -223,7 +223,18 @@ pub fn inspect(path: &Path) -> Result<Archive> {
     })
 }
 
-fn header_value(zip: &mut zip::ZipArchive<File>, path: &Path, name: &str) -> Result<Value> {
+/// Whether a dropped zip is an export, or has a `manifest.json` too damaged to tell.
+pub(crate) fn may_be_export<R: Read + Seek>(zip: &mut zip::ZipArchive<R>, path: &Path) -> bool {
+    zip.index_for_name("manifest.json").is_some()
+        && header_value(zip, path, "manifest.json")
+            .map_or(true, |manifest| manifest["format"] == export::FORMAT)
+}
+
+fn header_value<R: Read + Seek>(
+    zip: &mut zip::ZipArchive<R>,
+    path: &Path,
+    name: &str,
+) -> Result<Value> {
     let mut entry = zip.by_name(name).map_err(|e| damaged(path, e))?;
     let bytes = archive::read_entry(&mut entry, config::MAX_CONFIG_BYTES)
         .map_err(|e| damaged(path, e.into_error(path, name)))?;
@@ -520,11 +531,15 @@ fn check_space(
     for entry in entries {
         let root = to.root(entry.section);
         add(root, entry.size);
-        // Pilots are switched on by a junction, which takes no space.
-        let copied = matches!(entry.section, Section::Mods | Section::UserFiles);
-        if copied
-            && let Some(game) = &to.game_dir
-            && !link::same_volume(existing(root), game)
+        if let Some(game) = &to.game_dir
+            && match entry.section {
+                Section::Mods | Section::UserFiles => {
+                    LinkKind::into_dir(false, existing(root), existing(game)) == LinkKind::Copy
+                }
+                // Pilots are switched on by a junction, which takes no space.
+                Section::Pilots => !link::holds_links(true, existing(game)),
+                _ => false,
+            }
         {
             add(game, entry.size);
         }

@@ -32,6 +32,7 @@ h_warn: Windows warns about the exe
 p_warn: The exe is not code-signed, so SmartScreen may say the publisher is unknown. Each release is built by GitHub Actions, and its notes carry a SHA-256 and, when the scan succeeded, a VirusTotal report. A clean scan means no engine flagged the file. It is not a guarantee. To check your copy, compare this with the SHA-256 in the release notes:
 h_crash: It asks to send crash reports
 p_crash: Nothing is sent before you press {telemetry_share}, and nothing after {telemetry_decline}. The names of your mods, pilots, profiles and files, your folder paths and anything you type are never sent. You can change your answer in the settings.
+p_crash_data: To get a copy of what was sent, or to have it deleted, write to <a {mail}>moistbobosub@gmail.com</a> and include your {telemetry_id}. While sharing is on, the settings show it under {telemetry_setting}. Press {telemetry_id_copy} before you turn sharing off: that deletes the ID, and without it your data cannot be told apart from anyone else's. More in the <a {policy}>{telemetry_policy}</a>.
 c_crash: The question on the first start. Either answer is fine.
 h_window: The window
 c_window: The Mods tab, with the Mod Editor enabled.
@@ -240,3 +241,9 @@ g_pilots: In the game: <b>MODS &gt; CUSTOM PILOTS</b>. Two story pilots have bee
 g_language: In the game: <b>SETTINGS &gt; GAMEPLAY</b>. <b>LANGUAGE</b> is the first row.
 g_music: In the game: <b>MY MUSIC</b> and the name of the song.
 g_decals: In the game: the hangar’s <b>DECALS</b> tab. Your own pictures are under <b>YOUR IMAGES</b>.
+st_easy: Easy!
+st_five: Learn in 5 minutes!
+st_noexp: No experience needed!
+st_dummies: For dummies!
+sn_time: it took me twenty...
+sn_mine: I did not put these here. — S.N.

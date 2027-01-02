@@ -24,6 +24,23 @@ and a stand-in for the game, and never reads or writes your saves.
 
 They do not cover the real window, the file pickers or how things look. They are in `src/e2e/`.
 
+### Drives without links
+
+Players also keep the game on exFAT and FAT32 drives. Those have no hard links or junctions, so
+the manager copies instead. Each journey therefore runs twice: on the system's drive, and in the
+folder that `NDIV_E2E_NON_NTFS` names. CI makes that drive itself. To make one here, in an
+elevated PowerShell:
+
+```powershell
+.\tools\exfat-drive.ps1          # X:, 10 GB at most
+$env:NDIV_E2E_NON_NTFS = "X:\tmp"
+.\check.ps1
+.\tools\exfat-drive.ps1 -Remove
+```
+
+Write a new test with `journey`, and it runs on both. `gui.without_links()` says which run it is.
+Use `ntfs_journey` only for what such a drive turns off, such as mods with code.
+
 One more, skipped by default, needs the game. It puts a small mod into the game folder, starts the
 game with no window, checks that the game loaded the mod, and takes it out again:
 
